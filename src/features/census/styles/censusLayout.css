@@ -26,28 +26,20 @@
   }
 }
 
+/* Keep the toolbar compact and centred above the wider patient register. */
 @media screen and (min-width: 1024px) {
   .census-toolbar-with-sync {
     display: grid;
-    grid-template-columns: max-content 15rem minmax(0, max-content);
-  }
-
-  .census-toolbar-with-sync > .census-toolbar-summary {
-    flex-wrap: wrap;
-  }
-}
-
-/* Use the same edges as the register and share extra room between the names and totals. */
-@media screen and (min-width: 1200px) {
-  .census-toolbar-with-sync {
-    margin-inline: 56px 24px;
-    grid-template-columns: minmax(430px, 1.38fr) minmax(240px, 0.7fr) minmax(350px, 1fr);
-    gap: 10px;
+    align-self: center;
+    width: clamp(920px, 86%, 1160px);
+    max-width: 100%;
+    grid-template-columns: minmax(0, 1.36fr) minmax(240px, 0.72fr) minmax(300px, 1fr);
+    gap: 8px;
   }
 
   .census-toolbar-with-sync > .census-toolbar-staff {
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 8px;
   }
 
   .census-toolbar-sync,
@@ -56,10 +48,11 @@
   }
 }
 
-@media screen and (min-width: 1200px), screen and (max-width: 639px) {
+@media screen and (min-width: 1024px), screen and (max-width: 639px) {
   .census-toolbar-staff .census-toolbar-card,
   .census-toolbar-staff .group {
     flex: 1;
+    min-width: 0;
   }
 
   .census-toolbar-staff .census-toolbar-card:last-child {
@@ -68,6 +61,12 @@
 
   .census-toolbar-staff select {
     width: 100%;
+    text-overflow: ellipsis;
+  }
+}
+
+@media screen and (min-width: 1280px) {
+  .census-toolbar-staff select {
     font-size: 11px;
   }
 }
@@ -97,13 +96,32 @@
   }
 }
 
-/* Line the table up with the three movement cards below it. */
+/* The bed table and movement sections share a centred edge. */
 @media screen and (min-width: 960px) {
   .census-table-scroll,
   .census-movement-section,
   [data-testid='census-register-sections-loading'] {
-    margin-left: 56px;
-    margin-right: 24px;
+    width: calc(100% - clamp(24px, 40% - 384px, 80px));
+    margin-inline: auto;
+  }
+
+  .census-register > .census-staff-header {
+    margin-bottom: 12px;
+  }
+
+  .census-diagnosis-cell button > .line-clamp-2 {
+    -webkit-line-clamp: 3;
+    line-height: 1.3;
+  }
+
+  .census-vitals-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    padding-inline: 0;
+  }
+
+  .census-table-scroll > table > thead > tr > th {
+    background: #f7f9fc;
+    color: #40566f;
   }
 }
 
@@ -118,11 +136,19 @@
     border-spacing: 0;
   }
 
+  .census-table-scroll > table > thead > tr > th:first-child {
+    border-top-left-radius: 7px;
+  }
+
+  .census-table-scroll > table > thead > tr > th:last-child {
+    border-top-right-radius: 7px;
+  }
+
   /* Quiet row guides replace the grid; never style nested clinical controls. */
   .census-table-scroll > table > tbody > tr > td,
   .census-table-scroll > table > thead > tr > th {
     border-right: 0;
-    border-bottom: 1px solid #e8eef3;
+    border-bottom: 1px solid #e9eff4;
   }
 
   .census-table-scroll > table > tbody > tr > .census-identity-cell {
@@ -204,7 +230,7 @@
   .census-table-scroll[data-horizontal-overflow='false'] > table > thead > tr > th {
     position: relative;
     top: auto;
-    box-shadow: 0 1px 0 #cbd5e1;
+    box-shadow: 0 1px 0 #d4dfe9;
   }
 
   /* Every occupied, empty and crib row has actions first and bed second. */
@@ -213,8 +239,8 @@
     position: sticky;
     left: 0;
     z-index: 20;
-    background: #f1f5f9;
-    box-shadow: 1px 0 0 #f1f5f9;
+    background: #f7f9fc;
+    box-shadow: 1px 0 0 #e7edf3;
   }
 
   .census-table-scroll > table > thead > tr > th:nth-child(2) {
@@ -228,86 +254,59 @@
   }
 }
 
-/* A 13-inch Retina Air at 125% has about 1024 CSS pixels. Preserve all clinical
-   columns in that range by sharing the available width proportionally. Narrower
-   viewports keep the table's deliberate horizontal scrolling. */
-@media screen and (min-width: 960px) and (max-width: 1100px) {
-  .census-table-scroll > table {
+/* Fit the standard layout on compact desktops. Keep explicit user widths and
+   the drag handles in pixels, with horizontal scrolling when needed. */
+@media screen and (min-width: 960px) and (max-width: 1299px) {
+  .census-table-scroll > table[data-fit-columns='true'] {
     width: 100% !important;
-    max-width: 100% !important;
     min-width: 0 !important;
+
+    & > tbody > tr > .census-diagnosis-cell {
+      min-width: 0 !important;
+    }
+
+    & > thead > tr > th {
+      width: var(--compact-width, var(--census-column-share)) !important;
+      max-width: none !important;
+    }
   }
 
-  .census-table-scroll > table > tbody > tr > .census-diagnosis-cell {
-    min-width: 0 !important;
-  }
-
-  .census-table-scroll > table > thead > tr > th.census-column-scores,
-  .census-table-scroll > table > thead > tr > th.census-column-upc {
-    padding-inline: 2px !important;
-  }
-
-  .census-table-scroll > table > thead > tr > th {
-    width: var(--census-column-share) !important;
-    max-width: none !important;
-  }
-
-  /* Keep the identity's two-line name layout at 125% zoom while giving diagnosis
-     a substantially larger share; reclaim the difference from less text-heavy columns. */
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-actions {
-    width: 4% !important;
-  }
-  .census-table-scroll[data-access-profile='default'] > table > thead > tr > th.census-column-bed {
-    width: 5% !important;
-  }
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-status {
-    width: 3% !important;
-  }
-  .census-table-scroll[data-access-profile='default'] > table > thead > tr > th.census-column-name {
-    width: 28% !important;
-  }
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-access {
-    /* Two 28 px buttons plus the cell padding. */
-    width: 7% !important;
-  }
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-diagnosis {
-    width: 23% !important;
-  }
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-admission {
-    width: 12% !important;
-  }
-  .census-table-scroll[data-access-profile='default'] > table > thead > tr > th.census-column-dmi {
-    width: 6% !important;
-  }
-  .census-table-scroll[data-access-profile='default']
-    > table
-    > thead
-    > tr
-    > th.census-column-scores {
-    width: 8% !important;
-  }
-  .census-table-scroll[data-access-profile='default'] > table > thead > tr > th.census-column-upc {
-    width: 4% !important;
+  .census-table-scroll[data-access-profile='default'] > table > thead > tr {
+    & > .census-column-actions {
+      --compact-width: 4%;
+    }
+    & > .census-column-bed {
+      --compact-width: 7.5%;
+    }
+    & > .census-column-status {
+      --compact-width: 3%;
+    }
+    & > .census-column-name {
+      --compact-width: 23.5%;
+    }
+    & > .census-column-access {
+      --compact-width: 6.25%;
+    }
+    & > .census-column-diagnosis {
+      --compact-width: 23%;
+    }
+    & > .census-column-admission {
+      --compact-width: 14.75%;
+    }
+    & > .census-column-dmi {
+      --compact-width: 6%;
+    }
+    & > .census-column-scores {
+      --compact-width: 8%;
+      padding-inline: 2px;
+    }
+    & > .census-column-upc {
+      --compact-width: 4%;
+      padding-inline: 2px;
+    }
+    & > .census-column-alerts {
+      --compact-width: 32.75%;
+    }
   }
 }
 

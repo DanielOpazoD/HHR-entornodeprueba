@@ -113,7 +113,16 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const lastSync = recordForSelectedDate?.rayenSync
     ? formatRayenLastSync(recordForSelectedDate.rayenSync)
     : null;
+  const canSync =
+    policyReady &&
+    !policyNotice &&
+    extension.canSync &&
+    extension.connection !== 'checking' &&
+    !isPreviewOpen &&
+    !isStaffingProposalBusy &&
+    !fill.running;
   const flowStatus = {
+    canSync,
     diff,
     fill,
     error,
@@ -122,7 +131,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     executionStage: execution?.stage,
     targetDate,
   };
-  const mainWorking = buildRayenSyncBarViewModel(flowStatus).ariaBusy;
+  const viewModel = buildRayenSyncBarViewModel(flowStatus);
+  const mainWorking = viewModel.ariaBusy;
   // The shared single-flight lock can survive this view. It blocks duplicate writes without
   // rewriting a contextual terminal outcome as an active synchronization.
   const captureBlocked = mainWorking || fill.running;
@@ -257,6 +267,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             >
               <RayenImportFlowStatus
                 {...flowStatus}
+                viewModel={viewModel}
                 technicalDetail={errorTechnicalDetail}
                 compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
               />
@@ -323,13 +334,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           <button
             type="button"
             onClick={() => void handleSync()}
-            disabled={
-              working ||
-              extension.connection === 'checking' ||
-              isPreviewOpen ||
-              !extension.canSync ||
-              Boolean(policyNotice)
-            }
+            disabled={!canSync || mainWorking}
             aria-busy={mainWorking || extension.connection === 'checking'}
             title={
               // La política se antepone a la extensión: sin política confirmada

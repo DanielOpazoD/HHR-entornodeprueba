@@ -4,53 +4,17 @@
  */
 
 import React from 'react';
-import { ChevronDown, FileImage, FileUp, LucideIcon, QrCode } from 'lucide-react';
+import { ChevronDown, FileImage, FileUp, QrCode } from 'lucide-react';
 import clsx from 'clsx';
 import { ModuleType, NavItemConfig } from '@/constants/navigationConfig';
 import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
-import { useDropdownMenu } from '@/hooks/useDropdownMenu';
+import { NavbarDropdown, NavbarMenuItem } from './navbar/NavbarDropdown';
+import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 import { useAuth } from '@/context/AuthContext';
 import {
   canConfigurePrescriptions,
   canViewPrescriptions,
 } from '@/shared/access/operationalAccessPolicy';
-
-interface MenuItemProps {
-  icon: LucideIcon;
-  label: string;
-  onClick: () => void;
-  onPrefetch?: () => void;
-}
-
-const MenuItem: React.FC<MenuItemProps> = ({ icon: Icon, label, onClick, onPrefetch }) => (
-  <button
-    onClick={onClick}
-    onPointerEnter={onPrefetch}
-    onFocus={onPrefetch}
-    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition-colors text-left"
-  >
-    <Icon size={16} className="text-slate-500" />
-    {label}
-  </button>
-);
-
-interface MenuLinkProps {
-  icon: LucideIcon;
-  label: string;
-  href: string;
-  onNavigate: () => void;
-}
-
-const MenuLink: React.FC<MenuLinkProps> = ({ icon: Icon, label, href, onNavigate }) => (
-  <a
-    href={href}
-    onClick={onNavigate}
-    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition-colors text-left"
-  >
-    <Icon size={16} className="text-slate-500" />
-    {label}
-  </a>
-);
 
 interface NavbarMenuProps {
   // Module actions
@@ -68,7 +32,8 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   visibleModules,
   onPrefetchModule,
 }) => {
-  const { isOpen, menuRef, toggle, close } = useDropdownMenu();
+  const { isOpen, menuRef, triggerRef, panelId, toggle, close, onKeyDown, onBlur } =
+    useNavbarDisclosure(currentModule);
   const auth = useAuth();
   const canSeePrescriptionsVisor = canViewPrescriptions(auth.role);
   const canSeePrescriptionsConfig = canConfigurePrescriptions(auth.role);
@@ -89,11 +54,12 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   };
 
   return (
-    <div className="relative shrink-0" ref={menuRef}>
+    <div className="relative shrink-0" ref={menuRef} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={hasMenuItems ? toggle : undefined}
-        aria-haspopup={hasMenuItems ? 'menu' : undefined}
+        aria-controls={isOpen && hasMenuItems ? panelId : undefined}
         aria-expanded={hasMenuItems ? isOpen : undefined}
         className={clsx(
           'hhr-navbar-brand flex items-center gap-2 py-0.5 px-1.5 sm:px-2 rounded-lg transition-colors duration-150',
@@ -125,52 +91,51 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
           <div className="fixed inset-0 z-40" onClick={close} />
 
           {/* Menu */}
-          <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 ring-1 ring-black/[0.04] z-50 overflow-hidden">
-            <div className="py-1">
-              {systemItems.map(item => (
-                <MenuItem
-                  key={item.id}
-                  icon={item.icon}
-                  label={item.label}
-                  onClick={() => handleItemClick(item)}
-                  onPrefetch={
-                    item.module && onPrefetchModule
-                      ? () => onPrefetchModule(item.module as ModuleType)
-                      : undefined
-                  }
-                />
-              ))}
-              {hasPrescriptionLinks && (
-                <>
-                  {systemItems.length > 0 && <div className="h-px bg-slate-200 my-1" />}
-                  {canSeePrescriptionsVisor && (
-                    <MenuLink
-                      icon={FileUp}
-                      label="Documentos — Pendientes Eloísa"
-                      href="/documentos/pendientes"
-                      onNavigate={close}
-                    />
-                  )}
-                  {canSeePrescriptionsVisor && (
-                    <MenuLink
-                      icon={FileImage}
-                      label="Recetas — Visor"
-                      href="/recetas/visor"
-                      onNavigate={close}
-                    />
-                  )}
-                  {canSeePrescriptionsConfig && (
-                    <MenuLink
-                      icon={QrCode}
-                      label="Recetas — Configuración (QR/PIN)"
-                      href="/admin/recetas-config"
-                      onNavigate={close}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+          <NavbarDropdown id={panelId} aria-label="Hospital Hanga Roa" className="left-0 w-[17rem]">
+            {systemItems.map(item => (
+              <NavbarMenuItem
+                key={item.id}
+                icon={item.icon}
+                label={item.label}
+                isActive={currentModule === item.module}
+                onClick={() => handleItemClick(item)}
+                onPrefetch={
+                  item.module && onPrefetchModule
+                    ? () => onPrefetchModule(item.module as ModuleType)
+                    : undefined
+                }
+              />
+            ))}
+            {hasPrescriptionLinks && (
+              <>
+                {systemItems.length > 0 && <div className="mx-2.5 my-1 h-px bg-slate-200" />}
+                {canSeePrescriptionsVisor && (
+                  <NavbarMenuItem
+                    icon={FileUp}
+                    label="Documentos — Pendientes Eloísa"
+                    href="/documentos/pendientes"
+                    onClick={close}
+                  />
+                )}
+                {canSeePrescriptionsVisor && (
+                  <NavbarMenuItem
+                    icon={FileImage}
+                    label="Recetas — Visor"
+                    href="/recetas/visor"
+                    onClick={close}
+                  />
+                )}
+                {canSeePrescriptionsConfig && (
+                  <NavbarMenuItem
+                    icon={QrCode}
+                    label="Recetas — Configuración (QR/PIN)"
+                    href="/admin/recetas-config"
+                    onClick={close}
+                  />
+                )}
+              </>
+            )}
+          </NavbarDropdown>
         </>
       )}
     </div>

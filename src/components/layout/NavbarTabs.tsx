@@ -8,6 +8,7 @@ import { ChevronDown, LayoutGrid, LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
 import { ModuleType, NavItemConfig } from '@/constants/navigationConfig';
 import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
+import { NavbarDropdown, NavbarMenuItem } from './navbar/NavbarDropdown';
 import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 
 const resolveIsNavbarItemActive = (
@@ -61,47 +62,6 @@ const NavTab: React.FC<NavTabProps> = ({
   >
     <Icon size={15} aria-hidden="true" />
     <span className="hidden lg:inline">{label}</span>
-  </button>
-);
-
-// Utility modules dropdown item
-interface DropdownItemProps {
-  label: string;
-  icon: LucideIcon;
-  isActive: boolean;
-  onClick: () => void;
-  onPrefetch?: () => void;
-  disabled?: boolean;
-}
-
-const DropdownItem: React.FC<DropdownItemProps> = ({
-  label,
-  icon: Icon,
-  isActive,
-  onClick,
-  onPrefetch,
-  disabled,
-}) => (
-  <button
-    type="button"
-    aria-current={isActive ? 'page' : undefined}
-    onClick={onClick}
-    onPointerEnter={disabled ? undefined : onPrefetch}
-    onFocus={disabled ? undefined : onPrefetch}
-    disabled={disabled}
-    className={clsx(
-      controlInteractionClass,
-      'flex items-center gap-3 w-full px-4 py-2.5 text-sm font-medium focus-visible:-outline-offset-2 focus-visible:outline-slate-700',
-      disabled
-        ? 'text-slate-400 cursor-not-allowed'
-        : isActive
-          ? 'text-accent-600 bg-accent-50'
-          : 'text-slate-700 hover:bg-slate-50'
-    )}
-  >
-    <Icon size={18} aria-hidden="true" className={disabled ? 'text-slate-300' : ''} />
-    <span>{label}</span>
-    {disabled && <span className="ml-auto text-xs text-slate-400">(próximamente)</span>}
   </button>
 );
 
@@ -208,39 +168,36 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
 
           {/* Dropdown Menu */}
           {isUtilityMenuOpen && (
-            <div
+            <NavbarDropdown
               id={utilityPanelId}
-              role="group"
               aria-label="Módulos adicionales"
               tabIndex={-1}
               data-testid="navbar-utility-menu"
-              className="absolute inset-x-3 top-full mt-2 bg-white rounded-xl shadow-xl ring-1 ring-black/[0.04] border border-slate-100 max-h-[calc(100vh-80px)] overflow-y-auto z-50 sm:inset-x-auto sm:right-0 sm:w-56"
+              className="inset-x-3 sm:inset-x-auto sm:right-0 sm:w-56"
             >
-              <div className="py-1">
-                {utilityItems.map(item => (
-                  <DropdownItem
-                    key={item.id}
-                    label={item.label}
-                    icon={item.icon}
-                    isActive={resolveIsNavbarItemActive(
-                      currentModule,
-                      item.module,
-                      censusViewMode,
-                      item.censusMode
-                    )}
-                    onClick={() => {
-                      handleItemClick(item);
-                      closeAndRestoreFocus();
-                    }}
-                    onPrefetch={
-                      item.module && onPrefetchModule
-                        ? () => onPrefetchModule(item.module as ModuleType)
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-            </div>
+              {utilityItems.map(item => (
+                <NavbarMenuItem
+                  key={item.id}
+                  label={item.label}
+                  icon={item.icon}
+                  isActive={resolveIsNavbarItemActive(
+                    currentModule,
+                    item.module,
+                    censusViewMode,
+                    item.censusMode
+                  )}
+                  onClick={() => {
+                    handleItemClick(item);
+                    closeAndRestoreFocus();
+                  }}
+                  onPrefetch={
+                    item.module && onPrefetchModule
+                      ? () => onPrefetchModule(item.module as ModuleType)
+                      : undefined
+                  }
+                />
+              ))}
+            </NavbarDropdown>
           )}
         </div>
       )}

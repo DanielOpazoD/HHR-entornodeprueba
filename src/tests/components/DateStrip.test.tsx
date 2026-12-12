@@ -149,12 +149,21 @@ describe('DateStrip', () => {
     const reason = 'Envío bloqueado: completa la evaluación UPC del día en R1.';
     const { rerender } = render(<DateStrip {...defaultProps} emailBlockedReason={reason} />);
     await clickReadyControl('Enviar censo');
-    const send = screen.getByRole('button', { name: /Enviar Archivo Excel/ });
+    const send = screen.getByRole('button', { name: 'Enviar Archivo Excel' });
     expect(send).toBeDisabled();
     fireEvent.click(send);
     expect(defaultProps.onSendEmail).not.toHaveBeenCalled();
     expect(screen.getByText(reason)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Configuración/ })).toBeEnabled();
+    const settings = screen.getByRole('button', {
+      name: 'Configuración de destinatarios y mensaje',
+    });
+    expect(settings).toBeEnabled();
+    expect(settings.textContent).toBe('');
+    fireEvent.click(settings);
+    expect(defaultProps.onConfigureEmail).toHaveBeenCalledTimes(1);
+    expect(defaultProps.onSendEmail).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Opciones de envío' })).not.toBeInTheDocument();
+    await clickReadyControl('Enviar censo');
     rerender(<DateStrip {...defaultProps} emailBlockedReason={null} />);
     expect(screen.queryByText(reason)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Enviar Archivo Excel/ }));

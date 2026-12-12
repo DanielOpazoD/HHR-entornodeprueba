@@ -6,26 +6,19 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
 export type RayenSyncBarPhase =
-  | 'idle'
-  | 'capture'
-  | 'review'
-  | 'apply'
-  | 'clinical'
-  | 'staffing'
-  | 'complete'
-  | 'action';
+  'idle' | 'capture' | 'review' | 'apply' | 'clinical' | 'staffing' | 'complete' | 'action';
 
 export type RayenSyncBarTone = 'neutral' | 'progress' | 'success' | 'warning';
 
 export type RayenSyncBarProgress =
-  | { kind: 'indeterminate' }
-  | { kind: 'determinate'; done: number; total: number };
+  { kind: 'indeterminate' } | { kind: 'determinate'; done: number; total: number };
 
 export interface RayenSyncBarViewModelInput {
   diff: CensusImportDiff | null;
   fill: RayenFillProgress;
   error: string | null;
   hasPersistedSync: boolean;
+  canSync?: boolean;
   persistedSync?:
     | (Pick<RayenSyncMeta, 'status' | 'coverage' | 'staffingObservation'> &
         Partial<Pick<RayenSyncMeta, 'at'>>)
@@ -249,5 +242,9 @@ export const buildRayenSyncBarViewModel = (
       visuallyHidden: input.hasPersistedSync,
     });
   }
-  return settled('idle', 'neutral', 'Listo para sincronizar');
+  return settled(
+    'idle',
+    'neutral',
+    input.canSync === false ? 'Sin sincronizar' : 'Listo para sincronizar'
+  );
 };

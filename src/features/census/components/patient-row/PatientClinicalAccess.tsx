@@ -3,7 +3,7 @@
  * ring with the patient's four clinical topics around the clinical explorer. Each topic opens its
  * window, where the patient is read and, when the row can edit, requested. A topic the patient
  * cannot use stays in the ring, greyed out, so the ring never changes shape. A small Eloísa mark
- * beside the button opens the episode in Eloísa, as nurses do.
+ * at the lower right opens the episode in Eloísa, as nurses do.
  */
 
 import React, { useCallback, useRef, useState } from 'react';
@@ -90,7 +90,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
 
   return (
     <>
-      <span className="mx-auto flex h-10 items-center justify-center gap-0.5">
+      <span className="relative mx-auto block size-10">
         <button
           ref={triggerRef}
           type="button"
@@ -109,13 +109,13 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             }
             setAnchor(open => (open ? null : button));
           }}
-          className="group flex size-9 min-w-6 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          className="group flex size-10 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         >
           <img
             src={CLINICAL_ACCESS_ICON_SRC}
             alt=""
             draggable={false}
-            className="size-7 max-w-full object-contain opacity-70 transition duration-300 group-hover:-rotate-[8deg] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100"
+            className="size-[30px] object-contain opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100"
           />
         </button>
         {episode && (
@@ -127,14 +127,14 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             title="Abrir en Eloísa"
             data-testid={`clinical-access-eloisa-${triggerKey}`}
             onClick={event => event.stopPropagation()}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-emerald-200 transition hover:scale-110 hover:ring-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+            className="absolute -bottom-1 -right-1.5 flex size-6 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
           >
             <img
               src="/images/logos/rayen-mark.png"
               alt=""
               aria-hidden="true"
               draggable={false}
-              className="size-4 object-contain"
+              className="size-[19px] rounded-full bg-white p-0.5 object-contain shadow-sm ring-1 ring-teal-200 transition-colors hover:ring-teal-500"
             />
           </a>
         )}

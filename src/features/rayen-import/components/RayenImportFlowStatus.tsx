@@ -1,24 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { formatRayenSyncIslandTime, formatRayenSyncTargetDate } from './rayenSyncPresentation';
 import { Check, Circle, LoaderCircle } from 'lucide-react';
-import type { CensusImportDiff } from '../contracts/censusImportDiff';
-import type { RayenSyncMeta } from '@/types/domain/dailyRecord';
-import type { RayenSyncStage } from '../hooks/rayenSyncExecutionState';
-import type { RayenFillProgress } from '../hooks/useRayenFillStatus';
-import { buildRayenSyncBarViewModel, type RayenSyncBarTone } from './rayenSyncBarViewModel';
+import {
+  buildRayenSyncBarViewModel,
+  type RayenSyncBarTone,
+  type RayenSyncBarViewModel,
+  type RayenSyncBarViewModelInput,
+} from './rayenSyncBarViewModel';
 import { SYNC_TONE, SYNC_TONE_ICON, SYNC_TONE_INFO_VARIANT } from './syncTone';
 
-interface RayenImportFlowStatusProps {
-  diff: CensusImportDiff | null;
-  fill: RayenFillProgress;
-  error: string | null;
-  hasPersistedSync: boolean;
-  persistedSync?:
-    | (Pick<RayenSyncMeta, 'status' | 'coverage' | 'staffingObservation'> &
-        Partial<Pick<RayenSyncMeta, 'at'>>)
-    | null;
-  executionStage?: RayenSyncStage | null;
-  targetDate?: string | null;
+interface RayenImportFlowStatusProps extends RayenSyncBarViewModelInput {
+  viewModel?: RayenSyncBarViewModel;
   compactFallback?: string;
   /** Texto técnico de la fuente; solo llega para el administrador. */
   technicalDetail?: string | null;
@@ -49,7 +41,7 @@ const CompactSyncSpinner = () => {
 };
 
 export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props => {
-  const viewModel = buildRayenSyncBarViewModel(props);
+  const viewModel = props.viewModel ?? buildRayenSyncBarViewModel(props);
   const compact = props.compactFallback !== undefined;
   const completedAt =
     props.executionStage?.type === 'complete'
@@ -107,7 +99,10 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
         <p className={visuallyHidden ? 'truncate' : 'sr-only'}>{props.compactFallback}</p>
       )}
       <div className={visuallyHidden ? 'sr-only' : 'flex min-w-0 items-center gap-2'}>
-        <span className="inline-flex w-4 shrink-0 items-center justify-center" aria-hidden="true">
+        <span
+          className="inline-flex w-4 shrink-0 items-center justify-center empty:hidden"
+          aria-hidden="true"
+        >
           {compact && viewModel.tone === 'progress' ? (
             <CompactSyncSpinner />
           ) : (

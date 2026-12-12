@@ -122,8 +122,15 @@ export const checkCensusToolbarRefresh = async (page: Page, date: string) => {
     await test
       .info()
       .attach('toolbar-sync-loading', { body: await page.screenshot(), contentType: 'image/png' });
+    const logo = page.getByRole('button', { name: 'Accesos a Eloísa' });
+    const shortcuts = page.getByRole('menu', { name: 'Accesos a Eloísa' });
+    await logo.click();
+    await expect(shortcuts.getByRole('menuitem')).toHaveCount(4);
     releaseRayen();
     await expect(page.getByTestId('rayen-import-button')).toBeVisible();
+    await expect(shortcuts).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(logo).toBeFocused();
     await expect(page.getByTestId('clinical-library-quick-action')).toBeVisible();
     await expect(page.getByTestId('conflict-versions-button')).not.toBeVisible();
     await page.getByRole('button', { name: 'Más opciones del censo' }).click();

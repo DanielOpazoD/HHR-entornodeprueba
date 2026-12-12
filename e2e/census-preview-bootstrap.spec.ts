@@ -239,8 +239,14 @@ test.describe('Production Preview Bootstrap', () => {
     const diagnosis = page.getByRole('button', { name: /^Editar diagnóstico/ }).first();
     await expect(name).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(diagnosis).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    await diagnosis.hover();
+    await expect(diagnosis).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(diagnosis).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    await expect(diagnosis).toHaveCSS('box-shadow', 'none');
+    await page.mouse.move(1, 1);
     await diagnosis.focus();
-    await expect(diagnosis).not.toHaveCSS('box-shadow', 'none');
+    await expect(diagnosis).toHaveCSS('outline-style', 'solid');
+    await expect(diagnosis).toHaveCSS('outline-width', '2px');
 
     const admission = page.getByRole('button', { name: 'Agregar paciente', exact: true }).first();
     await expect(admission).toHaveCSS('opacity', '0');

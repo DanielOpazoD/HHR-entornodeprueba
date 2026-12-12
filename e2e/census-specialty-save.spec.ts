@@ -184,6 +184,14 @@ test.describe('Confirmed specialty saves', () => {
       await page.setViewportSize({ width: 390, height });
       const { authority, browserErrors } = await openCensus(page);
       const row = getRow(page, 'R1');
+      const trigger = getSpecialtyButton(row, 'Medicina');
+      await page.evaluate(() => document.fonts.ready);
+      const placement = () =>
+        trigger.evaluate((button: HTMLButtonElement) => ({
+          left: button.offsetLeft,
+          width: button.offsetWidth,
+        }));
+      const before = await placement();
       await selectSpecialty(page, row, 'Medicina', 'Cirugía', true);
       const rejectedCall = await authority.nextCall();
       expect(rejectedCall.payload.patch).toEqual({ 'beds.R1.specialty': 'Cirugía' });
@@ -202,6 +210,9 @@ test.describe('Confirmed specialty saves', () => {
       await expect(rejectionNotice).toHaveCount(0);
       await expect(page.getByRole('alert').filter({ hasText: SAVE_ERROR })).toBeVisible();
 
+      // The error belongs on a separate line. Wrapping the button behind the sticky
+      // bed column scrolls the table on retry and immediately dismisses the selector.
+      expect(await placement()).toEqual(before);
       await selectSpecialty(page, row, 'Medicina', 'Cirugía');
       const retryCall = await authority.nextCall();
       expect(retryCall.payload.patch).toEqual({ 'beds.R1.specialty': 'Cirugía' });

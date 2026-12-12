@@ -318,6 +318,8 @@ describe('RayenImportButton', () => {
 
     // El estado y las acciones viven en el monitor de conexiones.
     expect(screen.getByText('Conectar Gestión de Camas')).toBeInTheDocument();
+    expect(screen.queryByText('Listo para sincronizar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('rayen-sync-pulse')).toHaveTextContent('Sin sincronizar');
     expect(screen.getByTestId('rayen-operations-bar')).not.toHaveAttribute('data-overlay-open');
     fireEvent.click(screen.getByTestId('rayen-connection-monitor-trigger'));
     expect(screen.getByTestId('rayen-operations-bar')).toHaveClass('relative', 'z-[70]');

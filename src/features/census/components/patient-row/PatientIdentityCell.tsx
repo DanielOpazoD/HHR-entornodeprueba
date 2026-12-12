@@ -188,7 +188,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
           {canEditInlineName ? (
             <div
               className={clsx(
-                'census-identity-name flex w-full min-w-0 flex-1 items-start gap-1 rounded border border-slate-200 bg-slate-50 p-0.5 text-[13px] font-semibold text-slate-700 transition-all duration-200 focus-within:border-medical-400 focus-within:ring-2 focus-within:ring-medical-100',
+                'census-identity-name flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border border-slate-200 bg-slate-50 p-0.5 text-[13px] font-semibold text-slate-700 transition-all duration-200 focus-within:border-medical-400 focus-within:ring-2 focus-within:ring-medical-100',
                 hasNameValidationError && 'border-red-400 bg-red-50/50 text-red-700'
               )}
             >
@@ -241,7 +241,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                   : undefined
               }
               className={clsx(
-                'census-identity-name relative flex w-full min-w-0 flex-1 items-start gap-1 rounded border p-0.5 text-[13px] font-semibold cursor-default',
+                'census-identity-name relative flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border p-0.5 text-[13px] font-semibold cursor-default',
                 examOrderSelected
                   ? // Border and fill come from censusLayout.css, which also styles the unchosen names.
                     'text-emerald-900'
@@ -333,7 +333,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 {admissionShort}
               </span>
             )}
-            <span className="flex min-w-0 items-center gap-1">
+            <span className="contents">
               {(hasRutValue || admissionShort) && <span className="text-slate-300">/</span>}
               <SpecialtyChip
                 key={saveScopeKey}

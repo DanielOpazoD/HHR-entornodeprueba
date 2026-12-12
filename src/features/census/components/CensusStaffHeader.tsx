@@ -28,6 +28,7 @@ const RayenImportButton = lazyWithRetry(() =>
     default: module.RayenImportButton,
   }))
 );
+import { EloisaLinksButton } from './EloisaLinksButton';
 import { RayenOperationsLoadingCard } from './RayenOperationsLoadingCard';
 import type { BedDefinition } from '@/types/domain/beds';
 import type {
@@ -119,7 +120,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
     // CONDICIONAL (has-[[data-overlay-open]], atributo que la barra publica
     // solo con un popover abierto): un z estático aquí tapaba los menús del
     // toolbar y de la primera fila que solapan el header (cazado por e2e).
-    <div className="flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
+    <div className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
       <div className="flex w-full flex-col items-stretch gap-1.5">
         <div
           className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${!readOnly && !readModel.specialistAccess ? 'census-toolbar-with-sync' : ''}`}
@@ -151,7 +152,9 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
           )}
 
           {!readOnly && !readModel.specialistAccess && (
-            <div className="census-toolbar-sync w-60 max-w-full shrink-0 self-stretch">
+            <div className="census-toolbar-sync relative w-60 max-w-full shrink-0 self-stretch">
+              {/* Keep shortcuts mounted while the synchronization controls load or retry. */}
+              <EloisaLinksButton />
               {postRemoteStartupReady || Boolean(rayenBootstrapRequestId) ? (
                 <Suspense fallback={<RayenOperationsLoadingCard />}>
                   <RayenImportButton

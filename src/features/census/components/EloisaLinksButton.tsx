@@ -5,12 +5,10 @@
  * once the mark leaves the screen, handing focus back to the mark.
  */
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BedDouble, Hospital, Siren, Stethoscope, type LucideIcon } from 'lucide-react';
 import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
-
-import './eloisaLinksRing.css';
 
 /** Eloísa's own pages, opened from the mark in the census toolbar. */
 
@@ -41,6 +39,7 @@ const ELOISA_LINKS: readonly EloisaLink[] = [
 ];
 
 const VIEW_RADIUS = 66;
+const RING_RADIUS = 88;
 const OUTER_RADIUS = 60;
 const INNER_RADIUS = 19;
 const SECTOR_GAP = 2.5;
@@ -89,7 +88,7 @@ const labelPath = (key: EloisaLinkKey, from: number, to: number): string =>
     : `M ${point(48, from)} A 48 48 0 0 1 ${point(48, to)}`;
 
 const clamp = (value: number, size: number): number => {
-  const reach = VIEW_RADIUS + VIEWPORT_MARGIN;
+  const reach = RING_RADIUS + VIEWPORT_MARGIN;
   if (size < reach * 2) return size / 2;
   return Math.min(Math.max(value, reach), size - reach);
 };
@@ -108,13 +107,44 @@ interface EloisaLinksRingProps {
   onClose: () => void;
 }
 
-export const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClose }) => {
+export const EloisaLinksButton = () => {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const close = useCallback(() => {
+    setAnchor(null);
+    anchor?.focus({ preventScroll: true });
+  }, [anchor]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Accesos a Eloísa"
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        title="Accesos rápidos de Eloísa"
+        data-testid="eloisa-links-trigger"
+        onClick={event => setAnchor(anchor ? null : event.currentTarget)}
+        className="absolute left-2 top-1.5 z-[71] inline-flex size-8 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+      >
+        <img
+          src="/images/logos/rayen-mark.png"
+          alt=""
+          draggable={false}
+          className="size-7 object-contain"
+        />
+      </button>
+      {anchor && <EloisaLinksRing anchor={anchor} onClose={close} />}
+    </>
+  );
+};
+
+const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClose }) => {
   const idPrefix = useId();
   const menuRef = useRef<HTMLDivElement>(null);
   const center = useAnchoredRadialRing(anchor, measureCenter, onClose);
 
   useEffect(() => {
-    menuRef.current?.querySelector<SVGAElement>('a[href]')?.focus();
+    menuRef.current?.querySelector<SVGAElement>('a[href]')?.focus({ preventScroll: true });
   }, []);
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -139,12 +169,12 @@ export const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClos
         tabIndex={-1}
         aria-label="Accesos a Eloísa"
         data-testid="eloisa-links-menu"
-        className="eloisa-links-ring pointer-events-none fixed z-[61] outline-none"
+        className="pointer-events-none fixed z-[61] outline-none"
         style={{
-          left: center.x - VIEW_RADIUS,
-          top: center.y - VIEW_RADIUS,
-          width: VIEW_RADIUS * 2,
-          height: VIEW_RADIUS * 2,
+          left: center.x - RING_RADIUS,
+          top: center.y - RING_RADIUS,
+          width: RING_RADIUS * 2,
+          height: RING_RADIUS * 2,
         }}
       >
         <svg
@@ -153,7 +183,7 @@ export const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClos
         >
           <circle
             r={OUTER_RADIUS}
-            className="pointer-events-auto fill-white [filter:drop-shadow(0_14px_22px_rgb(15_118_110/0.18))_drop-shadow(0_2px_4px_rgb(15_23_42/0.07))]"
+            className="fill-white [filter:drop-shadow(0_14px_22px_rgb(15_118_110/0.18))_drop-shadow(0_2px_4px_rgb(15_23_42/0.07))]"
           />
           {ELOISA_LINKS.map(link => {
             const { from, to, icon: Icon } = SECTORS[link.key];
@@ -177,7 +207,7 @@ export const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClos
                     className="text-emerald-700"
                   />
                 </g>
-                <text className="fill-emerald-700 text-[5.8px] font-bold uppercase tracking-[0.08em]">
+                <text className="fill-emerald-700 text-[6.4px] font-bold uppercase tracking-[0.08em]">
                   <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
                     {link.ringLabel ?? link.label}
                   </textPath>

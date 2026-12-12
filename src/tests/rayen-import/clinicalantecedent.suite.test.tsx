@@ -7,7 +7,7 @@ import {
 import { ClinicalAntecedentDau } from '@/features/census/components/patient-row/ClinicalAntecedentDau';
 import { resolveIsNewAdmissionForRecord } from '@/features/census/controllers/patientRowIndicatorsController';
 import { decodeClinicalDauAuth } from '@/features/rayen-import/bridge/clinicalDauAuth';
-import { RayenConnectionMonitor } from '@/features/rayen-import/components/RayenConnectionMonitor';
+import { EloisaLinksButton } from '@/features/census/components/EloisaLinksButton';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import type { RayenSyncBundle } from '@/features/rayen-import/contracts/rayenSnapshot';
@@ -152,42 +152,19 @@ describe('ClinicalAntecedentDauLogin', () => {
 });
 
 describe('EloisaLinksRing', () => {
-  const renderMonitor = () =>
-    render(
-      <RayenConnectionMonitor
-        extension={{
-          connection: 'ready',
-          message: 'Extensión Eloísa operativa.',
-          canSync: true,
-          report: null,
-          refresh: vi.fn(async () => ({
-            connection: 'ready' as const,
-            message: 'Extensión Eloísa operativa.',
-            canSync: true,
-            report: null,
-          })),
-          adoptReport: vi.fn(),
-        }}
-        working={false}
-        lastSyncLine="Última 31-08-2026 · 17:37 h"
-        open={false}
-        onOpenChange={vi.fn()}
-      />
-    );
-
   const mark = () => screen.getByRole('button', { name: 'Accesos a Eloísa' });
 
-  const openRing = async () => {
+  const openRing = () => {
     fireEvent.click(mark());
-    return screen.findByRole('menu', { name: 'Accesos a Eloísa' });
+    return screen.getByRole('menu', { name: 'Accesos a Eloísa' });
   };
 
   describe('Eloísa links ring', () => {
-    it('opens from the Eloísa mark with its four pages, each in a new tab', async () => {
-      renderMonitor();
+    it('opens from the Eloísa mark with its four pages, each in a new tab', () => {
+      render(<EloisaLinksButton />);
       expect(mark()).toHaveAttribute('aria-expanded', 'false');
 
-      const ring = await openRing();
+      const ring = openRing();
       expect(mark()).toHaveAttribute('aria-expanded', 'true');
       expect(
         within(ring)
@@ -221,9 +198,9 @@ describe('EloisaLinksRing', () => {
       expect(hospitalized).toHaveFocus();
     });
 
-    it('moves by arrow towards each page and closes with Escape, back on the mark', async () => {
-      renderMonitor();
-      const ring = await openRing();
+    it('moves by arrow towards each page and closes with Escape, back on the mark', () => {
+      render(<EloisaLinksButton />);
+      const ring = openRing();
 
       fireEvent.keyDown(ring, { key: 'ArrowRight' });
       expect(screen.getByTestId('eloisa-link-beds')).toHaveFocus();
@@ -235,14 +212,14 @@ describe('EloisaLinksRing', () => {
       expect(mark()).toHaveFocus();
     });
 
-    it('closes after choosing a page or on an outside click', async () => {
-      renderMonitor();
+    it('closes after choosing a page or on an outside click', () => {
+      render(<EloisaLinksButton />);
 
-      fireEvent.click(within(await openRing()).getByTestId('eloisa-link-beds'));
+      fireEvent.click(within(openRing()).getByTestId('eloisa-link-beds'));
       expect(screen.queryByRole('menu')).toBeNull();
       expect(mark()).toHaveFocus();
 
-      const ring = await openRing();
+      const ring = openRing();
       fireEvent.click(ring.previousElementSibling!);
       expect(screen.queryByRole('menu')).toBeNull();
     });

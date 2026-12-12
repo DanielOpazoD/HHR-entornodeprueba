@@ -31,6 +31,10 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     const diagnosisText = diagnosisCell.getByText(/Diagnóstico clínico sintético/);
 
     await expect(name).toBeVisible();
+    await expect(identityCell.locator('.census-identity-name')).toHaveCSS(
+      'align-items',
+      'baseline'
+    );
     await expect(vitals).toContainText('PA');
     await expect(vitals).toContainText('FC');
     await expect(vitals).toContainText('SAT');
@@ -51,7 +55,7 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     await expect(accessButton).toBeVisible();
     const accessBounds = await accessCell.boundingBox();
     expect(accessBounds!.width).toBeGreaterThanOrEqual(56);
-    // The ring and Eloísa have separate, centred hit areas in a shared column.
+    // Eloísa sits on the lower-right edge. Each visible icon must receive its own click.
     const buttonBounds = await accessButton.boundingBox();
     const eloisa = accessCell.getByTestId('clinical-access-eloisa-R1');
     await expect(eloisa).toBeVisible();
@@ -60,12 +64,27 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
       expect(bounds!.width).toBeGreaterThanOrEqual(24);
       expect(bounds!.height).toBeGreaterThanOrEqual(24);
     }
-    expect(buttonBounds!.x + buttonBounds!.width).toBeLessThanOrEqual(eloisaBounds!.x);
-    const leftInset = buttonBounds!.x - accessBounds!.x;
-    const rightInset =
-      accessBounds!.x + accessBounds!.width - eloisaBounds!.x - eloisaBounds!.width;
-    expect(Math.min(leftInset, rightInset)).toBeGreaterThanOrEqual(0);
-    expect(Math.abs(leftInset - rightInset)).toBeLessThanOrEqual(1);
+    expect(eloisaBounds!.x).toBeGreaterThan(buttonBounds!.x + buttonBounds!.width / 2);
+    expect(eloisaBounds!.y).toBeGreaterThanOrEqual(buttonBounds!.y + buttonBounds!.height / 2);
+    expect(eloisaBounds!.x + eloisaBounds!.width).toBeLessThanOrEqual(
+      accessBounds!.x + accessBounds!.width
+    );
+    expect(eloisaBounds!.y + eloisaBounds!.height).toBeLessThanOrEqual(
+      accessBounds!.y + accessBounds!.height
+    );
+    for (const control of [accessButton, eloisa]) {
+      await control.click({ trial: true });
+    }
+    const bed = row.locator('td').nth(1);
+    const code = await bed.getByText('R1', { exact: true }).boundingBox();
+    const config = bed.getByRole('button', { name: 'Configuración de cama' });
+    const plus = await config.locator('svg').boundingBox();
+    expect(plus!.x).toBeGreaterThanOrEqual(code!.x + code!.width);
+    expect(plus!.y).toBeLessThan(code!.y);
+    await config.click();
+    await expect(page.getByRole('menuitem', { name: 'Agregar cuna' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(config).toBeFocused();
     // Its ring holds the four topics around the explorer and fits on screen at both zooms.
     await accessButton.click();
     const ring = page.getByTestId('clinical-access-menu');
@@ -87,8 +106,9 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     await expect(accessButton).toBeFocused();
     expect(accessBounds!.x).toBeGreaterThanOrEqual(identityBounds!.x + identityBounds!.width - 1);
     expect(await diagnosisText.evaluate(element => getComputedStyle(element).webkitLineClamp)).toBe(
-      '2'
+      '3'
     );
+    await expect(vitals.locator('.font-semibold').first()).toHaveCSS('font-size', '10px');
     await expect(deviceCell.getByText('SNG')).toBeVisible();
     await expect(deviceCell.getByTitle(/Sonda nasogástrica/)).toBeVisible();
     expect(vitalBounds!.x + vitalBounds!.width).toBeLessThanOrEqual(deviceBounds!.x + 1);
@@ -103,11 +123,17 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     );
     expect(viewportBounds).not.toBeNull();
     expect(shellBounds).not.toBeNull();
-    expect(viewportBounds!.x - shellBounds!.x).toBeGreaterThanOrEqual(56);
+    const toolbar = await page.getByTestId('census-staff-and-sync').boundingBox();
+    const tableInset = viewportBounds!.x - shellBounds!.x;
+    const toolbarInset = toolbar!.x - viewportBounds!.x;
+    expect(tableInset).toBeGreaterThanOrEqual(12);
+    expect(toolbarInset).toBeGreaterThan(0);
     expect(
-      shellBounds!.x + shellBounds!.width - viewportBounds!.x - viewportBounds!.width
-    ).toBeGreaterThanOrEqual(23);
-    expect(shellBounds!.width - viewportBounds!.width).toBeGreaterThanOrEqual(79);
+      Math.abs(shellBounds!.width - viewportBounds!.width - 2 * tableInset)
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(viewportBounds!.width - toolbar!.width - 2 * toolbarInset)).toBeLessThanOrEqual(
+      1
+    );
     expect(shellBackground).toBe('rgba(0, 0, 0, 0)');
     for (const section of await movementSections.all()) {
       const bounds = await section.boundingBox();

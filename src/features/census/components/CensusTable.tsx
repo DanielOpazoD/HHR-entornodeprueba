@@ -11,6 +11,7 @@ import React, {
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { NursingScalesVisibleContext } from '@/features/census/hooks/useNursingScalesVisible';
+import { hasCustomCensusWidths } from '../controllers/censusTableColumnProfileController';
 import { CensusTableViewport } from './CensusTableViewport';
 import { CensusTableHeader } from '@/features/census/components/CensusTableHeader';
 import { CensusTableBody } from '@/features/census/components/CensusTableBody';
@@ -201,6 +202,9 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
         <CensusTableViewport accessProfile={bodyProps.accessProfile}>
           <table
             data-testid="census-table"
+            data-fit-columns={
+              !headerProps.isEditMode && !hasCustomCensusWidths(headerProps.columns)
+            }
             className="text-left border-collapse print:text-xs relative text-[12px] leading-tight table-fixed"
             style={tableStyle}
           >
