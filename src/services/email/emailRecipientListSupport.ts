@@ -144,3 +144,10 @@ export const buildEnsuredGlobalEmailRecipientList = (
   updatedByUid: normalizeString(input.updatedByUid),
   updatedByEmail: normalizeString(input.updatedByEmail),
 });
+
+export interface RecipientReview {
+  shared: GlobalEmailRecipientList | null;
+  added: string[];
+  removed: string[];
+  resolve: (apply: boolean) => void;
+}

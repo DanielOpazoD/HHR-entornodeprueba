@@ -137,7 +137,13 @@ export interface SyncCensusRecipientListInput {
 
 export const executeSyncCensusRecipientList = async (
   input: SyncCensusRecipientListInput
-): Promise<ApplicationOutcome<{ skipped: boolean }>> => {
+): Promise<
+  ApplicationOutcome<{
+    skipped: boolean;
+    list?: GlobalEmailRecipientList;
+    conflict?: GlobalEmailRecipientList | null;
+  }>
+> => {
   try {
     const activeList = resolveRecipientListForSelection(
       input.recipientLists,
@@ -152,13 +158,17 @@ export const executeSyncCensusRecipientList = async (
         activeList,
         recipients: input.recipients,
         actor: input.actor,
-      })
+      }),
+      activeList
     );
     if (saveResult.status !== 'success') {
-      return buildRecipientListServiceFailure({ skipped: false }, saveResult);
+      return buildRecipientListServiceFailure(
+        { skipped: false, conflict: saveResult.data?.conflict },
+        saveResult
+      );
     }
 
-    return createApplicationSuccess({ skipped: false });
+    return createApplicationSuccess({ skipped: false, list: saveResult.data?.list });
   } catch (error) {
     return buildRecipientListUnknownFailure(
       { skipped: false },
@@ -208,7 +218,7 @@ export const executeCreateCensusRecipientList = async (
       return buildRecipientListServiceFailure(null, saveResult);
     }
 
-    return createApplicationSuccess(createdList);
+    return createApplicationSuccess(saveResult.data?.list ?? createdList);
   } catch (error) {
     return buildRecipientListUnknownFailure(null, error, 'No se pudo crear la lista global.');
   }
@@ -243,20 +253,23 @@ export const executeRenameCensusRecipientList = async (
         description: input.activeList.description ?? '',
         recipients: input.recipients,
         actor: input.actor,
-      })
+      }),
+      input.activeList
     );
     if (saveResult.status !== 'success') {
       return buildRecipientListServiceFailure(null, saveResult);
     }
 
-    return createApplicationSuccess({
-      ...input.activeList,
-      name: resolvedName,
-      recipients: input.recipients,
-      updatedAt: new Date().toISOString(),
-      updatedByUid: input.actor?.uid ?? null,
-      updatedByEmail: input.actor?.email ?? null,
-    });
+    return createApplicationSuccess(
+      saveResult.data?.list ?? {
+        ...input.activeList,
+        name: resolvedName,
+        recipients: input.recipients,
+        updatedAt: new Date().toISOString(),
+        updatedByUid: input.actor?.uid ?? null,
+        updatedByEmail: input.actor?.email ?? null,
+      }
+    );
   } catch (error) {
     return buildRecipientListUnknownFailure(
       null,
@@ -281,7 +294,8 @@ export const executeDeleteCensusRecipientList = async (
     input.listId
   );
   const fallbackList = resolveRecipientListFallback(input.recipientLists, input.listId);
-  if (validationError || !fallbackList) {
+  const expected = resolveRecipientListForSelection(input.recipientLists, input.listId);
+  if (validationError || !fallbackList || !expected) {
     return buildRecipientListValidationFailure(
       { fallbackList: null },
       validationError || 'No se encontró lista alternativa.'
@@ -289,7 +303,7 @@ export const executeDeleteCensusRecipientList = async (
   }
 
   try {
-    const deleteResult = await deleteGlobalEmailRecipientListWithResult(input.listId);
+    const deleteResult = await deleteGlobalEmailRecipientListWithResult(input.listId, expected);
     if (deleteResult.status !== 'success') {
       return buildRecipientListServiceFailure({ fallbackList }, deleteResult);
     }

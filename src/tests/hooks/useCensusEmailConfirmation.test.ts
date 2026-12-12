@@ -92,7 +92,8 @@ it.each([0, 100, 249, 250, 300])('confirms a removal at %i ms exactly once', asy
   expect(result.current.showEmailConfig).toBe(false);
   expect(storage.load).toHaveBeenCalledTimes(reads);
   expect(storage.save).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ listId: 'a', recipients: edited })
+    expect.objectContaining({ listId: 'a', recipients: edited }),
+    expect.objectContaining({ id: 'a', recipients: initial })
   );
   act(() => {
     result.current.setShowEmailConfig(true);
@@ -114,7 +115,8 @@ it('flushes the original list before switching, including the cached selection',
   await tick();
   expect(result.current.recipients).toEqual(edited);
   expect(storage.save).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ listId: 'a', recipients: edited })
+    expect.objectContaining({ listId: 'a', recipients: edited }),
+    expect.objectContaining({ id: 'a', recipients: initial })
   );
 });
 
@@ -187,4 +189,30 @@ it('shares a slow save with confirmation and ignores its result after a session 
   await tick();
   expect(result.current.recipients).not.toEqual(edited);
   act(() => setSessionGeneration(null));
+});
+
+it('preserves the draft and requires explicit review before applying only the local changes', async () => {
+  const result = await edit();
+  const extra = 'added@example.invalid';
+  const remote = { id: 'a', name: 'A', recipients: [initial[0], 'remote@example.invalid'] };
+  storage.save.mockResolvedValueOnce({
+    status: 'failed',
+    data: { saved: false, conflict: remote },
+    issues: [{ kind: 'conflict', message: 'Lista modificada' }],
+  });
+  act(() => result.current.setRecipients([...initial, extra]));
+  await tick(350);
+  expect(result.current.recipients).toEqual([...initial, extra]);
+  expect(result.current.recipientReview?.shared).toEqual(remote);
+  expect(result.current.emailBlockedReason).toMatch(/destinatarios/i);
+  await tick(500);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+  act(() => result.current.recipientReview?.resolve(true));
+  await tick(300);
+  expect(result.current.recipients).toEqual([...remote.recipients, extra]);
+  expect(storage.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ recipients: [...remote.recipients, extra] }),
+    remote
+  );
+  expect(result.current.recipientReview).toBeUndefined();
 });

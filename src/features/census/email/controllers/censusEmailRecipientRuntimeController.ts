@@ -139,9 +139,15 @@ export const resolveBootstrapRecipientFallbackMessage = (result: RecipientUseCas
   );
 
 export const resolveRecipientSyncState = (
-  result: RecipientUseCaseResult<{ skipped?: boolean }>,
+  result: RecipientUseCaseResult<{
+    skipped?: boolean;
+    list?: GlobalEmailRecipientList;
+    conflict?: GlobalEmailRecipientList | null;
+  }>,
   recipients: string[]
 ): {
+  list?: GlobalEmailRecipientList;
+  conflict?: GlobalEmailRecipientList | null;
   recipientsSource: CensusRecipientSelectionSource | null;
   recipientsSyncError: string | null;
   lastRemoteRecipients: string[] | null;
@@ -159,11 +165,13 @@ export const resolveRecipientSyncState = (
       recipientsSource: 'firebase',
       recipientsSyncError: null,
       lastRemoteRecipients: recipients,
+      ...(result.data?.list && { list: result.data.list }),
     };
   }
 
   return {
     recipientsSource: null,
+    ...(result.data?.conflict !== undefined && { conflict: result.data.conflict }),
     recipientsSyncError: resolveApplicationOutcomeMessage(
       result,
       'No se pudo sincronizar la lista global compartida. Se mantiene la copia local.'

@@ -4,6 +4,8 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
+  type RecipientReview,
+  normalizeGlobalEmailRecipients,
 } from '@/services/email/emailRecipientListSupport';
 import { resolveDeferredRecipientSyncInput } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
@@ -12,6 +14,7 @@ import {
   buildRenameRecipientListMutationSpec,
   resolveRecipientMutationFailureMessage,
   resolveRecipientSelectionRuntimeState,
+  resolveActiveRecipientRuntimeState,
   resolveRecipientSyncState,
   resolveStoredRecipientRuntimeState,
   withRecipientListUseCases,
@@ -35,6 +38,7 @@ export interface UseCensusEmailRecipientListsParams {
 }
 
 export interface UseCensusEmailRecipientListsReturn {
+  recipientReview?: RecipientReview;
   flushRecipients: () => Promise<boolean> | undefined;
   recipients: string[];
   setRecipients: (recipients: string[]) => void;
@@ -49,7 +53,10 @@ export interface UseCensusEmailRecipientListsReturn {
   recipientsSyncError: string | null;
 }
 
-const initialSelection = () => ({
+const initialSelection = (): RecipientRuntimeState & {
+  recipientsReady: boolean;
+  conflict?: GlobalEmailRecipientList | null;
+} => ({
   ...resolveStoredRecipientRuntimeState(null),
   recipientsReady: false,
 });
@@ -122,9 +129,12 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
       const confirmed = next.lastRemoteRecipients;
       setState(current => ({
         ...current,
+        conflict: next.conflict,
         recipientLists: confirmed
           ? current.recipientLists.map(list =>
-              list.id === current.activeRecipientListId ? { ...list, recipients: confirmed } : list
+              list.id === current.activeRecipientListId
+                ? (next.list ?? { ...list, recipients: confirmed })
+                : list
             )
           : current.recipientLists,
         recipientsSource: next.recipientsSource ?? current.recipientsSource,
@@ -135,8 +145,46 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
     []
   );
 
+  const recipientReview = useMemo((): RecipientReview | undefined => {
+    const shared = state.conflict;
+    if (shared === undefined) return;
+    const before = state.lastRemoteRecipients ?? [];
+    const draft = normalizeGlobalEmailRecipients(state.recipients);
+    const current = shared?.recipients ?? [];
+    const added = draft.filter(address => !before.includes(address) && !current.includes(address));
+    const removed = before.filter(address => !draft.includes(address) && current.includes(address));
+    return {
+      shared,
+      added,
+      removed,
+      resolve: apply => {
+        setState(previous => {
+          if (previous !== state) return previous;
+          const other = state.recipientLists.filter(
+            list => list.id !== state.activeRecipientListId
+          );
+          const active = shared ?? other[0];
+          if (!active) return { ...initialSelection(), recipients: [], recipientsReady: true };
+          const list = shared
+            ? state.recipientLists.map(item => (item.id === shared.id ? shared : item))
+            : other;
+          const recipients =
+            apply && shared
+              ? [...current.filter(address => !removed.includes(address)), ...added]
+              : active.recipients;
+          return {
+            ...resolveActiveRecipientRuntimeState(list, active),
+            recipients,
+            recipientsReady: true,
+          };
+        });
+      },
+    };
+  }, [state]);
+
   return {
     ...state,
+    recipientReview,
     setRecipients,
     isRecipientsSyncing,
     setIsRecipientsSyncing,
@@ -397,6 +445,7 @@ export const useCensusEmailRecipientLists = ({
   const epoch = useSessionEpoch();
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const {
+    recipientReview,
     recipients,
     setRecipients,
     recipientLists,
@@ -472,7 +521,7 @@ export const useCensusEmailRecipientLists = ({
   });
 
   const flushRecipients = useCensusEmailRecipientDeferredSyncEffect({
-    enabled,
+    enabled: enabled && !recipientReview,
     canManageGlobalRecipientLists,
     recipientsReady,
     recipients,
@@ -504,6 +553,7 @@ export const useCensusEmailRecipientLists = ({
 
   return {
     flushRecipients,
+    recipientReview,
     recipients,
     setRecipients,
     recipientLists,

@@ -1,3 +1,6 @@
+import { doc, runTransaction } from 'firebase/firestore';
+import { defaultFirestoreServiceRuntime as runtime } from '@/services/storage/firestore/firestoreServiceRuntime';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { firestoreDb } from '@/services/storage/firestore';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
@@ -16,8 +19,7 @@ import {
   normalizeGlobalEmailRecipientList,
   normalizeGlobalEmailRecipientLists,
   normalizeGlobalEmailRecipients,
-  normalizeListName,
-  normalizeString,
+  areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
   type SaveGlobalEmailRecipientListInput,
 } from '@/services/email/emailRecipientListSupport';
@@ -29,40 +31,6 @@ export {
 };
 
 type GlobalEmailRecipientListOutcome<T> = ApplicationOutcome<T>;
-
-export const getGlobalEmailRecipientList = async (
-  listId: string
-): Promise<GlobalEmailRecipientList | null> => {
-  const result = await getGlobalEmailRecipientListWithResult(listId);
-  return result.status === 'success' ? result.data : null;
-};
-
-export const getGlobalEmailRecipientListWithResult = async (
-  listId: string
-): Promise<GlobalEmailRecipientListOutcome<GlobalEmailRecipientList | null>> => {
-  try {
-    const raw = await firestoreDb.getDoc<Partial<GlobalEmailRecipientList>>(
-      EMAIL_RECIPIENT_LISTS_COLLECTION,
-      listId
-    );
-    return createApplicationSuccess(normalizeGlobalEmailRecipientList(listId, raw));
-  } catch (error) {
-    recordOperationalErrorTelemetry('integration', 'get_global_email_recipient_list', error, {
-      code: 'email_recipient_list_fetch_failed',
-      message: 'Failed to fetch global recipient list.',
-      severity: 'error',
-      context: { listId },
-      userSafeMessage: 'No se pudo cargar la lista global de destinatarios.',
-    });
-    return createApplicationFailed(null, [
-      {
-        kind: 'unknown',
-        message: 'No se pudo cargar la lista global de destinatarios.',
-        userSafeMessage: 'No se pudo cargar la lista global de destinatarios.',
-      },
-    ]);
-  }
-};
 
 export const getGlobalEmailRecipientListsWithResult = async (): Promise<
   GlobalEmailRecipientListOutcome<GlobalEmailRecipientList[]>
@@ -96,52 +64,58 @@ export const getGlobalEmailRecipientListsWithResult = async (): Promise<
   }
 };
 
-export const saveGlobalEmailRecipientList = async ({
-  listId,
-  name,
-  description = null,
-  recipients,
-  updatedByUid = null,
-  updatedByEmail = null,
-}: SaveGlobalEmailRecipientListInput): Promise<void> => {
-  const result = await saveGlobalEmailRecipientListWithResult({
-    listId,
-    name,
-    description,
-    recipients,
-    updatedByUid,
-    updatedByEmail,
+// The snapshot is the one the editor saw, even if Firestore retries the callback.
+const writeList = async (
+  id: string,
+  expected: GlobalEmailRecipientList | null,
+  next: GlobalEmailRecipientList | null
+) => {
+  const session = guardAuthoringSession();
+  await runtime.ready;
+  const db = runtime.getDb();
+  const ref = doc(db, EMAIL_RECIPIENT_LISTS_COLLECTION, id);
+  return runTransaction(db, async transaction => {
+    session.check();
+    const snapshot = await transaction.get(ref);
+    session.check();
+    const current = normalizeGlobalEmailRecipientList(id, snapshot.data() ?? null);
+    const matches =
+      expected && current
+        ? expected.id === id &&
+          expected.updatedAt === current.updatedAt &&
+          expected.name === current.name &&
+          expected.description === current.description &&
+          areGlobalEmailRecipientsEqual(expected.recipients, current.recipients)
+        : expected === current;
+    if (!matches || (!next && !current)) return current;
+    if (next) transaction.set(ref, next);
+    else transaction.delete(ref);
+    return undefined;
   });
-  if (result.status !== 'success') {
-    throw new Error(
-      resolveApplicationOutcomeMessage(result, 'No se pudo guardar la lista global.')
-    );
-  }
 };
 
-export const saveGlobalEmailRecipientListWithResult = async ({
-  listId,
-  name,
-  description = null,
-  recipients,
-  updatedByUid = null,
-  updatedByEmail = null,
-}: SaveGlobalEmailRecipientListInput): Promise<
-  GlobalEmailRecipientListOutcome<{ saved: boolean }>
+const staleList = {
+  kind: 'conflict',
+  message: 'La lista cambió en otro equipo. Revisa los destinatarios antes de continuar.',
+} as const;
+
+export const saveGlobalEmailRecipientListWithResult = async (
+  input: SaveGlobalEmailRecipientListInput,
+  expected: GlobalEmailRecipientList | null = null
+): Promise<
+  GlobalEmailRecipientListOutcome<{
+    saved: boolean;
+    list?: GlobalEmailRecipientList;
+    conflict?: GlobalEmailRecipientList | null;
+  }>
 > => {
-  const normalizedNow = new Date().toISOString();
+  const { listId } = input;
   try {
-    await firestoreDb.setDoc<GlobalEmailRecipientList>(EMAIL_RECIPIENT_LISTS_COLLECTION, listId, {
-      id: listId,
-      name: normalizeListName(name),
-      description: normalizeString(description),
-      recipients: normalizeGlobalEmailRecipients(recipients),
-      scope: 'global',
-      updatedAt: normalizedNow,
-      updatedByUid: normalizeString(updatedByUid),
-      updatedByEmail: normalizeString(updatedByEmail),
-    });
-    return createApplicationSuccess({ saved: true });
+    const list = buildEnsuredGlobalEmailRecipientList(input);
+    const conflict = await writeList(listId, expected, list);
+    if (conflict !== undefined)
+      return createApplicationFailed({ saved: false, conflict }, [staleList]);
+    return createApplicationSuccess({ saved: true, list });
   } catch (error) {
     recordOperationalErrorTelemetry('integration', 'save_global_email_recipient_list', error, {
       code: 'email_recipient_list_save_failed',
@@ -161,10 +135,12 @@ export const saveGlobalEmailRecipientListWithResult = async ({
 };
 
 export const deleteGlobalEmailRecipientListWithResult = async (
-  listId: string
+  listId: string,
+  expected: GlobalEmailRecipientList
 ): Promise<GlobalEmailRecipientListOutcome<{ deleted: boolean }>> => {
   try {
-    await firestoreDb.deleteDoc(EMAIL_RECIPIENT_LISTS_COLLECTION, listId);
+    if ((await writeList(listId, expected, null)) !== undefined)
+      return createApplicationFailed({ deleted: false }, [staleList]);
     return createApplicationSuccess({ deleted: true });
   } catch (error) {
     recordOperationalErrorTelemetry('integration', 'delete_global_email_recipient_list', error, {
@@ -187,14 +163,8 @@ export const deleteGlobalEmailRecipientListWithResult = async (
 export const ensureGlobalEmailRecipientList = async (
   input: SaveGlobalEmailRecipientListInput
 ): Promise<GlobalEmailRecipientList> => {
-  const existing = await getGlobalEmailRecipientList(input.listId);
-  if (existing) {
-    return existing;
-  }
-
-  await saveGlobalEmailRecipientList(input);
-
-  return {
-    ...buildEnsuredGlobalEmailRecipientList(input),
-  };
+  const result = await saveGlobalEmailRecipientListWithResult(input);
+  const list = result.data.list ?? result.data.conflict;
+  if (list) return list;
+  throw new Error(resolveApplicationOutcomeMessage(result, 'No se pudo preparar la lista global.'));
 };
