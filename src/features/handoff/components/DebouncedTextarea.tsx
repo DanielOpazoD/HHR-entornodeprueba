@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface DebouncedTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;
@@ -38,17 +38,6 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     onChangeValueRef.current = onChangeValue;
   }, [localValue, value, onChangeValue]);
 
-  // Auto-resize function
-  const resizeTextarea = useCallback(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      const lineHeight = 20;
-      const minHeight = lineHeight * minRows;
-      textarea.style.height = `${Math.max(textarea.scrollHeight, minHeight)}px`;
-    }
-  }, [minRows]);
-
   // Sync local value with prop when not focused (State derivation pattern)
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue && !isFocused) {
@@ -56,10 +45,13 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     setPrevValue(value);
   }
 
-  // Trigger resize on value change
-  useEffect(() => {
-    resizeTextarea();
-  }, [localValue, resizeTextarea]);
+  // Native field sizing also reflows on width changes. Older browsers keep a scrollable fallback.
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (!field || window.CSS?.supports?.('field-sizing', 'content')) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  }, [localValue, minRows]);
 
   // Flush any pending debounced edit on unmount so switching shifts/views never drops
   // the last typed words; date-scoped callbacks reject stale cross-date flushes.
@@ -127,7 +119,7 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     <textarea
       {...props}
       ref={textareaRef}
-      className={`overflow-hidden resize-none ${className}`}
+      className={`field-sizing-content resize-none ${className}`}
       value={localValue}
       onChange={handleChange}
       onBlur={handleBlur}
