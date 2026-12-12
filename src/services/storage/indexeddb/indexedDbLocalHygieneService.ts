@@ -128,33 +128,31 @@ export const pruneOldSyncedLocalDailyRecords = async (
     }
 
     const cutoffDate = addCalendarDays(todayIso, -Math.max(1, retentionDays));
-    const oldKeys = await db.dailyRecords
-      .where('date')
-      .between('0000-01-01', cutoffDate, true, false)
-      .uniqueKeys();
-    if (oldKeys.length === 0) {
-      writeLastPruneTimestamp(nowMs);
-      return 0;
-    }
+    // Serialize with an edit that saves its day and enqueues its write together.
+    const count = await db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
+      const oldKeys = await db.dailyRecords
+        .where('date')
+        .between('0000-01-01', cutoffDate, true, false)
+        .uniqueKeys();
+      if (oldKeys.length === 0) return 0;
 
-    const queueTasks = await db.syncQueue.toArray();
-    const protectedDates = collectProtectedDatesFromSyncTasks(queueTasks);
-    for (const pendingDate of collectProtectedDatesFromPendingPatches()) {
-      protectedDates.add(pendingDate);
-    }
-    if (activeDate) {
-      protectedDates.add(activeDate);
-    }
+      const queueTasks = await db.syncQueue.toArray();
+      const protectedDates = collectProtectedDatesFromSyncTasks(queueTasks);
+      for (const pendingDate of collectProtectedDatesFromPendingPatches()) {
+        protectedDates.add(pendingDate);
+      }
+      if (activeDate) {
+        protectedDates.add(activeDate);
+      }
 
-    const prunableDates = oldKeys.filter(
-      (date): date is string => typeof date === 'string' && !protectedDates.has(date)
-    );
-    if (prunableDates.length > 0) {
-      await Promise.all(prunableDates.map(date => db.dailyRecords.delete(date)));
-    }
-
+      const prunableDates = oldKeys.filter(
+        (date): date is string => typeof date === 'string' && !protectedDates.has(date)
+      );
+      await db.dailyRecords.bulkDelete(prunableDates);
+      return prunableDates.length;
+    });
     writeLastPruneTimestamp(nowMs);
-    return prunableDates.length;
+    return count;
   } catch {
     return 0;
   }

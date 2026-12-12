@@ -8,7 +8,6 @@ import { localPersistence } from '@/services/storage/localpersistence/localPersi
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { sessionClosedTaskState } from '@/services/storage/sync/syncQueueTaskFactory';
 import {
-  deleteExpiredRetainedSyncTasksInTx,
   holdsDailyRecordProjection,
   purgeExpiredRetainedSyncQueueTasks as purgeExpiredInQuarantine,
   RETAINED_SYNC_QUEUE_TTL_MS,
@@ -42,9 +41,9 @@ const preserveSessionSyncQueue = async (
   ownerKey: string | null,
   now = Date.now()
 ): Promise<void> => {
-  await deleteExpiredRetainedSyncTasksInTx(now);
+  await purgeExpiredInQuarantine(now);
   for (const task of await hospitalDB.syncQueue.toArray()) {
-    if (task.id === undefined) continue;
+    if (task.id === undefined || task.status === 'RETIRED') continue;
     const owned = !task.ownerKey || task.ownerKey === ownerKey;
     const releases = holdsClearedDay(task);
     if (!owned && !releases) continue;
@@ -53,10 +52,9 @@ const preserveSessionSyncQueue = async (
       ...(releases ? { projectionReleased: true as const } : {}),
       // Unattributed legacy work is not silently adopted by the person signing in next.
       ...(owned ? { ownerKey: task.ownerKey || `unattributed:${task.opId}` } : {}),
-      // Already blocked sends and retired backups keep their original status and diagnosis.
-      ...(transitionsToClosed
-        ? { ...sessionClosedTaskState(), retainedAt: task.retainedAt ?? now }
-        : {}),
+      // Repeated closures must not extend the retention of a blocked task.
+      ...(transitionsToClosed ? sessionClosedTaskState() : {}),
+      retainedAt: transitionsToClosed ? now : (task.retainedAt ?? now),
     });
   }
 };
