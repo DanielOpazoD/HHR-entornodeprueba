@@ -148,6 +148,30 @@ describe('useExportManager readiness', () => {
     expect(result.current.isBackingUp).toBe(false);
   });
 
+  it('discards a handoff confirmation if the selected shift changes', async () => {
+    const { result, rerender } = renderHook(
+      (selectedShift: 'day' | 'night') =>
+        useExportManager({ ...defaultProps, currentModule: 'NURSING_HANDOFF', selectedShift }),
+      { initialProps: 'day' as 'day' | 'night' }
+    );
+    let confirm!: (accepted: boolean) => void;
+    confirmApi.confirm.mockReturnValueOnce(
+      new Promise<boolean>(resolve => {
+        confirm = resolve;
+      })
+    );
+    const pending = result.current.handleBackupHandoff();
+    await act(async () => vi.dynamicImportSettled());
+    expect(confirmApi.confirm).toHaveBeenCalledOnce();
+    rerender('night');
+    await act(async () => {
+      confirm(true);
+      await pending;
+    });
+    expect(backupExportArchiveUseCases.executeBackupHandoffPdf).not.toHaveBeenCalled();
+    expect(result.current.isArchived).toBe(false);
+  });
+
   it('rejects a different census day returned after handoff confirmation', async () => {
     let stable = mockRecord;
     confirmApi.confirm.mockImplementation(async () => {
