@@ -8,12 +8,7 @@ import {
 } from '../bridge/extensionHealthBridge';
 
 export type RayenExtensionConnectionState =
-  | 'checking'
-  | 'ready'
-  | 'degraded'
-  | 'blocked'
-  | 'offline'
-  | 'incompatible';
+  'checking' | 'ready' | 'degraded' | 'blocked' | 'offline' | 'incompatible';
 
 export interface RayenExtensionHealthState {
   connection: RayenExtensionConnectionState;
@@ -341,23 +336,15 @@ export const useRayenExtensionHealth = () => {
     });
     const scheduleRefresh = (): void => {
       if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      if (document.hidden) return;
       refreshTimer = window.setTimeout(() => {
         refreshTimer = null;
-        void refresh();
+        if (!document.hidden) void refresh();
       }, 100);
     };
-    const onFocus = (): void => {
-      scheduleRefresh();
-    };
-    const onVisibilityChange = (): void => {
-      if (!document.hidden) scheduleRefresh();
-    };
-    const onOnline = (): void => {
-      scheduleRefresh();
-    };
-    window.addEventListener('focus', onFocus);
-    window.addEventListener('online', onOnline);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', scheduleRefresh);
+    window.addEventListener('online', scheduleRefresh);
+    document.addEventListener('visibilitychange', scheduleRefresh);
     // La extensión empuja el estado sola (latido + transiciones de sesión):
     // un push fresco manda sobre cualquier chequeo en vuelo más antiguo.
     const unsubscribePush = subscribeToRayenExtensionHealthPush(report => {
@@ -374,9 +361,9 @@ export const useRayenExtensionHealth = () => {
       activePreflight.current = null;
       requestSequence.current += 1;
       if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener('online', onOnline);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', scheduleRefresh);
+      window.removeEventListener('online', scheduleRefresh);
+      document.removeEventListener('visibilitychange', scheduleRefresh);
       unsubscribePush();
     };
   }, [publishHealth, refresh]);
@@ -391,6 +378,8 @@ export const useRayenExtensionHealth = () => {
     }
     if (health.connection === 'checking') return undefined;
     const timer = window.setTimeout(() => {
+      // Al volver a la pestaña, visibilitychange comprueba el estado vigente.
+      if (document.hidden) return;
       recoveryAttempts.current += 1;
       void refresh({ showChecking: false });
     }, rayenExtensionHealthRecoveryDelayMs(recoveryAttempts.current));

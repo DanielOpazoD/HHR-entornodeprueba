@@ -439,6 +439,40 @@ describe('useRayenExtensionHealth', () => {
     expectConnection(result.current, 'blocked', false);
   });
 
+  it('pausa sondeos ocultos y comprueba una vez al volver, aunque coincidan red y foco', async () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    try {
+      mocks.requestHealth.mockResolvedValue({ report: null, error: 'Sin extensión' });
+      const view = renderHook(() => useRayenExtensionHealth());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expectConnection(view.result.current, 'offline', false);
+      window.dispatchEvent(new Event('focus'));
+      hidden.mockReturnValue(true);
+      await act(async () => {
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(3100);
+      });
+      expect(mocks.requestHealth).toHaveBeenCalledOnce();
+      hidden.mockReturnValue(false);
+      mocks.requestHealth.mockResolvedValue({ report: makeReport() });
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(101);
+      });
+      expect(mocks.requestHealth).toHaveBeenCalledTimes(2);
+      expectConnection(view.result.current, 'ready', true);
+      view.unmount();
+    } finally {
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('espacia los reintentos automáticos sin pasarse del techo', () => {
     expect(rayenExtensionHealthRecoveryDelayMs(0)).toBe(3_000);
     expect(rayenExtensionHealthRecoveryDelayMs(1)).toBe(6_000);
