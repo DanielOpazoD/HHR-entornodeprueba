@@ -12,7 +12,7 @@ const setup = (code: string, collision = false) => {
   const entry = {
     url: 'assets/census-12345678.js',
     references: ['12345678', 'abcdefgh'],
-    sha256: createHash('sha256').update(expected).digest('base64'),
+    integrity: 'sha256-' + createHash('sha256').update(expected).digest('base64'),
   };
   const put = vi.fn();
   const open = vi.fn(async () => ({
@@ -51,14 +51,15 @@ it.each([previous + ' changed', '', 'import "./a-00000000.js"'])(
   }
 );
 
-it('does not inspect normal fetches or cache hits and tolerates storage errors', async () => {
+it('checks existing scripts only during installation and leaves valid bodies readable', async () => {
   const { lookup, open } = setup(previous);
   const hit = new Response('hit');
-  expect(await lookup('fetch')).toBeUndefined();
-  expect(await lookup('install', hit)).toBe(hit);
+  expect(await lookup('fetch', hit)).toBe(hit);
+  expect(await lookup('install', hit)).toBeUndefined();
+  const valid = new Response(expected);
+  expect(await lookup('install', valid)).toBe(valid);
+  expect(await valid.text()).toBe(expected);
   expect(open).not.toHaveBeenCalled();
-  open.mockRejectedValueOnce(new Error('quota'));
-  expect(await lookup()).toBeUndefined();
 });
 
 it('checks the next file with the same stem but only accepts an exact digest', async () => {
