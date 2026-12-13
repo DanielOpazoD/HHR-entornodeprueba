@@ -9,7 +9,7 @@ import {
   resolveOccupiedBedTraceabilityChain,
   type PatientFlowReportResult,
 } from '../bedTraceabilityResolver';
-import { RayenPlanningStop } from '../domain/rayenPlanningStop';
+import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import { applyEgresoLookupFallback } from '../domain/applyEgresoLookupFallback';
 import { applyEgresoReport } from '../domain/applyEgresoReport';
 import { reconstructHistoricalSnapshotAtClose } from '../domain/historicalSnapshotReconstruction';
@@ -212,12 +212,8 @@ export const replanRayenStructure = async (
       ),
     ]);
   });
+  assertPreviousCensusDate(previousDate, previousRecord);
   if (previousRecord) {
-    if (previousRecord.date !== previousDate) {
-      throw new RayenPlanningStop(
-        'El censo previo quedó por verificar porque la fecha recibida no corresponde. Vuelve a sincronizar.'
-      );
-    }
     diff = scrubInvalidEpisodesFromDiff(
       appendConflicts(diff, previousCensusContinuityConflicts(previousRecord, record, diff)),
       invalidEpisodeIds

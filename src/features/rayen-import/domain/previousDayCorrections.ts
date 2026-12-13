@@ -6,7 +6,7 @@ import type { PatientData } from '@/types/domain/patient';
  * Reads authoritative records, preserves existing outcomes and nurse/admin editing limits,
  * Applies verified night admissions after ordinary sync confirmation; other corrections need acknowledgment.
  */
-import { RayenPlanningStop } from './rayenPlanningStop';
+import { assertPreviousCensusDate, RayenPlanningStop } from './rayenPlanningStop';
 import { planPreviousDayEdits } from './planPreviousDayEdits';
 import {
   buildHistoricalAdmissionPatch,
@@ -110,6 +110,8 @@ export const computePreviousDayEdits = async (
           `El censo del ${day} tiene cambios locales que no pudieron guardarse. Resuélvelos antes de sincronizar con Eloísa.`
         );
       }
+      assertPreviousCensusDate(day, authoritative);
+      if (local.hasPendingWrites) assertPreviousCensusDate(day, local.record);
       records.set(day, authoritative);
       if (local.hasPendingWrites && local.record) pendingLocalRecords.set(day, local.record);
     })
@@ -260,6 +262,7 @@ export const fileCrossDayCorrections = async (
       // Use the same authority as planning. A merged local read can already contain
       // an unconfirmed admission and incorrectly turn the remote correction into a no-op.
       const record = await port.getAuthoritativeForDate(day);
+      assertPreviousCensusDate(day, record);
       if (record) records.set(day, record);
     })
   );
@@ -359,6 +362,7 @@ export const fileCrossDayCorrections = async (
         session.check();
         const confirmedRecord = await port.getAuthoritativeForDate(correction.day);
         session.check();
+        assertPreviousCensusDate(correction.day, confirmedRecord);
         if (!confirmedRecord)
           throw new Error('No se confirmó el ingreso histórico antes de copiar el diagnóstico.');
         const missingPatch: typeof correction.diagnosisPatch = {};

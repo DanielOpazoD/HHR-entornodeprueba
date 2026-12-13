@@ -142,32 +142,46 @@ describe('previous clinical-day admission corrections', () => {
     ]);
   });
 
-  it('stops a historical admission if the session changes during the day read', async () => {
-    const plan = await computePreviousDayEdits(
-      repository,
-      motherAndNewbornDiff,
-      '2026-07-26',
-      false
-    );
-    vi.mocked(repository.getAuthoritativeForDate).mockImplementationOnce(async () => {
-      setSessionGeneration('another-session');
-      setSessionGeneration(null);
-      return historicalRecord;
+  it('rejects a different census date before proposing historical admissions', async () => {
+    vi.mocked(repository.getAuthoritativeForDate).mockResolvedValueOnce({
+      ...historicalRecord,
+      date: '2026-07-24',
     });
-
     await expect(
-      fileCrossDayCorrections(
-        repository,
-        { ...historicalRecord, date: '2026-07-26' },
-        { ...motherAndNewbornDiff, previousDayEdits: plan.edits },
-        '2026-07-26',
-        false,
-        () => 'movement-id',
-        { syncRunId: 'test' }
-      )
-    ).rejects.toThrow('sesión');
-    expect(repository.updatePartial).not.toHaveBeenCalled();
+      computePreviousDayEdits(repository, motherAndNewbornDiff, '2026-07-26', false)
+    ).rejects.toThrow('fecha recibida');
   });
+
+  it.each(['sesión', 'fecha recibida'])(
+    'detiene el ingreso histórico si cambia la %s durante la lectura',
+    async reason => {
+      const plan = await computePreviousDayEdits(
+        repository,
+        motherAndNewbornDiff,
+        '2026-07-26',
+        false
+      );
+      vi.mocked(repository.getAuthoritativeForDate).mockImplementationOnce(async () => {
+        if (reason === 'fecha recibida') return { ...historicalRecord, date: '2026-07-24' };
+        setSessionGeneration('another-session');
+        setSessionGeneration(null);
+        return historicalRecord;
+      });
+
+      await expect(
+        fileCrossDayCorrections(
+          repository,
+          { ...historicalRecord, date: '2026-07-26' },
+          { ...motherAndNewbornDiff, previousDayEdits: plan.edits },
+          '2026-07-26',
+          false,
+          () => 'movement-id',
+          { syncRunId: 'test' }
+        )
+      ).rejects.toThrow(reason);
+      expect(repository.updatePartial).not.toHaveBeenCalled();
+    }
+  );
 
   it('writes mother and clinical crib atomically into the preceding night census', async () => {
     const plan = await computePreviousDayEdits(
