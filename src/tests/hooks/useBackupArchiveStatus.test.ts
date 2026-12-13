@@ -104,6 +104,31 @@ describe('useBackupArchiveStatus lifecycle', () => {
     expect(controls.lookup).not.toHaveBeenCalled();
   });
 
+  it('keeps a confirmed backup when an earlier lookup finishes late', async () => {
+    const read = controls.deferred();
+    controls.lookup.mockImplementation(async () => {
+      await read.promise;
+      return {
+        status: 'success',
+        data: { exists: false, lookup: { exists: false, status: 'missing' } },
+        issues: [],
+      };
+    });
+    controls.storageReady.resolve();
+    controls.presenterReady.resolve();
+    const { result } = renderHook(() => useBackupArchiveStatus(props));
+    startLookup();
+    await vi.dynamicImportSettled();
+    expect(controls.lookup).toHaveBeenCalledOnce();
+    act(() => result.current.setIsArchived(true));
+    await act(async () => {
+      read.resolve();
+      await vi.dynamicImportSettled();
+    });
+    expect(result.current.isArchived).toBe(true);
+    expect(controls.present).not.toHaveBeenCalled();
+  });
+
   it('discards a pending lookup result after changing day', async () => {
     const read = controls.deferred();
     controls.lookup.mockImplementation(async () => {
@@ -123,10 +148,21 @@ describe('useBackupArchiveStatus lifecycle', () => {
     expect(controls.present).not.toHaveBeenCalled();
   });
 
+  it('does not load the notice presenter for a normal lookup', async () => {
+    controls.storageReady.resolve();
+    const { result } = renderHook(() => useBackupArchiveStatus(props));
+    startLookup();
+    await act(async () => vi.dynamicImportSettled());
+    expect(result.current.isArchived).toBe(true);
+    expect(controls.record).toHaveBeenCalledOnce();
+    expect(controls.present).not.toHaveBeenCalled();
+  });
+
   it.each(['warning', 'error'])(
     'discards an obsolete %s notice after its presenter loads',
     async channel => {
       controls.storageReady.resolve();
+      controls.lookup.mockResolvedValue({ ...outcome, status: 'degraded' });
       controls.present.mockReturnValue({
         channel,
         title: 'Respaldo',
@@ -148,6 +184,7 @@ describe('useBackupArchiveStatus lifecycle', () => {
   it('preserves the current lookup, archived state, telemetry and notice', async () => {
     controls.storageReady.resolve();
     controls.presenterReady.resolve();
+    controls.lookup.mockResolvedValue({ ...outcome, status: 'degraded' });
     controls.present.mockReturnValue({
       channel: 'warning',
       title: 'Respaldo',

@@ -71,15 +71,17 @@ export const runExportHandoffPdfAction = async ({
   notifications: ExportManagerNotifications;
 }): Promise<void> => {
   const prepared = await prepareExport(prepareContext);
-  if (!prepared?.record) return;
+  if (!prepared?.record || !isCurrent()) return;
   const exportRecord = prepared.record;
   const { executeExportHandoffPdf } = await loadBackupArchiveUseCases();
 
+  if (!isCurrent()) return;
   const outcome = await executeExportHandoffPdf({
     record: exportRecord,
     canPrint: () => isCurrent() && prepared.canPrint(),
     selectedShift,
   });
+  if (!isCurrent()) return;
   recordOperationalOutcome('export', 'export_handoff_pdf', outcome, {
     date: exportRecord?.date,
     context: { shift: selectedShift, module: currentModule },
@@ -91,6 +93,7 @@ export const runExportHandoffPdfAction = async ({
 
   const { presentBackupExportOutcome, dispatchExportManagerNotice } =
     await loadBackupExportPresentation();
+  if (!isCurrent()) return;
   const notice = presentBackupExportOutcome(outcome, {
     successTitle: 'PDF generado',
     partialTitle: 'Impresión abierta con observaciones',
@@ -120,7 +123,7 @@ export const runBackupCensusExcelAction = async ({
   notifications: ExportManagerNotifications;
 }): Promise<void> => {
   const prepared = await prepareExport(prepareContext);
-  if (!prepared?.record) return;
+  if (!prepared?.record || !isCurrent()) return;
   const stillValid = () => isCurrent() && prepared.canPrint();
   const { executeBackupCensusExcel } = await loadBackupArchiveUseCases();
   if (!isCurrent()) return;
@@ -179,6 +182,7 @@ export const runBackupHandoffPdfAction = async ({
 
   if (!print) {
     const buildBackupHandoffConfirmDescriptor = await loadBackupHandoffConfirmDescriptor();
+    if (!isCurrent()) return;
     const confirmed = await confirm(
       buildBackupHandoffConfirmDescriptor({
         recordDate: exportRecord.date,
@@ -186,15 +190,16 @@ export const runBackupHandoffPdfAction = async ({
         isArchived,
       })
     );
-    if (!confirmed) return;
+    if (!confirmed || !isCurrent()) return;
   }
 
   setIsBackingUp(true);
   try {
     const prepared = await prepareExport(prepareContext);
-    if (!prepared?.record) return;
+    if (!prepared?.record || !isCurrent()) return;
     const stableRecord = prepared.record;
     const { executeBackupHandoffPdf } = await loadBackupArchiveUseCases();
+    if (!isCurrent()) return;
     const outcome = await executeBackupHandoffPdf({
       record: stableRecord,
       print,
@@ -209,6 +214,7 @@ export const runBackupHandoffPdfAction = async ({
     });
     const { presentBackupExportOutcome, dispatchExportManagerNotice } =
       await loadBackupExportPresentation();
+    if (!isCurrent()) return;
     const notice = presentBackupExportOutcome(
       outcome,
       resolveBackupHandoffNoticeOptions(outcome, selectedShift)

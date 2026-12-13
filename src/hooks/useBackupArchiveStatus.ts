@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { scheduleWhenIdle, supportsIdleCallback } from '@/shared/runtime/deferredIdleSchedule';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
 const shouldCheckArchiveStatus = (currentDateString: string, currentModule: string): boolean =>
@@ -29,62 +32,51 @@ export const useBackupArchiveStatus = ({
   warning,
   error,
 }: UseBackupArchiveStatusParams) => {
-  const archiveStatusKey = `${currentDateString}|${currentModule}|${selectedShift}|${canVerifyArchiveStatus ? '1' : '0'}`;
-  const [archiveState, setArchiveState] = useState<{
-    key: string;
-    isArchived: boolean;
-  }>({
-    key: archiveStatusKey,
-    isArchived: false,
-  });
-  const isArchived = archiveState.key === archiveStatusKey ? archiveState.isArchived : false;
+  const epoch = useSessionEpoch();
+  const pendingLookup = useRef<symbol | null>(null);
+  const archiveStatusKey = `${epoch}|${currentDateString}|${currentModule}|${selectedShift}|${canVerifyArchiveStatus ? '1' : '0'}`;
+  const [archivedKey, setArchivedKey] = useState<string | null>(null);
+  const isArchived = archivedKey === archiveStatusKey;
   const setIsArchived = useCallback(
     (nextIsArchived: boolean) => {
-      setArchiveState({
-        key: archiveStatusKey,
-        isArchived: nextIsArchived,
-      });
+      // A completed write supersedes any earlier background lookup.
+      pendingLookup.current = null;
+      setArchivedKey(nextIsArchived ? archiveStatusKey : null);
     },
     [archiveStatusKey]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canVerifyArchiveStatus || !shouldCheckArchiveStatus(currentDateString, currentModule)) {
       return;
     }
 
     const backupType = currentModule === 'CENSUS' ? 'census' : 'handoff';
-    let isDisposed = false;
-    let timeoutId: number | undefined;
-    let idleCallbackId: number | undefined;
+    const lookup = Symbol();
+    pendingLookup.current = lookup;
+    const sameSession = sessionEpochGuard(epoch);
+    const stale = () => pendingLookup.current !== lookup || !sameSession();
 
-    const runLookup = () => {
-      void (async () => {
+    const runLookup = async () => {
+      if (stale()) return;
+      try {
         const { executeLookupBackupArchiveStatus } = await loadBackupStorageUseCases();
-        if (isDisposed) {
-          return;
-        }
+        if (stale()) return;
         const outcome = await executeLookupBackupArchiveStatus({
           backupType,
           date: currentDateString,
           shift: selectedShift,
         });
-        if (isDisposed) {
-          return;
-        }
+        if (stale()) return;
 
         recordOperationalOutcome('backup', 'lookup_archive_status', outcome, {
           date: currentDateString,
           context: { backupType, shift: selectedShift },
         });
-        setArchiveState({
-          key: archiveStatusKey,
-          isArchived: outcome.data.lookup.exists,
-        });
+        setArchivedKey(outcome.data.lookup.exists ? archiveStatusKey : null);
+        if (outcome.status === 'success') return;
         const presentBackupLookupOutcome = await loadBackupLookupOutcomePresenter();
-        if (isDisposed) {
-          return;
-        }
+        if (stale()) return;
         const notice = presentBackupLookupOutcome(outcome);
         // Background archive verification is opportunistic. Timeouts should stay silent and rely on
         // telemetry instead of interrupting the user when the main data flow is already healthy.
@@ -93,51 +85,25 @@ export const useBackupArchiveStatus = ({
         } else if (notice?.channel === 'error') {
           error(notice.title || 'Respaldo', notice.message);
         }
-      })().catch(caughtError => {
-        if (isDisposed) {
-          return;
-        }
-        const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : 'No se pudo cargar la verificación remota de respaldo.';
-        error('Verificación de respaldo fallida', message);
-      });
+      } catch {
+        if (!stale())
+          error('Verificación de respaldo fallida', 'No se pudo consultar el respaldo remoto.');
+      }
     };
 
-    if (typeof window === 'undefined') {
-      runLookup();
-      return;
-    }
-
-    const browserWindow = window as Window & {
-      requestIdleCallback?: (callback: IdleRequestCallback) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-
-    if (typeof browserWindow.requestIdleCallback === 'function') {
-      idleCallbackId = browserWindow.requestIdleCallback(() => {
-        runLookup();
-      });
+    let cancel: () => void;
+    if (supportsIdleCallback()) {
+      cancel = scheduleWhenIdle(() => void runLookup());
     } else {
-      timeoutId = window.setTimeout(() => {
-        runLookup();
-      }, 150);
+      const timer = window.setTimeout(() => void runLookup(), 150);
+      cancel = () => window.clearTimeout(timer);
     }
-
     return () => {
-      isDisposed = true;
-      if (typeof timeoutId === 'number') {
-        window.clearTimeout(timeoutId);
-      }
-      if (
-        typeof idleCallbackId === 'number' &&
-        typeof browserWindow.cancelIdleCallback === 'function'
-      ) {
-        browserWindow.cancelIdleCallback(idleCallbackId);
-      }
+      pendingLookup.current = null;
+      cancel();
     };
   }, [
+    epoch,
     archiveStatusKey,
     canVerifyArchiveStatus,
     currentDateString,
