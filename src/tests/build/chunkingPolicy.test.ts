@@ -31,6 +31,9 @@ describe('chunkingPolicy', () => {
   });
 
   it('keeps shared controls with their consumers and record events below the shell', () => {
+    expect(chunkForModule('/repo/src/components/layout/date-strip/actions/EmailDropdown.tsx')).toBe(
+      'toolbar-controls'
+    );
     expect(chunkForModule('/repo/src/components/ui/Time24Input.tsx')).toBe('offline-shared-ui');
     expect(chunkForModule('/repo/src/features/census/controllers/controllerResult.ts')).toBe(
       'offline-shared-core'

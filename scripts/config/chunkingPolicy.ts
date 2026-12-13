@@ -179,6 +179,7 @@ const VENDOR_RULES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     'vendor-react',
     [
+      '/node_modules/clsx/',
       '/node_modules/react/',
       '/node_modules/react-dom/',
       '/node_modules/react-error-boundary/',
@@ -323,6 +324,15 @@ export const chunkForModule = (
     return 'replanRayenStructure';
   }
   if (has('/src/features/audit-documents/')) return 'audit-documents';
+  // Keep the menu controls shared by both shells independent of the login bundle.
+  if (
+    has('/src/components/layout/date-strip/actions/') ||
+    has('/src/components/layout/date-strip/DateStripButtonControls.tsx') ||
+    has('/src/components/layout/date-strip/CensusOptionsMenu.tsx') ||
+    has('/src/hooks/useDropdownMenu.ts') ||
+    has('/src/hooks/usePortalPopoverRuntime.ts')
+  )
+    return 'toolbar-controls';
   if (startup?.login.has(moduleId)) return 'App';
   if (has('/src/components/layout/app-content/AppContentOverlays.tsx')) return undefined;
 
