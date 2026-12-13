@@ -415,6 +415,47 @@ describe('useClinicalDocumentDraftAutosave', () => {
     );
   });
 
+  it.each(['remote', 'locked', 'readonly', 'late-failure'])(
+    'does not flush a stale draft on close after %s',
+    async reason => {
+      const draft = buildDraft('<p>Cambio local</p>');
+      const failed = createDeferred<never>();
+      const props = {
+        draft,
+        pendingSnapshot: serializeClinicalDocument(draft),
+        canEdit: true,
+        isActive: true,
+        hasPendingRemoteUpdate: false,
+        hospitalId: 'hhr',
+        role: 'doctor_urgency',
+        persistReason: 'autosave' as const,
+        user: { uid: 'u1' },
+        dispatch: vi.fn(),
+        draftRef: { current: draft },
+        lastPersistedSnapshotRef: { current: '' },
+      };
+      const view = renderHook(useClinicalDocumentDraftAutosave, { initialProps: props });
+      const inFlight = reason === 'late-failure';
+      if (inFlight) {
+        executePersistClinicalDocumentEditorDraft.mockReturnValueOnce(failed.promise);
+        await act(() => vi.advanceTimersByTimeAsync(900));
+        expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledOnce();
+      }
+      view.rerender({
+        ...props,
+        canEdit: reason !== 'readonly',
+        hasPendingRemoteUpdate: reason === 'remote' || inFlight,
+        draft: reason === 'locked' ? { ...draft, isLocked: true } : draft,
+      });
+      if (inFlight)
+        await act(async () => {
+          failed.reject(new Error('network_down'));
+        });
+      view.unmount();
+      expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(inFlight ? 1 : 0);
+    }
+  );
+
   it('retains a failed draft for manual or online retry and pauses autosave on pending remote update', async () => {
     const draft = buildDraft('<p>Borrador offline</p>');
     const dispatch = vi.fn();
