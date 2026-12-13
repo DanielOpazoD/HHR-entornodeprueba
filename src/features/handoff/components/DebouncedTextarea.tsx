@@ -1,20 +1,22 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react';
 
 interface DebouncedTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;
   onChangeValue: (value: string) => void;
+  renderPrint?: (text: string) => React.ReactNode;
   debounceMs?: number;
   minRows?: number;
 }
 
 /**
  * Textarea component that maintains local state while typing
- * and only syncs with parent after a debounce delay or on blur.
+ * and flushes drafts on blur, tab hide or unmount.
  * Features auto-resizing height based on content.
  */
 export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
   value,
   onChangeValue,
+  renderPrint,
   className = '',
   debounceMs = 1000,
   minRows = 2,
@@ -27,20 +29,20 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
   const localValueRef = useRef(localValue);
   const propValueRef = useRef(value);
   const onChangeValueRef = useRef(onChangeValue);
-  // True only while the user has an un-flushed edit in the current focus
-  // session. Prevents a stale focused textarea from overwriting a remote
-  // handoff update when blur fires without any actual user typing.
-  const hasUserEditedRef = useRef(false);
-
   useLayoutEffect(() => {
     localValueRef.current = localValue;
     propValueRef.current = value;
     onChangeValueRef.current = onChangeValue;
+    // An acknowledged edit must not overwrite a subsequent remote note.
+    if (localValue === value && debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
   }, [localValue, value, onChangeValue]);
 
-  // Sync local value with prop when not focused (State derivation pattern)
+  // Keep the caret stable during remote updates and track accepted drafts.
   const [prevValue, setPrevValue] = useState(value);
-  if (value !== prevValue && !isFocused) {
+  if (value !== prevValue && (!isFocused || localValue === value)) {
     setLocalValue(value);
     setPrevValue(value);
   }
@@ -53,78 +55,69 @@ export const DebouncedTextarea: React.FC<DebouncedTextareaProps> = ({
     field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
   }, [localValue, minRows]);
 
-  // Flush any pending debounced edit on unmount so switching shifts/views never drops
-  // the last typed words; date-scoped callbacks reject stale cross-date flushes.
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-        if (hasUserEditedRef.current && localValueRef.current !== propValueRef.current) {
-          hasUserEditedRef.current = false;
-          onChangeValueRef.current(localValueRef.current);
-        }
-      }
-    };
+  // The timer is also the dirty flag. Clear it before notifying the parent so that
+  // hiding and unmounting in succession cannot submit a note twice.
+  const flush = useCallback(() => {
+    if (debounceTimerRef.current === null) return;
+    clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = null;
+    if (localValueRef.current !== propValueRef.current) {
+      onChangeValueRef.current(localValueRef.current);
+    }
   }, []);
 
+  useEffect(() => flush, [flush]);
+  useEffect(() => {
+    if (!isFocused) return;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [flush, isFocused]);
+
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    localValueRef.current = newValue;
-    hasUserEditedRef.current = true;
-    setLocalValue(newValue);
-
-    // Clear existing timer
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    // Set new debounce timer
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
-      hasUserEditedRef.current = false;
-      onChangeValueRef.current(newValue);
-    }, debounceMs);
+    localValueRef.current = e.target.value;
+    setLocalValue(e.target.value);
+    if (debounceTimerRef.current !== null) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(flush, debounceMs);
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     setIsFocused(false);
-
-    // Clear any pending debounce and sync immediately
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-
-    if (hasUserEditedRef.current && localValue !== value) {
-      onChangeValue(localValue);
+    if (debounceTimerRef.current !== null) {
+      flush();
     } else if (localValue !== value) {
       localValueRef.current = value;
       setLocalValue(value);
       setPrevValue(value);
     }
-
-    hasUserEditedRef.current = false;
-
-    if (props.onBlur) props.onBlur(e);
+    props.onBlur?.(e);
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     setIsFocused(true);
-    hasUserEditedRef.current = false;
     if (props.onFocus) props.onFocus(e);
   };
 
   return (
-    <textarea
-      {...props}
-      ref={textareaRef}
-      className={`field-sizing-content resize-none ${className}`}
-      value={localValue}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      onFocus={handleFocus}
-      rows={minRows}
-    />
+    <>
+      <textarea
+        {...props}
+        ref={textareaRef}
+        className={`field-sizing-content resize-none print:hidden ${className}`}
+        value={localValue}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        rows={minRows}
+      />
+      {/* Print what was typed without waiting for persistence. Untouched fields use remote updates. */}
+      {renderPrint?.(localValue !== prevValue ? localValue : value)}
+    </>
   );
 };

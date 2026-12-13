@@ -125,22 +125,22 @@ export const HandoffObservationsCell: React.FC<HandoffObservationsCellProps> = (
         {noteValue || <span className="text-slate-400 italic">Sin observaciones</span>}
       </div>
     ) : (
-      <>
-        <DebouncedTextarea
-          aria-label="Observaciones del paciente"
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-          title="Alt + ↑ o ↓ para cambiar de observación"
-          onKeyDown={navigateObservations}
-          value={noteValue}
-          onChangeValue={onNoteChange}
-          className="handoff-note print:hidden"
-          minRows={2}
-          debounceMs={1500}
-        />
-        <div className="hidden print:block w-full whitespace-pre-wrap break-words text-slate-800 print:text-[8px] print:leading-tight">
-          {noteValue}
-        </div>
-      </>
+      <DebouncedTextarea
+        aria-label="Observaciones del paciente"
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+        title="Alt + ↑ o ↓ para cambiar de observación"
+        onKeyDown={navigateObservations}
+        value={noteValue}
+        onChangeValue={onNoteChange}
+        className="handoff-note"
+        minRows={2}
+        debounceMs={1500}
+        renderPrint={text => (
+          <div className="hidden print:block w-full whitespace-pre-wrap break-words text-slate-800 print:text-[8px] print:leading-tight">
+            {text}
+          </div>
+        )}
+      />
     )}
   </td>
 );

@@ -84,6 +84,69 @@ describe('DebouncedTextarea', () => {
     expect(textarea.value).toBe('Nota AB + complemento remoto');
   });
 
+  it.each(['undo', 'remote'])('skips redundant writes after %s', reason => {
+    const save = vi.fn();
+    const { rerender } = render(<DebouncedTextarea value="A" onChangeValue={save} />);
+    const field = screen.getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'AB' } });
+    if (reason === 'undo') fireEvent.change(field, { target: { value: 'A' } });
+    else rerender(<DebouncedTextarea value="AB" onChangeValue={save} />);
+
+    vi.advanceTimersByTime(1000);
+    fireEvent.blur(field);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('prints pending edits immediately and otherwise uses the latest remote note', () => {
+    const save = vi.fn();
+    const note = (value: string) => (
+      <DebouncedTextarea
+        value={value}
+        onChangeValue={save}
+        renderPrint={text => <output>{text}</output>}
+      />
+    );
+    const { rerender } = render(note('A'));
+    const field = screen.getByRole('textbox');
+    fireEvent.focus(field);
+    rerender(note('B'));
+    expect(screen.getByRole('status')).toHaveTextContent('B');
+    fireEvent.change(field, { target: { value: 'AC' } });
+    expect(screen.getByRole('status')).toHaveTextContent('AC');
+    expect(save).not.toHaveBeenCalled();
+    rerender(note('AC'));
+    rerender(note('D'));
+    expect(screen.getByRole('status')).toHaveTextContent('D');
+    vi.advanceTimersByTime(1000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it.each(['pagehide', 'hidden'])('flushes only once on %s and keeps editing', reason => {
+    const save = vi.fn();
+    const { unmount } = render(<DebouncedTextarea value="A" onChangeValue={save} />);
+    const field = screen.getByRole('textbox');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'AB' } });
+    if (reason === 'hidden') {
+      const visibility = vi.spyOn(document, 'visibilityState', 'get');
+      visibility.mockReturnValue('visible');
+      fireEvent(document, new Event('visibilitychange'));
+      expect(save).not.toHaveBeenCalled();
+      visibility.mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+      visibility.mockRestore();
+    } else fireEvent(window, new Event('pagehide'));
+
+    expect(save).toHaveBeenCalledWith('AB');
+    vi.advanceTimersByTime(1000);
+    expect(save).toHaveBeenCalledTimes(1);
+    fireEvent.change(field, { target: { value: 'ABC' } });
+    fireEvent.blur(field);
+    unmount();
+    expect(save.mock.calls).toEqual([['AB'], ['ABC']]);
+  });
+
   it('flushes pending debounced edit on unmount', () => {
     const onChangeValue = vi.fn();
     const { unmount } = render(
