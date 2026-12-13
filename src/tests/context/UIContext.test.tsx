@@ -318,6 +318,24 @@ describe('UIContext', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('requires a fresh phrase when a new confirmation replaces another', async () => {
+    const { result } = renderHook(useUI, { wrapper: UIProvider });
+    const request = { message: 'Primera', requireInputConfirm: 'ELIMINAR' };
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.confirm(request);
+    });
+    const input = await screen.findByLabelText(/Escriba ELIMINAR para confirmar/);
+    fireEvent.change(input, { target: { value: 'ELIMINAR' } });
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
+    act(() => {
+      void result.current.confirm({ ...request, message: 'Segunda' });
+    });
+    await expect(first).resolves.toBe(false);
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+    expect(screen.getByLabelText(/Escriba ELIMINAR para confirmar/)).toHaveValue('');
+  });
+
   it('preserves the required confirmation phrase and keeps alerts open on Escape', async () => {
     let result: boolean | null = null;
     const Requester = () => {

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { ConfirmOptions } from '@/context/uiContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
@@ -60,45 +61,53 @@ export const useCensusEmailDeliveryActions = ({
   useLayoutEffect(() => {
     latestContext.current = { record, currentDateString };
   }, [record, currentDateString]);
+  const sending = useRef(false);
   const sendEmail = useCallback(async () => {
-    if (status === 'loading' || status === 'success') return;
-    const blockReason = resolveUpcEmailBlockReason(
-      latestContext.current.record,
-      latestContext.current.currentDateString
-    );
-    if (blockReason) {
-      setError(blockReason);
-      setStatus('error');
-      await alert(blockReason, 'Evaluación UPC pendiente');
-      return;
-    }
-    let delivery: Awaited<ReturnType<typeof loadCensusEmailDelivery>>;
+    if (sending.current || status === 'loading' || status === 'success') return;
+    sending.current = true;
     try {
-      delivery = await loadCensusEmailDelivery();
-    } catch (loadError) {
-      setError(resolveLazyEmailModuleError(loadError));
-      setStatus('error');
-      return;
+      const session = guardAuthoringSession();
+      const blockReason = resolveUpcEmailBlockReason(
+        latestContext.current.record,
+        latestContext.current.currentDateString
+      );
+      if (blockReason) {
+        setError(blockReason);
+        setStatus('error');
+        await alert(blockReason, 'Evaluación UPC pendiente');
+        return;
+      }
+      let delivery: Awaited<ReturnType<typeof loadCensusEmailDelivery>>;
+      try {
+        delivery = await loadCensusEmailDelivery();
+      } catch (loadError) {
+        setError(resolveLazyEmailModuleError(loadError));
+        setStatus('error');
+        return;
+      }
+      if (!session.isCurrent()) return;
+      await delivery.deliverCensusEmail({
+        currentDateString,
+        nurseSignature,
+        selectedYear,
+        selectedMonth,
+        selectedDay,
+        user,
+        role,
+        recipients,
+        message,
+        testModeEnabled,
+        testRecipient,
+        isAdminUser,
+        setStatus,
+        setError,
+        confirm,
+        alert,
+        latestContext,
+      });
+    } finally {
+      sending.current = false;
     }
-    await delivery.deliverCensusEmail({
-      currentDateString,
-      nurseSignature,
-      selectedYear,
-      selectedMonth,
-      selectedDay,
-      user,
-      role,
-      recipients,
-      message,
-      testModeEnabled,
-      testRecipient,
-      isAdminUser,
-      setStatus,
-      setError,
-      confirm,
-      alert,
-      latestContext,
-    });
   }, [
     alert,
     confirm,
