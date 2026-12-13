@@ -114,6 +114,10 @@ describe('emailRecipientListService', () => {
     ]);
 
     const result = await getGlobalEmailRecipientListsWithResult();
+    expect(firestoreDb.getDocs).toHaveBeenCalledWith(
+      'emailRecipientLists',
+      expect.objectContaining({ source: 'server' })
+    );
     expect(result.status).toBe('success');
     expect(result.data).toEqual([
       expect.objectContaining({

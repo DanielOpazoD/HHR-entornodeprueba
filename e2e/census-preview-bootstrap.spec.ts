@@ -1053,6 +1053,8 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
 
 test.describe('Laboratory orders in the census', () => {
   test.beforeEach(async ({ page, context }) => {
+    // Exercise today's order in regular preview builds, where past edits require confirmation.
+    await page.clock.setFixedTime(new Date(`${PREVIEW_BOOTSTRAP_DATE}T16:00:00Z`));
     await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
     const beds = buildCanonicalE2ERecord(PREVIEW_BOOTSTRAP_DATE).beds as Record<
       string,
