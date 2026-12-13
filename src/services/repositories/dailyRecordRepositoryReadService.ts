@@ -47,10 +47,6 @@ const loadDailyRecordRemoteLoader = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRemoteLoader')
 );
 
-/** Preload remote Firestore query chunks in parallel with auth/login bootstrap. */
-export const preloadDailyRecordRemoteReadPath = (): Promise<unknown> =>
-  Promise.all([loadDailyRecordRemoteLoader(), loadFirestoreRecordQueries()]);
-
 // Dev-only: the first time a remote read fails on localhost (usually an incomplete
 // localhost sign-in), emit one actionable hint. Never fires in test or production.
 const emitLocalSyncHintOnce = createLocalSyncHint({

@@ -50,10 +50,8 @@ const loadDailyRecordAdoptionService = createCachedRuntimeLoader(
 /** Load the read code and warm IndexedDB while credentials are checked. Each actual read still requires admission. */
 export const preloadDailyRecordReadPath = () =>
   Promise.all([
-    loadDailyRecordReadService().then(service => {
-      void service.preloadDailyRecordRemoteReadPath().catch(() => {});
-      return service;
-    }),
+    loadDailyRecordReadService(),
+    // The subscription service already imports the remote loader and Firestore queries.
     loadDailyRecordSyncService(),
     import('@/services/storage/indexeddb/indexedDbCore')
       .then(module => module.ensureDbReady())
