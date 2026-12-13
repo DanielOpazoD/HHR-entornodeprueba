@@ -110,6 +110,23 @@ describe('combined Syslab PDF download', () => {
     expect(merged.getPageCount()).toBe(3);
   });
 
+  it('does not save a web PDF if the viewer closes during the merge', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    mockFetchSyslabPdfArrayBuffer.mockResolvedValueOnce((await pdf.save()).buffer);
+    const viewer = new AbortController();
+    const pending = downloadCombinedSyslabPdf({
+      exams: selectedExams.slice(0, 1),
+      rut: 'synthetic',
+      signal: viewer.signal,
+      onProgress: ({ phase }) => {
+        if (phase === 'merging') viewer.abort();
+      },
+    });
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockDownloadBlob).not.toHaveBeenCalled();
+  });
+
   it('rejects mixed transports instead of leaking an extension report to the web proxy', async () => {
     await expect(
       downloadCombinedSyslabPdf({

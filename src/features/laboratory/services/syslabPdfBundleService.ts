@@ -26,12 +26,14 @@ const validateLinks = (links: string[]): string[] => {
 interface CombinedSyslabPdfRequest {
   exams: SyslabExamItem[];
   rut: string;
+  signal?: AbortSignal;
   onProgress?: (progress: SyslabPdfDownloadProgress) => void;
 }
 
 const downloadLegacyWebBundle = async ({
   exams,
   rut,
+  signal,
   onProgress,
 }: CombinedSyslabPdfRequest): Promise<SyslabPdfDownloadResult> => {
   const { PDFDocument } = await loadPdfLibGenerationRuntime();
@@ -44,7 +46,8 @@ const downloadLegacyWebBundle = async ({
       total: exams.length,
       pageCount: output.getPageCount(),
     });
-    const source = await PDFDocument.load(await fetchSyslabPdfArrayBuffer(exam.link!));
+    signal?.throwIfAborted();
+    const source = await PDFDocument.load(await fetchSyslabPdfArrayBuffer(exam.link!, signal));
     const pages = await output.copyPages(source, source.getPageIndices());
     pages.forEach(page => output.addPage(page));
     onProgress?.({
@@ -61,6 +64,7 @@ const downloadLegacyWebBundle = async ({
     total: exams.length,
     pageCount: output.getPageCount(),
   });
+  signal?.throwIfAborted();
   const bytes = await output.save();
   const filename = buildLabPdfFilename(exams, rut);
   onProgress?.({
@@ -69,6 +73,7 @@ const downloadLegacyWebBundle = async ({
     total: exams.length,
     pageCount: output.getPageCount(),
   });
+  signal?.throwIfAborted();
   downloadBlob(new Blob([bytes], { type: 'application/pdf' }), filename);
   return { filename, reportCount: exams.length, pageCount: output.getPageCount() };
 };
@@ -76,8 +81,10 @@ const downloadLegacyWebBundle = async ({
 export const downloadCombinedSyslabPdf = async ({
   exams,
   rut,
+  signal,
   onProgress,
 }: CombinedSyslabPdfRequest): Promise<SyslabPdfDownloadResult> => {
+  signal?.throwIfAborted();
   const links = exams.map(exam => exam.link || '');
   const validatedLinks = validateLinks(links);
   if (validatedLinks.length !== exams.length) {
@@ -92,5 +99,5 @@ export const downloadCombinedSyslabPdf = async ({
     throw new Error('Actualiza el visor antes de descargar informes de orígenes distintos.');
   }
 
-  return downloadLegacyWebBundle({ exams, rut, onProgress });
+  return downloadLegacyWebBundle({ exams, rut, signal, onProgress });
 };
