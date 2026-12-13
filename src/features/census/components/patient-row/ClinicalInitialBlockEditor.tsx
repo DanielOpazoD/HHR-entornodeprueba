@@ -108,9 +108,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   const saveDraft = async () => {
     if (readOnly) return;
     const patch = buildClinicalInitialBlockPatch(draft, professionalsCatalog, data);
-    if (draft.specialtyTouched && draft.specialtySelection === 'Otro') {
-      patch.specialty = 'Otro' as PatientData['specialty'];
-    }
+    if (Object.keys(patch).length === 0) return closeEditor();
     if (await saveState.save(() => onMultipleUpdate?.(patch))) closeEditor();
   };
 
@@ -187,9 +185,6 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                       specialtySelection: isKnownSpecialtyOption(configuredSpecialty)
                         ? configuredSpecialty
                         : 'Otro',
-                      specialtyOther: isKnownSpecialtyOption(configuredSpecialty)
-                        ? ''
-                        : configuredSpecialty,
                     }
                   : {}),
               }));
@@ -249,7 +244,6 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                   ...current,
                   specialtyTouched: true,
                   specialtySelection: event.target.value,
-                  specialtyOther: event.target.value === 'Otro' ? current.specialtyOther : '',
                 }))
               }
             >
