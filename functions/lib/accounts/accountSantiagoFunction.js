@@ -33,7 +33,11 @@ const createSantiagoAccountFunction = callableHandler => {
       maxInstances: 10,
       timeoutSeconds: 60,
     },
-    callableHandler
+    (request, response) => {
+      // Only the browser's CORS preflight is reusable. Every login still reaches the callable.
+      if (request.method === 'OPTIONS') response.setHeader('Access-Control-Max-Age', '600');
+      return callableHandler(request, response);
+    }
   );
   if (typeof callableHandler?.run === 'function') {
     Object.defineProperty(fn, 'run', {

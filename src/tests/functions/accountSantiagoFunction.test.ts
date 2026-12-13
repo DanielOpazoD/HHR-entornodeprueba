@@ -60,6 +60,7 @@ describe('Santiago Gen2 adapter with the real Gen1 callable protocol', () => {
     await withCallableServer(handler, async endpoint => {
       const response = await post(endpoint, { data: { synthetic: true } });
       expect(response.status).toBe(200);
+      expect(response.headers.has('access-control-max-age')).toBe(false);
       expect(response.headers.get('access-control-allow-origin')).toBe(origin);
       expect(await response.json()).toEqual({
         result: { received: { synthetic: true }, requestHeader: 'preserved' },
@@ -77,6 +78,7 @@ describe('Santiago Gen2 adapter with the real Gen1 callable protocol', () => {
         signal: AbortSignal.timeout(5000),
       });
       expect(response.status).toBe(204);
+      expect(response.headers.get('access-control-max-age')).toBe('600');
       expect(response.headers.get('access-control-allow-origin')).toBe(origin);
       expect(response.headers.get('access-control-allow-methods')).toBe('POST');
       expect(handler).not.toHaveBeenCalled();

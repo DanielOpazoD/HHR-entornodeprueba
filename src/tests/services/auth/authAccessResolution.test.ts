@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   authorizeCurrentFirebaseUser,
   authorizeFirebaseUser,
-  resolveFirebaseUserRoleForBootstrap,
   resolveFirebaseUserRole,
 } from '@/services/auth/authAccessResolution';
 
@@ -244,7 +243,7 @@ describe('authAccessResolution', () => {
     });
 
     await expect(
-      resolveFirebaseUserRoleForBootstrap({
+      resolveFirebaseUserRole({
         uid: 'bootstrap-1',
         email: 'bootstrap@hospital.cl',
       } as never)
