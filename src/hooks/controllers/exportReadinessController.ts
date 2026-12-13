@@ -1,3 +1,4 @@
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 
@@ -98,13 +99,22 @@ export const prepareRecordExport = async ({
     block(reason ?? (record ? 'date_changed' : 'no_record'));
     return null;
   }
+  // PDF generation, browser printing and upload can span multiple edits on the same day.
+  let invalidated = false;
   return {
     record,
     canPrint: () => {
+      if (invalidated) return false;
       const reason = check();
       const latestRecord = readRecord();
       if (reason || !latestRecord || latestRecord.date !== expectedDate) {
+        invalidated = true;
         return block(reason ?? 'date_changed');
+      }
+      if (!arePatchValuesDeepEqual(record, latestRecord)) {
+        invalidated = true;
+        warning('El censo cambió', 'Revisa la entrega actual y vuelve a generar el PDF.');
+        return false;
       }
       return true;
     },
