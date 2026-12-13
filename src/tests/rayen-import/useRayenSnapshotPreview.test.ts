@@ -19,10 +19,13 @@ import {
   RAYEN_SYNC_TIME_ZONE,
   type RayenSyncExecutionState,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import { RayenPlanningStop } from '@/features/rayen-import/domain/rayenPlanningStop';
 import { useRayenSnapshotPreview } from '@/features/rayen-import/hooks/useRayenSnapshotPreview';
 import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
 
 const mocks = vi.hoisted(() => ({
+  savePhysicians: vi.fn(),
+  validateEvidence: vi.fn(),
   applyConfirmedRayenImport: vi.fn(),
   prepareRayenStructuralPlan: vi.fn(),
 }));
@@ -36,8 +39,9 @@ vi.mock('@/features/rayen-import/hooks/prepareRayenStructuralPlan', () => ({
   prepareRayenStructuralPlan: mocks.prepareRayenStructuralPlan,
 }));
 
-vi.mock('@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync', () => ({
-  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => snapshot,
+vi.mock('@/hooks/useStaffQuery', () => ({
+  useProfessionalsQuery: () => ({ data: [], isSuccess: true }),
+  useSaveProfessionalsMutation: () => ({ mutate: mocks.savePhysicians }),
 }));
 
 vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async importOriginal => ({
@@ -50,11 +54,12 @@ vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async i
     measureEvidence: async <T>(operation: () => Promise<T>) => operation(),
     getHistoricalEvidenceMs: () => 0,
   }),
-  prepareRayenSnapshotEvidence: () => ({
-    valid: true,
-    isHistoricalDay: false,
-    reportDate: '2026-08-25',
-  }),
+  prepareRayenSnapshotEvidence: () =>
+    mocks.validateEvidence() ?? {
+      valid: true,
+      isHistoricalDay: false,
+      reportDate: '2026-08-25',
+    },
 }));
 
 const record = {
@@ -112,6 +117,7 @@ const snapshot = {
   capturedAt: '2026-08-25T10:00:00.000Z',
   facilityId: 1342,
   encounters: [],
+  physicians: [{ practitionerId: 'test-1', displayName: 'Médico de prueba' }],
 };
 
 const emptyBundle: RayenSyncBundle = {
@@ -251,6 +257,25 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
     vi.clearAllMocks();
   });
 
+  it('rejects an unrelated capture without publishing physicians', async () => {
+    mocks.validateEvidence.mockReturnValueOnce({ valid: false, error: 'Captura de otro turno' });
+    const harness = renderPreview();
+    await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
+    expect(harness.failRun).toHaveBeenCalledWith('apply_failed', 'run-1');
+    expect(mocks.prepareRayenStructuralPlan).not.toHaveBeenCalled();
+    expect(mocks.savePhysicians).not.toHaveBeenCalled();
+  });
+
+  it('does not save discovered physicians if reconciliation refuses the census', async () => {
+    mocks.prepareRayenStructuralPlan.mockRejectedValueOnce(
+      new RayenPlanningStop('Fecha incorrecta')
+    );
+    const harness = renderPreview();
+    await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
+    expect(harness.failRun).toHaveBeenCalledWith('apply_failed', 'run-1');
+    expect(mocks.savePhysicians).not.toHaveBeenCalled();
+  });
+
   it.each(['exclusions', 'plan'])(
     'discards a successful %s response after a session change',
     async stage => {
@@ -270,6 +295,7 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
       });
       await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
       expect(mocks.prepareRayenStructuralPlan).toHaveBeenCalledTimes(stage === 'plan' ? 1 : 0);
+      expect(mocks.savePhysicians).not.toHaveBeenCalled();
       expect(harness.structuralReplanRef.current).toBeNull();
       expect(harness.setState).not.toHaveBeenCalled();
       expect(harness.runClinicalStage).not.toHaveBeenCalled();
@@ -286,6 +312,7 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
 
     await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
 
+    expect(mocks.savePhysicians).toHaveBeenCalledTimes(1);
     expect(mocks.applyConfirmedRayenImport).not.toHaveBeenCalled();
     expect(harness.runClinicalStage).not.toHaveBeenCalled();
     expect(appliedState(harness.setState)).toMatchObject({
@@ -320,6 +347,7 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
     await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
 
     expect(mocks.prepareRayenStructuralPlan).not.toHaveBeenCalled();
+    expect(mocks.savePhysicians).not.toHaveBeenCalled();
     expect(harness.failRun).toHaveBeenCalledWith('apply_failed', 'run-1');
     expect(appliedState(harness.setState)).toMatchObject({
       error:

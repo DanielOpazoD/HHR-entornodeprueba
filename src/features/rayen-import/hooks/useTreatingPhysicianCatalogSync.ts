@@ -10,15 +10,19 @@ export const useTreatingPhysicianCatalogSync = () => {
   const { mutate: saveProfessionals } = useSaveProfessionalsMutation();
 
   return useCallback(
-    (snapshot: RayenCensusSnapshot): RayenCensusSnapshot => {
+    (snapshot: RayenCensusSnapshot) => {
       // Changes require the loaded catalog as their base; a failed read never supplies an empty base.
-      if (!catalogLoaded || !professionalsCatalog) return snapshot;
+      if (!catalogLoaded || !professionalsCatalog) return { snapshot };
       const merged = mergeDiscoveredTreatingPhysicians(
         professionalsCatalog,
         snapshot.physicians ?? []
       );
-      if (merged.changed) saveProfessionals({ next: merged.catalog, base: professionalsCatalog });
-      return enrichSnapshotWithTreatingPhysicianSpecialties(snapshot, merged.catalog);
+      return {
+        snapshot: enrichSnapshotWithTreatingPhysicianSpecialties(snapshot, merged.catalog),
+        saveDiscoveries: merged.changed
+          ? () => saveProfessionals({ next: merged.catalog, base: professionalsCatalog })
+          : undefined,
+      };
     },
     [catalogLoaded, professionalsCatalog, saveProfessionals]
   );

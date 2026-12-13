@@ -325,6 +325,31 @@ describe('treatingPhysicianCatalog', () => {
       });
     });
 
+    it('updates a repeated Rayen id once without mutating the catalog used as the write base', () => {
+      const original = {
+        name: 'Anterior',
+        phone: '123',
+        specialty: 'Cirugía',
+        rayenPractitionerId: '1',
+      };
+      const manual = { name: 'Manual', phone: '' };
+      const result = mergeDiscoveredTreatingPhysicians(
+        [original, manual],
+        [
+          { practitionerId: '1', displayName: 'Nuevo' },
+          { practitionerId: '2', displayName: 'Provisorio' },
+          { practitionerId: '2', displayName: 'Definitivo' },
+        ]
+      );
+      expect(original.name).toBe('Anterior');
+      expect(result.catalog).toEqual([
+        { name: 'Definitivo', phone: '', rayenPractitionerId: '2', source: 'rayen' },
+        manual,
+        { ...original, name: 'Nuevo', source: 'rayen' },
+      ]);
+      expect(result.catalog[1]).toBe(manual);
+    });
+
     it('keeps a same-name manual entry separate from a newly discovered Rayen identity', () => {
       const result = mergeDiscoveredTreatingPhysicians(
         [{ name: 'Angelica Vargas', phone: '123', specialty: 'Psiquiatría' }],
