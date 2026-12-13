@@ -1,5 +1,5 @@
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { queryClient, queryKeys } from '@/config/queryClient';
-import type { QueryFilters } from '@tanstack/react-query';
 import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
@@ -74,17 +74,8 @@ const appendVersionAudit = (
 
 export type CachedClinicalDocumentCountsByEpisode = Record<string, number>;
 
-const buildPresenceFiltersForEpisode = (episodeKey: string): QueryFilters => {
-  const prefix = queryKeys.clinicalDocuments.presence;
-  return {
-    queryKey: prefix,
-    predicate: query => query.queryKey.slice(prefix.length + 1).includes(episodeKey),
-  };
-};
-
-// The census presence key contains the day followed by the episodes shown on it.
-const refreshPresenceForEpisode = async (episodeKey: string) => {
-  const filters = buildPresenceFiltersForEpisode(episodeKey);
+const refreshPresenceForEpisode = async (hospitalId: string, episodeKey: string) => {
+  const filters = { queryKey: queryKeys.clinicalDocuments.presence(hospitalId, episodeKey) };
   // An initial read may still carry the count from before the write.
   await queryClient.cancelQueries(filters);
   await queryClient.invalidateQueries(filters);
@@ -94,14 +85,17 @@ const refreshPresenceForEpisode = async (episodeKey: string) => {
  * Reconciles cached census document-presence badges with a confirmed live snapshot
  * from the clinical documents workspace without issuing an extra Firestore read.
  */
-export const reconcileClinicalDocumentPresenceForEpisode = (
+const reconcileClinicalDocumentPresenceForEpisode = (
+  hospitalId: string,
   episodeKey: string,
   records: ClinicalDocumentRecord[]
 ): void => {
   const normalizedEpisodeKey = episodeKey.trim();
   if (!normalizedEpisodeKey) return;
 
-  const filters = buildPresenceFiltersForEpisode(normalizedEpisodeKey);
+  const filters = {
+    queryKey: queryKeys.clinicalDocuments.presence(hospitalId, normalizedEpisodeKey),
+  };
   const nextCount = records.filter(
     record => record.episodeKey === normalizedEpisodeKey && record.status !== 'archived'
   ).length;
@@ -126,7 +120,7 @@ export const executeCreateClinicalDocumentDraft = async (
   const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   try {
     const saved = await clinicalDocumentPort.createDraft(record, hospitalId);
-    void refreshPresenceForEpisode(saved.episodeKey);
+    void refreshPresenceForEpisode(hospitalId, saved.episodeKey);
     return createApplicationSuccess(saved);
   } catch (error) {
     return createApplicationFailed(null, [
@@ -167,12 +161,14 @@ export const subscribeClinicalDocumentsByEpisodeKeys = (
   dependencies: ClinicalDocumentUseCaseDependencies & { onError?: (error: Error) => void } = {}
 ): (() => void) => {
   const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
+  const isCurrentSession = sessionEpochGuard();
   return clinicalDocumentPort.subscribeByEpisodeKeys(
     episodeKeys,
     (documents, confirmed) => {
+      if (!isCurrentSession()) return;
       if (confirmed !== false && isFirestoreEnabled()) {
         for (const episodeKey of episodeKeys) {
-          reconcileClinicalDocumentPresenceForEpisode(episodeKey, documents);
+          reconcileClinicalDocumentPresenceForEpisode(hospitalId, episodeKey, documents);
         }
       }
       callback(documents, confirmed);
@@ -196,6 +192,7 @@ export const executePersistClinicalDocumentDraft = async (
       appendVersionAudit(record, actor, reason, now),
       hospitalId
     );
+    if (saved.status === 'archived') void refreshPresenceForEpisode(hospitalId, saved.episodeKey);
     return createApplicationSuccess(saved);
   } catch (error) {
     return createApplicationFailed(null, [
@@ -241,7 +238,7 @@ export const executeDeleteClinicalDocument = async (
 
   try {
     await clinicalDocumentPort.delete(documentId, hospitalId);
-    void refreshPresenceForEpisode(auditContext.episodeKey);
+    void refreshPresenceForEpisode(hospitalId, auditContext.episodeKey);
     return createApplicationSuccess(null);
   } catch (error) {
     return createApplicationFailed(null, [

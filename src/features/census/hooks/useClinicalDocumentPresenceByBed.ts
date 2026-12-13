@@ -1,3 +1,5 @@
+import { getActiveHospitalId } from '@/constants/activeHospital';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
@@ -16,7 +18,6 @@ const clinicalDocumentPresenceLogger = createScopedLogger('useClinicalDocumentPr
 
 interface UseClinicalDocumentPresenceByBedParams {
   unifiedRows: UnifiedBedRow[];
-  currentDateString: string;
   enabled: boolean;
 }
 
@@ -38,9 +39,10 @@ const serializeBedCounts = (counts: ClinicalDocumentCountsByBed): string => {
 
 export const useClinicalDocumentPresenceByBed = ({
   unifiedRows,
-  currentDateString,
   enabled,
 }: UseClinicalDocumentPresenceByBedParams): ClinicalDocumentCountsByBed => {
+  const hospitalId = getActiveHospitalId();
+  const epoch = useSessionEpoch();
   const bindings = useMemo(() => buildBedEpisodeBindings(unifiedRows), [unifiedRows]);
   const episodeKeys = useMemo(
     () => Array.from(new Set(bindings.map(binding => binding.episodeKey))).sort(),
@@ -53,13 +55,16 @@ export const useClinicalDocumentPresenceByBed = ({
   const results = useQueries({
     queries: enabled
       ? episodeKeys.map(episodeKey => ({
-          queryKey: [...queryKeys.clinicalDocuments.presence, currentDateString, episodeKey],
+          queryKey: [...queryKeys.clinicalDocuments.presence(hospitalId, episodeKey), epoch],
           enabled,
           queryFn: async () => {
             try {
               const { executeCountClinicalDocumentsByEpisodeKeys } =
                 await loadClinicalDocumentUseCases();
-              const outcome = await executeCountClinicalDocumentsByEpisodeKeys([episodeKey]);
+              const outcome = await executeCountClinicalDocumentsByEpisodeKeys(
+                [episodeKey],
+                hospitalId
+              );
               if (outcome.status === 'failed') {
                 throw new Error(
                   resolveApplicationOutcomeMessage(

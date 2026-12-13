@@ -26,7 +26,6 @@ it('retries the module import on the next query after a transient import failure
     () =>
       useClinicalDocumentPresenceByBed({
         unifiedRows,
-        currentDateString: '2026-03-05',
         enabled: true,
       }),
     { wrapper }

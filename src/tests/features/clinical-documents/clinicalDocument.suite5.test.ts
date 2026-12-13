@@ -293,7 +293,6 @@ describe('clinicalDocumentUseCases', () => {
   describe('clinicalDocumentUseCases', () => {
     it('updates the observed count on confirmed writes even if the initial read completes late', async () => {
       const draft = buildDraft();
-      const date = draft.sourceDailyRecordDate;
       let count = 0;
       let finishFirst!: (value: number) => void;
       const read = vi
@@ -306,7 +305,7 @@ describe('clinicalDocumentUseCases', () => {
         );
       const observe = (episodeKey: string, queryFn: () => Promise<number>) =>
         new QueryObserver(queryClient, {
-          queryKey: [...queryKeys.clinicalDocuments.presence, date, episodeKey],
+          queryKey: queryKeys.clinicalDocuments.presence('hhr', episodeKey),
           queryFn,
         });
       const target = observe(draft.episodeKey, read);
@@ -326,7 +325,10 @@ describe('clinicalDocumentUseCases', () => {
         delete: async () => {
           count--;
         },
-        saveDraft: async () => draft,
+        saveDraft: async (record: ClinicalDocumentRecord) => {
+          if (record.status === 'archived') count--;
+          return record;
+        },
       } as unknown as ClinicalDocumentPort;
       try {
         await executeCreateClinicalDocumentDraft(draft, 'hhr', { clinicalDocumentPort });
@@ -351,6 +353,16 @@ describe('clinicalDocumentUseCases', () => {
           'hhr',
           { deletedBy: actor.email, episodeKey: draft.episodeKey },
           { clinicalDocumentPort, writeAuditEvent }
+        );
+        await vi.waitFor(() => expect(target.getCurrentResult().data).toBe(0));
+        await executeCreateClinicalDocumentDraft(draft, 'hhr', { clinicalDocumentPort });
+        await vi.waitFor(() => expect(target.getCurrentResult().data).toBe(1));
+        await executePersistClinicalDocumentDraft(
+          { ...draft, status: 'archived' },
+          'hhr',
+          actor,
+          'manual',
+          { clinicalDocumentPort }
         );
         await vi.waitFor(() => expect(target.getCurrentResult().data).toBe(0));
         expect(otherRead).toHaveBeenCalledTimes(1);
@@ -439,16 +451,10 @@ describe('clinicalDocumentUseCases', () => {
 
     it('reconciles cached census presence badges on confirmed viewer snapshots without altering unconfirmed reads', () => {
       const draft = buildDraft();
-      const presenceQueryKey = [
-        ...queryKeys.clinicalDocuments.presence,
-        '2026-12-09',
-        draft.episodeKey,
-        'other-episode',
-      ];
-      queryClient.setQueryData(presenceQueryKey, {
-        [draft.episodeKey]: 1,
-        'other-episode': 1,
-      });
+      const presenceQueryKey = queryKeys.clinicalDocuments.presence('hhr', draft.episodeKey);
+      const otherHospital = queryKeys.clinicalDocuments.presence('other', draft.episodeKey);
+      queryClient.setQueryData(presenceQueryKey, { [draft.episodeKey]: 1 });
+      queryClient.setQueryData(otherHospital, { [draft.episodeKey]: 3 });
 
       let emitSnapshot: ((docs: ClinicalDocumentRecord[], confirmed?: boolean) => void) | undefined;
       const clinicalDocumentPort = {
@@ -471,21 +477,20 @@ describe('clinicalDocumentUseCases', () => {
         emitSnapshot?.([], false);
         expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
           [draft.episodeKey]: 1,
-          'other-episode': 1,
         });
 
         // Confirmed empty server snapshot clears only the target episode count in presence cache.
         emitSnapshot?.([], true);
         expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
           [draft.episodeKey]: 0,
-          'other-episode': 1,
         });
+
+        expect(queryClient.getQueryData(otherHospital)).toEqual({ [draft.episodeKey]: 3 });
 
         // Confirmed non-empty snapshot restores the episode count.
         emitSnapshot?.([draft], true);
         expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
           [draft.episodeKey]: 1,
-          'other-episode': 1,
         });
 
         unsubscribe();
@@ -501,7 +506,6 @@ describe('clinicalDocumentUseCases', () => {
         emitSnapshot?.([], true);
         expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
           [draft.episodeKey]: 1,
-          'other-episode': 1,
         });
         localUnsubscribe();
       } finally {

@@ -74,8 +74,8 @@ export const queryKeys = {
     catalog: () => ['staff', 'catalog'] as const,
   },
   clinicalDocuments: {
-    /** Census badges: which beds have clinical documents, and how many are drafts. */
-    presence: ['clinicalDocuments', 'presenceByBed'] as const,
+    presence: (hospitalId: string, episodeKey: string) =>
+      ['clinicalDocuments', 'presenceByBed', hospitalId, episodeKey] as const,
   },
   audit: {
     all: ['audit'] as const,

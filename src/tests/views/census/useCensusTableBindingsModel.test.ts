@@ -233,7 +233,6 @@ describe('useCensusTableBindingsModel', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith({
       unifiedRows: [],
-      currentDateString: '2026-03-10',
       enabled: false,
     });
     expect(result.current.isReady).toBe(true);
@@ -245,7 +244,6 @@ describe('useCensusTableBindingsModel', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith({
       unifiedRows: [],
-      currentDateString: '2026-03-10',
       enabled: true,
     });
     expect(result.current.isReady).toBe(true);
@@ -281,7 +279,6 @@ describe('useCensusTableBindingsModel', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenCalledWith({
       unifiedRows: [],
-      currentDateString: '2026-03-10',
       enabled: false,
     });
   });
