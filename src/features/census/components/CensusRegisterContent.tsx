@@ -9,6 +9,7 @@ import { CensusMovementActionsProvider } from '../context/CensusMovementActionsC
 import { CensusPrintHeader } from './CensusPrintHeader';
 import { CensusAttentionBar } from './CensusAttentionBar';
 import { CensusStaffHeader } from './CensusStaffHeader';
+import { CensusTableHiddenContext } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { CensusRegisterMainContent } from './CensusRegisterMainContent';
 import { CensusOperationalStateBanner } from './CensusOperationalStateBanner';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
@@ -248,14 +249,16 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                   onRayenBootstrapHandled={onRayenBootstrapHandled}
                 />
 
-                <CensusRegisterMainContent
-                  currentDateString={currentDateString}
-                  readOnly={editingReadOnly}
-                  accessProfile={accessProfile}
-                  attentionFilter={attentionFilter}
-                  onClearAttentionFilter={clearAttentionFilter}
-                  scoresAction={scoresAction}
-                />
+                <CensusTableHiddenContext.Provider value={explorer !== null}>
+                  <CensusRegisterMainContent
+                    currentDateString={currentDateString}
+                    readOnly={editingReadOnly}
+                    accessProfile={accessProfile}
+                    attentionFilter={attentionFilter}
+                    onClearAttentionFilter={clearAttentionFilter}
+                    scoresAction={scoresAction}
+                  />
+                </CensusTableHiddenContext.Provider>
 
                 {shouldRenderDeferredSections ? (
                   <Suspense
