@@ -301,7 +301,7 @@ export const persistRayenStructureThenClinical = async ({
       runSerializedPersistence(() => {
         const writePlan = plan;
         if (!isCurrent() || !writePlan) return Promise.resolve(null);
-        return applyConfirmedRayenImport({
+        const persistence = applyConfirmedRayenImport({
           ...writePlan,
           session,
           applyPreviousDays,
@@ -318,6 +318,10 @@ export const persistRayenStructureThenClinical = async ({
               runId
             ),
         });
+        // Give structural code priority, then preload only the runner code while saving.
+        // Clinical reads still wait for the commit and session checks in the clinical queue.
+        void import('../clinicalFillRunner').catch(() => undefined);
+        return persistence;
       }),
     persistenceOptions: {
       applyPreviousDays,
