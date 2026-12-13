@@ -2,7 +2,7 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { CirclePause, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 import '@/features/clinical-documents/styles/clinicalDocumentSheet.css';
 
@@ -210,7 +210,13 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       lastSavedAt={sheetModel.chrome.lastSavedAt}
       hasLocalDraftChanges={sheetModel.chrome.hasLocalDraftChanges}
       autosaveError={sheetModel.chrome.autosaveError}
-      onRetryAutosave={sheetModel.chrome.flushPendingAutosave}
+      onRetryAutosave={
+        sheetModel.canEdit &&
+        !sheetModel.selectedDocument.isLocked &&
+        !sheetModel.chrome.hasPendingRemoteUpdate
+          ? flushPendingAutosave
+          : undefined
+      }
     />
   ) : null;
 
@@ -284,24 +290,33 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         {sheetModel.chrome.hasPendingRemoteUpdate && (
           <div
             role="alert"
-            className="mx-auto mt-2 flex max-w-[820px] shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 shadow-sm"
+            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"
           >
-            <span>
-              Otro profesional actualizó este documento. El autoguardado está en pausa para evitar
-              sobrescribir cambios.
-            </span>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 basis-72 items-start gap-2">
+              <CirclePause
+                size={16}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0 text-amber-700"
+              />
+              <div>
+                <strong className="font-semibold">Autoguardado en pausa</strong>
+                <p>
+                  Otro profesional editó este documento. Cargar su versión reemplaza tu borrador.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={sheetModel.chrome.onApplyRemoteUpdate}
-                className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+                className="h-8 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cargar versión remota
               </button>
               <button
                 type="button"
                 onClick={sheetModel.chrome.onDismissRemoteUpdate}
-                className="rounded-md bg-amber-700 px-2.5 py-1 font-semibold text-white hover:bg-amber-800"
+                className="h-8 rounded-md border border-teal-700 bg-white px-2.5 font-semibold text-teal-800 hover:bg-teal-50"
               >
                 Mantener mis cambios
               </button>
