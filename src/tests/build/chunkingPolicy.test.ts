@@ -30,6 +30,19 @@ describe('chunkingPolicy', () => {
     );
   });
 
+  it('keeps shared controls with their consumers and record events below the shell', () => {
+    expect(chunkForModule('/repo/src/components/ui/Time24Input.tsx')).toBe('offline-shared-ui');
+    expect(chunkForModule('/repo/src/features/census/controllers/controllerResult.ts')).toBe(
+      'offline-shared-core'
+    );
+    for (const hook of ['useSyncQueueAlertCounts', 'useMoaVisibility']) {
+      expect(chunkForModule(`/repo/src/hooks/${hook}.ts`)).toBe('app-authenticated-shell');
+    }
+    expect(chunkForModule('/repo/src/services/storage/indexeddb/indexedDbRecordEvents.ts')).toBe(
+      'local-record-store'
+    );
+  });
+
   it('claims what the entry imports statically before a manual chunk can absorb it', () => {
     const importedIds: Record<string, string[]> = {
       '/repo/index.html': ['/repo/src/index.tsx'],
@@ -126,10 +139,11 @@ describe('chunkingPolicy', () => {
     );
   });
 
-  it('isolates shared commonjs helpers and keeps error-boundary with React', () => {
-    expect(chunkForModule('\u0000commonjsHelpers.js')).toBe('vendor-cjs-helpers');
+  it('shares one runtime for the preload and CommonJS helpers, separate from React', () => {
+    expect(chunkForModule('\u0000vite/preload-helper.js')).toBe('vendor-runtime');
+    expect(chunkForModule('\u0000commonjsHelpers.js')).toBe('vendor-runtime');
     expect(chunkForModule('/repo/node_modules/.vite/deps/commonjsHelpers.js')).toBe(
-      'vendor-cjs-helpers'
+      'vendor-runtime'
     );
     expect(
       chunkForModule('/repo/node_modules/react-error-boundary/dist/react-error-boundary.js')
@@ -152,7 +166,6 @@ describe('chunkingPolicy', () => {
       'census-view'
     );
     expect(chunkForModule('/repo/src/utils/htmlEscape.ts')).toBe('shared-runtime-loaders');
-    expect(chunkForModule('/repo/src/components/ui/Time24Input.tsx')).toBe('Time24Input');
     expect(
       chunkForModule('/repo/src/services/storage/firestore/firestoreDatabaseProvider.ts')
     ).toBe('firestoreDatabaseProvider');

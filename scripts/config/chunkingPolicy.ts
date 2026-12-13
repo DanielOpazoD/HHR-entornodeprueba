@@ -270,6 +270,7 @@ export const chunkForModule = (
   if (startup?.bootstrap.has(moduleId)) return 'app-bootstrap';
 
   if (
+    normalizedId.endsWith('/src/services/storage/indexeddb/indexedDbRecordEvents.ts') ||
     normalizedId.endsWith('/src/services/storage/indexeddb/indexedDbRecordService.ts') ||
     normalizedId.endsWith('/src/services/storage/indexeddb/indexedDbSettingsService.ts')
   ) {
@@ -297,7 +298,9 @@ export const chunkForModule = (
   ) {
     return 'census-view';
   }
-  if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'Time24Input';
+  if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'offline-shared-ui';
+  if (normalizedId.endsWith('/src/features/census/controllers/controllerResult.ts'))
+    return 'offline-shared-core';
   if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
     normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts')
@@ -325,6 +328,8 @@ export const chunkForModule = (
     has('/src/components/layout/AppContent.tsx') ||
     has('/src/components/layout/app-content/') ||
     has('/src/components/AppProviders.tsx') ||
+    has('/src/hooks/useMoaVisibility.ts') ||
+    has('/src/hooks/useSyncQueueAlertCounts.ts') ||
     has('/src/context/CensusContext.tsx')
   ) {
     return 'app-authenticated-shell';
@@ -341,8 +346,14 @@ export const chunkForModule = (
     if (shared) return shared;
   }
 
-  if (has('vite/preload-helper') || has('vite/modulepreload-polyfill')) return 'vendor-preload';
-  if (has('commonjsHelpers.js') || has('commonjs-dynamic-modules')) return 'vendor-cjs-helpers';
+  // Keep the small bundler helpers together, independent of React and feature chunks.
+  if (
+    has('vite/preload-helper') ||
+    has('vite/modulepreload-polyfill') ||
+    has('commonjsHelpers.js') ||
+    has('commonjs-dynamic-modules')
+  )
+    return 'vendor-runtime';
 
   return inNodeModules ? resolveVendorChunk(moduleId, normalizedId, graph) : undefined;
 };
