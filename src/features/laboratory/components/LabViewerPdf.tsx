@@ -29,7 +29,8 @@ const ReportViewer: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
   const [reloadAttempt, setReloadAttempt] = React.useState(0);
 
   React.useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     let objectUrl: string | null = null;
 
     const loadPdf = async () => {
@@ -45,14 +46,14 @@ const ReportViewer: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
       try {
         if (isSyslabExtensionLink(exam.link)) {
           await openSyslabPdfThroughExtension(exam.link);
-          if (!cancelled) {
+          if (!signal.aborted) {
             setPdfUrl(null);
             setIsLoading(false);
           }
           return;
         }
-        objectUrl = await fetchSyslabPdfBlobUrl(exam.link);
-        if (cancelled) {
+        objectUrl = await fetchSyslabPdfBlobUrl(exam.link, signal);
+        if (signal.aborted) {
           if (objectUrl) {
             URL.revokeObjectURL(objectUrl);
           }
@@ -60,7 +61,7 @@ const ReportViewer: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
         }
         setPdfUrl(`${objectUrl}#navpanes=0&scrollbar=1&zoom=110`);
       } catch (error) {
-        if (!cancelled) {
+        if (!signal.aborted) {
           setPdfUrl(null);
           setIsLoading(false);
           setLoadError(
@@ -73,7 +74,7 @@ const ReportViewer: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
     void loadPdf();
 
     return () => {
-      cancelled = true;
+      controller.abort();
       if (objectUrl) {
         URL.revokeObjectURL(objectUrl);
       }

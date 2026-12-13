@@ -40,6 +40,7 @@ import {
   checkSyslabConnection,
   searchSyslabExams,
   fetchSyslabExamDetails,
+  fetchSyslabPdfArrayBuffer,
   fetchSyslabPdfBlobUrl,
 } from '@/features/laboratory/services/syslabService';
 
@@ -110,6 +111,32 @@ describe('fetchSyslabPdfBlobUrl', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('returns the original PDF bytes directly for merging', async () => {
+    const buffer = new Uint8Array([1, 2, 3]).buffer;
+    mockFetch.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => buffer });
+    expect(await fetchSyslabPdfArrayBuffer('report')).toBe(buffer);
+  });
+
+  it('releases the fetch timer on a rejected request', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockRejectedValueOnce(new Error('offline'));
+      await expect(fetchSyslabPdfBlobUrl('report')).rejects.toThrow('offline');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry a closed PDF viewer', async () => {
+    const viewer = new AbortController();
+    viewer.abort();
+    await expect(fetchSyslabPdfBlobUrl('report', viewer.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('requests the proxied PDF with auth headers and returns a blob URL', async () => {

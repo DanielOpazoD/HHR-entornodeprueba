@@ -161,16 +161,21 @@ const fetchWithRetry = async (
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    options.signal?.throwIfAborted();
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-      const response = await fetch(url, {
-        ...options,
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeout);
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          ...options,
+          signal: options.signal
+            ? AbortSignal.any([options.signal, controller.signal])
+            : controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
 
       if (!response.ok) {
         const errorData = await readSyslabJson<{ error?: string }>(response).catch(error => {
@@ -187,6 +192,7 @@ const fetchWithRetry = async (
 
       return response;
     } catch (error) {
+      options.signal?.throwIfAborted();
       lastError = error instanceof Error ? error : new Error(String(error));
 
       // Don't retry on non-network errors (4xx, 5xx already parsed above)
@@ -358,7 +364,11 @@ export const fetchSyslabExamDetails = async (
   return readSyslabDetailsInBatches(links, fetchDetailsBatch, options);
 };
 
-const buildSyslabPdfBlob = async (examLink: string): Promise<Blob> => {
+export const fetchSyslabPdfArrayBuffer = async (
+  examLink: string,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> => {
+  signal?.throwIfAborted();
   if (isSyslabExtensionLink(examLink)) {
     throw new Error('Este informe se abre de forma segura mediante la extensión Eloísa.');
   }
@@ -377,20 +387,15 @@ const buildSyslabPdfBlob = async (examLink: string): Promise<Blob> => {
         body: JSON.stringify({ link: examLink }),
       }
     : { headers: authHeaders };
-  const response = await fetchWithRetry(url, request, 60_000);
-  const buffer = await response.arrayBuffer();
-  return new Blob([buffer], { type: 'application/pdf' });
+  const response = await fetchWithRetry(url, { ...request, signal }, 60_000);
+  return response.arrayBuffer();
 };
 
-export const fetchSyslabPdfArrayBuffer = async (examLink: string): Promise<ArrayBuffer> => {
-  if (isSyslabExtensionLink(examLink)) {
-    throw new Error('Este informe se abre de forma segura mediante la extensión Eloísa.');
-  }
-  const pdfBlob = await buildSyslabPdfBlob(examLink);
-  return pdfBlob.arrayBuffer();
-};
-
-export const fetchSyslabPdfBlobUrl = async (examLink: string): Promise<string> => {
-  const pdfBlob = await buildSyslabPdfBlob(examLink);
-  return URL.createObjectURL(pdfBlob);
+export const fetchSyslabPdfBlobUrl = async (
+  examLink: string,
+  signal?: AbortSignal
+): Promise<string> => {
+  const bytes = await fetchSyslabPdfArrayBuffer(examLink, signal);
+  signal?.throwIfAborted();
+  return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
 };
