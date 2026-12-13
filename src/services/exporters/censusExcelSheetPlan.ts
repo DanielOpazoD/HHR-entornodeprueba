@@ -209,7 +209,7 @@ export const buildCensusWorkbookPlan = ({
     const sheetDate = toSheetDate(record.date);
 
     if (record.date !== currentDateString) {
-      const recordLookupIndex = recordsForWorkbook.push(deepClone(record)) - 1;
+      const recordLookupIndex = recordsForWorkbook.push(record) - 1;
       sheetDescriptors.push({
         recordLookupIndex,
         recordDate: record.date,

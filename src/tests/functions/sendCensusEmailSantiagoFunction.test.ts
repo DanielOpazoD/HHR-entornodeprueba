@@ -327,6 +327,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         message: 'Correo enviado correctamente.',
         gmailId: 'gmail-999',
         censusDate: '2026-05-02',
+        workbookCutoffMs: expect.any(Number),
       });
     });
 

@@ -224,12 +224,13 @@ const createSendCensusEmailSantiagoHandler = ({
 
       // Never trust client-supplied records or sheet descriptors: build the workbook plan
       // exclusively from authoritative Firestore dailyRecords.
+      const cutoff = now();
       const workbookPlan =
         typeof runtime.buildCensusWorkbookPlan === 'function'
           ? runtime.buildCensusWorkbookPlan({
               monthRecords,
               currentDateString: date,
-              now: now(),
+              now: cutoff,
             })
           : { records: monthRecords, sheetDescriptors: undefined };
 
@@ -294,6 +295,7 @@ const createSendCensusEmailSantiagoHandler = ({
           message: 'Correo enviado correctamente.',
           gmailId: gmailResponse?.id || undefined,
           censusDate: date,
+          workbookCutoffMs: cutoff.getTime(),
         })
       );
     } catch {

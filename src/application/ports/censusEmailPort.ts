@@ -8,7 +8,9 @@ import {
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
 export interface CensusEmailDeliveryPort {
-  sendEmailWithResult: (payload: CensusEmailSendPayload) => Promise<ApplicationOutcome<void>>;
+  sendEmailWithResult: (
+    payload: CensusEmailSendPayload
+  ) => Promise<ApplicationOutcome<number | undefined>>;
   uploadBackupWithResult: (blob: Blob, date: string) => Promise<ApplicationOutcome<void>>;
 }
 
@@ -27,7 +29,7 @@ export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
     if (!result.success) {
       return toCensusEmailFailure('No se pudo enviar el correo de censo.', result.message);
     }
-    return createApplicationSuccess(undefined);
+    return createApplicationSuccess(result.workbookCutoffMs);
   },
   uploadBackupWithResult: async (blob, date) => {
     try {

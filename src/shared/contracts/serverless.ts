@@ -124,6 +124,7 @@ export const CensusEmailResponseSchema = z.object({
   message: z.string(),
   gmailId: z.string(),
   censusDate: z.optional(z.string()),
+  workbookCutoffMs: z.optional(z.number()),
 });
 
 export type CensusEmailResponse = z.infer<typeof CensusEmailResponseSchema>;

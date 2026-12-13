@@ -2229,7 +2229,7 @@ var buildCensusWorkbookPlan = ({
   normalizedRecords.forEach((record2) => {
     const sheetDate = toSheetDate(record2.date);
     if (record2.date !== currentDateString) {
-      const recordLookupIndex2 = recordsForWorkbook.push(deepClone(record2)) - 1;
+      const recordLookupIndex2 = recordsForWorkbook.push(record2) - 1;
       sheetDescriptors.push({
         recordLookupIndex: recordLookupIndex2,
         recordDate: record2.date,
@@ -7163,7 +7163,8 @@ var CensusEmailResponseSchema = object({
   success: boolean2(),
   message: string2(),
   gmailId: string2(),
-  censusDate: optional(string2())
+  censusDate: optional(string2()),
+  workbookCutoffMs: optional(number2())
 });
 
 // src/shared/census/upcEvaluationPolicy.ts

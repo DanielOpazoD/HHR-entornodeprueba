@@ -66,6 +66,7 @@ describe('sendCensusEmailUseCases', () => {
     const initializeDay = vi.fn().mockResolvedValue(undefined);
     const getMonthRecords = vi.fn().mockResolvedValue([...history, record]);
     const sendEmailWithResult = vi.fn().mockResolvedValue({
+      data: Date.parse('2026-03-06T19:42:00Z'),
       status: 'success',
       issues: [],
     });
@@ -107,6 +108,9 @@ describe('sendCensusEmailUseCases', () => {
         body: 'test',
       })
     );
+    expect(
+      buildCensusMasterBinaryMock.mock.calls[0][1].sheetDescriptors.at(-1).snapshotLabel
+    ).toMatch(/:42$/);
     expect(uploadBackupWithResult).toHaveBeenCalledTimes(1);
   });
 

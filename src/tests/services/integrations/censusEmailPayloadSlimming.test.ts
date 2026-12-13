@@ -1,3 +1,4 @@
+import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import type ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 
@@ -131,6 +132,15 @@ const sheetSnapshot = (workbook: ExcelJS.Workbook) =>
   });
 
 describe('census email payload slimming', () => {
+  it('reuses historical days without mutating the month when writing the workbook', async () => {
+    const before = JSON.stringify(month);
+    const plan = buildCensusWorkbookPlan({ monthRecords: month, currentDateString: '2026-03-06' });
+    expect(plan.records[0]).toBe(month[0]);
+    expect(plan.records.at(-1)).not.toBe(month.at(-1));
+    await buildCensusMasterWorkbook(plan.records, { sheetDescriptors: plan.sheetDescriptors });
+    expect(JSON.stringify(month) === before).toBe(true);
+  });
+
   it('builds exactly the same workbook without the derived clinical-sync data', async () => {
     const full = await buildCensusMasterWorkbook(month);
     const slim = await buildCensusMasterWorkbook(month.map(stripDerivedClinicalSync));

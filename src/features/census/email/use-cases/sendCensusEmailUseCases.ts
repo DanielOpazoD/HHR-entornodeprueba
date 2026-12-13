@@ -177,7 +177,7 @@ export const executeSendCensusEmail = async (
       return createApplicationFailed(null, [{ kind: 'validation', message: deliveryBlockReason }]);
     }
 
-    const cutoff = new Date();
+    const fallbackCutoffMs = Date.now();
     const sendResult = await censusEmailDeliveryPort.sendEmailWithResult({
       date: input.currentDateString,
       recipients: recipientsResult.recipients,
@@ -196,7 +196,7 @@ export const executeSendCensusEmail = async (
       const workbookPlan = buildCensusWorkbookPlan({
         monthRecords: filteredRecords,
         currentDateString: throughDate,
-        now: cutoff,
+        now: new Date(sendResult.data ?? fallbackCutoffMs),
       });
       const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
       session.check();
