@@ -132,7 +132,11 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
           isClinicalEventsOnlyDailyRecordPatch(partial);
         const unregisterPendingPatch = isRemoteAuthorityFirst
           ? () => {}
-          : registerPendingDailyRecordPatch(date, partial);
+          : registerPendingDailyRecordPatch(
+              date,
+              partial,
+              options?.baseRecord ?? previousRecordBeforeFreshness ?? freshRecord
+            );
         const previousRecord = queryClient.getQueryData<DailyRecordQueryResult>(
           getDailyRecordQueryKey(date)
         )?.record;
@@ -216,7 +220,11 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
           cachedRecord === context.previousRecord
         ) {
           context.unregisterPendingPatch();
-          context.unregisterPendingPatch = registerPendingDailyRecordPatch(date, payload.partial);
+          context.unregisterPendingPatch = registerPendingDailyRecordPatch(
+            date,
+            payload.partial,
+            cachedRecord
+          );
           setDailyRecordQueryData(
             queryClient,
             date,

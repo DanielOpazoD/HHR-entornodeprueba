@@ -9,7 +9,8 @@
 
 import React, { Suspense, useId, useMemo, useState } from 'react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { Printer, FlaskConical } from 'lucide-react';
+import { FlaskConical } from 'lucide-react';
+import { RequestPrintButton } from '../RequestPrintButton';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
@@ -114,8 +115,7 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
   );
   const totalCopies = pages.length;
   let printLabel = 'Imprimir';
-  if (signing.busy) printLabel = 'Cargando firma…';
-  else if (totalCopies > orderCount) printLabel = `Imprimir ${totalCopies} copias`;
+  if (totalCopies > orderCount) printLabel = `Imprimir ${totalCopies} copias`;
   else if (orderCount > 1) printLabel = `Imprimir ${orderCount} órdenes`;
 
   return (
@@ -148,19 +148,11 @@ const ExamRequestDialog: React.FC<ExamRequestModalProps & { severalPatients: boo
                   : `${active.selectedExams.size} exámenes`}
               </span>
             )}
-            <button
-              type="button"
-              onClick={requests.print}
-              disabled={signing.busy}
-              aria-label={printLabel}
-              title={
-                signing.busy ? 'Esperando a que termine de cargar su firma o timbre' : printLabel
-              }
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-50"
-            >
-              <Printer size={14} aria-hidden="true" />
-              <span className="hidden sm:inline">{printLabel}</span>
-            </button>
+            <RequestPrintButton
+              onPrint={requests.print}
+              label={printLabel}
+              busyLabel={signing.busy ? 'Cargando firma…' : undefined}
+            />
           </>
         )
       }

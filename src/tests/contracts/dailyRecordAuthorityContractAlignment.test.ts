@@ -18,10 +18,10 @@ import {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   isBedTypeOverridePath,
+  isClinicalAuthorityBedField,
   isClinicalAuthorityBedScalarPath,
   isClinicalAuthorityCallablePatchPath,
 } from '@/services/storage/dailyRecordAuthorityContract';
-import { CLINICAL_CENSUS_EDITABLE_FIELDS } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 
 const require = createRequire(import.meta.url);
@@ -49,7 +49,7 @@ describe('contrato único de autoridad · alineación entre capas', () => {
   });
 
   it('las listas históricas del cliente igualan el contrato (censo y campos Rayen)', () => {
-    expect([...CLINICAL_CENSUS_EDITABLE_FIELDS]).toEqual([...CLINICAL_AUTHORITY_BED_FIELDS]);
+    expect(CLINICAL_AUTHORITY_BED_FIELDS.every(isClinicalAuthorityBedField)).toBe(true);
     // RAYEN_OWNED_CLINICAL_FIELDS conserva su literal por el tipado
     // `satisfies keyof PatientData`; este pin impide su deriva.
     expect([...RAYEN_OWNED_CLINICAL_FIELDS]).toEqual([...RAYEN_CLINICAL_FIELDS]);

@@ -213,6 +213,7 @@ describe('useExportManager', () => {
     expect(flushBeforeExport).toHaveBeenCalledTimes(1);
     expect(getStableRecordForExport).toHaveBeenCalledTimes(1);
     expect(backupExportArchiveUseCases.executeBackupCensusExcel).toHaveBeenCalledWith({
+      isCurrent: expect.any(Function),
       selectedYear: 2024,
       selectedMonth: 11,
       selectedDay: 28,

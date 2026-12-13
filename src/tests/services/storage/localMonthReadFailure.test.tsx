@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
+import { DataFactory } from '@/tests/factories/DataFactory';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@/services/storage/indexeddb/indexedDbCore';
@@ -37,6 +38,23 @@ describe('local monthly read failure reaches decisions', () => {
     await expect(getRecordsForMonth(2026, 4)).rejects.toThrow('synthetic toArray failure');
   });
 
+  it('reads the selected day inclusively without crossing the month or year in Dexie', async () => {
+    await core.hospitalDB.dailyRecords.bulkPut(
+      ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-02-01'].map(date =>
+        DataFactory.createMockDailyRecord(date)
+      )
+    );
+    expect((await getRecordsForMonth(2027, 1, '2027-01-02')).map(r => r.date)).toEqual([
+      '2027-01-02',
+      '2027-01-01',
+    ]);
+    expect((await getRecordsForMonth(2027, 1)).map(r => r.date)).toEqual([
+      '2027-01-03',
+      '2027-01-02',
+      '2027-01-01',
+    ]);
+  });
+
   it('keeps a successfully read empty month empty', async () => {
     expect(await getRecordsForMonth(2026, 4)).toEqual([]);
   });
@@ -58,6 +76,9 @@ describe('local monthly read failure reaches decisions', () => {
     localPersistence.records.save(day('2026-05-01'));
     expect((await getRecordsForMonth(2026, 4)).map(record => record.date)).toEqual([
       '2026-04-07',
+      '2026-04-02',
+    ]);
+    expect((await getRecordsForMonth(2026, 4, '2026-04-02')).map(r => r.date)).toEqual([
       '2026-04-02',
     ]);
     expect(await getRecordsForMonth(2026, 6)).toEqual([]);

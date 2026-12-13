@@ -1,3 +1,4 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { PatientData } from '@/types/domain/patient';
 
 const IGNORED_SLOT_AND_NAME_KEYS = new Set([
@@ -12,9 +13,6 @@ const IGNORED_SLOT_AND_NAME_KEYS = new Set([
   'namePartsSource',
   'identityStatus',
 ]);
-
-const isAccreditedEpisodeId = (episode: string): boolean =>
-  Boolean(episode) && !episode.startsWith('legacy_ep_');
 
 export const normalizePatientNameKey = (name?: string): string =>
   (name ?? '')
@@ -121,10 +119,8 @@ export const resolveUpcCellSubjectIdentity = (
   subject?: Partial<PatientData> | null
 ): string | null => {
   if (!subject) return null;
-  const episode = subject.clinicalEpisodeId?.trim() || '';
-  if (isAccreditedEpisodeId(episode)) {
-    return episode;
-  }
+  const episode = resolveAccreditedClinicalEpisodeId(subject);
+  if (episode) return episode;
   if (!hasOccupiedLegacyPayload(subject)) {
     return null;
   }
@@ -133,7 +129,15 @@ export const resolveUpcCellSubjectIdentity = (
   const name = subject.patientName?.trim() || '';
   const nameParts = serializeNameParts(subject);
   const rest = serializeLegacySubjectRest(subject);
-  return JSON.stringify(['legacy', episode, docType, rut, name, nameParts, rest]);
+  return JSON.stringify([
+    'legacy',
+    subject.clinicalEpisodeId?.trim() || '',
+    docType,
+    rut,
+    name,
+    nameParts,
+    rest,
+  ]);
 };
 
 export type LegacyUpcSubjectTuple = [

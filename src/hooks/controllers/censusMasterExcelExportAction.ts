@@ -13,6 +13,7 @@ const loadCensusMasterExcelExporter = async () =>
   );
 
 export interface RunCensusMasterExcelExportParams {
+  isCurrent: () => boolean;
   currentDateString: string;
   selectedYear: number;
   selectedMonth: number;
@@ -25,6 +26,7 @@ export interface RunCensusMasterExcelExportParams {
 }
 
 export const runCensusMasterExcelExportAction = async ({
+  isCurrent,
   currentDateString,
   selectedYear,
   selectedMonth,
@@ -42,9 +44,17 @@ export const runCensusMasterExcelExportAction = async ({
     warning,
     allowEmptyRecord: true,
   });
-  if (!prepared) return;
+  if (!prepared || !isCurrent()) return;
   const generateCensusMasterExcel = await loadCensusMasterExcelExporter();
-  const result = await generateCensusMasterExcel(selectedYear, selectedMonth, selectedDay);
+  const result = await generateCensusMasterExcel(
+    selectedYear,
+    selectedMonth,
+    selectedDay,
+    isCurrent
+  );
+  if (!isCurrent()) return;
+  if (result.outcome === 'success' && result.warning)
+    warning('Excel descargado con observaciones', result.warning);
   if (result.outcome === 'no_data') {
     notifyInfo('Sin datos para exportar', result.userSafeMessage);
     return;

@@ -64,6 +64,33 @@ describe('census email delivery runtime', () => {
     );
   });
 
+  it('requires an explicit resend after a lost receipt, until delivery is confirmed', async () => {
+    const params = createParams();
+    executeSend
+      .mockResolvedValueOnce({
+        status: 'failed',
+        issues: [{ code: 'delivery_unconfirmed', message: 'Sin respuesta' }],
+      })
+      .mockResolvedValue({ status: 'success', issues: [] });
+    await deliverCensusEmail(params);
+    params.confirm.mockResolvedValueOnce(false);
+    await deliverCensusEmail(params);
+    expect(params.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ confirmText: 'Ya revisé, reenviar' })
+    );
+    expect(executeSend).toHaveBeenCalledTimes(1);
+    await deliverCensusEmail(params);
+    expect(params.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ confirmText: 'Ya revisé, reenviar' })
+    );
+    params.confirm.mockResolvedValueOnce(false);
+    await deliverCensusEmail(params);
+    expect(params.confirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ confirmText: 'Aceptar' })
+    );
+    expect(executeSend).toHaveBeenCalledTimes(2);
+  });
+
   it('presents a delivery failure without reporting success', async () => {
     executeSend.mockResolvedValue({ status: 'failed', issues: [{ message: 'Fallo sintético' }] });
     const params = createParams();

@@ -1,11 +1,11 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { applyPatches } from '@/utils/patchUtils';
 import { isPlainObject } from '@/utils/recordGuards';
-import {
-  PENDING_LOCAL_CENSUS_PATCH_FIELDS,
-  isSameEpisodeForExplicitCensusPatch,
-} from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { buildSyncMutationIdentity } from '@/services/storage/sync/syncMutationIdentity';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import {
@@ -21,6 +21,7 @@ export const PENDING_DAILY_RECORD_PATCH_TTL_MS = 5 * 60 * 1000;
 interface PendingPatchEntry {
   id: string;
   patch: DailyRecordPatch;
+  episodeByBed: Record<string, string>;
   createdAt: number;
   expiresAt: number;
   mutationId: string;
@@ -36,8 +37,11 @@ let pendingPatchSequence = 0;
 const getNow = (): number => Date.now();
 
 const isTrackableExplicitCensusPath = (path: string): boolean => {
-  const [root, bedId, field] = path.split('.');
-  return Boolean(root === 'beds' && bedId && field && PENDING_LOCAL_CENSUS_PATCH_FIELDS.has(field));
+  const parts = path.split('.');
+  const [root, bedId, field] = parts;
+  return Boolean(
+    parts.length === 3 && root === 'beds' && bedId && field && isClinicalAuthorityBedField(field)
+  );
 };
 
 const filterTrackableExplicitCensusPatch = (patch: DailyRecordPatch): DailyRecordPatch => {
@@ -77,6 +81,13 @@ const normalizePersistedEntry = (value: unknown, now: number): PendingPatchEntry
   return {
     id,
     patch,
+    episodeByBed: isPlainObject(value.episodeByBed)
+      ? Object.fromEntries(
+          Object.entries(value.episodeByBed).filter(
+            (pair): pair is [string, string] => typeof pair[1] === 'string' && !!pair[1].trim()
+          )
+        )
+      : {},
     createdAt,
     expiresAt,
     mutationId,
@@ -212,27 +223,35 @@ const getPatchPathValue = (record: DailyRecord, path: string): unknown =>
     return (value as Record<string, unknown>)[segment];
   }, record);
 
-const findIncomingBedIdForSameEpisode = (
-  incomingRecord: DailyRecord,
-  previousRecord: DailyRecord,
-  previousBedId: string,
+// Keep the authored path for outbox release. Only the display follows a transfer.
+// On a second read the original bed may already belong to a different patient.
+const pendingTarget = (
+  entry: PendingPatchEntry,
+  path: string,
+  incoming: DailyRecord,
+  previous: DailyRecord,
   matchesEpisode = isSameEpisodeForExplicitCensusPatch
 ): string | undefined => {
-  const previousPatient = previousRecord.beds[previousBedId];
-  if (!previousPatient) {
-    return undefined;
-  }
-
-  return Object.keys(incomingRecord.beds).find(
-    incomingBedId =>
-      incomingBedId !== previousBedId &&
-      matchesEpisode(incomingRecord.beds[incomingBedId], previousPatient)
-  );
+  const [, bedId, field] = path.split('.');
+  if (!bedId || !field) return;
+  const episode = entry.episodeByBed[bedId];
+  const original = previous.beds[bedId];
+  const matches = (id: string) =>
+    episode
+      ? resolveAccreditedClinicalEpisodeId(incoming.beds[id]) === episode
+      : matchesEpisode(incoming.beds[id], original);
+  if (matches(bedId)) return path;
+  const targets = Object.keys(incoming.beds).filter(matches);
+  const target = targets[0];
+  if (targets.length !== 1 || !target || !resolveAccreditedClinicalEpisodeId(incoming.beds[target]))
+    return;
+  return `beds.${target}.${field}`;
 };
 
 export const registerPendingDailyRecordPatch = (
   date: string,
-  patch: DailyRecordPatch
+  patch: DailyRecordPatch,
+  base?: DailyRecord | null
 ): (() => void) => {
   const trackedPatch = filterTrackableExplicitCensusPatch(patch);
   if (Object.keys(trackedPatch).length === 0) {
@@ -241,7 +260,14 @@ export const registerPendingDailyRecordPatch = (
 
   const now = getNow();
   const mutationIdentity = buildSyncMutationIdentity();
+  const episodeByBed: Record<string, string> = {};
+  for (const path of Object.keys(trackedPatch)) {
+    const [, bed] = path.split('.');
+    const id = bed && resolveAccreditedClinicalEpisodeId(base?.beds[bed]);
+    if (bed && id) episodeByBed[bed] = id;
+  }
   const entry: PendingPatchEntry = {
+    episodeByBed,
     id: `${mutationIdentity.mutationId}_${++pendingPatchSequence}`,
     patch: trackedPatch,
     createdAt: now,
@@ -320,29 +346,12 @@ const collectPendingExplicitCensusPatch = (
   }
 
   const resolvedPatch: Record<string, unknown> = {};
-  pendingPatches.forEach(({ patch }) => {
-    Object.entries(patch as Record<string, unknown>).forEach(([path, value]) => {
-      const [root, bedId, field] = path.split('.');
-      if (root !== 'beds' || !bedId || !field || !PENDING_LOCAL_CENSUS_PATCH_FIELDS.has(field)) {
-        return;
-      }
-
-      if (matchesEpisode(incomingRecord.beds[bedId], previousRecord.beds[bedId])) {
-        resolvedPatch[path] = value;
-        return;
-      }
-
-      const movedBedId = findIncomingBedIdForSameEpisode(
-        incomingRecord,
-        previousRecord,
-        bedId,
-        matchesEpisode
-      );
-      if (movedBedId) {
-        resolvedPatch[`beds.${movedBedId}.${field}`] = value;
-      }
-    });
-  });
+  for (const entry of pendingPatches) {
+    for (const [path, value] of Object.entries(entry.patch)) {
+      const target = pendingTarget(entry, path, incomingRecord, previousRecord, matchesEpisode);
+      if (target) resolvedPatch[target] = value;
+    }
+  }
 
   return resolvedPatch as DailyRecordPatch;
 };
@@ -357,57 +366,32 @@ export const releaseConfirmedPendingDailyRecordPatches = (
     return;
   }
 
+  let changed = false;
   const nextEntries = pendingPatches.flatMap(entry => {
-    const patchRecord = { ...(entry.patch as Record<string, unknown>) };
-    const trackedEntries = Object.entries(patchRecord).filter(([path]) =>
-      isTrackableExplicitCensusPath(path)
-    );
-
-    if (trackedEntries.length === 0) {
-      return [];
-    }
-
-    trackedEntries.forEach(([path, value]) => {
-      const [, bedId, field] = path.split('.');
-      if (
-        bedId &&
-        !isSameEpisodeForExplicitCensusPatch(incomingRecord.beds[bedId], previousRecord.beds[bedId])
-      ) {
-        if (field) {
-          const movedBedId = findIncomingBedIdForSameEpisode(incomingRecord, previousRecord, bedId);
-          if (movedBedId) {
-            const movedPath = `beds.${movedBedId}.${field}`;
-            if (getPatchPathValue(incomingRecord, movedPath) === value) {
-              delete patchRecord[path];
-            }
-            return;
-          }
-        }
-        delete patchRecord[path];
+    const patch: Record<string, unknown> = {};
+    for (const [path, value] of Object.entries(entry.patch)) {
+      const target = pendingTarget(entry, path, incomingRecord, previousRecord);
+      if (!target || arePatchValuesDeepEqual(getPatchPathValue(incomingRecord, target), value)) {
+        changed = true;
+        continue;
       }
-    });
-
-    const remainingTrackedEntries = Object.entries(patchRecord).filter(([path]) =>
-      isTrackableExplicitCensusPath(path)
-    );
-
-    const isRemoteConfirmed =
-      remainingTrackedEntries.length > 0 &&
-      remainingTrackedEntries.every(
-        ([path, value]) => getPatchPathValue(incomingRecord, path) === value
-      );
-    if (remainingTrackedEntries.length === 0 || isRemoteConfirmed) {
-      return [];
+      // Older entries did not record the episode. Pin it before reusing the original bed.
+      const source = path.split('.')[1];
+      if (target !== path && source && !entry.episodeByBed[source]) {
+        const destination = target.split('.')[1];
+        const episode =
+          destination && resolveAccreditedClinicalEpisodeId(incomingRecord.beds[destination]);
+        if (episode) {
+          entry.episodeByBed[source] = episode;
+          changed = true;
+        }
+      }
+      patch[path] = value;
     }
-
-    return [
-      {
-        ...entry,
-        patch: patchRecord as DailyRecordPatch,
-      },
-    ];
+    return Object.keys(patch).length ? [{ ...entry, patch: patch as DailyRecordPatch }] : [];
   });
 
+  if (!changed) return;
   writeMemoryEntriesForDate(date, nextEntries);
   writePersistedEntriesForDate(date, nextEntries);
 };

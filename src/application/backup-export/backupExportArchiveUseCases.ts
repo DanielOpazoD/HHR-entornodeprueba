@@ -13,7 +13,7 @@ import type {
 import { defaultDailyRecordReadPort } from '@/application/ports/dailyRecordPort';
 import { defaultCensusEmailDeliveryPort } from '@/application/ports/censusEmailPort';
 import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
-import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
+import { censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { getShiftSchedule } from '@/utils/clinicalDayUtils';
 import { validateCriticalFields } from '@/services/validation/criticalFieldsValidator';
 import {
@@ -28,24 +28,6 @@ import {
   validateBackupCensusExcelInput,
   validateExportHandoffPdfInput,
 } from './backupExportArchiveContracts';
-
-const mergeMonthlyRecordsForBackup = (
-  monthRecords: CensusExportRecord[],
-  currentRecord: CensusExportRecord | null,
-  currentDateString: string,
-  limitDate: string
-): CensusExportRecord[] => {
-  const filteredRecords = monthRecords
-    .filter(record => record.date <= limitDate)
-    .sort((left, right) => left.date.localeCompare(right.date));
-
-  if (currentRecord && !filteredRecords.some(record => record.date === currentDateString)) {
-    filteredRecords.push(currentRecord);
-    filteredRecords.sort((left, right) => left.date.localeCompare(right.date));
-  }
-
-  return filteredRecords;
-};
 
 export interface BackupCensusExcelOutput {
   archivedDate: string;
@@ -67,29 +49,31 @@ export const executeBackupCensusExcel = async (
   }
 
   try {
+    const session = guardAuthoringSession();
+    const { selectedYear, selectedMonth, currentDateString: through, isCurrent } = normalizedInput;
+    const check = () => {
+      session.check();
+      if (isCurrent && !isCurrent())
+        throw new Error('La selección del censo cambió antes del respaldo.');
+    };
+    check();
     const monthRecords = await defaultDailyRecordReadPort.getMonthRecords(
-      normalizedInput.selectedYear,
-      normalizedInput.selectedMonth
+      selectedYear,
+      selectedMonth,
+      through
     );
-    const limitDate = `${normalizedInput.selectedYear}-${String(normalizedInput.selectedMonth + 1).padStart(2, '0')}-${String(
-      normalizedInput.selectedDay
-    ).padStart(2, '0')}`;
-
-    const filteredRecords = mergeMonthlyRecordsForBackup(
-      monthRecords,
-      normalizedInput.record,
-      normalizedInput.currentDateString,
-      limitDate
+    check();
+    // Only server-confirmed days belong in the archive. Never fill gaps with the active UI row.
+    const filteredRecords = monthRecords.filter(
+      record => record.date >= through.slice(0, 8) + '01' && record.date <= through
     );
-
-    if (filteredRecords.length === 0) {
-      return createApplicationFailed(null, [
-        { kind: 'validation', message: 'No hay registros para archivar.' },
-      ]);
-    }
+    const missing = censusMonthBlockReason(filteredRecords, through, 'Respaldo');
+    if (missing) return createApplicationFailed(null, [{ kind: 'validation', message: missing }]);
 
     const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
+    check();
     const binary = await buildCensusMasterBinary(filteredRecords);
+    check();
     const blob = new Blob([binary], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });

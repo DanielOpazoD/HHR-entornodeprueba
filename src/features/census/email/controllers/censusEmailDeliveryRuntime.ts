@@ -1,3 +1,4 @@
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { RefObject } from 'react';
 import type { UseCensusEmailDeliveryActionsParams } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
@@ -79,6 +80,10 @@ type DeliveryParams = Omit<UseCensusEmailDeliveryActionsParams, 'status' | 'reco
   >;
 };
 
+// Only the date and mode live in this tab. Never retain recipients or the message.
+const unconfirmed = new Set<string>();
+onSessionChange(() => unconfirmed.clear());
+
 export const deliverCensusEmail = async ({
   currentDateString,
   nurseSignature,
@@ -110,12 +115,17 @@ export const deliverCensusEmail = async ({
     await alert(confirmation.error, 'Revisa los destinatarios');
     return;
   }
+  const key = currentDateString + (isAdminUser && testModeEnabled ? '-test' : '');
+  const repeat = unconfirmed.has(key);
   const confirmed = await confirm({
-    title: 'Confirmar envío de censo',
-    message: confirmation.message,
-    confirmText: 'Aceptar',
+    title: repeat ? 'Envío anterior sin confirmar' : 'Confirmar envío de censo',
+    message: repeat
+      ? 'Revisa Enviados antes de continuar. El correo anterior podría haber llegado.\n\n' +
+        confirmation.message
+      : confirmation.message,
+    confirmText: repeat ? 'Ya revisé, reenviar' : 'Aceptar',
     cancelText: 'Cancelar',
-    variant: 'info',
+    variant: repeat ? 'warning' : 'info',
   });
   if (!confirmed || !session.isCurrent()) return;
   const latest = latestContext.current;
@@ -148,6 +158,8 @@ export const deliverCensusEmail = async ({
   });
 
   if (!session.isCurrent()) return;
+  if (result.issues.some(issue => issue.code === 'delivery_unconfirmed')) unconfirmed.add(key);
+  else if (isApplicationOutcomeNonFailure(result)) unconfirmed.delete(key);
   const presentation = resolveCensusEmailSendOutcomePresentation(result, {
     fallbackErrorMessage: 'No se pudo enviar el correo.',
     partialTitle: 'Envío completado con advertencias',

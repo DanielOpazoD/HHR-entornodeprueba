@@ -6,7 +6,10 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   }),
 }));
 
-import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
+import {
+  sendCensusEmailRequest,
+  UnconfirmedCensusDelivery,
+} from '@/services/integrations/censusEmailNetworkClient';
 
 const sent = { success: true, message: 'Enviado', gmailId: 'test', censusDate: '2026-12-12' };
 const ok = () => Response.json({ ...sent, exportPassword: 'legacy' });
@@ -49,7 +52,7 @@ describe('censusEmailNetworkClient', () => {
     ['malformed receipt', async () => Response.json({ success: true })],
   ] as const)('never repeats an uncertain delivery after %s', async (_, simulate) => {
     const send = vi.fn(simulate);
-    await expect(request(send)).rejects.toThrow(/antes de repetirlo/);
+    await expect(request(send)).rejects.toThrow(UnconfirmedCensusDelivery);
     expect(send).toHaveBeenCalledTimes(1);
   });
 

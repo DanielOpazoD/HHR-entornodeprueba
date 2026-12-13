@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DemographicsModal } from '@/features/census/components/demographics/DemographicsModal';
 import type { DemographicSubset } from '@/features/census/components/demographics/DemographicsModal';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { CLINICAL_CENSUS_EDITABLE_FIELDS } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 
 vi.mock('@/context/AuditContext', () => ({
   useAuditContext: () => ({
@@ -305,7 +305,7 @@ describe('DemographicsModal', () => {
 
   it('nunca emite campos de autoridad clínica: el guardado demográfico es estructural puro', () => {
     // Contrato con la separación de autoridad del repositorio: si el payload
-    // incluyera un campo de CLINICAL_CENSUS_EDITABLE_FIELDS, todo guardado
+    // incluyera un campo de CLINICAL_AUTHORITY_BED_FIELDS, todo guardado
     // demográfico sería rechazado con «mezcla campos clínicos y estructurales».
     const onSave = vi.fn();
     render(
@@ -323,8 +323,7 @@ describe('DemographicsModal', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     const emitted = Object.keys(onSave.mock.calls[0]?.[0] ?? {});
-    const clinical = new Set<string>(CLINICAL_CENSUS_EDITABLE_FIELDS);
-    expect(emitted.filter(field => clinical.has(field))).toEqual([]);
+    expect(emitted.filter(isClinicalAuthorityBedField)).toEqual([]);
   });
 
   it('keeps rapid name-part edits when saving official demographics', () => {

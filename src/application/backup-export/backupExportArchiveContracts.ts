@@ -9,6 +9,7 @@ type HandoffBackupRecord = HandoffPdfRecord &
   DailyRecordCudyrExportState;
 
 export interface BackupCensusExcelInput {
+  isCurrent?: () => boolean;
   selectedYear: number;
   selectedMonth: number;
   selectedDay: number;

@@ -1,3 +1,6 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { defaultCensusEmailDeliveryPort } from '@/application/ports/censusEmailPort';
+import { buildCensusMasterBinary } from '@/services/exporters/censusMasterWorkbook';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   executeBackupHandoffPdf,
@@ -21,6 +24,8 @@ const {
   uploadCudyrExcelWithResult: vi.fn(),
   generateCudyrMonthlyExcelBlob: vi.fn(),
 }));
+
+vi.mock('@/services/exporters/censusMasterWorkbook', () => ({ buildCensusMasterBinary: vi.fn() }));
 
 vi.mock('@/services/pdf/handoffPdfGenerator', () => ({
   generateHandoffPdf,
@@ -153,6 +158,52 @@ describe('backupExportArchiveUseCases', () => {
     expect(monthRecordsSpy).not.toHaveBeenCalled();
   });
 
+  it.each(['complete', 'gap', 'missing today', 'session', 'selection'])(
+    'archives only the complete authorised census (%s)',
+    async scenario => {
+      const days = [1, 2, 3, 4].map(n => ({ date: '2026-03-0' + n, beds: {} }));
+      const records = days.filter(
+        (_, i) => !((scenario === 'gap' && i === 1) || (scenario === 'missing today' && i === 2))
+      );
+      const read = vi
+        .spyOn(defaultDailyRecordReadPort, 'getMonthRecords')
+        .mockResolvedValue(records as never);
+      const upload = vi
+        .spyOn(defaultCensusEmailDeliveryPort, 'uploadBackupWithResult')
+        .mockResolvedValue({ status: 'success', issues: [], data: undefined });
+      let current = true;
+      const build = vi
+        .mocked(buildCensusMasterBinary)
+        .mockReset()
+        .mockImplementation(async () => {
+          if (scenario === 'session') setSessionGeneration('other');
+          if (scenario === 'selection') current = false;
+          return new Uint8Array([1]);
+        });
+      try {
+        const result = await executeBackupCensusExcel({
+          selectedYear: 2026,
+          selectedMonth: 2,
+          selectedDay: 3,
+          currentDateString: '2026-03-03',
+          record: days[2] as never,
+          isCurrent: () => current,
+        });
+        expect(read).toHaveBeenCalledWith(2026, 2, '2026-03-03');
+        expect(result.status).toBe(scenario === 'complete' ? 'success' : 'failed');
+        expect(upload).toHaveBeenCalledTimes(scenario === 'complete' ? 1 : 0);
+        if (scenario === 'complete') expect(build).toHaveBeenCalledWith(days.slice(0, 3));
+        if (scenario === 'gap' || scenario === 'missing today') {
+          expect(build).not.toHaveBeenCalled();
+          expect(result.issues[0].message).toContain(
+            scenario === 'gap' ? '02-03-2026' : '03-03-2026'
+          );
+        }
+      } finally {
+        setSessionGeneration(null);
+      }
+    }
+  );
   it('prints and archives the same PDF once, without rebuilding it', async () => {
     const pdf = new Blob(['original']);
     generateHandoffPdf.mockResolvedValueOnce(pdf);

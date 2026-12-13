@@ -219,7 +219,7 @@ describe('useAppContentRuntime', () => {
     });
 
     expect(blurSpy).toHaveBeenCalledTimes(1);
-    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27);
+    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27, expect.any(Function));
 
     blurSpy.mockRestore();
     document.body.removeChild(input);
@@ -316,7 +316,7 @@ describe('useAppContentRuntime', () => {
       await result.current.handleExportExcel();
     });
 
-    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27);
+    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27, expect.any(Function));
   });
 
   it('exports excel even when the active element is not an HTMLElement', async () => {
@@ -332,7 +332,7 @@ describe('useAppContentRuntime', () => {
       await result.current.handleExportExcel();
     });
 
-    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27);
+    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27, expect.any(Function));
   });
 
   it('waits for a saving census record to settle before exporting', async () => {
@@ -417,7 +417,7 @@ describe('useAppContentRuntime', () => {
     await act(async () => {
       await result.current.handleExportExcel();
     });
-    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27);
+    expect(mockGenerateCensusMasterExcel).toHaveBeenCalledWith(2026, 2, 27, expect.any(Function));
     expect(warning).not.toHaveBeenCalled();
   });
   it.each(['no_data', 'failed'] as const)(
