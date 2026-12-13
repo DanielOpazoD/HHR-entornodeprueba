@@ -291,10 +291,20 @@ function createDeviceHandoffHandlers({
     register,
     async operate(data) {
       if (['labs-read', 'labs-select', 'labs-sync'].includes(data?.action)) return labs(data);
-      if (data?.action === 'labs-remote-start' || data?.action === 'labs-remote-poll') {
+      if (
+        ['labs-remote-start', 'labs-remote-poll', 'labs-remote-list', 'labs-remote-pdf'].includes(
+          data?.action
+        )
+      ) {
         const actor = await authorize(data);
         await assertLabProfile(actor, read);
-        return remoteLabs(actor, data);
+        const result = await remoteLabs(actor, data);
+        if (data.action === 'labs-remote-pdf' || data.action === 'labs-remote-list') {
+          const current = await authorize(data);
+          if (current.auth.uid !== actor.auth.uid) throw disconnected();
+          await assertLabProfile(current, read);
+        }
+        return result;
       }
       if (data?.action === 'status') {
         await authorize(data);
