@@ -452,7 +452,15 @@ describe('useDailyRecordQuery', () => {
     expect(dailyRecord.subscribeDetailed).not.toHaveBeenCalled();
   });
 
-  it('prefetches the previous day once per selected day, not on every live update', async () => {
+  it('prepares yesterday once for the current clinical day without fetching unrelated history', async ({
+    onTestFinished,
+  }) => {
+    // Already the next UTC day, still April 3 at the hospital.
+    let now = Date.parse('2026-04-04T01:00:00.000Z');
+    vi.setSystemTime(now);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     vi.stubEnv('DEV', false);
     const dailyRecord = buildMockDailyRecordRepository();
     const queryClient = createTestQueryClient();
@@ -476,11 +484,10 @@ describe('useDailyRecordQuery', () => {
     );
     // Each live update lands past the 5-minute stale window and is rendered before the
     // next one, so a prefetch on every update would show up as one more read each time.
-    let now = Date.parse('2026-04-03T12:00:00.000Z');
     const liveUpdates = async (selectedDate: string, count: number) => {
       for (let i = 0; i < count; i += 1) {
         now += 6 * 60 * 1000;
-        vi.spyOn(Date, 'now').mockReturnValue(now);
+        vi.setSystemTime(now);
         const lastUpdated = new Date(now).toISOString();
         act(() => {
           queryClient.setQueryData(getDailyRecordQueryKey(selectedDate), (previous: unknown) => {
@@ -497,14 +504,26 @@ describe('useDailyRecordQuery', () => {
     await liveUpdates(date, 10);
     expect(remoteReadsOf('2026-04-02')).toBe(1);
 
-    const callsBeforeNextDay = remoteReadsOf(date);
-    now += 6 * 60 * 1000;
-    vi.spyOn(Date, 'now').mockReturnValue(now);
+    // Visiting an older census still reads that day, but must not cascade to an unopened day.
+    rerender({ selectedDate: '2026-04-02' });
+    await waitFor(() => expect(result.current.data?.date).toBe('2026-04-02'));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(remoteReadsOf('2026-04-02')).toBe(2);
+    expect(remoteReadsOf('2026-04-01')).toBe(0);
+
+    rerender({ selectedDate: date });
+    await waitFor(() => expect(result.current.data?.date).toBe(date));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(remoteReadsOf(date)).toBe(2);
+    expect(remoteReadsOf('2026-04-02')).toBe(2);
+
+    // After midnight the new clinical day may prepare its own previous day.
+    now = Date.parse('2026-04-04T12:00:00.000Z');
+    vi.setSystemTime(now);
     rerender({ selectedDate: '2026-04-04' });
-    await waitFor(() => expect(remoteReadsOf(date)).toBe(callsBeforeNextDay + 1));
-    await liveUpdates('2026-04-04', 10);
-    expect(remoteReadsOf(date)).toBe(callsBeforeNextDay + 1);
-    expect(remoteReadsOf('2026-04-02')).toBe(1);
+    await waitFor(() => expect(remoteReadsOf(date)).toBe(3));
+    await liveUpdates('2026-04-04', 2);
+    expect(remoteReadsOf(date)).toBe(3);
     queryClient.clear();
   });
 });
