@@ -9,7 +9,7 @@ import { callAccount, establishNursingSession } from '@/services/auth/nursingAcc
 
 const mockConfirm = vi.fn();
 vi.mock('@/services/auth/nursingAccountService', () => ({
-  callAccount: vi.fn(),
+  callAccount: vi.fn().mockResolvedValue(null),
   establishNursingSession: vi.fn(),
   accountErrorMessage: () => 'No se pudo ingresar.',
 }));
@@ -165,7 +165,7 @@ describe('LoginPageCard', () => {
     fireEvent.submit(screen.getByRole('form'));
     fireEvent.click(screen.getByTestId('login-google-button'));
     fireEvent.click(screen.getByTestId('login-retry-button'));
-    expect(callAccount).not.toHaveBeenCalled();
+    expect(callAccount).toHaveBeenCalledExactlyOnceWith('signInWithRut', { warmup: true });
     expect(establishNursingSession).not.toHaveBeenCalled();
     expect(signIn).not.toHaveBeenCalled();
     confirmation.resolve(false);

@@ -58,6 +58,17 @@ export const installPreviewFirebaseRuntime = async (page: Page) => {
     });
   });
 
+  await page.route('https://*.cloudfunctions.net/signInWithRutSantiago', route => {
+    const request = route.request();
+    if (request.method() !== 'POST' || request.postDataJSON()?.data?.warmup !== true) {
+      return route.fallback();
+    }
+    return route.fulfill({
+      json: { result: null },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
+  });
+
   await page.addInitScript(
     ({ runtimeConfig }: { runtimeConfig: FirebasePreviewConfig }) => {
       // Playwright also runs init scripts inside the browser's isolated PDF frames.

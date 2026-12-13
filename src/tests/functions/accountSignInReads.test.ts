@@ -95,6 +95,20 @@ describe('RUT sign-in reads without permission caching', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('prepares the service without reading accounts or consuming attempts', async () => {
+    const f = setup();
+    const documents = new Map(f.documents);
+    await expect(f.credentials.signInWithRut({ warmup: true }, f.context)).resolves.toBeNull();
+    expect(f.documents).toEqual(documents);
+    expect(f.batchReads).toEqual([]);
+    expect(f.events).toEqual([]);
+    expect(f.passwordVerifier).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
+    await expect(
+      f.credentials.signInWithRut({ ...input, warmup: true }, f.context)
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
   it('uses one grouped counter/index read and only checks access after password verification', async () => {
     const f = setup();
     await expect(f.credentials.signInWithRut(input, f.context)).resolves.toEqual({

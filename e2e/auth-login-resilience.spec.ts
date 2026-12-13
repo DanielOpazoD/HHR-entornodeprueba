@@ -161,6 +161,7 @@ test.describe('Auth login resilience matrix', () => {
         await route.abort();
         return;
       }
+      if (route.request().postDataJSON()?.data?.warmup === true) return route.fallback();
       calls += 1;
       await reply;
       const malformedResponse = calls === 1;
