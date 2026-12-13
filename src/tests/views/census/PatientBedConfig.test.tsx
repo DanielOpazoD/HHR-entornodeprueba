@@ -16,8 +16,9 @@ const reportMocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 vi.mock('@/features/rayen-import/census-status', () => ({
-  requestRayenHospitalizationDocument: reportMocks.download,
-  requestRayenHospitalizationEpisodes: vi.fn(),
+  loadRayenHospitalizationBridge: async () => ({
+    requestRayenHospitalizationDocument: reportMocks.download,
+  }),
 }));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ success: reportMocks.success, error: reportMocks.error }),

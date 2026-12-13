@@ -133,8 +133,13 @@ describe('PatientHospitalizationReportsDialog', () => {
     );
   });
 
-  it('keeps lookup errors calm and retryable', async () => {
-    mocks.list.mockResolvedValueOnce({ ok: false, error: 'Eloísa no respondió.' });
+  it.each([
+    ['failed response', 'Eloísa no respondió.'],
+    ['rejected request', 'Eloísa no entregó la lista de hospitalizaciones.'],
+  ])('allows retry after %s', async (failure, message) => {
+    if (failure === 'failed response')
+      mocks.list.mockResolvedValueOnce({ ok: false, error: message });
+    else mocks.list.mockRejectedValueOnce(new Error('Connection lost'));
     render(
       <PatientHospitalizationReportsDialog
         isOpen
@@ -144,9 +149,9 @@ describe('PatientHospitalizationReportsDialog', () => {
       />
     );
 
-    expect(await screen.findByText('Eloísa no respondió.')).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+    expect(await screen.findAllByRole('button', { name: 'Epicrisis médica' })).toHaveLength(2);
   });
 
   it('shows direct episode status as unknown and disables full history without an admission date', async () => {
