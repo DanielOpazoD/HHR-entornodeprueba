@@ -10,36 +10,22 @@
 import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { logger } from '@/services/utils/loggerService';
 
-let cachedWoundCarePhotoRepository:
-  | typeof import('@/features/wound-care/services/WoundCarePhotoRepository').WoundCarePhotoRepository
-  | null = null;
+const WOUND_CARE_PHOTO_POLL_INTERVAL_MS = 5 * 60_000;
+const WOUND_CARE_PHOTO_RETURN_REFRESH_AFTER_MS = 60_000;
 
-const loadWoundCarePhotoRepository = () =>
-  cachedWoundCarePhotoRepository
-    ? Promise.resolve(cachedWoundCarePhotoRepository)
-    : import('@/features/wound-care/services/WoundCarePhotoRepository').then(module => {
-        cachedWoundCarePhotoRepository = module.WoundCarePhotoRepository;
-        return cachedWoundCarePhotoRepository;
-      });
-
-export const WOUND_CARE_PHOTO_POLL_INTERVAL_MS = 5 * 60_000;
-export const WOUND_CARE_PHOTO_RETURN_REFRESH_AFTER_MS = 60_000;
-
-export type ActivePhotoCountState =
+type ActivePhotoCountState =
   | { status: 'ready'; count: number }
   | { status: 'loading' | 'unavailable'; previousCount: number | null };
 
 export type WoundCarePhotoCountState = { status: 'idle' } | ActivePhotoCountState;
 
 export const IDLE_PHOTO_COUNT_STATE: WoundCarePhotoCountState = Object.freeze({ status: 'idle' });
-export const INITIAL_LOADING_PHOTO_COUNT_STATE: ActivePhotoCountState = Object.freeze({
+const INITIAL_LOADING_PHOTO_COUNT_STATE: ActivePhotoCountState = Object.freeze({
   status: 'loading',
   previousCount: null,
 });
 
-export const extractPreviousPhotoCount = (
-  state: ActivePhotoCountState | undefined
-): number | null => {
+const extractPreviousPhotoCount = (state: ActivePhotoCountState | undefined): number | null => {
   if (!state) return null;
   return state.status === 'ready' ? state.count : state.previousCount;
 };
@@ -58,30 +44,12 @@ const isSameActiveState = (
   return false;
 };
 
-export interface WoundCarePhotoCountStore {
-  subscribe: (episodeKey: string | undefined, listener: () => void) => () => void;
-  getSnapshot: (episodeKey: string | undefined) => WoundCarePhotoCountState;
-  refreshEpisode: (episodeKey: string) => void;
-  hasReady: (episodeKey: string) => boolean;
-  pruneToActiveKeys: (activeKeys: ReadonlySet<string>) => void;
-  beginBatchRead: (episodeKeys: readonly string[]) => Map<string, number>;
-  resolveBatchRead: (
-    episodeKeys: readonly string[],
-    counts: Record<string, number>,
-    capturedVersions: ReadonlyMap<string, number>
-  ) => void;
-  failBatchRead: (
-    episodeKeys: readonly string[],
-    capturedVersions: ReadonlyMap<string, number>
-  ) => void;
-  dispose: () => void;
-}
-
-const createWoundCarePhotoCountStore = (): WoundCarePhotoCountStore => {
+const createWoundCarePhotoCountStore = () => {
+  const loadRepository = () => import('@/features/wound-care/services/WoundCarePhotoRepository');
+  let repository: ReturnType<typeof loadRepository> | undefined;
   const states = new Map<string, ActivePhotoCountState>();
-  const versions = new Map<string, number>();
+  const versions = new Map<string, symbol>();
   const listenersByEpisode = new Map<string, Set<() => void>>();
-  let disposed = false;
 
   const notifyEpisode = (episodeKey: string) => {
     const listeners = listenersByEpisode.get(episodeKey);
@@ -97,14 +65,8 @@ const createWoundCarePhotoCountStore = (): WoundCarePhotoCountStore => {
     notifyEpisode(episodeKey);
   };
 
-  const bumpVersion = (episodeKey: string): number => {
-    const next = (versions.get(episodeKey) ?? 0) + 1;
-    versions.set(episodeKey, next);
-    return next;
-  };
-
   return {
-    subscribe(episodeKey, listener) {
+    subscribe(episodeKey: string | undefined, listener: () => void) {
       if (!episodeKey) return () => {};
       let listeners = listenersByEpisode.get(episodeKey);
       if (!listeners) {
@@ -120,16 +82,16 @@ const createWoundCarePhotoCountStore = (): WoundCarePhotoCountStore => {
       };
     },
 
-    getSnapshot(episodeKey) {
+    getSnapshot(episodeKey: string | undefined): WoundCarePhotoCountState {
       if (!episodeKey) return IDLE_PHOTO_COUNT_STATE;
       return states.get(episodeKey) ?? INITIAL_LOADING_PHOTO_COUNT_STATE;
     },
 
-    hasReady(episodeKey) {
+    hasReady(episodeKey: string) {
       return states.get(episodeKey)?.status === 'ready';
     },
 
-    pruneToActiveKeys(activeKeys) {
+    pruneToActiveKeys(activeKeys: ReadonlySet<string>) {
       for (const key of Array.from(states.keys())) {
         if (!activeKeys.has(key)) {
           states.delete(key);
@@ -138,72 +100,46 @@ const createWoundCarePhotoCountStore = (): WoundCarePhotoCountStore => {
       }
     },
 
-    beginBatchRead(episodeKeys) {
-      const capturedVersions = new Map<string, number>();
-      for (const key of episodeKeys) {
-        capturedVersions.set(key, bumpVersion(key));
+    // A targeted refresh and a full round share one reader. The newest request wins per
+    // episode, even when a bed leaves and returns before a previous response arrives.
+    async refresh(keys: readonly string[]) {
+      const version = Symbol();
+      const current = (key: string) => versions.get(key) === version;
+      for (const key of keys) {
+        versions.set(key, version);
         setEpisodeState(key, {
           status: 'loading',
           previousCount: extractPreviousPhotoCount(states.get(key)),
         });
       }
-      return capturedVersions;
-    },
-
-    resolveBatchRead(episodeKeys, counts, capturedVersions) {
-      if (disposed) return;
-      for (const key of episodeKeys) {
-        if (versions.get(key) !== capturedVersions.get(key)) continue;
-        setEpisodeState(key, { status: 'ready', count: counts[key] ?? 0 });
-      }
-    },
-
-    failBatchRead(episodeKeys, capturedVersions) {
-      if (disposed) return;
-      for (const key of episodeKeys) {
-        if (versions.get(key) !== capturedVersions.get(key)) continue;
-        setEpisodeState(key, {
-          status: 'unavailable',
-          previousCount: extractPreviousPhotoCount(states.get(key)),
+      try {
+        repository ??= loadRepository().catch(error => {
+          repository = undefined;
+          throw error;
         });
+        const { WoundCarePhotoRepository } = await repository;
+        const active = keys.filter(current);
+        if (!active.length) return;
+        const counts = await WoundCarePhotoRepository.countByEpisodeKeys(active);
+        for (const key of active) {
+          if (current(key)) setEpisodeState(key, { status: 'ready', count: counts[key] ?? 0 });
+        }
+      } catch (error) {
+        if (!keys.some(current)) return;
+        for (const key of keys) {
+          if (current(key))
+            setEpisodeState(key, {
+              status: 'unavailable',
+              previousCount: extractPreviousPhotoCount(states.get(key)),
+            });
+        }
+        logger.warn('Failed to refresh wound-care photo counts', error);
       }
-    },
-
-    refreshEpisode(episodeKey) {
-      if (disposed || !episodeKey) return;
-      const version = bumpVersion(episodeKey);
-      setEpisodeState(episodeKey, {
-        status: 'loading',
-        previousCount: extractPreviousPhotoCount(states.get(episodeKey)),
-      });
-      const listRequest = cachedWoundCarePhotoRepository
-        ? cachedWoundCarePhotoRepository.listByEpisode(episodeKey)
-        : loadWoundCarePhotoRepository().then(repository =>
-            disposed || versions.get(episodeKey) !== version
-              ? null
-              : repository.listByEpisode(episodeKey)
-          );
-      listRequest
-        .then(photos => {
-          if (!photos || disposed || versions.get(episodeKey) !== version) return;
-          setEpisodeState(episodeKey, { status: 'ready', count: photos.length });
-        })
-        .catch(error => {
-          if (disposed || versions.get(episodeKey) !== version) return;
-          setEpisodeState(episodeKey, {
-            status: 'unavailable',
-            previousCount: extractPreviousPhotoCount(states.get(episodeKey)),
-          });
-          logger.warn('Failed to refresh wound-care photo count', error);
-        });
-    },
-
-    dispose() {
-      disposed = true;
     },
   };
 };
 
+type WoundCarePhotoCountStore = ReturnType<typeof createWoundCarePhotoCountStore>;
 export const WoundCarePhotoCountContext = createContext<WoundCarePhotoCountStore | null>(null);
 
 interface WoundCarePhotoCountProviderProps {
@@ -225,20 +161,18 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
     return uniqueSorted.join('\0');
   }, [episodeKeys]);
 
-  useEffect(() => () => store.dispose(), [store]);
+  useEffect(() => () => store.pruneToActiveKeys(new Set()), [store]);
 
   useEffect(() => {
     const activeKeys = normalizedKey ? normalizedKey.split('\0') : [];
     store.pruneToActiveKeys(new Set(activeKeys));
     if (activeKeys.length === 0) return;
 
-    let cancelled = false;
     let pending = false;
 
     const fetchBatch = () => {
       if (
         pending ||
-        cancelled ||
         document.visibilityState === 'hidden' ||
         (typeof navigator !== 'undefined' && navigator.onLine === false)
       ) {
@@ -246,28 +180,9 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
       }
       pending = true;
       lastReadAtRef.current = Date.now();
-      const capturedVersions = store.beginBatchRead(activeKeys);
-
-      const countRequest = cachedWoundCarePhotoRepository
-        ? cachedWoundCarePhotoRepository.countByEpisodeKeys(activeKeys)
-        : loadWoundCarePhotoRepository().then(repository =>
-            cancelled ? null : repository.countByEpisodeKeys(activeKeys)
-          );
-      countRequest
-        .then(counts => {
-          if (counts && !cancelled) {
-            store.resolveBatchRead(activeKeys, counts, capturedVersions);
-          }
-        })
-        .catch(error => {
-          if (!cancelled) {
-            store.failBatchRead(activeKeys, capturedVersions);
-            logger.warn('Failed to refresh wound-care photo counts', error);
-          }
-        })
-        .finally(() => {
-          pending = false;
-        });
+      void store.refresh(activeKeys).finally(() => {
+        pending = false;
+      });
     };
 
     const refreshIfStale = () => {
@@ -280,6 +195,7 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
     };
 
     if (activeKeys.some(key => !store.hasReady(key))) {
+      lastReadAtRef.current = null;
       fetchBatch();
     }
 
@@ -288,7 +204,6 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
     window.addEventListener('online', refreshIfStale);
 
     return () => {
-      cancelled = true;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshIfStale);
       window.removeEventListener('online', refreshIfStale);
