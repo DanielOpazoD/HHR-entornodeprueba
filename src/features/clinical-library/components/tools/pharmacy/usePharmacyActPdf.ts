@@ -6,12 +6,7 @@ import { printLibraryDocument } from '../../../services/libraryDocumentActions';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
-
-interface PreparedPharmacyPdf {
-  bytes: Uint8Array;
-  url: string;
-  fingerprint: string;
-}
+import { usePreparedPdf, type PreparedPdf } from '../usePreparedPdf';
 
 export type PharmacyPdfGenerator = (draft: PharmacyActDraft) => Promise<Uint8Array>;
 
@@ -21,28 +16,21 @@ export const usePharmacyActPdf = (
   generate: PharmacyPdfGenerator = generatePharmacyActPdf
 ) => {
   const [busy, setBusy] = useState(false);
-  const [prepared, setPrepared] = useState<PreparedPharmacyPdf | null>(null);
   const fingerprint = JSON.stringify(draft);
   const latest = useLatestRef(fingerprint);
   const generating = useRef(false);
   const mounted = useRef(true);
-  const currentPdf = prepared?.fingerprint === fingerprint ? prepared : null;
+  const { currentPdf, getPrepared, publish } = usePreparedPdf(fingerprint);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  useEffect(
-    () => () => {
-      if (prepared) URL.revokeObjectURL(prepared.url);
-    },
-    [prepared]
-  );
-
-  const prepare = async (): Promise<PreparedPharmacyPdf | null> => {
+  const prepare = async (): Promise<PreparedPdf | null> => {
     if (!mounted.current || generating.current || latest.current !== fingerprint) return null;
-    if (currentPdf) return currentPdf;
+    const cached = getPrepared();
+    if (cached) return cached;
     if (validatePharmacyDraft(draft).length) return null;
     generating.current = true;
     setBusy(true);
@@ -59,13 +47,7 @@ export const usePharmacyActPdf = (
         onNotice('Los datos cambiaron. Genera nuevamente la vista previa.');
         return null;
       }
-      const result = {
-        bytes,
-        url: URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })),
-        fingerprint,
-      };
-      setPrepared(result);
-      return result;
+      return publish(bytes);
     } catch (error) {
       if (mounted.current)
         onNotice(resolveClinicalErrorMessage(error, 'No se pudo preparar el PDF.'));
@@ -84,9 +66,9 @@ export const usePharmacyActPdf = (
       const result = await prepare();
       if (!result) return;
       try {
-        if (!mounted.current || latest.current !== result.fingerprint) return;
+        if (!mounted.current || latest.current !== result.revision) return;
         downloadBlob(
-          new Blob([new Uint8Array(result.bytes)], { type: 'application/pdf' }),
+          result.blob,
           `acta-${draft.kind === 'return' ? 'devolucion-farmacos' : 'entrega-eliminados'}-${draft.date}.pdf`
         );
       } catch {
@@ -95,7 +77,7 @@ export const usePharmacyActPdf = (
     },
     print: async (): Promise<void> => {
       const result = await prepare();
-      if (mounted.current && result && latest.current === result.fingerprint) {
+      if (mounted.current && result && latest.current === result.revision) {
         printLibraryDocument(result.url);
       }
     },
