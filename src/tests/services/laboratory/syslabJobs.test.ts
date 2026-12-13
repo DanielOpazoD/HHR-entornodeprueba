@@ -217,7 +217,26 @@ describe('remote Syslab durable details', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('aborts an in-flight Syslab fetch signal immediately when the session changes', async () => {
+  it('cancels the inbox retry timer when switching pages', async () => {
+    const fetch = vi.fn(
+      async () => new Response('', { status: 429, headers: { 'Retry-After': '60' } })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const page = new AbortController();
+    const pending = readCensusLaboratoryState(
+      { patients: [], censusDate: '2026-11-01' },
+      undefined,
+      page.signal
+    );
+    const rejection = expect(pending).rejects.toThrow('cancelada');
+    await vi.advanceTimersByTimeAsync(0);
+    page.abort();
+    expect(vi.getTimerCount()).toBe(0);
+    await rejection;
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['session', 'page'])('aborts a Syslab read when changing %s', async change => {
     let capturedSignal: AbortSignal | undefined;
     const fetch = vi.fn(
       (_url: string, init?: RequestInit) =>
@@ -230,11 +249,17 @@ describe('remote Syslab durable details', () => {
     );
     vi.stubGlobal('fetch', fetch);
 
-    const pending = requestSyslabJob('job-status', undefined, jobId);
+    const page = new AbortController();
+    const pending = readCensusLaboratoryState(
+      { patients: [], censusDate: '2026-11-01' },
+      undefined,
+      page.signal
+    );
     const rejection = expect(pending).rejects.toThrow('cancelada');
     await vi.advanceTimersByTimeAsync(0);
     expect(capturedSignal?.aborted).toBe(false);
-    setSessionGeneration('switched-mid-fetch');
+    if (change === 'session') setSessionGeneration('switched-mid-fetch');
+    else page.abort();
     expect(capturedSignal?.aborted).toBe(true);
     await rejection;
     await vi.advanceTimersByTimeAsync(0);
