@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 const expected = 'import "./a-12345678.js";import("./b-abcdefgh.js")';
 const previous = 'import "./a-00000000.js";import("./b-11111111.js")';
 
-const setup = (code: string) => {
+const setup = (code: string, collision = false) => {
   const entry = {
     url: 'assets/census-12345678.js',
     references: ['12345678', 'abcdefgh'],
@@ -16,8 +16,12 @@ const setup = (code: string) => {
   };
   const put = vi.fn();
   const open = vi.fn(async () => ({
-    keys: async () => [new Request('https://example.org/assets/census-00000000.js')],
-    match: async () => new Response(code),
+    keys: async () => [
+      ...(collision ? [new Request('https://example.org/assets/census-aaaaaaaa.js')] : []),
+      new Request('https://example.org/assets/census-00000000.js'),
+    ],
+    match: async (old: Request) =>
+      new Response(old.url.endsWith('aaaaaaaa.js') ? code + ' /* different */' : code),
     put,
   }));
   vi.stubGlobal('caches', { open });
@@ -55,4 +59,20 @@ it('does not inspect normal fetches or cache hits and tolerates storage errors',
   expect(open).not.toHaveBeenCalled();
   open.mockRejectedValueOnce(new Error('quota'));
   expect(await lookup()).toBeUndefined();
+});
+
+it('checks the next file with the same stem but only accepts an exact digest', async () => {
+  const { lookup, put } = setup(previous, true);
+  const hit = await lookup();
+  expect(hit && (await hit.text())).toBe(expected);
+  expect(put).toHaveBeenCalledOnce();
+});
+
+it('opens the install cache once across lookups and retries a failed open', async () => {
+  const { lookup, open } = setup(previous);
+  open.mockRejectedValueOnce(new Error('storage'));
+  expect(await lookup()).toBeUndefined();
+  const results = await Promise.all([lookup(), lookup()]);
+  expect(results.every(Boolean)).toBe(true);
+  expect(open).toHaveBeenCalledTimes(2);
 });
