@@ -27,5 +27,3 @@ export const BLOCKED_FILL: Fill = {
 
 export const TITLE_STYLE: Partial<Font> = { bold: true, size: 11 };
 export const MAIN_TITLE_STYLE: Partial<Font> = { bold: true, size: 14 };
-
-export const EXCEL_SHEET_NAME_MAX_LENGTH = 31;

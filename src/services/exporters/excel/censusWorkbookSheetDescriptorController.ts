@@ -6,6 +6,19 @@ import type {
   CensusWorkbookSheetDescriptor,
 } from '@/shared/contracts/censusWorkbookContracts';
 
+const EXCEL_SHEET_NAME_MAX_LENGTH = 31;
+
+export const reserveUniqueCensusSheetName = (name: string, used: Set<string>): string => {
+  const base = name.replace(/[\\/?*:[\]]/g, '-').trim() || 'Hoja';
+  let candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) {
+    const suffix = ' (' + n + ')';
+    candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH - suffix.length) + suffix;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+};
+
 export interface CensusWorkbookResolvedSheetDescriptor {
   record: CensusExportRecord;
   descriptor: CensusWorkbookSheetDescriptor;
@@ -13,19 +26,21 @@ export interface CensusWorkbookResolvedSheetDescriptor {
 
 export const buildCensusWorkbookSheetDescriptors = (
   sourceRecords: CensusExportRecord[],
-  sortedRecords: CensusExportRecord[],
+
   options?: CensusMasterWorkbookOptions
 ): CensusWorkbookResolvedSheetDescriptor[] => {
   const providedDescriptors = options?.sheetDescriptors || [];
   if (providedDescriptors.length === 0) {
-    return sortedRecords.map((record, index) => ({
-      record,
-      descriptor: {
-        recordDate: record.date,
-        sheetName: formatDateDDMMYYYY(record.date),
-        sortOrder: index,
-      } as CensusWorkbookSheetDescriptor,
-    }));
+    return [...sourceRecords]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((record, index) => ({
+        record,
+        descriptor: {
+          recordDate: record.date,
+          sheetName: formatDateDDMMYYYY(record.date),
+          sortOrder: index,
+        } as CensusWorkbookSheetDescriptor,
+      }));
   }
 
   return [...providedDescriptors]

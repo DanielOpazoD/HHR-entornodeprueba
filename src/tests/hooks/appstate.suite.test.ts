@@ -7,10 +7,7 @@ import {
   resolveCanRunMagicBackfill,
 } from '@/features/backup/hooks/backupFileBrowserController';
 import type { BackupBrowserItem } from '@/features/backup/hooks/backupFileBrowserController';
-import {
-  buildCensusWorkbookPlan,
-  buildCensusWorkbookSheetDescriptors,
-} from '@/services/exporters/censusExcelSheetPlan';
+import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import {
   resolveInitialModuleFromLocation,
   resolveModuleFromPathname,
@@ -310,7 +307,7 @@ describe('censusExcelSheetController', () => {
 
   describe('censusExcelSheetController', () => {
     it('builds one current-day snapshot using the current time in the sheet name', () => {
-      const descriptors = buildCensusWorkbookSheetDescriptors({
+      const { sheetDescriptors: descriptors } = buildCensusWorkbookPlan({
         monthRecords: [buildRecord('2026-02-19'), buildRecord('2026-02-20')],
         currentDateString: '2026-02-20',
         // 14:25 in Rapa Nui is 16:25 on a mainland device: the sheet follows the hospital.
@@ -327,7 +324,7 @@ describe('censusExcelSheetController', () => {
     });
 
     it('keeps previous days as regular daily sheets', () => {
-      const descriptors = buildCensusWorkbookSheetDescriptors({
+      const { sheetDescriptors: descriptors } = buildCensusWorkbookPlan({
         monthRecords: [buildRecord('2026-02-19'), buildRecord('2026-02-20')],
         currentDateString: '2026-02-20',
         now: clinicalWallClockToDate('2026-02-20', '12:00'),

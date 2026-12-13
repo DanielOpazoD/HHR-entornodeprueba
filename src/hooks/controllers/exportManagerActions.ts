@@ -100,16 +100,6 @@ export const runExportHandoffPdfAction = async ({
   dispatchExportManagerNotice(notice, notifications);
 };
 
-export const runPrintWithBrowserOptionsAction = async (
-  prepareContext: ExportManagerPrepareContext
-): Promise<void> => {
-  const prepared = await prepareExport(prepareContext);
-  if (!prepared?.record) return;
-  window.setTimeout(() => {
-    if (prepared.canPrint()) window.print();
-  }, 100);
-};
-
 export const runBackupCensusExcelAction = async ({
   prepareContext,
   selectedYear,

@@ -168,10 +168,21 @@ var formatDateDDMMYYYY = (isoDate) => {
 };
 
 // src/services/exporters/excel/censusWorkbookSheetDescriptorController.ts
-var buildCensusWorkbookSheetDescriptors = (sourceRecords, sortedRecords, options) => {
+var EXCEL_SHEET_NAME_MAX_LENGTH = 31;
+var reserveUniqueCensusSheetName = (name, used) => {
+  const base = name.replace(/[\\/?*:[\]]/g, "-").trim() || "Hoja";
+  let candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) {
+    const suffix = " (" + n + ")";
+    candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH - suffix.length) + suffix;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+};
+var buildCensusWorkbookSheetDescriptors = (sourceRecords, options) => {
   const providedDescriptors = options?.sheetDescriptors || [];
   if (providedDescriptors.length === 0) {
-    return sortedRecords.map((record2, index) => ({
+    return [...sourceRecords].sort((a, b) => a.date.localeCompare(b.date)).map((record2, index) => ({
       record: record2,
       descriptor: {
         recordDate: record2.date,
@@ -368,7 +379,6 @@ var BLOCKED_FILL = {
 };
 var TITLE_STYLE = { bold: true, size: 11 };
 var MAIN_TITLE_STYLE = { bold: true, size: 14 };
-var EXCEL_SHEET_NAME_MAX_LENGTH = 31;
 
 // src/domain/staff/dailyRecordStaffingCompatibility.ts
 var normalizeStaffSlots = (staff, slotCount = 0) => {
@@ -1907,33 +1917,14 @@ var applyCensusWorkbookMetadata = (workbook) => {
   workbook.creator = "Hospital Hanga Roa";
   workbook.created = /* @__PURE__ */ new Date();
 };
-var reserveUniqueCensusSheetName = (baseName, usedNames) => {
-  const sanitizedBase = baseName.replace(/[\\/?*:[\]]/g, "-").trim().slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
-  if (!usedNames.has(sanitizedBase)) {
-    usedNames.add(sanitizedBase);
-    return sanitizedBase;
-  }
-  let suffix = 2;
-  while (suffix < 1e3) {
-    const candidate = `${sanitizedBase} (${suffix})`.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
-    if (!usedNames.has(candidate)) {
-      usedNames.add(candidate);
-      return candidate;
-    }
-    suffix++;
-  }
-  return sanitizedBase;
-};
 var buildCensusMasterWorkbook = async (records, options) => {
   if (!records || records.length === 0) {
     throw new Error("No hay registros disponibles para generar el Excel maestro.");
   }
-  const sortedRecords = [...records].sort((a, b) => a.date.localeCompare(b.date));
-  const sourceRecords = options?.sheetDescriptors && options.sheetDescriptors.length > 0 ? [...records] : sortedRecords;
   const usedSheetNames = /* @__PURE__ */ new Set();
   const workbook = await createWorkbook();
   applyCensusWorkbookMetadata(workbook);
-  const descriptors = buildCensusWorkbookSheetDescriptors(sourceRecords, sortedRecords, options);
+  const descriptors = buildCensusWorkbookSheetDescriptors(records, options);
   const resolvedSheets = descriptors.map(({ record: record2, descriptor }) => ({
     record: record2,
     descriptor,
@@ -2084,36 +2075,12 @@ var clinicalWallClockToDate = (isoDate, hhmm) => {
 var DAY_MS = 24 * 60 * 60 * 1e3;
 
 // src/services/exporters/censusExcelSheetPlan.ts
-var EXCEL_SHEET_NAME_MAX_LENGTH2 = 31;
 var toSheetDate = (isoDate) => {
   const [year, month, day] = isoDate.split("-");
   return `${day}-${month}-${year}`;
 };
 var toSheetTime = (date3) => calendarStampInClinicalTimeZone(date3).hhmm;
 var toSheetTimeToken = (time3) => time3.replace(":", "-");
-var sanitizeSheetName = (sheetName) => {
-  const normalized = sheetName.replace(/[\\/?*:[\]]/g, "-").trim();
-  return (normalized || "Hoja").slice(0, EXCEL_SHEET_NAME_MAX_LENGTH2);
-};
-var reserveUniqueName = (desiredName, usedNames) => {
-  const baseName = sanitizeSheetName(desiredName);
-  if (!usedNames.has(baseName)) {
-    usedNames.add(baseName);
-    return baseName;
-  }
-  let index = 2;
-  while (index < 200) {
-    const candidate = sanitizeSheetName(`${baseName} (${index})`);
-    if (!usedNames.has(candidate)) {
-      usedNames.add(candidate);
-      return candidate;
-    }
-    index += 1;
-  }
-  const fallback = sanitizeSheetName(`Hoja-${Date.now()}`);
-  usedNames.add(fallback);
-  return fallback;
-};
 var parseTimeParts = (timeValue) => {
   if (!timeValue || typeof timeValue !== "string") {
     return null;
@@ -2233,7 +2200,7 @@ var buildCensusWorkbookPlan = ({
       sheetDescriptors.push({
         recordLookupIndex: recordLookupIndex2,
         recordDate: record2.date,
-        sheetName: reserveUniqueName(sheetDate, usedNames)
+        sheetName: reserveUniqueCensusSheetName(sheetDate, usedNames)
       });
       return;
     }
@@ -2242,7 +2209,10 @@ var buildCensusWorkbookPlan = ({
     sheetDescriptors.push({
       recordLookupIndex,
       recordDate: record2.date,
-      sheetName: reserveUniqueName(`${sheetDate} ${toSheetTimeToken(currentTime)}`, usedNames),
+      sheetName: reserveUniqueCensusSheetName(
+        `${sheetDate} ${toSheetTimeToken(currentTime)}`,
+        usedNames
+      ),
       snapshotLabel: `Hora actual ${currentTime}`
     });
   });

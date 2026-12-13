@@ -110,34 +110,6 @@ describe('useExportManager', () => {
     window.cancelIdleCallback = originalCancelIdleCallback;
   });
 
-  it('opens browser print after flushing local handoff state for configurable Chrome print options', async () => {
-    vi.useFakeTimers();
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const flushBeforeExport = vi.fn().mockResolvedValue({ status: 'ready', check: () => null });
-    const { result } = renderHook(() =>
-      useExportManager({
-        ...defaultProps,
-        currentModule: 'NURSING_HANDOFF',
-        flushBeforeExport,
-      })
-    );
-
-    await act(async () => {
-      await result.current.handlePrintWithBrowserOptions();
-    });
-
-    expect(flushBeforeExport).toHaveBeenCalledTimes(1);
-    expect(printSpy).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-
-    expect(printSpy).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
-    printSpy.mockRestore();
-  });
-
   it('exports nursing handoff PDFs in print-preview mode', async () => {
     const flushBeforeExport = vi.fn().mockResolvedValue({ status: 'ready', check: () => null });
     const exportedRecord = { ...mockRecord, nursesDayShift: ['Updated Nurse'] } as DailyRecord;

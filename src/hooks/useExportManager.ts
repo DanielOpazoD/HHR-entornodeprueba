@@ -24,7 +24,6 @@ export interface UseExportManagerReturn {
   isArchived: boolean;
   isBackingUp: boolean;
   handleExportPDF: () => Promise<void>;
-  handlePrintWithBrowserOptions: () => Promise<void>;
   handleBackupExcel: () => Promise<void>;
   handleBackupHandoff: (mode?: 'print-and-backup') => Promise<void>;
 }
@@ -95,11 +94,6 @@ export const useExportManager = ({
     warning,
   ]);
 
-  const handlePrintWithBrowserOptions = useCallback(async () => {
-    const { runPrintWithBrowserOptionsAction } = await loadExportManagerActions();
-    await runPrintWithBrowserOptionsAction(buildPrepareContext());
-  }, [buildPrepareContext]);
-
   const handleBackupExcel = useCallback(async () => {
     setIsBackingUp(true);
     try {
@@ -163,17 +157,9 @@ export const useExportManager = ({
       isArchived,
       isBackingUp,
       handleExportPDF,
-      handlePrintWithBrowserOptions,
       handleBackupExcel,
       handleBackupHandoff,
     }),
-    [
-      handleBackupExcel,
-      handleBackupHandoff,
-      handleExportPDF,
-      handlePrintWithBrowserOptions,
-      isArchived,
-      isBackingUp,
-    ]
+    [handleBackupExcel, handleBackupHandoff, handleExportPDF, isArchived, isBackingUp]
   );
 };

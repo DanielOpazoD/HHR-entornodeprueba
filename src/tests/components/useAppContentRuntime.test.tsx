@@ -197,7 +197,6 @@ describe('useAppContentRuntime', () => {
       isArchived: false,
       isBackingUp: false,
       handleExportPDF: vi.fn(),
-      handlePrintWithBrowserOptions: vi.fn(),
       handleBackupExcel: vi.fn(),
       handleBackupHandoff: vi.fn(),
     });
