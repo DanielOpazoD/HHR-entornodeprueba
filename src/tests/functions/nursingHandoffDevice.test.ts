@@ -347,6 +347,114 @@ describe('Syslab remoto por equipo registrado', () => {
     return { documents, fetchImpl, ...createDeviceHandoffHandlers({ ...deps, labBridge }) };
   };
 
+  const list = { ...start, action: 'labs-remote-list' };
+  const pdf = {
+    ...start,
+    action: 'labs-remote-pdf',
+    examId: exam.id,
+    date: exam.date,
+    time: exam.time,
+  };
+  const bytes = '%PDF-1.7\nsynthetic\n%%EOF';
+  const documentResponse = (body = bytes) =>
+    new Response(body, { headers: { 'Content-Type': 'application/pdf' } });
+
+  it('entrega solo metadatos en el listado y resuelve el PDF exacto con un enlace nuevo', async () => {
+    const { register, operate, fetchImpl } = setup();
+    await register(enrollment, context);
+    const names = ['Hemograma', 'Creatinina'];
+    fetchImpl.mockResolvedValueOnce(
+      result({
+        data: [
+          { ...exam, exams: names, origin: 'Laboratorio', link, patientName: 'Prueba' },
+          { ...exam, id: '10', date: '30/12/2025', link: link + '2' },
+        ],
+      })
+    );
+    expect(await operate(list)).toEqual({
+      exams: [{ ...exam, exams: names, origin: 'Laboratorio' }],
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    fetchImpl
+      .mockResolvedValueOnce(
+        result({
+          data: [
+            { ...exam, id: '13', link },
+            { ...exam, link: link + 'fresh' },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(documentResponse());
+    expect(await operate({ ...pdf, link: 'https://ignored.invalid' })).toEqual({
+      ...exam,
+      pdfBase64: Buffer.from(bytes).toString('base64'),
+    });
+    expect(fetchImpl.mock.calls.map(([url]: [string, RequestInit]) => url)).toEqual([
+      'https://bridge.invalid/api/exams?rut=22222222',
+      'https://bridge.invalid/api/exams?rut=22222222',
+      'https://bridge.invalid/api/exams/pdf?link=' + encodeURIComponent(link + 'fresh'),
+    ]);
+  });
+
+  it('rechaza una orden ausente, repetida, modificada o fuera de ventana antes de descargar', async () => {
+    const { register, operate, fetchImpl } = setup();
+    await register(enrollment, context);
+    await expect(operate({ ...pdf, examId: '../12' })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    const row = { ...exam, link };
+    for (const data of [
+      [],
+      [row, row],
+      [{ ...row, id: '9' }],
+      [{ ...row, time: '9:10:01' }],
+      [{ ...row, date: '01/01/2026' }],
+      [{ ...row, date: '30/12/2025' }],
+    ]) {
+      fetchImpl.mockResolvedValueOnce(result({ data }));
+      await expect(operate(pdf)).rejects.toMatchObject({ code: 'unavailable' });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(6);
+  });
+
+  it('no devuelve HTML, un documento incompleto, sobredimensionado o un error privado del puente', async () => {
+    const { register, operate, fetchImpl } = setup();
+    await register(enrollment, context);
+    for (const response of [
+      new Response(bytes),
+      documentResponse('html'),
+      documentResponse('%PDF-1.7'),
+      new Response('sensitive', { status: 403 }),
+      new Response(bytes, {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Length': '4500000' },
+      }),
+    ]) {
+      fetchImpl
+        .mockResolvedValueOnce(result({ data: [{ ...exam, link }] }))
+        .mockResolvedValueOnce(response);
+      await expect(operate(pdf)).rejects.toMatchObject({
+        code: 'unavailable',
+        message: 'El puente de laboratorio no respondió.',
+      });
+    }
+  });
+
+  it('confirma el vínculo antes y después de leer la lista y el PDF', async () => {
+    for (const request of [list, pdf]) {
+      const { register, operate, fetchImpl, documents } = setup();
+      await expect(operate(request)).rejects.toMatchObject({ code: 'unauthenticated' });
+      expect(fetchImpl).not.toHaveBeenCalled();
+      await register(enrollment, context);
+      const orders = () => result({ data: [{ ...exam, link }] });
+      if (request === pdf) fetchImpl.mockResolvedValueOnce(orders());
+      fetchImpl.mockImplementationOnce(async () => {
+        documents.set(ACCESS + '/' + uid, { ...account, status: 'disabled' });
+        return request === pdf ? documentResponse() : orders();
+      });
+      await expect(operate(request)).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+  });
+
   it('usa el puente de HHR, limita la ventana y conserva los enlaces y la credencial en el servidor', async () => {
     const { register, operate, fetchImpl } = setup();
     await register(enrollment, context);
