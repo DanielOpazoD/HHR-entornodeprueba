@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { preloadDailyRecordReadPath } from '@/application/ports/dailyRecordReadLoaders';
+import { defaultFirebaseConfigRuntimeAdapter } from '@/services/firebase-runtime/firebaseConfigRuntimeAdapter';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { resolveInitialModuleFromLocation } from '@/hooks/controllers/appStateNavigationController';
 import { createComponentLoader } from '@/components/ui/createComponentLoader';
@@ -40,12 +42,13 @@ export const preloadAuthenticatedRoute = ({
   loadReadPath?: LoadRuntime;
   warmFirestore?: LoadRuntime;
 }): Promise<unknown> => {
-  const shell = loadShell();
+  // Queue the data dependencies before the view competes for bandwidth. No record is read here.
   const firestore = warmFirestore?.();
+  const shell = loadShell();
   if (resolveInitialModuleFromLocation({ pathname, search }) !== 'CENSUS') {
     return firestore ? Promise.all([shell, firestore]) : shell;
   }
-  return Promise.all([shell, loadCensus(), loadReadPath?.(), firestore]);
+  return Promise.all([shell, loadReadPath?.(), loadCensus(), firestore]);
 };
 
 const logDeferredPreload = () => {
@@ -57,19 +60,13 @@ export const preloadPostLoginRoute = (): void => {
   void preloadAuthenticatedRoute({
     pathname,
     search,
-    loadReadPath: () =>
-      import('@/application/ports/dailyRecordPort').then(module =>
-        module.preloadDailyRecordReadPath()
-      ),
-    warmFirestore: () =>
-      import('@/services/firebase-runtime/firebaseConfig').then(module =>
-        module.ensureFirestoreReady()
-      ),
+    loadReadPath: preloadDailyRecordReadPath,
+    warmFirestore: () => defaultFirebaseConfigRuntimeAdapter.readyFirestore,
   }).catch(logDeferredPreload);
 };
-// Fetch code only. Credential checks and session cleanup still run in their original order.
+
+// Prepare the session cleanup module before the larger view downloads.
 export const preloadSignInRoute = (): void => {
-  void import('firebase/functions').catch(logDeferredPreload);
-  preloadPostLoginRoute();
   void import('@/services/session/sessionSyncQueuePreservation').catch(logDeferredPreload);
+  preloadPostLoginRoute();
 };

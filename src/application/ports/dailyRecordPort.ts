@@ -1,3 +1,4 @@
+import { loadDailyRecordReadService, loadDailyRecordSyncService } from './dailyRecordReadLoaders';
 import { authoredOptions, type PublicWriteOptions } from '@/services/session/authoringSession';
 import { createRecoverableRuntimeLoader } from '@/services/runtime/createRecoverableRuntimeLoader';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
@@ -26,10 +27,6 @@ type DailyRecordAdoptionService =
 type DailyRecordDeletionService =
   typeof import('@/services/repositories/dailyRecordDeletionService');
 
-const loadDailyRecordReadService = createCachedRuntimeLoader(
-  () => import('@/services/repositories/dailyRecordRepositoryReadService')
-);
-
 const loadDailyRecordInitializationService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositoryInitializationService')
 );
@@ -39,24 +36,9 @@ export const loadDailyRecordWriteService = createRecoverableRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositoryWriteService')
 );
 
-const loadDailyRecordSyncService = createCachedRuntimeLoader(
-  () => import('@/services/repositories/dailyRecordRepositorySyncService')
-);
-
 const loadDailyRecordAdoptionService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRepositoryAdoptionService')
 );
-
-/** Load the read code and warm IndexedDB while credentials are checked. Each actual read still requires admission. */
-export const preloadDailyRecordReadPath = () =>
-  Promise.all([
-    loadDailyRecordReadService(),
-    // The subscription service already imports the remote loader and Firestore queries.
-    loadDailyRecordSyncService(),
-    import('@/services/storage/indexeddb/indexedDbCore')
-      .then(module => module.ensureDbReady())
-      .catch(() => undefined),
-  ]);
 
 const loadDailyRecordDeletionService = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordDeletionService')
