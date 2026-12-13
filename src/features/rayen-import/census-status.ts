@@ -10,4 +10,5 @@ export const loadRayenHospitalizationBridge = () => import('./bridge/hospitaliza
 export type {
   RayenHospitalizationDocumentType,
   RayenHospitalizationEpisode,
+  RayenHospitalizationReportResult,
 } from './bridge/hospitalizationReportsBridge';

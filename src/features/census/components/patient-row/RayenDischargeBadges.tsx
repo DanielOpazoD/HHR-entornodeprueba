@@ -1,7 +1,7 @@
 import React from 'react';
 import { ClipboardCheck, Loader2 } from 'lucide-react';
 import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
-import { usePatientHospitalizationReports } from '@/features/census/components/usePatientHospitalizationReports';
+import { useHospitalizationReportDownload } from '@/features/census/components/useHospitalizationReportDownload';
 
 /** Tooltip shared by the medical badge and its tests. */
 export const MEDICAL_DISCHARGE_DESCRIPTION =
@@ -46,7 +46,7 @@ export const RayenDischargeBadges: React.FC<DischargeBadgeProps> = props => {
 
 const DischargeReportButtons: React.FC<DischargeBadgeProps> = props => {
   const { verification, clinicalEpisodeId, admissionDate } = props;
-  const { download, downloadingKey } = usePatientHospitalizationReports();
+  const { download, downloadingKey } = useHospitalizationReportDownload();
   const episode = { encId: clinicalEpisodeId || '', startDate: admissionDate || '' };
   const medicalDescription = verification?.registeredAt
     ? `${MEDICAL_DISCHARGE_DESCRIPTION} · alta registrada ${formatDateTimeCL(verification.registeredAt)}`
