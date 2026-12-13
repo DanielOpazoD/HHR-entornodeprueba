@@ -1,3 +1,4 @@
+import { usePreparedPdf, type PreparedPdf } from '../usePreparedPdf';
 import { useEffect, useRef, useState } from 'react';
 import { printLibraryDocument } from '../../../services/libraryDocumentActions';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -20,13 +21,6 @@ export type ClinicalFormDocxGenerator = (
   annexes: ReadonlyArray<DicomCapture>
 ) => Promise<Uint8Array>;
 
-interface PreparedPdf {
-  bytes: Uint8Array;
-  url: string;
-  fingerprint: string;
-  revision: number;
-}
-
 export const useClinicalFormPdf = (
   form: ClinicalFormDefinition,
   values: ClinicalFormValues,
@@ -42,8 +36,6 @@ export const useClinicalFormPdf = (
 ) => {
   const [busyFormat, setBusyFormat] = useState<'pdf' | 'docx' | null>(null);
   const busy = busyFormat !== null;
-  const [prepared, setPrepared] = useState<PreparedPdf | null>(null);
-  const ownedPdf = useRef<PreparedPdf | null>(null);
   const fingerprint = JSON.stringify([
     form.id,
     values,
@@ -61,22 +53,14 @@ export const useClinicalFormPdf = (
   const sequence = useRef(0);
   const active = useRef(false);
   const mounted = useRef(true);
-  const currentPdf = prepared?.revision === revision ? prepared : null;
+  const { currentPdf, getPrepared, publish } = usePreparedPdf(revision);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       sequence.current += 1;
-      if (ownedPdf.current) URL.revokeObjectURL(ownedPdf.current.url);
-      ownedPdf.current = null;
     };
   }, []);
-  useEffect(() => {
-    if (ownedPdf.current && ownedPdf.current.revision < revision) {
-      URL.revokeObjectURL(ownedPdf.current.url);
-      ownedPdf.current = null;
-    }
-  }, [revision]);
 
   const changedMessage = (format: 'pdf' | 'docx') =>
     `Los datos cambiaron mientras se preparaba ${format === 'pdf' ? 'el PDF' : 'Word'}. Revisa y vuelve a generar.`;
@@ -116,33 +100,15 @@ export const useClinicalFormPdf = (
   };
   const preparePdf = async (attempt: number): Promise<PreparedPdf | null> => {
     if (!isCurrent(attempt, 'pdf')) return null;
-    if (ownedPdf.current?.revision === revision) return ownedPdf.current;
+    const cached = getPrepared();
+    if (cached) return cached;
     const bytes = await generate(form, { ...values }, [...hidden]);
     if (!isCurrent(attempt, 'pdf')) return null;
-    const result = {
-      bytes,
-      url: URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' })),
-      fingerprint,
-      revision,
-    };
-    if (ownedPdf.current) URL.revokeObjectURL(ownedPdf.current.url);
-    // Own the URL immediately, even if the editor closes before the state commits.
-    ownedPdf.current = result;
-    setPrepared(result);
-    return result;
+    return publish(bytes);
   };
-  const saveDocument = async (attempt: number, format: 'pdf' | 'docx', bytes: Uint8Array) => {
+  const saveDocument = (format: 'pdf' | 'docx', blob: Blob) => {
     try {
-      if (!isCurrent(attempt, format)) return;
-      downloadBlob(
-        new Blob([new Uint8Array(bytes)], {
-          type:
-            format === 'pdf'
-              ? 'application/pdf'
-              : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        }),
-        format === 'pdf' ? `${form.id}-imprimible.pdf` : `${form.id}.docx`
-      );
+      downloadBlob(blob, format === 'pdf' ? `${form.id}-imprimible.pdf` : `${form.id}.docx`);
     } catch {
       throw new Error(
         `No se pudo descargar ${format === 'pdf' ? 'el PDF' : 'Word'}. Vuelve a intentarlo.`
@@ -154,7 +120,7 @@ export const useClinicalFormPdf = (
     run('pdf', async attempt => {
       const result = await preparePdf(attempt);
       if (!result || !isCurrent(attempt, 'pdf')) return;
-      await saveDocument(attempt, 'pdf', result.bytes);
+      saveDocument('pdf', result.blob);
     });
   const downloadDocx = () =>
     run('docx', async attempt => {
@@ -166,7 +132,12 @@ export const useClinicalFormPdf = (
         annexes.map(image => ({ ...image }))
       );
       if (!isCurrent(attempt, 'docx')) return;
-      await saveDocument(attempt, 'docx', bytes);
+      saveDocument(
+        'docx',
+        new Blob([new Uint8Array(bytes)], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+      );
     });
   return {
     busy,
