@@ -56,6 +56,7 @@ const areSyncQueueOperationsEqual = (
 interface UseSyncQueueMonitorOptions {
   enabled?: boolean;
   pollIntervalMs?: number;
+  /** Zero keeps only counters and conflict alerts active. */
   operationLimit?: number;
 }
 
@@ -99,7 +100,7 @@ export const useSyncQueueMonitor = (
     try {
       const [telemetryResult, operationsResult] = await Promise.allSettled([
         getSyncQueueTelemetry(),
-        listRecentSyncQueueOperations(operationLimit),
+        operationLimit > 0 ? listRecentSyncQueueOperations(operationLimit) : [],
       ]);
 
       if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {

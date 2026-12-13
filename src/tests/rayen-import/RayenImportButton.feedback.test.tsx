@@ -206,7 +206,7 @@ describe('RayenImportButton feedback', () => {
       expect(mocks.useSyncQueueMonitor).toHaveBeenCalledWith({ operationLimit: 37 });
       expect(mocks.triggerImport).not.toHaveBeenCalled();
       fireEvent.pointerDown(document.body);
-      expect(mocks.useSyncQueueMonitor).toHaveBeenLastCalledWith({ operationLimit: 13 });
+      expect(mocks.useSyncQueueMonitor).toHaveBeenLastCalledWith({ operationLimit: 0 });
     }
   );
 

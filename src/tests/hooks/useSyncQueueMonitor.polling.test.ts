@@ -42,6 +42,23 @@ const setVisibility = async (next: DocumentVisibilityState) => {
   });
 };
 describe('sync queue monitor polling', () => {
+  it('keeps conflicts visible without polling details until the panel opens', async () => {
+    const view = renderHook((limit: number) => useSyncQueueMonitor({ operationLimit: limit }), {
+      initialProps: 0,
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    mocks.telemetry.mockResolvedValue({ ...telemetry, pending: 0, conflict: 1 });
+    await act(async () => vi.advanceTimersByTimeAsync(600_000));
+    expect(mocks.operations).not.toHaveBeenCalled();
+    expect(view.result.current.stats.conflict).toBe(1);
+    expect(view.result.current.hasQueueIssues).toBe(true);
+    view.rerender(13);
+    expect(mocks.operations).toHaveBeenCalledWith(13);
+    view.rerender(0);
+    await act(async () => vi.advanceTimersByTimeAsync(8_000));
+    expect(mocks.operations).toHaveBeenCalledOnce();
+    expect(view.result.current.operations).toEqual([]);
+  });
   it('lets a slow periodic read finish without overlapping or starving its result', async () => {
     const pending = deferred<typeof telemetry>();
     mocks.telemetry.mockReturnValueOnce(pending.promise);

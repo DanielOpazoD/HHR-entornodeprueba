@@ -48,9 +48,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
   const [operationLimit, setOperationLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
   // One extra row establishes whether another page exists, including sends already in flight.
-  // Keep the closed panel's background snapshot small even after expanding it.
   const queue = useSyncQueueMonitor({
-    operationLimit: (connectionMonitorOpen ? operationLimit : SYNC_QUEUE_PAGE_SIZE) + 1,
+    operationLimit: connectionMonitorOpen ? operationLimit + 1 : 0,
   });
   const queueAttentionLevel = localSyncAttentionLevel(queue.stats);
   const queueAttention = queueAttentionLevel !== null;
