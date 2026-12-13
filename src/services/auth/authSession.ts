@@ -1,9 +1,6 @@
 import { onAuthStateChanged, signOut as firebaseSignOut, User } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
-import {
-  resolveFirebaseUserRole,
-  resolveFirebaseUserRoleForBootstrap,
-} from '@/services/auth/authAccessResolution';
+import { resolveFirebaseUserRole } from '@/services/auth/authAccessResolution';
 import { resolveAuthSessionState } from '@/services/auth/authSessionController';
 import { recordAuthOperationalError } from '@/services/auth/authOperationalTelemetry';
 import {
@@ -275,7 +272,7 @@ export const resolveCurrentAuthSessionState = async (
           await firebaseSignOut(authRuntime.auth);
         }
       },
-      resolveFirebaseUserRole: user => resolveFirebaseUserRoleForBootstrap(user, isCurrent),
+      resolveFirebaseUserRole: user => resolveFirebaseUserRole(user, isCurrent),
     });
     if (!isCurrent()) return null;
     markPerf('auth-current:role-resolution-done', sessionState.status);

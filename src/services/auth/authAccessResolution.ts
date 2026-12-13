@@ -99,26 +99,10 @@ export const resolveFirebaseUserRole = async (
   firebaseUser: User,
   isCurrent: () => boolean = () => defaultAuthRuntime.getCurrentUser() === firebaseUser
 ): Promise<UserRole | null> => {
-  return resolveFirebaseUserRoleFromPolicy(firebaseUser, isCurrent);
-};
-
-export const resolveFirebaseUserRoleForBootstrap = async (
-  firebaseUser: User,
-  isCurrent: () => boolean = () => defaultAuthRuntime.getCurrentUser() === firebaseUser
-): Promise<UserRole | null> => {
-  return resolveFirebaseUserRoleFromPolicy(firebaseUser, isCurrent);
-};
-
-const resolveFirebaseUserRoleFromPolicy = async (
-  firebaseUser: User,
-  isCurrent: () => boolean
-): Promise<UserRole | null> => {
   try {
     const credentialRole = getCredentialSignInRole(firebaseUser);
-    if (credentialRole && isCurrent()) {
-      await rememberConfirmedAuthRole(firebaseUser, credentialRole, isCurrent);
-      return credentialRole;
-    }
+    // The RUT sign-in saves this confirmation after releasing the session lock.
+    if (credentialRole && isCurrent()) return credentialRole;
     const loginAccess = await resolveGeneralLoginAccessForEmail(firebaseUser.email || '');
     if (loginAccess.allowed && loginAccess.role) {
       await rememberConfirmedAuthRole(firebaseUser, loginAccess.role, isCurrent);

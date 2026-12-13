@@ -2,19 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@/services/auth/authSession');
 
-const {
-  mockOnAuthStateChanged,
-  mockFirebaseSignOut,
-  mockResolveFirebaseUserRole,
-  mockResolveFirebaseUserRoleForBootstrap,
-  mockAuth,
-} = vi.hoisted(() => ({
-  mockOnAuthStateChanged: vi.fn(),
-  mockFirebaseSignOut: vi.fn().mockResolvedValue(undefined),
-  mockResolveFirebaseUserRole: vi.fn(),
-  mockResolveFirebaseUserRoleForBootstrap: vi.fn(),
-  mockAuth: { currentUser: null as null | { email: string | null } },
-}));
+const { mockOnAuthStateChanged, mockFirebaseSignOut, mockResolveFirebaseUserRole, mockAuth } =
+  vi.hoisted(() => ({
+    mockOnAuthStateChanged: vi.fn(),
+    mockFirebaseSignOut: vi.fn().mockResolvedValue(undefined),
+    mockResolveFirebaseUserRole: vi.fn(),
+    mockAuth: { currentUser: null as null | { email: string | null } },
+  }));
 let authStateCallback: ((firebaseUser: unknown) => Promise<void> | void) | null = null;
 
 vi.mock('firebase/auth', () => ({
@@ -38,8 +32,6 @@ vi.mock('@/services/auth/authClaimSyncService', () => ({
 
 vi.mock('@/services/auth/authAccessResolution', () => ({
   resolveFirebaseUserRole: (user: unknown) => mockResolveFirebaseUserRole(user),
-  resolveFirebaseUserRoleForBootstrap: (user: unknown) =>
-    mockResolveFirebaseUserRoleForBootstrap(user),
 }));
 
 import {
@@ -69,7 +61,6 @@ describe('authSession', () => {
     vi.clearAllMocks();
     mockAuth.currentUser = null;
     mockResolveFirebaseUserRole.mockResolvedValue('doctor_specialist');
-    mockResolveFirebaseUserRoleForBootstrap.mockResolvedValue('doctor_specialist');
     mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
       authStateCallback = callback as (firebaseUser: unknown) => Promise<void> | void;
       return vi.fn();
@@ -107,7 +98,7 @@ describe('authSession', () => {
 
   it('discards an old bootstrap result when the current user changes', async () => {
     let finish!: (role: string) => void;
-    mockResolveFirebaseUserRoleForBootstrap.mockImplementationOnce(
+    mockResolveFirebaseUserRole.mockImplementationOnce(
       () =>
         new Promise(resolve => {
           finish = resolve;
@@ -151,7 +142,6 @@ describe('authSession', () => {
       })
     );
     expect(mockResolveFirebaseUserRole).toHaveBeenCalledTimes(1);
-    expect(mockResolveFirebaseUserRoleForBootstrap).not.toHaveBeenCalled();
   });
 
   it('does not block auth callback while claim sync is still pending', async () => {
@@ -290,7 +280,7 @@ describe('authSession', () => {
   });
 
   it('resolves the current firebase session without waiting for the auth observer', async () => {
-    mockResolveFirebaseUserRoleForBootstrap.mockResolvedValueOnce('admin');
+    mockResolveFirebaseUserRole.mockResolvedValueOnce('admin');
     const currentUser = createFirebaseUserMock({
       uid: 'current-1',
       email: 'current@hospital.cl',
@@ -314,12 +304,11 @@ describe('authSession', () => {
         }),
       })
     );
-    expect(mockResolveFirebaseUserRoleForBootstrap).toHaveBeenCalledTimes(1);
-    expect(mockResolveFirebaseUserRole).not.toHaveBeenCalled();
+    expect(mockResolveFirebaseUserRole).toHaveBeenCalledTimes(1);
   });
 
   it('waits for auth.authStateReady before reading the restored user on same-tab reload', async () => {
-    mockResolveFirebaseUserRoleForBootstrap.mockResolvedValueOnce('admin');
+    mockResolveFirebaseUserRole.mockResolvedValueOnce('admin');
     const restoredUser = createFirebaseUserMock({
       uid: 'restored-1',
       email: 'restored@hospital.cl',

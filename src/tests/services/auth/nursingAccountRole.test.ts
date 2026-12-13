@@ -110,9 +110,11 @@ describe('RUT callable role and resulting Firebase account', () => {
   });
 
   it('admits the server-confirmed role without checkUserRole even when the observer runs before SDK completion', async () => {
+    const token = vi.spyOn(runtime.result!, 'getIdTokenResult');
     const states = await login();
     expect(states.at(-1)).toMatchObject({ status: 'authorized', user: { uid, role: 'admin' } });
     expect(runtime.roleCalls).toBe(0);
+    expect(token).toHaveBeenCalledTimes(1);
     expect(getConfirmedAuthRole(runtime.result!)).toBe('admin');
   });
 
