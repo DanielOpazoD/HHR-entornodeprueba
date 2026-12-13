@@ -1,3 +1,4 @@
+import { readConnectionFragment } from '@/shared/handoff/eloisaConnection';
 import type { ModuleType } from '@/constants/navigationConfig';
 
 // MEDICAL_HANDOFF is only the permission behind the census Excel button: it has no screen, so no
@@ -106,9 +107,9 @@ export const resolveSyncedModuleUrl = ({
 };
 
 export const syncModuleToUrl = ({ module, date }: { module: ModuleType; date?: string }): void => {
-  if (typeof window === 'undefined') {
-    return;
-  }
+  // The census can mount before the lazy registration dialog after sign-in.
+  // Leave the pending URL to that dialog until the user confirms or cancels.
+  if (typeof window === 'undefined' || readConnectionFragment()) return;
 
   const url = resolveSyncedModuleUrl({
     module,
