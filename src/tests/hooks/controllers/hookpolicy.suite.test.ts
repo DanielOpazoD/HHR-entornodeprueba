@@ -343,50 +343,40 @@ describe('persistenceFeedbackController', () => {
   });
 });
 
+// clinicalDateUtils covers every calendar day in all six zones. Here we exercise
+// the repository call and the cache key across the boundaries that matter.
 describe('previousDailyRecordPrefetch', () => {
-  const originalTimezone = process.env.TZ;
-  afterEach(() => {
-    if (originalTimezone === undefined) delete process.env.TZ;
-    else process.env.TZ = originalTimezone;
-  });
+  afterEach(() => vi.unstubAllEnvs());
 
-  const dates: [string, string][] = Array.from({ length: 730 }, (_, index) => {
-    const date = new Date(Date.UTC(2026, 0, 1 + index));
-    const previous = new Date(Date.UTC(2026, 0, index));
-    return [date.toISOString().slice(0, 10), previous.toISOString().slice(0, 10)];
-  });
-  dates.unshift(['2026-11-12', '2026-11-11'], ['2025-01-08', '2025-01-07']);
-  dates.push(['2028-02-29', '2028-02-28'], ['2028-03-01', '2028-02-29']);
-
-  describe.each([
-    'UTC',
-    'America/Santiago',
-    'Pacific/Easter',
-    'Pacific/Auckland',
-    'Pacific/Pago_Pago',
-    'Pacific/Kiritimati',
-  ])('previous census prefetch in %s', timezone => {
-    it('reads and caches the immediately preceding calendar day throughout 2026 and 2027', async () => {
-      process.env.TZ = timezone;
-      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const getForDateWithMeta = vi.fn(async (date: string) =>
-        createDailyRecordReadResult(date, DataFactory.createMockDailyRecord(date), 'indexeddb')
+  it.each([
+    ['UTC', '2027-01-01', '2026-12-31'],
+    ['America/Santiago', '2026-03-01', '2026-02-28'],
+    ['Pacific/Easter', '2026-04-05', '2026-04-04'],
+    ['Pacific/Auckland', '2026-09-07', '2026-09-06'],
+    ['Pacific/Pago_Pago', '2028-02-29', '2028-02-28'],
+    ['Pacific/Kiritimati', '2028-03-01', '2028-02-29'],
+  ])(
+    'reads and caches the preceding census once on a device in %s',
+    async (timezone, date, previous) => {
+      vi.stubEnv('TZ', timezone);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const getForDateWithMeta = vi.fn(async (requested: string) =>
+        createDailyRecordReadResult(
+          requested,
+          DataFactory.createMockDailyRecord(requested),
+          'indexeddb'
+        )
       );
       try {
-        for (const [date, previous] of dates) {
-          await prefetchPreviousDailyRecord(queryClient, { getForDateWithMeta }, date);
-          expect(getForDateWithMeta, `${timezone}: ${date}`).toHaveBeenLastCalledWith(
-            previous,
-            true
-          );
-          expect(queryClient.getQueryData(getDailyRecordQueryKey(previous))).toMatchObject({
-            record: { date: previous },
-          });
-          queryClient.clear();
-        }
+        await prefetchPreviousDailyRecord(client, { getForDateWithMeta }, date);
+        await prefetchPreviousDailyRecord(client, { getForDateWithMeta }, date);
+        expect(getForDateWithMeta).toHaveBeenCalledExactlyOnceWith(previous, true);
+        expect(client.getQueryData(getDailyRecordQueryKey(previous))).toMatchObject({
+          record: { date: previous },
+        });
       } finally {
-        queryClient.clear();
+        client.clear();
       }
-    });
-  });
+    }
+  );
 });

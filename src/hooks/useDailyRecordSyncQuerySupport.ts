@@ -1,3 +1,4 @@
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,11 +24,6 @@ const REMOTE_HYDRATION_FALLBACK_DELAY_MS = 150;
 const loadSyncDailyRecordUseCase = createCachedRuntimeLoader(
   () => import('@/application/daily-record/syncDailyRecordUseCase')
 );
-
-type BrowserWindowWithIdleCallback = Window & {
-  requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number;
-  cancelIdleCallback?: (handle: number) => void;
-};
 
 export const useDeferredRemoteHydration = (
   currentDateString: string,
@@ -64,36 +60,11 @@ export const useDeferredRemoteHydration = (
       return;
     }
 
-    let timeoutId: number | null = null;
-    let idleCallbackId: number | null = null;
-    let cancelled = false;
-
-    const enableRemoteHydration = () => {
-      if (!cancelled) {
-        setRemoteHydrationReadyDate(currentDateString);
-      }
-    };
-
-    const browserWindow =
-      typeof window !== 'undefined' ? (window as BrowserWindowWithIdleCallback) : null;
-
-    if (browserWindow?.requestIdleCallback) {
-      idleCallbackId = browserWindow.requestIdleCallback(enableRemoteHydration, {
-        timeout: REMOTE_HYDRATION_IDLE_TIMEOUT_MS,
-      });
-    } else {
-      timeoutId = window.setTimeout(enableRemoteHydration, REMOTE_HYDRATION_FALLBACK_DELAY_MS);
-    }
-
-    return () => {
-      cancelled = true;
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
-      if (idleCallbackId !== null && browserWindow?.cancelIdleCallback) {
-        browserWindow.cancelIdleCallback(idleCallbackId);
-      }
-    };
+    return scheduleWhenIdle(
+      () => setRemoteHydrationReadyDate(currentDateString),
+      REMOTE_HYDRATION_IDLE_TIMEOUT_MS,
+      REMOTE_HYDRATION_FALLBACK_DELAY_MS
+    );
   }, [currentDateString, readySignature, shouldPromoteImmediately]);
 
   return shouldDeferRemoteHydration ? 'local_only' : remoteSyncStatus;
