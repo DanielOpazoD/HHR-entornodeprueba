@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import type { UseCensusEmailDeliveryActionsParams } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
-import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 import {
   isApplicationOutcomeNonFailure,
   isApplicationOutcomeSuccess,

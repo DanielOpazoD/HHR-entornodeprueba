@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateActio
 import type { ConfirmOptions } from '@/context/uiContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
-import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 export type CensusEmailSendStatus = 'idle' | 'loading' | 'success' | 'error';
 

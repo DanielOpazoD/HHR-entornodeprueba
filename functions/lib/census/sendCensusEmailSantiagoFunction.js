@@ -207,7 +207,8 @@ const createSendCensusEmailSantiagoHandler = ({
         .send('No se pudo leer el censo oficial desde el servidor.');
     }
 
-    if (monthRecords.length === 0 || !monthRecords.some(record => record.date === date)) {
+    const selectedDay = monthRecords.find(record => record.date === date);
+    if (!selectedDay) {
       return res
         .status(404)
         .type('text/plain')
@@ -215,6 +216,9 @@ const createSendCensusEmailSantiagoHandler = ({
     }
 
     try {
+      const upcBlockReason = runtime.resolveUpcEmailBlockReason(selectedDay, date);
+      if (upcBlockReason) return res.status(409).type('text/plain').send(upcBlockReason);
+
       // Never trust client-supplied records or sheet descriptors: build the workbook plan
       // exclusively from authoritative Firestore dailyRecords.
       const workbookPlan =

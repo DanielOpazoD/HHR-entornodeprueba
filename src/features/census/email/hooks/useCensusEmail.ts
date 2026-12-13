@@ -21,7 +21,7 @@ import {
   updateDateBoundErrorState,
   updateDateBoundStatusState,
 } from '@/features/census/email/controllers/censusEmailStateController';
-import { resolveUpcEmailBlockReason } from '@/features/census/domain/upcEvaluationPolicy';
+import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 export interface UseCensusEmailParams {
   record: DailyRecord | null;

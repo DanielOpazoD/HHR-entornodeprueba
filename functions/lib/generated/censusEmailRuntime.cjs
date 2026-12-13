@@ -44,6 +44,7 @@ __export(censusEmailServerEntry_exports, {
   getCensusMasterFilename: () => getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc: () => normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses: () => reserveCensusEmailDiagnoses,
+  resolveUpcEmailBlockReason: () => resolveUpcEmailBlockReason,
   validateExcelBuffer: () => validateExcelBuffer,
   validateExcelFilename: () => validateExcelFilename
 });
@@ -7163,6 +7164,36 @@ var CensusEmailResponseSchema = object({
   gmailId: string2(),
   censusDate: optional(string2())
 });
+
+// src/shared/census/upcEvaluationPolicy.ts
+var hasSignedUpcEvaluation = (entry) => Boolean(
+  entry?.evaluatedBy?.uid && entry.evaluatedBedId && entry.evaluatedForDate && (entry.signatureSource === "session" ? entry.evaluatedBy.displayName?.trim() : entry.responsibleNurse?.name?.trim())
+);
+var resolveUpcReviewReason = (checklist, bedId, date3) => {
+  if (!isUpcEligibleBedId(bedId)) return null;
+  if (checklist?.reviewRequired || checklist?.evaluatedBedId && checklist.evaluatedBedId !== bedId) {
+    return "Reevaluar UPC por cambio de cama";
+  }
+  if (!checklist || !hasSignedUpcEvaluation(checklist) || !Number.isFinite(Date.parse(checklist.evaluatedAt))) {
+    return "Evaluaci\xF3n UPC pendiente";
+  }
+  return checklist.evaluatedForDate === date3 ? null : "Evaluaci\xF3n UPC diaria pendiente";
+};
+var resolveUpcEmailBlockReason = (record2, date3) => {
+  if (!record2) return null;
+  if (record2.date !== date3) return "El censo cambi\xF3 de fecha. Revisa el d\xEDa antes de enviar.";
+  const pending = [];
+  for (const [bedId, patient] of Object.entries(record2.beds)) {
+    if (!isUpcEligibleBedId(bedId)) continue;
+    if (patient.patientName?.trim() && resolveUpcReviewReason(patient.upcChecklist, bedId, date3)) {
+      pending.push(bedId);
+    }
+    if (patient.clinicalCrib?.patientName?.trim() && resolveUpcReviewReason(patient.clinicalCrib.upcChecklist, bedId, date3)) {
+      pending.push(`${bedId} (cuna cl\xEDnica)`);
+    }
+  }
+  return pending.length ? `Env\xEDo bloqueado: completa la evaluaci\xF3n UPC del d\xEDa en ${pending.join(", ")}.` : null;
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CENSUS_DEFAULT_RECIPIENTS,
@@ -7177,6 +7208,7 @@ var CensusEmailResponseSchema = object({
   getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses,
+  resolveUpcEmailBlockReason,
   validateExcelBuffer,
   validateExcelFilename
 });
