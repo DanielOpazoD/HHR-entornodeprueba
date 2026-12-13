@@ -211,7 +211,8 @@ describe('useExportManager', () => {
     });
 
     expect(flushBeforeExport).toHaveBeenCalledTimes(1);
-    expect(getStableRecordForExport).toHaveBeenCalledTimes(1);
+    // Recheck the snapshot before marking the completed upload as current.
+    expect(getStableRecordForExport).toHaveBeenCalledTimes(2);
     expect(backupExportArchiveUseCases.executeBackupCensusExcel).toHaveBeenCalledWith({
       isCurrent: expect.any(Function),
       selectedYear: 2024,

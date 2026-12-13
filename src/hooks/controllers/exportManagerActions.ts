@@ -121,16 +121,16 @@ export const runBackupCensusExcelAction = async ({
 }): Promise<void> => {
   const prepared = await prepareExport(prepareContext);
   if (!prepared?.record) return;
-  const exportRecord = prepared.record;
+  const stillValid = () => isCurrent() && prepared.canPrint();
   const { executeBackupCensusExcel } = await loadBackupArchiveUseCases();
   if (!isCurrent()) return;
   const outcome = await executeBackupCensusExcel({
-    isCurrent,
+    isCurrent: stillValid,
     selectedYear,
     selectedMonth,
     selectedDay,
     currentDateString,
-    record: exportRecord,
+    record: prepared.record,
   });
   if (!isCurrent()) return;
   recordOperationalOutcome('backup', 'backup_census_excel', outcome, {
@@ -139,7 +139,7 @@ export const runBackupCensusExcelAction = async ({
   });
   const { presentBackupExportOutcome, dispatchExportManagerNotice } =
     await loadBackupExportPresentation();
-  if (!isCurrent()) return;
+  if (!stillValid()) return;
   const notice = presentBackupExportOutcome(outcome, {
     successTitle: 'Excel archivado',
     successMessage: `Guardado para ${currentDateString}`,
