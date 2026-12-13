@@ -57,26 +57,24 @@ describe('clinicalDocumentDraftReducer — branch coverage backfill', () => {
     });
   };
 
-  it('LOAD_DOCUMENT with commitAsBase: false leaves baseState untouched', () => {
+  it('LOAD_DOCUMENT isolates the editable sections from the repository', () => {
     const document = buildDocument();
     const initial = createClinicalDocumentDraftReducerInitialState();
     const next = clinicalDocumentDraftReducer(initial, {
       type: 'LOAD_DOCUMENT',
       document,
       snapshot: JSON.stringify(document),
-      commitAsBase: false,
     });
     expect(next.draft).not.toBeNull();
-    expect(next.baseState.document).toBeNull();
+    expect(next.draft?.sections[0]).not.toBe(document.sections[0]);
   });
 
-  it('LOAD_DOCUMENT with null document and commitAsBase: false yields a null draft', () => {
+  it('LOAD_DOCUMENT with null document clears the draft', () => {
     const initial = createClinicalDocumentDraftReducerInitialState();
     const next = clinicalDocumentDraftReducer(initial, {
       type: 'LOAD_DOCUMENT',
       document: null,
       snapshot: '',
-      commitAsBase: false,
     });
     expect(next.draft).toBeNull();
   });

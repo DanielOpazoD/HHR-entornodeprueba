@@ -234,10 +234,9 @@ describe('clinicalDocumentDraftRemoteSyncController', () => {
       especialidad: 'Medicina',
     });
 
-  const buildBaseState = (document = buildDocument()): ClinicalDocumentDraftBaseState => ({
+  const buildPendingSnapshot = (document = buildDocument()) => ({
     document,
     snapshot: serializeClinicalDocument(document),
-    updatedAt: document.audit.updatedAt,
   });
 
   describe('clinicalDocumentDraftRemoteSyncController', () => {
@@ -275,7 +274,7 @@ describe('clinicalDocumentDraftRemoteSyncController', () => {
         shouldApplyClinicalDocumentPendingRemoteUpdate({
           hasPendingRemoteUpdate: true,
           hasLocalDraftChanges: false,
-          pendingRemoteState: buildBaseState(),
+          pendingRemoteState: buildPendingSnapshot(),
         })
       ).toBe(true);
 
@@ -283,7 +282,7 @@ describe('clinicalDocumentDraftRemoteSyncController', () => {
         shouldApplyClinicalDocumentPendingRemoteUpdate({
           hasPendingRemoteUpdate: true,
           hasLocalDraftChanges: true,
-          pendingRemoteState: buildBaseState(),
+          pendingRemoteState: buildPendingSnapshot(),
         })
       ).toBe(false);
 
@@ -291,7 +290,7 @@ describe('clinicalDocumentDraftRemoteSyncController', () => {
         shouldApplyClinicalDocumentPendingRemoteUpdate({
           hasPendingRemoteUpdate: false,
           hasLocalDraftChanges: false,
-          pendingRemoteState: buildBaseState(),
+          pendingRemoteState: buildPendingSnapshot(),
         })
       ).toBe(false);
 
@@ -302,7 +301,6 @@ describe('clinicalDocumentDraftRemoteSyncController', () => {
           pendingRemoteState: {
             document: null,
             snapshot: '',
-            updatedAt: '',
           },
         })
       ).toBe(false);
@@ -344,7 +342,6 @@ describe('clinicalDocumentEditorUseCases', () => {
     });
 
   const emptyBaseState: ClinicalDocumentDraftBaseState = {
-    document: null,
     snapshot: '',
     updatedAt: '',
   };
@@ -366,7 +363,6 @@ describe('clinicalDocumentEditorUseCases', () => {
         selectedDocumentId: current.id,
         currentDraft: current,
         baseState: {
-          document: current,
           snapshot: JSON.stringify(current),
           updatedAt: current.audit.updatedAt,
         },
@@ -374,6 +370,24 @@ describe('clinicalDocumentEditorUseCases', () => {
       });
 
       expect(resolution.kind).toBe('stage_remote');
+    });
+
+    it('preserves the open editor when the subscription repeats the same saved document', () => {
+      const current = buildRecord();
+      const input = {
+        documents: [structuredClone(current)],
+        selectedDocumentId: current.id,
+        currentDraft: current,
+        baseState: { snapshot: JSON.stringify(current), updatedAt: current.audit.updatedAt },
+        hasLocalDraftChanges: false,
+      };
+      expect(resolveClinicalDocumentDraftLoad(input).kind).toBe('preserve');
+      expect(
+        resolveClinicalDocumentDraftLoad({
+          ...input,
+          documents: [{ ...current, title: 'Nuevo título' }],
+        }).kind
+      ).toBe('load');
     });
 
     it('loads the selected document when there are no local conflicts', () => {
@@ -398,7 +412,6 @@ describe('clinicalDocumentEditorUseCases', () => {
         selectedDocumentId: current.id,
         currentDraft: current,
         baseState: {
-          document: current,
           snapshot: JSON.stringify(current),
           updatedAt: current.audit.updatedAt,
         },
@@ -431,7 +444,6 @@ describe('clinicalDocumentEditorUseCases', () => {
           ),
         },
         baseState: {
-          document: current,
           snapshot: JSON.stringify(current),
           updatedAt: current.audit.updatedAt,
         },

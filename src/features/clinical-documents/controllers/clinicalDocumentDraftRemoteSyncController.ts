@@ -1,19 +1,11 @@
 import type { ClinicalDocumentDraftLoadResolution } from '@/features/clinical-documents/use-cases/clinicalDocumentEditorUseCases';
 import type {
   ClinicalDocumentDraftAction,
-  ClinicalDocumentDraftBaseState,
+  ClinicalDocumentPendingRemoteSnapshot,
 } from '@/features/clinical-documents/hooks/clinicalDocumentDraftReducer';
 
 type ClinicalDocumentDraftRemoteSyncAction =
-  | { kind: 'noop' }
-  | { kind: 'dispatch'; action: ClinicalDocumentDraftAction };
-
-type ClinicalDocumentPendingRemoteSnapshot = Pick<
-  ClinicalDocumentDraftBaseState,
-  'document' | 'snapshot'
-> & {
-  updatedAt?: string;
-};
+  { kind: 'noop' } | { kind: 'dispatch'; action: ClinicalDocumentDraftAction };
 
 const hasPendingRemoteSnapshot = (
   pendingRemoteState: ClinicalDocumentPendingRemoteSnapshot
