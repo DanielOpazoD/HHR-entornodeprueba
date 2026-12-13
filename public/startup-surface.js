@@ -123,9 +123,9 @@
 
   // A recent manual logout invalidates stale storage hints so refreshes after
   // signing out land on the login surface, never the authenticated wallpaper.
+  var recentLogout = hasRecentManualLogoutMarker();
   var hasAnySessionHint =
-    (hasPersistedFirebaseAuthHint || hasRecentAuthenticatedSessionHint) &&
-    !hasRecentManualLogoutMarker();
+    (hasPersistedFirebaseAuthHint || hasRecentAuthenticatedSessionHint) && !recentLogout;
   var shouldUseLoginSurface = isLoginSurfacePath && !hasAnySessionHint;
 
   document.documentElement.dataset.prebootSurface = shouldUseLoginSurface ? 'login' : 'app';
@@ -179,5 +179,17 @@
     }
   } catch (error) {
     // Preboot warm-up is best-effort only.
+  }
+
+  // Fetch static code only. Authentication still owns evaluation and data access.
+  var censusPreload = document.currentScript && document.currentScript.dataset.censusPreload;
+  if (normalizedPath === 'census' && !recentLogout && censusPreload) {
+    censusPreload.split(' ').forEach(function (href) {
+      var link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.crossOrigin = 'anonymous';
+      link.href = href;
+      document.head.appendChild(link);
+    });
   }
 })();
