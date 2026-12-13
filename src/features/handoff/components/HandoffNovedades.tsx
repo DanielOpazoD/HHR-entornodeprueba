@@ -54,26 +54,23 @@ export const HandoffNovedades: React.FC<HandoffNovedadesProps> = React.memo(
           Novedades &amp; Pendientes
         </h2>
 
-        {/* Screen: Textarea */}
-        <div className="print:hidden">
-          <DebouncedTextarea
-            value={value || ''}
-            onChangeValue={onChange}
-            disabled={readOnly}
-            placeholder={
-              readOnly ? 'Sin novedades registradas.' : 'Escriba las novedades del turno aquí...'
-            }
-            className="handoff-note"
-            aria-labelledby={headingId}
-          />
-        </div>
-
-        {/* Print: Sanitized Full Content Div */}
-        <div className="hidden print:block whitespace-pre-wrap break-words text-slate-800 text-sm print:text-[9px] print:leading-snug print:list-none">
-          {sanitizeForPrint(value) || (
-            <span className="italic text-slate-400">Sin novedades registradas.</span>
+        <DebouncedTextarea
+          value={value || ''}
+          onChangeValue={onChange}
+          disabled={readOnly}
+          placeholder={
+            readOnly ? 'Sin novedades registradas.' : 'Escriba las novedades del turno aquí...'
+          }
+          className="handoff-note"
+          aria-labelledby={headingId}
+          renderPrint={text => (
+            <div className="hidden print:block whitespace-pre-wrap break-words text-slate-800 text-sm print:text-[9px] print:leading-snug print:list-none">
+              {sanitizeForPrint(text) || (
+                <span className="italic text-slate-400">Sin novedades registradas.</span>
+              )}
+            </div>
           )}
-        </div>
+        />
       </div>
     );
   }
