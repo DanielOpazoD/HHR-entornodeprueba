@@ -11,7 +11,7 @@ import {
   getGlobalEmailRecipientListsWithResult,
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
-import { getSetting, saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
+import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import { censusEmailBootstrapLogger } from '@/hooks/hookLoggers';
 
 export interface CensusEmailRecipientsBootstrapResult {
@@ -28,16 +28,19 @@ interface ResolveCensusRecipientsBootstrapParams {
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   activeListStorageKey: string;
+  recipientsStorageKey: string;
   user: { uid?: string; email?: string | null } | null;
 }
 
-const getDefaultBootstrapResult = (): CensusEmailRecipientsBootstrapResult => ({
-  recipients: CENSUS_DEFAULT_RECIPIENTS,
-  recipientsSource: 'default',
-  recipientLists: [],
-  activeRecipientList: null,
-  syncError: null,
-});
+const readSharedLists = async () => {
+  const result = await getGlobalEmailRecipientListsWithResult();
+  const error = resolveFailedApplicationOutcomeMessage(
+    result,
+    'No se pudo cargar la lista global compartida.'
+  );
+  if (error) throw new Error(error);
+  return result.data;
+};
 
 const resolvePreferredActiveList = (
   lists: GlobalEmailRecipientList[],
@@ -62,64 +65,48 @@ export const resolveCensusRecipientsBootstrap = async ({
   canManageGlobalRecipientLists,
   browserRuntime,
   activeListStorageKey,
+  recipientsStorageKey,
   user,
 }: ResolveCensusRecipientsBootstrapParams): Promise<CensusEmailRecipientsBootstrapResult> => {
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
-  const stored = await getSetting<string[] | null>('censusEmailRecipients', null);
-  const storedRecipients = resolveStoredRecipients(stored);
+  const [stored, storedActiveListId] = await Promise.all([
+    getSetting<string[] | null>(recipientsStorageKey, null),
+    canLoadGlobalLists ? getSetting<string | null>(activeListStorageKey, null) : null,
+  ]);
+  let localRecipients = resolveStoredRecipients(stored);
+  const localSelection = (
+    syncError: string | null = null
+  ): CensusEmailRecipientsBootstrapResult => ({
+    recipients: localRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
+    recipientsSource: localRecipients ? 'local' : 'default',
+    recipientLists: [],
+    activeRecipientList: null,
+    storedActiveListId: syncError ? storedActiveListId : null,
+    syncError,
+  });
+  if (!canLoadGlobalLists) return localSelection();
 
-  if (!canLoadGlobalLists) {
-    return storedRecipients
-      ? {
-          recipients: storedRecipients,
-          recipientsSource: 'local',
-          recipientLists: [],
-          activeRecipientList: null,
-          syncError: null,
-        }
-      : getDefaultBootstrapResult();
-  }
-
-  const storedActiveListId = await getSetting<string | null>(activeListStorageKey, null);
-  let seedRecipients = storedRecipients ?? null;
-
-  if (!seedRecipients) {
-    const legacyRecipients = resolveLegacyRecipients(browserRuntime.getLegacyRecipients());
-    if (legacyRecipients) {
-      seedRecipients = legacyRecipients;
-      await saveSetting('censusEmailRecipients', legacyRecipients);
-      browserRuntime.clearLegacyRecipients();
+  if (!localRecipients) {
+    localRecipients = resolveLegacyRecipients(browserRuntime.getLegacyRecipients());
+    if (localRecipients) {
+      const savedTo = await saveSettings({ [recipientsStorageKey]: localRecipients });
+      // The fallback uses the same localStorage key as the original.
+      if (savedTo === 'indexeddb') browserRuntime.clearLegacyRecipients();
     }
   }
 
   try {
-    const listResult = await getGlobalEmailRecipientListsWithResult();
-    const listResultError = resolveFailedApplicationOutcomeMessage(
-      listResult,
-      'No se pudo cargar la lista global compartida.'
-    );
-    if (listResultError) {
-      throw new Error(listResultError);
-    }
-    let lists = listResult.data;
+    let lists = await readSharedLists();
     if (lists.length === 0 && canManageGlobalRecipientLists) {
       await ensureGlobalEmailRecipientList({
         listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
         name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
         description: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
-        recipients: seedRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
+        recipients: localRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
         updatedByUid: user?.uid ?? null,
         updatedByEmail: user?.email ?? null,
       });
-      const refreshResult = await getGlobalEmailRecipientListsWithResult();
-      const refreshResultError = resolveFailedApplicationOutcomeMessage(
-        refreshResult,
-        'No se pudo cargar la lista global compartida.'
-      );
-      if (refreshResultError) {
-        throw new Error(refreshResultError);
-      }
-      lists = refreshResult.data;
+      lists = await readSharedLists();
     }
 
     const activeRecipientList = resolvePreferredActiveList(lists, storedActiveListId);
@@ -134,23 +121,8 @@ export const resolveCensusRecipientsBootstrap = async ({
     }
   } catch (error) {
     censusEmailBootstrapLogger.warn('Failed to load global recipient lists', error);
-    return {
-      recipients: storedRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
-      recipientsSource: storedRecipients ? 'local' : 'default',
-      recipientLists: [],
-      activeRecipientList: null,
-      storedActiveListId,
-      syncError: 'No se pudo cargar la lista global compartida. Se usará la copia local.',
-    };
+    return localSelection('No se pudo cargar la lista global compartida. Se usará la copia local.');
   }
 
-  return storedRecipients
-    ? {
-        recipients: storedRecipients,
-        recipientsSource: 'local',
-        recipientLists: [],
-        activeRecipientList: null,
-        syncError: null,
-      }
-    : getDefaultBootstrapResult();
+  return localSelection();
 };

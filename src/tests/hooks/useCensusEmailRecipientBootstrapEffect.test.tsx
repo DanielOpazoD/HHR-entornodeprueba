@@ -42,6 +42,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
 
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
+        epoch: 1,
         canManageGlobalRecipientLists: true,
         setRecipientsSyncError: vi.fn(),
         browserRuntime: {
@@ -84,6 +85,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
 
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
+        epoch: 1,
         canManageGlobalRecipientLists: true,
         setRecipientsSyncError: vi.fn(),
         browserRuntime: {
@@ -118,6 +120,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     const { rerender } = renderHook(
       (enabled: boolean) =>
         useCensusEmailRecipientBootstrapEffect({
+          epoch: 1,
           canManageGlobalRecipientLists: false,
           canReadGlobalRecipientLists: true,
           browserRuntime,
@@ -150,6 +153,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
     const applyRecipientRuntimeState = vi.fn();
     const { unmount } = renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
+        epoch: 1,
         canManageGlobalRecipientLists: true,
         setRecipientsSyncError: vi.fn(),
         browserRuntime: {
@@ -180,6 +184,7 @@ describe('useCensusEmailRecipientBootstrapEffect', () => {
 
     renderHook(() =>
       useCensusEmailRecipientBootstrapEffect({
+        epoch: 1,
         canManageGlobalRecipientLists: true,
         setRecipientsSyncError: vi.fn(),
         browserRuntime: {

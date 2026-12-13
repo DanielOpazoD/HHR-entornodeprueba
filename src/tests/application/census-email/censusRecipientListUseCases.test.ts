@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  executeBootstrapCensusRecipientLists,
   executeCreateCensusRecipientList,
   executeDeleteCensusRecipientList,
   executeLoadCensusRecipientRuntimeState,
@@ -51,7 +50,7 @@ describe('censusRecipientListUseCases', () => {
     vi.clearAllMocks();
   });
 
-  it('wraps bootstrap as a success outcome', async () => {
+  it('loads the shared selection without a second local read', async () => {
     vi.mocked(bootstrapController.resolveCensusRecipientsBootstrap).mockResolvedValueOnce({
       recipients: ['a@test.com'],
       recipientsSource: 'firebase',
@@ -60,7 +59,9 @@ describe('censusRecipientListUseCases', () => {
       syncError: null,
     });
 
-    const result = await executeBootstrapCensusRecipientLists({
+    const result = await executeLoadCensusRecipientRuntimeState({
+      enabled: true,
+      recipientsStorageKey: 'recipients',
       canManageGlobalRecipientLists: true,
       browserRuntime,
       activeListStorageKey: 'key',
@@ -69,6 +70,7 @@ describe('censusRecipientListUseCases', () => {
 
     expect(result.status).toBe('success');
     expect(result.data?.recipients).toEqual(['a@test.com']);
+    expect(indexedDbSettingsService.getSetting).not.toHaveBeenCalled();
   });
 
   it('loads stored runtime state when global management is disabled', async () => {
