@@ -128,6 +128,7 @@ describe('useLabViewerPdfDownload', () => {
     act(() => {
       pendingDownload = result.current.downloadSelectedPdfs();
     });
+    const { signal } = mockDownloadCombinedSyslabPdf.mock.calls[0]![0];
     act(() => result.current.cancelPdfDownload());
     await act(async () => {
       rejectDownload(new Error('Error anterior.'));
@@ -135,6 +136,7 @@ describe('useLabViewerPdfDownload', () => {
     });
 
     expect(result.current.isDownloadingSelectedPdfs).toBe(false);
+    expect(signal.aborted).toBe(true);
     expect(setError).not.toHaveBeenCalledWith('Error anterior.');
   });
 });
