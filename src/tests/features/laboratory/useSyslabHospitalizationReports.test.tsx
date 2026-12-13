@@ -190,11 +190,12 @@ describe('useSyslabHospitalizationReports', () => {
       initialProps: defaultParams,
     });
     await waitFor(() => expect(mocks.details).toHaveBeenCalledOnce());
-    const [, { isCurrent }] = mocks.details.mock.calls[0];
+    const [, { isCurrent, signal }] = mocks.details.mock.calls[0];
     expect(isCurrent()).toBe(true);
     rerender({ ...defaultParams, rut: '11.111.111-1', episodeId: 'ep-2' });
     await waitFor(() => expect(result.current.phase).toBe('ready'));
     expect(isCurrent()).toBe(false);
+    expect(signal.aborted).toBe(true);
     const next = result.current.analysis;
     await act(async () => delayed.resolve(detailsFor([reportLink('1')])));
     expect(result.current.analysis).toBe(next);

@@ -99,6 +99,30 @@ describe('remote Syslab durable details', () => {
     expect(progress).toEqual([0, 16, 32]);
   });
 
+  it.each([
+    { ...job(32, 'completed'), id: 'another-job' },
+    { ...job(32, 'completed'), kind: 'census' },
+    job(-1),
+    job(33),
+    job(31, 'completed'),
+  ])(
+    'stops before reading results when progress no longer matches the request (%#)',
+    async progress => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(json({ job: job(0) }))
+        .mockResolvedValueOnce(json({ job: progress }))
+        .mockRejectedValue(new Error('Unexpected read'));
+      vi.stubGlobal('fetch', fetch);
+      const rejection = expect(readRemoteSyslabDetailsJob(links, {})).rejects.toThrow(
+        'progreso no válido'
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await rejection;
+    }
+  );
+
   it('does not publish or schedule another poll when the session changes', async () => {
     let resolve!: (response: Response) => void;
     const fetch = vi.fn(
@@ -116,6 +140,32 @@ describe('remote Syslab durable details', () => {
     await rejected;
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { indexes: [0, 0], nextOffset: 2 },
+    { indexes: [], nextOffset: 1 },
+    { indexes: [0], nextOffset: 33 },
+  ])(
+    'rejects a broken result page before fetching another one (%#)',
+    async ({ indexes, nextOffset }) => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(json({ job: job(32, 'completed') }))
+        .mockResolvedValueOnce(
+          json({
+            data: indexes.map(index => ({ index, findings: [] })),
+            omittedIndices: [],
+            nextOffset,
+          })
+        )
+        .mockRejectedValue(new Error('Unexpected read'));
+      vi.stubGlobal('fetch', fetch);
+      await expect(readRemoteSyslabDetailsJob(links, {})).rejects.toThrow(
+        'Página de resultados no válida'
+      );
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+  );
 
   it('rejects a completed job that lost a report instead of returning partial clinical data', async () => {
     vi.stubGlobal(
@@ -215,6 +265,19 @@ describe('remote Syslab durable details', () => {
     await rejection;
     await vi.advanceTimersByTimeAsync(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('releases a pending status timer when the hospitalization changes', async () => {
+    const fetch = vi.fn(async () => json({ job: job(0) }));
+    vi.stubGlobal('fetch', fetch);
+    const viewer = new AbortController();
+    const pending = readRemoteSyslabDetailsJob(links, { signal: viewer.signal });
+    const rejection = expect(pending).rejects.toThrow('cancelada');
+    await vi.advanceTimersByTimeAsync(0);
+    viewer.abort();
+    expect(vi.getTimerCount()).toBe(0);
+    await rejection;
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('cancels the inbox retry timer when switching pages', async () => {
