@@ -12,7 +12,10 @@ const storage = vi.hoisted(() => ({
 vi.mock('@/context/UIContext', () => ({ useConfirmDialog: () => ({}) }));
 vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
   getSetting: async (key: string, fallback: unknown) => storage.settings.get(key) ?? fallback,
-  saveSetting: async (key: string, value: unknown) => storage.settings.set(key, value),
+  saveSettings: async (values: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(values)) storage.settings.set(key, value);
+    return 'indexeddb';
+  },
 }));
 vi.mock('@/services/email/emailRecipientListService', () => ({
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST: { id: 'a', name: 'A' },

@@ -25,7 +25,7 @@ import {
   saveAuditLog,
 } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { getCatalog, saveCatalog } from '@/services/storage/indexeddb/indexedDbCatalogService';
-import { getSetting, saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
+import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import {
   clearAllRecordsForTests,
   clearAuditLogsForTests,
@@ -318,9 +318,18 @@ describe('indexedDBService', () => {
 
   describe('Settings', () => {
     it('should save and get settings', async () => {
-      await saveSetting('theme', 'dark');
+      await saveSettings({ theme: 'dark' });
       const val = await getSetting('theme', 'light');
       expect(val).toBe('dark');
+    });
+
+    it('rolls back the recipient selection when the second setting cannot be cloned', async () => {
+      expect(await saveSettings({ addresses: ['a@example.test'], active: 'a' })).toBe('indexeddb');
+      expect(
+        await saveSettings({ addresses: ['b@example.test'], active: () => 'b' })
+      ).toBeUndefined();
+      expect(await getSetting('addresses', [])).toEqual(['a@example.test']);
+      expect(await getSetting('active', null)).toBe('a');
     });
 
     it('should return default value if setting not found', async () => {

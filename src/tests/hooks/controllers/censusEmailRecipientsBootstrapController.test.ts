@@ -3,7 +3,7 @@ import { resolveCensusRecipientsBootstrap } from '@/features/census/email/contro
 
 vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
   getSetting: vi.fn(),
-  saveSetting: vi.fn(),
+  saveSettings: vi.fn().mockResolvedValue('indexeddb'),
 }));
 
 vi.mock('@/services/email/emailRecipientListService', () => ({
@@ -20,7 +20,7 @@ vi.mock('@/services/email/emailRecipientListService', () => ({
   }),
 }));
 
-import { getSetting, saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
+import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import {
   ensureGlobalEmailRecipientList,
   getGlobalEmailRecipientListsWithResult,
@@ -43,6 +43,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
       canManageGlobalRecipientLists: false,
       browserRuntime,
       activeListStorageKey: 'active',
+      recipientsStorageKey: 'censusEmailRecipients',
       user: null,
     });
 
@@ -81,6 +82,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
       canManageGlobalRecipientLists: true,
       browserRuntime,
       activeListStorageKey: 'active',
+      recipientsStorageKey: 'censusEmailRecipients',
       user: { email: 'admin@test.com', uid: '1' },
     });
 
@@ -94,25 +96,50 @@ describe('censusEmailRecipientsBootstrapController', () => {
     expect(result.activeRecipientList?.id).toBe('census-default');
   });
 
-  it('migrates legacy browser recipients before creating firebase seed', async () => {
-    vi.mocked(getSetting).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    vi.mocked(getGlobalEmailRecipientListsWithResult).mockResolvedValue({
-      status: 'success',
-      data: [],
-      issues: [],
-    } as never);
-    browserRuntime.getLegacyRecipients.mockReturnValue(JSON.stringify(['legacy@test.com']));
+  it.each(['empty', 'offline'])(
+    'retains the migrated selection when shared lists are %s',
+    async mode => {
+      vi.mocked(getSetting).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+      if (mode === 'offline') {
+        vi.mocked(getGlobalEmailRecipientListsWithResult).mockRejectedValueOnce(
+          new Error('offline')
+        );
+      }
+      browserRuntime.getLegacyRecipients.mockReturnValue(JSON.stringify(['legacy@test.com']));
 
-    await resolveCensusRecipientsBootstrap({
-      canManageGlobalRecipientLists: true,
-      browserRuntime,
-      activeListStorageKey: 'active',
-      user: { email: 'admin@test.com', uid: '1' },
-    });
+      const result = await resolveCensusRecipientsBootstrap({
+        canManageGlobalRecipientLists: true,
+        browserRuntime,
+        activeListStorageKey: 'active',
+        recipientsStorageKey: 'censusEmailRecipients',
+        user: { email: 'admin@test.com', uid: '1' },
+      });
 
-    expect(saveSetting).toHaveBeenCalledWith('censusEmailRecipients', ['legacy@test.com']);
-    expect(browserRuntime.clearLegacyRecipients).toHaveBeenCalled();
-  });
+      expect(result.recipients).toEqual(['legacy@test.com']);
+      expect(result.recipientsSource).toBe('local');
+      expect(saveSettings).toHaveBeenCalledWith({ censusEmailRecipients: ['legacy@test.com'] });
+      expect(browserRuntime.clearLegacyRecipients).toHaveBeenCalled();
+    }
+  );
+
+  it.each(['localStorage', undefined] as const)(
+    'keeps the browser copy when migration ends in %s',
+    async savedTo => {
+      vi.mocked(getSetting).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+      vi.mocked(saveSettings).mockResolvedValueOnce(savedTo);
+      browserRuntime.getLegacyRecipients.mockReturnValue(JSON.stringify(['legacy@example.test']));
+      const result = await resolveCensusRecipientsBootstrap({
+        canManageGlobalRecipientLists: false,
+        canReadGlobalRecipientLists: true,
+        browserRuntime,
+        activeListStorageKey: 'active',
+        recipientsStorageKey: 'censusEmailRecipients',
+        user: null,
+      });
+      expect(result.recipients).toEqual(['legacy@example.test']);
+      expect(browserRuntime.clearLegacyRecipients).not.toHaveBeenCalled();
+    }
+  );
 
   it('falls back to local recipients when firebase returns a failed outcome', async () => {
     vi.mocked(getSetting).mockResolvedValueOnce(['local@test.com']).mockResolvedValueOnce('night');
@@ -129,6 +156,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
       canManageGlobalRecipientLists: true,
       browserRuntime,
       activeListStorageKey: 'active',
+      recipientsStorageKey: 'censusEmailRecipients',
       user: { email: 'admin@test.com', uid: '1' },
     });
 

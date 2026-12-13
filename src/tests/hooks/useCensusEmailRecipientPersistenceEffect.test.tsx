@@ -2,10 +2,10 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { useCensusEmailRecipientPersistenceEffect } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
-import { saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
+import { saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 
 vi.mock('@/services/storage/indexeddb/indexedDbSettingsService', () => ({
-  saveSetting: vi.fn(),
+  saveSettings: vi.fn(),
 }));
 
 describe('useCensusEmailRecipientPersistenceEffect', () => {
@@ -22,7 +22,7 @@ describe('useCensusEmailRecipientPersistenceEffect', () => {
       })
     );
 
-    expect(saveSetting).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it('persists recipients and active list once the runtime is ready', () => {
@@ -56,8 +56,9 @@ describe('useCensusEmailRecipientPersistenceEffect', () => {
       recipients: ['destino@test.com'],
     });
 
-    expect(saveSetting).toHaveBeenCalledWith('censusEmailRecipients', ['destino@test.com']);
-    expect(saveSetting).toHaveBeenCalledWith('censusEmailActiveRecipientListId', 'custom-list');
-    expect(saveSetting).toHaveBeenCalledTimes(2);
+    expect(saveSettings).toHaveBeenCalledExactlyOnceWith({
+      censusEmailRecipients: ['destino@test.com'],
+      censusEmailActiveRecipientListId: 'custom-list',
+    });
   });
 });

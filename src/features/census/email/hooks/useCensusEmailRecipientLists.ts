@@ -21,7 +21,7 @@ import {
   type RecipientRuntimeMutationSpec,
   type RecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import { saveSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
+import { saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 
 const ACTIVE_LIST_STORAGE_KEY = 'censusEmailActiveRecipientListId';
 const RECIPIENTS_STORAGE_KEY = 'censusEmailRecipients';
@@ -166,6 +166,7 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
 };
 
 interface UseCensusEmailRecipientBootstrapEffectParams extends UseCensusEmailRecipientListsParams {
+  epoch: number;
   hasDraft?: boolean;
   setRecipientsSyncError: (message: string) => void;
   applyRecipientRuntimeState: (nextState: RecipientRuntimeState) => void;
@@ -178,12 +179,12 @@ export const useCensusEmailRecipientBootstrapEffect = ({
   bootstrapEnabled,
   enabled,
   hasDraft,
+  epoch,
   user,
   applyRecipientRuntimeState,
   setRecipientsSyncError,
 }: UseCensusEmailRecipientBootstrapEffectParams): void => {
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
-  const epoch = useSessionEpoch();
   const loaded = useRef(false);
   useEffect(() => {
     loaded.current = false;
@@ -258,8 +259,10 @@ export const useCensusEmailRecipientPersistenceEffect = ({
 }: UseCensusEmailRecipientPersistenceEffectParams): void => {
   useEffect(() => {
     if (!recipientsReady) return;
-    void saveSetting(RECIPIENTS_STORAGE_KEY, recipients);
-    void saveSetting(ACTIVE_LIST_STORAGE_KEY, activeRecipientListId);
+    void saveSettings({
+      [RECIPIENTS_STORAGE_KEY]: recipients,
+      [ACTIVE_LIST_STORAGE_KEY]: activeRecipientListId,
+    });
   }, [activeRecipientListId, recipients, recipientsReady]);
 };
 
@@ -470,6 +473,7 @@ export const useCensusEmailRecipientLists = ({
   );
 
   useCensusEmailRecipientBootstrapEffect({
+    epoch,
     canReadGlobalRecipientLists: canLoadGlobalLists,
     canManageGlobalRecipientLists,
     browserRuntime,

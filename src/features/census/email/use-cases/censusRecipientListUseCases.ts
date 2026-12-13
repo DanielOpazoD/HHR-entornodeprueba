@@ -68,35 +68,18 @@ interface RecipientListActor {
   email?: string | null;
 }
 
-export interface BootstrapCensusRecipientListsInput {
+interface LoadCensusRecipientRuntimeInput {
   canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
   activeListStorageKey: string;
   user: RecipientListActor | null;
-}
 
-export interface LoadCensusRecipientRuntimeInput extends BootstrapCensusRecipientListsInput {
   enabled: boolean;
   recipientsStorageKey: string;
 }
 
 export type CensusRecipientRuntimeState = ReturnType<typeof resolveStoredRecipientRuntimeState>;
-
-export const executeBootstrapCensusRecipientLists = async (
-  input: BootstrapCensusRecipientListsInput
-) => {
-  try {
-    const bootstrap = await resolveCensusRecipientsBootstrap(input);
-    return createApplicationSuccess(bootstrap);
-  } catch (error) {
-    return buildRecipientListUnknownFailure(
-      null,
-      error,
-      'No se pudieron cargar las listas de destinatarios del censo.'
-    );
-  }
-};
 
 export const executeLoadCensusRecipientRuntimeState = async (
   input: LoadCensusRecipientRuntimeInput
@@ -112,17 +95,22 @@ export const executeLoadCensusRecipientRuntimeState = async (
   };
   if (!canReadGlobalLists || !input.enabled) return loadLocal();
 
-  const bootstrapResult = await executeBootstrapCensusRecipientLists(input);
-  if (bootstrapResult.status === 'success' && bootstrapResult.data) {
+  try {
+    const bootstrap = await resolveCensusRecipientsBootstrap(input);
     return createApplicationSuccess(
       resolveBootstrapRecipientRuntimeState({
-        ...resolveBootstrapRecipientSelection(bootstrapResult.data),
-        syncError: bootstrapResult.data.syncError,
+        ...resolveBootstrapRecipientSelection(bootstrap),
+        syncError: bootstrap.syncError,
       })
     );
+  } catch (error) {
+    const failure = buildRecipientListUnknownFailure(
+      null,
+      error,
+      'No se pudieron cargar las listas de destinatarios del censo.'
+    );
+    return loadLocal(resolveBootstrapRecipientFallbackMessage(failure));
   }
-
-  return loadLocal(resolveBootstrapRecipientFallbackMessage(bootstrapResult));
 };
 
 export interface SyncCensusRecipientListInput {

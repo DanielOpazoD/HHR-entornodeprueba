@@ -3,22 +3,27 @@ import { recordOperationalErrorTelemetry } from '@/services/observability/operat
 
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 
-export const saveSetting = async (id: string, value: unknown): Promise<void> => {
+export const saveSettings = async (
+  values: Record<string, unknown>
+): Promise<'indexeddb' | 'localStorage' | undefined> => {
+  const entries = Object.entries(values).map(([id, value]) => ({ id, value }));
   try {
     await ensureDbReady();
     if (isDatabaseInFallbackMode()) {
-      localPersistence.settings.save(id, value);
-      return;
+      for (const { id, value } of entries) localPersistence.settings.save(id, value);
+      return 'localStorage';
     }
-    await db.settings.put({ id, value });
+    await db.transaction('rw', db.settings, () => db.settings.bulkPut(entries));
+    return 'indexeddb';
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_save_setting', error, {
       code: 'indexeddb_save_setting_failed',
-      message: `No fue posible guardar la configuracion ${id}.`,
+      message: 'No fue posible guardar la configuración local.',
       severity: 'warning',
       userSafeMessage: 'No fue posible guardar una configuracion local.',
-      context: { settingId: id },
+      context: { settingIds: Object.keys(values).join(',') },
     });
+    return undefined;
   }
 };
 
