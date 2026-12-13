@@ -295,3 +295,30 @@ it('protege y combina los informes de cada episodio con la vinculación de enfer
   documents.set(ACCESS + '/' + uid, { ...account, status: 'disabled' });
   await expect(operate(write)).rejects.toMatchObject({ code: 'permission-denied' });
 });
+
+it('permite diez variables del episodio y conserva la selección si se rechaza un cambio', async () => {
+  const { deps } = fixture();
+  const { register, operate } = createDeviceHandoffHandlers(deps);
+  await register(enrollment, context);
+  const episode = 'a'.repeat(64);
+  const selected = Array.from({ length: 10 }, (_, i) => ['Panel', 'Variable ' + i, 'u']);
+  const extra = ['Panel', 'Extra', 'u'];
+  const report = {
+    id: 'b'.repeat(64),
+    at: instant,
+    label: '21-11-2026',
+    values: [...selected, extra].map(row => [...row, '1']),
+  };
+  await operate({ ...status, episode, action: 'labs-sync', reports: [report] });
+  const select = { ...status, episode, action: 'labs-select' };
+  await expect(operate({ ...select, selected })).resolves.toMatchObject({ selected });
+  await expect(operate({ ...select, selected: [...selected, extra] })).rejects.toMatchObject({
+    code: 'invalid-argument',
+  });
+  await expect(
+    operate({ ...select, selected: [...selected.slice(1), ['Panel', 'Ausente', 'u']] })
+  ).rejects.toMatchObject({ code: 'invalid-argument' });
+  await expect(operate({ ...status, episode, action: 'labs-read' })).resolves.toMatchObject({
+    selected,
+  });
+});

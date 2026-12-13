@@ -44,7 +44,7 @@ function createEpisodeLabs({ firestore, authorize, assertWriteAccess, now }) {
       action === 'labs-select' &&
       (!Array.isArray(data.selected) ||
         !data.selected.length ||
-        data.selected.length > 8 ||
+        data.selected.length > 10 ||
         !data.selected.every(row => validTest(row) && row.length === 3))
     )
       throw invalid();
