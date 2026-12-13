@@ -1,10 +1,7 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import {
-  getDailyRecordWriteStateForVersion,
-  hasUnresolvedDailyRecordWriteForDate,
-} from '@/services/storage/sync/dailyRecordSyncQueueReadService';
+import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -35,6 +32,7 @@ describe('dailyRecordSyncQueueReadService', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await hospitalDB.syncQueue.clear();
   });
 
@@ -42,13 +40,30 @@ describe('dailyRecordSyncQueueReadService', () => {
     const pending = record('2026-08-17T20:00:00.000Z');
     await hospitalDB.syncQueue.add(task(pending, 'PENDING'));
 
+    const lookup = vi.spyOn(hospitalDB.syncQueue, 'where');
+    await expect(readDailyRecordQueueState(pending.date, pending.lastUpdated)).resolves.toEqual({
+      writeState: 'active',
+      hasPendingWritesForDate: true,
+    });
+    expect(lookup).toHaveBeenCalledTimes(1);
     await expect(
-      getDailyRecordWriteStateForVersion(pending.date, pending.lastUpdated)
-    ).resolves.toBe('active');
-    await expect(
-      getDailyRecordWriteStateForVersion(pending.date, '2026-08-17T20:00:01.000Z')
-    ).resolves.toBe('none');
-    await expect(hasUnresolvedDailyRecordWriteForDate(pending.date)).resolves.toBe(true);
+      readDailyRecordQueueState(pending.date, '2026-08-17T20:00:01.000Z')
+    ).resolves.toEqual({ writeState: 'none', hasPendingWritesForDate: true });
+  });
+
+  it('keeps the date blocked without a local copy until the released edit is retired', async () => {
+    const pending = record('2026-08-17T20:00:00.000Z');
+    await expect(readDailyRecordQueueState(pending.date)).resolves.toEqual({
+      writeState: 'none',
+      hasPendingWritesForDate: false,
+    });
+    await hospitalDB.syncQueue.add({ ...task(pending, 'CONFLICT'), projectionReleased: true });
+    for (const revision of [undefined, pending.lastUpdated]) {
+      await expect(readDailyRecordQueueState(pending.date, revision)).resolves.toEqual({
+        writeState: 'none',
+        hasPendingWritesForDate: true,
+      });
+    }
   });
 
   it('detects an active write for the date even when it belongs to another revision', async () => {
@@ -56,23 +71,24 @@ describe('dailyRecordSyncQueueReadService', () => {
     await hospitalDB.syncQueue.add(task(queued, 'PROCESSING'));
 
     await expect(
-      getDailyRecordWriteStateForVersion(queued.date, '2026-08-17T20:00:01.000Z')
-    ).resolves.toBe('none');
-    await expect(hasUnresolvedDailyRecordWriteForDate(queued.date)).resolves.toBe(true);
+      readDailyRecordQueueState(queued.date, '2026-08-17T20:00:01.000Z')
+    ).resolves.toEqual({ writeState: 'none', hasPendingWritesForDate: true });
   });
 
   it('keeps failed and conflicted exact versions visible to block structural overwrite', async () => {
     const failed = record('2026-08-17T20:00:00.000Z');
     await hospitalDB.syncQueue.add(task(failed, 'FAILED'));
 
-    await expect(getDailyRecordWriteStateForVersion(failed.date, failed.lastUpdated)).resolves.toBe(
-      'failed'
-    );
+    await expect(readDailyRecordQueueState(failed.date, failed.lastUpdated)).resolves.toEqual({
+      writeState: 'failed',
+      hasPendingWritesForDate: true,
+    });
 
     await hospitalDB.syncQueue.add(task(failed, 'CONFLICT'));
-    await expect(getDailyRecordWriteStateForVersion(failed.date, failed.lastUpdated)).resolves.toBe(
-      'conflict'
-    );
+    await expect(readDailyRecordQueueState(failed.date, failed.lastUpdated)).resolves.toEqual({
+      writeState: 'conflict',
+      hasPendingWritesForDate: true,
+    });
   });
 
   it.each(['FAILED', 'CONFLICT'] as const)(
@@ -82,9 +98,8 @@ describe('dailyRecordSyncQueueReadService', () => {
       await hospitalDB.syncQueue.add(task(unresolved, status));
 
       await expect(
-        getDailyRecordWriteStateForVersion(unresolved.date, '2026-08-17T20:00:01.000Z')
-      ).resolves.toBe('none');
-      await expect(hasUnresolvedDailyRecordWriteForDate(unresolved.date)).resolves.toBe(true);
+        readDailyRecordQueueState(unresolved.date, '2026-08-17T20:00:01.000Z')
+      ).resolves.toEqual({ writeState: 'none', hasPendingWritesForDate: true });
     }
   );
 });

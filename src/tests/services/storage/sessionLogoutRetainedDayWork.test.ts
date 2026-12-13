@@ -39,7 +39,7 @@ import { loadRemoteRecordWithFallback } from '@/services/repositories/dailyRecor
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
 import { requeueQuarantinedTask } from '@/services/storage/sync/dexieSyncQueueQuarantine';
-import { getDailyRecordWriteStateForVersion } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
+import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
@@ -285,7 +285,7 @@ describe('a census day with an edit left unsent by a closed session', () => {
     expect(ack).toMatchObject({ status: 'adopted', record: confirmed });
     expect(await hospitalDB.dailyRecords.get(date)).toEqual(confirmed);
     expect(await hospitalDB.syncQueue.toArray()).toEqual([retained]);
-    expect(await getDailyRecordWriteStateForVersion(date, unsentDay.lastUpdated)).toBe('none');
+    expect((await readDailyRecordQueueState(date, unsentDay.lastUpdated)).writeState).toBe('none');
   });
 
   it('builds on a copy another tab saved while the server day was being fetched', async () => {

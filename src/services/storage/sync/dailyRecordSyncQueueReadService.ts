@@ -11,35 +11,27 @@ const UNRESOLVED_WRITE_STATES = new Set<SyncTask['status']>([
   'CONFLICT',
 ]);
 
-const isDailyRecordWriteForDate = (task: SyncTask, date: string): boolean =>
-  task.type === 'UPDATE_DAILY_RECORD' && task.key === `daily:${date}`;
-
-/** Tasks keyed to the census date, through the queue's key index. */
-const listDayTasks = (date: string): Promise<SyncTask[]> =>
-  hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray();
-
-/**
- * Detects any write for the census date that can still reach Firestore, regardless of which
- * local revision produced it. A Rayen metadata checkpoint must not race one of these tasks.
- */
-export const hasUnresolvedDailyRecordWriteForDate = async (date: string): Promise<boolean> => {
+// A released write still blocks a Rayen checkpoint until its owner retires it,
+// but only tasks holding the projection can affect the exact local version.
+export const readDailyRecordQueueState = async (
+  date: string,
+  lastUpdated?: string
+): Promise<{ writeState: DailyRecordQueuedWriteState; hasPendingWritesForDate: boolean }> => {
   await ensureDbReady();
-  // A released write still counts until its owner retires it: its edits were never published.
-  return (await listDayTasks(date)).some(
-    task => isDailyRecordWriteForDate(task, date) && UNRESOLVED_WRITE_STATES.has(task.status)
+  const tasks = await hospitalDB.syncQueue.where('key').equals(`daily:${date}`).toArray();
+  const hasPendingWritesForDate = tasks.some(
+    task => task.type === 'UPDATE_DAILY_RECORD' && UNRESOLVED_WRITE_STATES.has(task.status)
   );
+  const writeState = lastUpdated === undefined ? 'none' : versionState(tasks, date, lastUpdated);
+  return { writeState, hasPendingWritesForDate };
 };
 
-/**
- * Describes the outbox state for the exact local version. Failed/conflicted versions are not safe
- * structural input, but they must remain visible so the caller cannot overwrite unresolved edits.
- */
-export const getDailyRecordWriteStateForVersion = async (
+const versionState = (
+  tasks: SyncTask[],
   date: string,
   lastUpdated: string
-): Promise<DailyRecordQueuedWriteState> => {
-  await ensureDbReady();
-  const statuses = (await listDayTasks(date))
+): DailyRecordQueuedWriteState => {
+  const statuses = tasks
     .filter(
       task =>
         holdsDailyRecordProjection(task, date) &&
