@@ -67,3 +67,12 @@ it('checks the next file with the same stem but only accepts an exact digest', a
   expect(hit && (await hit.text())).toBe(expected);
   expect(put).toHaveBeenCalledOnce();
 });
+
+it('opens the install cache once across lookups and retries a failed open', async () => {
+  const { lookup, open } = setup(previous);
+  open.mockRejectedValueOnce(new Error('storage'));
+  expect(await lookup()).toBeUndefined();
+  const results = await Promise.all([lookup(), lookup()]);
+  expect(results.every(Boolean)).toBe(true);
+  expect(open).toHaveBeenCalledTimes(2);
+});

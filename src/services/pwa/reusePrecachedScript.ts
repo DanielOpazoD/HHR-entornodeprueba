@@ -8,10 +8,24 @@ export interface ScriptRevision {
   references?: string[];
 }
 
+const stem = (request: Request) => request.url.replace(/-[\w-]{8}\.js$/, '');
+
+const indexPreviousScripts = async (cacheName: string) => {
+  const cache = await caches.open(cacheName);
+  const scripts = new Map<string, Request[]>();
+  for (const key of await cache.keys()) {
+    const name = stem(key);
+    const group = scripts.get(name);
+    if (group) group.push(key);
+    else scripts.set(name, [key]);
+  }
+  return { cache, scripts };
+};
+
 // Vite can rename a whole chain of unchanged modules when one dependency changes.
 // Only the final SHA-256 of the new build can authorize a cache hit.
 export const reusePrecachedScript = (manifest: ScriptRevision[]): WorkboxPlugin => {
-  let previous: readonly Request[] | undefined;
+  let previous: ReturnType<typeof indexPreviousScripts> | undefined;
   return {
     async cachedResponseWillBeUsed({ event, request, cachedResponse, cacheName }) {
       if (cachedResponse || event?.type !== 'install') return cachedResponse;
@@ -20,12 +34,13 @@ export const reusePrecachedScript = (manifest: ScriptRevision[]): WorkboxPlugin 
       if (!entry?.references || !entry.sha256) return;
 
       try {
-        const cache = await caches.open(cacheName);
-        previous ??= await cache.keys();
-        const stem = request.url.replace(/-[\w-]{8}\.js$/, '');
+        previous ??= indexPreviousScripts(cacheName).catch(error => {
+          previous = undefined;
+          throw error;
+        });
+        const { cache, scripts } = await previous;
         // A build may contain several unrelated index-*.js chunks.
-        for (const old of previous) {
-          if (old.url.replace(/-[\w-]{8}\.js$/, '') !== stem) continue;
+        for (const old of scripts.get(stem(request)) ?? []) {
           const source = await cache.match(old);
           if (!source?.ok) continue;
 
