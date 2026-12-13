@@ -81,11 +81,22 @@ describe('record queries against the real server', () => {
     ]);
   });
 
-  it('bounds previous dates and falls back across a long gap', async () => {
-    await seedDates(['2026-01-01', '2026-03-01', '2026-03-02', '2026-03-30', '2026-04-01']);
+  it('finds the nearest earlier id across gaps, even without a date field', async () => {
+    await seedDates(['2025-12-31', '2026-03-01', '2026-03-02', '2026-03-30', '2026-04-01']);
+    await seed([['2026-01-01', { beds: {} }]]);
     expect(await getPreviousRecordDateFromFirestore('2026-04-01')).toBe('2026-03-30');
     expect(await getPreviousRecordDateFromFirestore('2026-03-01')).toBe('2026-01-01');
     expect(await getPreviousRecordDateFromFirestore('2025-12-31')).toBeNull();
+  });
+
+  it('includes earlier records with no indexed date across more than one page', async () => {
+    const dates = Array.from(
+      { length: 22 },
+      (_, index) => '2025-12-' + String(index + 1).padStart(2, '0')
+    );
+    await seed(dates.map(id => [id, { beds: {} }]));
+    expect(await getPreviousRecordDateFromFirestore('2026-01-01')).toBe('2025-12-22');
+    expect(await getPreviousRecordDateFromFirestore('2025-12-21')).toBe('2025-12-20');
   });
 
   it('reads and maps a single server record and confirms a missing record', async () => {

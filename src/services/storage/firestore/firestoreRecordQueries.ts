@@ -18,7 +18,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { DailyRecord } from '@/types/domain/dailyRecord';
-import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
+import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import {
   docToRecord,
@@ -195,51 +195,34 @@ export const getAvailableDatesFromFirestore = async (): Promise<string[]> => {
   }
 };
 
-/**
- * Census document ids are ISO dates, so a bounded id range reads only a recent window
- * instead of the whole history. Descending id order needs a composite index that this
- * project does not define, so the window is read ascending and reversed in memory.
- */
-export const RECENT_CENSUS_WINDOW_DAYS = 30;
-
-export const shiftIsoDate = (date: string, deltaDays: number): string =>
-  isCalendarDate(date) ? addCalendarDays(date, deltaDays) : date;
-
-const readCensusDateWindow = async (fromDate: string, beforeDate?: string): Promise<string[]> => {
-  await defaultFirestoreServiceRuntime.ready;
-  const constraints = [where(documentId(), '>=', fromDate)];
-  if (beforeDate) {
-    constraints.push(where(documentId(), '<', beforeDate));
-  }
-  const q = query(
-    getRecordsCollection(),
-    ...constraints,
-    orderBy(documentId()),
-    limitTo(RECENT_CENSUS_WINDOW_DAYS + 5)
-  );
-  return (await readServerCensusDateIds(q)).sort();
-};
-
-/**
- * Closest earlier census date, confirmed by the server. Reads a bounded 30-day window; only a
- * confirmed empty window (genuine gap longer than 30 days) falls back to the full date scan.
- * Transient read/network errors propagate directly instead of triggering a second doomed full scan.
- */
+// Firestore cannot scan document ids backwards. The indexed date gives us a
+// lower bound. Only a gap needs an id check for older records lacking that field.
 export const getPreviousRecordDateFromFirestore = async (date: string): Promise<string | null> => {
   try {
-    const from = shiftIsoDate(date, -RECENT_CENSUS_WINDOW_DAYS);
-    const windowDates = await readCensusDateWindow(from, date);
-    const latestWindowDate = windowDates[windowDates.length - 1];
-    if (latestWindowDate) {
-      return latestWindowDate;
+    await defaultFirestoreServiceRuntime.ready;
+    const records = getRecordsCollection();
+    const byDate = query(records, where('date', '<', date), orderBy('date', 'desc'), limitTo(1));
+    const [candidate] = await readServerCensusDateIds(byDate);
+    const yesterday = addCalendarDays(date, -1);
+    let previous = candidate && candidate < date ? candidate : null;
+    const pageSize = 20;
+    while (previous !== yesterday) {
+      const gap = query(
+        records,
+        where(documentId(), '<', date),
+        orderBy(documentId()),
+        ...(previous ? [startAfter(previous)] : []),
+        limitTo(pageSize)
+      );
+      const ids = await readServerCensusDateIds(gap);
+      previous = ids.at(-1) ?? previous;
+      if (ids.length < pageSize) break;
     }
+    return previous;
   } catch (error) {
     logFirestoreQueryError('getPreviousRecordDate', error);
     throw error;
   }
-
-  const allDates = await getAvailableDatesFromFirestore();
-  return allDates.find(candidate => candidate < date) ?? null;
 };
 
 export const getRecordFromFirestore = async (

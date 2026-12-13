@@ -274,7 +274,22 @@ describe('record query deterministic transport faults', () => {
     expect(callback).toHaveBeenCalledTimes(4);
   });
 
-  it('propagates a window read failure in getPreviousRecordDateFromFirestore without falling back to a full collection scan', async () => {
+  it('reads a single indexed day when yesterday exists and rejects cached answers', async () => {
+    const key = JSON.stringify([
+      'records',
+      { field: 'date', op: '<', value: date },
+      { field: 'date', direction: 'desc' },
+      { limit: 1 },
+    ]);
+    state.replies.set(key, { docs: [{ id: '2026-03-13' }], metadata: { fromCache: false } });
+    await expect(getPreviousRecordDateFromFirestore(date)).resolves.toBe('2026-03-13');
+    expect(getDocsFromServer).toHaveBeenCalledTimes(1);
+
+    state.replies.set(key, { docs: [], metadata: { fromCache: true } });
+    await expect(getPreviousRecordDateFromFirestore(date)).rejects.toThrow(/confirmada/);
+  });
+
+  it('propagates a previous day read failure in getPreviousRecordDateFromFirestore without falling back to a full collection scan', async () => {
     vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('synthetic network timeout'));
 
     await expect(getPreviousRecordDateFromFirestore('2026-04-01')).rejects.toThrow(
