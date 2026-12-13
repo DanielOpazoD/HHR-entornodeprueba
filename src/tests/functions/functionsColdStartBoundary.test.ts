@@ -109,6 +109,34 @@ describe('Firebase Functions cold-start boundary', () => {
     expect(dailyWrite.hasV1).toBe(false);
   });
 
+  it.each(['', '127.0.0.1:8080'])(
+    'selects the RUT sign-in transport with emulator host "%s"',
+    host => {
+      const probe = `
+        import assert from 'node:assert/strict';
+        import { createRequire } from 'node:module';
+        const load = createRequire(process.cwd() + '/functions/index.js');
+        const { signInWithRutSantiago } = load('./index.js');
+        // An invalid RUT initializes the services without any database or Auth requests.
+        await assert.rejects(signInWithRutSantiago.run({ data: {} }), { code: 'permission-denied' });
+
+        const { app } = load('./lib/appContext');
+        const { getFirestore, initializeFirestore } = load('firebase-admin/firestore');
+        const expected = process.env.FIRESTORE_EMULATOR_HOST ? {} : { preferRest: true };
+        // The Admin SDK rejects reinitialization with different settings.
+        assert.equal(getFirestore(app), initializeFirestore(app, expected));
+      `;
+      execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+        env: {
+          ...process.env,
+          GCLOUD_PROJECT: 'demo-hhr-login',
+          FUNCTION_TARGET: 'signInWithRutSantiago',
+          FIRESTORE_EMULATOR_HOST: host,
+        },
+      });
+    }
+  );
+
   it('resolves every discovered Cloud Function export individually via FUNCTION_TARGET', () => {
     const root = process.cwd();
     const probe = [

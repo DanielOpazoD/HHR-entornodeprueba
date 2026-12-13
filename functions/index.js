@@ -48,7 +48,13 @@ const FUNCTION_GROUPS = [
       return {
         signInWithRutSantiago: createSignInWithRutFunction({
           getAuth: () => appContext.auth,
-          getFirestore: () => appContext.firestore,
+          // Avoid gRPC startup for this isolated login. Discovery and emulators share the default client.
+          getFirestore: () =>
+            activeTarget === 'signInWithRutSantiago' && !process.env.FIRESTORE_EMULATOR_HOST
+              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
+                  preferRest: true,
+                })
+              : appContext.firestore,
         }),
       };
     },
