@@ -29,7 +29,7 @@ export const useCensusLaboratoryInbox = (input: CensusLabInput, scope: string) =
   const queryKey = [...INBOX_KEY, scope, input.offset || 0, input.onlyUnread];
   const state = useQuery({
     queryKey,
-    queryFn: ({ signal }) => readCensusLaboratoryState(input, () => isCurrent() && !signal.aborted),
+    queryFn: ({ signal }) => readCensusLaboratoryState(input, isCurrent, signal),
     enabled: input.patients.length > 0,
     retry: false,
     staleTime: 0,

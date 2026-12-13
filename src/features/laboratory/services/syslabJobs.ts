@@ -56,7 +56,11 @@ export interface CensusLabState {
   nextOffset: number | null;
 }
 
-const waitWhileSessionCurrent = (ms: number, isCurrent: () => boolean): Promise<void> =>
+const waitWhileSessionCurrent = (
+  ms: number,
+  isCurrent: () => boolean,
+  signal?: AbortSignal
+): Promise<void> =>
   new Promise(resolve => {
     if (!isCurrent()) {
       resolve();
@@ -66,12 +70,14 @@ const waitWhileSessionCurrent = (ms: number, isCurrent: () => boolean): Promise<
     const finish = () => {
       if (settled) return;
       settled = true;
+      signal?.removeEventListener('abort', finish);
       clearTimeout(timer);
       unsubscribe();
       resolve();
     };
     const unsubscribe = onSessionChange(finish);
     const timer = setTimeout(finish, ms);
+    signal?.addEventListener('abort', finish);
   });
 
 const parseSyslabJobJson = async <T>(
@@ -95,11 +101,14 @@ export const requestSyslabJob = async <T>(
   body?: unknown,
   id?: string,
   isCurrent: () => boolean = () => true,
-  offset?: number,
-  rateLimitAttempt = 0
+  {
+    offset,
+    signal,
+    rateLimitAttempt = 0,
+  }: { offset?: number; signal?: AbortSignal; rateLimitAttempt?: number } = {}
 ): Promise<T> => {
   const isSessionShown = sessionEpochGuard();
-  const isRequestCurrent = () => isCurrent() && isSessionShown();
+  const isRequestCurrent = () => !signal?.aborted && isCurrent() && isSessionShown();
   const assertCurrent = () => {
     if (!isRequestCurrent()) throw new Error('Consulta cancelada.');
   };
@@ -120,7 +129,7 @@ export const requestSyslabJob = async <T>(
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
       cache: 'no-store',
       redirect: 'error',
     });
@@ -135,9 +144,13 @@ export const requestSyslabJob = async <T>(
         Number.isFinite(requestedSeconds) && requestedSeconds > 0
           ? Math.min(requestedSeconds, 300)
           : 60;
-      await waitWhileSessionCurrent(seconds * 1000, isRequestCurrent);
+      await waitWhileSessionCurrent(seconds * 1000, isRequestCurrent, signal);
       assertCurrent();
-      return requestSyslabJob<T>(action, body, id, isRequestCurrent, offset, rateLimitAttempt + 1);
+      return requestSyslabJob<T>(action, body, id, isRequestCurrent, {
+        offset,
+        signal,
+        rateLimitAttempt: rateLimitAttempt + 1,
+      });
     }
     const value = await parseSyslabJobJson<T>(response);
     assertCurrent();
@@ -163,8 +176,14 @@ const censusPayload = (input: CensusLabInput) => ({
   })),
 });
 
-export const readCensusLaboratoryState = (input: CensusLabInput, isCurrent?: () => boolean) =>
-  requestSyslabJob<CensusLabState>('census-state', censusPayload(input), undefined, isCurrent);
+export const readCensusLaboratoryState = (
+  input: CensusLabInput,
+  isCurrent?: () => boolean,
+  signal?: AbortSignal
+) =>
+  requestSyslabJob<CensusLabState>('census-state', censusPayload(input), undefined, isCurrent, {
+    signal,
+  });
 
 export const createCensusLaboratoryJob = (input: CensusLabInput, isCurrent?: () => boolean) =>
   requestSyslabJob<{ job: LaboratoryJob }>(
@@ -229,7 +248,7 @@ export const readRemoteSyslabDetailsJob = async (
           data: { index: number; findings: LabResultRow[] }[];
           omittedIndices: number[];
           nextOffset: number | null;
-        } = await requestSyslabJob('job-result', undefined, job.id, isCurrent, offset);
+        } = await requestSyslabJob('job-result', undefined, job.id, isCurrent, { offset });
         const indexes = [...page.data.map(detail => detail.index), ...page.omittedIndices];
         if (
           indexes.some(index => !Number.isInteger(index) || index < 0 || index >= selected.length)
