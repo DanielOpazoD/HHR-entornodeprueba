@@ -18,7 +18,11 @@ interface LabViewerPdfProps {
   onBack: () => void;
 }
 
-export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
+export const LabViewerPdf: React.FC<LabViewerPdfProps> = props => (
+  <ReportViewer key={props.exam.link} {...props} />
+);
+
+const ReportViewer: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
   const [isLoading, setIsLoading] = React.useState(true);
   const [pdfUrl, setPdfUrl] = React.useState<string | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -30,7 +34,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
 
     const loadPdf = async () => {
       if (!exam.link) {
-        setPdfUrl(null);
+        setLoadError('Este examen no tiene un informe disponible. Actualiza la lista.');
         setIsLoading(false);
         return;
       }
@@ -97,7 +101,7 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
         </div>
       </div>
 
-      <div className="relative rounded-xl border border-slate-200/80 bg-white overflow-hidden">
+      <div className="relative min-h-[240px] rounded-xl border border-slate-200/80 bg-white overflow-hidden">
         {isLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 z-10">
             <Loader2 size={24} className="animate-spin text-emerald-500 mb-2" />
@@ -121,15 +125,15 @@ export const LabViewerPdf: React.FC<LabViewerPdfProps> = ({ exam, onBack }) => {
           <div className="flex min-h-[240px] items-center justify-center px-4 py-8 text-center text-[12px] text-slate-600">
             El informe se abrió en una pestaña segura de la extensión Eloísa.
           </div>
-        ) : (
+        ) : pdfUrl ? (
           <iframe
-            src={pdfUrl ?? undefined}
+            src={pdfUrl}
             title={`PDF Examen ${exam.id}`}
             className="w-full border-0"
             style={{ height: '80vh' }}
             onLoad={() => setIsLoading(false)}
           />
-        )}
+        ) : null}
       </div>
     </div>
   );

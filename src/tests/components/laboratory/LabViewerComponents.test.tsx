@@ -263,9 +263,34 @@ describe('LabViewerPdf', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
+  it('removes the previous PDF before showing the next order number', async () => {
+    const { fetchSyslabPdfBlobUrl } = await import('@/features/laboratory/services/syslabService');
+    const next = Promise.withResolvers<string>();
+    const { rerender } = render(<LabViewerPdf {...defaultProps} />);
+    await waitFor(() =>
+      expect(screen.getByTitle('PDF Examen 123')).toHaveAttribute(
+        'src',
+        expect.stringContaining('blob:syslab-test')
+      )
+    );
+    vi.mocked(fetchSyslabPdfBlobUrl).mockReturnValueOnce(next.promise);
+    rerender(
+      <LabViewerPdf {...defaultProps} exam={{ ...MOCK_EXAM, id: '456', link: 'next-report' }} />
+    );
+    expect(document.querySelector('iframe[src]')).toBeNull();
+    expect(screen.getByText('Obteniendo PDF desde Syslab…')).toBeInTheDocument();
+    next.resolve('blob:second');
+    await waitFor(() =>
+      expect(screen.getByTitle('PDF Examen 456')).toHaveAttribute(
+        'src',
+        expect.stringContaining('blob:second')
+      )
+    );
+  });
+
   it('renders iframe with correct title', async () => {
     render(<LabViewerPdf {...defaultProps} />);
-    const iframe = screen.getByTitle('PDF Examen 123');
+    const iframe = await screen.findByTitle('PDF Examen 123');
     expect(iframe).toBeInTheDocument();
     await waitFor(() => {
       expect(iframe).toHaveAttribute('src', 'blob:syslab-test#navpanes=0&scrollbar=1&zoom=110');
