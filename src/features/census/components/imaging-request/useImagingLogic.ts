@@ -1,3 +1,4 @@
+import { usePrintGuard } from '@/hooks/usePrintGuard';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { useState } from 'react';
 import type { PatientData } from '@/types/domain/patient';
@@ -95,7 +96,9 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
     });
   };
 
+  const startPrint = usePrintGuard(selectedDoc);
   const handlePrint = async () => {
+    const isCurrent = startPrint();
     setIsPrinting(true);
     setPrintError(null);
     try {
@@ -121,14 +124,17 @@ export const useImagingLogic = ({ isOpen, patient }: UseImagingLogicProps) => {
         loadImagingPdfService(),
         signing.resolvePdfAssets(rectOverrides),
       ]);
+      if (!isCurrent()) return;
       await imagingPdfService.printImagingDocument(
         selectedDoc,
         formPatient,
         requestingPhysician,
         marks,
-        signatureAssets
+        signatureAssets,
+        isCurrent
       );
     } catch (err) {
+      if (!isCurrent()) return;
       imagingDialogLogger.error('Error printing imaging document', err);
       setPrintError(
         resolveClinicalErrorMessage(err, 'No se pudo preparar el documento para imprimir.')

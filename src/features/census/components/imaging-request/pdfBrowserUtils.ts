@@ -136,15 +136,18 @@ export const openPdfBlobInNewTab = ({
 
 export const injectPrintScriptAndOpen = async ({
   filledBytes,
+  isCurrent,
   fileName,
 }: {
   filledBytes: Uint8Array;
+  isCurrent?: () => boolean;
   fileName: string;
 }) => {
   const { PDFDocument } = await loadPdfLibGenerationRuntime();
   const printDoc = await PDFDocument.load(filledBytes);
   await injectPrintScript(printDoc);
   const finalBytes = await printDoc.save();
+  if (isCurrent && !isCurrent()) return;
   openPdfBlobInNewTab({ bytes: finalBytes as Uint8Array, fileName });
 };
 

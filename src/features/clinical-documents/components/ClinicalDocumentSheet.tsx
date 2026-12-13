@@ -54,7 +54,11 @@ export const ClinicalDocumentSheet: React.FC<ClinicalDocumentSheetProps> = ({
         lockedAt={selectedDocument.lockedAt}
       />
 
-      <div id="clinical-document-sheet" className="clinical-document-sheet">
+      <div
+        key={selectedDocument.id}
+        id="clinical-document-sheet"
+        className="clinical-document-sheet"
+      >
         <ClinicalDocumentSheetHeader
           title={selectedDocument.title}
           canEdit={canEdit}

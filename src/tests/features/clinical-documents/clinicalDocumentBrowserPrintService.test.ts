@@ -41,6 +41,24 @@ describe('clinicalDocumentBrowserPrintService', () => {
     await expect(openClinicalDocumentBrowserPrintPreview('Epicrisis')).resolves.toBe(false);
   });
 
+  it('cancels a delayed print when the selected sheet was replaced', async () => {
+    vi.useFakeTimers();
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    try {
+      const sheet = document.createElement('section');
+      sheet.id = CLINICAL_DOCUMENT_SHEET_ID;
+      document.body.append(sheet);
+      await openClinicalDocumentBrowserPrintPreview('Prueba');
+      sheet.replaceWith(sheet.cloneNode());
+      await vi.advanceTimersByTimeAsync(100);
+      expect(print).not.toHaveBeenCalled();
+      expect(document.getElementById(CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID)).toBeNull();
+    } finally {
+      print.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('creates inline print markup, invokes print, and cleans up after print', async () => {
     vi.useFakeTimers();
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
