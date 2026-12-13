@@ -13,7 +13,10 @@ import {
   clearSessionScopedClientState,
   reconcileAuthorizedSessionOwner,
 } from '@/services/session/sessionScopedStorageService';
-import { RETAINED_SYNC_QUEUE_TTL_MS } from '@/services/session/sessionSyncQueuePreservation';
+import {
+  purgeExpiredRetainedSyncQueueTasks,
+  RETAINED_SYNC_QUEUE_TTL_MS,
+} from '@/services/session/sessionSyncQueuePreservation';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   appendOperationalTelemetryEvent,
@@ -147,6 +150,29 @@ describe('shared Chrome profile: zero residual PHI after logout and 72h queue TT
     release();
     await rejected;
     ready.mockRestore();
+  });
+
+  it('purges only expired quarantined work when admitting a session', async () => {
+    const retainedAt = Date.now() - RETAINED_SYNC_QUEUE_TTL_MS;
+    for (const status of ['PENDING', 'PROCESSING', 'RETIRED', 'FAILED', 'CONFLICT'] as const) {
+      await hospitalDB.syncQueue.add({
+        opId: status,
+        ownerKey: ownerA,
+        type: 'UPDATE_DAILY_RECORD',
+        key: `daily:${day.date}`,
+        payload: day,
+        timestamp: retainedAt,
+        retryCount: 0,
+        status,
+        retainedAt,
+      });
+    }
+    expect(await purgeExpiredRetainedSyncQueueTasks()).toBe(2);
+    expect((await hospitalDB.syncQueue.toArray()).map(task => task.status)).toEqual([
+      'PENDING',
+      'PROCESSING',
+      'RETIRED',
+    ]);
   });
 
   it('retains unsent syncQueue across logout for < 72h and purges it after 73h', async () => {

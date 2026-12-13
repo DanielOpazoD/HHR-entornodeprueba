@@ -206,10 +206,12 @@ export const releaseClosedWindowRefusals = async (
 export const RETAINED_SYNC_QUEUE_TTL_MS = 72 * 60 * 60 * 1000;
 
 // The retention clock starts at logout, never at a clinical conflict or a failed attempt.
-const isExpiredRetainedSyncTask = (task: SyncTask, now: number): boolean =>
-  QUARANTINED_TASK_STATES.has(task.status) &&
-  typeof task.retainedAt === 'number' &&
-  now - task.retainedAt >= RETAINED_SYNC_QUEUE_TTL_MS;
-
 export const purgeExpiredRetainedSyncQueueTasks = (now = Date.now()): Promise<number> =>
-  hospitalDB.syncQueue.filter(task => isExpiredRetainedSyncTask(task, now)).delete();
+  hospitalDB.syncQueue
+    .where('status')
+    .anyOf([...QUARANTINED_TASK_STATES])
+    .filter(
+      task =>
+        typeof task.retainedAt === 'number' && now - task.retainedAt >= RETAINED_SYNC_QUEUE_TTL_MS
+    )
+    .delete();
