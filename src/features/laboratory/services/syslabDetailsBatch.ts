@@ -8,6 +8,7 @@ export interface SyslabDetailsOptions {
   }) => void;
   /** Stops scheduling work after a patient change or closing the viewer. */
   isCurrent?: () => boolean;
+  signal?: AbortSignal;
 }
 
 const DETAILS_BATCH_SIZE = 3;
@@ -41,7 +42,7 @@ export const readSyslabDetailsInBatches = async (
   const data: SyslabDetailsResponse['data'] = [];
   const omittedUrls: string[] = [];
   const assertCurrent = () => {
-    if (options.isCurrent && !options.isCurrent()) {
+    if (options.signal?.aborted || (options.isCurrent && !options.isCurrent())) {
       throw new Error('Análisis cancelado.');
     }
   };

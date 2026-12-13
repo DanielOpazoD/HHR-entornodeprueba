@@ -199,6 +199,7 @@ export const useSyslabHospitalizationReports = ({
         setProgress({ completed, total: current.length });
         const response = await fetchSyslabExamDetails(links, {
           isCurrent,
+          signal,
           onProgress: value => {
             if (isCurrent())
               setProgress({

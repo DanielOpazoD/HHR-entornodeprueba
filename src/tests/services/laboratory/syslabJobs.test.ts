@@ -267,6 +267,19 @@ describe('remote Syslab durable details', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('releases a pending status timer when the hospitalization changes', async () => {
+    const fetch = vi.fn(async () => json({ job: job(0) }));
+    vi.stubGlobal('fetch', fetch);
+    const viewer = new AbortController();
+    const pending = readRemoteSyslabDetailsJob(links, { signal: viewer.signal });
+    const rejection = expect(pending).rejects.toThrow('cancelada');
+    await vi.advanceTimersByTimeAsync(0);
+    viewer.abort();
+    expect(vi.getTimerCount()).toBe(0);
+    await rejection;
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it('cancels the inbox retry timer when switching pages', async () => {
     const fetch = vi.fn(
       async () => new Response('', { status: 429, headers: { 'Retry-After': '60' } })

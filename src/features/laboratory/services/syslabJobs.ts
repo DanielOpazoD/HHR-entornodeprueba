@@ -211,7 +211,9 @@ export const readRemoteSyslabDetailsJob = async (
   options: SyslabDetailsOptions
 ): Promise<SyslabDetailsResponse> => {
   const isSessionShown = sessionEpochGuard();
-  const isCurrent = () => isSessionShown() && (!options.isCurrent || options.isCurrent());
+  const { signal } = options;
+  const isCurrent = () =>
+    !signal?.aborted && isSessionShown() && (!options.isCurrent || options.isCurrent());
   const selected = [...new Set(links)];
   const created = await requestSyslabJob<{ job: LaboratoryJob }>(
     'job-create',
@@ -257,7 +259,7 @@ export const readRemoteSyslabDetailsJob = async (
           data: { index: number; findings: LabResultRow[] }[];
           omittedIndices: number[];
           nextOffset: number | null;
-        } = await requestSyslabJob('job-result', undefined, job.id, isCurrent, { offset });
+        } = await requestSyslabJob('job-result', undefined, job.id, isCurrent, { offset, signal });
         response.data.push(
           ...page.data.map(detail => ({
             url: requestedUrl(detail.index),
@@ -285,13 +287,14 @@ export const readRemoteSyslabDetailsJob = async (
         'No se completó la lectura de informes. Vuelve a intentar; el Mac mini conserva lo leído.'
       );
     }
-    await waitWhileSessionCurrent(5_000, isCurrent);
+    await waitWhileSessionCurrent(5_000, isCurrent, signal);
     if (!isCurrent()) break;
     const response = await requestSyslabJob<{ job: LaboratoryJob }>(
       'job-status',
       undefined,
       job.id,
-      isCurrent
+      isCurrent,
+      { signal }
     );
     job = response.job;
   }
