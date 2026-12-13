@@ -315,6 +315,15 @@ describe('explicitLocalCensusPatchPolicy', () => {
       ).toBe(true);
     });
 
+    it('does not treat a shared legacy identifier as proof of the same admission', () => {
+      expect(
+        isSameEpisodeForExplicitCensusPatch(
+          patient({ clinicalEpisodeId: 'legacy_ep_old', admissionTime: '08:00' }),
+          patient({ clinicalEpisodeId: 'legacy_ep_old', admissionTime: '17:00' })
+        )
+      ).toBe(false);
+    });
+
     it('rejects different persisted canonical episode ids before tuple fallback', () => {
       expect(
         isSameEpisodeForExplicitCensusPatch(

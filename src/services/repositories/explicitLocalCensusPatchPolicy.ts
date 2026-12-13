@@ -16,19 +16,9 @@ export const isSameEpisodeForExplicitCensusPatch = (
     return false;
   }
 
-  const remoteEpisodeId = normalizeEpisodeScalar(remotePatient.clinicalEpisodeId);
-  const localEpisodeId = normalizeEpisodeScalar(localPatient.clinicalEpisodeId);
-  if (remoteEpisodeId && localEpisodeId) {
-    if (remoteEpisodeId === localEpisodeId) {
-      return true;
-    }
-    if (
-      resolveAccreditedClinicalEpisodeId(remotePatient) &&
-      resolveAccreditedClinicalEpisodeId(localPatient)
-    ) {
-      return false;
-    }
-  }
+  const remoteEpisodeId = resolveAccreditedClinicalEpisodeId(remotePatient);
+  const localEpisodeId = resolveAccreditedClinicalEpisodeId(localPatient);
+  if (remoteEpisodeId && localEpisodeId) return remoteEpisodeId === localEpisodeId;
   // During admission/realtime hydration, Firebase may already have the generated
   // episode id while the local optimistic row still only has the legacy tuple or
   // a deterministic legacy_ep_* id. Fall through to the tuple comparison so
@@ -63,6 +53,8 @@ export const isSameEpisodeForExplicitCensusPatch = (
     localPatient.firstSeenDate || localPatient.admissionDate
   );
   return Boolean(
+    normalizeEpisodeScalar(remotePatient.admissionTime) ===
+      normalizeEpisodeScalar(localPatient.admissionTime) &&
     remoteName &&
     localName &&
     remoteName === localName &&
