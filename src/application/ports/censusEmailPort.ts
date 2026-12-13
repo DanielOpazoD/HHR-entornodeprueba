@@ -1,22 +1,10 @@
 import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
-import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
-import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
+import type { CensusEmailSendPayload } from '@/shared/contracts/serverless';
 import {
   createApplicationFailed,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
-
-export interface CensusEmailSendPayload {
-  date: string;
-  records?: CensusExportRecord[];
-  recipients?: string[];
-  nursesSignature?: string;
-  body?: string;
-  userEmail?: string | null;
-  userRole?: string | null;
-  sheetDescriptors?: CensusWorkbookSheetDescriptor[];
-}
 
 export interface CensusEmailDeliveryPort {
   sendEmailWithResult: (payload: CensusEmailSendPayload) => Promise<ApplicationOutcome<void>>;

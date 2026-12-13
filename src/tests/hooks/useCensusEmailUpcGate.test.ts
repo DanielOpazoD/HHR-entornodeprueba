@@ -41,8 +41,6 @@ const setup = (completed = true) => {
     selectedYear: 2026,
     selectedMonth: 8,
     selectedDay: 4,
-    user: { uid: 'test', role: 'admin' },
-    role: 'admin',
     recipients: ['test@example.com'],
     message: 'Prueba',
     status: 'idle',

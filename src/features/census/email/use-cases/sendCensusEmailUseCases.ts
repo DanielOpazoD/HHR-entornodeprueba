@@ -25,17 +25,12 @@ import {
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
-interface BaseCensusEmailInput {
+export interface SendCensusEmailInput {
   currentDateString: string;
   nurseSignature: string;
   record: CensusExportRecord | null;
   recipients: string[];
   message: string;
-  role: string;
-  user: { uid?: string; email?: string | null; role?: string } | null;
-}
-
-export interface SendCensusEmailInput extends BaseCensusEmailInput {
   selectedYear: number;
   selectedMonth: number;
   selectedDay: number;
@@ -183,8 +178,6 @@ export const executeSendCensusEmail = async (
       recipients: recipientsResult.recipients,
       nursesSignature: input.nurseSignature || undefined,
       body: finalMessage,
-      userEmail: input.user?.email,
-      userRole: input.user?.role || input.role,
     });
     if (sendResult.status !== 'success') {
       return createApplicationFailed(null, sendResult.issues, {

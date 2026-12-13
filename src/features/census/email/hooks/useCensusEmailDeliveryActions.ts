@@ -14,8 +14,6 @@ export interface UseCensusEmailDeliveryActionsParams {
   selectedYear: number;
   selectedMonth: number;
   selectedDay: number;
-  user: { uid?: string; email?: string | null; role?: string } | null;
-  role: string;
   recipients: string[];
   message: string;
   status: CensusEmailSendStatus;
@@ -44,8 +42,6 @@ export const useCensusEmailDeliveryActions = ({
   selectedYear,
   selectedMonth,
   selectedDay,
-  user,
-  role,
   recipients,
   message,
   status,
@@ -92,8 +88,6 @@ export const useCensusEmailDeliveryActions = ({
         selectedYear,
         selectedMonth,
         selectedDay,
-        user,
-        role,
         recipients,
         message,
         testModeEnabled,
@@ -116,7 +110,6 @@ export const useCensusEmailDeliveryActions = ({
     message,
     nurseSignature,
     recipients,
-    role,
     selectedDay,
     selectedMonth,
     selectedYear,
@@ -125,7 +118,6 @@ export const useCensusEmailDeliveryActions = ({
     status,
     testModeEnabled,
     testRecipient,
-    user,
   ]);
 
   return {

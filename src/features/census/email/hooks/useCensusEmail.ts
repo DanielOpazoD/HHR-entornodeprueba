@@ -208,8 +208,6 @@ export const useCensusEmail = ({
     selectedYear,
     selectedMonth,
     selectedDay,
-    user,
-    role,
     recipients,
     message,
     status,

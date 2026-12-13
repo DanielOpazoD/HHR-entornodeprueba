@@ -20,8 +20,6 @@ describe('censusEmailNetworkClient', () => {
     const response = await sendCensusEmailRequest({
       endpoint: '/.netlify/functions/send-census-email',
       body: JSON.stringify({ ok: true }),
-      userEmail: 'test@hospital.cl',
-      userRole: 'admin',
       fetchImpl,
     });
 

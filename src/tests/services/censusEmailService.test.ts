@@ -16,10 +16,6 @@ vi.mock('@/services/integrations/censusEmailSendPolicy', () => ({
   assertCensusEmailSendingAllowed: vi.fn(),
 }));
 
-vi.mock('@/services/integrations/censusEmailRequestPayload', () => ({
-  buildCensusEmailRequestBody: vi.fn(() => JSON.stringify({ payload: true })),
-}));
-
 import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
 import {
   resolveCensusEmailRecipients,
@@ -48,16 +44,30 @@ describe('censusEmailService', () => {
     expect(resolveCensusEmailRecipients(['a@hospital.cl'])).toEqual(['a@hospital.cl']);
   });
 
-  it('passes through the shared request contract when building the payload', async () => {
-    const { buildCensusEmailRequestBody } =
-      await import('@/services/integrations/censusEmailRequestPayload');
-
-    expect(() =>
-      buildCensusEmailRequestBody({
-        date: '2026-03-14',
-        records: [{ date: '2026-03-14', beds: {} } as never],
-        recipients: ['test@hospital.cl'],
-      })
-    ).not.toThrow();
+  it('only posts the four email fields, even with surplus caller data', async () => {
+    const payload = {
+      date: '2026-03-14',
+      recipients: ['test@example.invalid'],
+      nursesSignature: 'Prueba',
+      body: 'Censo',
+    };
+    const legacy = {
+      ...payload,
+      userEmail: 'legacy@example.invalid',
+      userRole: 'admin',
+      records: [{ beds: { R1: { patientName: 'Prueba privada' } } }],
+      sheetDescriptors: [],
+    };
+    vi.mocked(sendCensusEmailRequest).mockResolvedValue({
+      success: true,
+      message: 'Enviado',
+      gmailId: 'test',
+      censusDate: payload.date,
+    });
+    await triggerCensusEmail(legacy);
+    expect(sendCensusEmailRequest).toHaveBeenCalledWith({
+      endpoint: '/.netlify/functions/send-census-email',
+      body: JSON.stringify(payload),
+    });
   });
 });

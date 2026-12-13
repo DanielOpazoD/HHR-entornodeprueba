@@ -9,8 +9,6 @@ const UNKNOWN_DELIVERY =
 export interface SendCensusEmailRequestOptions {
   endpoint: string;
   body: string;
-  userEmail?: string | null;
-  userRole?: string | null;
   fetchImpl?: typeof fetch;
 }
 
