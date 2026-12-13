@@ -7,7 +7,6 @@ import type {
   SyslabExamItem,
 } from '@/types/domain/labExamTypes';
 import type { SyslabDetailsOptions } from './syslabDetailsBatch';
-import { assertSyslabDetailsMatch } from './syslabDetailsBatch';
 
 import type { CensusLabPatient, CensusLabDateRange } from '@/shared/contracts/censusLaboratory';
 export type { CensusLabPatient, CensusLabDateRange } from '@/shared/contracts/censusLaboratory';
@@ -214,11 +213,6 @@ export const readRemoteSyslabDetailsJob = async (
   const isSessionShown = sessionEpochGuard();
   const isCurrent = () => isSessionShown() && (!options.isCurrent || options.isCurrent());
   const selected = [...new Set(links)];
-  const requestedUrl = (index: number): string => {
-    const link = selected[index];
-    if (typeof link !== 'string') throw new Error('Índice de informe no válido.');
-    return link;
-  };
   const created = await requestSyslabJob<{ job: LaboratoryJob }>(
     'job-create',
     { kind: 'details', links: selected },
@@ -247,6 +241,16 @@ export const readRemoteSyslabDetailsJob = async (
     });
     if (job.status === 'completed') {
       const response: SyslabDetailsResponse = { success: true, data: [], omittedUrls: [] };
+      const seen = new Set<number>();
+      const requestedUrl = (index: number) => {
+        const url = selected[index];
+        if (!Number.isInteger(index) || typeof url !== 'string') {
+          throw new Error('Índice de informe no válido.');
+        }
+        if (seen.has(index)) throw new Error('Página de resultados no válida.');
+        seen.add(index);
+        return url;
+      };
       let offset: number | null = 0;
       do {
         const page: {
@@ -254,11 +258,6 @@ export const readRemoteSyslabDetailsJob = async (
           omittedIndices: number[];
           nextOffset: number | null;
         } = await requestSyslabJob('job-result', undefined, job.id, isCurrent, { offset });
-        const indexes = [...page.data.map(detail => detail.index), ...page.omittedIndices];
-        if (
-          indexes.some(index => !Number.isInteger(index) || index < 0 || index >= selected.length)
-        )
-          throw new Error('Índice de informe no válido.');
         response.data.push(
           ...page.data.map(detail => ({
             url: requestedUrl(detail.index),
@@ -268,12 +267,17 @@ export const readRemoteSyslabDetailsJob = async (
         response.omittedUrls!.push(...page.omittedIndices.map(requestedUrl));
         if (
           page.nextOffset !== null &&
-          (!Number.isInteger(page.nextOffset) || page.nextOffset <= offset)
+          (!Number.isInteger(page.nextOffset) ||
+            page.nextOffset <= offset ||
+            page.nextOffset >= selected.length ||
+            (!page.data.length && !page.omittedIndices.length))
         )
           throw new Error('Página de resultados no válida.');
         offset = page.nextOffset;
       } while (offset !== null);
-      assertSyslabDetailsMatch(selected, response);
+      if (seen.size !== selected.length) {
+        throw new Error('Syslab devolvió un lote incompleto. No se mostrará un análisis parcial.');
+      }
       return response;
     }
     if (job.status !== 'queued' && job.status !== 'running') {

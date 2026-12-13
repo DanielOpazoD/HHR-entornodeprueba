@@ -141,6 +141,32 @@ describe('remote Syslab durable details', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { indexes: [0, 0], nextOffset: 2 },
+    { indexes: [], nextOffset: 1 },
+    { indexes: [0], nextOffset: 33 },
+  ])(
+    'rejects a broken result page before fetching another one (%#)',
+    async ({ indexes, nextOffset }) => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(json({ job: job(32, 'completed') }))
+        .mockResolvedValueOnce(
+          json({
+            data: indexes.map(index => ({ index, findings: [] })),
+            omittedIndices: [],
+            nextOffset,
+          })
+        )
+        .mockRejectedValue(new Error('Unexpected read'));
+      vi.stubGlobal('fetch', fetch);
+      await expect(readRemoteSyslabDetailsJob(links, {})).rejects.toThrow(
+        'Página de resultados no válida'
+      );
+      expect(fetch).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it('rejects a completed job that lost a report instead of returning partial clinical data', async () => {
     vi.stubGlobal(
       'fetch',
