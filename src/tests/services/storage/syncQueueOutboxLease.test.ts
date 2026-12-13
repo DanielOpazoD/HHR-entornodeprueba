@@ -46,7 +46,7 @@ import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueu
 import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRepositoryAdoptionService';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { getDailyRecordWriteStateForVersion } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
+import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const TEST_TASK_TIMESTAMP_MS = 1760000000000;
@@ -281,9 +281,10 @@ describe('sync queue transactional outbox and leases', () => {
     expect((taskBeforeClear.payload as DailyRecord).lastUpdated).toBe(
       storedBeforeClear?.lastUpdated
     );
-    await expect(
-      getDailyRecordWriteStateForVersion(date, storedBeforeClear!.lastUpdated)
-    ).resolves.toBe('active');
+    await expect(readDailyRecordQueueState(date, storedBeforeClear!.lastUpdated)).resolves.toEqual({
+      writeState: 'active',
+      hasPendingWritesForDate: true,
+    });
 
     const projection = await adoptAuthoritativeRecord(remoteRecord, {
       'beds.R1.clinicalCrib': null,

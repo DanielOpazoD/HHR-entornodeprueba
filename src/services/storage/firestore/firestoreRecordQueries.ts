@@ -1,3 +1,4 @@
+import { defaultFirestoreServiceRuntime } from './firestoreServiceRuntime';
 import { recordCensusServerSnapshot } from '@/shared/runtime/censusStartupPerf';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import {
@@ -129,6 +130,7 @@ export const getRecordFromFirestoreDetailed = async (
       }
     }
 
+    await defaultFirestoreServiceRuntime.ready;
     const docRef = getRecordDocRef(date);
     const docSnap =
       options.source === 'server' ? await getDocFromServer(docRef) : await getDoc(docRef);
@@ -185,6 +187,7 @@ const readServerCensusDateIds = async (censusQuery: Query): Promise<string[]> =>
  */
 export const getAvailableDatesFromFirestore = async (): Promise<string[]> => {
   try {
+    await defaultFirestoreServiceRuntime.ready;
     return (await readServerCensusDateIds(query(getRecordsCollection()))).sort().reverse();
   } catch (error) {
     logFirestoreQueryError('getAvailableDates', error);
@@ -203,6 +206,7 @@ export const shiftIsoDate = (date: string, deltaDays: number): string =>
   isCalendarDate(date) ? addCalendarDays(date, deltaDays) : date;
 
 const readCensusDateWindow = async (fromDate: string, beforeDate?: string): Promise<string[]> => {
+  await defaultFirestoreServiceRuntime.ready;
   const constraints = [where(documentId(), '>=', fromDate)];
   if (beforeDate) {
     constraints.push(where(documentId(), '<', beforeDate));
@@ -253,6 +257,7 @@ export async function* getRecordPagesFromFirestore(
   const pageSize = 20;
   let cursor: QueryDocumentSnapshot | undefined;
   try {
+    await defaultFirestoreServiceRuntime.ready;
     const collectionRef = getRecordsCollection();
     while (true) {
       signal?.throwIfAborted();
@@ -280,6 +285,7 @@ export const getRecordsRangeFromFirestore = async (
   options: { requireServer?: boolean; byDocumentId?: boolean } = {}
 ): Promise<DailyRecord[]> => {
   try {
+    await defaultFirestoreServiceRuntime.ready;
     const key = options.byDocumentId ? documentId() : 'date';
     const q = query(
       getRecordsCollection(),

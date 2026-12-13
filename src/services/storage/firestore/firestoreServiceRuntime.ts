@@ -20,7 +20,9 @@ export const createFirestoreServiceRuntime = (
   > = defaultFirebaseConfigRuntimeAdapter
 ): FirestoreServiceRuntimePort => ({
   getDb: () => adapter.getDb(),
-  ready: adapter.readyFirestore as Promise<void>,
+  get ready() {
+    return adapter.readyFirestore as Promise<void>;
+  },
 });
 
 export const defaultFirestoreServiceRuntime: FirestoreServiceRuntimePort =
@@ -29,9 +31,8 @@ export const defaultFirestoreServiceRuntime: FirestoreServiceRuntimePort =
 export const ensureFirestoreRuntimeReady = async (
   runtime: FirestoreReadyRuntimePort
 ): Promise<void> => {
-  if (runtime.ready) {
-    await runtime.ready;
-  }
+  const ready = runtime.ready;
+  if (ready) await ready;
 };
 
 export const runWithFirestoreRuntime = async <TRuntime extends FirestoreReadyRuntimePort, TResult>(

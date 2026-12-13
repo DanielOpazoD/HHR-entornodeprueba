@@ -67,3 +67,9 @@ export const preloadPostLoginRoute = (): void => {
       ),
   }).catch(logDeferredPreload);
 };
+// Fetch code only. Credential checks and session cleanup still run in their original order.
+export const preloadSignInRoute = (): void => {
+  void import('firebase/functions').catch(logDeferredPreload);
+  preloadPostLoginRoute();
+  void import('@/services/session/sessionSyncQueuePreservation').catch(logDeferredPreload);
+};

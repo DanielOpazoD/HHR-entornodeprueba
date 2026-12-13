@@ -45,7 +45,7 @@ Para cierre de release: agregar `npm run build && npm run check:bundle-budget`, 
   CENSUS_PERF_ENV=production CENSUS_PERF_SAMPLES=5 CENSUS_PERF_SMOKE=1 npm run test:e2e:census-performance
   ```
   Para simular el enlace de alta latencia de Rapa Nui (`150 ms` RTT, `10 Mbps` bajada / `2 Mbps` subida), agregar `CENSUS_PERF_NETWORK_PROFILE=rapa-nui`. Los umbrales viven en `scripts/config/flow-performance-budgets.json`.
-  Para medir el ingreso con Auth y Firestore emulados se usa `CENSUS_PERF_NETWORK_PROFILE=rapa-nui npm run test:e2e:census-remote-performance`. El perfil se aplica desde el envío del formulario hasta confirmar el censo y pintar la tabla. El adjunto JSON identifica el perfil. Vite sirve el código en desarrollo y las funciones de cuentas se simulan. Compara solo mediciones del mismo entorno y perfil.
+  Para medir el ingreso con Auth y Firestore emulados se usa `CENSUS_PERF_NETWORK_PROFILE=rapa-nui npm run test:e2e:census-remote-performance`. El perfil se aplica antes de enfocar el formulario para incluir la precarga y se retira tras confirmar el censo y pintar la tabla. El JSON mide desde el clic en Ingresar y desglosa la espera desde el inicio de la suscripción hasta la confirmación de Firestore. Vite sirve el código en desarrollo y las funciones de cuentas se simulan. Compara solo mediciones del mismo entorno y perfil.
 
 ## 4. Qué hacer cuando falla un gate o deploy
 

@@ -153,9 +153,10 @@ test('measures authenticated census readiness after a real emulator read', async
       localStorage.setItem('hhr_firebase_config', JSON.stringify(config));
     }, firebaseConfig);
     await page.goto(`/?date=${date}`);
-    const submit = await fillSignIn(page);
-    // Profile only the measured sign-in. Reloading every Vite dev module is outside this interval.
+    // Focusing the form starts preloading. Include that work in the network profile.
+    await page.getByLabel('Usuario', { exact: true }).waitFor();
     const profile = await applyNetworkProfile(page);
+    const submit = await fillSignIn(page);
     await submit.evaluate(button => {
       button.addEventListener('click', () => performance.mark('rut-submit'), { once: true });
     });
@@ -165,11 +166,13 @@ test('measures authenticated census readiness after a real emulator read', async
       const audit = (window as AuditWindow).__HHR_CENSUS_PERF__;
       const visit = audit?.visits.find(item => Number.isFinite(item.events.remote_confirmed));
       const submittedAt = performance.getEntriesByName('rut-submit', 'mark')[0]?.startTime;
+      const subscriptionAt = visit?.events.subscription_start;
       const remoteConfirmedAt = visit?.events.remote_confirmed;
       const tablePaintAt = visit?.events.table_paint_opportunity;
       if (
         !audit ||
         submittedAt === undefined ||
+        subscriptionAt === undefined ||
         remoteConfirmedAt === undefined ||
         tablePaintAt === undefined
       ) {
@@ -183,6 +186,7 @@ test('measures authenticated census readiness after a real emulator read', async
         authorization: 'managed-firestore-rules-with-stubbed-account-callables',
         remoteMeasured: true,
         submitToAuthorizedMs: audit.navigationEvents['auth:ready'] - submittedAt,
+        subscriptionToRemoteConfirmedMs: remoteConfirmedAt - subscriptionAt,
         submitToRemoteConfirmedMs: remoteConfirmedAt - submittedAt,
         submitToTablePaintMs: tablePaintAt - submittedAt,
         authorizedToRemoteConfirmedMs: remoteConfirmedAt - audit.navigationEvents['auth:ready'],
@@ -191,6 +195,7 @@ test('measures authenticated census readiness after a real emulator read', async
     await profile?.detach();
     expect(result.submitToRemoteConfirmedMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
     expect(result.submitToTablePaintMs).toBeGreaterThanOrEqual(result.submitToAuthorizedMs);
+    expect(result.subscriptionToRemoteConfirmedMs).toBeGreaterThanOrEqual(0);
     expect(result.submitToAuthorizedMs).toBeGreaterThanOrEqual(0);
     await testInfo.attach('census-remote-performance.json', {
       body: JSON.stringify(result, null, 2),

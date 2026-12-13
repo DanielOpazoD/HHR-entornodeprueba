@@ -61,19 +61,19 @@ const defaultFirestoreProviderApi: FirestoreProviderApi = {
 interface FirestoreProviderOptions {
   firestore?: Firestore;
   getFirestore?: () => Firestore;
-  ready?: Promise<unknown>;
+  whenReady?: () => Promise<unknown>;
   api?: FirestoreProviderApi;
 }
 
 export class FirestoreProvider implements IDatabaseProvider {
   private readonly resolveFirestore: () => Firestore;
-  private readonly ready?: Promise<unknown>;
+  private readonly whenReady?: () => Promise<unknown>;
   private readonly api: FirestoreProviderApi;
 
   constructor({
     firestore,
     getFirestore,
-    ready,
+    whenReady,
     api = defaultFirestoreProviderApi,
   }: FirestoreProviderOptions) {
     const resolveFirestore = getFirestore ?? (firestore ? () => firestore : null);
@@ -83,7 +83,7 @@ export class FirestoreProvider implements IDatabaseProvider {
     }
 
     this.resolveFirestore = resolveFirestore;
-    this.ready = ready;
+    this.whenReady = whenReady;
     this.api = api;
   }
 
@@ -112,8 +112,8 @@ export class FirestoreProvider implements IDatabaseProvider {
     if (immediate.ok) {
       return immediate.firestore;
     }
-    if (this.ready) {
-      await this.ready;
+    if (this.whenReady) {
+      await this.whenReady();
       return this.getFirestoreInstance();
     }
     throw immediate.error;
@@ -193,14 +193,14 @@ export class FirestoreProvider implements IDatabaseProvider {
       return attach(immediate.firestore);
     }
 
-    if (!this.ready) {
+    if (!this.whenReady) {
       throw immediate.error;
     }
 
     let cancelled = false;
     let activeUnsubscribe: (() => void) | null = null;
 
-    void this.ready.then(
+    void this.whenReady().then(
       () => {
         if (cancelled) return;
         try {

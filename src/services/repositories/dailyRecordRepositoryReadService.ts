@@ -34,11 +34,7 @@ import {
   attemptRemoteGoldenPathRead,
   resolveRemoteGoldenPathReadResult,
 } from '@/services/repositories/dailyRecordRemoteReadController';
-import {
-  getDailyRecordWriteStateForVersion,
-  hasUnresolvedDailyRecordWriteForDate,
-} from '@/services/storage/sync/dailyRecordSyncQueueReadService';
-import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
+import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 
 const loadFirestoreRecordQueries = createCachedRuntimeLoader(
   () => import('@/services/storage/firestore/firestoreRecordQueries')
@@ -46,10 +42,6 @@ const loadFirestoreRecordQueries = createCachedRuntimeLoader(
 const loadDailyRecordRemoteLoader = createCachedRuntimeLoader(
   () => import('@/services/repositories/dailyRecordRemoteLoader')
 );
-
-/** Preload remote Firestore query chunks in parallel with auth/login bootstrap. */
-export const preloadDailyRecordRemoteReadPath = (): Promise<unknown> =>
-  Promise.all([loadDailyRecordRemoteLoader(), loadFirestoreRecordQueries()]);
 
 // Dev-only: the first time a remote read fails on localhost (usually an incomplete
 // localhost sign-in), emit one actionable hint. Never fires in test or production.
@@ -108,12 +100,10 @@ export const getLocalForDateWithMeta = async (
   date: string
 ): Promise<LocalDailyRecordReadResult> => {
   const record = await getLocalForDate(date);
-  const [writeState, hasPendingWritesForDate] = await Promise.all([
-    record
-      ? getDailyRecordWriteStateForVersion(date, record.lastUpdated)
-      : Promise.resolve<DailyRecordQueuedWriteState>('none'),
-    hasUnresolvedDailyRecordWriteForDate(date),
-  ]);
+  const { writeState, hasPendingWritesForDate } = await readDailyRecordQueueState(
+    date,
+    record?.lastUpdated
+  );
   return {
     record,
     hasPendingWrites: writeState === 'active',

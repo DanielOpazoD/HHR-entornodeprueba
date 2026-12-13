@@ -13,7 +13,7 @@ import '@/services/utils/errorService';
 import '@/services/observability/operationalTelemetryRecorder';
 import {
   LazyAuthenticatedAppShell,
-  preloadPostLoginRoute,
+  preloadSignInRoute,
   useLoadedAuthenticatedAppShell,
 } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 import { VersionProvider } from '@/context/VersionContext';
@@ -173,7 +173,7 @@ function App({ openingDay }: { openingDay: string }) {
       <LoginPage
         onLoginSuccess={() => setLoginCompletionPending(true)}
         initialAuthError={initialAuthError}
-        onPreloadPostLoginRoute={preloadPostLoginRoute}
+        onPreloadPostLoginRoute={preloadSignInRoute}
       />
     );
   }
