@@ -28,8 +28,10 @@ export const useVersionCheck = (): void => {
 
     const canReload = () =>
       mounted &&
+      navigator.onLine &&
       document.visibilityState !== 'hidden' &&
-      Date.now() - lastActivityAt >= VERSION_RELOAD_IDLE_MS;
+      Date.now() - lastActivityAt >= VERSION_RELOAD_IDLE_MS &&
+      !document.querySelector('[data-unsaved-changes="true"]');
     const checkVersion = async () => {
       if (!canReload()) return;
       try {
@@ -53,6 +55,7 @@ export const useVersionCheck = (): void => {
       window.addEventListener(event, onActivity, activityOptions)
     );
     window.addEventListener('focus', checkVersion);
+    window.addEventListener('online', checkVersion);
     document.addEventListener('visibilitychange', checkVersion);
 
     return () => {
@@ -63,6 +66,7 @@ export const useVersionCheck = (): void => {
         window.removeEventListener(event, onActivity, activityOptions)
       );
       window.removeEventListener('focus', checkVersion);
+      window.removeEventListener('online', checkVersion);
       document.removeEventListener('visibilitychange', checkVersion);
     };
   }, []);

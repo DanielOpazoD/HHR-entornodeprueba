@@ -246,6 +246,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       className={workspaceGridClass}
       data-testid="clinical-documents-workspace"
       data-module="clinical-documents"
+      data-unsaved-changes={hasUnsavedOrError || sheetModel.chrome.isSaving || undefined}
     >
       {headerActionsContainer &&
         createPortal(

@@ -385,8 +385,11 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
     });
 
     const antecedentesEditor = screen.getByRole('textbox', { name: /contenido antecedentes/i });
+    const workspace = screen.getByTestId('clinical-documents-workspace');
+    expect(workspace).not.toHaveAttribute('data-unsaved-changes');
     antecedentesEditor.innerHTML = 'Cambio local sin guardar';
     fireEvent.input(antecedentesEditor);
+    expect(workspace).toHaveAttribute('data-unsaved-changes', 'true');
 
     expect(subscriptionCallback).toBeTruthy();
     await act(async () => {
