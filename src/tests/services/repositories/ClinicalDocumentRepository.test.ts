@@ -13,6 +13,11 @@ vi.mock('@/services/storage/firestore', () => ({
   },
 }));
 
+vi.mock(
+  '@/services/storage/firestore/firestoreDatabaseProvider',
+  () => import('@/services/storage/firestore')
+);
+
 vi.mock('@/services/repositories/repositoryConfig', () => ({
   isFirestoreEnabled: vi.fn(() => true),
 }));
@@ -21,6 +26,7 @@ import { firestoreDb } from '@/services/storage/firestore';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 
+import { countClinicalDocuments } from '@/services/repositories/clinicalDocumentStore';
 import { buildDoc } from './clinicalDocumentRepositoryFixture';
 
 describe('ClinicalDocumentRepository', () => {
@@ -56,7 +62,10 @@ describe('ClinicalDocumentRepository', () => {
       id: 'doc-local',
     });
     expect(callback).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'doc-local' })]);
-    expect(typeof unsubscribe).toBe('function');
+    await expect(countClinicalDocuments(document.episodeKey, 'hhr')).resolves.toBe(1);
+    await expect(countClinicalDocuments(document.episodeKey, 'other')).resolves.toBe(0);
+    expect(firestoreDb.countDocs).not.toHaveBeenCalled();
+    unsubscribe();
     expect(firestoreDb.getDocs).not.toHaveBeenCalled();
     expect(firestoreDb.getDoc).not.toHaveBeenCalled();
     expect(firestoreDb.subscribeQuery).not.toHaveBeenCalled();
@@ -210,15 +219,8 @@ describe('ClinicalDocumentRepository', () => {
     const countDocsMock = vi.mocked(firestoreDb.countDocs!);
     countDocsMock.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
 
-    const counts = await ClinicalDocumentRepository.countByEpisodeKeys(
-      ['rut-1__2026-03-01', 'rut-2__2026-03-02', 'rut-1__2026-03-01'],
-      'hhr'
-    );
-
-    expect(counts).toEqual({
-      'rut-1__2026-03-01': 2,
-      'rut-2__2026-03-02': 0,
-    });
+    await expect(countClinicalDocuments('rut-1__2026-03-01', 'hhr')).resolves.toBe(2);
+    await expect(countClinicalDocuments('rut-2__2026-03-02', 'hhr')).resolves.toBe(0);
     expect(firestoreDb.countDocs).toHaveBeenCalledTimes(2);
     expect(firestoreDb.countDocs).toHaveBeenNthCalledWith(1, 'hospitals/hhr/clinicalDocuments', {
       where: [

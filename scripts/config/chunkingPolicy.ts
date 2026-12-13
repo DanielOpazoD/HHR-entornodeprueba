@@ -292,6 +292,10 @@ export const chunkForModule = (
     return 'clinical-documents-workspace';
   }
 
+  // The census reads badge counts before anyone opens the document editor.
+  if (normalizedId.endsWith('/src/services/repositories/clinicalDocumentStore.ts'))
+    return 'clinicalDocumentStore';
+
   if (
     normalizedId.endsWith('/src/domain/clinical-documents/schema.ts') ||
     normalizedId.endsWith('/src/domain/clinical-documents/definitions.ts')

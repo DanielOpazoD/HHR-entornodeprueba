@@ -161,6 +161,9 @@ describe('chunkingPolicy', () => {
         'clinical-documents-workspace'
       );
     }
+    expect(chunkForModule('/repo/src/services/repositories/clinicalDocumentStore.ts')).toBe(
+      'clinicalDocumentStore'
+    );
     expect(chunkForModule('/repo/src/domain/clinical-documents/schema.ts')).toBe('census-view');
     expect(chunkForModule('/repo/src/domain/clinical-documents/definitions.ts')).toBe(
       'census-view'

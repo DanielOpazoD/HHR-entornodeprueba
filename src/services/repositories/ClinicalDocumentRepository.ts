@@ -13,31 +13,20 @@ import {
 } from '@/domain/clinical-documents/runtimeContracts';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { subscribeClinicalDocumentsByEpisodeKeys } from '@/services/repositories/clinicalDocumentRepositorySubscriptionSupport';
-import { onSessionChange } from '@/services/session/sessionStorageTransition';
-
-const getClinicalDocumentsCollectionPath = (hospitalId: string = getActiveHospitalId()): string =>
-  `hospitals/${hospitalId}/clinicalDocuments`;
+import { repositoryValidationLogger } from './repositoryLoggers';
+import {
+  deleteLocalClinicalDocument,
+  getClinicalDocumentsCollectionPath,
+  readLocalClinicalDocument,
+  readLocalHospitalDocuments,
+  writeLocalClinicalDocument,
+} from './clinicalDocumentStore';
 
 const EPISODE_KEY_QUERY_CHUNK_SIZE = 10;
-const LOCAL_CLINICAL_DOCUMENTS_STORAGE_KEY = 'hhr_clinical_documents_local_v1';
-
-type LocalClinicalDocumentsStore = Record<string, Record<string, ClinicalDocumentRecord>>;
-
-let localClinicalDocumentsMemoryStore: LocalClinicalDocumentsStore = {};
-const pendingLocalClinicalDocumentWrites = new Map<
-  string,
-  Map<string, ClinicalDocumentRecord | null>
->();
 const localClinicalDocumentSubscribers = new Map<
   string,
   Set<(documents: ClinicalDocumentRecord[]) => void>
 >();
-
-onSessionChange(() => {
-  localClinicalDocumentsMemoryStore = {};
-  pendingLocalClinicalDocumentWrites.clear();
-});
 
 const sortDocuments = (documents: ClinicalDocumentRecord[]): ClinicalDocumentRecord[] =>
   [...documents].sort((left, right) => right.audit.updatedAt.localeCompare(left.audit.updatedAt));
@@ -56,68 +45,6 @@ const sanitizeForFirestore = <T>(value: T): T => {
 
   return value;
 };
-
-const getBrowserStorage = (): Storage | null => {
-  try {
-    return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
-  } catch {
-    // empty-on-failure-allow optional-capability: Storage access unavailable; retain the memory snapshot and pending edits.
-    return null;
-  }
-};
-
-const readLocalClinicalDocumentsStore = (): LocalClinicalDocumentsStore => {
-  let store = localClinicalDocumentsMemoryStore;
-  try {
-    const storage = getBrowserStorage();
-    if (storage) {
-      const raw = storage.getItem(LOCAL_CLINICAL_DOCUMENTS_STORAGE_KEY);
-      store = raw ? (JSON.parse(raw) as LocalClinicalDocumentsStore) : {};
-    }
-  } catch {
-    // Retain the last readable snapshot when browser storage is inaccessible.
-  }
-  const merged: LocalClinicalDocumentsStore = Object.create(null);
-  for (const [hospitalId, documents] of Object.entries(store)) {
-    merged[hospitalId] = Object.assign(Object.create(null), documents);
-  }
-  for (const [hospitalId, writes] of pendingLocalClinicalDocumentWrites) {
-    const documents: Record<string, ClinicalDocumentRecord> = Object.assign(
-      Object.create(null),
-      merged[hospitalId]
-    );
-    for (const [id, document] of writes) {
-      if (document) documents[id] = document;
-      else delete documents[id];
-    }
-    merged[hospitalId] = documents;
-  }
-  localClinicalDocumentsMemoryStore = merged;
-  return merged;
-};
-
-const writeLocalClinicalDocument = (
-  hospitalId: string,
-  documentId: string,
-  document: ClinicalDocumentRecord | null
-): void => {
-  const writes = pendingLocalClinicalDocumentWrites.get(hospitalId) ?? new Map();
-  writes.set(documentId, document);
-  pendingLocalClinicalDocumentWrites.set(hospitalId, writes);
-  // Overlay only this session's changes on the latest snapshot, preserving other tabs' records.
-  const store = readLocalClinicalDocumentsStore();
-  const storage = getBrowserStorage();
-  if (!storage) return;
-  try {
-    storage.setItem(LOCAL_CLINICAL_DOCUMENTS_STORAGE_KEY, JSON.stringify(store));
-    pendingLocalClinicalDocumentWrites.clear();
-  } catch {
-    // Keep edits and deletion tombstones until a later write successfully persists them.
-  }
-};
-
-const readLocalHospitalDocuments = (hospitalId: string): ClinicalDocumentRecord[] =>
-  Object.values(readLocalClinicalDocumentsStore()[hospitalId] ?? {});
 
 const selectLocalEpisodeDocuments = (
   documents: ClinicalDocumentRecord[],
@@ -171,21 +98,6 @@ const persistLocalClinicalDocument = (
   return record;
 };
 
-const deleteLocalClinicalDocument = (documentId: string, hospitalId: string): void => {
-  const store = readLocalClinicalDocumentsStore();
-  const hospitalDocuments = store[hospitalId] || {};
-  const document = hospitalDocuments[documentId];
-  if (!document) {
-    if (pendingLocalClinicalDocumentWrites.get(hospitalId)?.has(documentId)) {
-      writeLocalClinicalDocument(hospitalId, documentId, null);
-    }
-    return;
-  }
-
-  writeLocalClinicalDocument(hospitalId, documentId, null);
-  notifyLocalClinicalDocumentSubscribers(document.episodeKey, hospitalId);
-};
-
 const enrichRecord = (record: ClinicalDocumentRecord): ClinicalDocumentRecord => {
   const hydrated = parseClinicalDocumentRecord(normalizeClinicalDocumentForPersistence(record));
   return { ...hydrated, ...renderClinicalDocument(hydrated) };
@@ -228,53 +140,12 @@ export const ClinicalDocumentRepository = {
     return normalizeReadDocuments(documents);
   },
 
-  async countByEpisodeKeys(
-    episodeKeys: string[],
-    hospitalId: string = getActiveHospitalId()
-  ): Promise<Record<string, number>> {
-    const sanitizedEpisodeKeys = normalizeEpisodeKeys(episodeKeys);
-    if (sanitizedEpisodeKeys.length === 0) {
-      return {};
-    }
-    if (!isFirestoreEnabled()) {
-      const localDocs = readLocalHospitalDocuments(hospitalId);
-      const counts: Record<string, number> = Object.fromEntries(
-        sanitizedEpisodeKeys.map(key => [key, 0])
-      );
-      for (const document of localDocs) {
-        if (document.status === 'archived') continue;
-        if (Object.prototype.hasOwnProperty.call(counts, document.episodeKey)) {
-          counts[document.episodeKey] = (counts[document.episodeKey] ?? 0) + 1;
-        }
-      }
-      return counts;
-    }
-
-    const countDocs = firestoreDb.countDocs?.bind(firestoreDb);
-    if (!countDocs) {
-      throw new Error('Firestore provider does not support countDocs aggregation.');
-    }
-    const collectionPath = getClinicalDocumentsCollectionPath(hospitalId);
-    const entries = await Promise.all(
-      sanitizedEpisodeKeys.map(async episodeKey => {
-        const count = await countDocs(collectionPath, {
-          where: [
-            { field: 'episodeKey', operator: '==', value: episodeKey },
-            { field: 'status', operator: '!=', value: 'archived' },
-          ],
-        });
-        return [episodeKey, count] as const;
-      })
-    );
-    return Object.fromEntries(entries);
-  },
-
   async get(
     documentId: string,
     hospitalId: string = getActiveHospitalId()
   ): Promise<ClinicalDocumentRecord | null> {
     if (!isFirestoreEnabled()) {
-      const document = readLocalClinicalDocumentsStore()[hospitalId]?.[documentId];
+      const document = readLocalClinicalDocument(documentId, hospitalId);
       return document ? validateReadRecord(document) : null;
     }
 
@@ -351,47 +222,58 @@ export const ClinicalDocumentRepository = {
     hospitalId: string = getActiveHospitalId(),
     onError?: (error: Error) => void
   ): () => void {
-    return subscribeClinicalDocumentsByEpisodeKeys({
-      episodeKeys,
-      callback,
-      onError,
-      hospitalId,
-      firestoreEnabled: isFirestoreEnabled(),
-      collectionPath: getClinicalDocumentsCollectionPath(hospitalId),
-      chunkSize: EPISODE_KEY_QUERY_CHUNK_SIZE,
-      normalizeEpisodeKeys,
-      chunkArray,
-      subscribeLocalEpisodeDocuments,
-      normalizeReadDocuments,
-      subscribeQuery: firestoreDb.subscribeQuery.bind(firestoreDb),
-    });
+    const keys = [...new Set(episodeKeys.map(key => key.trim()).filter(Boolean))];
+    if (!keys.length) {
+      callback([]);
+      return () => undefined;
+    }
+    if (!isFirestoreEnabled()) return subscribeLocalEpisodeDocuments(keys, callback, hospitalId);
+
+    const chunks: string[][] = [];
+    for (let i = 0; i < keys.length; i += EPISODE_KEY_QUERY_CHUNK_SIZE) {
+      chunks.push(keys.slice(i, i + EPISODE_KEY_QUERY_CHUNK_SIZE));
+    }
+    const documents = new Map<number, ClinicalDocumentRecord[]>();
+    const confirmedChunks = new Set<number>();
+    let failed = false;
+    // FirestoreProvider includes cache and pending-write metadata when given an error handler.
+    const fail = (error: Error) => {
+      if (failed) return;
+      failed = true;
+      if (onError) onError(error);
+      else
+        repositoryValidationLogger.warn('No se pudo actualizar la lista de documentos clínicos.');
+    };
+    const unsubscribes = chunks.map((chunk, index) =>
+      firestoreDb.subscribeQuery<ClinicalDocumentRecord>(
+        getClinicalDocumentsCollectionPath(hospitalId),
+        { where: [{ field: 'episodeKey', operator: 'in', value: chunk }] },
+        (docs, confirmed) => {
+          if (failed) return;
+          documents.set(index, docs);
+          if (confirmed) confirmedChunks.add(index);
+          else confirmedChunks.delete(index);
+          callback(
+            normalizeReadDocuments([...documents.values()].flat()),
+            confirmedChunks.size === chunks.length
+          );
+        },
+        fail
+      )
+    );
+    return () => unsubscribes.forEach(unsubscribe => unsubscribe());
   },
 
   async delete(documentId: string, hospitalId: string = getActiveHospitalId()): Promise<void> {
     if (!isFirestoreEnabled()) {
-      deleteLocalClinicalDocument(documentId, hospitalId);
+      const removed = deleteLocalClinicalDocument(documentId, hospitalId);
+      if (removed) notifyLocalClinicalDocumentSubscribers(removed.episodeKey, hospitalId);
       return;
     }
 
     await firestoreDb.deleteDoc(getClinicalDocumentsCollectionPath(hospitalId), documentId);
   },
 };
-
-export const chunkArray = <T>(values: T[], size: number): T[][] => {
-  if (size <= 0) return [values];
-  const chunks: T[][] = [];
-  for (let index = 0; index < values.length; index += size) {
-    chunks.push(values.slice(index, index + size));
-  }
-  return chunks;
-};
-
-export const normalizeEpisodeKeys = (episodeKeys: string[]): string[] =>
-  Array.from(
-    new Set(
-      episodeKeys.map(episodeKey => episodeKey.trim()).filter(episodeKey => episodeKey.length > 0)
-    )
-  );
 
 const deduplicateDocuments = (
   documents: ClinicalDocumentRecord[]
