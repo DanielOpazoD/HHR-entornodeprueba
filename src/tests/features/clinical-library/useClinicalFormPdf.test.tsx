@@ -56,13 +56,17 @@ describe('clinical form export lifecycle', () => {
     await act(async () => {
       await view.result.current.prepare();
     });
-    expect(view.result.current.currentPdf?.bytes).toBe(bytes);
+    expect(view.result.current.currentPdf?.blob).toMatchObject({
+      size: bytes.length,
+      type: 'application/pdf',
+    });
     await act(async () => {
       await view.result.current.download();
     });
     act(() => view.result.current.print());
     expect(view.generate).toHaveBeenCalledOnce();
     expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), `${form.id}-imprimible.pdf`);
+    expect(saveAs.mock.calls[0]?.[0]).toBe(vi.mocked(URL.createObjectURL).mock.calls[0]?.[0]);
     expect(print).toHaveBeenCalledWith('blob:synthetic-form');
     view.unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:synthetic-form');
