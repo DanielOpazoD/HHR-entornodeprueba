@@ -13,6 +13,7 @@ const {
 const { HOSPITAL_ID, resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
 const { isAdminOrHospitalNurseRole, isAdminRole } = require('../auth/rolePredicates');
+const { createEpisodeLabs } = require('./episodeLabs');
 const { createHandler } = require('./nursingHandoffExtension');
 
 const project = 'hhr-pruebas';
@@ -237,25 +238,39 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
     };
   }
 
+  async function assertWriteAccess(actor, tx) {
+    const grant = (await tx.get(devices.doc(actor.deviceId))).data();
+    if (
+      !grant ||
+      grant.uid !== actor.auth.uid ||
+      grant.role !== actor.grant.role ||
+      grant.version !== actor.grant.version ||
+      !compareHash(grant.runHash, actor.grant.runHash) ||
+      !compareHash(grant.proofHash, actor.proofHash)
+    )
+      throw disconnected();
+    const user = await loadGrantUser(grant);
+    await assertGrantAccess(actor.auth.uid, user, grant, ref => tx.get(ref));
+  }
+  const labs = createEpisodeLabs({
+    firestore,
+    authorize,
+    now,
+    async assertWriteAccess(actor, tx) {
+      await assertWriteAccess(actor, tx);
+      if (!isAdminRole(actor.grant.role)) {
+        const profile = (await tx.get(firestore.collection(PRIVATE).doc(actor.auth.uid))).data();
+        if (!compareHash(actor.grant.runHash, normalizedRunHash(profile?.rut)))
+          throw disconnected();
+      }
+    },
+  });
   const edit = createHandler({
     firestore,
     Timestamp,
     FieldValue,
     authorize,
-    async assertWriteAccess(actor, tx) {
-      const grant = (await tx.get(devices.doc(actor.deviceId))).data();
-      if (
-        !grant ||
-        grant.uid !== actor.auth.uid ||
-        grant.role !== actor.grant.role ||
-        grant.version !== actor.grant.version ||
-        !compareHash(grant.runHash, actor.grant.runHash) ||
-        !compareHash(grant.proofHash, actor.proofHash)
-      )
-        throw disconnected();
-      const user = await loadGrantUser(grant);
-      await assertGrantAccess(actor.auth.uid, user, grant, ref => tx.get(ref));
-    },
+    assertWriteAccess,
     clinicalNow: () => new Date(now()),
     origin: 'eloisa_nursing_handoff_device',
     census: 'censo de HHR',
@@ -263,6 +278,7 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
   return {
     register,
     async operate(data) {
+      if (['labs-read', 'labs-select', 'labs-sync'].includes(data?.action)) return labs(data);
       if (data?.action === 'status') {
         await authorize(data);
         return { authorized: true };

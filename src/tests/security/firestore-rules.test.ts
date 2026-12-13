@@ -1,3 +1,5 @@
+import { assertFails } from '@firebase/rules-unit-testing';
+import { it } from 'vitest';
 import { registerMigrationReleaseGuards } from './firestoreRulesMigrationReleaseGuards';
 /* @flake-safe: Safe usage of Date for setup only */
 
@@ -13,6 +15,16 @@ import { registerNurseTemplatesRules } from './firestoreRulesNurseTemplates';
 import { registerTransferPaperworkRules } from './firestoreRulesTransferPaperwork';
 
 registerFirestoreRulesSuite(harness => {
+  it('reserva el resumen de laboratorio al servidor incluso para cuentas clínicas', async () => {
+    for (const db of [harness.unauth(), harness.nurse(), harness.admin()]) {
+      const labs = db.collection('hhr_episode_labs');
+      const doc = labs.doc('a'.repeat(64));
+      await assertFails(doc.get());
+      await assertFails(labs.get());
+      await assertFails(doc.set({ text: '{}' }));
+      await assertFails(doc.delete());
+    }
+  });
   registerFirestoreRulesAccessGroups(harness);
   registerClinicalDerivedRules(harness);
   registerFirestoreRulesDomainGroups(harness);

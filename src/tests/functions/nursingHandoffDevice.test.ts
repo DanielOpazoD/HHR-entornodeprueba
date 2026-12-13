@@ -47,6 +47,7 @@ function fixture() {
     runTransaction: (write: (transaction: unknown) => unknown) =>
       write({
         get: async (ref: { path: string }) => getRead(ref.path),
+        set: (ref: { path: string }, value: unknown) => documents.set(ref.path, value),
         create: (ref: { path: string }, value: unknown) => documents.set(ref.path, value),
       }),
   };
@@ -259,4 +260,38 @@ describe('llave individual de enfermería', () => {
       error: expect.objectContaining({ status: 'UNAUTHENTICATED' }),
     });
   });
+});
+
+it('protege y combina los informes de cada episodio con la vinculación de enfermería', async () => {
+  const { documents, deps } = fixture();
+  const { register, operate } = createDeviceHandoffHandlers(deps);
+  const read = { ...status, action: 'labs-read', episode: 'a'.repeat(64) };
+  const row = ['Sangre', 'Sodio', 'mmol/L'];
+  const report = {
+    id: 'b'.repeat(64),
+    at: instant,
+    label: '21-11-2026',
+    values: [[...row, '140']],
+  };
+  const write = { ...read, action: 'labs-sync', reports: [report] };
+  await expect(operate(write)).rejects.toMatchObject({ code: 'unauthenticated' });
+  await register(enrollment, context);
+  await expect(operate(write)).resolves.toMatchObject({ reports: [report] });
+  await operate({ ...read, action: 'labs-select', selected: [row] });
+  await operate({ ...write, reports: [{ ...report, id: 'c'.repeat(64), at: instant - 1000 }] });
+  const result = await operate(write);
+  expect(result.reports).toHaveLength(2);
+  expect(result.selected).toEqual([row]);
+  expect(await operate(read)).toEqual(result);
+  expect(await operate({ ...read, episode: 'd'.repeat(64) })).toMatchObject({ reports: [] });
+  await expect(
+    operate({ ...write, reports: [{ ...report, values: [['bad']] }] })
+  ).rejects.toMatchObject({ code: 'invalid-argument' });
+  await expect(operate({ ...read, professionalRun: '22222222-2' })).rejects.toMatchObject({
+    code: 'unauthenticated',
+  });
+  documents.set(PRIVATE + '/' + uid, { rut: '22222222-2' });
+  await expect(operate(read)).rejects.toMatchObject({ code: 'unauthenticated' });
+  documents.set(ACCESS + '/' + uid, { ...account, status: 'disabled' });
+  await expect(operate(write)).rejects.toMatchObject({ code: 'permission-denied' });
 });
