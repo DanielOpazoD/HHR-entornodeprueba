@@ -273,9 +273,9 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         </div>
       )}
 
-      <section className="relative min-h-0 min-w-0 overflow-auto bg-slate-100 p-3 max-md:p-2">
+      <section className="relative flex min-h-0 min-w-0 flex-col bg-slate-100">
         {inlineTools && (!headerActionsContainer || toolbarNode) && (
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 rounded-md bg-white px-2 py-1">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-slate-200 bg-white px-2 py-1">
             {!headerActionsContainer && sidebarToggle}
             {editorTools}
           </div>
@@ -283,7 +283,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         {sheetModel.chrome.hasPendingRemoteUpdate && (
           <div
             role="alert"
-            className="mx-auto mb-3 flex max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 shadow-sm"
+            className="mx-auto mt-2 flex max-w-[820px] shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 shadow-sm"
           >
             <span>
               Otro profesional actualizó este documento. El autoguardado está en pausa para evitar
@@ -308,35 +308,40 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
           </div>
         )}
 
-        <div data-testid="clinical-document-sheet-zoom-layer" style={{ zoom: effectiveZoom / 100 }}>
-          <ClinicalDocumentSheet
-            key={sheetModel.selectedDocument?.id ?? 'no-document'}
-            selectedDocument={sheetModel.selectedDocument}
-            canEdit={sheetModel.canEdit}
-            documentActions={sheetModel.documentActions}
-            editorState={{
-              activeTitleTarget: sheetState.activeTitleTarget,
-              activeEditorSectionId: sheetState.activeEditorSectionId,
-              onSetActiveTitleTarget: sheetState.setActiveTitleTarget,
-              draggedSectionId: sheetState.draggedSectionId,
-              dragOverSectionId: sheetState.dragOverSectionId,
-              dragHandlers: sheetState.sectionDragHandlers,
-              activePlanSubsectionId: sheetState.activePlanSubsectionId,
-              onSetActivePlanSubsectionId: sheetState.setActivePlanSubsectionId,
-              onEditorActivate: sheetState.handleEditorActivate,
-              onEditorDeactivate: handleEditorDeactivate,
-              onUploadPastedImage: sheetModel.onUploadPastedImage,
-              onImagePasteRejected: sheetModel.onImagePasteRejected,
-            }}
-            indications={{
-              ...sheetModel.indicationsCatalog,
-              isPanelOpen: sheetState.isIndicationsPanelOpen,
-              onTogglePanel: () => sheetState.setIsIndicationsPanelOpen(prev => !prev),
-            }}
-            attachments={sheetModel.attachments}
-            annex={sheetModel.annex}
-            signature={sheetModel.signature}
-          />
+        <div className="min-h-0 flex-1 overflow-auto p-3 max-md:p-2">
+          <div
+            data-testid="clinical-document-sheet-zoom-layer"
+            style={{ zoom: effectiveZoom / 100 }}
+          >
+            <ClinicalDocumentSheet
+              key={sheetModel.selectedDocument?.id ?? 'no-document'}
+              selectedDocument={sheetModel.selectedDocument}
+              canEdit={sheetModel.canEdit}
+              documentActions={sheetModel.documentActions}
+              editorState={{
+                activeTitleTarget: sheetState.activeTitleTarget,
+                activeEditorSectionId: sheetState.activeEditorSectionId,
+                onSetActiveTitleTarget: sheetState.setActiveTitleTarget,
+                draggedSectionId: sheetState.draggedSectionId,
+                dragOverSectionId: sheetState.dragOverSectionId,
+                dragHandlers: sheetState.sectionDragHandlers,
+                activePlanSubsectionId: sheetState.activePlanSubsectionId,
+                onSetActivePlanSubsectionId: sheetState.setActivePlanSubsectionId,
+                onEditorActivate: sheetState.handleEditorActivate,
+                onEditorDeactivate: handleEditorDeactivate,
+                onUploadPastedImage: sheetModel.onUploadPastedImage,
+                onImagePasteRejected: sheetModel.onImagePasteRejected,
+              }}
+              indications={{
+                ...sheetModel.indicationsCatalog,
+                isPanelOpen: sheetState.isIndicationsPanelOpen,
+                onTogglePanel: () => sheetState.setIsIndicationsPanelOpen(prev => !prev),
+              }}
+              attachments={sheetModel.attachments}
+              annex={sheetModel.annex}
+              signature={sheetModel.signature}
+            />
+          </div>
         </div>
       </section>
 

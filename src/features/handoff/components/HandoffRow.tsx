@@ -90,6 +90,30 @@ interface HandoffObservationsCellProps {
   isFieldReadOnly: boolean;
 }
 
+const navigateObservations = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  if (
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.nativeEvent.isComposing
+  )
+    return;
+  const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+  if (!direction) return;
+  const field = event.currentTarget;
+  const table = field.closest('table');
+  if (!table) return;
+  const notes = Array.from(
+    table.querySelectorAll<HTMLTextAreaElement>('textarea.handoff-note:enabled:not([readonly])')
+  );
+  const next = notes[notes.indexOf(field) + direction];
+  if (!next) return;
+  event.preventDefault();
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};
+
 export const HandoffObservationsCell: React.FC<HandoffObservationsCellProps> = ({
   noteValue,
   onNoteChange,
@@ -104,6 +128,9 @@ export const HandoffObservationsCell: React.FC<HandoffObservationsCellProps> = (
       <>
         <DebouncedTextarea
           aria-label="Observaciones del paciente"
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          title="Alt + ↑ o ↓ para cambiar de observación"
+          onKeyDown={navigateObservations}
           value={noteValue}
           onChangeValue={onNoteChange}
           className="handoff-note print:hidden"

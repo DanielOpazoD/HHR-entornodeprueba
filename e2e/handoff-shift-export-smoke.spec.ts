@@ -16,6 +16,16 @@ const buildHandoffExportRecord = (date: string) => {
   return buildCanonicalE2ERecord(date, {
     beds: {
       ...beds,
+      R2: {
+        ...beds.R2,
+        patientName: 'SEGUNDO TEST',
+        rut: '11.111.111-1',
+        pathology: 'Prueba',
+        status: 'Estable',
+        age: '55',
+        admissionDate: date,
+        specialty: 'Medicina',
+      },
       R1: {
         ...beds.R1,
         patientName: 'HANDOFF EXPORT',
@@ -81,6 +91,36 @@ test.describe('Handoff shift export smoke', () => {
     await expect(notes).toHaveValue(longNote);
     await night.click();
     await expect(notes).toHaveValue('Observación del turno nocturno.');
+  });
+
+  test('moves between observations without losing pending text or changing the caret on save', async ({
+    page,
+  }) => {
+    await installPreviewFirebaseRuntime(page);
+    await page.route('https://**/*', route => route.abort());
+    await page.setViewportSize({ width: 1488, height: 833 });
+    await openNursingHandoff(page);
+    await page.getByTestId('handoff-shift-day-button').click();
+    const notes = page.getByRole('textbox', { name: 'Observaciones del paciente' });
+    const first = notes.first();
+    const second = notes.nth(1);
+    await first.fill('Primera línea');
+    await first.press('Enter');
+    await first.pressSequentially('Segunda');
+    await first.press('Alt+ArrowDown');
+    await expect(second).toBeFocused();
+    await second.fill('Otra nota');
+    await second.press('Alt+ArrowUp');
+    await expect(first).toBeFocused();
+    await expect(first).toHaveValue('Primera línea\nSegunda');
+    await expect(second).toHaveValue('Otra nota');
+    await first.press('Home');
+    await first.pressSequentially('A');
+    await expect(first.locator('..').locator('div.print\\:block')).toHaveText(
+      'Primera línea ASegunda'
+    );
+    await expect(first).toBeFocused();
+    expect(await first.evaluate(field => (field as HTMLTextAreaElement).selectionStart)).toBe(15);
   });
 
   test('prints and backs up the active nursing handoff PDF in one click', async ({ page }) => {
