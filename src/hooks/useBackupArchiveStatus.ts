@@ -34,7 +34,8 @@ export const useBackupArchiveStatus = ({
 }: UseBackupArchiveStatusParams) => {
   const epoch = useSessionEpoch();
   const pendingLookup = useRef<symbol | null>(null);
-  const archiveStatusKey = `${epoch}|${currentDateString}|${currentModule}|${selectedShift}|${canVerifyArchiveStatus ? '1' : '0'}`;
+  const shift = currentModule === 'NURSING_HANDOFF' ? selectedShift : undefined;
+  const archiveStatusKey = `${epoch}|${currentDateString}|${currentModule}|${shift ?? ''}|${canVerifyArchiveStatus ? '1' : '0'}`;
   const [archivedKey, setArchivedKey] = useState<string | null>(null);
   const isArchived = archivedKey === archiveStatusKey;
   const setIsArchived = useCallback(
@@ -57,21 +58,26 @@ export const useBackupArchiveStatus = ({
     const sameSession = sessionEpochGuard(epoch);
     const stale = () => pendingLookup.current !== lookup || !sameSession();
 
+    const waitForVisibility = () => {
+      if (document.visibilityState !== 'hidden') return false;
+      document.addEventListener('visibilitychange', runLookup, { once: true });
+      return true;
+    };
     const runLookup = async () => {
-      if (stale()) return;
+      if (stale() || waitForVisibility()) return;
       try {
         const { executeLookupBackupArchiveStatus } = await loadBackupStorageUseCases();
-        if (stale()) return;
+        if (stale() || waitForVisibility()) return;
         const outcome = await executeLookupBackupArchiveStatus({
           backupType,
           date: currentDateString,
-          shift: selectedShift,
+          shift,
         });
         if (stale()) return;
 
         recordOperationalOutcome('backup', 'lookup_archive_status', outcome, {
           date: currentDateString,
-          context: { backupType, shift: selectedShift },
+          context: { backupType, shift },
         });
         setArchivedKey(outcome.data.lookup.exists ? archiveStatusKey : null);
         if (outcome.status === 'success') return;
@@ -95,6 +101,7 @@ export const useBackupArchiveStatus = ({
     return () => {
       pendingLookup.current = null;
       cancel();
+      document.removeEventListener('visibilitychange', runLookup);
     };
   }, [
     epoch,
@@ -103,7 +110,7 @@ export const useBackupArchiveStatus = ({
     currentDateString,
     currentModule,
     error,
-    selectedShift,
+    shift,
     warning,
   ]);
 

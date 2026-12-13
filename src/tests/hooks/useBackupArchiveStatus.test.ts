@@ -34,10 +34,10 @@ const outcome = {
 };
 const warning = vi.fn();
 const error = vi.fn();
-const props = {
+const props: Parameters<typeof useBackupArchiveStatus>[0] = {
   currentDateString: '2026-10-03',
   currentModule: 'CENSUS',
-  selectedShift: 'day' as const,
+  selectedShift: 'day',
   canVerifyArchiveStatus: true,
   warning,
   error,
@@ -80,9 +80,56 @@ afterEach(async () => {
   controls.presenterReady.resolve();
   await vi.dynamicImportSettled();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('useBackupArchiveStatus lifecycle', () => {
+  it('keeps a single daily census lookup through shift changes before and after confirmation', async () => {
+    const { result, rerender } = renderHook(useBackupArchiveStatus, { initialProps: props });
+    startLookup();
+    await controls.storageStarted.promise;
+    rerender({ ...props, selectedShift: 'night' });
+    controls.storageReady.resolve();
+    await act(async () => vi.dynamicImportSettled());
+    expect(result.current.isArchived).toBe(true);
+    rerender(props);
+    expect(result.current.isArchived).toBe(true);
+    expect(controls.lookup).toHaveBeenCalledOnce();
+    expect(cancelIdleCallback).not.toHaveBeenCalled();
+  });
+
+  it('checks the new shift separately for nursing handoff', async () => {
+    controls.storageReady.resolve();
+    const handoff = { ...props, currentModule: 'NURSING_HANDOFF' };
+    const { result, rerender } = renderHook(useBackupArchiveStatus, { initialProps: handoff });
+    startLookup();
+    await act(async () => vi.dynamicImportSettled());
+    expect(result.current.isArchived).toBe(true);
+    rerender({ ...handoff, selectedShift: 'night' });
+    expect(result.current.isArchived).toBe(false);
+    startLookup();
+    await act(async () => vi.dynamicImportSettled());
+    expect(controls.lookup.mock.calls.map(([input]) => input.shift)).toEqual(['day', 'night']);
+  });
+
+  it('waits for a visible tab and checks only the current date once', async () => {
+    controls.storageReady.resolve();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { rerender } = renderHook(useBackupArchiveStatus, { initialProps: props });
+    startLookup();
+    rerender({ ...props, currentDateString: '2026-10-04' });
+    startLookup();
+    await act(async () => vi.dynamicImportSettled());
+    expect(controls.lookup).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await act(async () => vi.dynamicImportSettled());
+    expect(controls.lookup).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2026-10-04' })
+    );
+  });
+
   it('cancels the queued idle lookup when the view closes', async () => {
     const { unmount } = renderHook(() => useBackupArchiveStatus(props));
     unmount();
@@ -196,7 +243,7 @@ describe('useBackupArchiveStatus lifecycle', () => {
     expect(controls.lookup).toHaveBeenCalledWith({
       backupType: 'census',
       date: '2026-10-03',
-      shift: 'day',
+      shift: undefined,
     });
     expect(result.current.isArchived).toBe(true);
     expect(controls.record).toHaveBeenCalledOnce();
