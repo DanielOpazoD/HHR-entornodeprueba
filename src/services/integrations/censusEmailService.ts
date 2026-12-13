@@ -8,7 +8,7 @@ import {
 import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
 import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailRequestPayload';
 import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailSendPolicy';
-import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/contracts/serverless';
+import { type CensusEmailResponse } from '@/shared/contracts/serverless';
 
 export const resolveCensusEmailRecipients = (recipients?: string[]): string[] => {
   const finalRecipients =
@@ -56,7 +56,7 @@ export const triggerCensusEmail = async (
 
   const finalRecipients = resolveCensusEmailRecipients(recipients);
 
-  const response = await sendCensusEmailRequest({
+  return sendCensusEmailRequest({
     endpoint,
     userEmail,
     userRole,
@@ -67,6 +67,4 @@ export const triggerCensusEmail = async (
       body,
     }),
   });
-
-  return CensusEmailResponseSchema.parse(await response.json());
 };

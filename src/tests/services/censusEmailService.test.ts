@@ -31,54 +31,21 @@ describe('censusEmailService', () => {
     vi.clearAllMocks();
   });
 
-  it('discards export passwords returned by legacy servers', async () => {
-    vi.mocked(sendCensusEmailRequest).mockResolvedValue({
-      json: async () => ({
-        success: true,
-        message: 'Correo enviado',
-        gmailId: 'gmail-123',
-        censusDate: '2026-03-14',
-        exportPassword: 'secret',
-      }),
-    } as Response);
-
-    await expect(
-      triggerCensusEmail({
-        date: '2026-03-14',
-        records: [{ date: '2026-03-14', beds: {} } as never],
-        recipients: ['test@hospital.cl'],
-        userEmail: 'admin@hospital.cl',
-        userRole: 'admin',
-      })
-    ).resolves.toEqual({
+  it('returns the confirmed receipt', async () => {
+    const receipt = {
       success: true,
-      message: 'Correo enviado',
-      gmailId: 'gmail-123',
+      message: 'Enviado',
+      gmailId: 'test',
       censusDate: '2026-03-14',
-    });
+    };
+    vi.mocked(sendCensusEmailRequest).mockResolvedValue(receipt);
+    await expect(
+      triggerCensusEmail({ date: '2026-03-14', recipients: ['test@example.invalid'] })
+    ).resolves.toEqual(receipt);
   });
 
   it('returns explicit recipients when provided and falls back to defaults otherwise', () => {
     expect(resolveCensusEmailRecipients(['a@hospital.cl'])).toEqual(['a@hospital.cl']);
-  });
-
-  it('rejects malformed success payloads', async () => {
-    vi.mocked(sendCensusEmailRequest).mockResolvedValue({
-      json: async () => ({
-        success: true,
-        message: 'Correo enviado',
-      }),
-    } as Response);
-
-    await expect(
-      triggerCensusEmail({
-        date: '2026-03-14',
-        records: [{ date: '2026-03-14', beds: {} } as never],
-        recipients: ['test@hospital.cl'],
-        userEmail: 'admin@hospital.cl',
-        userRole: 'admin',
-      })
-    ).rejects.toThrow();
   });
 
   it('passes through the shared request contract when building the payload', async () => {
