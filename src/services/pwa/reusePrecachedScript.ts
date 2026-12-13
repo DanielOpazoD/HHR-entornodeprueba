@@ -4,11 +4,16 @@ type WorkboxPlugin = Parameters<typeof addPlugins>[0][number];
 
 export interface ScriptRevision {
   url: string;
-  sha256?: string;
+  integrity?: string;
   references?: string[];
 }
 
 const stem = (request: Request) => request.url.replace(/-[\w-]{8}\.js$/, '');
+
+const scriptIntegrity = async (bytes: BufferSource) => {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest)));
+};
 
 const indexPreviousScripts = async (cacheName: string) => {
   const cache = await caches.open(cacheName);
@@ -28,12 +33,18 @@ export const reusePrecachedScript = (manifest: ScriptRevision[]): WorkboxPlugin 
   let previous: ReturnType<typeof indexPreviousScripts> | undefined;
   return {
     async cachedResponseWillBeUsed({ event, request, cachedResponse, cacheName }) {
-      if (cachedResponse || event?.type !== 'install') return cachedResponse;
+      if (event?.type !== 'install') return cachedResponse;
       const path = new URL(request.url).pathname.slice(1);
       const entry = manifest.find(item => item.url === path);
-      if (!entry?.references || !entry.sha256) return;
+      if (!entry?.integrity) return cachedResponse;
 
       try {
+        // Workbox checks network responses using integrity, but trusts an existing cache hit.
+        if (cachedResponse) {
+          const integrity = await scriptIntegrity(await cachedResponse.clone().arrayBuffer());
+          return integrity === entry.integrity ? cachedResponse : undefined;
+        }
+        if (!entry.references?.length) return;
         previous ??= indexPreviousScripts(cacheName).catch(error => {
           previous = undefined;
           throw error;
@@ -52,8 +63,7 @@ export const reusePrecachedScript = (manifest: ScriptRevision[]): WorkboxPlugin 
           );
           if (index !== references.length) continue;
           const bytes = new TextEncoder().encode(code);
-          const digest = await crypto.subtle.digest('SHA-256', bytes);
-          if (btoa(String.fromCharCode(...new Uint8Array(digest))) !== entry.sha256) continue;
+          if ((await scriptIntegrity(bytes)) !== entry.integrity) continue;
 
           const response = new Response(bytes, {
             headers: { 'Content-Type': 'text/javascript; charset=utf-8' },

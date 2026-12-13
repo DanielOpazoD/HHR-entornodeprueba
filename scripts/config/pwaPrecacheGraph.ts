@@ -298,8 +298,8 @@ export const createPrecacheGraphGuard = (
       const code = scripts.get(entry.url);
       if (!code) return entry;
       const references = Array.from(code.matchAll(/-([\w-]{8})\.js\b/g), match => match[1]);
-      if (!references.length) return entry;
-      return { ...entry, sha256: createHash('sha256').update(code).digest('base64'), references };
+      const integrity = 'sha256-' + createHash('sha256').update(code).digest('base64');
+      return { ...entry, integrity, references };
     });
     return { manifest: entries, warnings: [] };
   };

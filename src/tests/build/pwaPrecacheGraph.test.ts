@@ -1,4 +1,5 @@
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'vite';
@@ -60,8 +61,8 @@ it('keeps the real generated login and callable graph available from precache', 
         },
         output: {
           entryFileNames: chunk =>
-            `assets/${chunk.name === 'NursingAccessForm' ? 'App' : chunk.name}-fixture.js`,
-          chunkFileNames: 'assets/[name]-fixture.js',
+            `assets/${chunk.name === 'NursingAccessForm' ? 'App' : chunk.name}-[hash:8].js`,
+          chunkFileNames: 'assets/[name]-[hash:8].js',
           manualChunks: id =>
             id === absolute('src/services/auth/nursingPasswordPolicy.ts')
               ? 'nursingPasswordPolicy'
@@ -74,13 +75,24 @@ it('keeps the real generated login and callable graph available from precache', 
     .flatMap(output => ('output' in output ? output.output : []))
     .filter(output => output.type === 'chunk');
   const ignored = ONLINE_ONLY_PRECACHE_PATTERNS.map((pattern: string) => new RegExp(pattern));
-  const manifest = chunks
-    .filter(chunk => !ignored.some((pattern: RegExp) => pattern.test(chunk.fileName)))
-    .map(chunk => ({ url: chunk.fileName, revision: null }));
+  const scripts = chunks.filter(
+    chunk => !ignored.some((pattern: RegExp) => pattern.test(chunk.fileName))
+  );
+  const manifest = scripts.map(chunk => ({ url: chunk.fileName, revision: null }));
 
   expect(chunks.some(chunk => chunk.fileName.includes('vendor-firebase-functions-'))).toBe(true);
   expect(chunks.some(chunk => chunk.fileName.includes('nursingPasswordPolicy-'))).toBe(true);
-  await expect(guard.manifestTransform(manifest)).resolves.toEqual({ manifest, warnings: [] });
+  const resultManifest = await guard.manifestTransform(manifest);
+  expect(resultManifest.warnings).toEqual([]);
+  expect(resultManifest.manifest).toEqual(
+    scripts.map(({ fileName, code }) =>
+      expect.objectContaining({
+        url: fileName,
+        revision: null,
+        integrity: 'sha256-' + createHash('sha256').update(code).digest('base64'),
+      })
+    )
+  );
 }, 30_000);
 
 describe('precache static import guard', () => {
