@@ -60,6 +60,9 @@ describe('local monthly read failure reaches decisions', () => {
       '2026-04-07',
       '2026-04-02',
     ]);
+    expect((await getRecordsForMonth(2026, 4, '2026-04-02')).map(r => r.date)).toEqual([
+      '2026-04-02',
+    ]);
     expect(await getRecordsForMonth(2026, 6)).toEqual([]);
   });
 

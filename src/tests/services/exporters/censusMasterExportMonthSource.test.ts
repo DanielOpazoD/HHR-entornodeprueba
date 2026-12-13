@@ -47,11 +47,34 @@ describe('census master Excel month source', () => {
 
     const result = await generateCensusMasterExcel(2026, 2, 6);
 
-    expect(mocks.getRecordsForMonth).toHaveBeenCalledWith(2026, 3);
-    expect(result).toMatchObject({ outcome: 'success', filename: 'Censo_2026-03-06.xlsx' });
+    expect(mocks.getRecordsForMonth).toHaveBeenCalledWith(2026, 3, '2026-03-06');
+    expect(result).toMatchObject({
+      outcome: 'success',
+      filename: 'Censo_2026-03-06 - parcial.xlsx',
+      warning: expect.stringContaining('01, 02, 03, 04, 06'),
+    });
     expect(mocks.saveAs).toHaveBeenCalledTimes(1);
   });
 
+  it('reads only the requested range and keeps a complete official filename', async () => {
+    mocks.getMonthRecordsFromFirestore.mockResolvedValueOnce(
+      [1, 2, 3, 4, 5, 6].map(n => ({ ...localDay, date: '2026-03-0' + n }))
+    );
+    expect(await generateCensusMasterExcel(2026, 2, 6)).toMatchObject({
+      outcome: 'success',
+      filename: 'Censo_2026-03-06.xlsx',
+    });
+    expect(mocks.getMonthRecordsFromFirestore).toHaveBeenCalledWith(2026, 2, '2026-03-06');
+  });
+  it('does not download after leaving the selected day', async () => {
+    let active = true;
+    mocks.getMonthRecordsFromFirestore.mockImplementationOnce(async () => {
+      active = false;
+      return [localDay];
+    });
+    expect((await generateCensusMasterExcel(2026, 2, 6, () => active)).outcome).toBe('failed');
+    expect(mocks.saveAs).not.toHaveBeenCalled();
+  });
   it('reports no data only when the month was really read and has no days', async () => {
     mocks.getMonthRecordsFromFirestore.mockResolvedValueOnce([]);
 

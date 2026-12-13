@@ -1,3 +1,5 @@
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { usePrintGuard } from '@/hooks/usePrintGuard';
 import { useCallback } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useNotification } from '@/context/UIContext';
@@ -22,10 +24,15 @@ export const useCensusMasterExcelExport = ({
 }: UseCensusMasterExcelExportParams): (() => Promise<void>) => {
   const { error: notifyError, info: notifyInfo, warning } = useNotification();
 
+  const begin = usePrintGuard(currentDateString);
   return useCallback(async () => {
+    const sameSession = sessionEpochGuard();
+    const isCurrent = begin();
     const { runCensusMasterExcelExportAction } =
       await import('@/hooks/controllers/censusMasterExcelExportAction');
+    if (!sameSession()) return;
     await runCensusMasterExcelExportAction({
+      isCurrent,
       currentDateString,
       selectedYear,
       selectedMonth,
@@ -37,6 +44,7 @@ export const useCensusMasterExcelExport = ({
       warning,
     });
   }, [
+    begin,
     currentDateString,
     flushBeforeExport,
     notifyError,

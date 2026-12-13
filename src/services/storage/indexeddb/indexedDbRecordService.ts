@@ -87,15 +87,26 @@ export const getAllRecords = async (): Promise<Record<string, DailyRecord>> => {
   }
 };
 
-export const getRecordsForMonth = async (year: number, month: number): Promise<DailyRecord[]> => {
+export const getRecordsForMonth = async (
+  year: number,
+  month: number,
+  throughDate?: string
+): Promise<DailyRecord[]> => {
   try {
     await ensureDbReady();
     if (isDatabaseInFallbackMode()) {
-      return sortRecordsDescending(await localPersistence.records.getRecordsForMonth(year, month));
+      const records = await localPersistence.records.getRecordsForMonth(year, month);
+      return sortRecordsDescending(
+        throughDate ? records.filter(r => r.date <= throughDate) : records
+      );
     }
-    return sortRecordsDescending(
-      await db.dailyRecords.where('date').startsWith(buildMonthRecordPrefix(year, month)).toArray()
-    );
+    const prefix = buildMonthRecordPrefix(year, month);
+    const dates = db.dailyRecords.where('date');
+    const range =
+      throughDate && throughDate < prefix + '-31'
+        ? dates.between(prefix, throughDate, true, true)
+        : dates.startsWith(prefix);
+    return sortRecordsDescending(await range.toArray());
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_records_for_month', error, {
       code: 'indexeddb_get_records_for_month_failed',

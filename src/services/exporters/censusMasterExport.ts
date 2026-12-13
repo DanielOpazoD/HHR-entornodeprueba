@@ -3,10 +3,12 @@
  * Generates a multi-sheet Excel file with one sheet per day of the month.
  * Uses the shared workbook builder to keep the email attachment and manual download in sync.
  *
- * NOTE: Password encryption only works for email attachments (server-side via Netlify Function).
+ * NOTE: Password encryption only works for email attachments.
  * Manual downloads are NOT encrypted because xlsx-populate doesn't work in browsers.
  */
 
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { missingCensusDates } from '@/shared/census/censusMonthCoverage';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { MONTH_NAMES } from '@/constants/export';
 import { getRecordsForMonth } from '@/services/storage/indexeddb/indexedDbRecordService';
@@ -29,13 +31,13 @@ import { downloadBlob } from '@/utils/downloadBlob';
  *              fetch / generation pipeline threw
  */
 export type CensusMasterExportOutcome =
-  | { outcome: 'success'; filename: string; byteLength: number }
+  | { outcome: 'success'; filename: string; byteLength: number; warning?: string }
   | { outcome: 'no_data'; userSafeMessage: string }
   | { outcome: 'failed'; userSafeMessage: string; reason: string };
 
 /**
  * Generate and download the Census Master Excel file for a given month.
- * Fetches data from Firestore if available, otherwise falls back to localStorage.
+ * Fetches data from Firestore if available, otherwise falls back to local records.
  * Creates one worksheet per day that has data, from the first day up to the selected day.
  *
  * NOTE: This download is NOT password-protected. Only email attachments are encrypted.
@@ -47,42 +49,39 @@ export type CensusMasterExportOutcome =
 export const generateCensusMasterExcel = async (
   year: number,
   month: number,
-  selectedDay: number
+  selectedDay: number,
+  isCurrent: () => boolean = () => true
 ): Promise<CensusMasterExportOutcome> => {
   const limitDateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
 
+  const session = guardAuthoringSession();
+  const check = () => {
+    session.check();
+    if (!isCurrent()) throw new Error('Cambió la selección del censo.');
+  };
+  let local = !isFirestoreEnabled();
   let allMonthRecords: CensusExportRecord[] = [];
 
   try {
-    if (isFirestoreEnabled()) {
+    check();
+    if (!local) {
       try {
-        censusMasterExportLogger.info(
-          `Loading ${MONTH_NAMES[month]} ${year} census records from Firestore`
-        );
-        allMonthRecords = await getMonthRecordsFromFirestore(year, month);
-        if (allMonthRecords.length === 0 && isE2ERuntimeEnabled()) {
-          censusMasterExportLogger.info(
-            'Firestore returned no monthly records in E2E runtime. Falling back to local storage'
-          );
-          allMonthRecords = await getRecordsForMonth(year, month + 1);
-        }
-      } catch (remoteError) {
+        allMonthRecords = await getMonthRecordsFromFirestore(year, month, limitDateStr);
+        local = !allMonthRecords.length && isE2ERuntimeEnabled();
+      } catch (error) {
         censusMasterExportLogger.warn(
           'Firestore unavailable for monthly export. Falling back to local storage',
-          remoteError
+          error
         );
-        allMonthRecords = await getRecordsForMonth(year, month + 1);
+        local = true;
       }
-    } else {
-      censusMasterExportLogger.info(
-        `Loading ${MONTH_NAMES[month]} ${year} census records from local storage`
-      );
-      allMonthRecords = await getRecordsForMonth(year, month + 1);
     }
-
-    const monthRecords = allMonthRecords
-      .filter(record => record.date <= limitDateStr)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    check();
+    if (local) allMonthRecords = await getRecordsForMonth(year, month + 1, limitDateStr);
+    check();
+    const monthRecords = allMonthRecords.filter(
+      r => r.date <= limitDateStr && r.date >= limitDateStr.slice(0, 8) + '01'
+    );
 
     if (monthRecords.length === 0) {
       censusMasterExportLogger.warn(`No census records found for ${MONTH_NAMES[month]} ${year}`);
@@ -95,7 +94,19 @@ export const generateCensusMasterExcel = async (
     censusMasterExportLogger.info(`Found ${monthRecords.length} census days to export`);
 
     const binary = await buildCensusMasterBinary(monthRecords);
-    const filename = getCensusMasterFilename(limitDateStr);
+    check();
+    const missing = missingCensusDates(monthRecords, limitDateStr);
+    const label = missing.length ? 'parcial' : local ? 'local' : '';
+    const base = getCensusMasterFilename(limitDateStr);
+    const filename = label ? base.replace(/\.xlsx$/i, ' - ' + label + '.xlsx') : base;
+    const warning = missing.length
+      ? (local ? 'Copia local. ' : '') +
+        'Faltan los días ' +
+        missing.map(date => date.slice(-2)).join(', ') +
+        '.'
+      : local
+        ? 'Copia de este equipo, sin confirmar con el servidor.'
+        : undefined;
     const validation = validateExcelExport(binary, filename);
 
     if (!validation.valid) {
@@ -118,7 +129,7 @@ export const generateCensusMasterExcel = async (
     censusMasterExportLogger.info(
       `📥 Archivo descargado: ${filename} (${binary.byteLength} bytes)`
     );
-    return { outcome: 'success', filename, byteLength: binary.byteLength };
+    return { outcome: 'success', filename, byteLength: binary.byteLength, warning };
   } catch (error) {
     censusMasterExportLogger.error('Failed to generate census master Excel', error);
     const reason = error instanceof Error ? error.message : 'Error desconocido';
