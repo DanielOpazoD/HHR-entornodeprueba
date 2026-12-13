@@ -1,12 +1,29 @@
+import { recoverPreviousCensusDischarges } from '../domain/recoverPreviousCensusDischarges';
+import { applyEgresoReport } from '../domain/applyEgresoReport';
+import { planRayenCensusImport } from '../importRayenCensusUseCase';
+import { previousCensusEgresoCandidates } from '../domain/previousCensusEgresoCandidates';
+import { normalizeRut } from '@/utils/rutUtils';
+import {
+  hasRecordedMovement,
+  occupiedBedsByRun,
+  occupiedClinicalCribsByRun,
+  findOccupiedBed,
+  findOccupiedClinicalCrib,
+} from '../domain/egresoReportPolicy';
+import { enrichReportOnlyDischarges } from '../domain/enrichReportOnlyDischarges';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { createRayenSnapshotEvidenceClient } from './rayenSnapshotEvidenceClient';
-import type { CapturedRayenStructuralEvidence } from './replanRayenStructure';
+import { replanRayenStructure, type CapturedRayenStructuralEvidence } from './replanRayenStructure';
 import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
-import type { InvalidClinicalEpisodeIds } from '../domain/invalidClinicalEpisodePolicy';
+import {
+  excludeInvalidEpisodeRows,
+  excludeInvalidEpisodesFromSnapshot,
+  type InvalidClinicalEpisodeIds,
+} from '../domain/invalidClinicalEpisodePolicy';
 
 interface EvidenceCounters {
   requests: number;
@@ -47,39 +64,21 @@ export const prepareRayenStructuralPlan = async ({
   evidenceClient,
   extractStatisticalText,
 }: PrepareRayenStructuralPlanInput) => {
-  // Structural reconstruction depends on live Eloisa evidence, so keep its comparatively large
-  // resolver graph out of the offline census shell and load it only when a sync is requested.
   const previousDate = getPreviousDay(reportDate);
-  const [{ replanRayenStructure }, previous] = await Promise.all([
-    import('./replanRayenStructure'),
-    isHistoricalDay
-      ? null
-      : measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate)),
-  ]);
+  const previous = isHistoricalDay
+    ? null
+    : await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate));
   assertPreviousCensusDate(previousDate, previous);
-  const { excludeInvalidEpisodeRows, excludeInvalidEpisodesFromSnapshot } =
-    await import('../domain/invalidClinicalEpisodePolicy');
   const planningSnapshot = excludeInvalidEpisodesFromSnapshot(capturedSnapshot, invalidEpisodeIds);
   const reportRows = excludeInvalidEpisodeRows(bundle.egresoRows, invalidEpisodeIds);
-  const { enrichReportOnlyDischarges } = await import('../domain/enrichReportOnlyDischarges');
   const {
     fetchPatientFlowReport,
     fetchStatisticalDischarge,
     lookupEgresos,
     lookupHospitalizations,
   } = evidenceClient ?? createRayenSnapshotEvidenceClient(isHistoricalDay, counters);
-  const {
-    hasRecordedMovement,
-    occupiedBedsByRun,
-    occupiedClinicalCribsByRun,
-    findOccupiedBed,
-    findOccupiedClinicalCrib,
-  } = await import('../domain/egresoReportPolicy');
-  const { normalizeRut } = await import('@/utils/rutUtils');
   const occupied = occupiedBedsByRun(baseRecord);
   const occupiedCribs = occupiedClinicalCribsByRun(baseRecord);
-  const { previousCensusEgresoCandidates } =
-    await import('../domain/previousCensusEgresoCandidates');
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
       ...new Map(
@@ -122,10 +121,6 @@ export const prepareRayenStructuralPlan = async ({
   let egresoRows = excludeInvalidEpisodeRows(enrichedRows, invalidEpisodeIds);
   let initialDiff: CensusImportDiff | undefined;
   if (previous) {
-    const { planRayenCensusImport } = await import('../importRayenCensusUseCase');
-    const { applyEgresoReport } = await import('../domain/applyEgresoReport');
-    const { recoverPreviousCensusDischarges } =
-      await import('../domain/recoverPreviousCensusDischarges');
     const { diff } = planRayenCensusImport({
       current: baseRecord,
       snapshot: planningSnapshot,

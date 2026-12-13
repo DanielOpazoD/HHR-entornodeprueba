@@ -17,7 +17,7 @@ import {
   resolveRayenSnapshotPlanningStage,
 } from './rayenSnapshotPlanningDecision';
 import type { UseRayenSnapshotPreviewInput } from './rayenSnapshotPreviewContracts';
-import { prepareRayenStructuralPlan } from './prepareRayenStructuralPlan';
+import type { prepareRayenStructuralPlan } from './prepareRayenStructuralPlan';
 import { persistRayenStructureThenClinical } from './rayenSnapshotPersistenceExecution';
 import {
   matchesRayenStructuralReplan,
@@ -158,6 +158,8 @@ export const useRayenSnapshotPreview = ({
       if (!ownsPlanning()) return;
       let structuralPlan: Awaited<ReturnType<typeof prepareRayenStructuralPlan>>;
       try {
+        const { prepareRayenStructuralPlan } = await import('./prepareRayenStructuralPlan');
+        if (!ownsPlanning()) return;
         structuralPlan = await prepareRayenStructuralPlan({
           baseRecord: authoritativeBaseRecord,
           planningSnapshot,

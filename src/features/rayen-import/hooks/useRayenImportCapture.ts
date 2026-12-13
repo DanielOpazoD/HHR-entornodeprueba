@@ -352,6 +352,8 @@ export const useRayenImportCapture = ({
           run.id
         );
         const requestId = startCaptureRequest(preparedContext, run.id);
+        // Warm only the planner code while Eloísa captures. The preview handles load failures.
+        void import('./prepareRayenStructuralPlan').catch(() => undefined);
         dispatchExecution({
           type: 'activate',
           context: createRayenSyncExecutionContext(preparedContext, requestId, policy),
