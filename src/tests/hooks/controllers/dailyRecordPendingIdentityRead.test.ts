@@ -92,6 +92,40 @@ it('keeps a pending edit on its episode across repeated reads of a reused bed', 
   }
 });
 
+it('tracks a change authored before a move even when the new occupant was already rendered', () => {
+  const { previous, incoming } = setup();
+  incoming.beds.R3 = { ...previous.beds.R1, bedId: 'R3', pathology: '' };
+  cleanups.push(
+    registerPendingDailyRecordPatch(date, { 'beds.R1.pathology': 'Pending A' }, previous)
+  );
+  const visible = applyPendingExplicitCensusPatch(date, incoming, structuredClone(incoming));
+  expect(visible.beds.R1.pathology).toBe('');
+  expect(visible.beds.R3.pathology).toBe('Pending A');
+});
+
+it('releases a confirmed UPC object by value so the next workstation can update it', () => {
+  const { previous } = setup();
+  const checklist: NonNullable<typeof previous.beds.R1.upcChecklist> = {
+    uciCriteria: ['uci_vmi'],
+    utiCriteria: [],
+    classification: 'UPC_UCI',
+    evaluatedAt: date + 'T12:00:00Z',
+    evaluatedForDate: date,
+    evaluatedBedId: 'R1',
+    evaluatedBy: { uid: 'test', displayName: 'Usuario sintético' },
+    responsibleNurse: { name: 'Turno sintético', shift: 'day', source: 'assigned' },
+  };
+  cleanups.push(
+    registerPendingDailyRecordPatch(date, { 'beds.R1.upcChecklist': checklist }, previous)
+  );
+  const confirmed = structuredClone(previous);
+  confirmed.beds.R1.upcChecklist = structuredClone(checklist);
+  releaseConfirmedPendingDailyRecordPatches(date, confirmed, previous);
+  const next = structuredClone(confirmed);
+  next.beds.R1.upcChecklist = { ...checklist, reviewRequired: true };
+  expect(applyPendingExplicitCensusPatch(date, next, confirmed)).toBe(next);
+});
+
 it('does not guess a destination when two beds match a moved episode', () => {
   const { previous, incoming } = setup();
   for (const bedId of ['R3', 'R4'])
