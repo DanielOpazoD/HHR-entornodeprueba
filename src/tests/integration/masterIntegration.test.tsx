@@ -16,7 +16,6 @@ import { getActiveTransfers } from '@/domain/movements/movementTombstonePolicy';
 // Mock Repositories and Services
 const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
   mockDailyRecordRepositoryPort: {
-    getPreviousDay: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
     initializeDay: vi.fn(),
     save: vi.fn(),

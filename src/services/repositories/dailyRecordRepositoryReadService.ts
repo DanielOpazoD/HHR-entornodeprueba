@@ -270,11 +270,6 @@ export const getMonthRecords = async (
   return getMonthRecordsFromFirestore(year, monthZeroBased, throughDate);
 };
 
-export const getPreviousDay = async (date: string): Promise<DailyRecord | null> => {
-  const result = await getPreviousDayWithMeta(date);
-  return result.record;
-};
-
 /**
  * The closest earlier census day, or not found when none exists locally or on the server.
  * A failed local or remote lookup rejects: it does not prove that there is no earlier day.

@@ -5,28 +5,16 @@ import { UIProvider } from '@/context/UIContext';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
+import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
 
-const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
-  mockDailyRecordRepositoryPort: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    getAuthoritativeForDate: vi.fn(),
-    adoptAuthoritativeRecord: vi.fn(async record => record),
-    save: vi.fn(),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn(),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getPreviousDay: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
+const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
+  const { buildMockDailyRecordRepository } =
+    await import('@/tests/factories/dailyRecordRepositoryMock');
+  return vi.mocked(buildMockDailyRecordRepository());
+});
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
@@ -35,11 +23,7 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
-    save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.delete,
-  },
+  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
 }));
 
@@ -68,23 +52,6 @@ const mockRecord: DailyRecord = DataFactory.createMockDailyRecord(mockDate, {
   activeExtraBeds: [],
 });
 
-const buildReadResult = (record: DailyRecord) => ({
-  serverConfirmed: false,
-  date: mockDate,
-  record,
-  source: 'indexeddb' as const,
-  compatibilityTier: 'none' as const,
-  compatibilityIntensity: 'none' as const,
-  migrationRulesApplied: [],
-  consistencyState: 'local_only' as const,
-  sourceOfTruth: 'local' as const,
-  retryability: 'not_applicable' as const,
-  recoveryAction: 'none' as const,
-  conflictSummary: null,
-  observabilityTags: ['daily_record', 'read'],
-  repairApplied: false,
-});
-
 const createWrapper = () =>
   createQueryClientTestWrapper({ wrapChildren: children => <UIProvider>{children}</UIProvider> })
     .wrapper;
@@ -98,7 +65,9 @@ describe('definitive clear first-attempt reconciliation', () => {
       ...local,
       beds: { R1: { ...local.beds.R1, clinicalEpisodeId: 'remote-episode' } },
     };
-    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(local));
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
+      createDailyRecordReadResult(mockDate, local, 'indexeddb')
+    );
     mockDailyRecordRepositoryPort.getAuthoritativeForDate.mockResolvedValue(remote);
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -171,7 +140,7 @@ describe('definitive clear first-attempt reconciliation', () => {
     });
     let remotelyVisibleRecord = displayedRecord;
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
-      buildReadResult(remotelyVisibleRecord)
+      createDailyRecordReadResult(mockDate, remotelyVisibleRecord, 'indexeddb')
     );
     vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(async () => {
       remotelyVisibleRecord = clearedRecord;
@@ -259,7 +228,7 @@ describe('definitive clear first-attempt reconciliation', () => {
     });
     let remotelyVisibleRecord = displayedRecord;
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
-      buildReadResult(remotelyVisibleRecord)
+      createDailyRecordReadResult(mockDate, remotelyVisibleRecord, 'indexeddb')
     );
     vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(async () => {
       remotelyVisibleRecord = clearedRecord;
@@ -352,7 +321,7 @@ describe('definitive clear first-attempt reconciliation', () => {
       },
     });
     vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(localRecord)
+      createDailyRecordReadResult(mockDate, localRecord, 'indexeddb')
     );
     vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).mockResolvedValue(
       authoritativeRecord
@@ -422,7 +391,7 @@ describe('definitive clear first-attempt reconciliation', () => {
         },
       });
       vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-        buildReadResult(occupiedRecord)
+        createDailyRecordReadResult(mockDate, occupiedRecord, 'indexeddb')
       );
       if (phase === 'after-conflict') {
         vi.mocked(defaultDailyRecordRepositoryPort.getAuthoritativeForDate)

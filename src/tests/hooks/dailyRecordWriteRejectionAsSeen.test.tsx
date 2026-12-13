@@ -59,7 +59,6 @@ const port = vi.hoisted(() => ({
   updatePartial: vi.fn(),
   initializeDay: vi.fn(),
   delete: vi.fn(),
-  getPreviousDay: vi.fn(),
   getPreviousDayWithMeta: vi.fn(),
   getAvailableDates: vi.fn(),
   getMonthRecords: vi.fn(),

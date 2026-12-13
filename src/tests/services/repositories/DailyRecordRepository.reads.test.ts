@@ -11,7 +11,6 @@ import {
   getAvailableDates,
   getForDate,
   getForDateWithMeta,
-  getPreviousDay,
   getPreviousDayWithMeta,
 } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { deleteDailyRecordAcrossStores as deleteDay } from '@/services/repositories/dailyRecordDeletionService';
@@ -130,7 +129,6 @@ const Repository = {
   getAvailableDates,
   getForDate,
   getForDateWithMeta,
-  getPreviousDay,
   getPreviousDayWithMeta,
   initializeDay,
   initializeDayDetailed,
@@ -268,23 +266,6 @@ describe('DailyRecordRepository reads', () => {
     expect(result.source).toBe('indexeddb');
     expect(result.compatibilityTier).toBe('local_runtime');
     expect(result.record?.date).toBe('2024-12-31');
-  });
-
-  it('returns null if no previous day found', async () => {
-    vi.mocked(idbRecordService.getPreviousDayRecord).mockResolvedValue(null);
-    const result = await Repository.getPreviousDay(mockDate);
-    expect(result).toBeNull();
-  });
-
-  it('returns previous day from IDB if it exists', async () => {
-    vi.mocked(idbRecordService.getPreviousDayRecord).mockResolvedValue({
-      ...mockRecord,
-      date: '2024-12-31',
-    });
-
-    const result = await Repository.getPreviousDay(mockDate);
-    expect(result).not.toBeNull();
-    expect(result?.date).toBe('2024-12-31');
   });
 
   it('pulls from firestore and saves locally on a remote read', async () => {

@@ -11,7 +11,6 @@ export const buildMockDailyRecordRepository = (): DailyRecordRepositoryPort => (
   getAuthoritativeForDate: vi.fn(),
   getLocalForDate: vi.fn(),
   getLocalForDateWithMeta: vi.fn(),
-  getPreviousDay: vi.fn(),
   getPreviousDayWithMeta: vi.fn(),
   getAvailableDates: vi.fn(),
   getMonthRecords: vi.fn(),

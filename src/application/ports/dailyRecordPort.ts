@@ -125,7 +125,6 @@ const adoptAuthoritativeDailyRecord = (
   withAdoptionService(service => service.adoptAuthoritativeRecord(record, alreadyAppliedPatch));
 
 export interface DailyRecordReadPort {
-  getPreviousDay: (date: string) => Promise<DailyRecord | null>;
   getAvailableDates: () => Promise<string[]>;
   getMonthRecords: (
     year: number,
@@ -179,7 +178,6 @@ export interface DailyRecordRepositoryPort extends DailyRecordReadPort, DailyRec
 }
 
 export const defaultDailyRecordReadPort: DailyRecordReadPort = {
-  getPreviousDay: date => withReadService(service => service.getPreviousDay(date)),
   getAvailableDates: () => withReadService(service => service.getAvailableDates()),
   getMonthRecords: (...args) => withReadService(service => service.getMonthRecords(...args)),
   getForDate: date => withReadService(service => service.getForDate(date)),

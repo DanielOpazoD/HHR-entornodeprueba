@@ -14,7 +14,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: {
     getLocalForDate: local,
     getForDateWithMeta: remote,
-    getPreviousDay: previous,
+    getPreviousDayWithMeta: previous,
     getAvailableDates: dates,
   },
 }));
