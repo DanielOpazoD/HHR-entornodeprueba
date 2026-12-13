@@ -38,6 +38,8 @@ export default function NursingAccessForm({
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
+    // Load the small callable SDK while the form is visible. Submission owns error handling.
+    void import('firebase/functions').catch(() => {});
     return () => {
       mounted.current = false;
     };

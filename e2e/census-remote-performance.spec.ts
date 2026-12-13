@@ -209,6 +209,8 @@ test('measures authenticated census readiness after a real emulator read', async
     await signOutToLogin(page);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
 
+    // Sign-out clears diagnostic consent too. Opt back in for the second synthetic session.
+    await page.evaluate(() => localStorage.setItem('hhr_perf_audit', '1'));
     // The next session on the same workstation opens the hospital's current day.
     await (await fillSignIn(page)).click();
     await waitForConfirmedCensus(page, todayPatientName);
