@@ -5,7 +5,6 @@ import { createUnavailableDailyRecordReadResult } from '@/services/repositories/
 export const createMockDailyRecordRepositoryPort = (
   overrides: Partial<DailyRecordRepositoryPort> = {}
 ): DailyRecordRepositoryPort => ({
-  getPreviousDay: vi.fn<DailyRecordRepositoryPort['getPreviousDay']>().mockResolvedValue(null),
   getAvailableDates: vi.fn<DailyRecordRepositoryPort['getAvailableDates']>().mockResolvedValue([]),
   getMonthRecords: vi.fn<DailyRecordRepositoryPort['getMonthRecords']>().mockResolvedValue([]),
   getForDate: vi.fn<DailyRecordRepositoryPort['getForDate']>().mockResolvedValue(null),

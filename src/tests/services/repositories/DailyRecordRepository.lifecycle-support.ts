@@ -18,7 +18,6 @@ import {
   getAvailableDates,
   getForDate,
   getForDateWithMeta,
-  getPreviousDay,
   getPreviousDayWithMeta,
 } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
@@ -156,7 +155,6 @@ export const Repository = {
   getAvailableDates,
   getForDate,
   getForDateWithMeta,
-  getPreviousDay,
   getPreviousDayWithMeta,
   initializeDay,
   initializeDayDetailed,

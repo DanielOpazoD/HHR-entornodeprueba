@@ -48,7 +48,7 @@ describe('bounded reads of census history', () => {
     mocks.previousDate.mockResolvedValueOnce(null);
     const { getPreviousDayWithMeta } = await load();
     const result = await getPreviousDayWithMeta('2026-09-11');
-    expect(result.record).toBeNull();
+    expect(result).toMatchObject({ record: null, source: 'not_found' });
   });
 
   it('rejects instead of reporting no previous day when the lookup fails', async () => {

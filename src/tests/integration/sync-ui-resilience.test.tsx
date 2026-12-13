@@ -25,7 +25,6 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     subscribeDetailed: vi.fn<DailyRecordRepositoryPort['subscribeDetailed']>(),
     initializeDay: vi.fn(),
     delete: vi.fn(),
-    getPreviousDay: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
     getAvailableDates: vi.fn(),
     getMonthRecords: vi.fn(),

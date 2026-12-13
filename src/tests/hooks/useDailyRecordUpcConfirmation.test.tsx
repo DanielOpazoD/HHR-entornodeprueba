@@ -6,28 +6,16 @@ import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { UIProvider } from '@/context/UIContext';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
+import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 
-const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
-  mockDailyRecordRepositoryPort: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    getAuthoritativeForDate: vi.fn(),
-    adoptAuthoritativeRecord: vi.fn(async record => record),
-    save: vi.fn(),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn(),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getPreviousDay: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
+const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
+  const { buildMockDailyRecordRepository } =
+    await import('@/tests/factories/dailyRecordRepositoryMock');
+  return vi.mocked(buildMockDailyRecordRepository());
+});
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
@@ -36,11 +24,7 @@ vi.mock('@/utils/dateCoreUtils', async () => ({
 
 vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
-    save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.delete,
-  },
+  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
   defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
 }));
 
@@ -67,22 +51,6 @@ const mockRecord: DailyRecord = DataFactory.createMockDailyRecord(mockDate, {
   cma: [],
   nurses: [],
   activeExtraBeds: [],
-});
-
-const buildReadResult = (record: DailyRecord) => ({
-  date: mockDate,
-  record,
-  source: 'indexeddb' as const,
-  compatibilityTier: 'none' as const,
-  compatibilityIntensity: 'none' as const,
-  migrationRulesApplied: [],
-  consistencyState: 'local_only' as const,
-  sourceOfTruth: 'local' as const,
-  retryability: 'not_applicable' as const,
-  recoveryAction: 'none' as const,
-  conflictSummary: null,
-  observabilityTags: ['daily_record', 'read'],
-  repairApplied: false,
 });
 
 const createDeferred = <T,>() => {
@@ -128,7 +96,9 @@ describe('remote-confirmed UPC journal', () => {
       history: [],
     };
     const write = createDeferred<DailyRecordWriteResult>();
-    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(occupied));
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
+      createDailyRecordReadResult(mockDate, occupied, 'indexeddb')
+    );
     mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -170,7 +140,9 @@ describe('remote-confirmed UPC journal', () => {
     );
     const occupied = DataFactory.createMockDailyRecord(mockDate, { ...mockRecord, beds });
     const write = createDeferred<DailyRecordWriteResult>();
-    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(buildReadResult(occupied));
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
+      createDailyRecordReadResult(mockDate, occupied, 'indexeddb')
+    );
     mockDailyRecordRepositoryPort.updatePartial.mockReturnValue(write.promise);
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),

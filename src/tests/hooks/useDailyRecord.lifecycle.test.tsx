@@ -27,7 +27,6 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
       localCopy: 'current',
     }),
     initializeDay: vi.fn().mockResolvedValue(null),
-    getPreviousDay: vi.fn().mockResolvedValue(null),
     getAvailableDates: vi.fn().mockResolvedValue([]),
     getMonthRecords: vi.fn().mockResolvedValue([]),
     copyPatientToDateDetailed: vi.fn().mockResolvedValue({
@@ -49,7 +48,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
     getForDate: mockDailyRecordPorts.getForDate,
     getForDateWithMeta: mockDailyRecordPorts.getForDateWithMeta,
     getPreviousDayWithMeta: mockDailyRecordPorts.getPreviousDayWithMeta,
-    getPreviousDay: mockDailyRecordPorts.getPreviousDay,
     getAvailableDates: mockDailyRecordPorts.getAvailableDates,
     getMonthRecords: mockDailyRecordPorts.getMonthRecords,
     initializeDay: mockDailyRecordPorts.initializeDay,
@@ -60,7 +58,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordRepositoryPort: {
     getForDate: mockDailyRecordPorts.getForDate,
     getForDateWithMeta: mockDailyRecordPorts.getForDateWithMeta,
-    getPreviousDay: mockDailyRecordPorts.getPreviousDay,
     getPreviousDayWithMeta: mockDailyRecordPorts.getPreviousDayWithMeta,
     getAvailableDates: mockDailyRecordPorts.getAvailableDates,
     getMonthRecords: mockDailyRecordPorts.getMonthRecords,

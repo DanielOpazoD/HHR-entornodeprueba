@@ -20,7 +20,6 @@ const readService = {
   getLocalForDateWithMeta: vi.fn(),
   getForDate: vi.fn(),
   getForDateWithMeta: vi.fn(),
-  getPreviousDay: vi.fn(),
   getPreviousDayWithMeta: vi.fn(),
   getAvailableDates: vi.fn(),
   getMonthRecords: vi.fn(),

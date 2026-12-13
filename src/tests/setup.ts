@@ -264,7 +264,6 @@ const globalDailyRecordRepositoryPortMock = {
   }),
   adoptAuthoritativeRecord: vi.fn(async record => record),
   delete: vi.fn(),
-  getPreviousDay: vi.fn(),
   getPreviousDayWithMeta: vi.fn(),
   save: vi.fn().mockResolvedValue({
     date: '2026-01-01',

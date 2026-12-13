@@ -37,7 +37,6 @@ const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
     subscribeDetailed: vi.fn(() => {
       return () => {};
     }),
-    getPreviousDay: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
     initializeDay: vi.fn(),
     delete: vi.fn(),

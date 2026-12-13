@@ -27,7 +27,6 @@ const { mockDailyRecordPorts } = vi.hoisted(() => ({
     getForDateWithMeta: vi.fn(),
     getAuthoritativeForDate: vi.fn(),
     getPreviousDayWithMeta: vi.fn(),
-    getPreviousDay: vi.fn(),
     getAvailableDates: vi.fn(),
     getMonthRecords: vi.fn(),
     initializeDay: vi.fn(),
