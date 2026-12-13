@@ -229,8 +229,13 @@ export const readRemoteSyslabDetailsJob = async (
   while (isCurrent()) {
     if (
       !job ||
+      !job.id ||
+      job.id !== created.job.id ||
+      (job.kind !== undefined && job.kind !== 'details') ||
       !Number.isInteger(job.completed) ||
-      !Number.isInteger(job.total) ||
+      job.completed < 0 ||
+      job.completed > job.total ||
+      (job.status === 'completed' && job.completed !== job.total) ||
       job.total !== selected.length
     ) {
       throw new Error('La cola devolvió un progreso no válido.');

@@ -99,6 +99,30 @@ describe('remote Syslab durable details', () => {
     expect(progress).toEqual([0, 16, 32]);
   });
 
+  it.each([
+    { ...job(32, 'completed'), id: 'another-job' },
+    { ...job(32, 'completed'), kind: 'census' },
+    job(-1),
+    job(33),
+    job(31, 'completed'),
+  ])(
+    'stops before reading results when progress no longer matches the request (%#)',
+    async progress => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(json({ job: job(0) }))
+        .mockResolvedValueOnce(json({ job: progress }))
+        .mockRejectedValue(new Error('Unexpected read'));
+      vi.stubGlobal('fetch', fetch);
+      const rejection = expect(readRemoteSyslabDetailsJob(links, {})).rejects.toThrow(
+        'progreso no válido'
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await rejection;
+    }
+  );
+
   it('does not publish or schedule another poll when the session changes', async () => {
     let resolve!: (response: Response) => void;
     const fetch = vi.fn(
