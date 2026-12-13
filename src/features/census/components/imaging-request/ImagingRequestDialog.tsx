@@ -1,5 +1,6 @@
 import React, { Suspense, useRef, useState } from 'react';
-import { FileText, Printer, ZoomIn, ZoomOut } from 'lucide-react';
+import { FileText, ZoomIn, ZoomOut } from 'lucide-react';
+import { RequestPrintButton } from '../RequestPrintButton';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
@@ -42,7 +43,7 @@ const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
       onChange: form.setRequestingPhysician,
     },
   };
-  const printLabel = isPrinting ? 'Preparando…' : 'Imprimir';
+  const busyLabel = isPrinting ? 'Preparando…' : signing.busy ? 'Cargando firma…' : undefined;
 
   return (
     <BaseModal
@@ -70,16 +71,11 @@ const ImagingRequestDialogBody: React.FC<ImagingRequestDialogProps> = ({
           >
             {zoomed ? <ZoomOut size={16} /> : <ZoomIn size={16} />}
           </button>
-          <button
-            type="button"
-            aria-label={printLabel}
-            onClick={form.handlePrint}
-            disabled={isPrinting || signing.busy || signing.failed}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-          >
-            <Printer size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">{printLabel}</span>
-          </button>
+          <RequestPrintButton
+            onPrint={form.handlePrint}
+            busyLabel={busyLabel}
+            disabled={signing.failed}
+          />
         </>
       }
     >
