@@ -11,8 +11,10 @@ import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/i
 const queue = vi.hoisted(() => ({ read: vi.fn(), notify: () => {} }));
 vi.mock('@/services/storage/sync', () => ({ getSyncQueueAlertCounts: queue.read }));
 vi.mock('@/services/storage/sync/syncBroadcastChannel', () => ({
-  onSyncBroadcastMessage: (cb: () => void) => {
-    queue.notify = cb;
+  onSyncBroadcastMessage: (
+    cb: (message: { type: string; detail: { operation: string } }) => void
+  ) => {
+    queue.notify = () => cb({ type: 'DAILY_RECORD_STORE_CHANGED', detail: { operation: 'save' } });
     return () => {
       queue.notify = () => {};
     };

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 const mocks = vi.hoisted(() => ({ telemetry: vi.fn(), operations: vi.fn() }));
 vi.mock('@/services/storage/sync', () => ({
@@ -42,6 +43,27 @@ const setVisibility = async (next: DocumentVisibilityState) => {
   });
 };
 describe('sync queue monitor polling', () => {
+  it('uses a safety poll at rest and follows a burst during an in-flight read once', async () => {
+    mocks.telemetry.mockResolvedValue({ ...telemetry, pending: 0 });
+    const view = renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
+    await act(async () => vi.advanceTimersByTimeAsync(600_000));
+    expect(mocks.telemetry).toHaveBeenCalledTimes(21);
+    const pending = deferred<typeof telemetry>();
+    mocks.telemetry
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ ...telemetry, conflict: 1 });
+    await act(async () => {
+      for (let i = 0; i < 5; i++) window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+      expect(mocks.telemetry).toHaveBeenCalledTimes(22);
+      pending.resolve(telemetry);
+    });
+    expect(view.result.current.stats.conflict).toBe(1);
+    expect(mocks.telemetry).toHaveBeenCalledTimes(23);
+    await act(async () => vi.advanceTimersByTimeAsync(4000));
+    expect(mocks.telemetry).toHaveBeenCalledTimes(24);
+    expect(mocks.operations).not.toHaveBeenCalled();
+  });
+
   it('keeps conflicts visible without polling details until the panel opens', async () => {
     const view = renderHook((limit: number) => useSyncQueueMonitor({ operationLimit: limit }), {
       initialProps: 0,

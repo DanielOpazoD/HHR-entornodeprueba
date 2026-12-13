@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
-import { onSyncBroadcastMessage } from '@/services/storage/sync/syncBroadcastChannel';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { syncQueueMonitorLogger } from '@/hooks/hookLoggers';
 import {
   buildSyncQueueStats,
@@ -80,6 +80,7 @@ export const useSyncQueueMonitor = (
   const [visible, setVisible] = useState(isDocumentVisible);
   const isMountedRef = useRef(true);
   const refreshRequestIdRef = useRef(0);
+  const refreshAfterRead = useRef(false);
   const pendingRefreshIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -93,53 +94,61 @@ export const useSyncQueueMonitor = (
     };
   }, []);
 
-  const refresh = useCallback(async () => {
-    const requestId = ++refreshRequestIdRef.current;
-    pendingRefreshIdRef.current = requestId;
+  const refresh = useCallback(
+    async function readQueue(): Promise<void> {
+      refreshAfterRead.current = false;
+      const requestId = ++refreshRequestIdRef.current;
+      pendingRefreshIdRef.current = requestId;
 
-    try {
-      const [telemetryResult, operationsResult] = await Promise.allSettled([
-        getSyncQueueTelemetry(),
-        operationLimit > 0 ? listRecentSyncQueueOperations(operationLimit) : [],
-      ]);
+      try {
+        const [telemetryResult, operationsResult] = await Promise.allSettled([
+          getSyncQueueTelemetry(),
+          operationLimit > 0 ? listRecentSyncQueueOperations(operationLimit) : [],
+        ]);
 
-      if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {
-        return;
-      }
+        if (!isMountedRef.current || requestId !== pendingRefreshIdRef.current) {
+          return;
+        }
 
-      const recentOperationsReadState =
-        operationsResult.status === 'fulfilled' ? 'ok' : 'unavailable';
+        const recentOperationsReadState =
+          operationsResult.status === 'fulfilled' ? 'ok' : 'unavailable';
 
-      if (telemetryResult.status === 'rejected') {
-        syncQueueMonitorLogger.warn('Failed to refresh queue telemetry', telemetryResult.reason);
-      }
+        if (telemetryResult.status === 'rejected') {
+          syncQueueMonitorLogger.warn('Failed to refresh queue telemetry', telemetryResult.reason);
+        }
 
-      if (operationsResult.status === 'rejected') {
-        syncQueueMonitorLogger.warn(
-          'Failed to refresh recent queue operations',
-          operationsResult.reason
+        if (operationsResult.status === 'rejected') {
+          syncQueueMonitorLogger.warn(
+            'Failed to refresh recent queue operations',
+            operationsResult.reason
+          );
+        }
+
+        const nextStats =
+          telemetryResult.status === 'fulfilled'
+            ? buildSyncQueueStats(telemetryResult.value, recentOperationsReadState)
+            : buildUnavailableSyncQueueStats(recentOperationsReadState);
+        const nextOperations =
+          operationsResult.status === 'fulfilled' ? operationsResult.value : [];
+        setStats(prev => (areSyncQueueStatsEqual(prev, nextStats) ? prev : nextStats));
+        setOperations(prev =>
+          areSyncQueueOperationsEqual(prev, nextOperations) ? prev : nextOperations
         );
-      }
+      } catch (error) {
+        if (!isMountedRef.current || requestId !== pendingRefreshIdRef.current) {
+          return;
+        }
 
-      const nextStats =
-        telemetryResult.status === 'fulfilled'
-          ? buildSyncQueueStats(telemetryResult.value, recentOperationsReadState)
-          : buildUnavailableSyncQueueStats(recentOperationsReadState);
-      const nextOperations = operationsResult.status === 'fulfilled' ? operationsResult.value : [];
-      setStats(prev => (areSyncQueueStatsEqual(prev, nextStats) ? prev : nextStats));
-      setOperations(prev =>
-        areSyncQueueOperationsEqual(prev, nextOperations) ? prev : nextOperations
-      );
-    } catch (error) {
-      if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {
-        return;
+        syncQueueMonitorLogger.warn('Failed to refresh queue monitor', error);
+      } finally {
+        if (pendingRefreshIdRef.current === requestId) {
+          pendingRefreshIdRef.current = null;
+          if (refreshAfterRead.current && isMountedRef.current) void readQueue();
+        }
       }
-
-      syncQueueMonitorLogger.warn('Failed to refresh queue monitor', error);
-    } finally {
-      if (pendingRefreshIdRef.current === requestId) pendingRefreshIdRef.current = null;
-    }
-  }, [operationLimit]);
+    },
+    [operationLimit]
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -153,31 +162,30 @@ export const useSyncQueueMonitor = (
   useEffect(() => {
     if (!enabled || !visible) return;
 
-    let active = true;
-
-    const run = async () => {
-      if (!active || pendingRefreshIdRef.current !== null) return;
-      await refresh();
+    // This event includes changes from other tabs, forwarded by indexedDbRecordEvents.
+    const requestRefresh = () => {
+      if (pendingRefreshIdRef.current !== null) refreshAfterRead.current = true;
+      else void refresh();
     };
-
-    void run();
-    const unsubscribeBroadcast = onSyncBroadcastMessage(() => {
-      void run();
-    });
-    const intervalId = setInterval(() => {
-      void run();
-    }, pollIntervalMs);
-
+    requestRefresh();
+    window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
     return () => {
-      active = false;
-      unsubscribeBroadcast();
-      refreshRequestIdRef.current += 1;
+      window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
       pendingRefreshIdRef.current = null;
-      clearInterval(intervalId);
+      refreshAfterRead.current = false;
     };
-  }, [enabled, visible, pollIntervalMs, refresh]);
+  }, [enabled, visible, refresh]);
 
   const hasQueueIssues = hasSyncQueueIssues(stats);
+  const interval =
+    operationLimit === 0 && !hasQueueIssues ? Math.max(30_000, pollIntervalMs) : pollIntervalMs;
+  useEffect(() => {
+    if (!enabled || !visible) return;
+    const timer = setInterval(() => {
+      if (pendingRefreshIdRef.current === null) void refresh();
+    }, interval);
+    return () => clearInterval(timer);
+  }, [enabled, visible, interval, refresh]);
 
   return { stats, operations, hasQueueIssues, refresh };
 };
