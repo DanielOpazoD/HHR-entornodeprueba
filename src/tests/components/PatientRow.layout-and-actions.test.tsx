@@ -217,41 +217,49 @@ describe('PatientRow layout and actions', () => {
     expect(screen.queryByRole('button', { name: /upc/i })).not.toBeInTheDocument();
   });
 
-  it('saves specialty before diagnosis through the clinical block editor (status is decoupled)', async () => {
-    const { mockContext } = render(
-      <table>
-        <tbody>
-          <PatientRow
-            data={mockPatient}
-            bed={mockBedDef}
-            currentDateString="2023-01-01"
-            onAction={mockOnAction}
-            bedType={BedType.UTI}
-          />
-        </tbody>
-      </table>
-    );
-    vi.mocked(mockContext.updatePatientMultiple).mockResolvedValue(true);
+  it.each([false, true])(
+    'saves specialty first and sends diagnosis only when edited (edited=%s)',
+    async edited => {
+      const { mockContext } = render(
+        <table>
+          <tbody>
+            <PatientRow
+              data={mockPatient}
+              bed={mockBedDef}
+              currentDateString="2023-01-01"
+              onAction={mockOnAction}
+              bedType={BedType.UTI}
+            />
+          </tbody>
+        </table>
+      );
+      vi.mocked(mockContext.updatePatientMultiple).mockResolvedValue(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /editar diagnóstico/i }));
-    fireEvent.change(screen.getByLabelText('Especialidad'), {
-      target: { value: Specialty.CIRUGIA },
-    });
-    fireEvent.click(screen.getByText('Guardar'));
+      fireEvent.click(screen.getByRole('button', { name: /editar diagnóstico/i }));
+      fireEvent.change(screen.getByLabelText('Especialidad'), {
+        target: { value: Specialty.CIRUGIA },
+      });
+      if (edited)
+        fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+          target: { value: 'Diagnóstico nuevo' },
+        });
+      fireEvent.click(screen.getByText('Guardar'));
 
-    await waitFor(() => {
-      expect(mockContext.updatePatientMultiple).toHaveBeenCalledTimes(2);
-      expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
-    });
+      await waitFor(() => {
+        expect(mockContext.updatePatientMultiple).toHaveBeenCalledTimes(edited ? 2 : 1);
+        expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+      });
 
-    // Each confirmed specialty decision has its own scalar command; status stays untouched.
-    expect(mockContext.updatePatientMultiple).toHaveBeenNthCalledWith(1, 'R1', {
-      specialty: Specialty.CIRUGIA,
-    });
-    expect(mockContext.updatePatientMultiple).toHaveBeenNthCalledWith(2, 'R1', {
-      pathology: 'Neumonía',
-    });
-  });
+      // Each confirmed specialty decision has its own scalar command; status stays untouched.
+      expect(mockContext.updatePatientMultiple).toHaveBeenNthCalledWith(1, 'R1', {
+        specialty: Specialty.CIRUGIA,
+      });
+      if (edited)
+        expect(mockContext.updatePatientMultiple).toHaveBeenNthCalledWith(2, 'R1', {
+          pathology: 'Diagnóstico nuevo',
+        });
+    }
+  );
 
   it('updates status through its own colored-dot selector, decoupled from the editor', () => {
     vi.useFakeTimers();
