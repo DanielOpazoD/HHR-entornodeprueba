@@ -299,6 +299,28 @@ describe('applyClinicalEnrichmentBatch version conflicts', () => {
     });
   });
 
+  it('does not reissue a write when the conflict refresh returns another day', async () => {
+    const deps = createConflictDeps();
+    deps.refreshRecord.mockResolvedValueOnce(record).mockResolvedValue({
+      ...record,
+      date: '2026-07-29',
+    });
+    deps.invoke.mockRejectedValueOnce({
+      code: 'functions/aborted',
+      message: 'revision_mismatch: expected 7, received 8.',
+    });
+    await expect(
+      applyClinicalEnrichmentBatch({
+        record,
+        runId: 'run-wrong-day',
+        operations: singleOperation,
+        ...deps,
+      })
+    ).rejects.toThrow('otra fecha');
+    expect(deps.invoke).toHaveBeenCalledOnce();
+    expect(deps.rebuildOperations).toHaveBeenCalledOnce();
+  });
+
   it('preserves actual callable attempts when refresh fails before a second invocation', async () => {
     const deps = createConflictDeps();
     deps.invoke.mockRejectedValueOnce({

@@ -12,10 +12,7 @@ import { rebuildClinicalEnrichmentOperations } from '../domain/rebuildClinicalEn
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { createSyncMutationId } from '@/services/storage/sync/syncMutationIdentity';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
-import {
-  prepareClinicalEnrichmentBatchPayload,
-  summarizeClinicalEnrichmentSections,
-} from './clinicalEnrichmentBatchPayload';
+import { prepareClinicalEnrichmentBatchPayload } from './clinicalEnrichmentBatchPayload';
 import {
   classifyRayenSyncError,
   reportRayenSyncWarning,
@@ -83,6 +80,12 @@ export const applyClinicalEnrichmentBatch = async ({
       check();
       // Source reads happen before this turn. Re-read only after earlier writers have settled,
       // and revalidate against the original base before constructing the atomic payload.
+      const assertCurrentDay = (fresh: DailyRecord) => {
+        check();
+        if (fresh.date !== record.date) {
+          throw new Error('La lectura autoritativa corresponde a otra fecha del censo.');
+        }
+      };
       let currentRecord: DailyRecord;
       try {
         currentRecord = await refreshRecord();
@@ -90,10 +93,7 @@ export const applyClinicalEnrichmentBatch = async ({
         check();
         throw markClinicalBatchTransportFailure(error);
       }
-      check();
-      if (currentRecord.date !== record.date) {
-        throw new Error('La lectura autoritativa corresponde a otra fecha del censo.');
-      }
+      assertCurrentDay(currentRecord);
       const versionChanged =
         currentRecord.lastUpdated !== record.lastUpdated ||
         authorityRevision(currentRecord) !== authorityRevision(record);
@@ -130,7 +130,7 @@ export const applyClinicalEnrichmentBatch = async ({
           return {
             patientWrites: 0,
             historySnapshots: 0,
-            batch: summarizeClinicalEnrichmentSections([], []),
+            batch: prepared.evidence,
           };
         }
         // Over the callable's limit (targets or bytes) nothing is sent: the data stays pending.
@@ -180,7 +180,7 @@ export const applyClinicalEnrichmentBatch = async ({
           retries += 1;
           if (isClinicalBatchVersionConflict(error)) {
             activeRecord = await refreshRecord();
-            check();
+            assertCurrentDay(activeRecord);
             if (!rebuildOperations) {
               throw error;
             }
