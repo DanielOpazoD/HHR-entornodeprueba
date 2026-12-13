@@ -64,8 +64,6 @@ export const OFFLINE_BOOT_CHUNKS = [
   'EmptyDayPrompt',
   'AppContentOverlays',
   'clinical-library-quick-action',
-  'DateStripYearNavigator',
-  'DateStripMonthNavigator',
   'FunctionsRecoveryNotice',
   // Closing a session with a pending nursing handoff must work offline.
   'NursingHandoffOverlays',
