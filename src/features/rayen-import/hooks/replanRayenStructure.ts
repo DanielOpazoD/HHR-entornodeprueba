@@ -193,18 +193,25 @@ export const replanRayenStructure = async (
       currentRecord: record,
     })
   );
-  const previousDayPlan = await measure(() =>
-    computePreviousDayEdits(
-      dependencies.dailyRecord,
-      diff,
-      evidence.reportDate,
-      dependencies.isAdmin
-    )
-  );
+  // Use one revision for continuity and corrections. Replans and writes still read afresh.
   const previousDate = previousCensusDate(evidence.reportDate);
-  const previousRecord = await measure(() =>
-    dependencies.dailyRecord.getAuthoritativeForDate(previousDate)
-  );
+  const [previousRecord, previousDayPlan] = await measure(() => {
+    const { dailyRecord } = dependencies;
+    const previous = dailyRecord.getAuthoritativeForDate(previousDate);
+    return Promise.all([
+      previous,
+      computePreviousDayEdits(
+        {
+          getAuthoritativeForDate: day =>
+            day === previousDate ? previous : dailyRecord.getAuthoritativeForDate(day),
+          getLocalForDateWithMeta: day => dailyRecord.getLocalForDateWithMeta(day),
+        },
+        diff,
+        evidence.reportDate,
+        dependencies.isAdmin
+      ),
+    ]);
+  });
   if (previousRecord) {
     if (previousRecord.date !== previousDate) {
       throw new RayenPlanningStop(

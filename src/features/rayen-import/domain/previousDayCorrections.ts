@@ -89,7 +89,7 @@ const previousDays = (diff: CensusImportDiff, censusDay: string): string[] => [
 ];
 
 export const computePreviousDayEdits = async (
-  port: DailyRecordRepositoryPort,
+  port: Pick<DailyRecordRepositoryPort, 'getAuthoritativeForDate' | 'getLocalForDateWithMeta'>,
   diff: CensusImportDiff,
   censusDay: string,
   isAdmin: boolean
