@@ -3,7 +3,7 @@ import type {
   ClinicalDocumentSectionTemplate,
   ClinicalDocumentTemplate,
 } from '@/domain/clinical-documents/entities';
-export const CLINICAL_DOCUMENT_PATIENT_FIELDS: ClinicalDocumentPatientFieldTemplate[] = [
+const CLINICAL_DOCUMENT_PATIENT_FIELDS: ClinicalDocumentPatientFieldTemplate[] = [
   { id: 'nombre', label: 'Nombre', type: 'text', placeholder: 'Nombre Apellido' },
   { id: 'rut', label: 'Rut', type: 'text' },
   { id: 'edad', label: 'Edad', type: 'text', readonly: true, placeholder: 'años' },
@@ -13,7 +13,7 @@ export const CLINICAL_DOCUMENT_PATIENT_FIELDS: ClinicalDocumentPatientFieldTempl
   { id: 'hinf', label: 'Hora del informe', type: 'time' },
 ];
 
-export const CLINICAL_DOCUMENT_EPICRISIS_SECTIONS: ClinicalDocumentSectionTemplate[] = [
+const CLINICAL_DOCUMENT_EPICRISIS_SECTIONS: ClinicalDocumentSectionTemplate[] = [
   { id: 'antecedentes', title: 'Antecedentes', order: 0, required: true, visible: true },
   {
     id: 'historia-evolucion',
@@ -33,7 +33,7 @@ export const CLINICAL_DOCUMENT_EPICRISIS_SECTIONS: ClinicalDocumentSectionTempla
   { id: 'plan', title: 'Indicaciones al alta', order: 4, required: true, visible: true },
 ];
 
-export const CLINICAL_DOCUMENT_MEDICAL_REPORT_SECTIONS: ClinicalDocumentSectionTemplate[] = [
+const CLINICAL_DOCUMENT_MEDICAL_REPORT_SECTIONS: ClinicalDocumentSectionTemplate[] = [
   { id: 'antecedentes', title: 'Antecedentes', order: 0, required: false, visible: true },
   {
     id: 'historia-evolucion',
@@ -53,11 +53,11 @@ export const CLINICAL_DOCUMENT_MEDICAL_REPORT_SECTIONS: ClinicalDocumentSectionT
   { id: 'plan', title: 'Plan', order: 4, required: true, visible: true },
 ];
 
-export const CLINICAL_DOCUMENT_CUSTOM_SECTIONS: ClinicalDocumentSectionTemplate[] = [
+const CLINICAL_DOCUMENT_CUSTOM_SECTIONS: ClinicalDocumentSectionTemplate[] = [
   { id: 'contenido', title: 'Contenido', order: 0, required: true, visible: true },
 ];
 
-export const CLINICAL_DOCUMENT_EVOLUTION_SECTIONS: ClinicalDocumentSectionTemplate[] = [
+const CLINICAL_DOCUMENT_EVOLUTION_SECTIONS: ClinicalDocumentSectionTemplate[] = [
   { id: 'antecedentes', title: 'Antecedentes', order: 0, required: false, visible: true },
   {
     id: 'historia-evolucion',

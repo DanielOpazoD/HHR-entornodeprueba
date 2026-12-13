@@ -1,15 +1,10 @@
-import { buildClinicalDocumentVersionSectionSnapshots } from '@/domain/clinical-documents/versionHistory';
-import {
-  buildClinicalDocumentRenderedText,
-  createClinicalDocumentDraft,
-} from '@/features/clinical-documents/domain/factories';
+import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
 import type {
   ClinicalDocumentAuditActor,
   ClinicalDocumentRecord,
   ClinicalDocumentSection,
 } from '@/domain/clinical-documents/entities';
 import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
-import { createClinicalDocumentHash } from '@/domain/clinical-documents/hash';
 import {
   normalizeClinicalDocumentAiImportText,
   type ClinicalDocumentAiImportPayload,
@@ -36,7 +31,7 @@ const escapeClinicalDocumentHtml = (value: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-export const buildClinicalDocumentAiImportSectionHtml = (value: string): string => {
+const buildClinicalDocumentAiImportSectionHtml = (value: string): string => {
   const normalized = normalizeClinicalDocumentAiImportText(value);
   if (!normalized) return '';
 
@@ -110,7 +105,8 @@ export const buildClinicalDocumentAiImportedRecord = ({
   medico,
   especialidad,
 }: BuildClinicalDocumentAiImportedRecordParams): ClinicalDocumentRecord => {
-  const importedRecord = createClinicalDocumentDraft({
+  return createClinicalDocumentDraft({
+    aiImportSections: buildClinicalDocumentAiImportSections(payload),
     templateId: 'epicrisis_traslado',
     hospitalId,
     actor,
@@ -119,27 +115,4 @@ export const buildClinicalDocumentAiImportedRecord = ({
     medico,
     especialidad,
   });
-  const recordWithSections: ClinicalDocumentRecord = {
-    ...importedRecord,
-    sections: buildClinicalDocumentAiImportSections(payload),
-    title: 'Epicrisis traslado',
-  };
-  const renderedText = buildClinicalDocumentRenderedText(recordWithSections);
-  const sectionSnapshots = buildClinicalDocumentVersionSectionSnapshots(recordWithSections);
-
-  return {
-    ...recordWithSections,
-    renderedText,
-    integrityHash: createClinicalDocumentHash(renderedText),
-    versionHistory: recordWithSections.versionHistory.map(version =>
-      version.version === 1
-        ? {
-            ...version,
-            reason: 'ai_import',
-            changedSectionIds: sectionSnapshots.map(snapshot => snapshot.sectionId),
-            sectionSnapshots,
-          }
-        : version
-    ),
-  };
 };

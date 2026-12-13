@@ -4,10 +4,7 @@ import type {
   ClinicalDocumentRecord,
   ClinicalDocumentSection,
 } from '@/domain/clinical-documents/entities';
-import {
-  buildClinicalDocumentIntegrityHash,
-  buildClinicalDocumentRenderedText,
-} from '@/domain/clinical-documents/rendering';
+import { createClinicalDocumentHash } from '@/domain/clinical-documents/hash';
 import { resolveClinicalDocumentPlanSectionLayout } from '@/features/clinical-documents/controllers/clinicalDocumentPlanSectionController';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { buildDoc } from './clinicalDocumentRepositoryFixture';
@@ -32,6 +29,24 @@ import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocu
 const collectionPath = 'hospitals/hhr/clinicalDocuments';
 const structuredContent =
   '<div><strong>Indicaciones generales</strong></div><p>Reposo relativo sintético.</p>';
+
+const expectedText = (content: string) =>
+  [
+    'Epicrisis médica',
+    'Información del Paciente',
+    'Nombre: Paciente sintético',
+    'Antecedentes\nAntecedente sintético.',
+    'Historia y evolución clínica\nEvolución sintética.',
+    'Diagnósticos de egreso\nDiagnóstico sintético.',
+    'Plan terapéutico\n' +
+      (content === structuredContent
+        ? 'Indicaciones generalesReposo relativo sintético.'
+        : content
+          ? 'Plan sintético libre.'
+          : 'Sin contenido registrado.'),
+    'Médico: Dr. Test',
+    'Especialidad: Medicina Interna',
+  ].join('\n\n');
 
 const buildDocument = (section: ClinicalDocumentSection): ClinicalDocumentRecord => ({
   ...buildDoc('layout-roundtrip', 'synthetic-episode__2026-03-05', '2026-03-05T10:00:00.000Z'),
@@ -144,8 +159,8 @@ describe('ClinicalDocumentRepository section layout persistence', () => {
       expect(reloaded).toEqual(saved);
       expect(reloaded).toMatchObject({
         ...document,
-        renderedText: buildClinicalDocumentRenderedText(document),
-        integrityHash: buildClinicalDocumentIntegrityHash(document),
+        renderedText: expectedText(content),
+        integrityHash: createClinicalDocumentHash(expectedText(content)),
       });
       expect(saved.renderedText).not.toBe(document.renderedText);
       expect(saved.integrityHash).not.toBe(document.integrityHash);
@@ -189,8 +204,8 @@ describe('ClinicalDocumentRepository section layout persistence', () => {
       expect(resolveClinicalDocumentPlanSectionLayout(reloadedPlan)).toBe(expectedLayout);
       expect(reloaded).toMatchObject({
         ...document,
-        renderedText: buildClinicalDocumentRenderedText(document),
-        integrityHash: buildClinicalDocumentIntegrityHash(document),
+        renderedText: expectedText(content),
+        integrityHash: createClinicalDocumentHash(expectedText(content)),
       });
     }
   );
