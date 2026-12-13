@@ -184,18 +184,25 @@ const createAccountCredentials = ({
     return finalizePassword(claimed.uid, operationId, data.password, claimed.version);
   };
 
+  let firestoreStarted = false;
+
   /**
    * @param {SignInWithRutInput | null | undefined} data
    * @param {import('./accountPolicy').AccountCallableContext} context
    */
   const signInWithRut = async (data, context) => {
-    // Load the callable and its SDKs only. Never accept account data in a warmup.
     if (data?.warmup === true) {
       if (Object.keys(data).length !== 1) throw genericFailure();
+      if (!firestoreStarted) {
+        // One fixed, non-clinical read per instance. Real sign-ins never wait for it.
+        firestoreStarted = true;
+        await firestore.doc('hhr_runtime/login').get();
+      }
       return null;
     }
     const startedAt = performance.now();
     const rut = normalizeRut(data?.rut);
+    firestoreStarted = true;
     /** @type {import('./accountTransport').RateLimitTimings} */
     const limitTimings = {};
     const uid = /** @type {string | undefined} */ (
