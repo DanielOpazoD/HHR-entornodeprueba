@@ -21,8 +21,8 @@ import {
   BookmarkButton,
   PdfButton,
 } from './date-strip/DateStripButtonControls';
-import { DateStripPeriodControl } from './date-strip/DateStripPeriodControl';
-import { MONTH_NAMES } from '@/constants/export';
+import { DateStripYearNavigator } from './date-strip/DateStripYearNavigator';
+import { DateStripMonthNavigator } from './date-strip/DateStripMonthNavigator';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import type { ModuleType } from '@/constants/navigationConfig';
 import { canUseDayActions } from '@/shared/access/operationalAccessPolicy';
@@ -32,16 +32,6 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 const EmailDropdown = lazyWithRetry(() =>
   import('./date-strip/actions/EmailDropdown').then(module => ({
     default: module.EmailDropdown,
-  }))
-);
-const DateStripYearNavigator = lazyWithRetry(() =>
-  import('@/components/layout/date-strip/DateStripYearNavigator').then(module => ({
-    default: module.DateStripYearNavigator,
-  }))
-);
-const DateStripMonthNavigator = lazyWithRetry(() =>
-  import('@/components/layout/date-strip/DateStripMonthNavigator').then(module => ({
-    default: module.DateStripMonthNavigator,
   }))
 );
 
@@ -265,32 +255,18 @@ export const DateStrip: React.FC<DateStripProps> = ({
             </>
           )}
 
-          <React.Suspense
-            fallback={<DateStripPeriodControl disabled kind="year" label={selectedYear} />}
-          >
-            <DateStripYearNavigator selectedYear={selectedYear} setSelectedYear={setSelectedYear} />
-          </React.Suspense>
+          <DateStripYearNavigator selectedYear={selectedYear} setSelectedYear={setSelectedYear} />
 
           <div className="h-4 w-px bg-slate-200/70" />
 
-          <React.Suspense
-            fallback={
-              <DateStripPeriodControl
-                disabled
-                kind="month"
-                label={MONTH_NAMES[selectedMonth] ?? ''}
-              />
-            }
-          >
-            <DateStripMonthNavigator
-              selectedMonth={selectedMonth}
-              onChangeMonth={changeMonth}
-              onSelectMonth={(month: number) => {
-                setSelectedMonth(month);
-                setSelectedDay(resolveMonthLandingDay(selectedYear, month, currentModule));
-              }}
-            />
-          </React.Suspense>
+          <DateStripMonthNavigator
+            selectedMonth={selectedMonth}
+            onChangeMonth={changeMonth}
+            onSelectMonth={(month: number) => {
+              setSelectedMonth(month);
+              setSelectedDay(resolveMonthLandingDay(selectedYear, month, currentModule));
+            }}
+          />
 
           <div className="h-4 w-px bg-slate-200/70" />
 

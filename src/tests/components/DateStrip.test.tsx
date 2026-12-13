@@ -13,11 +13,7 @@ const clickReadyControl = async (title: string) => {
 describe('DateStrip', () => {
   beforeAll(async () => {
     // Test real controls without including Vite's cold module transform in UI readiness waits.
-    await Promise.all([
-      import('@/components/layout/date-strip/actions/EmailDropdown'),
-      import('@/components/layout/date-strip/DateStripYearNavigator'),
-      import('@/components/layout/date-strip/DateStripMonthNavigator'),
-    ]);
+    await import('@/components/layout/date-strip/actions/EmailDropdown');
   });
 
   const defaultProps = {
@@ -233,12 +229,12 @@ describe('DateStrip', () => {
     expect(defaultProps.setSelectedDay).toHaveBeenCalledWith(5);
   });
 
-  it('identifies month and year arrows and preserves their navigation actions', async () => {
+  it('identifies month and year arrows and preserves their navigation actions on first render', () => {
     render(<DateStrip {...defaultProps} />);
 
-    await screen.findByText('Febrero');
+    expect(screen.getByText('Febrero')).toBeInTheDocument();
     const previousMonth = screen.getByRole('button', { name: 'Mes anterior' });
-    await waitFor(() => expect(previousMonth).toBeEnabled());
+    expect(previousMonth).toBeEnabled();
     fireEvent.click(previousMonth);
     expect(defaultProps.setSelectedMonth).toHaveBeenLastCalledWith(0);
     expect(defaultProps.setSelectedDay).toHaveBeenCalledWith(1);
@@ -247,7 +243,7 @@ describe('DateStrip', () => {
     expect(defaultProps.setSelectedMonth).toHaveBeenLastCalledWith(2);
 
     const previousYear = screen.getByRole('button', { name: 'Año anterior' });
-    await waitFor(() => expect(previousYear).toBeEnabled());
+    expect(previousYear).toBeEnabled();
     fireEvent.click(previousYear);
     const previousYearUpdate = defaultProps.setSelectedYear.mock.lastCall?.[0];
     expect(previousYearUpdate(2024)).toBe(2023);

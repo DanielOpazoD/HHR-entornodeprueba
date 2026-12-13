@@ -117,6 +117,40 @@ describe('client environment bundle isolation', () => {
 });
 
 describe('preloadAppChunkPlugin', () => {
+  it('limits census hints to small static dependencies absent from startup', () => {
+    const hook = preloadAppChunkPlugin().transformIndexHtml;
+    if (!hook || typeof hook !== 'object' || !('handler' in hook))
+      throw new Error('Missing HTML hook');
+    const chunk = (fileName: string, name: string, imports: string[], code = '') => ({
+      type: 'chunk',
+      fileName,
+      name,
+      imports,
+      code,
+    });
+    const ctx = {
+      bundle: {
+        'app.js': chunk('app.js', 'App', ['core.js']),
+        'core.js': chunk('core.js', 'core', []),
+        'route.js': {
+          ...chunk('route.js', 'CensusRouteView', ['core.js', 'base.js', 'big.js', 'small.js']),
+          dynamicImports: ['dialog.js'],
+        },
+        'big.js': chunk('big.js', 'big', [], 'x'.repeat(160 * 1024)),
+        'small.js': chunk('small.js', 'small', [], 'x'),
+        'base.js': chunk('base.js', 'base', []),
+        'dialog.js': chunk('dialog.js', 'dialog', []),
+      },
+    } as unknown as IndexHtmlTransformContext;
+    const result = hook.handler(
+      '<link href="/base.js"><script src="/startup-surface.js"></script>',
+      ctx
+    );
+    expect(result).toMatchObject({
+      html: '<link href="/base.js"><script src="/startup-surface.js" data-census-preload="/route.js /small.js"></script>',
+    });
+  });
+
   it('injects modulepreload links for App and vendor-firebase-core chunks without duplicating existing links', () => {
     const plugin = preloadAppChunkPlugin();
     const hook = plugin.transformIndexHtml;
