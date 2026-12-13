@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -49,6 +49,48 @@ describe('PatientHospitalizationReportsDialog', () => {
     expect(placeholder.parentElement).toHaveAttribute('aria-busy', 'true');
     expect(placeholder.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
     expect(placeholder.querySelector('.animate-spin')).toBeNull();
+  });
+
+  it('discards a late response after a patient change and retries only the visible patient', async () => {
+    let finish!: (result: unknown) => void;
+    mocks.list
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finish = resolve;
+          })
+      )
+      .mockRejectedValueOnce(new Error('offline'));
+    const props = { isOpen: true, onClose: vi.fn(), patientName: 'Caso A', patientRun: 'TEST-A' };
+    const view = render(<PatientHospitalizationReportsDialog {...props} />);
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledOnce());
+    view.rerender(
+      <PatientHospitalizationReportsDialog {...props} patientName="Caso B" patientRun="TEST-B" />
+    );
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    await act(async () => finish({ ok: false, error: 'Error anterior' }));
+    expect(screen.queryByText('Error anterior')).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByText('18-07-2026 – hospitalización vigente')).toBeVisible();
+    expect(mocks.list.mock.calls.map(([request]) => request.patientRun)).toEqual([
+      'TEST-A',
+      'TEST-B',
+      'TEST-B',
+    ]);
+  });
+
+  it('does not request episodes when the dialog closes before the bridge is ready', async () => {
+    const view = render(
+      <PatientHospitalizationReportsDialog
+        isOpen
+        onClose={vi.fn()}
+        patientName="Caso A"
+        patientRun="TEST-A"
+      />
+    );
+    view.unmount();
+    await vi.dynamicImportSettled();
+    expect(mocks.list).not.toHaveBeenCalled();
   });
 
   it('opens above the clinical side panel', () => {
