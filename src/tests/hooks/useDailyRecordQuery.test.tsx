@@ -15,6 +15,7 @@ import {
   resetDailyRecordFreshnessGateForTests,
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
+import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import { useDailyRecordQuery } from '@/hooks/useDailyRecordQuery';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
@@ -192,6 +193,48 @@ describe('useDailyRecordQuery', () => {
       expect(dailyRecord.subscribeDetailed).toHaveBeenCalledTimes(1);
       unmount();
       queryClient.clear();
+    }
+  );
+
+  it.each([true, false])(
+    'shares a single read on long tab return (confirmed=%s)',
+    async confirmed => {
+      const dailyRecord = buildMockDailyRecordRepository();
+      vi.mocked(dailyRecord.getForDateWithMeta)
+        .mockResolvedValueOnce(
+          createDailyRecordReadResult(date, mockRecord, 'firestore', { serverConfirmed: true })
+        )
+        .mockResolvedValue(
+          createDailyRecordReadResult(date, mockRecord, confirmed ? 'firestore' : 'indexeddb', {
+            serverConfirmed: confirmed,
+          })
+        );
+      const { result, unmount } = renderHook(
+        () => {
+          const query = useDailyRecordQuery(date, false, 'ready');
+          useStalenessGuard();
+          return query;
+        },
+        { wrapper: createWrapper(dailyRecord, appQueryClient) }
+      );
+      try {
+        await waitFor(() => expect(result.current.isSuccess).toBe(true));
+        const visibility = vi.spyOn(document, 'visibilityState', 'get');
+        await act(async () => {
+          visibility.mockReturnValue('hidden');
+          document.dispatchEvent(new Event('visibilitychange'));
+          vi.mocked(Date.now).mockReturnValue(Date.now() + 360_000);
+          visibility.mockReturnValue('visible');
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(dailyRecord.getForDateWithMeta).toHaveBeenCalledTimes(2);
+        expect(getDailyRecordFreshnessStatus(date)).toBe(
+          confirmed ? 'fresh_remote_confirmed' : 'blocked_until_remote_check'
+        );
+      } finally {
+        unmount();
+        appQueryClient.clear();
+      }
     }
   );
 

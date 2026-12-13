@@ -30,13 +30,6 @@ const CLINICAL_DOCUMENT_PRESENCE_REFETCH_MS = 10 * 60 * 1000;
 const loadClinicalDocumentUseCases = () =>
   import('@/application/clinical-documents/clinicalDocumentUseCases');
 
-const serializeBedCounts = (counts: ClinicalDocumentCountsByBed): string => {
-  const entries = Object.entries(counts);
-  if (entries.length === 0) return '';
-  entries.sort(([leftBed], [rightBed]) => leftBed.localeCompare(rightBed));
-  return JSON.stringify(entries);
-};
-
 export const useClinicalDocumentPresenceByBed = ({
   unifiedRows,
   enabled,
@@ -52,7 +45,7 @@ export const useClinicalDocumentPresenceByBed = ({
   // One independent cached query per episodeKey so changing 1 bed triggers only 1
   // Firestore count() RPC while the remaining beds stay warm for 10 minutes.
   // Confirmed document creations/deletions reconcile the affected episode immediately.
-  const results = useQueries({
+  return useQueries({
     queries: enabled
       ? episodeKeys.map(episodeKey => ({
           queryKey: [...queryKeys.clinicalDocuments.presence(hospitalId, episodeKey), epoch],
@@ -89,34 +82,18 @@ export const useClinicalDocumentPresenceByBed = ({
           retry: false,
         }))
       : [],
+    // React Query preserves the previous object when all bed counts are unchanged.
+    combine: results => {
+      if (!results.length) return EMPTY_CLINICAL_DOCUMENT_COUNTS;
+      const counts: Record<string, number> = {};
+      results.forEach(({ data }, index) => {
+        const key = episodeKeys[index];
+        if (key && data !== undefined) counts[key] = data[key] ?? 0;
+      });
+      return mapClinicalDocumentCountsToBeds(
+        bindings.filter(({ episodeKey }) => Object.hasOwn(counts, episodeKey)),
+        counts
+      );
+    },
   });
-
-  let countsSignature = '';
-  if (enabled && episodeKeys.length > 0) {
-    const countsByEpisode: Record<string, number> = {};
-    const resolvedEpisodeKeys = new Set<string>();
-    results.forEach((result, index) => {
-      const episodeKey = episodeKeys[index];
-      if (!episodeKey || result.data === undefined) return;
-      resolvedEpisodeKeys.add(episodeKey);
-      countsByEpisode[episodeKey] = result.data[episodeKey] ?? 0;
-    });
-
-    if (resolvedEpisodeKeys.size > 0) {
-      const resolvedBindings = bindings.filter(binding =>
-        resolvedEpisodeKeys.has(binding.episodeKey)
-      );
-      countsSignature = serializeBedCounts(
-        mapClinicalDocumentCountsToBeds(resolvedBindings, countsByEpisode)
-      );
-    }
-  }
-
-  return useMemo(() => {
-    if (!countsSignature) {
-      return EMPTY_CLINICAL_DOCUMENT_COUNTS;
-    }
-    const entries = JSON.parse(countsSignature) as Array<[string, number]>;
-    return Object.fromEntries(entries);
-  }, [countsSignature]);
 };

@@ -43,7 +43,9 @@ export const useStalenessGuard = (): void => {
       queryClient.invalidateQueries({ queryKey: queryKeys.staff.all });
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    // Start before the clinical gate's bubble listener. It can then join this
+    // read instead of having its own fresh request cancelled by invalidation.
+    document.addEventListener('visibilitychange', handleVisibilityChange, true);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange, true);
   }, []);
 };

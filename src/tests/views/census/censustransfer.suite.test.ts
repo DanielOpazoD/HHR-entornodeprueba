@@ -420,7 +420,6 @@ describe('clinicalDocumentPresenceController', () => {
         expect(result).toEqual([
           {
             bedId: 'R1',
-            currentPatientRut: '11.111.111-1',
             episodeKey: 'ep_current_admission',
           },
         ]);
@@ -483,7 +482,6 @@ describe('clinicalDocumentPresenceController', () => {
         {
           bedId: 'R1',
           episodeKey: 'ep_canonical_r1',
-          currentPatientRut: '11.111.111-1',
         },
       ]);
     });

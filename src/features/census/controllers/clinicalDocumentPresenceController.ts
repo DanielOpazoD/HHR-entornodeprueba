@@ -8,7 +8,6 @@ import type {
 export interface BedEpisodeBinding {
   bedId: string;
   episodeKey: string;
-  currentPatientRut?: string;
 }
 
 /**
@@ -31,7 +30,6 @@ export const buildBedEpisodeBindings = (unifiedRows: UnifiedBedRow[]): BedEpisod
         {
           bedId: snapshot.bedId,
           episodeKey: snapshot.episodeKey,
-          currentPatientRut: snapshot.patientRut,
         },
       ];
     });
