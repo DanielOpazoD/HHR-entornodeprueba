@@ -35,7 +35,7 @@ vi.mock('@/features/rayen-import/hooks/rayenSnapshotEvidenceClient', () => ({
 }));
 
 vi.mock('@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync', () => ({
-  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => snapshot,
+  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => ({ snapshot }),
 }));
 
 // The capture clock is not under test: the evidence belongs to the requested census.

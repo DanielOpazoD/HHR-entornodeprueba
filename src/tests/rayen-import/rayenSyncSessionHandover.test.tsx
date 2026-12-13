@@ -38,7 +38,7 @@ vi.mock('@/features/rayen-import/hooks/prepareRayenStructuralPlan', () => ({
   prepareRayenStructuralPlan: ports.plan,
 }));
 vi.mock('@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync', () => ({
-  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => snapshot,
+  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => ({ snapshot }),
 }));
 vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async original => ({
   ...(await original<

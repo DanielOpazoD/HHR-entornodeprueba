@@ -28,18 +28,12 @@ export const mergeDiscoveredTreatingPhysicians = (
   current: ProfessionalCatalogItem[],
   discovered: DiscoveredTreatingPhysician[]
 ): TreatingPhysicianCatalogMerge => {
-  const next = current.map(item => ({ ...item }));
-  const byId = new Map(
-    next
-      .filter(item => item.rayenPractitionerId)
-      .map(item => [item.rayenPractitionerId as string, item])
-  );
-  const byName = new Map<string, ProfessionalCatalogItem[]>();
-  for (const item of next) {
-    const key = normalizedName(item.name);
-    if (!key) continue;
-    byName.set(key, [...(byName.get(key) ?? []), item]);
-  }
+  if (!discovered.length) return { catalog: current, changed: false };
+  const next = current.slice();
+  const byId = new Map<string, number>();
+  current.forEach(({ rayenPractitionerId }, index) => {
+    if (rayenPractitionerId) byId.set(rayenPractitionerId, index);
+  });
 
   let changed = false;
   for (const physician of discovered) {
@@ -49,31 +43,27 @@ export const mergeDiscoveredTreatingPhysicians = (
       .trim();
     if (!practitionerId || !displayName) continue;
 
-    const exact = byId.get(practitionerId);
-    if (exact) {
+    const index = byId.get(practitionerId);
+    if (index !== undefined && next[index]) {
+      const exact = next[index];
       if (exact.name !== displayName || exact.source !== 'rayen') {
-        exact.name = displayName;
-        exact.source = 'rayen';
+        next[index] = { ...exact, name: displayName, source: 'rayen' };
         changed = true;
       }
       continue;
     }
 
-    const legacyMatches = byName.get(normalizedName(displayName)) ?? [];
-
-    const item: ProfessionalCatalogItem = {
+    byId.set(practitionerId, next.length);
+    next.push({
       name: displayName,
       phone: '',
       rayenPractitionerId: practitionerId,
       source: 'rayen',
-    };
-    next.push(item);
-    byId.set(practitionerId, item);
-    byName.set(normalizedName(displayName), [...legacyMatches, item]);
+    });
     changed = true;
   }
 
-  return { catalog: changed ? next.toSorted(byDisplayName) : current, changed };
+  return { catalog: changed ? next.sort(byDisplayName) : current, changed };
 };
 
 interface CatalogLookupIndex {

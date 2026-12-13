@@ -159,7 +159,7 @@ describe('catalog point reads through repository and queries', () => {
         await waitFor(() => expect(result.current.query.isFetching).toBe(false));
         expect(result.current.query.error).toBe(failure);
         act(() => {
-          expect(result.current.sync(snapshot)).toBe(snapshot);
+          expect(result.current.sync(snapshot)).toEqual({ snapshot });
         });
         await act(async () => {
           await expect(
@@ -183,7 +183,7 @@ describe('catalog point reads through repository and queries', () => {
     );
     await waitFor(() => expect(result.current.query.isFetching).toBe(false));
     act(() => {
-      result.current.sync(snapshot);
+      result.current.sync(snapshot).saveDiscoveries?.();
     });
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 30));
@@ -223,7 +223,7 @@ describe('catalog point reads through repository and queries', () => {
     await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
     expect(result.current.query.data).toEqual([]);
     act(() => {
-      result.current.sync(snapshot);
+      result.current.sync(snapshot).saveDiscoveries?.();
     });
     await waitFor(async () =>
       expect((await catalogs.get('professionals'))?.list).toEqual([

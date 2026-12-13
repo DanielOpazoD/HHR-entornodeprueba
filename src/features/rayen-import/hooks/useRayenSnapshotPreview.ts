@@ -87,7 +87,6 @@ export const useRayenSnapshotPreview = ({
       const requestIdentity = { runId: run.id, requestId };
       if (!isRayenSyncExecutionCurrent(executionRef.current, requestIdentity)) return;
       clearSyncTimeout();
-      const planningSnapshot = prepareTreatingPhysicianSnapshot(snapshot);
       const preparedContext = preparedSyncContextRef.current;
       if (!preparedContext || preparedContext.runId !== run.id) {
         createRayenSnapshotExecutionReporter(dispatchExecution, {
@@ -117,16 +116,6 @@ export const useRayenSnapshotPreview = ({
         isRayenSyncExecutionCurrent(executionRef.current, executionIdentity) && session.isCurrent();
       const execution = createRayenSnapshotExecutionReporter(dispatchExecution, executionIdentity);
       execution.transition({ type: 'planning_structure' });
-      recordRunPerformance(
-        buildRayenCapturePerformance(
-          snapshot,
-          planningSnapshot,
-          elapsedMilliseconds(Date.parse(run.startedAt)),
-          bundle.captureTimingsMs,
-          bundle.captureRetries
-        ),
-        run.id
-      );
       const stopPlanning = (failure: Pick<RayenImportState, 'error' | 'errorTechnicalDetail'>) => {
         execution.transition({ type: 'failed' });
         preparedSyncContextRef.current = null;
@@ -139,6 +128,18 @@ export const useRayenSnapshotPreview = ({
         stopPlanning({ error: evidence.error });
         return;
       }
+      const { snapshot: planningSnapshot, saveDiscoveries } =
+        prepareTreatingPhysicianSnapshot(snapshot);
+      recordRunPerformance(
+        buildRayenCapturePerformance(
+          snapshot,
+          planningSnapshot,
+          elapsedMilliseconds(Date.parse(run.startedAt)),
+          bundle.captureTimingsMs,
+          bundle.captureRetries
+        ),
+        run.id
+      );
       // Without the marks the sync could admit a removed patient again or file its egreso.
       let invalidEpisodeIds: ReadonlySet<string>;
       try {
@@ -185,6 +186,8 @@ export const useRayenSnapshotPreview = ({
       }
       const { diff, replanDiff } = structuralPlan;
       if (!ownsPlanning()) return;
+      // A rejected capture or a previous session must never change the shared catalog.
+      saveDiscoveries?.();
       structuralReplanRef.current = {
         ...executionIdentity,
         clinicalDay: preparedContext.target.clinicalDay,

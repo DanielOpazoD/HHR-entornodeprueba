@@ -33,7 +33,7 @@ describe('useTreatingPhysicianCatalogSync', () => {
   it('does not replace the shared catalog before its authoritative query succeeds', () => {
     const { result } = renderHook(() => useTreatingPhysicianCatalogSync());
 
-    expect(result.current(snapshot)).toBe(snapshot);
+    expect(result.current(snapshot)).toEqual({ snapshot });
     expect(staffQuery.save).not.toHaveBeenCalled();
   });
 
@@ -42,7 +42,9 @@ describe('useTreatingPhysicianCatalogSync', () => {
     staffQuery.isSuccess = true;
     const { result } = renderHook(() => useTreatingPhysicianCatalogSync());
 
-    result.current(snapshot);
+    const prepared = result.current(snapshot);
+    expect(staffQuery.save).not.toHaveBeenCalled();
+    prepared.saveDiscoveries?.();
 
     expect(staffQuery.save).toHaveBeenCalledWith({
       next: expect.arrayContaining([
