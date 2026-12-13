@@ -119,7 +119,7 @@ export const applyHistoricalCudyrBatchAuthoritatively = async ({
       refreshRecord: async () => {
         const fresh = await readDay();
         if (!fresh) throw new Error('No existe el censo histórico para archivar CUDYR.');
-        const view = await readClinicalFillDerivedView(fresh, readDay);
+        const view = await readClinicalFillDerivedView(fresh, readDay, historicalView);
         check();
         return view.record;
       },
