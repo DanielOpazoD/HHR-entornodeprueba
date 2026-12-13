@@ -213,9 +213,8 @@ export const verifyGestionCamasPreflight = async ({
     const verifiedRequests = await reloadedWorker.evaluate(() => globalThis.__hhrGcProbeRequests);
     assert.ok(verifiedRequests >= 1, 'An action preflight did not verify GC remotely');
 
-    await reloadedWorker.evaluate(() => {
-      globalThis.__hhrGcProbeAvailable = false;
-    });
+    // A tab heartbeat that observed the pending verification may still be finishing.
+    // Join it through the normal bridge before measuring a separate passive read.
     const cachedGreen = await requestHhrHealth(hhrPage);
     assert.equal(cachedGreen.report.gestionCamas.status, 'ready');
     assert.equal(
@@ -223,17 +222,27 @@ export const verifyGestionCamasPreflight = async ({
       false,
       'A passive reply reused the action acknowledgment'
     );
+    const beforePassive = await reloadedWorker.evaluate(() => {
+      // Drop the 3 s report cache so the 15 min session lease itself must suffice.
+      healthReportCache.invalidate();
+      globalThis.__hhrGcProbeAvailable = false;
+      return globalThis.__hhrGcProbeRequests;
+    });
+    const passive = await requestHhrHealth(hhrPage);
+    assert.equal(passive.report.syncPreflight, false);
     assert.equal(
       await reloadedWorker.evaluate(() => globalThis.__hhrGcProbeRequests),
-      verifiedRequests
+      beforePassive,
+      'A passive read with a fresh GC verification contacted the backend'
     );
+    assert.equal(passive.report.gestionCamas.status, 'ready');
 
     const rejectedPreflight = await requestHhrHealth(hhrPage, { verifySessions: true });
     assert.equal(rejectedPreflight.report.syncPreflight, true);
     assert.equal(rejectedPreflight.report.fichaMedico.status, 'ready');
     assert.equal(rejectedPreflight.report.gestionCamas.status, 'stale');
     assert.ok(
-      (await reloadedWorker.evaluate(() => globalThis.__hhrGcProbeRequests)) > verifiedRequests,
+      (await reloadedWorker.evaluate(() => globalThis.__hhrGcProbeRequests)) > beforePassive,
       'The action preflight trusted the cached green session instead of checking the backend'
     );
     const blockedPassive = await requestHhrHealth(hhrPage);
