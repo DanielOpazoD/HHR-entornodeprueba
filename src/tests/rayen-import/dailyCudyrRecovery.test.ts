@@ -1,6 +1,7 @@
 import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalFill';
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
 import { captureCudyrMonthlyReport } from '@/services/cudyr/cudyrMonthlyReportCapture';
 import { CudyrReportUnreadableError } from '@/services/cudyr/cudyrSupplementFile';
@@ -427,6 +428,94 @@ describe('daily documentary CUDYR recovery', () => {
       expect(result.errors).toEqual([]);
     }
   );
+  it('starts both identity reads before either resolves and waits for both before capture', async () => {
+    let release!: () => void;
+    const prior = new Promise<null>(resolve => {
+      release = () => resolve(null);
+    });
+    const loadDay = vi.fn(async (date: string) => (date === '2026-10-25' ? prior : currentDay()));
+    const capture = vi.fn(async () => parsedSource());
+    const reader = createDailyCudyrRecoveryReader({
+      signal: new AbortController().signal,
+      now,
+      loadDay,
+      capture,
+    });
+    const pending = reader(historicalDay(), [patient().clinicalEpisodeId], {
+      map: new Map(),
+      historyAvailable: true,
+    });
+    const started = loadDay.mock.calls.map(([date]) => date);
+    expect(capture).not.toHaveBeenCalled();
+    release();
+    const result = await pending;
+    expect(started).toEqual(['2026-10-25', '2026-10-27']);
+    expect(result.current.size).toBe(1);
+    expect(capture).toHaveBeenCalledOnce();
+  });
+
+  it('ignores both day responses if the session changes before recovery', async () => {
+    const loadDay = vi.fn(async (date: string) => (date === '2026-10-25' ? null : currentDay()));
+    const capture = vi.fn(async () => parsedSource());
+    const reader = createDailyCudyrRecoveryReader({
+      signal: new AbortController().signal,
+      now,
+      loadDay,
+      capture,
+    });
+    const pending = reader(historicalDay(), [patient().clinicalEpisodeId], {
+      map: new Map(),
+      historyAvailable: true,
+    });
+    setSessionGeneration('replacement-session');
+    setSessionGeneration(null);
+    await expect(pending).rejects.toThrow('sesión');
+    expect(loadDay).toHaveBeenCalledTimes(2);
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('skips the following day only when neither night requires documentary evidence', async () => {
+    const current = historicalDay();
+    current.beds.R1.evaluationScores = { cudyr: documentary() };
+    const loadDay = vi.fn(async (_date: string) => null);
+    const capture = vi.fn(async () => parsedSource());
+    const reader = createDailyCudyrRecoveryReader({
+      signal: new AbortController().signal,
+      now,
+      loadDay,
+      capture,
+    });
+    const result = await reader(current, [patient().clinicalEpisodeId], {
+      map: new Map(),
+      historyAvailable: true,
+    });
+    expect(loadDay.mock.calls).toEqual([['2026-10-25']]);
+    expect(capture).not.toHaveBeenCalled();
+    expect(result.errors).toEqual([]);
+  });
+
+  it('checks the following day even for a prior-only gap and stops on a mismatched date', async () => {
+    const selected = historicalDay();
+    selected.beds.R1.evaluationScores = { cudyr: documentary() };
+    const previous = { ...historicalDay(), date: '2026-10-25' };
+    const loadDay = vi.fn(async (date: string) => (date === previous.date ? previous : selected));
+    const capture = vi.fn(async () => parsedSource());
+    const read = createDailyCudyrRecoveryReader({
+      signal: new AbortController().signal,
+      now,
+      loadDay,
+      capture,
+    });
+    const result = await read(selected, [patient().clinicalEpisodeId], {
+      map: new Map(),
+      historyAvailable: true,
+    });
+    expect(loadDay).toHaveBeenCalledWith('2026-10-27');
+    expect(capture).not.toHaveBeenCalled();
+    expect(result.errors).toHaveLength(1);
+    expect(result.previous).toEqual([]);
+  });
+
   it('checks the following calendar-day census before recovering a closed selected night', async () => {
     const record = historicalDay();
     const next = currentDay();
