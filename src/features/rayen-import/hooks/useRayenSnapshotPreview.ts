@@ -112,7 +112,7 @@ export const useRayenSnapshotPreview = ({
       };
       if (!isRayenSyncExecutionCurrent(executionRef.current, executionIdentity)) return;
       const session = guardAuthoringSession();
-      // A failure that arrives after the session or the execution changed belongs to no one.
+      // A late result belongs only to the session and execution that requested it.
       const ownsPlanning = () =>
         isRayenSyncExecutionCurrent(executionRef.current, executionIdentity) && session.isCurrent();
       const execution = createRayenSnapshotExecutionReporter(dispatchExecution, executionIdentity);
@@ -154,7 +154,7 @@ export const useRayenSnapshotPreview = ({
         stopPlanning({ error: INVALID_EPISODE_LOAD_ERROR });
         return;
       }
-      if (!isRayenSyncExecutionCurrent(executionRef.current, executionIdentity)) return;
+      if (!ownsPlanning()) return;
       let structuralPlan: Awaited<ReturnType<typeof prepareRayenStructuralPlan>>;
       try {
         structuralPlan = await prepareRayenStructuralPlan({
@@ -184,7 +184,7 @@ export const useRayenSnapshotPreview = ({
         return;
       }
       const { diff, replanDiff } = structuralPlan;
-      if (!isRayenSyncExecutionCurrent(executionRef.current, executionIdentity)) return;
+      if (!ownsPlanning()) return;
       structuralReplanRef.current = {
         ...executionIdentity,
         clinicalDay: preparedContext.target.clinicalDay,
@@ -238,10 +238,7 @@ export const useRayenSnapshotPreview = ({
       }
       const isExecutionDateVisible =
         !selectedDateRef || selectedDateRef.current === executionIdentity.selectedDate;
-      if (
-        isExecutionDateVisible &&
-        isRayenSyncExecutionCurrent(executionRef.current, executionIdentity)
-      ) {
+      if (isExecutionDateVisible && ownsPlanning()) {
         setState({ diff, isPreviewOpen: true, result: null, hasSkippedItems: false, error: null });
       }
       const reviewStage = resolveRayenSnapshotPlanningStage(
