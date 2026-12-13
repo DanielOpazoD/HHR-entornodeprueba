@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
-import { scheduleWhenIdle, supportsIdleCallback } from '@/shared/runtime/deferredIdleSchedule';
+import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
 const shouldCheckArchiveStatus = (currentDateString: string, currentModule: string): boolean =>
@@ -91,13 +91,7 @@ export const useBackupArchiveStatus = ({
       }
     };
 
-    let cancel: () => void;
-    if (supportsIdleCallback()) {
-      cancel = scheduleWhenIdle(() => void runLookup());
-    } else {
-      const timer = window.setTimeout(() => void runLookup(), 150);
-      cancel = () => window.clearTimeout(timer);
-    }
+    const cancel = scheduleWhenIdle(() => void runLookup(), 400, 150);
     return () => {
       pendingLookup.current = null;
       cancel();

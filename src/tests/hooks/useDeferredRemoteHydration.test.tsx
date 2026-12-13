@@ -58,6 +58,28 @@ describe('useDeferredRemoteHydration and prefetchLocalDailyRecord', () => {
     expect(result.current).toBe('ready');
   });
 
+  it('cancels the timer for a day left before idle and waits again on return', () => {
+    vi.stubGlobal('requestIdleCallback', undefined);
+    const opening = '2026-12-03';
+    const { result, rerender } = renderHook(date => useDeferredRemoteHydration(date, 'ready'), {
+      initialProps: opening,
+      wrapper,
+    });
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    rerender('2026-12-02');
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    rerender(opening);
+    expect(result.current).toBe('local_only');
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(result.current).toBe('ready');
+  });
+
   it('prefetchLocalDailyRecord warms uncached days strictly from local storage and skips cached days', async () => {
     const getForDateWithMeta = vi.fn().mockResolvedValue({
       record: { date: '2026-12-02', beds: {}, lastUpdated: '2026-12-02T12:00:00Z' },
