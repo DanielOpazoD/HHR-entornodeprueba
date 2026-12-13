@@ -171,6 +171,38 @@ describe('useExportManager readiness', () => {
     expect(result.current.isBackingUp).toBe(false);
   });
 
+  it('does not certify an older Excel after another edit on the same day', async () => {
+    let stable = mockRecord;
+    const { result } = renderHook(() =>
+      useExportManager({
+        ...defaultProps,
+        canVerifyArchiveStatus: false,
+        getStableRecordForExport: () => stable,
+      })
+    );
+    const checks: (boolean | undefined)[] = [];
+    vi.mocked(backupExportArchiveUseCases.executeBackupCensusExcel).mockImplementationOnce(
+      async ({ isCurrent }) => {
+        stable = structuredClone(mockRecord);
+        checks.push(isCurrent?.());
+        stable = { ...stable, nursesDayShift: ['Nueva asignación'] };
+        checks.push(isCurrent?.());
+        return {
+          status: 'success',
+          data: { archivedDate: stable.date, recordCount: 1 },
+          issues: [],
+        };
+      }
+    );
+    await act(async () => {
+      await result.current.handleBackupExcel();
+    });
+    expect(checks).toEqual([true, false]);
+    expect(result.current.isArchived).toBe(false);
+    expect(notificationApi.success).not.toHaveBeenCalled();
+    expect(notificationApi.warning).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['record', 'note', 'date', 'shift', 'unmount'])(
     'invalidates the actual PDF action on a change of %s',
     async change => {

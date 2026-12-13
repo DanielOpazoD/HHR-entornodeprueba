@@ -409,9 +409,9 @@ describe('exportReadinessController', () => {
         'No se inició la exportación',
         expect.stringContaining('No hay un censo')
       );
-      expect(await prepareRecordExport({ ...args, allowEmptyRecord: true })).toEqual(
-        expect.objectContaining({ record: null })
-      );
+      const monthly = await prepareRecordExport({ ...args, allowEmptyRecord: true });
+      expect(monthly?.record).toBeNull();
+      expect(monthly?.canPrint()).toBe(true);
     });
   });
 });

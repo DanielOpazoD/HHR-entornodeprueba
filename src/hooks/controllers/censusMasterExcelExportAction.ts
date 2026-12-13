@@ -45,14 +45,15 @@ export const runCensusMasterExcelExportAction = async ({
     allowEmptyRecord: true,
   });
   if (!prepared || !isCurrent()) return;
+  const stillValid = () => isCurrent() && prepared.canPrint();
   const generateCensusMasterExcel = await loadCensusMasterExcelExporter();
   const result = await generateCensusMasterExcel(
     selectedYear,
     selectedMonth,
     selectedDay,
-    isCurrent
+    stillValid
   );
-  if (!isCurrent()) return;
+  if (!stillValid()) return;
   if (result.outcome === 'success' && result.warning)
     warning('Excel descargado con observaciones', result.warning);
   if (result.outcome === 'no_data') {
