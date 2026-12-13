@@ -5,10 +5,13 @@ import { useCensusEmailDeliveryActions } from '@/features/census/email/hooks/use
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const execute = vi.hoisted(() => vi.fn());
-vi.mock('@/features/census/email/use-cases/sendCensusEmailUseCases', () => ({
-  buildSendCensusConfirmationMessage: () => 'Confirmar envío de prueba',
-  executeSendCensusEmail: execute,
-}));
+vi.mock(
+  import('@/features/census/email/use-cases/sendCensusEmailUseCases'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    executeSendCensusEmail: execute,
+  })
+);
 const date = '2026-09-04';
 const makeRecord = (completed: boolean) =>
   DataFactory.createMockDailyRecord(date, {

@@ -1,3 +1,4 @@
+import { normalizeEmail } from '@/shared/contracts/censusEmailRecipients';
 import { buildTestCensusRows } from './censusBedRows.testSupport';
 import { BEDS } from '@/constants/beds';
 import {
@@ -35,7 +36,6 @@ import {
 import { buildMovementRowActions } from '@/features/census/controllers/censusMovementRowActionsController';
 import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementTableHeaders';
 import {
-  normalizeEmail,
   resolveAddRecipient,
   resolveBulkRecipients,
   resolveLegacyRecipients,
@@ -153,6 +153,57 @@ describe('censusEmailRecipientsController', () => {
       expect(resolution.hiddenCount).toBe(1);
     });
 
+    it('counts unique addresses before enforcing the delivery limit', () => {
+      const full = Array.from({ length: 25 }, (_, i) => `test${i}@example.invalid`);
+      const extra = 'extra@example.invalid';
+      const normal = { shouldUseTestMode: false, testRecipient: '' };
+      expect(
+        resolveBulkRecipients({ rawInput: [...full, full[0].toUpperCase()].join(',') })
+      ).toEqual({ ok: true, value: { recipients: full } });
+      expect(resolveSendingRecipients({ ...normal, recipients: [...full, full[0]] })).toEqual({
+        ok: true,
+        recipients: full,
+      });
+      expect(resolveAddRecipient({ recipients: full, input: extra })).toMatchObject({
+        ok: false,
+        error: { code: 'TOO_MANY_RECIPIENTS' },
+      });
+      expect(resolveBulkRecipients({ rawInput: [...full, extra].join(',') })).toMatchObject({
+        ok: false,
+        error: { code: 'TOO_MANY_RECIPIENTS' },
+      });
+      expect(resolveSendingRecipients({ ...normal, recipients: [...full, extra] })).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('25'),
+      });
+      expect(
+        resolveSendingRecipients({
+          shouldUseTestMode: true,
+          testRecipient: extra,
+          recipients: [...full, extra],
+        })
+      ).toEqual({ ok: true, recipients: [extra] });
+    });
+
+    it.each(['a;@example.invalid', '<a@example.invalid>', 'a'.repeat(240) + '@example.invalid'])(
+      'rejects a malformed address before any partial delivery (%s)',
+      input => {
+        const recipients = ['valid@example.invalid'];
+        expect(resolveAddRecipient({ recipients, input }).ok).toBe(false);
+        expect(resolveUpdateRecipient({ recipients, input, index: 0 }).ok).toBe(false);
+        expect(resolveBulkRecipients({ rawInput: input }).ok).toBe(false);
+        expect(
+          resolveSendingRecipients({
+            recipients: [...recipients, input],
+            shouldUseTestMode: false,
+            testRecipient: '',
+          }).ok
+        ).toBe(false);
+        expect(
+          resolveSendingRecipients({ recipients, shouldUseTestMode: true, testRecipient: input }).ok
+        ).toBe(false);
+      }
+    );
     it('validates test mode recipient and normalizes main recipients', () => {
       const invalidTestMode = resolveSendingRecipients({
         recipients: ['a@test.com'],

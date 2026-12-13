@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildSendCensusConfirmationMessage,
+  resolveSendCensusConfirmation,
   executeSendCensusEmail,
 } from '@/features/census/email/use-cases/sendCensusEmailUseCases';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -31,7 +31,7 @@ describe('sendCensusEmailUseCases', () => {
   });
 
   it('builds the confirmation text using the resolved recipients', () => {
-    const message = buildSendCensusConfirmationMessage({
+    const message = resolveSendCensusConfirmation({
       currentDateString: '2026-03-06',
       recipients: ['a@test.com'],
       testModeEnabled: false,
@@ -39,7 +39,7 @@ describe('sendCensusEmailUseCases', () => {
       isAdminUser: true,
     });
 
-    expect(message).toContain('a@test.com');
+    expect(message).toEqual({ ok: true, message: expect.stringContaining('a@test.com') });
   });
 
   it('returns validation failure when trying to send without record', async () => {

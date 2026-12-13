@@ -12,6 +12,7 @@ import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTy
 
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import {
+  recipientListError,
   buildEnsuredGlobalEmailRecipientList,
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   EMAIL_RECIPIENT_LISTS_COLLECTION,
@@ -112,6 +113,9 @@ export const saveGlobalEmailRecipientListWithResult = async (
   const { listId } = input;
   try {
     const list = buildEnsuredGlobalEmailRecipientList(input);
+    const error = recipientListError(list.recipients);
+    if (error)
+      return createApplicationFailed({ saved: false }, [{ kind: 'validation', message: error }]);
     const conflict = await writeList(listId, expected, list);
     if (conflict !== undefined)
       return createApplicationFailed({ saved: false, conflict }, [staleList]);

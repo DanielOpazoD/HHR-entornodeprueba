@@ -12,7 +12,7 @@ import {
 } from '@/shared/contracts/applicationOutcomeMessage';
 import type { OperationalNotice } from '@/shared/feedback/operationalNoticePolicy';
 import {
-  buildSendCensusConfirmationMessage,
+  resolveSendCensusConfirmation,
   executeSendCensusEmail,
 } from '@/features/census/email/use-cases/sendCensusEmailUseCases';
 
@@ -97,15 +97,22 @@ export const deliverCensusEmail = async ({
   alert,
   latestContext,
 }: DeliveryParams): Promise<void> => {
+  const confirmation = resolveSendCensusConfirmation({
+    currentDateString,
+    recipients,
+    testModeEnabled,
+    testRecipient,
+    isAdminUser,
+  });
+  if (!confirmation.ok) {
+    setError(confirmation.error);
+    setStatus('error');
+    await alert(confirmation.error, 'Revisa los destinatarios');
+    return;
+  }
   const confirmed = await confirm({
-    title: 'Confirmar Envío de Censo',
-    message: buildSendCensusConfirmationMessage({
-      currentDateString,
-      recipients,
-      testModeEnabled,
-      testRecipient,
-      isAdminUser,
-    }),
+    title: 'Confirmar envío de censo',
+    message: confirmation.message,
     confirmText: 'Aceptar',
     cancelText: 'Cancelar',
     variant: 'info',

@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverCensusEmail } from '@/features/census/email/controllers/censusEmailDeliveryRuntime';
 
 const executeSend = vi.hoisted(() => vi.fn());
-vi.mock('@/features/census/email/use-cases/sendCensusEmailUseCases', () => ({
-  buildSendCensusConfirmationMessage: () => 'Confirmación sintética',
-  executeSendCensusEmail: executeSend,
-}));
+vi.mock(
+  import('@/features/census/email/use-cases/sendCensusEmailUseCases'),
+  async importOriginal => ({
+    ...(await importOriginal()),
+    executeSendCensusEmail: executeSend,
+  })
+);
 
 const createParams = () => ({
   record: null,
@@ -30,6 +33,18 @@ const createParams = () => ({
 
 describe('census email delivery runtime', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('stops before confirmation rather than delivering to part of the list', async () => {
+    const params = createParams();
+    params.recipients.push('invalid;@example.invalid');
+    await deliverCensusEmail(params);
+    expect(params.confirm).not.toHaveBeenCalled();
+    expect(executeSend).not.toHaveBeenCalled();
+    expect(params.alert).toHaveBeenCalledWith(
+      expect.stringContaining('inválidos'),
+      'Revisa los destinatarios'
+    );
+  });
 
   it('preserves cancellation without sending', async () => {
     const params = createParams();

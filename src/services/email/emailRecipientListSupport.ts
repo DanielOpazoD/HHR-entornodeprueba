@@ -1,4 +1,17 @@
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import {
+  MAX_CENSUS_EMAIL_RECIPIENTS,
+  isValidEmail,
+  normalizeEmail,
+} from '@/shared/contracts/censusEmailRecipients';
+
+export const recipientLimitMessage = `Puedes incluir hasta ${MAX_CENSUS_EMAIL_RECIPIENTS} destinatarios por lista.`;
+
+export const recipientListError = (recipients: string[]): string | null => {
+  if (recipients.length > MAX_CENSUS_EMAIL_RECIPIENTS) return recipientLimitMessage;
+  if (recipients.some(address => !isValidEmail(address)))
+    return 'Corrige los correos inválidos en la lista de destinatarios.';
+  return null;
+};
 
 export const EMAIL_RECIPIENT_LISTS_COLLECTION = 'emailRecipientLists';
 export const GLOBAL_EMAIL_RECIPIENT_LIST_QUERY = {
@@ -34,10 +47,6 @@ export interface SaveGlobalEmailRecipientListInput {
   updatedByEmail?: string | null;
 }
 
-const normalizeEmail = (value: string): string => value.trim().toLowerCase();
-
-const isValidEmail = (value: string): boolean => EMAIL_REGEX.test(value);
-
 export const normalizeString = (value: unknown): string | null => {
   if (typeof value !== 'string') {
     return null;
@@ -68,7 +77,7 @@ export const normalizeGlobalEmailRecipients = (value: unknown): string[] => {
       value
         .filter((item): item is string => typeof item === 'string')
         .map(normalizeEmail)
-        .filter(email => email.length > 0 && isValidEmail(email))
+        .filter(Boolean)
     )
   );
 };
