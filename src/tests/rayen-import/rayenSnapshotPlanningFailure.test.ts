@@ -12,6 +12,7 @@ import {
   visibleErrorTechnicalDetail,
   type RayenImportState,
 } from '@/features/rayen-import/hooks/rayenImportState';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { errorService } from '@/services/utils/errorService';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
@@ -194,6 +195,7 @@ const PLANNING_UNFINISHED = 'La conciliación del censo quedó sin terminar. Vue
 
 describe('structural planning that fails part way through a synchronization', () => {
   afterEach(() => {
+    localStorage.removeItem(SESSION_OWNER_KEY);
     setSessionGeneration(null);
     vi.restoreAllMocks();
   });
@@ -298,6 +300,7 @@ describe('structural planning that fails part way through a synchronization', ()
     evidence.lookupEgresos.mockReset();
     evidence.lookupEgresos.mockResolvedValue([]);
     const logged = vi.spyOn(errorService, 'logError').mockImplementation(() => undefined);
+    localStorage.setItem(SESSION_OWNER_KEY, 'owner-a');
     setSessionGeneration('generation-a', 'owner-a');
     let rejectRead: (error: Error) => void = () => undefined;
     let readStarted: () => void = () => undefined;
@@ -316,6 +319,7 @@ describe('structural planning that fails part way through a synchronization', ()
 
     const work = harness.preview();
     await started;
+    localStorage.setItem(SESSION_OWNER_KEY, 'owner-b');
     setSessionGeneration('generation-b', 'owner-b');
     rejectRead(new Error('late read of the previous session'));
     await work;

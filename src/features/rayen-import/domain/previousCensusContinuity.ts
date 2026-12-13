@@ -1,11 +1,8 @@
 import type { PatientData } from '@/types/domain/patient';
-import { addCalendarDays } from '@/utils/clinicalDateUtils';
 
 import { normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff, ConflictEntry } from '../contracts/censusImportDiff';
-
-export const previousCensusDate = (day: string): string => addCalendarDays(day, -1);
 
 type Subject = {
   clinicalEpisodeId?: string;

@@ -1,3 +1,4 @@
+import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { PatientData } from '@/types/domain/patient';
 
 import { isValidRut } from '@/utils/rutUtils';
@@ -6,7 +7,6 @@ import type { EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { correctedStamp } from './egresoReportPolicy';
-import { previousCensusDate } from './previousCensusContinuity';
 import { neonatalMaternalLookupRut } from './neonatalMaternalLookupIdentity';
 
 export interface PreviousCensusEgresoCandidate extends EgresoLookupTarget {
@@ -72,14 +72,14 @@ export const previousCensusEgresoCandidates = (
   reportDate: string,
   historicalPresence = false
 ): PreviousCensusEgresoCandidate[] => {
-  if (!previous || ![reportDate, previousCensusDate(reportDate)].includes(previous.date)) return [];
+  if (!previous || ![reportDate, getPreviousDay(reportDate)].includes(previous.date)) return [];
   const eligibleRows = rows.filter(row => {
     const day = correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime).correctedDay;
     // A later discharge can prove yesterday's presence. This is exact-episode discovery only;
     // the movement planner still owns the discharge's actual clinical day.
     return previous.date === reportDate
       ? day === reportDate ||
-          Boolean(historicalPresence && day && previousCensusDate(day) === reportDate)
+          Boolean(historicalPresence && day && getPreviousDay(day) === reportDate)
       : day === previous.date || day === reportDate;
   });
   const rowIdentityCount = new Map<string, number>();

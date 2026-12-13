@@ -65,7 +65,8 @@ export const planDailyCudyrGaps = (
   records: readonly DailyRecord[],
   episodeIds: readonly string[],
   source: { map: ReadonlyMap<string, CudyrCategoryInput>; historyAvailable: boolean },
-  now: Date
+  now: Date,
+  selectedDate = records[0]?.date
 ): DailyCudyrGap[] =>
   records.flatMap(record => {
     if (
@@ -87,7 +88,7 @@ export const planDailyCudyrGaps = (
         !hasAcceptedCudyr(patient) &&
         !(
           live &&
-          (record.date === records[0]?.date ||
+          (record.date === selectedDate ||
             (source.historyAvailable && live.source === 'gestion_camas')) &&
           buildImportedCudyr(live, record.date)
         )

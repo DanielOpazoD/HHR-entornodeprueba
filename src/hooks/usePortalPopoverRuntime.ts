@@ -9,7 +9,7 @@ interface UsePortalPopoverRuntimeOptions<TPosition> {
   resolvePosition: () => TPosition | null;
   onClose: () => void;
   closeOnOutsideClick?: boolean;
-  closeOnScroll?: boolean;
+  closeOnScroll?: boolean | 'anchor-move';
   closeOnEscape?: boolean;
   repositionOnResize?: boolean;
 }
@@ -91,16 +91,29 @@ export const usePortalPopoverRuntime = <TPosition>({
       return;
     }
 
+    const openingRect =
+      closeOnScroll === 'anchor-move' ? anchorRef.current?.getBoundingClientRect() : null;
     const handleScroll = (event: Event) => {
       if (containsTarget(popoverRef.current, event.target)) {
         return;
+      }
+      // Keyboard focus can scroll a table before opening and deliver the event afterwards.
+      const anchor = anchorRef.current;
+      if (
+        openingRect &&
+        anchor &&
+        event.target instanceof Element &&
+        event.target.contains(anchor)
+      ) {
+        const { left, top } = anchor.getBoundingClientRect();
+        if (left === openingRect.left && top === openingRect.top) return;
       }
       onClose();
     };
 
     window.addEventListener('scroll', handleScroll, true);
     return () => window.removeEventListener('scroll', handleScroll, true);
-  }, [closeOnScroll, isOpen, onClose, popoverRef]);
+  }, [anchorRef, closeOnScroll, isOpen, onClose, popoverRef]);
 
   useEffect(() => {
     if (!isOpen || !closeOnEscape) {

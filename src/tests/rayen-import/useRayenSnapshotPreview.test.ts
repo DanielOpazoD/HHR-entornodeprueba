@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { RefObject } from 'react';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
@@ -249,6 +250,32 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
+
+  it.each(['exclusions', 'plan'])(
+    'discards a successful %s response after a session change',
+    async stage => {
+      const changeSession = () => {
+        setSessionGeneration('replacement-session');
+        setSessionGeneration(null);
+      };
+      const harness = renderPreview({
+        loadInvalidEpisodeIds: async () => {
+          if (stage === 'exclusions') changeSession();
+          return new Set<string>();
+        },
+      });
+      mocks.prepareRayenStructuralPlan.mockImplementation(async () => {
+        if (stage === 'plan') changeSession();
+        return { diff: admissionDiff, replanDiff: vi.fn() };
+      });
+      await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
+      expect(mocks.prepareRayenStructuralPlan).toHaveBeenCalledTimes(stage === 'plan' ? 1 : 0);
+      expect(harness.structuralReplanRef.current).toBeNull();
+      expect(harness.setState).not.toHaveBeenCalled();
+      expect(harness.runClinicalStage).not.toHaveBeenCalled();
+      expect(harness.failRun).not.toHaveBeenCalled();
+    }
+  );
 
   it('requires human review even for a conflict-free admission', async () => {
     mocks.prepareRayenStructuralPlan.mockResolvedValue({

@@ -86,52 +86,53 @@ export const createDailyCudyrRecoveryReader = ({
           ...(cause ? { cause } : {}),
         })
       );
-    if (resolveCudyrPendingStatus(previousDate, now()).phase === 'overdue') {
-      try {
-        const prior = await loadDay(previousDate);
+    const at = now();
+    const gaps = planDailyCudyrGaps([record], episodes, source, at);
+    const readDay = async (date: string) => {
+      check();
+      const day = await loadDay(date);
+      check();
+      if (day && day.date !== date) throw new Error('El censo corresponde a otra fecha.');
+      return day;
+    };
+    const priorDue = resolveCudyrPendingStatus(previousDate, at).phase === 'overdue';
+    const nextDate = getNextDay(record.date);
+    const hasSelectedGaps = gaps.length > 0;
+    try {
+      // A gap on the selected night already requires both identity checks.
+      const [prior, next] = await Promise.all([
+        priorDue ? readDay(previousDate) : null,
+        hasSelectedGaps ? readDay(nextDate) : null,
+      ]);
+      check();
+      if (prior) {
+        const view = await readClinicalFillDerivedView(prior, () => readDay(previousDate));
         check();
-        if (prior && prior.date !== previousDate)
-          throw new Error('El censo corresponde a otra fecha.');
-        if (prior)
-          records.push(
-            (await readClinicalFillDerivedView(prior, () => loadDay(previousDate))).record
-          );
-        else if (
-          episodes.some(
-            id =>
-              !Object.values(record.beds).some(
-                p => p.clinicalEpisodeId === id || p.clinicalCrib?.clinicalEpisodeId === id
-              )
-          )
+        records.push(view.record);
+        gaps.push(...planDailyCudyrGaps([view.record], episodes, source, at, record.date));
+      } else if (
+        priorDue &&
+        episodes.some(
+          id =>
+            !Object.values(record.beds).some(
+              p => p.clinicalEpisodeId === id || p.clinicalCrib?.clinicalEpisodeId === id
+            )
         )
-          warn(undefined, { kind: 'read_failed', targetDate: null });
-      } catch {
-        check();
-        warn(undefined, { kind: 'read_failed', targetDate: null }, 'record_load_failed');
-        return result;
-      }
+      )
+        warn(undefined, { kind: 'read_failed', targetDate: null });
+
+      if (!gaps.length) return result;
+      // Even a prior-only gap can depend on a later readmission. Never write to the following day.
+      const applicationDay =
+        !hasSelectedGaps && resolveCudyrPendingStatus(record.date, at).phase === 'overdue'
+          ? await readDay(nextDate)
+          : next;
+      if (applicationDay) records.push(applicationDay);
+    } catch {
+      check();
+      warn(undefined, { kind: 'read_failed', targetDate: null }, 'record_load_failed');
+      return result;
     }
-    check();
-    // The selected night may itself be closed: its application-day census is the other identity half.
-    if (resolveCudyrPendingStatus(record.date, now()).phase === 'overdue') {
-      const nextDate = getNextDay(record.date);
-      try {
-        const next = await loadDay(nextDate);
-        check();
-        if (next && next.date !== nextDate) throw new Error('El censo corresponde a otra fecha.');
-        if (next) records.push(next);
-      } catch {
-        check();
-        warn(undefined, { kind: 'read_failed', targetDate: null }, 'record_load_failed');
-        return result;
-      }
-    }
-    const gaps = planDailyCudyrGaps(
-      records.filter(day => day.date === record.date || day.date === previousDate),
-      episodes,
-      source,
-      now()
-    );
     for (const month of new Set(gaps.map(gap => gap.sourceDate.slice(0, 7)))) {
       check();
       const monthGaps = gaps.filter(gap => gap.sourceDate.startsWith(month));

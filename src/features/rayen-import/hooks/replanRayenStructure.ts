@@ -1,3 +1,4 @@
+import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff, ConflictEntry } from '../contracts/censusImportDiff';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
@@ -19,10 +20,7 @@ import {
   verifyPreviousDayAdmissionPlacements,
 } from '../domain/previousDayCorrections';
 import { planRayenCensusImport } from '../importRayenCensusUseCase';
-import {
-  previousCensusDate,
-  previousCensusContinuityConflicts,
-} from '../domain/previousCensusContinuity';
+import { previousCensusContinuityConflicts } from '../domain/previousCensusContinuity';
 import { collectEgresoLookupTargets } from './rayenSnapshotLookupTargets';
 import {
   scrubInvalidEpisodesFromDiff,
@@ -197,7 +195,7 @@ export const replanRayenStructure = async (
     })
   );
   // Use one revision for continuity and corrections. Replans and writes still read afresh.
-  const previousDate = previousCensusDate(evidence.reportDate);
+  const previousDate = getPreviousDay(evidence.reportDate);
   const [previousRecord, previousDayPlan] = await measure(() => {
     const { dailyRecord } = dependencies;
     const previous = dailyRecord.getAuthoritativeForDate(previousDate);

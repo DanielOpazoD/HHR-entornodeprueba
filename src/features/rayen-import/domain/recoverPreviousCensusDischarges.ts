@@ -1,3 +1,4 @@
+import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { hasNonRutLetter, isSameForeignDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import { normalizePatientRut } from './censusPatientIdentityIndex';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
@@ -10,7 +11,7 @@ import {
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
 import { reportRowFromLookup } from './applyEgresoLookupFallback';
-import { previousCensusDate, unexplainedPreviousCensusOccupants } from './previousCensusContinuity';
+import { unexplainedPreviousCensusOccupants } from './previousCensusContinuity';
 import { neonatalMaternalLookupRut } from './neonatalMaternalLookupIdentity';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import { parseStatisticalDischargeEvidence } from '../mapping/parseStatisticalDischargeReport';
@@ -35,7 +36,7 @@ export const recoverPreviousCensusDischarges = async (
     extractText?: (buffer: ArrayBuffer) => Promise<string>;
   }
 ): Promise<EgresoReportRow[]> => {
-  if (!previous || previous.date !== previousCensusDate(current.date)) return [];
+  if (!previous || previous.date !== getPreviousDay(current.date)) return [];
   const liveEpisodes = new Set(snapshot.encounters.map(encounter => encounter.encounterId));
   const missing = unexplainedPreviousCensusOccupants(previous, current, diff).filter(
     patient =>

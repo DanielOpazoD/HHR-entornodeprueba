@@ -1,3 +1,4 @@
+import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -48,7 +49,14 @@ export const prepareRayenStructuralPlan = async ({
 }: PrepareRayenStructuralPlanInput) => {
   // Structural reconstruction depends on live Eloisa evidence, so keep its comparatively large
   // resolver graph out of the offline census shell and load it only when a sync is requested.
-  const { replanRayenStructure } = await import('./replanRayenStructure');
+  const previousDate = getPreviousDay(reportDate);
+  const [{ replanRayenStructure }, previous] = await Promise.all([
+    import('./replanRayenStructure'),
+    isHistoricalDay
+      ? null
+      : measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate)),
+  ]);
+  assertPreviousCensusDate(previousDate, previous);
   const { excludeInvalidEpisodeRows, excludeInvalidEpisodesFromSnapshot } =
     await import('../domain/invalidClinicalEpisodePolicy');
   const planningSnapshot = excludeInvalidEpisodesFromSnapshot(capturedSnapshot, invalidEpisodeIds);
@@ -70,14 +78,8 @@ export const prepareRayenStructuralPlan = async ({
   const { normalizeRut } = await import('@/utils/rutUtils');
   const occupied = occupiedBedsByRun(baseRecord);
   const occupiedCribs = occupiedClinicalCribsByRun(baseRecord);
-  const { previousCensusDate } = await import('../domain/previousCensusContinuity');
   const { previousCensusEgresoCandidates } =
     await import('../domain/previousCensusEgresoCandidates');
-  const previousDate = previousCensusDate(reportDate);
-  const previous = isHistoricalDay
-    ? null
-    : await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate));
-  assertPreviousCensusDate(previousDate, previous);
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
       ...new Map(

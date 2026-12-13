@@ -118,11 +118,12 @@ const executeClinicalFillPass = async ({
     });
     registerRayenFillAbort(watchdog.abort, attemptId);
     try {
-      const { applyClinicalFillBatch } = await import('./applyClinicalEnrichmentBatch');
-      check();
-      const { registerEloisaStaff } = await import('@/services/staff/eloisaStaffRegistry');
-      check();
-      const { createClinicalFillReaders } = await import('../bridge/clinicalFillReaders');
+      const [{ applyClinicalFillBatch }, { registerEloisaStaff }, { createClinicalFillReaders }] =
+        await Promise.all([
+          import('./applyClinicalEnrichmentBatch'),
+          import('@/services/staff/eloisaStaffRegistry'),
+          import('../bridge/clinicalFillReaders'),
+        ]);
       check();
       const refreshFillRecord = async (): Promise<DailyRecord> => {
         check();
