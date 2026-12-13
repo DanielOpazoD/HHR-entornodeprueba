@@ -13,6 +13,7 @@ const { DEFAULT_HOSPITAL_ID } = require('../runtime/runtimeConfig');
 
 const proxyUrlSecret = defineSecret('SYSLAB_PROXY_URL');
 const apiTokenSecret = defineSecret('SYSLAB_API_TOKEN');
+const labProxySecrets = [proxyUrlSecret, apiTokenSecret];
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const MAX_REQUEST_BODY_BYTES = 65_536;
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
@@ -145,7 +146,7 @@ const createLabSantiagoFunction = handler =>
   createSantiagoHttpFunction(handler, {
     options: {
       cors: false,
-      secrets: [proxyUrlSecret, apiTokenSecret],
+      secrets: labProxySecrets,
       memory: '256MiB',
       concurrency: 10,
       maxInstances: 5,
@@ -158,6 +159,7 @@ const createLabSantiagoFunction = handler =>
   });
 
 module.exports = {
+  labProxySecrets,
   MAX_LAB_LINK_LENGTH,
   RETRY_AFTER_SECONDS,
   applyLabCors,

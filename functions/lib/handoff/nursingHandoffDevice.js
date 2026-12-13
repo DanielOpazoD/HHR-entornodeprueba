@@ -13,6 +13,8 @@ const {
 const { HOSPITAL_ID, resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
 const { isAdminOrHospitalNurseRole, isAdminRole } = require('../auth/rolePredicates');
+const { createEpisodeLabBridge } = require('../laboratory/episodeLabBridge');
+const { labProxySecrets } = require('../laboratory/labProxySantiago');
 const { createEpisodeLabs } = require('./episodeLabs');
 const { createHandler } = require('./nursingHandoffExtension');
 
@@ -43,7 +45,14 @@ function normalizedRunHash(value) {
   }
 }
 
-function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, now = Date.now }) {
+function createDeviceHandoffHandlers({
+  firestore,
+  auth,
+  Timestamp,
+  FieldValue,
+  now = Date.now,
+  labBridge,
+}) {
   const devices = firestore.collection(collection);
   const accounts = firestore.collection(ACCESS);
 
@@ -252,17 +261,20 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
     const user = await loadGrantUser(grant);
     await assertGrantAccess(actor.auth.uid, user, grant, ref => tx.get(ref));
   }
+  async function assertLabProfile(actor, get) {
+    if (!isAdminRole(actor.grant.role)) {
+      const profile = (await get(firestore.collection(PRIVATE).doc(actor.auth.uid))).data();
+      if (!compareHash(actor.grant.runHash, normalizedRunHash(profile?.rut))) throw disconnected();
+    }
+  }
+  const remoteLabs = createEpisodeLabBridge(labBridge);
   const labs = createEpisodeLabs({
     firestore,
     authorize,
     now,
     async assertWriteAccess(actor, tx) {
       await assertWriteAccess(actor, tx);
-      if (!isAdminRole(actor.grant.role)) {
-        const profile = (await tx.get(firestore.collection(PRIVATE).doc(actor.auth.uid))).data();
-        if (!compareHash(actor.grant.runHash, normalizedRunHash(profile?.rut)))
-          throw disconnected();
-      }
+      await assertLabProfile(actor, ref => tx.get(ref));
     },
   });
   const edit = createHandler({
@@ -279,6 +291,11 @@ function createDeviceHandoffHandlers({ firestore, auth, Timestamp, FieldValue, n
     register,
     async operate(data) {
       if (['labs-read', 'labs-select', 'labs-sync'].includes(data?.action)) return labs(data);
+      if (data?.action === 'labs-remote-start' || data?.action === 'labs-remote-poll') {
+        const actor = await authorize(data);
+        await assertLabProfile(actor, read);
+        return remoteLabs(actor, data);
+      }
       if (data?.action === 'status') {
         await authorize(data);
         return { authorized: true };
@@ -314,6 +331,7 @@ function createNursingHandoffDeviceFunctions(deps, env = process.env) {
       {
         region: SANTIAGO_REGION,
         invoker: 'public',
+        secrets: labProxySecrets,
         serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
         memory: '256MiB',
         cpu: 'gcf_gen1',

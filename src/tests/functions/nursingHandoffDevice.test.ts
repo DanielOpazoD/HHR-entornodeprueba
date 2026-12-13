@@ -322,3 +322,116 @@ it('permite diez variables del episodio y conserva la selección si se rechaza u
     selected,
   });
 });
+
+describe('Syslab remoto por equipo registrado', () => {
+  const start = {
+    ...status,
+    action: 'labs-remote-start',
+    patientRun: '22222222-2',
+    admission: '2026-01-07',
+    episode: 'e'.repeat(64),
+  };
+  const jobId = '55555555-5555-4555-8555-555555555555';
+  const poll = { ...status, action: 'labs-remote-poll', episode: start.episode, jobId, offset: 0 };
+  const link = 'hhr-syslab-remote://report/example';
+  const exam = { id: '12', date: '31/12/2025', time: '9:10:02' };
+  const job = { id: jobId, kind: 'details', total: 1, status: 'queued', completed: 0 };
+  const result = (value: object) => Response.json({ success: true, ...value });
+  const setup = () => {
+    const { deps, documents } = fixture();
+    const fetchImpl = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+    const labBridge = {
+      config: () => ({ baseUrl: 'https://bridge.invalid', token: 'synthetic' }),
+      fetchImpl,
+    };
+    return { documents, fetchImpl, ...createDeviceHandoffHandlers({ ...deps, labBridge }) };
+  };
+
+  it('usa el puente de HHR, limita la ventana y conserva los enlaces y la credencial en el servidor', async () => {
+    const { register, operate, fetchImpl } = setup();
+    await register(enrollment, context);
+    fetchImpl
+      .mockResolvedValueOnce(
+        result({
+          data: [
+            { ...exam, link, patientName: 'Prueba' },
+            { id: '11', date: '30/12/2025', link: link + '2' },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(result({ job }));
+    expect(await operate({ ...start, links: ['https://ignored.invalid'] })).toEqual({
+      jobId,
+      exams: [exam],
+    });
+    expect(fetchImpl.mock.calls[0][0]).toBe('https://bridge.invalid/api/exams?rut=22222222');
+    const [url, init] = fetchImpl.mock.calls[1];
+    expect(url).toBe('https://bridge.invalid/api/jobs/details');
+    expect(JSON.parse(String(init.body))).toEqual({ links: [link] });
+    expect(init).toMatchObject({
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Authorization: 'Bearer synthetic',
+        'X-HHR-Lab-Owner': expect.stringMatching(/^[a-f0-9]{64}$/),
+      },
+    });
+    expect(JSON.stringify(fetchImpl.mock.calls)).not.toContain(proof);
+    fetchImpl
+      .mockResolvedValueOnce(result({ job }))
+      .mockResolvedValueOnce(result({ job: { ...job, status: 'completed', completed: 1 } }))
+      .mockResolvedValueOnce(result({ data: [], omittedIndices: [0], nextOffset: null }));
+    expect(await operate(poll)).toEqual({ pending: true });
+    expect(await operate(poll)).toEqual({
+      jobId,
+      total: 1,
+      rows: [],
+      omittedIndices: [0],
+      nextOffset: null,
+    });
+    expect(fetchImpl.mock.calls[4][0]).toBe(
+      'https://bridge.invalid/api/jobs/' + jobId + '/result?offset=0'
+    );
+    expect(fetchImpl.mock.calls[4][1].headers).toEqual(init.headers);
+    fetchImpl.mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    await expect(operate({ ...poll, episode: 'd'.repeat(64) })).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    expect(fetchImpl.mock.calls[5][1].headers).not.toEqual(init.headers);
+  });
+
+  it('vuelve a comprobar cuenta, vínculo y RUN al consultar la cola', async () => {
+    const { register, operate, documents, fetchImpl } = setup();
+    await expect(operate(start)).rejects.toMatchObject({ code: 'unauthenticated' });
+    await register(enrollment, context);
+    for (const data of [
+      { ...start, patientRun: '22222222-9' },
+      { ...start, admission: '2026-02-30' },
+      { ...poll, jobId: '../census' },
+      { ...poll, offset: -1 },
+    ]) {
+      await expect(operate(data)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    documents.set(PRIVATE + '/' + uid, { rut: '22222222-2' });
+    await expect(operate(poll)).rejects.toMatchObject({ code: 'unauthenticated' });
+    documents.set(ACCESS + '/' + uid, { ...account, status: 'disabled' });
+    await expect(operate(start)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('no consulta enlaces abiertos ni entrega resultados parciales o errores del puente', async () => {
+    const { register, operate, fetchImpl } = setup();
+    await register(enrollment, context);
+    fetchImpl
+      .mockResolvedValueOnce(result({ data: [{ ...exam, link: 'https://other.invalid' }] }))
+      .mockResolvedValueOnce(result({ job: { ...job, status: 'partial' } }))
+      .mockRejectedValueOnce(new Error('private upstream URL'));
+    for (const query of [start, poll, start]) {
+      await expect(operate(query)).rejects.toMatchObject({
+        code: 'unavailable',
+        message: 'El puente de laboratorio no respondió.',
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+});
