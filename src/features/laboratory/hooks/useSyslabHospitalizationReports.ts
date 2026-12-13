@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryClient as appQueryClient } from '@/config/queryClient';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import {
@@ -70,6 +70,8 @@ const HOSPITALIZATION_KEY = ['laboratory', 'hospitalization'] as const;
 
 type LinkedExam = SyslabExamItem & { link: string };
 type ConfirmedFindings = Record<string, LabResultRow[]>;
+
+const hasValidationState = (exam: LinkedExam) => /\((?:V|P)\)/.test(exam.validationSignature ?? '');
 
 /** A renewed opaque link still names the same report in its original transport. */
 const reportKey = (exam: LinkedExam) =>
@@ -145,7 +147,9 @@ export const useSyslabHospitalizationReports = ({
   // While disabled (`!connected`), TanStack Query reports `isStale: false` even for expired lists.
   const listFresh = connected && list.isSuccess && !list.isStale;
   useEffect(() => {
-    if (connected && list.isSuccess && list.isStale && !list.isFetching) void list.refetch();
+    // TanStack Query renews stale data on focus. Do not start a search behind another tab.
+    if (connected && list.isSuccess && list.isStale && !list.isFetching && focusManager.isFocused())
+      void list.refetch();
   }, [connected, list]);
 
   const exams = useMemo(
@@ -155,7 +159,14 @@ export const useSyslabHospitalizationReports = ({
   const reportsKey = useMemo(() => JSON.stringify(exams.map(reportKey)), [exams]);
   const scopeKey = [...HOSPITALIZATION_KEY, generation, rutBody, episodeId, admissionDate];
   const confirmedKey = [...scopeKey, 'confirmed-findings'];
-  const analysisKey = [...scopeKey, 'analysis', reportsKey];
+  // An unchanged list can still contain new results on legacy transports. Their
+  // analysis is valid only for this search. The confirmed cache still covers the rest.
+  const analysisKey = [
+    ...scopeKey,
+    'analysis',
+    reportsKey,
+    exams.every(hasValidationState) ? null : list.dataUpdatedAt,
+  ];
 
   const analysis = useQuery<HospitalizationAnalysis, Error>({
     queryKey: analysisKey,
@@ -209,7 +220,7 @@ export const useSyslabHospitalizationReports = ({
           const key = reportKey(exam);
           confirmed[key] = findings;
           // Older transports may omit validation state for results that can still change.
-          if (/\((?:V|P)\)/.test(exam.validationSignature ?? '')) newlyConfirmed[key] = findings;
+          if (hasValidationState(exam)) newlyConfirmed[key] = findings;
         }
         if (episodeId && Object.keys(newlyConfirmed).length > 0)
           queryClient.setQueryData<ConfirmedFindings>(confirmedKey, previous => ({

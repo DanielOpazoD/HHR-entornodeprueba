@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { focusManager } from '@tanstack/react-query';
 import './labAnalyticsController.testSupport';
 
 const mocks = vi.hoisted(() => ({ search: vi.fn(), details: vi.fn(), access: vi.fn() }));
@@ -177,6 +178,29 @@ describe('useSyslabHospitalizationReports', () => {
     ]);
   });
 
+  it('stops reading a previous patient and ignores late reports after a switch', async () => {
+    const delayed = Promise.withResolvers<ReturnType<typeof detailsFor>>();
+    mocks.search
+      .mockResolvedValueOnce({ success: true, data: [older] })
+      .mockResolvedValueOnce({ success: true, data: [newer] });
+    mocks.details.mockReturnValueOnce(delayed.promise);
+    const { wrapper } = createQueryClientTestWrapper();
+    const { result, rerender } = renderHook(useSyslabHospitalizationReports, {
+      wrapper,
+      initialProps: defaultParams,
+    });
+    await waitFor(() => expect(mocks.details).toHaveBeenCalledOnce());
+    const [, { isCurrent }] = mocks.details.mock.calls[0];
+    expect(isCurrent()).toBe(true);
+    rerender({ ...defaultParams, rut: '11.111.111-1', episodeId: 'ep-2' });
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    expect(isCurrent()).toBe(false);
+    const next = result.current.analysis;
+    await act(async () => delayed.resolve(detailsFor([reportLink('1')])));
+    expect(result.current.analysis).toBe(next);
+    expect(result.current.exams.map(exam => exam.id)).toEqual(['2']);
+  });
+
   it('reads a report again for another episode of the same patient', async () => {
     mocks.search.mockResolvedValue({ success: true, data: [older] });
     const { wrapper } = createQueryClientTestWrapper();
@@ -217,6 +241,55 @@ describe('useSyslabHospitalizationReports', () => {
     );
     await waitFor(() => expect(result.current.refreshing).toBe(false));
     expect(result.current.phase).toBe('ready');
+  });
+
+  it('renews an expired list on return, not while the tab is hidden', async () => {
+    mocks.search.mockResolvedValue({ success: true, data: [older] });
+    const { wrapper, queryClient } = createQueryClientTestWrapper();
+    const view = renderHook(() => useSyslabHospitalizationReports(defaultParams), { wrapper });
+    try {
+      await waitFor(() => expect(view.result.current.phase).toBe('ready'));
+      await act(async () => {
+        focusManager.setFocused(false);
+        await queryClient.invalidateQueries({
+          predicate: query => query.queryKey.includes('exams'),
+          refetchType: 'none',
+        });
+      });
+      await waitFor(() => expect(view.result.current.refreshing).toBe(true));
+      expect(settleLabRead(view.result.current)).toBeNull();
+      expect(mocks.search).toHaveBeenCalledOnce();
+      act(() => focusManager.setFocused(true));
+      await waitFor(() => expect(view.result.current.refreshing).toBe(false));
+      expect(mocks.search).toHaveBeenCalledTimes(2);
+      expect(mocks.details).toHaveBeenCalledOnce();
+    } finally {
+      view.unmount();
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it('renews only the unversioned report when the selection stays the same', async () => {
+    const legacy = { ...older, validationSignature: undefined };
+    const renewed = { ...legacy, link: reportLink('1', renewedBatch) };
+    mocks.search
+      .mockResolvedValueOnce({ success: true, data: [legacy, newer] })
+      .mockResolvedValueOnce({
+        success: true,
+        data: [renewed, { ...newer, link: reportLink('2', renewedBatch) }],
+      });
+    const { wrapper } = createQueryClientTestWrapper();
+    const { result } = renderHook(() => useSyslabHospitalizationReports(defaultParams), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.phase).toBe('ready'));
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.exams[0].link).toBe(renewed.link));
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(mocks.details.mock.calls.map(([links]) => links)).toEqual([
+      [legacy.link, newer.link],
+      [renewed.link],
+    ]);
   });
 
   it('does not carry unversioned results from an older transport into a renewed selection', async () => {
