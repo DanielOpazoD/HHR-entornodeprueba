@@ -54,24 +54,28 @@ export interface CensusEmailUseCaseDependencies {
   censusEmailDeliveryPort?: CensusEmailDeliveryPort;
 }
 
-export const buildSendCensusConfirmationMessage = (
+export const resolveSendCensusConfirmation = (
   input: Pick<
     SendCensusEmailInput,
     'currentDateString' | 'recipients' | 'testModeEnabled' | 'testRecipient' | 'isAdminUser'
   >
-): string => {
+): { ok: true; message: string } | { ok: false; error: string } => {
   const recipientsResult = resolveSendingRecipients({
     recipients: input.recipients,
     shouldUseTestMode: input.isAdminUser && input.testModeEnabled,
     testRecipient: input.testRecipient,
   });
 
-  return buildCensusEmailConfirmationText({
-    currentDateString: input.currentDateString,
-    recipients: recipientsResult.ok ? recipientsResult.recipients : [],
-    shouldUseTestMode: input.isAdminUser && input.testModeEnabled,
-    formatDate,
-  });
+  if (!recipientsResult.ok) return recipientsResult;
+  return {
+    ok: true,
+    message: buildCensusEmailConfirmationText({
+      currentDateString: input.currentDateString,
+      recipients: recipientsResult.recipients,
+      shouldUseTestMode: input.isAdminUser && input.testModeEnabled,
+      formatDate,
+    }),
+  };
 };
 
 export const executeSendCensusEmail = async (

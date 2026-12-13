@@ -61,6 +61,7 @@
     "src/services/storage/firestore/firestoreRecordNormalizer.ts",
     "src/services/terminology/cribTerminology.ts",
     "src/shared/census/upcBedPolicy.ts",
+    "src/shared/contracts/censusEmailRecipients.ts",
     "src/shared/contracts/serverless.ts",
     "src/shared/observability/operationalTelemetrySink.ts",
     "src/types/domain/beds.ts",

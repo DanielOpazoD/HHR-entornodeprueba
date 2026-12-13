@@ -143,6 +143,93 @@ describe('CensusEmailConfigModal', () => {
   });
 
   describe('CensusEmailConfigModal', () => {
+    const buildDayAndNightLists = () => {
+      const props = buildProps();
+      props.activeRecipientListId = 'day';
+      props.recipientLists[0].id = 'day';
+      const night = {
+        ...props.recipientLists[0],
+        id: 'night',
+        name: 'Noche',
+        recipients: ['night@example.invalid'],
+      };
+      props.recipientLists.push(night);
+      return { props, night };
+    };
+
+    it('isolates bulk edits and single address drafts when changing lists', () => {
+      const { props, night } = buildDayAndNightLists();
+      const { rerender } = render(<CensusEmailConfigModal {...props} />);
+      fireEvent.change(screen.getByPlaceholderText('Agregar correo…'), {
+        target: { value: 'draft@example.invalid' },
+      });
+      fireEvent.click(screen.getByText('Edición masiva'));
+      fireEvent.change(screen.getByPlaceholderText(/ejemplo1@/), {
+        target: { value: 'bulk@example.invalid' },
+      });
+      rerender(
+        <CensusEmailConfigModal
+          {...props}
+          activeRecipientListId={night.id}
+          recipients={night.recipients}
+        />
+      );
+      expect(screen.queryByDisplayValue('bulk@example.invalid')).toBeNull();
+      expect(screen.getByPlaceholderText('Agregar correo…')).toHaveValue('');
+      fireEvent.click(screen.getByText('Edición masiva'));
+      expect(screen.getByPlaceholderText(/ejemplo1@/)).toHaveValue(night.recipients[0]);
+      expect(props.onRecipientsChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the rename draft bound to the selected list', () => {
+      const { props, night } = buildDayAndNightLists();
+      const { rerender } = render(<CensusEmailConfigModal {...props} />);
+      fireEvent.click(screen.getByText('Renombrar'));
+      fireEvent.change(screen.getByPlaceholderText('Nombre de la lista'), {
+        target: { value: 'Nueva mañana' },
+      });
+      rerender(
+        <CensusEmailConfigModal
+          {...props}
+          activeRecipientListId={night.id}
+          recipients={night.recipients}
+        />
+      );
+      expect(screen.queryByDisplayValue('Nueva mañana')).toBeNull();
+      fireEvent.click(screen.getByText('Renombrar'));
+      expect(screen.getByPlaceholderText('Nombre de la lista')).toHaveValue('Noche');
+      fireEvent.click(screen.getByText('Crear lista'));
+      const name = screen.getByPlaceholderText('Nueva lista de correos');
+      expect(name).toHaveValue('');
+      fireEvent.change(name, { target: { value: 'Guardia' } });
+      fireEvent.click(screen.getByText('Crear'));
+      expect(props.onCreateRecipientList).toHaveBeenCalledWith('Guardia');
+      expect(props.onRenameRecipientList).not.toHaveBeenCalled();
+    });
+    it('keeps the draft on a status refresh and resets it when reopening', () => {
+      const props = buildProps();
+      const { rerender } = render(<CensusEmailConfigModal {...props} />);
+      fireEvent.click(screen.getByText('Edición masiva'));
+      fireEvent.change(screen.getByPlaceholderText(/ejemplo1@/), {
+        target: { value: 'draft@example.invalid' },
+      });
+      rerender(<CensusEmailConfigModal {...props} recipientsSyncError="Sin conexión" />);
+      expect(screen.getByPlaceholderText(/ejemplo1@/)).toHaveValue('draft@example.invalid');
+      rerender(<CensusEmailConfigModal {...props} isOpen={false} />);
+      rerender(<CensusEmailConfigModal {...props} />);
+      expect(screen.queryByPlaceholderText(/ejemplo1@/)).toBeNull();
+      fireEvent.click(screen.getByText('Edición masiva'));
+      expect(screen.getByPlaceholderText(/ejemplo1@/)).toHaveValue(props.recipients[0]);
+      expect(props.onRecipientsChange).not.toHaveBeenCalled();
+    });
+    it('does not offer renaming a reserved or missing list', () => {
+      const props = buildProps();
+      const { rerender } = render(<CensusEmailConfigModal {...props} />);
+      expect(screen.getByText('Renombrar')).toBeDisabled();
+      rerender(<CensusEmailConfigModal {...props} recipientLists={[]} />);
+      expect(screen.getByText('Renombrar')).toBeDisabled();
+      expect(screen.getByText('Eliminar')).toBeDisabled();
+    });
     it('adds a recipient through the named icon button', () => {
       const props = buildProps();
       render(<CensusEmailConfigModal {...props} />);

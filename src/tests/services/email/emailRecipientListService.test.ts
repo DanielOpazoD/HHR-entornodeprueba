@@ -39,10 +39,10 @@ describe('emailRecipientListService', () => {
     tx.get.mockResolvedValue({ data: () => undefined });
   });
 
-  it('normalizes recipients and removes invalid or duplicate entries', () => {
+  it('keeps malformed addresses visible for correction and deduplicates entries', () => {
     expect(
       normalizeGlobalEmailRecipients([' A@MAIL.COM ', 'bad-email', 'a@mail.com', '', 1] as unknown)
-    ).toEqual(['a@mail.com']);
+    ).toEqual(['a@mail.com', 'bad-email']);
   });
 
   it('compares recipient lists after normalization', () => {
@@ -61,7 +61,7 @@ describe('emailRecipientListService', () => {
       listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
       name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
       description: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
-      recipients: ['A@MAIL.COM', 'a@mail.com', 'bad-email'],
+      recipients: ['A@MAIL.COM', 'a@mail.com'],
       updatedByUid: 'user-1',
       updatedByEmail: 'admin@test.com',
     });
@@ -74,6 +74,21 @@ describe('emailRecipientListService', () => {
         updatedByEmail: 'admin@test.com',
       })
     );
+  });
+
+  it.each([
+    { recipients: ['valid@example.invalid', 'bad-email'] },
+    { recipients: Array.from({ length: 26 }, (_, i) => `test${i}@example.invalid`) },
+  ])('rejects the whole invalid list before opening a transaction', async ({ recipients }) => {
+    const result = await saveGlobalEmailRecipientListWithResult({
+      listId: 'night',
+      name: 'Noche',
+      recipients,
+    });
+    expect(result.status).toBe('failed');
+    expect(result.issues[0].kind).toBe('validation');
+    expect(tx.get).not.toHaveBeenCalled();
+    expect(tx.set).not.toHaveBeenCalled();
   });
 
   it('returns a typed save failure when persistence fails', async () => {

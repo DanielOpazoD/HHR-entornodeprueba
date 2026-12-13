@@ -1,3 +1,4 @@
+import { MAX_CENSUS_EMAIL_RECIPIENTS, isValidEmail } from './censusEmailRecipients';
 import * as z from 'zod/mini';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { CensusWorkbookSheetDescriptor } from '@/shared/contracts/censusWorkbookContracts';
@@ -97,20 +98,11 @@ export interface CensusEmailRequestPayload {
   sheetDescriptors?: CensusWorkbookSheetDescriptor[];
 }
 
-const MAX_CENSUS_EMAIL_RECIPIENTS = 25;
-const CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
-
 const CensusEmailRecipientsSchema = z.custom<string[]>(
   (value): value is string[] =>
     Array.isArray(value) &&
     value.length <= MAX_CENSUS_EMAIL_RECIPIENTS &&
-    value.every(
-      item =>
-        typeof item === 'string' &&
-        item.trim().length > 0 &&
-        item.trim().length <= 254 &&
-        CENSUS_EMAIL_ADDRESS_REGEX.test(item.trim())
-    )
+    value.every(item => typeof item === 'string' && isValidEmail(item.trim()))
 );
 
 export const CensusEmailRequestPayloadSchema: z.ZodMiniType<CensusEmailRequestPayload> = z.object({

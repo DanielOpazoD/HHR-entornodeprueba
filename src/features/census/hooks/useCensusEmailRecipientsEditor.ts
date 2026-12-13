@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   resolveAddRecipient,
   resolveBulkRecipients,
@@ -7,84 +7,25 @@ import {
   resolveUpdateRecipient,
   resolveVisibleRecipients,
 } from '@/features/census/email/controllers/censusEmailRecipientsController';
-import {
-  buildCensusEmailRecipientsBulkEditorState,
-  buildCensusEmailRecipientsEditorResetState,
-} from '@/features/census/controllers/censusEmailRecipientsEditorStateController';
-
 const MAX_VISIBLE_RECIPIENTS = 9;
 
 interface UseCensusEmailRecipientsEditorParams {
-  isOpen: boolean;
   recipients: string[];
   onRecipientsChange: (recipients: string[]) => void;
 }
 
-interface UseCensusEmailRecipientsEditorResult {
-  safeRecipients: string[];
-  visibleRecipients: string[];
-  hiddenRecipientsCount: number;
-  maxVisibleRecipients: number;
-  newRecipient: string;
-  error: string | null;
-  showBulkEditor: boolean;
-  bulkRecipients: string;
-  editingIndex: number | null;
-  editingValue: string;
-  showAllRecipients: boolean;
-  setNewRecipient: (nextValue: string) => void;
-  setBulkRecipients: (nextValue: string) => void;
-  setEditingValue: (nextValue: string) => void;
-  addRecipient: () => void;
-  toggleBulkEditor: () => void;
-  saveBulkRecipients: () => void;
-  cancelBulkEdit: () => void;
-  startEditRecipient: (index: number) => void;
-  saveEditedRecipient: () => void;
-  cancelEditRecipient: () => void;
-  removeRecipient: (index: number) => void;
-  toggleShowAllRecipients: () => void;
-  clearError: () => void;
-}
-
 export const useCensusEmailRecipientsEditor = ({
-  isOpen,
   recipients,
   onRecipientsChange,
-}: UseCensusEmailRecipientsEditorParams): UseCensusEmailRecipientsEditorResult => {
+}: UseCensusEmailRecipientsEditorParams) => {
   const safeRecipients = useMemo(() => resolveSafeRecipients(recipients), [recipients]);
   const [newRecipient, setNewRecipient] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [showBulkEditor, setShowBulkEditor] = useState(false);
-  const [bulkRecipients, setBulkRecipients] = useState('');
+  const [bulkDraft, setBulkRecipients] = useState<string | null>(null);
+  const bulkRecipients = bulkDraft ?? safeRecipients.join('\n');
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editingValue, setEditingValue] = useState('');
   const [showAllRecipients, setShowAllRecipients] = useState(false);
-  const wasOpenRef = useRef(isOpen);
-
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-
-    if (isOpen && !wasOpen) {
-      const resetState = buildCensusEmailRecipientsEditorResetState(safeRecipients);
-      queueMicrotask(() => {
-        setError(resetState.error);
-        setNewRecipient(resetState.newRecipient);
-        setShowBulkEditor(resetState.showBulkEditor);
-        setBulkRecipients(resetState.bulkRecipients);
-        setEditingIndex(resetState.editingIndex);
-        setEditingValue(resetState.editingValue);
-        setShowAllRecipients(resetState.showAllRecipients);
-      });
-    }
-
-    wasOpenRef.current = isOpen;
-  }, [isOpen, safeRecipients]);
-
-  const clearError = useCallback(() => {
-    setError(null);
-  }, []);
-
   const addRecipient = useCallback(() => {
     const resolution = resolveAddRecipient({
       recipients: safeRecipients,
@@ -102,12 +43,8 @@ export const useCensusEmailRecipientsEditor = ({
   }, [newRecipient, onRecipientsChange, safeRecipients]);
 
   const toggleBulkEditor = useCallback(() => {
-    setShowBulkEditor(previous => {
-      const nextState = buildCensusEmailRecipientsBulkEditorState(safeRecipients, !previous);
-      setBulkRecipients(nextState.bulkRecipients);
-      setError(nextState.error);
-      return nextState.showBulkEditor;
-    });
+    setBulkRecipients(previous => (previous === null ? safeRecipients.join('\n') : null));
+    setError(null);
   }, [safeRecipients]);
 
   const saveBulkRecipients = useCallback(() => {
@@ -121,16 +58,14 @@ export const useCensusEmailRecipientsEditor = ({
     }
 
     onRecipientsChange(resolution.value.recipients);
-    setShowBulkEditor(false);
+    setBulkRecipients(null);
     setError(null);
   }, [bulkRecipients, onRecipientsChange]);
 
   const cancelBulkEdit = useCallback(() => {
-    const nextState = buildCensusEmailRecipientsBulkEditorState(safeRecipients, false);
-    setBulkRecipients(nextState.bulkRecipients);
-    setShowBulkEditor(nextState.showBulkEditor);
-    setError(nextState.error);
-  }, [safeRecipients]);
+    setBulkRecipients(null);
+    setError(null);
+  }, []);
 
   const startEditRecipient = useCallback(
     (index: number) => {
@@ -211,7 +146,7 @@ export const useCensusEmailRecipientsEditor = ({
     maxVisibleRecipients: MAX_VISIBLE_RECIPIENTS,
     newRecipient,
     error,
-    showBulkEditor,
+    showBulkEditor: bulkDraft !== null,
     bulkRecipients,
     editingIndex,
     editingValue,
@@ -228,6 +163,5 @@ export const useCensusEmailRecipientsEditor = ({
     cancelEditRecipient,
     removeRecipient,
     toggleShowAllRecipients,
-    clearError,
   };
 };

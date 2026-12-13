@@ -7071,6 +7071,11 @@ Anexo MINSAL 328388`;
   ].join("\n");
 };
 
+// src/shared/contracts/censusEmailRecipients.ts
+var MAX_CENSUS_EMAIL_RECIPIENTS = 25;
+var CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
+var isValidEmail = (value) => value.length <= 254 && CENSUS_EMAIL_ADDRESS_REGEX.test(value);
+
 // src/shared/contracts/serverless.ts
 var ServerlessErrorResponseSchema = object({
   error: string2()
@@ -7140,12 +7145,8 @@ var CensusExportRecordArraySchema = custom(
     (item) => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string"
   )
 );
-var MAX_CENSUS_EMAIL_RECIPIENTS = 25;
-var CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
 var CensusEmailRecipientsSchema = custom(
-  (value) => Array.isArray(value) && value.length <= MAX_CENSUS_EMAIL_RECIPIENTS && value.every(
-    (item) => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 254 && CENSUS_EMAIL_ADDRESS_REGEX.test(item.trim())
-  )
+  (value) => Array.isArray(value) && value.length <= MAX_CENSUS_EMAIL_RECIPIENTS && value.every((item) => typeof item === "string" && isValidEmail(item.trim()))
 );
 var CensusEmailRequestPayloadSchema = object({
   date: string2(),

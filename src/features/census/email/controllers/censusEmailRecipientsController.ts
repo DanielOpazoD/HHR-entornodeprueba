@@ -5,10 +5,23 @@ import {
   type ControllerResult,
 } from '@/features/census/controllers/controllerResult';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import {
+  MAX_CENSUS_EMAIL_RECIPIENTS,
+  isValidEmail,
+  normalizeEmail,
+} from '@/shared/contracts/censusEmailRecipients';
+import {
+  recipientLimitMessage,
+  recipientListError,
+} from '@/services/email/emailRecipientListSupport';
 
 export type EmailRecipientsErrorCode =
-  'EMPTY_EMAIL' | 'INVALID_EMAIL' | 'DUPLICATE_EMAIL' | 'EMPTY_RECIPIENTS' | 'INVALID_INDEX';
+  | 'TOO_MANY_RECIPIENTS'
+  | 'EMPTY_EMAIL'
+  | 'INVALID_EMAIL'
+  | 'DUPLICATE_EMAIL'
+  | 'EMPTY_RECIPIENTS'
+  | 'INVALID_INDEX';
 
 type EmailRecipientsError = ControllerError<EmailRecipientsErrorCode>;
 type EmailRecipientsResult<TValue> = ControllerResult<
@@ -16,10 +29,6 @@ type EmailRecipientsResult<TValue> = ControllerResult<
   EmailRecipientsErrorCode,
   EmailRecipientsError
 >;
-
-export const normalizeEmail = (value: string): string => value.trim().toLowerCase();
-
-export const isValidEmail = (value: string): boolean => EMAIL_REGEX.test(value);
 
 export const resolveSafeRecipients = (recipients: string[] | null | undefined): string[] => {
   if (!Array.isArray(recipients)) {
@@ -73,12 +82,14 @@ export const resolveSendingRecipients = ({
     return { ok: true, recipients: [normalizedTestRecipient] };
   }
 
-  const normalizedRecipients = resolveSafeRecipients(recipients).filter(isValidEmail);
+  const normalizedRecipients = Array.from(new Set(resolveSafeRecipients(recipients)));
+  const error = recipientListError(normalizedRecipients);
+  if (error) return { ok: false, error };
   if (normalizedRecipients.length === 0) {
     return { ok: false, error: 'Agrega al menos un destinatario válido.' };
   }
 
-  return { ok: true, recipients: Array.from(new Set(normalizedRecipients)) };
+  return { ok: true, recipients: normalizedRecipients };
 };
 
 interface ResolveAddRecipientParams {
@@ -104,6 +115,8 @@ export const resolveAddRecipient = ({
     return failWithCode('DUPLICATE_EMAIL', 'Ese destinatario ya está agregado.');
   }
 
+  if (recipients.length >= MAX_CENSUS_EMAIL_RECIPIENTS)
+    return failWithCode('TOO_MANY_RECIPIENTS', recipientLimitMessage);
   return ok({
     recipients: [...recipients, normalized],
   });
@@ -127,6 +140,8 @@ export const resolveBulkRecipients = ({
     return failWithCode('EMPTY_RECIPIENTS', 'Agrega al menos un correo válido.');
   }
 
+  if (uniqueRecipients.length > MAX_CENSUS_EMAIL_RECIPIENTS)
+    return failWithCode('TOO_MANY_RECIPIENTS', recipientLimitMessage);
   const invalid = uniqueRecipients.find(email => !isValidEmail(email));
   if (invalid) {
     return failWithCode('INVALID_EMAIL', `Correo inválido: ${invalid}`);
