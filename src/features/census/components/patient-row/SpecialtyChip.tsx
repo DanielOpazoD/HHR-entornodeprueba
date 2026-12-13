@@ -126,6 +126,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
     initialPosition: { top: 8, left: 8 },
     resolvePosition,
     onClose: closePopover,
+    closeOnScroll: 'anchor-move',
   });
   useLayoutEffect(() => {
     if (open) updatePosition();

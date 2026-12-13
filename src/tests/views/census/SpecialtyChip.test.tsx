@@ -126,6 +126,23 @@ describe('SpecialtyChip', () => {
     expect(screen.queryByRole('dialog', { name: 'Asignar especialidad' })).toBeNull();
   });
 
+  it('ignores a delayed focus scroll but closes when the row actually moves', () => {
+    const { container } = render(<SpecialtyChip specialty="" onAssign={vi.fn()} />);
+    const trigger = screen.getByTitle('Asignar especialidad');
+    const bounds = vi
+      .spyOn(trigger, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(180, 200, 60, 20));
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    fireEvent.scroll(container);
+    expect(screen.getByRole('dialog', { name: 'Asignar especialidad' })).toBeVisible();
+
+    bounds.mockReturnValue(new DOMRect(130, 200, 60, 20));
+    fireEvent.scroll(container);
+    expect(screen.queryByRole('dialog', { name: 'Asignar especialidad' })).toBeNull();
+  });
+
   it('moves keyboard focus into the selector and restores it when closed', async () => {
     render(<SpecialtyChip specialty="" onAssign={vi.fn()} />);
     const trigger = screen.getByTitle('Asignar especialidad');
