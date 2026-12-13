@@ -14,7 +14,7 @@ import type { CensusMovementActionDescriptor } from '@/features/census/types/cen
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { BedType } from '@/types/domain/beds';
 import { getTodayISO } from '@/utils/dateCoreUtils';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('useCensusActionStateStore', () => {
@@ -81,7 +81,6 @@ describe('useCensusEmailRecipientsEditor', () => {
       const onRecipientsChange = vi.fn();
       const { result } = renderHook(() =>
         useCensusEmailRecipientsEditor({
-          isOpen: true,
           recipients: ['a@mail.com'],
           onRecipientsChange,
         })
@@ -103,7 +102,6 @@ describe('useCensusEmailRecipientsEditor', () => {
     it('shows validation error for duplicate recipient', () => {
       const { result } = renderHook(() =>
         useCensusEmailRecipientsEditor({
-          isOpen: true,
           recipients: ['a@mail.com'],
           onRecipientsChange: vi.fn(),
         })
@@ -120,38 +118,9 @@ describe('useCensusEmailRecipientsEditor', () => {
       expect(result.current.error).toMatch(/ya está agregado/i);
     });
 
-    it('resets transient state when modal opens', async () => {
-      const onRecipientsChange = vi.fn();
-      const { result, rerender } = renderHook(
-        ({ isOpen }) =>
-          useCensusEmailRecipientsEditor({
-            isOpen,
-            recipients: ['a@mail.com', 'b@mail.com'],
-            onRecipientsChange,
-          }),
-        {
-          initialProps: { isOpen: false },
-        }
-      );
-
-      act(() => {
-        result.current.setNewRecipient('temp@mail.com');
-        result.current.toggleBulkEditor();
-      });
-
-      rerender({ isOpen: true });
-
-      await waitFor(() => {
-        expect(result.current.newRecipient).toBe('');
-        expect(result.current.showBulkEditor).toBe(false);
-        expect(result.current.bulkRecipients).toContain('a@mail.com');
-      });
-    });
-
     it('restores bulk editor text from safe recipients when cancelling', () => {
       const { result } = renderHook(() =>
         useCensusEmailRecipientsEditor({
-          isOpen: true,
           recipients: ['a@mail.com', 'b@mail.com'],
           onRecipientsChange: vi.fn(),
         })

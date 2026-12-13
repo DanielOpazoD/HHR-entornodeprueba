@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { Mail } from 'lucide-react';
 import { buildCensusEmailBody } from '@/constants/email';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { useCensusEmailRecipientsEditor } from '@/features/census/hooks/useCensusEmailRecipientsEditor';
 import { CensusEmailRecipientsSection } from '@/features/census/components/email-config/CensusEmailRecipientsSection';
 import { CensusEmailMessageSection } from '@/features/census/components/email-config/CensusEmailMessageSection';
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
@@ -68,36 +67,6 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   testRecipient,
   onTestRecipientChange,
 }) => {
-  const {
-    safeRecipients,
-    visibleRecipients,
-    hiddenRecipientsCount,
-    maxVisibleRecipients,
-    newRecipient,
-    error,
-    showBulkEditor,
-    bulkRecipients,
-    editingIndex,
-    editingValue,
-    showAllRecipients,
-    setNewRecipient,
-    setBulkRecipients,
-    setEditingValue,
-    addRecipient,
-    toggleBulkEditor,
-    saveBulkRecipients,
-    cancelBulkEdit,
-    startEditRecipient,
-    saveEditedRecipient,
-    cancelEditRecipient,
-    removeRecipient,
-    toggleShowAllRecipients,
-  } = useCensusEmailRecipientsEditor({
-    isOpen,
-    recipients,
-    onRecipientsChange,
-  });
-
   const defaultMessage = useMemo(
     () => buildCensusEmailBody(date, nursesSignature),
     [date, nursesSignature]
@@ -188,12 +157,9 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
             >
               <CensusEmailRecipientsSection
                 canManageGlobalRecipientLists={isAdminUser}
-                safeRecipients={safeRecipients}
-                visibleRecipients={visibleRecipients}
-                hiddenRecipientsCount={hiddenRecipientsCount}
-                maxVisibleRecipients={maxVisibleRecipients}
-                showAllRecipients={showAllRecipients}
-                showBulkEditor={showBulkEditor}
+                key={`${activeRecipientListId}:${recipientReview ? 'review' : 'edit'}`}
+                recipients={recipients}
+                onRecipientsChange={onRecipientsChange}
                 recipientLists={recipientLists}
                 activeRecipientListId={activeRecipientListId}
                 onActiveRecipientListChange={onActiveRecipientListChange}
@@ -203,23 +169,6 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
                 recipientsSource={recipientsSource}
                 isRecipientsSyncing={isRecipientsSyncing}
                 recipientsSyncError={recipientReview ? 'Borrador sin guardar' : recipientsSyncError}
-                bulkRecipients={bulkRecipients}
-                newRecipient={newRecipient}
-                editingIndex={editingIndex}
-                editingValue={editingValue}
-                error={error}
-                onToggleShowAllRecipients={toggleShowAllRecipients}
-                onToggleBulkEditor={toggleBulkEditor}
-                onBulkRecipientsChange={setBulkRecipients}
-                onBulkCancel={cancelBulkEdit}
-                onBulkSave={saveBulkRecipients}
-                onNewRecipientChange={setNewRecipient}
-                onAddRecipient={addRecipient}
-                onStartEditRecipient={startEditRecipient}
-                onEditingValueChange={setEditingValue}
-                onSaveEditedRecipient={saveEditedRecipient}
-                onCancelEditRecipient={cancelEditRecipient}
-                onRemoveRecipient={removeRecipient}
               />
 
               <CensusEmailTestModeSection
