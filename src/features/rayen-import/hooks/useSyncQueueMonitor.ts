@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import { shareSyncQueueRead } from '@/hooks/useSyncQueueAlertCounts';
 import { syncQueueMonitorLogger } from '@/hooks/hookLoggers';
 import {
   buildSyncQueueStats,
@@ -95,14 +96,16 @@ export const useSyncQueueMonitor = (
   }, []);
 
   const refresh = useCallback(
-    async function readQueue(): Promise<void> {
+    async function readQueue(event?: Event): Promise<void> {
       refreshAfterRead.current = false;
       const requestId = ++refreshRequestIdRef.current;
       pendingRefreshIdRef.current = requestId;
 
       try {
+        const telemetry = getSyncQueueTelemetry();
+        if (event) shareSyncQueueRead(event, telemetry);
         const [telemetryResult, operationsResult] = await Promise.allSettled([
-          getSyncQueueTelemetry(),
+          telemetry,
           operationLimit > 0 ? listRecentSyncQueueOperations(operationLimit) : [],
         ]);
 
@@ -163,9 +166,9 @@ export const useSyncQueueMonitor = (
     if (!enabled || !visible) return;
 
     // This event includes changes from other tabs, forwarded by indexedDbRecordEvents.
-    const requestRefresh = () => {
+    const requestRefresh = (event?: Event) => {
       if (pendingRefreshIdRef.current !== null) refreshAfterRead.current = true;
-      else void refresh();
+      else void refresh(event);
     };
     requestRefresh();
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
