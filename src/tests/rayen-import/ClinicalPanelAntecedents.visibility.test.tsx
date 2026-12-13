@@ -91,6 +91,7 @@ describe('antecedent refresh visibility', () => {
     await act(async () => vi.advanceTimersByTimeAsync(600_000));
     await changeVisibility('visible');
     expect(request).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
     const oldSignal = request.mock.calls[0][3] as AbortSignal;
     view.rerender(<ClinicalPanelAntecedents clinicalEpisodeId="13" />);
     await act(async () => undefined);
@@ -98,6 +99,7 @@ describe('antecedent refresh visibility', () => {
     expect(request).toHaveBeenCalledTimes(2);
     await act(async () => finish(response));
     view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
     await changeVisibility('hidden');
     await act(async () => vi.advanceTimersByTimeAsync(600_000));
     await changeVisibility('visible');
