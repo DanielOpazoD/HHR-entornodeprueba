@@ -1,3 +1,4 @@
+import { getTodayISO } from '@/utils/dateCoreUtils';
 import { isAuthoringSessionCurrent } from '@/services/session/authoringSession';
 import { mutationOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../config/queryClient';
@@ -181,12 +182,10 @@ export const useDailyRecordQuery = (
   useEffect(() => {
     if (!shouldSyncFromRemote) return;
     if (import.meta.env.DEV) return;
-    // Only after the current day is server-confirmed: the previous day is a
-    // convenience, and it used to compete with the census for the same connection.
-    if (!hasConfirmedRemoteRead) return;
-    // Once per selected day. Each live update of today re-runs this effect, and the
-    // 5-minute stale window turned that into a full re-read of yesterday every 5 minutes.
-    if (prefetchedPreviousForRef.current === date) return;
+    // Keep yesterday available for the ward. Opening history must not fetch another,
+    // unselected day, and live updates must not restart the speculative read.
+    if (!hasConfirmedRemoteRead || prefetchedPreviousForRef.current === date) return;
+    if (date !== getTodayISO()) return;
     prefetchedPreviousForRef.current = date;
 
     prefetchPreviousDailyRecord(queryClient, dailyRecord, date);
