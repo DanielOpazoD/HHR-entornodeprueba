@@ -6,7 +6,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
-import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
+import {
+  CensusTableHiddenContext,
+  useClinicalDocumentPresenceByBed,
+} from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { executeCountClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import {
   createQueryClientTestWrapper,
@@ -275,9 +278,8 @@ describe('useClinicalDocumentPresenceByBed', () => {
     }
   });
 
-  it('leaves document observers alone when only a diagnosis changes', async () => {
-    const { wrapper, queryClient } = createQueryClientTestWrapper();
-    const rows = Array.from(
+  const fullCensus = () =>
+    Array.from(
       { length: 18 },
       (_, index) =>
         ({
@@ -286,6 +288,48 @@ describe('useClinicalDocumentPresenceByBed', () => {
           data: { rut: index + 1 + '-9', patientName: 'Paciente', admissionDate: '2026-03-05' },
         }) as UnifiedBedRow
     );
+
+  it('pauses the hidden census and refreshes only stale counts on return', async () => {
+    vi.useFakeTimers();
+    let hidden = false;
+    const rows = fullCensus();
+    const { wrapper, queryClient } = createQueryClientTestWrapper({
+      wrapChildren: children => (
+        <CensusTableHiddenContext.Provider value={hidden}>
+          {children}
+        </CensusTableHiddenContext.Provider>
+      ),
+    });
+    try {
+      const { rerender, result } = renderHook(
+        () => useClinicalDocumentPresenceByBed({ unifiedRows: rows, enabled: true }),
+        { wrapper }
+      );
+      const setHidden = async (next: boolean) => {
+        hidden = next;
+        rerender();
+        await act(async () => vi.advanceTimersByTimeAsync(1));
+      };
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      await setHidden(true);
+      await setHidden(false);
+      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      await setHidden(true);
+      await act(async () => vi.advanceTimersByTimeAsync(20 * 60_000));
+      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      expect(Object.keys(result.current)).toHaveLength(18);
+      await setHidden(false);
+      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(36);
+    } finally {
+      queryClient.clear();
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves document observers alone when only a diagnosis changes', async () => {
+    const { wrapper, queryClient } = createQueryClientTestWrapper();
+    const rows = fullCensus();
     rows.forEach((_, i) => {
       const episode = i + 1 + '-9__2026-03-05';
       queryClient.setQueryData(
