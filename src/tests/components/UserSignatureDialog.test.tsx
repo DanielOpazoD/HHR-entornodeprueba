@@ -82,7 +82,7 @@ describe('UserSignatureDialog', () => {
     expect(
       await screen.findByRole('img', { name: 'Vista previa de mi firma' })
     ).toBeInTheDocument();
-    expect(service.save).toHaveBeenCalledWith('uid-1', sigFile);
+    expect(service.save).toHaveBeenCalledWith('uid-1', sigFile, 'signature');
 
     const stampFile = new File(['webp'], 'timbre.webp', { type: 'image/webp' });
     pickStamp(stampFile);
@@ -126,7 +126,7 @@ describe('UserSignatureDialog', () => {
     await screen.findByRole('img', { name: 'Vista previa de mi timbre' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar firma' }));
-    await waitFor(() => expect(service.remove).toHaveBeenCalledWith('uid-1'));
+    await waitFor(() => expect(service.remove).toHaveBeenCalledWith('uid-1', 'signature'));
     expect(await screen.findByText('Aún no tiene una firma guardada.')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Vista previa de mi timbre' })).toBeInTheDocument();
 

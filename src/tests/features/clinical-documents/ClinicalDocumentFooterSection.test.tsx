@@ -223,7 +223,7 @@ describe('ClinicalDocumentFooterSection', () => {
     const revokeObjectURL = vi.fn();
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
-    loadUserSignature.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    loadUserSignature.mockClear().mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
 
     const lockedByColleague = {
       ...buildDocument(),
@@ -264,6 +264,15 @@ describe('ClinicalDocumentFooterSection', () => {
 
     expect(screen.getByLabelText(/Incluir firma/i)).not.toBeChecked();
     expect(screen.queryByTestId('clinical-document-visual-signature')).not.toBeInTheDocument();
+
+    expect(loadUserSignature).not.toHaveBeenCalled();
+    const includeSignature = screen.getByLabelText(/Incluir firma/i);
+    fireEvent.click(includeSignature);
+    expect(await screen.findByTestId('clinical-document-visual-signature')).toBeInTheDocument();
+    fireEvent.click(includeSignature);
+    fireEvent.click(includeSignature);
+    expect(loadUserSignature).toHaveBeenCalledTimes(1);
+    expect(loadUserSignature.mock.calls[0][0]).toBe('viewer-dr-b');
 
     // Editable draft authored by the signed-in clinician ('u1'): starts checked and shows signature.
     rerender(
