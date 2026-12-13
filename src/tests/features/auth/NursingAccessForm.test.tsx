@@ -109,8 +109,12 @@ describe('private individual access forms', () => {
     fireEvent.change(screen.getByLabelText('Contraseña'), {
       target: { value: 'Synthetic example 1' },
     });
+    const hint =
+      'link[rel="preconnect"][href="https://identitytoolkit.googleapis.com"][crossorigin="anonymous"]';
+    expect(document.head.querySelector(hint)).toBeNull();
     fireEvent.submit(screen.getByRole('form'));
     fireEvent.submit(screen.getByRole('form'));
+    expect(document.head.querySelectorAll(hint)).toHaveLength(1);
     expect(establishNursingSession).toHaveBeenCalledOnce();
     expect(screen.getByLabelText('Usuario')).toBeDisabled();
     expect(screen.getByRole('form')).toHaveAttribute('aria-busy', 'true');
@@ -119,6 +123,7 @@ describe('private individual access forms', () => {
     expect(onSuccess).not.toHaveBeenCalled();
     finish();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(document.head.querySelector(hint)).toBeNull();
     expect(screen.getByLabelText('Contraseña')).toHaveValue('');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
