@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   createApplicationFailed,
   createApplicationPartial,
@@ -118,7 +119,7 @@ export const executeBackupCensusExcel = async (
 
 export const executeExportHandoffPdf = async (
   input: ExportHandoffPdfInput
-): Promise<ApplicationOutcome<null>> => {
+): Promise<ApplicationOutcome<Blob | null>> => {
   const normalizedInput = normalizeExportHandoffPdfInput(input);
   const inputIssues = validateExportHandoffPdfInput(normalizedInput);
   if (inputIssues.length > 0) {
@@ -149,17 +150,20 @@ export const executeExportHandoffPdf = async (
   }
 
   try {
+    const session = guardAuthoringSession();
     // Handoff local export must use the generated PDF pipeline instead of window.print()
     // so pagination stays stable ("Pagina X de Y") across localhost/Netlify/browser contexts.
     const { generateHandoffPdf } = await import('@/services/pdf/handoffPdfGenerator');
     const schedule = getShiftSchedule(normalizedInput.record.date);
-    await generateHandoffPdf(
+    session.check();
+    const pdf = await generateHandoffPdf(
       normalizedInput.record,
       Boolean(normalizedInput.isMedical),
       normalizedInput.selectedShift,
-      schedule
+      schedule,
+      () => session.isCurrent() && (input.canPrint?.() ?? true)
     );
-    return createApplicationSuccess(null);
+    return createApplicationSuccess(pdf);
   } catch (error) {
     return createApplicationFailed(null, [
       {
@@ -265,6 +269,16 @@ export const executeBackupHandoffPdf = async (
     );
   }
 
+  const session = guardAuthoringSession();
+  let printedPdf: Blob | null = null;
+  if (input.print) {
+    const result = await executeExportHandoffPdf(normalizedInput);
+    if (result.status !== 'success' || !result.data)
+      return createApplicationFailed(null, result.issues, {
+        userSafeMessage: result.userSafeMessage,
+      });
+    printedPdf = result.data;
+  }
   const { delivers, receives } = resolveHandoffShiftStaff(
     normalizedInput.record,
     normalizedInput.selectedShift
@@ -295,12 +309,19 @@ export const executeBackupHandoffPdf = async (
     ]);
 
     const schedule = getShiftSchedule(normalizedInput.record.date);
-    const pdfBlob = await createHandoffPdfBlob(
-      normalizedInput.record,
-      false,
-      normalizedInput.selectedShift,
-      schedule
-    );
+    const pdfBlob =
+      printedPdf ??
+      (await createHandoffPdfBlob(
+        normalizedInput.record,
+        false,
+        normalizedInput.selectedShift,
+        schedule
+      ));
+    session.check();
+    if (input.canPrint && !input.canPrint())
+      return createApplicationFailed(null, [
+        { kind: 'validation', message: 'La entrega cambió antes del respaldo.' },
+      ]);
     const pdfUploadResult = await uploadPdfWithResult(
       pdfBlob,
       normalizedInput.record.date,
@@ -337,12 +358,14 @@ export const executeBackupHandoffPdf = async (
       const [year = Number.NaN, month = Number.NaN] = normalizedInput.record.date
         .split('-')
         .map(Number);
+      session.check();
       const cudyrBlob = await generateCudyrMonthlyExcelBlob(
         year,
         month,
         normalizedInput.record.date,
         normalizedInput.record
       );
+      session.check();
       const cudyrUploadResult = await uploadCudyrExcelWithResult(
         cudyrBlob,
         normalizedInput.record.date

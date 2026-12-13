@@ -2,7 +2,7 @@ import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import {
   resolveUpcEmailBlockReason,
   resolveUpcReviewReason,
-} from '@/features/census/domain/upcEvaluationPolicy';
+} from '@/shared/census/upcEvaluationPolicy';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { parsePatientDataWithDefaults } from '@/schemas/zodSchemas';
 import { preparePatientForCarryover } from '@/services/repositories/dailyRecordClinicalDomainService';

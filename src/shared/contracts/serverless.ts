@@ -88,12 +88,16 @@ const CensusExportRecordArraySchema = z.custom<CensusExportRecord[]>(
     )
 );
 
-export interface CensusEmailRequestPayload {
+export interface CensusEmailSendPayload {
   date: string;
-  records?: CensusExportRecord[];
   recipients?: string[];
   nursesSignature?: string;
   body?: string;
+}
+
+// Accept previous clients while the server builds the attachment from Firestore.
+export interface CensusEmailRequestPayload extends CensusEmailSendPayload {
+  records?: CensusExportRecord[];
   shareLink?: string;
   sheetDescriptors?: CensusWorkbookSheetDescriptor[];
 }
@@ -120,6 +124,7 @@ export const CensusEmailResponseSchema = z.object({
   message: z.string(),
   gmailId: z.string(),
   censusDate: z.optional(z.string()),
+  workbookCutoffMs: z.optional(z.number()),
 });
 
 export type CensusEmailResponse = z.infer<typeof CensusEmailResponseSchema>;

@@ -1,25 +1,16 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
-import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
-import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
+import type { CensusEmailSendPayload } from '@/shared/contracts/serverless';
 import {
   createApplicationFailed,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-export interface CensusEmailSendPayload {
-  date: string;
-  records?: CensusExportRecord[];
-  recipients?: string[];
-  nursesSignature?: string;
-  body?: string;
-  userEmail?: string | null;
-  userRole?: string | null;
-  sheetDescriptors?: CensusWorkbookSheetDescriptor[];
-}
-
 export interface CensusEmailDeliveryPort {
-  sendEmailWithResult: (payload: CensusEmailSendPayload) => Promise<ApplicationOutcome<void>>;
+  sendEmailWithResult: (
+    payload: CensusEmailSendPayload
+  ) => Promise<ApplicationOutcome<number | undefined>>;
   uploadBackupWithResult: (blob: Blob, date: string) => Promise<ApplicationOutcome<void>>;
 }
 
@@ -38,11 +29,13 @@ export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
     if (!result.success) {
       return toCensusEmailFailure('No se pudo enviar el correo de censo.', result.message);
     }
-    return createApplicationSuccess(undefined);
+    return createApplicationSuccess(result.workbookCutoffMs);
   },
   uploadBackupWithResult: async (blob, date) => {
     try {
+      const session = guardAuthoringSession();
       const { uploadCensus } = await import('@/services/backup/censusStorageService');
+      session.check();
       await uploadCensus(blob, date);
       return createApplicationSuccess(undefined);
     } catch (error) {

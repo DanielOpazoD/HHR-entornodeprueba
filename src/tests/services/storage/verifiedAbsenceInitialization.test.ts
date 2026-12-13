@@ -30,8 +30,6 @@ const send = () =>
       selectedDay: 1,
       recipients: ['synthetic@example.invalid'],
       message: '',
-      role: 'admin',
-      user: null,
       testModeEnabled: false,
       testRecipient: '',
       isAdminUser: true,

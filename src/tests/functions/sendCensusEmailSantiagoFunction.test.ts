@@ -1,6 +1,9 @@
+import { censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 const require = createRequire(import.meta.url);
 const requireFromFunctions = createRequire(require.resolve('firebase-functions/v2/https'));
@@ -14,6 +17,8 @@ const { buildRawMimeMessage } = require('../../../functions/lib/mail/gmailRestCl
 const ORIGIN = 'https://hhr-hospitalizados.app';
 
 const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
+  resolveUpcEmailBlockReason,
+  censusMonthBlockReason,
   CensusEmailRequestPayloadSchema: {
     safeParse: vi.fn((input: unknown) => ({ success: true, data: input })),
   },
@@ -43,7 +48,7 @@ const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
 
 const createMockFirestore = ({
   dailyRecords = [
-    { id: '2026-05-01', data: { date: '2026-05-01', beds: { R1: { patientName: 'Real Uno' } } } },
+    { id: '2026-05-01', data: { date: '2026-05-01', beds: { H1C1: { patientName: 'Real Uno' } } } },
   ],
   recipientLists = [] as string[][],
 }: {
@@ -211,6 +216,69 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     });
   });
 
+  it.each([
+    ['R1', { R1: { patientName: 'Ingreso nuevo' } }],
+    ['NEO1 (cuna clínica)', { NEO1: { clinicalCrib: { patientName: 'Cuna nueva' } } }],
+  ] as const)('blocks pending UPC in %s before creating the workbook', async (bed, beds) => {
+    const date = '2026-05-02';
+    const runtime = createRuntimeMock();
+    const deps = createDeps({
+      loadRuntime: () => runtime,
+      firestore: createMockFirestore({ dailyRecords: [{ id: date, data: { date, beds } }] }),
+    });
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, { date, recipients: ['prueba@hospitalhangaroa.cl'] });
+      expect(response.status).toBe(409);
+      expect(await response.text()).toContain(bed);
+      expect(runtime.buildCensusWorkbookPlan).not.toHaveBeenCalled();
+      expect(runtime.buildCensusMasterBuffer).not.toHaveBeenCalled();
+      expect(deps.sendGmail).not.toHaveBeenCalled();
+    });
+  });
+
+  it('refuses a missing day in the official month before generating any workbook', async () => {
+    const date = '2026-05-03';
+    const runtime = createRuntimeMock();
+    const deps = createDeps({
+      loadRuntime: () => runtime,
+      firestore: createMockFirestore({
+        dailyRecords: ['2026-05-01', date].map(id => ({ id, data: { date: id, beds: {} } })),
+      }),
+    });
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, { date, recipients: ['test@hospitalhangaroa.cl'] });
+      expect(response.status).toBe(409);
+      expect(await response.text()).toContain('02-05-2026');
+      expect(runtime.buildCensusMasterBuffer).not.toHaveBeenCalled();
+      expect(deps.sendGmail).not.toHaveBeenCalled();
+    });
+  });
+
+  it('checks only the requested day and accepts its signed evaluation', async () => {
+    const date = '2026-05-02';
+    const patient = { patientName: 'Prueba' };
+    const upcChecklist = {
+      evaluatedAt: '2026-05-02T12:00:00Z',
+      evaluatedForDate: date,
+      evaluatedBedId: 'R1',
+      evaluatedBy: { uid: 'test', displayName: 'Prueba' },
+      signatureSource: 'session',
+    };
+    const deps = createDeps({
+      firestore: createMockFirestore({
+        dailyRecords: [
+          { id: '2026-05-01', data: { beds: { R1: patient } } },
+          { id: date, data: { beds: { R1: { ...patient, upcChecklist } } } },
+        ],
+      }),
+    });
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, { date, recipients: ['prueba@hospitalhangaroa.cl'] });
+      expect(response.status).toBe(200);
+      expect(deps.sendGmail).toHaveBeenCalledOnce();
+    });
+  });
+
   it('reads authoritative month records from Firestore, ignores client records, redacts diagnoses, encrypts and sends Gmail attachment', async () => {
     const runtime = createRuntimeMock();
     const sendGmail = vi.fn(async () => ({ id: 'gmail-999' }));
@@ -220,11 +288,11 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         dailyRecords: [
           {
             id: '2026-05-02',
-            data: { date: '2026-05-02', beds: { R1: { patientName: 'Autoritativo Dos' } } },
+            data: { date: '2026-05-02', beds: { H1C1: { patientName: 'Autoritativo Dos' } } },
           },
           {
             id: '2026-05-01',
-            data: { date: '2026-05-01', beds: { R1: { patientName: 'Autoritativo Uno' } } },
+            data: { date: '2026-05-01', beds: { H1C1: { patientName: 'Autoritativo Uno' } } },
           },
         ],
       }),
@@ -249,7 +317,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
       // Even if a caller injects forged records in the request body, the server ignores them.
       const response = await post(endpoint, {
         date: '2026-05-02',
-        records: [{ date: '2026-05-02', beds: { R1: { patientName: 'FORGED CLIENT PAYLOAD' } } }],
+        records: [{ date: '2026-05-02', beds: { H1C1: { patientName: 'FORGED CLIENT PAYLOAD' } } }],
         recipients: ['jefe@hospitalhangaroa.cl'],
         body: 'Adjunto censo.\n\nSaludos cordiales,',
       });
@@ -259,6 +327,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         message: 'Correo enviado correctamente.',
         gmailId: 'gmail-999',
         censusDate: '2026-05-02',
+        workbookCutoffMs: expect.any(Number),
       });
     });
 
@@ -268,11 +337,11 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         monthRecords: [
           expect.objectContaining({
             date: '2026-05-01',
-            beds: { R1: { patientName: 'Autoritativo Uno' } },
+            beds: { H1C1: { patientName: 'Autoritativo Uno' } },
           }),
           expect.objectContaining({
             date: '2026-05-02',
-            beds: { R1: { patientName: 'Autoritativo Dos' } },
+            beds: { H1C1: { patientName: 'Autoritativo Dos' } },
           }),
         ],
       })

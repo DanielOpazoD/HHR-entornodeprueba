@@ -1,3 +1,4 @@
+import { usePrintGuard } from '@/hooks/usePrintGuard';
 import type { PatientData } from '@/types/domain/patient';
 
 /**
@@ -94,6 +95,7 @@ export const useExamRequestOrders = ({
     const order = state.byKey[key];
     return candidate && order ? [{ ...order, ...candidate }] : [];
   });
+  const startPrint = usePrintGuard(JSON.stringify(orders.map(order => order.key)));
   const active = orders.find(order => order.key === state.activeKey) ?? orders[0];
 
   // Edits go to the order on screen, even when the one chosen before has left the census.
@@ -158,6 +160,6 @@ export const useExamRequestOrders = ({
     setPrevision: value => updateActive(order => ({ ...order, prevision: value })),
     setFreeText: (field, value) =>
       updateActive(order => ({ ...order, freeText: { ...order.freeText, [field]: value } })),
-    print: () => runExamRequestPrint(),
+    print: () => runExamRequestPrint({ isCurrent: startPrint() }),
   };
 };

@@ -1,6 +1,5 @@
 import { CENSUS_DEFAULT_RECIPIENTS } from '@/constants/email';
-import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
-import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
+import type { CensusEmailSendPayload, CensusEmailResponse } from '@/shared/contracts/serverless';
 import {
   getDevelopmentSendDisabledMessage,
   resolveCensusEmailRuntimePolicy,
@@ -8,7 +7,6 @@ import {
 import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
 import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailRequestPayload';
 import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailSendPolicy';
-import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/contracts/serverless';
 
 export const resolveCensusEmailRecipients = (recipients?: string[]): string[] => {
   const finalRecipients =
@@ -23,50 +21,27 @@ export const resolveCensusEmailRecipients = (recipients?: string[]): string[] =>
   return finalRecipients;
 };
 
-interface TriggerEmailParams {
-  date: string;
-  records?: CensusExportRecord[];
-  recipients?: string[];
-  nursesSignature?: string;
-  body?: string;
-  userEmail?: string | null;
-  userRole?: string | null;
-  sheetDescriptors?: CensusWorkbookSheetDescriptor[];
-}
-
 export const triggerCensusEmail = async (
-  params: TriggerEmailParams
+  params: CensusEmailSendPayload
 ): Promise<CensusEmailResponse> => {
   const { endpoint, allowDevelopmentEmailSend } = resolveCensusEmailRuntimePolicy({
     isDevelopment: import.meta.env.DEV,
     allowDevEmailSendRaw: import.meta.env.VITE_ALLOW_DEV_EMAIL_SEND,
     endpointRaw: import.meta.env.VITE_CENSUS_EMAIL_ENDPOINT,
   });
-  const { date, records, recipients, nursesSignature, body, userEmail, userRole } = params;
 
   assertCensusEmailSendingAllowed({
     isDevelopment: import.meta.env.DEV,
     allowDevelopmentEmailSend,
-    date,
-    recipients,
-    recordCount: records?.length ?? 0,
     disabledMessage: getDevelopmentSendDisabledMessage(),
     endpoint,
   });
 
-  const finalRecipients = resolveCensusEmailRecipients(recipients);
-
-  const response = await sendCensusEmailRequest({
+  return sendCensusEmailRequest({
     endpoint,
-    userEmail,
-    userRole,
     body: buildCensusEmailRequestBody({
-      date,
-      recipients: finalRecipients,
-      nursesSignature,
-      body,
+      ...params,
+      recipients: resolveCensusEmailRecipients(params.recipients),
     }),
   });
-
-  return CensusEmailResponseSchema.parse(await response.json());
 };

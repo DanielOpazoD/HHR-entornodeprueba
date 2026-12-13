@@ -38,6 +38,10 @@ const insertSyncTasks = (page: Page, tasks: SyncTask[]) =>
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);
       });
+      // Raw IndexedDB fixtures bypass the store's post-commit notification.
+      window.dispatchEvent(
+        new CustomEvent('daily-record-store-changed', { detail: { operation: 'save' } })
+      );
       return inserts.map(insert => {
         const taskId = insert.result;
         if (typeof taskId !== 'number') throw new Error('Expected a numeric sync task id');
@@ -228,32 +232,43 @@ test('reaches an older blocked send beyond two pages and deletes only that send 
   });
 });
 
-test('shows a failed recent-send read instead of a healthy empty queue and recovers after reload', async ({
-  page,
-}) => {
-  await openSeededCensus(page);
-  await page.evaluate(() => {
-    const index = IDBObjectStore.prototype.index;
-    IDBObjectStore.prototype.index = function (this: IDBObjectStore, name: string) {
-      if (this.name === 'syncQueue' && name === 'timestamp') {
-        throw new DOMException('Synthetic recent-send read failure', 'UnknownError');
-      }
-      return index.call(this, name);
-    };
+for (const indexName of ['status', 'timestamp'] as const) {
+  test(`shows an unavailable queue on a failed ${indexName} read and recovers after reload`, async ({
+    page,
+  }) => {
+    await openSeededCensus(page);
+    await page.evaluate(failedIndex => {
+      const index = IDBObjectStore.prototype.index;
+      IDBObjectStore.prototype.index = function (this: IDBObjectStore, name: string) {
+        if (this.name === 'syncQueue' && name === failedIndex) {
+          throw new DOMException('Synthetic queue read failure', 'UnknownError');
+        }
+        return index.call(this, name);
+      };
+      window.dispatchEvent(
+        new CustomEvent('daily-record-store-changed', { detail: { operation: 'save' } })
+      );
+    }, indexName);
+
+    const attention = page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' });
+    // The summary reads status on store changes. The timestamp index is only
+    // consulted when someone actually opens recent sends.
+    if (indexName === 'timestamp')
+      await page.getByTestId('rayen-connection-monitor-trigger').click();
+    await expect(attention).toBeVisible({ timeout: 10_000 });
+    if (indexName === 'status') await attention.click();
+    const details = page.getByTestId('rayen-local-sync-details');
+    await expect(details.getByText('Guardado local · por comprobar')).toBeVisible();
+    await expect(
+      details.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)
+    ).toBeVisible();
+    await expect(details.getByText('Guardado local · 0 por enviar')).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('census-table')).toBeVisible();
+    await expect(attention).toHaveCount(0);
   });
-
-  const attention = page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' });
-  await expect(attention).toBeVisible({ timeout: 10_000 });
-  await attention.click();
-  const details = page.getByTestId('rayen-local-sync-details');
-  await expect(details.getByText('Guardado local · por comprobar')).toBeVisible();
-  await expect(details.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)).toBeVisible();
-  await expect(details.getByText('Guardado local · 0 por enviar')).toHaveCount(0);
-
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('census-table')).toBeVisible();
-  await expect(attention).toHaveCount(0);
-});
+}
 
 const openSeededCensus = async (page: Page, remoteWriter = false) => {
   const baseRecord = buildCanonicalE2ERecord(MULTIUSER_DATE);

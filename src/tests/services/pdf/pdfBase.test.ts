@@ -47,6 +47,20 @@ describe('pdfBase', () => {
     expect(document.body.contains(fakeIframe)).toBe(true);
   });
 
+  it('cancels the scheduled print if the selection changes after loading', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    let current = true;
+    await openPdfPrintDialog(pdf, 'handoff.pdf', undefined, () => current);
+    const frame = Array.from(document.querySelectorAll('iframe')).at(-1)!;
+    const print = vi.fn();
+    Object.defineProperty(frame, 'contentWindow', { value: { focus: vi.fn(), print } });
+    frame.dispatchEvent(new Event('load'));
+    current = false;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(print).not.toHaveBeenCalled();
+    expect(frame.isConnected).toBe(false);
+  });
   it('reuses a pre-opened window to avoid popup blockers', async () => {
     const reservedWindow = {
       location: { href: '' },

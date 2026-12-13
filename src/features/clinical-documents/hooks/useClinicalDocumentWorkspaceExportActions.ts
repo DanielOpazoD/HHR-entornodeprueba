@@ -1,3 +1,4 @@
+import { usePrintGuard } from '@/hooks/usePrintGuard';
 import { useCallback } from 'react';
 
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
@@ -28,10 +29,12 @@ interface UseClinicalDocumentWorkspaceExportActionsParams {
 
 const openClinicalDocumentPrint = async (
   record: ClinicalDocumentRecord,
+  isCurrent: () => boolean,
   options: { annexMode?: ClinicalDocumentAnnexPrintMode } = {}
 ): Promise<boolean> => {
   const { openClinicalDocumentBrowserPrintPreview } =
     await import('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService');
+  if (!isCurrent()) return false;
   return openClinicalDocumentBrowserPrintPreview(record.title, record.documentType, {
     annexMode: options.annexMode,
     includePatientSignature: record.includePatientSignature ?? true,
@@ -81,6 +84,7 @@ export const useClinicalDocumentWorkspaceExportActions = ({
   selectedDocument,
   notify,
 }: UseClinicalDocumentWorkspaceExportActionsParams) => {
+  const startPrint = usePrintGuard(selectedDocument?.id);
   const { logEvent } = useAuditContext();
 
   const logClinicalDocumentExportAudit = useCallback(
@@ -163,7 +167,9 @@ export const useClinicalDocumentWorkspaceExportActions = ({
       selectedDocument.annexContent?.trim() && selectedDocument.annexIncludedInPrint === false
         ? 'exclude'
         : 'include';
-    const opened = await openClinicalDocumentPrint(selectedDocument, { annexMode });
+    const isCurrent = startPrint();
+    const opened = await openClinicalDocumentPrint(selectedDocument, isCurrent, { annexMode });
+    if (!isCurrent()) return;
     if (!opened) {
       recordOperationalTelemetry({
         category: 'export',
@@ -207,7 +213,7 @@ export const useClinicalDocumentWorkspaceExportActions = ({
     logClinicalDocumentExportAudit(selectedDocument, 'CLINICAL_DOCUMENT_PRINTED', 'print', {
       annexMode,
     });
-  }, [logClinicalDocumentExportAudit, notify, selectedDocument]);
+  }, [logClinicalDocumentExportAudit, notify, selectedDocument, startPrint]);
 
   const handlePrintAnnex = useCallback(async () => {
     if (!selectedDocument?.annexContent?.trim()) {
@@ -216,17 +222,20 @@ export const useClinicalDocumentWorkspaceExportActions = ({
     }
 
     const pageTitle = `Anexo del documento - ${selectedDocument.patientName || selectedDocument.title}`;
+    const isCurrent = startPrint();
     const opened = await openClinicalDocumentPrint(
       {
         ...selectedDocument,
         title: pageTitle,
       },
+      isCurrent,
       { annexMode: 'annex_only' }
     );
+    if (!isCurrent()) return;
     if (!opened) {
       notify.warning('No se pudo imprimir el anexo', 'Recarga la página e inténtalo nuevamente.');
     }
-  }, [notify, selectedDocument]);
+  }, [notify, selectedDocument, startPrint]);
 
   return {
     handleExportJson,

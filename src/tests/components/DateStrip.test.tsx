@@ -199,8 +199,8 @@ describe('DateStrip', () => {
     fireEvent.click(pdf);
     expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).toBeNull();
     expect(screen.queryByText('Imprimir con opciones…')).toBeNull();
-    expect(defaultProps.onExportPDF).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(defaultProps.onBackupPDF).toHaveBeenCalledWith(true));
+    expect(defaultProps.onExportPDF).not.toHaveBeenCalled();
+    await waitFor(() => expect(defaultProps.onBackupPDF).toHaveBeenCalledWith('print-and-backup'));
     expect(defaultProps.onBackupPDF).toHaveBeenCalledTimes(1);
   });
 

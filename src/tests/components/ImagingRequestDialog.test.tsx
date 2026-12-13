@@ -95,7 +95,8 @@ describe('ImagingRequestDialog', () => {
         expect.objectContaining({ pathology: 'Control de evolución' }),
         'Dra. Prueba',
         [],
-        undefined
+        undefined,
+        expect.any(Function)
       )
     );
     expect(mockPatient.pathology).toBe('TEST PATHOLOGY');
@@ -119,7 +120,8 @@ describe('ImagingRequestDialog', () => {
         expect.objectContaining({ pathology: '', cie10Description: '' }),
         '',
         [],
-        undefined
+        undefined,
+        expect.any(Function)
       )
     );
     expect(patient.cie10Description).toBe('Texto del censo');

@@ -106,12 +106,7 @@ describe('useExportManager readiness', () => {
     window.cancelIdleCallback = originalCancelIdleCallback;
   });
 
-  it.each([
-    'handleExportPDF',
-    'handlePrintWithBrowserOptions',
-    'handleBackupExcel',
-    'handleBackupHandoff',
-  ] as const)(
+  it.each(['handleExportPDF', 'handleBackupExcel', 'handleBackupHandoff'] as const)(
     'blocks %s when saving has not settled, without reporting a saved backup',
     async action => {
       const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
@@ -176,63 +171,30 @@ describe('useExportManager readiness', () => {
     expect(result.current.isBackingUp).toBe(false);
   });
 
-  it('does not print the next census day during the print delay', async () => {
-    vi.useFakeTimers();
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    let stable = mockRecord;
-    const { result } = renderHook(() =>
-      useExportManager({
+  it.each(['record', 'date', 'shift', 'unmount'])(
+    'invalidates the actual PDF action on a change of %s',
+    async change => {
+      let stable = mockRecord;
+      const props: Parameters<typeof useExportManager>[0] = {
         ...defaultProps,
         canVerifyArchiveStatus: false,
         getStableRecordForExport: () => stable,
-      })
-    );
-    await act(async () => {
-      await result.current.handlePrintWithBrowserOptions();
-    });
-    stable = { ...mockRecord, date: '2024-12-29' };
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-    expect(printSpy).not.toHaveBeenCalled();
-    printSpy.mockRestore();
-  });
-  it('checks the committed date after rerender even without an optional live getter', async () => {
-    vi.useFakeTimers();
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const { result, rerender } = renderHook(props => useExportManager(props), {
-      initialProps: { ...defaultProps, canVerifyArchiveStatus: false },
-    });
-    await act(async () => {
-      await result.current.handlePrintWithBrowserOptions();
-    });
-    rerender({
-      ...defaultProps,
-      canVerifyArchiveStatus: false,
-      currentDateString: '2024-12-29',
-      record: { ...mockRecord, date: '2024-12-29' },
-    });
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-    expect(printSpy).not.toHaveBeenCalled();
-    printSpy.mockRestore();
-  });
-
-  it('does not print after leaving the export surface', async () => {
-    vi.useFakeTimers();
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    const { result, unmount } = renderHook(() =>
-      useExportManager({ ...defaultProps, canVerifyArchiveStatus: false })
-    );
-    await act(async () => {
-      await result.current.handlePrintWithBrowserOptions();
-    });
-    unmount();
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-    expect(printSpy).not.toHaveBeenCalled();
-    printSpy.mockRestore();
-  });
+      };
+      const { result, rerender, unmount } = renderHook(options => useExportManager(options), {
+        initialProps: props,
+      });
+      await act(async () => {
+        await result.current.handleBackupHandoff('print-and-backup');
+      });
+      const [{ canPrint }] = vi
+        .mocked(backupExportArchiveUseCases.executeBackupHandoffPdf)
+        .mock.calls.at(-1)!;
+      expect(canPrint?.()).toBe(true);
+      if (change === 'record') stable = { ...mockRecord, date: '2024-12-29' };
+      if (change === 'date') rerender({ ...props, currentDateString: '2024-12-29' });
+      if (change === 'shift') rerender({ ...props, selectedShift: 'night' });
+      if (change === 'unmount') unmount();
+      expect(canPrint?.()).toBe(false);
+    }
+  );
 });

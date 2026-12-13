@@ -8,9 +8,6 @@ describe('censusEmailSendPolicy', () => {
       assertCensusEmailSendingAllowed({
         isDevelopment: true,
         allowDevelopmentEmailSend: false,
-        date: '2026-03-15',
-        recipients: ['test@example.com'],
-        recordCount: 4,
         disabledMessage: 'disabled',
         endpoint: 'http://localhost:8080',
       })
@@ -22,9 +19,6 @@ describe('censusEmailSendPolicy', () => {
       assertCensusEmailSendingAllowed({
         isDevelopment: true,
         allowDevelopmentEmailSend: true,
-        date: '2026-03-15',
-        recipients: ['test@example.com'],
-        recordCount: 4,
         disabledMessage: 'disabled',
         endpoint: 'http://localhost:8080',
       })
@@ -36,9 +30,6 @@ describe('censusEmailSendPolicy', () => {
       assertCensusEmailSendingAllowed({
         isDevelopment: false,
         allowDevelopmentEmailSend: false,
-        date: '2026-03-15',
-        recipients: undefined,
-        recordCount: 4,
         disabledMessage: 'disabled',
         endpoint: 'https://api.example.com',
       })

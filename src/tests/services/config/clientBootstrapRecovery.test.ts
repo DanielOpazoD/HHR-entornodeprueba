@@ -492,7 +492,7 @@ describe('prepareClientBootstrap', () => {
     expect(deduped).toEqual({ status: 'continue', reason: null });
     expect(fetch).toHaveBeenCalledTimes(1);
 
-    // Explicit focus/interval checks without minRevalidateIntervalMs still fetch fresh.
+    // Explicit checks without minRevalidateIntervalMs still fetch fresh.
     await prepareClientBootstrap();
     expect(fetch).toHaveBeenCalledTimes(2);
   });

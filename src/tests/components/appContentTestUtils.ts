@@ -160,7 +160,6 @@ export const createShellExportManagerMock = (
   isArchived: false,
   isBackingUp: false,
   handleExportPDF: vi.fn(),
-  handlePrintWithBrowserOptions: vi.fn(),
   handleBackupExcel: vi.fn(),
   handleBackupHandoff: vi.fn(),
   ...overrides,

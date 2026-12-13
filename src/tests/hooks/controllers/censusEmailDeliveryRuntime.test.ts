@@ -17,8 +17,6 @@ const createParams = () => ({
   selectedYear: 2026,
   selectedMonth: 6,
   selectedDay: 4,
-  user: { uid: 'synthetic-user' },
-  role: 'admin',
   recipients: ['synthetic@example.com'],
   message: 'Censo sintético',
   testModeEnabled: false,

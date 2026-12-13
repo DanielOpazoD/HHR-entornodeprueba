@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { getActiveHospitalId, setActiveHospitalId } from '@/constants/activeHospital';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,7 +57,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: false,
         }),
       { wrapper }
@@ -75,7 +76,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -104,7 +104,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -141,7 +140,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -169,7 +167,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -192,7 +189,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -216,7 +212,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       () =>
         useClinicalDocumentPresenceByBed({
           unifiedRows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper }
@@ -228,6 +223,55 @@ describe('useClinicalDocumentPresenceByBed', () => {
         'La presencia documental no está disponible temporalmente.'
       );
     });
+  });
+
+  it('reuses an episode across census views but isolates readmissions, hospitals and sessions', async () => {
+    const { wrapper } = createQueryClientTestWrapper();
+    const original = getActiveHospitalId();
+    const count = vi.mocked(executeCountClinicalDocumentsByEpisodeKeys);
+    count.mockImplementation(async ([key]) => ({
+      status: 'success',
+      data: { [key]: count.mock.calls.length },
+      issues: [],
+    }));
+    const mount = (admissionDate: string) =>
+      renderHook(
+        () =>
+          useClinicalDocumentPresenceByBed({
+            unifiedRows: [
+              {
+                ...unifiedRows[0],
+                data: { patientName: 'Paciente', rut: '1-9', admissionDate },
+              } as UnifiedBedRow,
+            ],
+            enabled: true,
+          }),
+        { wrapper }
+      );
+    const first = mount('2026-03-05');
+    await waitFor(() => expect(first.result.current.R1).toBe(1));
+    first.unmount();
+    const next = mount('2026-03-05');
+    expect(next.result.current.R1).toBe(1);
+    expect(count).toHaveBeenCalledOnce();
+    next.unmount();
+    const readmission = mount('2026-03-06');
+    await waitFor(() => expect(readmission.result.current.R1).toBe(2));
+    readmission.unmount();
+    setActiveHospitalId('other');
+    const other = mount('2026-03-06');
+    try {
+      expect(other.result.current).toEqual({});
+      await waitFor(() => expect(other.result.current.R1).toBe(3));
+      expect(count).toHaveBeenLastCalledWith(['1-9__2026-03-06'], 'other');
+      act(() => setSessionGeneration('new', 'test'));
+      expect(other.result.current).toEqual({});
+      await waitFor(() => expect(other.result.current.R1).toBe(4));
+    } finally {
+      other.unmount();
+      setActiveHospitalId(original);
+      setSessionGeneration(null);
+    }
   });
 
   it('queries only the newly added episode when one bed changes while keeping other beds cached', async () => {
@@ -254,7 +298,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
       ({ rows }) =>
         useClinicalDocumentPresenceByBed({
           unifiedRows: rows,
-          currentDateString: '2026-03-05',
           enabled: true,
         }),
       { wrapper, initialProps: { rows: unifiedRows } }
@@ -262,18 +305,20 @@ describe('useClinicalDocumentPresenceByBed', () => {
 
     await waitFor(() => expect(result.current).toEqual({ R1: 2 }));
     expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(1);
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith([
-      '1-9__2026-03-05',
-    ]);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith(
+      ['1-9__2026-03-05'],
+      getActiveHospitalId()
+    );
 
     rerender({ rows: [...unifiedRows, secondBedRow] });
 
     await waitFor(() => expect(result.current).toEqual({ R1: 2, R2: 1 }));
     // Only the new bed's episode triggers an RPC; R1 stays cached without refetching.
     expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith([
-      '2-7__2026-03-05',
-    ]);
+    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith(
+      ['2-7__2026-03-05'],
+      getActiveHospitalId()
+    );
   });
 
   it('refreshes the badges every 10 minutes and suppresses tab-return refetches while fresh', async () => {
@@ -294,7 +339,6 @@ describe('useClinicalDocumentPresenceByBed', () => {
         () =>
           useClinicalDocumentPresenceByBed({
             unifiedRows,
-            currentDateString: '2026-03-05',
             enabled: true,
           }),
         { wrapper }

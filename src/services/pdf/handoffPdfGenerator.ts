@@ -133,10 +133,13 @@ export const generateHandoffPdf = async (
   record: HandoffPdfRecord,
   isMedical: boolean,
   selectedShift: ShiftType,
-  schedule: Schedule
-): Promise<void> => {
+  schedule: Schedule,
+  canPrint?: () => boolean
+): Promise<Blob> => {
   const doc = await buildHandoffPdfDocument(record, isMedical, selectedShift, schedule);
   const pdfBytes = new Uint8Array(doc.output('arraybuffer') as ArrayBuffer);
   const fileName = buildHandoffPdfFileName(record.date, selectedShift);
-  await openPdfPrintDialog(pdfBytes, fileName);
+  await openPdfPrintDialog(pdfBytes, fileName, undefined, canPrint);
+  // Archive the original, without the browser print script.
+  return new Blob([pdfBytes], { type: 'application/pdf' });
 };

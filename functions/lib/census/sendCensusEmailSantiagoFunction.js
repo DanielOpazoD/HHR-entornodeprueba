@@ -207,7 +207,8 @@ const createSendCensusEmailSantiagoHandler = ({
         .send('No se pudo leer el censo oficial desde el servidor.');
     }
 
-    if (monthRecords.length === 0 || !monthRecords.some(record => record.date === date)) {
+    const selectedDay = monthRecords.find(record => record.date === date);
+    if (!selectedDay) {
       return res
         .status(404)
         .type('text/plain')
@@ -215,14 +216,21 @@ const createSendCensusEmailSantiagoHandler = ({
     }
 
     try {
+      const upcBlockReason = runtime.resolveUpcEmailBlockReason(selectedDay, date);
+      if (upcBlockReason) return res.status(409).type('text/plain').send(upcBlockReason);
+
+      const coverageError = runtime.censusMonthBlockReason(monthRecords, date);
+      if (coverageError) return res.status(409).type('text/plain').send(coverageError);
+
       // Never trust client-supplied records or sheet descriptors: build the workbook plan
       // exclusively from authoritative Firestore dailyRecords.
+      const cutoff = now();
       const workbookPlan =
         typeof runtime.buildCensusWorkbookPlan === 'function'
           ? runtime.buildCensusWorkbookPlan({
               monthRecords,
               currentDateString: date,
-              now: now(),
+              now: cutoff,
             })
           : { records: monthRecords, sheetDescriptors: undefined };
 
@@ -287,6 +295,7 @@ const createSendCensusEmailSantiagoHandler = ({
           message: 'Correo enviado correctamente.',
           gmailId: gmailResponse?.id || undefined,
           censusDate: date,
+          workbookCutoffMs: cutoff.getTime(),
         })
       );
     } catch {

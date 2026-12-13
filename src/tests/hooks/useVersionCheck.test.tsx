@@ -54,7 +54,7 @@ describe('useVersionCheck', () => {
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
   });
 
-  it('skips interval version checks while the tab is hidden', async () => {
+  it('skips all version checks while the tab is hidden', async () => {
     const visibilitySpy = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     try {
       renderHook(() => useVersionCheck());
@@ -62,7 +62,11 @@ describe('useVersionCheck', () => {
         await vi.advanceTimersByTimeAsync(1000);
         await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
       });
-      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('focus'));
+      expect(mockReconcileBootstrapRuntime).not.toHaveBeenCalled();
+      visibilitySpy.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledOnce();
     } finally {
       visibilitySpy.mockRestore();
     }
@@ -82,7 +86,7 @@ describe('useVersionCheck', () => {
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
   });
 
-  it('passes a startup deduplication window on mount check only, not on focus or interval checks', async () => {
+  it('reuses a recent confirmed version on startup and on return', async () => {
     renderHook(() => useVersionCheck());
 
     await act(async () => {
@@ -104,7 +108,7 @@ describe('useVersionCheck', () => {
       unknown
     >;
     expect(secondCallOptions).toBeDefined();
-    expect(secondCallOptions.minRevalidateIntervalMs).toBeUndefined();
+    expect(secondCallOptions.minRevalidateIntervalMs).toBe(30000);
   });
 
   it('keeps one live subscription after StrictMode setup-cleanup-setup and cleans up on unmount', async () => {
@@ -121,7 +125,12 @@ describe('useVersionCheck', () => {
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
     });
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(3);
+    const { canReloadForNewVersion } = mockReconcileBootstrapRuntime.mock.calls.at(-1)?.[0] as {
+      canReloadForNewVersion: () => boolean;
+    };
+    expect(canReloadForNewVersion()).toBe(true);
     view.unmount();
+    expect(canReloadForNewVersion()).toBe(false);
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
       document.dispatchEvent(new Event('visibilitychange'));

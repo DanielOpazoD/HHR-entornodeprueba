@@ -1,3 +1,4 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveSendCensusConfirmation,
@@ -26,6 +27,7 @@ describe('sendCensusEmailUseCases', () => {
     nursesNightShift: [],
   };
 
+  const history = [1, 2, 3, 4, 5].map(d => ({ ...record, date: '2026-03-0' + d }));
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -50,8 +52,6 @@ describe('sendCensusEmailUseCases', () => {
       selectedYear: 2026,
       selectedMonth: 2,
       selectedDay: 6,
-      user: { email: 'admin@test.com', role: 'admin' },
-      role: 'admin',
       recipients: ['a@test.com'],
       message: 'test',
       testModeEnabled: false,
@@ -64,8 +64,9 @@ describe('sendCensusEmailUseCases', () => {
 
   it('sends the census email as an Excel-only delivery', async () => {
     const initializeDay = vi.fn().mockResolvedValue(undefined);
-    const getMonthRecords = vi.fn().mockResolvedValue([]);
+    const getMonthRecords = vi.fn().mockResolvedValue([...history, record]);
     const sendEmailWithResult = vi.fn().mockResolvedValue({
+      data: Date.parse('2026-03-06T19:42:00Z'),
       status: 'success',
       issues: [],
     });
@@ -82,8 +83,6 @@ describe('sendCensusEmailUseCases', () => {
         selectedYear: 2026,
         selectedMonth: 2,
         selectedDay: 6,
-        user: { email: 'admin@test.com', role: 'admin' },
-        role: 'admin',
         recipients: ['a@test.com'],
         message: 'test',
         testModeEnabled: false,
@@ -109,6 +108,9 @@ describe('sendCensusEmailUseCases', () => {
         body: 'test',
       })
     );
+    expect(
+      buildCensusMasterBinaryMock.mock.calls[0][1].sheetDescriptors.at(-1).snapshotLabel
+    ).toMatch(/:42$/);
     expect(uploadBackupWithResult).toHaveBeenCalledTimes(1);
   });
 
@@ -139,8 +141,6 @@ describe('sendCensusEmailUseCases', () => {
     selectedYear: 2026,
     selectedMonth: 2,
     selectedDay: 6,
-    user: { email: 'admin@test.com', role: 'admin' },
-    role: 'admin',
     recipients: ['a@test.com'],
     message: 'test',
     testModeEnabled: false,
@@ -191,7 +191,7 @@ describe('sendCensusEmailUseCases', () => {
     }
   );
   it('also blocks when the actual attachment day has a pending review', async () => {
-    const ports = dependencies([upcRecord(false)]);
+    const ports = dependencies([...history, upcRecord(false)]);
     const result = await executeSendCensusEmail(sendInput(upcRecord(true)), ports);
     expect(result.status).toBe('failed');
     expect(result.issues[0].message).toContain('R1');
@@ -199,7 +199,11 @@ describe('sendCensusEmailUseCases', () => {
     expect(ports.censusEmailDeliveryPort.uploadBackupWithResult).not.toHaveBeenCalled();
   });
   it('permits a reviewed No UPC day without retroactively blocking older monthly sheets', async () => {
-    const ports = dependencies([{ ...upcRecord(false), date: '2026-03-05' }, upcRecord(true)]);
+    const ports = dependencies([
+      ...history.slice(0, 4),
+      { ...upcRecord(false), date: '2026-03-05' },
+      upcRecord(true),
+    ]);
     const result = await executeSendCensusEmail(sendInput(upcRecord(true)), ports);
     expect(result.status).toBe('success');
     expect(ports.censusEmailDeliveryPort.sendEmailWithResult).toHaveBeenCalledTimes(1);
@@ -213,8 +217,6 @@ describe('sendCensusEmailUseCases', () => {
       selectedYear: 2026,
       selectedMonth: 2,
       selectedDay: 6,
-      user: { email: 'admin@test.com', role: 'admin' },
-      role: 'admin',
       recipients: ['a@test.com'],
       message: 'test',
       testModeEnabled: false,
@@ -232,6 +234,36 @@ describe('sendCensusEmailUseCases', () => {
     });
     const month = ['01', '02', '03', '04', '05', '06'].map(d => day(`2026-03-${d}`));
 
+    it('does not replace missing official sheets with the UI copy after re-reading', async () => {
+      const ports = dependencies(month.slice(0, 5));
+      const result = await executeSendCensusEmail(input, ports);
+      expect(result.status).toBe('failed');
+      expect(result.issues[0].message).toContain('06-03-2026');
+      expect(ports.censusEmailDeliveryPort.sendEmailWithResult).not.toHaveBeenCalled();
+    });
+    it.each(['read', 'accepted'])('stops after a session change during %s', async stage => {
+      const ports = dependencies(month);
+      const port = ports.censusEmailDeliveryPort;
+      if (stage === 'read')
+        ports.dailyRecordReadPort.getMonthRecords.mockImplementationOnce(async () => {
+          setSessionGeneration('new', 'test');
+          return month.slice(0, 4);
+        });
+      else
+        port.sendEmailWithResult.mockImplementationOnce(async () => {
+          setSessionGeneration('new', 'test');
+          return { status: 'success', issues: [] };
+        });
+      try {
+        const result = await executeSendCensusEmail(input, ports);
+        expect(result.status).toBe(stage === 'read' ? 'failed' : 'partial');
+        expect(ports.dailyRecordReadPort.initializeDay).not.toHaveBeenCalled();
+        expect(port.sendEmailWithResult).toHaveBeenCalledTimes(stage === 'read' ? 0 : 1);
+        expect(port.uploadBackupWithResult).not.toHaveBeenCalled();
+      } finally {
+        setSessionGeneration(null);
+      }
+    });
     it('reads seven records from a 31-day month to send the same seven days', async () => {
       const fullMonth = Array.from({ length: 31 }, (_, index) =>
         day('2026-03-' + String(index + 1).padStart(2, '0'))

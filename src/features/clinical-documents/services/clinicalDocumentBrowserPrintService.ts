@@ -1,3 +1,4 @@
+import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { ClinicalDocumentType } from '@/domain/clinical-documents/entities';
 import { getClinicalDocumentDefinition } from '@/domain/clinical-documents/definitions';
 import {
@@ -24,6 +25,8 @@ const PRINT_CLEANUP_TIMEOUT_MS = 60_000;
 /** Delay (ms) before calling window.print to let DOM settle. */
 const PRINT_TRIGGER_DELAY_MS = 100;
 
+let closePreview: (() => void) | undefined;
+
 export const openClinicalDocumentBrowserPrintPreview = async (
   pageTitle: string,
   documentType: ClinicalDocumentType = 'epicrisis',
@@ -41,11 +44,13 @@ export const openClinicalDocumentBrowserPrintPreview = async (
     return false;
   }
 
-  document.getElementById(CLINICAL_DOCUMENT_INLINE_PRINT_ROOT_ID)?.remove();
-  document.getElementById(CLINICAL_DOCUMENT_INLINE_PRINT_STYLE_ID)?.remove();
-
+  const sameSession = sessionEpochGuard();
+  const current = () =>
+    sameSession() && document.getElementById(CLINICAL_DOCUMENT_SHEET_ID) === sheet;
   const sheetClone = sheet.cloneNode(true) as HTMLElement;
   await sanitizeClinicalDocumentSheetClone(sheet, sheetClone);
+  if (!current()) return false;
+  closePreview?.();
   const printableRoot = applyClinicalDocumentAnnexPrintMode(sheetClone, options.annexMode);
   if (!(printableRoot instanceof HTMLElement)) {
     return false;
@@ -84,16 +89,23 @@ export const openClinicalDocumentBrowserPrintPreview = async (
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
+    closePreview = undefined;
+    unsubscribe();
+    window.clearTimeout(trigger);
+    window.clearTimeout(expiry);
     document.body.classList.remove('clinical-document-inline-print-mode');
     printRoot.remove();
     printStyle.remove();
-    document.title = originalTitle;
+    if (document.title === pageTitle) document.title = originalTitle;
     window.removeEventListener('afterprint', cleanup);
   };
 
   window.addEventListener('afterprint', cleanup, { once: true });
-  window.setTimeout(cleanup, PRINT_CLEANUP_TIMEOUT_MS);
-  window.setTimeout(() => {
+  closePreview = cleanup;
+  const unsubscribe = onSessionChange(cleanup);
+  const expiry = window.setTimeout(cleanup, PRINT_CLEANUP_TIMEOUT_MS);
+  const trigger = window.setTimeout(() => {
+    if (!current()) return cleanup();
     window.print();
   }, PRINT_TRIGGER_DELAY_MS);
 

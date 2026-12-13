@@ -2,11 +2,11 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 
 import { BEDS } from '@/constants/beds';
+import { applyCensusWorkbookMetadata } from '@/services/exporters/excel/builder';
 import {
-  applyCensusWorkbookMetadata,
+  buildCensusWorkbookSheetDescriptors,
   reserveUniqueCensusSheetName,
-} from '@/services/exporters/excel/builder';
-import { buildCensusWorkbookSheetDescriptors } from '@/services/exporters/excel/censusWorkbookSheetDescriptorController';
+} from '@/services/exporters/excel/censusWorkbookSheetDescriptorController';
 import {
   applyCensusDaySheetColumnLayout,
   createCensusWorkbookDaySheet,
@@ -71,6 +71,9 @@ describe('census workbook controllers', () => {
 
     expect(reserveUniqueCensusSheetName('03-05-2024', usedNames)).toBe('03-05-2024');
     expect(reserveUniqueCensusSheetName('03-05-2024', usedNames)).toBe('03-05-2024 (2)');
+    expect(reserveUniqueCensusSheetName('A'.repeat(32), usedNames)).toBe('A'.repeat(31));
+    expect(reserveUniqueCensusSheetName('a'.repeat(31), usedNames)).toBe('a'.repeat(27) + ' (2)');
+    expect(reserveUniqueCensusSheetName('A'.repeat(31), usedNames)).toBe('A'.repeat(27) + ' (3)');
   });
 
   it('builds descriptors from explicit record lookup indexes', () => {
@@ -79,7 +82,7 @@ describe('census workbook controllers', () => {
       buildRecord('2024-05-03', 'Paciente Actual'),
     ];
 
-    const descriptors = buildCensusWorkbookSheetDescriptors(records, records, {
+    const descriptors = buildCensusWorkbookSheetDescriptors(records, {
       sheetDescriptors: [
         { recordDate: '2024-05-03', recordLookupIndex: 1, sheetName: 'actual', sortOrder: 2 },
         { recordDate: '2024-05-03', recordLookupIndex: 0, sheetName: 'corte', sortOrder: 1 },

@@ -1,4 +1,4 @@
-import { hasSignedUpcEvaluation } from '@/features/census/domain/upcEvaluationHistory';
+import { hasSignedUpcEvaluation } from '@/shared/census/upcEvaluationPolicy';
 import type { PatientData } from '@/types/domain/patient';
 
 import { useEffect, useState } from 'react';

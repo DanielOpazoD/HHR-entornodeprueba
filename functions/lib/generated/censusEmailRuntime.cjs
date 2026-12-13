@@ -40,10 +40,12 @@ __export(censusEmailServerEntry_exports, {
   buildCensusEmailSubject: () => buildCensusEmailSubject,
   buildCensusMasterBuffer: () => buildCensusMasterBuffer,
   buildCensusWorkbookPlan: () => buildCensusWorkbookPlan,
+  censusMonthBlockReason: () => censusMonthBlockReason,
   generateCensusPassword: () => generateCensusPassword,
   getCensusMasterFilename: () => getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc: () => normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses: () => reserveCensusEmailDiagnoses,
+  resolveUpcEmailBlockReason: () => resolveUpcEmailBlockReason,
   validateExcelBuffer: () => validateExcelBuffer,
   validateExcelFilename: () => validateExcelFilename
 });
@@ -166,10 +168,21 @@ var formatDateDDMMYYYY = (isoDate) => {
 };
 
 // src/services/exporters/excel/censusWorkbookSheetDescriptorController.ts
-var buildCensusWorkbookSheetDescriptors = (sourceRecords, sortedRecords, options) => {
+var EXCEL_SHEET_NAME_MAX_LENGTH = 31;
+var reserveUniqueCensusSheetName = (name, used) => {
+  const base = name.replace(/[\\/?*:[\]]/g, "-").trim() || "Hoja";
+  let candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) {
+    const suffix = " (" + n + ")";
+    candidate = base.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH - suffix.length) + suffix;
+  }
+  used.add(candidate.toLowerCase());
+  return candidate;
+};
+var buildCensusWorkbookSheetDescriptors = (sourceRecords, options) => {
   const providedDescriptors = options?.sheetDescriptors || [];
   if (providedDescriptors.length === 0) {
-    return sortedRecords.map((record2, index) => ({
+    return [...sourceRecords].sort((a, b) => a.date.localeCompare(b.date)).map((record2, index) => ({
       record: record2,
       descriptor: {
         recordDate: record2.date,
@@ -366,7 +379,6 @@ var BLOCKED_FILL = {
 };
 var TITLE_STYLE = { bold: true, size: 11 };
 var MAIN_TITLE_STYLE = { bold: true, size: 14 };
-var EXCEL_SHEET_NAME_MAX_LENGTH = 31;
 
 // src/domain/staff/dailyRecordStaffingCompatibility.ts
 var normalizeStaffSlots = (staff, slotCount = 0) => {
@@ -1905,33 +1917,14 @@ var applyCensusWorkbookMetadata = (workbook) => {
   workbook.creator = "Hospital Hanga Roa";
   workbook.created = /* @__PURE__ */ new Date();
 };
-var reserveUniqueCensusSheetName = (baseName, usedNames) => {
-  const sanitizedBase = baseName.replace(/[\\/?*:[\]]/g, "-").trim().slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
-  if (!usedNames.has(sanitizedBase)) {
-    usedNames.add(sanitizedBase);
-    return sanitizedBase;
-  }
-  let suffix = 2;
-  while (suffix < 1e3) {
-    const candidate = `${sanitizedBase} (${suffix})`.slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
-    if (!usedNames.has(candidate)) {
-      usedNames.add(candidate);
-      return candidate;
-    }
-    suffix++;
-  }
-  return sanitizedBase;
-};
 var buildCensusMasterWorkbook = async (records, options) => {
   if (!records || records.length === 0) {
     throw new Error("No hay registros disponibles para generar el Excel maestro.");
   }
-  const sortedRecords = [...records].sort((a, b) => a.date.localeCompare(b.date));
-  const sourceRecords = options?.sheetDescriptors && options.sheetDescriptors.length > 0 ? [...records] : sortedRecords;
   const usedSheetNames = /* @__PURE__ */ new Set();
   const workbook = await createWorkbook();
   applyCensusWorkbookMetadata(workbook);
-  const descriptors = buildCensusWorkbookSheetDescriptors(sourceRecords, sortedRecords, options);
+  const descriptors = buildCensusWorkbookSheetDescriptors(records, options);
   const resolvedSheets = descriptors.map(({ record: record2, descriptor }) => ({
     record: record2,
     descriptor,
@@ -2082,36 +2075,12 @@ var clinicalWallClockToDate = (isoDate, hhmm) => {
 var DAY_MS = 24 * 60 * 60 * 1e3;
 
 // src/services/exporters/censusExcelSheetPlan.ts
-var EXCEL_SHEET_NAME_MAX_LENGTH2 = 31;
 var toSheetDate = (isoDate) => {
   const [year, month, day] = isoDate.split("-");
   return `${day}-${month}-${year}`;
 };
 var toSheetTime = (date3) => calendarStampInClinicalTimeZone(date3).hhmm;
 var toSheetTimeToken = (time3) => time3.replace(":", "-");
-var sanitizeSheetName = (sheetName) => {
-  const normalized = sheetName.replace(/[\\/?*:[\]]/g, "-").trim();
-  return (normalized || "Hoja").slice(0, EXCEL_SHEET_NAME_MAX_LENGTH2);
-};
-var reserveUniqueName = (desiredName, usedNames) => {
-  const baseName = sanitizeSheetName(desiredName);
-  if (!usedNames.has(baseName)) {
-    usedNames.add(baseName);
-    return baseName;
-  }
-  let index = 2;
-  while (index < 200) {
-    const candidate = sanitizeSheetName(`${baseName} (${index})`);
-    if (!usedNames.has(candidate)) {
-      usedNames.add(candidate);
-      return candidate;
-    }
-    index += 1;
-  }
-  const fallback = sanitizeSheetName(`Hoja-${Date.now()}`);
-  usedNames.add(fallback);
-  return fallback;
-};
 var parseTimeParts = (timeValue) => {
   if (!timeValue || typeof timeValue !== "string") {
     return null;
@@ -2227,11 +2196,11 @@ var buildCensusWorkbookPlan = ({
   normalizedRecords.forEach((record2) => {
     const sheetDate = toSheetDate(record2.date);
     if (record2.date !== currentDateString) {
-      const recordLookupIndex2 = recordsForWorkbook.push(deepClone(record2)) - 1;
+      const recordLookupIndex2 = recordsForWorkbook.push(record2) - 1;
       sheetDescriptors.push({
         recordLookupIndex: recordLookupIndex2,
         recordDate: record2.date,
-        sheetName: reserveUniqueName(sheetDate, usedNames)
+        sheetName: reserveUniqueCensusSheetName(sheetDate, usedNames)
       });
       return;
     }
@@ -2240,7 +2209,10 @@ var buildCensusWorkbookPlan = ({
     sheetDescriptors.push({
       recordLookupIndex,
       recordDate: record2.date,
-      sheetName: reserveUniqueName(`${sheetDate} ${toSheetTimeToken(currentTime)}`, usedNames),
+      sheetName: reserveUniqueCensusSheetName(
+        `${sheetDate} ${toSheetTimeToken(currentTime)}`,
+        usedNames
+      ),
       snapshotLabel: `Hora actual ${currentTime}`
     });
   });
@@ -7161,8 +7133,50 @@ var CensusEmailResponseSchema = object({
   success: boolean2(),
   message: string2(),
   gmailId: string2(),
-  censusDate: optional(string2())
+  censusDate: optional(string2()),
+  workbookCutoffMs: optional(number2())
 });
+
+// src/shared/census/upcEvaluationPolicy.ts
+var hasSignedUpcEvaluation = (entry) => Boolean(
+  entry?.evaluatedBy?.uid && entry.evaluatedBedId && entry.evaluatedForDate && (entry.signatureSource === "session" ? entry.evaluatedBy.displayName?.trim() : entry.responsibleNurse?.name?.trim())
+);
+var resolveUpcReviewReason = (checklist, bedId, date3) => {
+  if (!isUpcEligibleBedId(bedId)) return null;
+  if (checklist?.reviewRequired || checklist?.evaluatedBedId && checklist.evaluatedBedId !== bedId) {
+    return "Reevaluar UPC por cambio de cama";
+  }
+  if (!checklist || !hasSignedUpcEvaluation(checklist) || !Number.isFinite(Date.parse(checklist.evaluatedAt))) {
+    return "Evaluaci\xF3n UPC pendiente";
+  }
+  return checklist.evaluatedForDate === date3 ? null : "Evaluaci\xF3n UPC diaria pendiente";
+};
+var resolveUpcEmailBlockReason = (record2, date3) => {
+  if (!record2) return null;
+  if (record2.date !== date3) return "El censo cambi\xF3 de fecha. Revisa el d\xEDa antes de enviar.";
+  const pending = [];
+  for (const [bedId, patient] of Object.entries(record2.beds)) {
+    if (!isUpcEligibleBedId(bedId)) continue;
+    if (patient.patientName?.trim() && resolveUpcReviewReason(patient.upcChecklist, bedId, date3)) {
+      pending.push(bedId);
+    }
+    if (patient.clinicalCrib?.patientName?.trim() && resolveUpcReviewReason(patient.clinicalCrib.upcChecklist, bedId, date3)) {
+      pending.push(`${bedId} (cuna cl\xEDnica)`);
+    }
+  }
+  return pending.length ? `Env\xEDo bloqueado: completa la evaluaci\xF3n UPC del d\xEDa en ${pending.join(", ")}.` : null;
+};
+
+// src/shared/census/censusMonthCoverage.ts
+var censusDatesThrough = (date3) => Array.from(
+  { length: Number(date3.slice(8, 10)) },
+  (_, i) => date3.slice(0, 8) + String(i + 1).padStart(2, "0")
+);
+var censusMonthBlockReason = (records, through) => {
+  const present = new Set(records.map((r) => r.date));
+  const missing = censusDatesThrough(through).filter((date3) => !present.has(date3));
+  return missing.length ? "Env\xEDo bloqueado. Faltan registros del censo para " + missing.map((date3) => date3.split("-").reverse().join("-")).join(", ") + "." : null;
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CENSUS_DEFAULT_RECIPIENTS,
@@ -7173,10 +7187,12 @@ var CensusEmailResponseSchema = object({
   buildCensusEmailSubject,
   buildCensusMasterBuffer,
   buildCensusWorkbookPlan,
+  censusMonthBlockReason,
   generateCensusPassword,
   getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses,
+  resolveUpcEmailBlockReason,
   validateExcelBuffer,
   validateExcelFilename
 });

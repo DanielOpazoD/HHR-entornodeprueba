@@ -1,16 +1,51 @@
+import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import type ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 
 import { BEDS } from '@/constants/beds';
 import { buildCensusMasterWorkbook } from '@/services/exporters/censusMasterWorkbook';
-import {
-  buildCensusEmailRequestBody,
-  stripDerivedClinicalSync,
-} from '@/services/integrations/censusEmailRequestPayload';
+import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailRequestPayload';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+
+import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
+
+const withoutDerivedClinicalSync = ({
+  clinicalSyncCheckpoint: _checkpoint,
+  vitalSignsHistory: _vitalsHistory,
+  evaluationScores: _scores,
+  ...patient
+}: PatientData): PatientData => ({
+  ...patient,
+  ...(patient.clinicalCrib
+    ? { clinicalCrib: withoutDerivedClinicalSync(patient.clinicalCrib) }
+    : {}),
+});
+
+const withSlimSnapshot = <T extends { originalData?: PatientData }>(movement: T): T =>
+  movement.originalData
+    ? { ...movement, originalData: withoutDerivedClinicalSync(movement.originalData) }
+    : movement;
+
+const stripDerivedClinicalSync = (record: CensusExportRecord): CensusExportRecord => {
+  const { rayenSyncHistory: _syncLog, ...rest } = record as CensusExportRecord & {
+    rayenSyncHistory?: unknown;
+  };
+  return {
+    ...rest,
+    beds: Object.fromEntries(
+      Object.entries(record.beds).map(([bedId, patient]) => [
+        bedId,
+        withoutDerivedClinicalSync(patient),
+      ])
+    ),
+    ...(record.discharges ? { discharges: record.discharges.map(withSlimSnapshot) } : {}),
+    ...(record.transfers ? { transfers: record.transfers.map(withSlimSnapshot) } : {}),
+    ...(record.cma ? { cma: record.cma.map(withSlimSnapshot) } : {}),
+  };
+};
 
 // Synthetic stand-ins for what the clinical sync derives per bed (shape irrelevant to the workbook).
 const derived = (): Partial<PatientData> =>
@@ -97,6 +132,15 @@ const sheetSnapshot = (workbook: ExcelJS.Workbook) =>
   });
 
 describe('census email payload slimming', () => {
+  it('reuses historical days without mutating the month when writing the workbook', async () => {
+    const before = JSON.stringify(month);
+    const plan = buildCensusWorkbookPlan({ monthRecords: month, currentDateString: '2026-03-06' });
+    expect(plan.records[0]).toBe(month[0]);
+    expect(plan.records.at(-1)).not.toBe(month.at(-1));
+    await buildCensusMasterWorkbook(plan.records, { sheetDescriptors: plan.sheetDescriptors });
+    expect(JSON.stringify(month) === before).toBe(true);
+  });
+
   it('builds exactly the same workbook without the derived clinical-sync data', async () => {
     const full = await buildCensusMasterWorkbook(month);
     const slim = await buildCensusMasterWorkbook(month.map(stripDerivedClinicalSync));
@@ -123,11 +167,13 @@ describe('census email payload slimming', () => {
   });
 
   it('omits clinical records from the wire request body because the server reads Firestore directly', () => {
-    const body = buildCensusEmailRequestBody({
+    const legacy = {
+      sheetDescriptors: [],
       date: '2026-03-06',
       records: month,
       recipients: ['sintetico@hospital.invalid'],
-    });
+    };
+    const body = buildCensusEmailRequestBody(legacy);
     const parsed = JSON.parse(body);
     expect(parsed).toEqual({
       date: '2026-03-06',

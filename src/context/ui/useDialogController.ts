@@ -5,56 +5,59 @@ import {
   createConfirmDialogState,
   createInitialDialogState,
 } from '@/context/ui/uiContextController';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 
 export const useDialogController = () => {
-  const dialogResolveRef = useRef<DialogState['resolve']>(null);
+  const pending = useRef<DialogState | null>(null);
   const [dialog, setDialog] = useState<DialogState>(createInitialDialogState);
 
-  const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
-    return new Promise(resolve => {
-      setDialog(createConfirmDialogState(options, resolve));
-    });
+  // Register immediately, including two requests batched into a single React render.
+  const show = useCallback((next: DialogState) => {
+    pending.current?.resolve?.(false);
+    pending.current = next;
+    setDialog(next);
   }, []);
 
-  const alert = useCallback((message: string, title?: string): Promise<void> => {
-    return new Promise(resolve => {
-      setDialog(createAlertDialogState(message, title, resolve));
-    });
-  }, []);
+  const confirm = useCallback(
+    (options: ConfirmOptions): Promise<boolean> =>
+      new Promise(resolve => show(createConfirmDialogState(options, resolve))),
+    [show]
+  );
 
-  const handleDialogConfirm = useCallback(() => {
-    if (dialog.resolve) {
-      dialog.resolve(true);
-    }
-    dialogResolveRef.current = null;
-    setDialog(prev => ({ ...prev, isOpen: false, resolve: null }));
-  }, [dialog]);
+  const alert = useCallback(
+    (message: string, title?: string): Promise<void> =>
+      new Promise(resolve => show(createAlertDialogState(message, title, resolve))),
+    [show]
+  );
 
-  const handleDialogCancel = useCallback(() => {
-    if (dialog.resolve) {
-      dialog.resolve(false);
-    }
-    dialogResolveRef.current = null;
-    setDialog(prev => ({ ...prev, isOpen: false, resolve: null }));
-  }, [dialog]);
-
-  const resolvePendingDialogAsCancelled = useCallback(() => {
-    if (dialogResolveRef.current) {
-      dialogResolveRef.current(false);
-      dialogResolveRef.current = null;
-    }
-  }, []);
+  const finish = (accepted: boolean) => {
+    if (pending.current !== dialog) return;
+    pending.current = null;
+    dialog.resolve?.(accepted);
+    setDialog(createInitialDialogState());
+  };
 
   useEffect(() => {
-    dialogResolveRef.current = dialog.resolve;
-  }, [dialog.resolve]);
+    const cancel = () => {
+      pending.current?.resolve?.(false);
+      pending.current = null;
+    };
+    const unsubscribe = onSessionChange(() => {
+      if (!pending.current) return;
+      cancel();
+      setDialog(createInitialDialogState());
+    });
+    return () => {
+      unsubscribe();
+      cancel();
+    };
+  }, []);
 
   return {
     dialog,
     confirm,
     alert,
-    handleDialogConfirm,
-    handleDialogCancel,
-    resolvePendingDialogAsCancelled,
+    handleDialogConfirm: () => finish(true),
+    handleDialogCancel: () => finish(false),
   };
 };

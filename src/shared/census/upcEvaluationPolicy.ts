@@ -1,6 +1,15 @@
-import { hasSignedUpcEvaluation } from '@/features/census/domain/upcEvaluationHistory';
-import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
+import type { UpcChecklistRecord, UpcEvaluationSnapshot } from '@/domain/upc/upcContracts';
 import { isUpcEligibleBedId } from '@/shared/census/upcBedPolicy';
+
+export const hasSignedUpcEvaluation = (entry?: UpcEvaluationSnapshot): boolean =>
+  Boolean(
+    entry?.evaluatedBy?.uid &&
+    entry.evaluatedBedId &&
+    entry.evaluatedForDate &&
+    (entry.signatureSource === 'session'
+      ? entry.evaluatedBy.displayName?.trim()
+      : entry.responsibleNurse?.name?.trim())
+  );
 
 type UpcReviewSubject = {
   patientName?: string;

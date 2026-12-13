@@ -58,11 +58,13 @@ const resolveBackupHandoffNoticeOptions = (
 });
 
 export const runExportHandoffPdfAction = async ({
+  isCurrent,
   prepareContext,
   selectedShift,
   currentModule,
   notifications,
 }: {
+  isCurrent: () => boolean;
   prepareContext: ExportManagerPrepareContext;
   selectedShift: 'day' | 'night';
   currentModule: string;
@@ -75,6 +77,7 @@ export const runExportHandoffPdfAction = async ({
 
   const outcome = await executeExportHandoffPdf({
     record: exportRecord,
+    canPrint: () => isCurrent() && prepared.canPrint(),
     selectedShift,
   });
   recordOperationalOutcome('export', 'export_handoff_pdf', outcome, {
@@ -95,16 +98,6 @@ export const runExportHandoffPdfAction = async ({
     fallbackErrorMessage: 'Error al abrir la impresión. Por favor intente nuevamente.',
   });
   dispatchExportManagerNotice(notice, notifications);
-};
-
-export const runPrintWithBrowserOptionsAction = async (
-  prepareContext: ExportManagerPrepareContext
-): Promise<void> => {
-  const prepared = await prepareExport(prepareContext);
-  if (!prepared?.record) return;
-  window.setTimeout(() => {
-    if (prepared.canPrint()) window.print();
-  }, 100);
 };
 
 export const runBackupCensusExcelAction = async ({
@@ -155,19 +148,21 @@ export const runBackupCensusExcelAction = async ({
 };
 
 export const runBackupHandoffPdfAction = async ({
+  isCurrent,
   prepareContext,
   selectedShift,
   isArchived,
-  skipConfirmation,
+  print,
   confirm,
   setIsBackingUp,
   setIsArchived,
   notifications,
 }: {
+  isCurrent: () => boolean;
   prepareContext: ExportManagerPrepareContext;
   selectedShift: 'day' | 'night';
   isArchived: boolean;
-  skipConfirmation: boolean;
+  print: boolean;
   confirm: (descriptor: ControllerConfirmDescriptor) => Promise<boolean>;
   setIsBackingUp: (value: boolean) => void;
   setIsArchived: (archived: boolean) => void;
@@ -176,7 +171,7 @@ export const runBackupHandoffPdfAction = async ({
   const exportRecord = prepareContext.readRecord();
   if (!exportRecord) return;
 
-  if (!skipConfirmation) {
+  if (!print) {
     const buildBackupHandoffConfirmDescriptor = await loadBackupHandoffConfirmDescriptor();
     const confirmed = await confirm(
       buildBackupHandoffConfirmDescriptor({
@@ -196,8 +191,11 @@ export const runBackupHandoffPdfAction = async ({
     const { executeBackupHandoffPdf } = await loadBackupArchiveUseCases();
     const outcome = await executeBackupHandoffPdf({
       record: stableRecord,
+      print,
+      canPrint: () => isCurrent() && prepared.canPrint(),
       selectedShift,
     });
+    if (!isCurrent()) return;
     recordOperationalOutcome('backup', 'backup_handoff_pdf', outcome, {
       date: stableRecord?.date,
       context: { shift: selectedShift },

@@ -41,8 +41,6 @@ const setup = (completed = true) => {
     selectedYear: 2026,
     selectedMonth: 8,
     selectedDay: 4,
-    user: { uid: 'test', role: 'admin' },
-    role: 'admin',
     recipients: ['test@example.com'],
     message: 'Prueba',
     status: 'idle',
@@ -100,6 +98,18 @@ describe('UPC email confirmation gate', () => {
       expect(params.setStatus).toHaveBeenCalledWith('error');
     }
   );
+  it('ignores a double activation and allows a deliberate retry after cancelling', async () => {
+    const { result, params } = setup();
+    vi.mocked(params.confirm).mockResolvedValueOnce(false);
+    await act(async () => {
+      await Promise.all([result.current.sendEmail(), result.current.sendEmail()]);
+    });
+    expect(params.confirm).toHaveBeenCalledOnce();
+    expect(execute).not.toHaveBeenCalled();
+    await act(() => result.current.sendEmail());
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
   it('allows a valid reviewed day through the existing confirmation and delivery', async () => {
     const { result, params } = setup();
     await act(() => result.current.sendEmail());

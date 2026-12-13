@@ -1,3 +1,4 @@
+import { reserveUniqueCensusSheetName } from './excel/censusWorkbookSheetDescriptorController';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
 import { deepClone } from '@/utils/deepClone';
@@ -15,8 +16,6 @@ export interface CensusWorkbookBuildPlan {
   sheetDescriptors: CensusWorkbookSheetDescriptor[];
 }
 
-const EXCEL_SHEET_NAME_MAX_LENGTH = 31;
-
 const toSheetDate = (isoDate: string): string => {
   const [year, month, day] = isoDate.split('-');
   return `${day}-${month}-${year}`;
@@ -25,33 +24,6 @@ const toSheetDate = (isoDate: string): string => {
 const toSheetTime = (date: Date): string => calendarStampInClinicalTimeZone(date).hhmm;
 
 const toSheetTimeToken = (time: string): string => time.replace(':', '-');
-
-const sanitizeSheetName = (sheetName: string): string => {
-  const normalized = sheetName.replace(/[\\/?*:[\]]/g, '-').trim();
-  return (normalized || 'Hoja').slice(0, EXCEL_SHEET_NAME_MAX_LENGTH);
-};
-
-const reserveUniqueName = (desiredName: string, usedNames: Set<string>): string => {
-  const baseName = sanitizeSheetName(desiredName);
-  if (!usedNames.has(baseName)) {
-    usedNames.add(baseName);
-    return baseName;
-  }
-
-  let index = 2;
-  while (index < 200) {
-    const candidate = sanitizeSheetName(`${baseName} (${index})`);
-    if (!usedNames.has(candidate)) {
-      usedNames.add(candidate);
-      return candidate;
-    }
-    index += 1;
-  }
-
-  const fallback = sanitizeSheetName(`Hoja-${Date.now()}`);
-  usedNames.add(fallback);
-  return fallback;
-};
 
 const parseTimeParts = (timeValue?: string): { hours: number; minutes: number } | null => {
   if (!timeValue || typeof timeValue !== 'string') {
@@ -209,11 +181,11 @@ export const buildCensusWorkbookPlan = ({
     const sheetDate = toSheetDate(record.date);
 
     if (record.date !== currentDateString) {
-      const recordLookupIndex = recordsForWorkbook.push(deepClone(record)) - 1;
+      const recordLookupIndex = recordsForWorkbook.push(record) - 1;
       sheetDescriptors.push({
         recordLookupIndex,
         recordDate: record.date,
-        sheetName: reserveUniqueName(sheetDate, usedNames),
+        sheetName: reserveUniqueCensusSheetName(sheetDate, usedNames),
       });
       return;
     }
@@ -223,7 +195,10 @@ export const buildCensusWorkbookPlan = ({
     sheetDescriptors.push({
       recordLookupIndex,
       recordDate: record.date,
-      sheetName: reserveUniqueName(`${sheetDate} ${toSheetTimeToken(currentTime)}`, usedNames),
+      sheetName: reserveUniqueCensusSheetName(
+        `${sheetDate} ${toSheetTimeToken(currentTime)}`,
+        usedNames
+      ),
       snapshotLabel: `Hora actual ${currentTime}`,
     });
   });
@@ -232,16 +207,4 @@ export const buildCensusWorkbookPlan = ({
     records: recordsForWorkbook,
     sheetDescriptors,
   };
-};
-
-export const buildCensusWorkbookSheetDescriptors = ({
-  monthRecords,
-  currentDateString,
-  now = new Date(),
-}: BuildCensusSheetDescriptorsParams): CensusWorkbookSheetDescriptor[] => {
-  return buildCensusWorkbookPlan({
-    monthRecords,
-    currentDateString,
-    now,
-  }).sheetDescriptors;
 };

@@ -53,7 +53,8 @@ export const printImagingDocument = async (
   patient: PatientData,
   requestingPhysician?: string,
   marks?: CustomMark[],
-  signatureAssets?: PdfSignatureAssets
+  signatureAssets?: PdfSignatureAssets,
+  isCurrent?: () => boolean
 ): Promise<void> => {
   const filledBytes = await fillImagingTemplate(
     selectedDoc,
@@ -64,6 +65,7 @@ export const printImagingDocument = async (
   );
   await injectPrintScriptAndOpen({
     filledBytes,
+    isCurrent,
     fileName: `IMPRIMIR_${IMAGING_TEMPLATES[selectedDoc].prefix}.pdf`,
   });
 };

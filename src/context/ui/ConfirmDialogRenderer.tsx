@@ -27,8 +27,8 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
     },
   });
 
-  // Reset input when dialog opens/closes
-  if (useChangedOnRender([dialog.isOpen]) && dialog.isOpen) setInputValue('');
+  // Reset the phrase when another request replaces an open dialog
+  if (useChangedOnRender([dialog.isOpen, dialog.resolve]) && dialog.isOpen) setInputValue('');
   const variantStyles = {
     danger: {
       icon: 'text-red-600',

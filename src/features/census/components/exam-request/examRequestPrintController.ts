@@ -1,4 +1,5 @@
 export interface ExamRequestPrintRuntime {
+  isCurrent?: () => boolean;
   documentRef?: Document;
   windowRef?: Window;
   modalTitleId?: string;
@@ -17,6 +18,7 @@ const DEFAULT_PRINT_DELAY_MS = 150;
 const DEFAULT_RESTORE_DELAY_MS = 1000;
 
 export const runExamRequestPrint = ({
+  isCurrent = () => true,
   documentRef = document,
   windowRef = window,
   modalTitleId = DEFAULT_MODAL_TITLE_ID,
@@ -27,6 +29,10 @@ export const runExamRequestPrint = ({
   applyExamRequestPrintSnapshot(snapshot, documentRef);
 
   windowRef.setTimeout(() => {
+    if (!isCurrent()) {
+      restoreExamRequestPrintSnapshot(snapshot, documentRef);
+      return;
+    }
     windowRef.print();
 
     windowRef.setTimeout(() => {
@@ -61,7 +67,7 @@ export const restoreExamRequestPrintSnapshot = (
   snapshot: ExamRequestPrintSnapshot,
   documentRef: Document
 ): void => {
-  documentRef.title = snapshot.originalTitle;
+  if (!documentRef.title) documentRef.title = snapshot.originalTitle;
   if (snapshot.modalTitleElement && snapshot.originalModalTitle !== null) {
     snapshot.modalTitleElement.textContent = snapshot.originalModalTitle;
   }

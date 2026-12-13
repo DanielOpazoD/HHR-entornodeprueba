@@ -252,7 +252,7 @@ describe('CensusTable clinical indicators', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenCalledWith(
       expect.objectContaining({
-        currentDateString: '2025-01-08',
+        unifiedRows: expect.any(Array),
         enabled: false,
       })
     );
@@ -278,7 +278,7 @@ describe('CensusTable clinical indicators', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        currentDateString: '2025-01-08',
+        unifiedRows: expect.any(Array),
         enabled: false,
       })
     );
@@ -289,7 +289,7 @@ describe('CensusTable clinical indicators', () => {
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        currentDateString: '2025-01-08',
+        unifiedRows: expect.any(Array),
         enabled: true,
       })
     );

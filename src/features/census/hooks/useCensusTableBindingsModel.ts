@@ -70,7 +70,6 @@ export const useCensusTableBindingsModel = ({
   );
   const clinicalDocumentCountsByBedId = useClinicalDocumentPresenceByBed({
     unifiedRows: tableViewModel.unifiedRows,
-    currentDateString,
     enabled: canResolveClinicalDocumentPresence,
   });
 

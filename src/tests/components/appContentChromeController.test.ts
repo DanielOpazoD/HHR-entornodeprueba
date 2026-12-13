@@ -64,7 +64,6 @@ const createExportManager = (
   isArchived: false,
   isBackingUp: false,
   handleExportPDF: vi.fn().mockResolvedValue(undefined),
-  handlePrintWithBrowserOptions: vi.fn().mockResolvedValue(undefined),
   handleBackupExcel: vi.fn().mockResolvedValue(undefined),
   handleBackupHandoff: vi.fn().mockResolvedValue(undefined),
   ...overrides,

@@ -89,21 +89,13 @@ export const UIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     dismissAll,
     clearAllNotificationTimers,
   } = useNotificationController();
-  const {
-    dialog,
-    confirm,
-    alert,
-    handleDialogConfirm,
-    handleDialogCancel,
-    resolvePendingDialogAsCancelled,
-  } = useDialogController();
+  const { dialog, confirm, alert, handleDialogConfirm, handleDialogCancel } = useDialogController();
 
   useEffect(() => {
     return () => {
       clearAllNotificationTimers();
-      resolvePendingDialogAsCancelled();
     };
-  }, [clearAllNotificationTimers, resolvePendingDialogAsCancelled]);
+  }, [clearAllNotificationTimers]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {

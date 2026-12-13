@@ -111,6 +111,7 @@
   }
   .handoff-observations .handoff-note {
     min-height: 44px;
+    scroll-margin-block: 7rem 1rem;
     padding-block: 3px;
   }
   .handoff-note:hover {
