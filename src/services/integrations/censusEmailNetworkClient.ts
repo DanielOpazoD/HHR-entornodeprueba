@@ -4,8 +4,11 @@ import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/co
 
 // The Function can run for 120 s. A dropped response does not undo a delivery.
 const REQUEST_TIMEOUT_MS = 125_000;
-const UNKNOWN_DELIVERY =
-  'No pudimos confirmar el envío. Revisa los correos enviados antes de repetirlo.';
+export class UnconfirmedCensusDelivery extends Error {
+  constructor() {
+    super('No pudimos confirmar el envío. Revisa los correos enviados antes de repetirlo.');
+  }
+}
 
 export interface SendCensusEmailRequestOptions {
   endpoint: string;
@@ -30,15 +33,15 @@ export const sendCensusEmailRequest = async ({
       body,
       signal: controller.signal,
     }).catch(() => {
-      throw new Error(UNKNOWN_DELIVERY);
+      throw new UnconfirmedCensusDelivery();
     });
     if (!response.ok) {
-      if (response.status >= 500 || response.status === 408) throw new Error(UNKNOWN_DELIVERY);
+      if (response.status >= 500 || response.status === 408) throw new UnconfirmedCensusDelivery();
       const reason = await response.text().catch(() => '');
       throw new Error(reason || 'No se pudo enviar el correo.');
     }
     const result = CensusEmailResponseSchema.safeParse(await response.json().catch(() => null));
-    if (!result.success) throw new Error(UNKNOWN_DELIVERY);
+    if (!result.success) throw new UnconfirmedCensusDelivery();
     return result.data;
   } finally {
     clearTimeout(timer);

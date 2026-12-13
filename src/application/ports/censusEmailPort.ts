@@ -1,4 +1,5 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { UnconfirmedCensusDelivery } from '@/services/integrations/censusEmailNetworkClient';
 import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
 import type { CensusEmailSendPayload } from '@/shared/contracts/serverless';
 import {
@@ -25,7 +26,15 @@ const toCensusEmailFailure = (fallbackMessage: string, message?: string | null) 
 
 export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
   sendEmailWithResult: async payload => {
-    const result = await triggerCensusEmail(payload);
+    let result;
+    try {
+      result = await triggerCensusEmail(payload);
+    } catch (error) {
+      if (!(error instanceof UnconfirmedCensusDelivery)) throw error;
+      return createApplicationFailed(undefined, [
+        { kind: 'unknown', code: 'delivery_unconfirmed', message: error.message, retryable: false },
+      ]);
+    }
     if (!result.success) {
       return toCensusEmailFailure('No se pudo enviar el correo de censo.', result.message);
     }
