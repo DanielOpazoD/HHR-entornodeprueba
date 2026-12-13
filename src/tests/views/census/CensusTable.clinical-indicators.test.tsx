@@ -295,7 +295,7 @@ describe('CensusTable clinical indicators', () => {
     );
   });
 
-  it('passes clinical-document and new-admission indicators to the main row binding', () => {
+  it('passes the document count and admission data to the main row', () => {
     const patient = DataFactory.createMockPatient('R1', {
       patientName: 'Paciente indicador',
       rut: '11.111.111-1',
@@ -329,7 +329,8 @@ describe('CensusTable clinical indicators', () => {
       expect.objectContaining({
         bed: expect.objectContaining({ id: 'R1' }),
         clinicalDocumentCount: 2,
-        indicators: { hasClinicalDocument: true, isNewAdmission: true },
+        data: expect.objectContaining({ admissionDate: '2025-01-09', admissionTime: '07:30' }),
+        currentDateString: '2025-01-08',
       })
     );
   });

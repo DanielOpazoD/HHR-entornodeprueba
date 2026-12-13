@@ -241,7 +241,7 @@ export interface PatientRowProps {
   bedType: BedType;
   role?: UserRole;
   accessProfile?: CensusAccessProfile;
-  indicators?: PatientActionMenuIndicators;
+  wasDischargedSameDay?: boolean;
   style?: CSSProperties;
   isPendingClear?: boolean;
   clinicalDocumentCount?: number;
