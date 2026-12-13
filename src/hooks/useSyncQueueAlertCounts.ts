@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import type { SyncQueueTelemetry } from '@/services/storage/sync';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
@@ -6,6 +8,15 @@ export interface SyncQueueAlertCounts {
   failed: number;
   conflict: number;
 }
+
+// A store notification is shared by all listeners. Never reuse a snapshot across events or users.
+const eventReads = new WeakMap<
+  Event,
+  { isCurrent: () => boolean; read: Promise<SyncQueueTelemetry> }
+>();
+export const shareSyncQueueRead = (event: Event, read: Promise<SyncQueueTelemetry>) => {
+  eventReads.set(event, { isCurrent: sessionEpochGuard(), read });
+};
 
 const EMPTY_COUNTS: SyncQueueAlertCounts = { failed: 0, conflict: 0 };
 // Alerts refresh immediately on store (including other tabs) and visibility events; polling is only a safety net.
@@ -22,7 +33,7 @@ export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts =>
     let inFlight = false;
     let pending = false;
 
-    const refresh = async () => {
+    const refresh = async (event?: Event) => {
       if (cancelled || document.visibilityState === 'hidden') return;
       // A notification during the indexed read may describe a newer commit.
       if (inFlight) {
@@ -33,7 +44,14 @@ export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts =>
       try {
         const { getSyncQueueAlertCounts } = await import('@/services/storage/sync');
         if (cancelled) return;
-        const counts = await getSyncQueueAlertCounts();
+        // The dynamic import yields until the other synchronous listeners have run.
+        const shared = event && eventReads.get(event);
+        const stats = shared?.isCurrent() ? await shared.read.catch(() => null) : null;
+        if (cancelled) return;
+        const counts =
+          stats?.readState === 'ok'
+            ? { failed: stats.failed, conflict: stats.conflict }
+            : await getSyncQueueAlertCounts();
         if (cancelled) return;
         setSnapshot(prev =>
           prev.epoch === epoch &&
@@ -53,7 +71,7 @@ export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts =>
       }
     };
 
-    const requestRefresh = () => void refresh();
+    const requestRefresh = (event?: Event) => void refresh(event);
     requestRefresh();
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
     document.addEventListener('visibilitychange', requestRefresh);

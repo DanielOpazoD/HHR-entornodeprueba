@@ -2,10 +2,12 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
-const mocks = vi.hoisted(() => ({ telemetry: vi.fn(), operations: vi.fn() }));
+const mocks = vi.hoisted(() => ({ telemetry: vi.fn(), operations: vi.fn(), alerts: vi.fn() }));
 vi.mock('@/services/storage/sync', () => ({
   getSyncQueueTelemetry: mocks.telemetry,
+  getSyncQueueAlertCounts: mocks.alerts,
   listRecentSyncQueueOperations: mocks.operations,
 }));
 const telemetry = {
@@ -43,6 +45,38 @@ const setVisibility = async (next: DocumentVisibilityState) => {
   });
 };
 describe('sync queue monitor polling', () => {
+  it.each([true, false])(
+    'shares one store-event read with the banner (banner first %s)',
+    async first => {
+      mocks.alerts.mockResolvedValue({ failed: 0, conflict: 0 });
+      const banner = () => renderHook(() => useSyncQueueAlertCounts());
+      const early = first ? banner() : null;
+      const monitor = renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
+      const view = early ?? banner();
+      await act(async () => vi.dynamicImportSettled());
+      expect(mocks.alerts).toHaveBeenCalledOnce();
+      const change = () =>
+        act(async () => {
+          window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+          await vi.dynamicImportSettled();
+        });
+      mocks.telemetry.mockResolvedValueOnce({ ...telemetry, conflict: 1 });
+      await change();
+      expect(view.result.current.conflict).toBe(1);
+      expect(monitor.result.current.stats.conflict).toBe(1);
+      expect(mocks.alerts).toHaveBeenCalledOnce();
+      mocks.telemetry.mockResolvedValueOnce({ ...telemetry, readState: 'unavailable' });
+      mocks.alerts.mockResolvedValueOnce({ failed: 1, conflict: 1 });
+      await change();
+      expect(view.result.current).toEqual({ failed: 1, conflict: 1 });
+      expect(mocks.alerts).toHaveBeenCalledTimes(2);
+      monitor.unmount();
+      await change();
+      expect(view.result.current.conflict).toBe(0);
+      expect(mocks.alerts).toHaveBeenCalledTimes(3);
+    }
+  );
+
   it('uses a safety poll at rest and follows a burst during an in-flight read once', async () => {
     mocks.telemetry.mockResolvedValue({ ...telemetry, pending: 0 });
     const view = renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
