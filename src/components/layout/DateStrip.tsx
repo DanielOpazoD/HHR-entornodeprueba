@@ -65,7 +65,7 @@ export interface DateNavigationProps {
 export interface DateStripActionsProps {
   onExportPDF?: () => void;
   onExportExcel?: () => void;
-  onBackupPDF?: (skipConfirmation?: boolean) => Promise<void>;
+  onBackupPDF?: (mode?: 'print-and-backup') => Promise<void>;
   isArchived?: boolean;
 }
 
@@ -171,7 +171,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
   const canShowRoleRestrictedActions = !isGuest && !specialistCensusAccess;
 
   const showBookmarkAction = !isGuest && Boolean(onToggleBookmarks);
-  const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onExportPDF && onBackupPDF);
+  const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onBackupPDF);
   const showCensusExcelAction =
     currentModule === 'CENSUS' && canShowRoleRestrictedActions && Boolean(onExportExcel);
   const onlineStartup = useOnlineStartupReady();
@@ -221,9 +221,8 @@ export const DateStrip: React.FC<DateStripProps> = ({
                   />
                 )}
 
-                {showHandoffPdf && onExportPDF && onBackupPDF && (
+                {showHandoffPdf && onBackupPDF && (
                   <HandoffPdfButton
-                    onExportPDF={onExportPDF}
                     onBackupPDF={onBackupPDF}
                     isArchived={isArchived}
                     isBackingUp={isBackingUp}

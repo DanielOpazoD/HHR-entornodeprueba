@@ -118,7 +118,8 @@ export const saveAndDownloadPdf = async (
 export const openPdfPrintDialog = async (
   pdfSource: PDFDocument | Uint8Array,
   fallbackName: string,
-  reservedPrintWindow?: Window | null
+  reservedPrintWindow?: Window | null,
+  canPrint: () => boolean = () => true
 ): Promise<void> => {
   const { PDFDocument } = await loadPdfLibGenerationRuntime();
   const pdfBytes: Uint8Array =
@@ -126,6 +127,7 @@ export const openPdfPrintDialog = async (
   const printDoc = await PDFDocument.load(pdfBytes);
   await injectPrintScript(printDoc);
   const finalBytes = await printDoc.save();
+  if (!canPrint()) throw new Error('La impresión ya no corresponde a la selección actual.');
   const blob = new Blob([finalBytes as BlobPart], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const iframe = createHiddenPrintFrame();
@@ -149,7 +151,7 @@ export const openPdfPrintDialog = async (
     reservedPrintWindow.focus();
     window.setTimeout(() => {
       try {
-        reservedPrintWindow.print();
+        if (canPrint()) reservedPrintWindow.print();
       } catch {
         // Ignore print failures and keep browser-native PDF controls as fallback.
       }
@@ -164,6 +166,7 @@ export const openPdfPrintDialog = async (
     }
 
     const fallbackTimeout = window.setTimeout(() => {
+      if (!canPrint()) return cleanup();
       hasResolvedFallback = true;
       removeIframe();
       scheduleDownloadFallback(finalBytes as Uint8Array, fallbackName, url);
@@ -173,12 +176,16 @@ export const openPdfPrintDialog = async (
       'load',
       () => {
         window.clearTimeout(fallbackTimeout);
+        if (!canPrint()) return cleanup();
         try {
           const frameWindow = iframe.contentWindow;
 
           if (frameWindow && typeof frameWindow.print === 'function') {
             frameWindow.focus();
-            window.setTimeout(() => frameWindow.print(), IFRAME_PRINT_DELAY_MS);
+            window.setTimeout(
+              () => (canPrint() ? frameWindow.print() : cleanup()),
+              IFRAME_PRINT_DELAY_MS
+            );
           }
         } catch {
           if (!hasResolvedFallback) {

@@ -106,7 +106,7 @@ describe('useExportManager handoff backup notices', () => {
     );
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     expect(notificationApi.warning).toHaveBeenCalledWith(
@@ -136,7 +136,7 @@ describe('useExportManager handoff backup notices', () => {
     const { result } = renderHook(() => useExportManager(defaultProps));
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     expect(notificationApi.error).toHaveBeenCalledWith(

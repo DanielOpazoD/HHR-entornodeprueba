@@ -89,7 +89,8 @@ describe('backupExportArchiveUseCases', () => {
       expect.objectContaining({ date: '2026-03-29' }),
       false,
       'day',
-      expect.any(Object)
+      expect.any(Object),
+      expect.any(Function)
     );
     expect(outcome.status).toBe('success');
   });
@@ -152,6 +153,42 @@ describe('backupExportArchiveUseCases', () => {
     expect(monthRecordsSpy).not.toHaveBeenCalled();
   });
 
+  it('prints and archives the same PDF once, without rebuilding it', async () => {
+    const pdf = new Blob(['original']);
+    generateHandoffPdf.mockResolvedValueOnce(pdf);
+    const record = createBackupRecord();
+    const result = await executeBackupHandoffPdf({ record, selectedShift: 'day', print: true });
+    expect(result.status).toBe('success');
+    expect(generateHandoffPdf).toHaveBeenCalledOnce();
+    expect(createHandoffPdfBlob).not.toHaveBeenCalled();
+    expect(uploadPdfWithResult.mock.calls[0][0]).toBe(pdf);
+  });
+  it('keeps printing available when staffing blocks the archive', async () => {
+    vi.mocked(dailyRecordStaffing.resolveHandoffShiftStaff).mockReturnValueOnce({
+      delivers: [],
+      receives: [],
+    });
+    generateHandoffPdf.mockResolvedValueOnce(new Blob(['original']));
+    const result = await executeBackupHandoffPdf({
+      record: createBackupRecord(),
+      selectedShift: 'day',
+      print: true,
+    });
+    expect(result.status).toBe('failed');
+    expect(generateHandoffPdf).toHaveBeenCalledOnce();
+    expect(uploadPdfWithResult).not.toHaveBeenCalled();
+  });
+  it('stops before upload if the selected handoff changed during generation', async () => {
+    generateHandoffPdf.mockResolvedValueOnce(new Blob(['original']));
+    const result = await executeBackupHandoffPdf({
+      record: createBackupRecord(),
+      selectedShift: 'day',
+      print: true,
+      canPrint: () => false,
+    });
+    expect(result.status).toBe('failed');
+    expect(uploadPdfWithResult).not.toHaveBeenCalled();
+  });
   it('maps PDF backup permission failures to a typed failed outcome', async () => {
     uploadPdfWithResult.mockResolvedValue({
       status: 'permission_denied',

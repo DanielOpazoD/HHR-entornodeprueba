@@ -81,7 +81,9 @@ describe('handoffPdfGenerator', () => {
     });
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
-      '03-01-2026 - Turno Largo.pdf'
+      '03-01-2026 - Turno Largo.pdf',
+      undefined,
+      undefined
     );
   });
 
@@ -104,7 +106,9 @@ describe('handoffPdfGenerator', () => {
 
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
-      '03-01-2026 - Turno Noche.pdf'
+      '03-01-2026 - Turno Noche.pdf',
+      undefined,
+      undefined
     );
   });
 
@@ -127,7 +131,9 @@ describe('handoffPdfGenerator', () => {
 
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
-      '03-01-2026 - Turno Largo.pdf'
+      '03-01-2026 - Turno Largo.pdf',
+      undefined,
+      undefined
     );
   });
 

@@ -156,6 +156,7 @@ describe('useExportManager', () => {
     });
 
     expect(backupExportArchiveUseCases.executeExportHandoffPdf).toHaveBeenCalledWith({
+      canPrint: expect.any(Function),
       record: exportedRecord,
       selectedShift: 'day',
     });
@@ -331,7 +332,7 @@ describe('useExportManager', () => {
     });
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     await waitFor(() => {
@@ -391,7 +392,7 @@ describe('useExportManager', () => {
     );
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     expect(backupExportArchiveUseCases.executeBackupHandoffPdf).not.toHaveBeenCalled();
@@ -427,7 +428,7 @@ describe('useExportManager', () => {
     );
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     expect(notificationApi.success).toHaveBeenCalledWith(
@@ -461,10 +462,12 @@ describe('useExportManager', () => {
     expect(result.current.handleBackupHandoff).toBe(initialBackupHandoff);
 
     await act(async () => {
-      await result.current.handleBackupHandoff(true);
+      await result.current.handleBackupHandoff('print-and-backup');
     });
 
     expect(backupExportArchiveUseCases.executeBackupHandoffPdf).toHaveBeenCalledWith({
+      print: true,
+      canPrint: expect.any(Function),
       record: updatedRecord,
       selectedShift: 'day',
     });

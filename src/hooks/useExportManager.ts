@@ -1,3 +1,4 @@
+import { usePrintGuard } from '@/hooks/usePrintGuard';
 import { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -25,7 +26,7 @@ export interface UseExportManagerReturn {
   handleExportPDF: () => Promise<void>;
   handlePrintWithBrowserOptions: () => Promise<void>;
   handleBackupExcel: () => Promise<void>;
-  handleBackupHandoff: (skipConfirmation?: boolean) => Promise<void>;
+  handleBackupHandoff: (mode?: 'print-and-backup') => Promise<void>;
 }
 
 export const useExportManager = ({
@@ -60,6 +61,7 @@ export const useExportManager = ({
     error: notifyError,
   });
 
+  const beginPrint = usePrintGuard([currentDateString, currentModule, selectedShift].join('/'));
   const buildPrepareContext = useCallback(
     () => ({
       currentDateString,
@@ -73,14 +75,25 @@ export const useExportManager = ({
   );
 
   const handleExportPDF = useCallback(async () => {
+    const isCurrent = beginPrint();
     const { runExportHandoffPdfAction } = await loadExportManagerActions();
+    if (!isCurrent()) return;
     await runExportHandoffPdfAction({
+      isCurrent,
       prepareContext: buildPrepareContext(),
       selectedShift,
       currentModule,
       notifications: { success, warning, error: notifyError },
     });
-  }, [buildPrepareContext, currentModule, notifyError, selectedShift, success, warning]);
+  }, [
+    beginPrint,
+    buildPrepareContext,
+    currentModule,
+    notifyError,
+    selectedShift,
+    success,
+    warning,
+  ]);
 
   const handlePrintWithBrowserOptions = useCallback(async () => {
     const { runPrintWithBrowserOptionsAction } = await loadExportManagerActions();
@@ -116,13 +129,16 @@ export const useExportManager = ({
   ]);
 
   const handleBackupHandoff = useCallback(
-    async (skipConfirmation = false) => {
+    async (mode?: 'print-and-backup') => {
+      const isCurrent = beginPrint();
       const { runBackupHandoffPdfAction } = await loadExportManagerActions();
+      if (!isCurrent()) return;
       await runBackupHandoffPdfAction({
+        isCurrent,
         prepareContext: buildPrepareContext(),
         selectedShift,
         isArchived,
-        skipConfirmation,
+        print: mode === 'print-and-backup',
         confirm,
         setIsBackingUp,
         setIsArchived,
@@ -130,6 +146,7 @@ export const useExportManager = ({
       });
     },
     [
+      beginPrint,
       buildPrepareContext,
       confirm,
       isArchived,

@@ -52,13 +52,11 @@ export const SaveButton = ({
 };
 
 export const HandoffPdfButton = ({
-  onExportPDF,
   onBackupPDF,
   isArchived,
   isBackingUp,
 }: {
-  onExportPDF: () => void | Promise<void>;
-  onBackupPDF: (skipConfirmation?: boolean) => Promise<void>;
+  onBackupPDF: (mode?: 'print-and-backup') => Promise<void>;
   isArchived?: boolean;
   isBackingUp: boolean;
 }) => {
@@ -66,8 +64,7 @@ export const HandoffPdfButton = ({
   const printAndBackup = async () => {
     setPending(true);
     try {
-      await onExportPDF();
-      await onBackupPDF(true);
+      await onBackupPDF('print-and-backup');
     } finally {
       setPending(false);
     }

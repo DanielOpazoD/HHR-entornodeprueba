@@ -17,12 +17,15 @@ export interface BackupCensusExcelInput {
 }
 
 export interface ExportHandoffPdfInput {
+  canPrint?: () => boolean;
   record: HandoffPdfRecord | null;
   selectedShift: 'day' | 'night';
   isMedical?: boolean;
 }
 
 export interface BackupHandoffPdfInput {
+  print?: boolean;
+  canPrint?: () => boolean;
   record: HandoffBackupRecord | null;
   selectedShift: 'day' | 'night';
 }
