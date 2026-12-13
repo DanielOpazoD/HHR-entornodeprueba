@@ -304,6 +304,36 @@ describe('WoundCarePhotoCountProvider', () => {
     expect(result.current).toEqual({ status: 'ready', count: 2 });
   });
 
+  it('reads just the new bed and keeps the original round deadline', async () => {
+    const beds = Array.from({ length: 17 }, (_, i) => 'bed-' + i);
+    const table = (episodeKeys: string[]) =>
+      React.createElement(WoundCarePhotoCountProvider, { episodeKeys });
+    const view = render(table(beds));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(240_000);
+    });
+    expect(counts).toHaveBeenCalledTimes(1);
+    await act(async () => view.rerender(table([...beds, 'new'])));
+    expect(counts).toHaveBeenLastCalledWith(['new']);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(counts).toHaveBeenCalledTimes(3);
+    expect(counts).toHaveBeenLastCalledWith([...beds, 'new'].sort());
+  });
+
+  it('does not start a second read for a pending bed when a neighbor arrives', async () => {
+    const pending = deferred();
+    counts.mockReturnValueOnce(pending.promise);
+    const table = (episodeKeys: string[]) =>
+      React.createElement(WoundCarePhotoCountProvider, { episodeKeys });
+    const view = render(table(['ep-1']));
+    await act(async () => {});
+    await act(async () => view.rerender(table(['ep-1', 'ep-2'])));
+    expect(counts.mock.calls).toEqual([[['ep-1']], [['ep-2']]]);
+    await act(async () => pending.resolve({ 'ep-1': 3 }));
+  });
+
   it('batches N episodes into one query, one interval, and one visibility listener, and isolates single-episode refreshes', async () => {
     const addListenerSpy = vi.spyOn(document, 'addEventListener');
     const renderCounts = { 'ep-1': 0, 'ep-2': 0, 'ep-3': 0 };
