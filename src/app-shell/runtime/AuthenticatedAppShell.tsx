@@ -1,3 +1,4 @@
+import { eloisaConnectionPath } from '@/shared/handoff/eloisaConnection';
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
 import { useStalenessGuard } from '@/hooks/useStalenessGuard';
 import { useCensusStartupReady, useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
@@ -205,7 +206,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   React.useEffect(() => subscribeOpenLocalSyncQueue(() => setIsLocalSyncQueueOpen(true)), []);
 
   const shouldMountHandoffExtensionConnection =
-    typeof window !== 'undefined' && window.location.pathname === '/conectar-entrega-turno';
+    typeof window !== 'undefined' && window.location.pathname === eloisaConnectionPath;
 
   return (
     <AppProviders
