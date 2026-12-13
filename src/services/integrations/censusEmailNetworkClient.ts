@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/contracts/serverless';
 
@@ -17,7 +18,9 @@ export const sendCensusEmailRequest = async ({
   body,
   fetchImpl = fetch,
 }: SendCensusEmailRequestOptions): Promise<CensusEmailResponse> => {
+  const session = guardAuthoringSession();
   const authHeaders = await resolveCurrentUserAuthHeaders();
+  session.check();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {

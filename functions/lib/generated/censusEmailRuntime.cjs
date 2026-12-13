@@ -40,6 +40,7 @@ __export(censusEmailServerEntry_exports, {
   buildCensusEmailSubject: () => buildCensusEmailSubject,
   buildCensusMasterBuffer: () => buildCensusMasterBuffer,
   buildCensusWorkbookPlan: () => buildCensusWorkbookPlan,
+  censusMonthBlockReason: () => censusMonthBlockReason,
   generateCensusPassword: () => generateCensusPassword,
   getCensusMasterFilename: () => getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc: () => normalizeFirestoreDailyRecordDoc,
@@ -7194,6 +7195,17 @@ var resolveUpcEmailBlockReason = (record2, date3) => {
   }
   return pending.length ? `Env\xEDo bloqueado: completa la evaluaci\xF3n UPC del d\xEDa en ${pending.join(", ")}.` : null;
 };
+
+// src/shared/census/censusMonthCoverage.ts
+var censusDatesThrough = (date3) => Array.from(
+  { length: Number(date3.slice(8, 10)) },
+  (_, i) => date3.slice(0, 8) + String(i + 1).padStart(2, "0")
+);
+var censusMonthBlockReason = (records, through) => {
+  const present = new Set(records.map((r) => r.date));
+  const missing = censusDatesThrough(through).filter((date3) => !present.has(date3));
+  return missing.length ? "Env\xEDo bloqueado. Faltan registros del censo para " + missing.map((date3) => date3.split("-").reverse().join("-")).join(", ") + "." : null;
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CENSUS_DEFAULT_RECIPIENTS,
@@ -7204,6 +7216,7 @@ var resolveUpcEmailBlockReason = (record2, date3) => {
   buildCensusEmailSubject,
   buildCensusMasterBuffer,
   buildCensusWorkbookPlan,
+  censusMonthBlockReason,
   generateCensusPassword,
   getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc,

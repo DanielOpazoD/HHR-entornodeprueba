@@ -1,3 +1,4 @@
+import { censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ const ORIGIN = 'https://hhr-hospitalizados.app';
 
 const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
   resolveUpcEmailBlockReason,
+  censusMonthBlockReason,
   CensusEmailRequestPayloadSchema: {
     safeParse: vi.fn((input: unknown) => ({ success: true, data: input })),
   },
@@ -229,6 +231,24 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
       expect(response.status).toBe(409);
       expect(await response.text()).toContain(bed);
       expect(runtime.buildCensusWorkbookPlan).not.toHaveBeenCalled();
+      expect(runtime.buildCensusMasterBuffer).not.toHaveBeenCalled();
+      expect(deps.sendGmail).not.toHaveBeenCalled();
+    });
+  });
+
+  it('refuses a missing day in the official month before generating any workbook', async () => {
+    const date = '2026-05-03';
+    const runtime = createRuntimeMock();
+    const deps = createDeps({
+      loadRuntime: () => runtime,
+      firestore: createMockFirestore({
+        dailyRecords: ['2026-05-01', date].map(id => ({ id, data: { date: id, beds: {} } })),
+      }),
+    });
+    await withFunction(deps, async endpoint => {
+      const response = await post(endpoint, { date, recipients: ['test@hospitalhangaroa.cl'] });
+      expect(response.status).toBe(409);
+      expect(await response.text()).toContain('02-05-2026');
       expect(runtime.buildCensusMasterBuffer).not.toHaveBeenCalled();
       expect(deps.sendGmail).not.toHaveBeenCalled();
     });

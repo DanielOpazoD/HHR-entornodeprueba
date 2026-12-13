@@ -22,3 +22,4 @@ export {
   CensusEmailResponseSchema,
 } from '../../shared/contracts/serverless';
 export { resolveUpcEmailBlockReason } from '../../shared/census/upcEvaluationPolicy';
+export { censusMonthBlockReason } from '../../shared/census/censusMonthCoverage';

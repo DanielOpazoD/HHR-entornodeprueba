@@ -1,11 +1,11 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { censusDatesThrough, censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { formatDateDDMMYYYY as formatDate } from '@/utils/dateDisplayUtils';
 import { resolveSendingRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
 import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import {
   buildCensusEmailConfirmationText,
-  buildMonthIntegrityDates,
   resolveFinalCensusEmailMessage,
-  resolveMonthRecordsForDelivery,
 } from '@/features/census/email/controllers/censusEmailSendController';
 import {
   createApplicationFailed,
@@ -102,14 +102,25 @@ export const executeSendCensusEmail = async (
   const issues: Array<{ kind: 'unknown'; message: string }> = [];
 
   try {
-    const integrityDates = buildMonthIntegrityDates({
-      year: input.selectedYear,
-      monthZeroBased: input.selectedMonth,
-      day: input.selectedDay,
-    });
-
-    // Confirm the dates in the attachment before initializing any that are absent.
-    const throughDate = integrityDates.at(-1);
+    const session = guardAuthoringSession();
+    const throughDate = input.currentDateString;
+    const integrityDates = censusDatesThrough(throughDate);
+    if (
+      throughDate !==
+      [
+        input.selectedYear,
+        String(input.selectedMonth + 1).padStart(2, '0'),
+        String(input.selectedDay).padStart(2, '0'),
+      ].join('-')
+    ) {
+      return createApplicationFailed(null, [
+        {
+          kind: 'validation',
+          message: 'Cambió la fecha del censo. Revisa el día antes de enviar.',
+        },
+      ]);
+    }
+    session.check();
     const firstMonthRead = await dailyRecordReadPort.getMonthRecords(
       input.selectedYear,
       input.selectedMonth,
@@ -120,6 +131,7 @@ export const executeSendCensusEmail = async (
     for (let index = 0; index < integrityDates.length; index += 1) {
       const date = integrityDates[index];
       if (!date || presentDates.has(date)) continue;
+      session.check();
       missingAny = true;
       const previousDate = index > 0 ? integrityDates[index - 1] : undefined;
       try {
@@ -151,20 +163,12 @@ export const executeSendCensusEmail = async (
           throughDate
         )
       : firstMonthRead;
-    const filteredRecords = resolveMonthRecordsForDelivery({
-      monthRecords,
-      currentRecord: input.record,
-      currentDateString: input.currentDateString,
-      selectedYear: input.selectedYear,
-      selectedMonth: input.selectedMonth,
-      selectedDay: input.selectedDay,
-    });
-    const workbookPlan = buildCensusWorkbookPlan({
-      monthRecords: filteredRecords,
-      currentDateString: input.currentDateString,
-    });
-
-    // Validate the actual day selected for the attachment, which may differ from the UI snapshot.
+    session.check();
+    const coverageError = censusMonthBlockReason(monthRecords, throughDate);
+    if (coverageError)
+      return createApplicationFailed(null, [{ kind: 'validation', message: coverageError }]);
+    const presentMonth = new Set(integrityDates);
+    const filteredRecords = monthRecords.filter(record => presentMonth.has(record.date));
     const deliveryRecord = filteredRecords.find(record => record.date === input.currentDateString);
     const deliveryBlockReason = deliveryRecord
       ? resolveUpcEmailBlockReason(deliveryRecord, input.currentDateString)
@@ -173,6 +177,7 @@ export const executeSendCensusEmail = async (
       return createApplicationFailed(null, [{ kind: 'validation', message: deliveryBlockReason }]);
     }
 
+    const cutoff = new Date();
     const sendResult = await censusEmailDeliveryPort.sendEmailWithResult({
       date: input.currentDateString,
       recipients: recipientsResult.recipients,
@@ -187,7 +192,14 @@ export const executeSendCensusEmail = async (
 
     let backupUploaded = true;
     try {
+      session.check();
+      const workbookPlan = buildCensusWorkbookPlan({
+        monthRecords: filteredRecords,
+        currentDateString: throughDate,
+        now: cutoff,
+      });
       const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
+      session.check();
       const binary = await buildCensusMasterBinary(workbookPlan.records, {
         sheetDescriptors: workbookPlan.sheetDescriptors,
       });
@@ -195,6 +207,7 @@ export const executeSendCensusEmail = async (
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
 
+      session.check();
       const backupResult = await censusEmailDeliveryPort.uploadBackupWithResult(
         excelBlob,
         input.currentDateString

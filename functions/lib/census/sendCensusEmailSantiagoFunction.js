@@ -219,6 +219,9 @@ const createSendCensusEmailSantiagoHandler = ({
       const upcBlockReason = runtime.resolveUpcEmailBlockReason(selectedDay, date);
       if (upcBlockReason) return res.status(409).type('text/plain').send(upcBlockReason);
 
+      const coverageError = runtime.censusMonthBlockReason(monthRecords, date);
+      if (coverageError) return res.status(409).type('text/plain').send(coverageError);
+
       // Never trust client-supplied records or sheet descriptors: build the workbook plan
       // exclusively from authoritative Firestore dailyRecords.
       const workbookPlan =

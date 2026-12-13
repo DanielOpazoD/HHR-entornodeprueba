@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { RefObject } from 'react';
 import type { UseCensusEmailDeliveryActionsParams } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
@@ -95,6 +96,7 @@ export const deliverCensusEmail = async ({
   alert,
   latestContext,
 }: DeliveryParams): Promise<void> => {
+  const session = guardAuthoringSession();
   const confirmation = resolveSendCensusConfirmation({
     currentDateString,
     recipients,
@@ -115,7 +117,7 @@ export const deliverCensusEmail = async ({
     cancelText: 'Cancelar',
     variant: 'info',
   });
-  if (!confirmed) return;
+  if (!confirmed || !session.isCurrent()) return;
   const latest = latestContext.current;
   const finalBlockReason =
     latest.currentDateString !== currentDateString
@@ -145,6 +147,7 @@ export const deliverCensusEmail = async ({
     isAdminUser,
   });
 
+  if (!session.isCurrent()) return;
   const presentation = resolveCensusEmailSendOutcomePresentation(result, {
     fallbackErrorMessage: 'No se pudo enviar el correo.',
     partialTitle: 'Envío completado con advertencias',

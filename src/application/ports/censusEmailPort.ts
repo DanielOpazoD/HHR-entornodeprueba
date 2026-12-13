@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
 import type { CensusEmailSendPayload } from '@/shared/contracts/serverless';
 import {
@@ -30,7 +31,9 @@ export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
   },
   uploadBackupWithResult: async (blob, date) => {
     try {
+      const session = guardAuthoringSession();
       const { uploadCensus } = await import('@/services/backup/censusStorageService');
+      session.check();
       await uploadCensus(blob, date);
       return createApplicationSuccess(undefined);
     } catch (error) {

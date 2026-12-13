@@ -60,6 +60,7 @@
     "src/services/staff/staffSelectionPresentation.ts",
     "src/services/storage/firestore/firestoreRecordNormalizer.ts",
     "src/services/terminology/cribTerminology.ts",
+    "src/shared/census/censusMonthCoverage.ts",
     "src/shared/census/upcBedPolicy.ts",
     "src/shared/census/upcEvaluationPolicy.ts",
     "src/shared/contracts/censusEmailRecipients.ts",
