@@ -3,7 +3,12 @@
  * This file is processed by VitePWA using the 'injectManifest' strategy.
  */
 
-import { precacheAndRoute, cleanupOutdatedCaches, matchPrecache } from 'workbox-precaching';
+import {
+  addPlugins,
+  precacheAndRoute,
+  cleanupOutdatedCaches,
+  matchPrecache,
+} from 'workbox-precaching';
 import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
@@ -13,6 +18,7 @@ import {
   APP_SHELL_PRECACHE_URL,
   isAppShellPrecacheNavigation,
 } from '@/services/pwa/appShellNavigationPolicy';
+import { reusePrecachedScript } from '@/services/pwa/reusePrecachedScript';
 import { purgePrivateStorageObjectsFromCaches } from '@/services/pwa/privateStorageObjectCache';
 
 // Define proper types for Service Worker variables and events
@@ -70,7 +76,9 @@ declare let self: ServiceWorkerGlobalScope & {
 };
 
 // VitePWA will inject the manifest here - MUST use self.__WB_MANIFEST literal
-precacheAndRoute(self.__WB_MANIFEST);
+const manifest = self.__WB_MANIFEST;
+addPlugins([reusePrecachedScript(manifest)]);
+precacheAndRoute(manifest);
 cleanupOutdatedCaches();
 
 const CACHE_VERSION = 'v2.4.0';

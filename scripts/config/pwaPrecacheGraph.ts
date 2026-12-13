@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Plugin, Rollup } from 'vite';
 
 // Existing optional features are not an offline promise. These exceptions never
@@ -291,7 +292,16 @@ export const createPrecacheGraphGuard = (
       filteredManifest.map(entry => entry.url),
       bootChunkNames
     );
-    return { manifest: filteredManifest, warnings: [] };
+    const scripts = new Map(chunks.map(chunk => [chunk.fileName, chunk.code]));
+    const entries = filteredManifest.map(entry => {
+      if (!/^assets\/[\w.-]+-[\w-]{8}\.js$/.test(entry.url)) return entry;
+      const code = scripts.get(entry.url);
+      if (!code) return entry;
+      const references = Array.from(code.matchAll(/-([\w-]{8})\.js\b/g), match => match[1]);
+      if (!references.length) return entry;
+      return { ...entry, sha256: createHash('sha256').update(code).digest('base64'), references };
+    });
+    return { manifest: entries, warnings: [] };
   };
   return { plugin, manifestTransform };
 };

@@ -11,6 +11,7 @@ const registered = vi.hoisted(
 );
 const mockMatchPrecache = vi.hoisted(() => vi.fn<() => Promise<Response | undefined>>());
 vi.mock('workbox-precaching', () => ({
+  addPlugins: () => {},
   precacheAndRoute: () => {},
   cleanupOutdatedCaches: () => {},
   matchPrecache: mockMatchPrecache,
