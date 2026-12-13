@@ -29,7 +29,11 @@ import {
 const PREVIEW_DATE = process.env.E2E_FIXED_DATE ?? '2026-04-03';
 const SEEDED_PATIENT_NAME = 'PACIENTE VALIDACION PREVIEW';
 
-const seedPersistedSession = async (page: Page, bootstrapUser = MOCK_USERS.admin) => {
+const seedPersistedSession = async (
+  page: Page,
+  { uid = MOCK_USERS.admin.uid, withSavedSignature = false } = {}
+) => {
+  const bootstrapUser = { ...MOCK_USERS.admin, uid };
   const firebaseConfig = await installPreviewFirebaseRuntime(page);
   const baseRecord = buildCanonicalE2ERecord(PREVIEW_DATE) as Record<string, unknown>;
   const baseBeds = baseRecord.beds as Record<string, Record<string, unknown>>;
@@ -88,6 +92,7 @@ const seedPersistedSession = async (page: Page, bootstrapUser = MOCK_USERS.admin
       runtimeConfig: firebaseConfig,
     }
   );
+  return installSavedSicSignature(page, withSavedSignature ? uid : null);
 };
 
 const shotsDir = (): string => {
@@ -647,9 +652,8 @@ test.describe('SIC export and saved signature isolation', () => {
     test(`exports the original SIC from census data and manual clinical answers (${signed ? 'saved signature and session cleanup' : 'unsigned'})`, async ({
       page,
     }) => {
-      const signatureReads = await installSavedSicSignature(page, MOCK_USERS.admin.uid);
       test.setTimeout(90_000);
-      await seedPersistedSession(page);
+      const signatureReads = await seedPersistedSession(page, { withSavedSignature: true });
       await page.goto(`/?date=${PREVIEW_DATE}`);
       await expect(
         page.locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
@@ -729,8 +733,7 @@ test.describe('SIC export and saved signature isolation', () => {
         await logoutDuringSignedSicExport(page, editor);
         const nextPage = await page.context().newPage();
         const nextUid = 'e2e-sic-next-owner';
-        const nextReads = await installSavedSicSignature(nextPage, null);
-        await seedPersistedSession(nextPage, { ...MOCK_USERS.admin, uid: nextUid });
+        const nextReads = await seedPersistedSession(nextPage, { uid: nextUid });
         await nextPage.goto(`/?date=${PREVIEW_DATE}`);
         await expect(
           nextPage.locator(
