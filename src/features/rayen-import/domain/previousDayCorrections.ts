@@ -1,4 +1,4 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { PatientData } from '@/types/domain/patient';
 
 /**
@@ -200,7 +200,8 @@ export const fileCrossDayCorrections = async (
   censusDay: string,
   isAdmin: boolean,
   makeId: () => string,
-  provenance: { actor?: string; syncRunId: string }
+  provenance: { actor?: string; syncRunId: string },
+  session = guardAuthoringSession()
 ): Promise<CrossDayCorrectionResult> => {
   const previousDayEdits = diff.previousDayEdits ?? [];
   const confirmedDischargeDays = new Set(
@@ -263,6 +264,7 @@ export const fileCrossDayCorrections = async (
     })
   );
 
+  session.check();
   // Validate every target before the first write. This avoids partially filing an earlier day and
   // only then discovering that another affected record was signed after the preview.
   for (const [day, record] of records) {
@@ -326,15 +328,22 @@ export const fileCrossDayCorrections = async (
   const result: CrossDayCorrectionResult = { confirmed: 0, durablyQueued: 0, omitted };
   for (const correction of preparedCorrections) {
     if (correction.atomicRecord) {
-      await persistHistoricalOccupancyCorrection(port, correction.record, correction.atomicRecord);
+      session.check();
+      await persistHistoricalOccupancyCorrection(
+        port,
+        correction.record,
+        correction.atomicRecord,
+        session.session
+      );
       result.confirmed += 1;
       continue;
     }
     let onlyQueued = false;
     for (const patch of correction.patches) {
+      session.check();
       const queued = isHistoricalPatchOnlyQueued(
         await port.updatePartial(correction.day, patch, {
-          authoringSession: captureAuthoringSession(),
+          authoringSession: session.session,
           baseRecord: correction.record,
         })
       );
@@ -347,7 +356,9 @@ export const fileCrossDayCorrections = async (
           path => path.includes('.clinicalCrib.') === nested
         );
         if (!paths.length) continue;
+        session.check();
         const confirmedRecord = await port.getAuthoritativeForDate(correction.day);
+        session.check();
         if (!confirmedRecord)
           throw new Error('No se confirmó el ingreso histórico antes de copiar el diagnóstico.');
         const missingPatch: typeof correction.diagnosisPatch = {};
@@ -388,7 +399,7 @@ export const fileCrossDayCorrections = async (
         if (!Object.keys(patch).length) continue;
         const queued = isHistoricalPatchOnlyQueued(
           await port.updatePartial(correction.day, patch, {
-            authoringSession: captureAuthoringSession(),
+            authoringSession: session.session,
             baseRecord: confirmedRecord,
           })
         );

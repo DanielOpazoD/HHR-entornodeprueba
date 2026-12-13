@@ -1,3 +1,4 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
@@ -139,6 +140,33 @@ describe('previous clinical-day admission corrections', () => {
         withinEditingWindow: true,
       }),
     ]);
+  });
+
+  it('stops a historical admission if the session changes during the day read', async () => {
+    const plan = await computePreviousDayEdits(
+      repository,
+      motherAndNewbornDiff,
+      '2026-07-26',
+      false
+    );
+    vi.mocked(repository.getAuthoritativeForDate).mockImplementationOnce(async () => {
+      setSessionGeneration('another-session');
+      setSessionGeneration(null);
+      return historicalRecord;
+    });
+
+    await expect(
+      fileCrossDayCorrections(
+        repository,
+        { ...historicalRecord, date: '2026-07-26' },
+        { ...motherAndNewbornDiff, previousDayEdits: plan.edits },
+        '2026-07-26',
+        false,
+        () => 'movement-id',
+        { syncRunId: 'test' }
+      )
+    ).rejects.toThrow('sesión');
+    expect(repository.updatePartial).not.toHaveBeenCalled();
   });
 
   it('writes mother and clinical crib atomically into the preceding night census', async () => {

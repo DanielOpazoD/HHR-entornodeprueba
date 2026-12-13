@@ -1,3 +1,7 @@
+import {
+  guardAuthoringSession,
+  type AuthoringSessionGuard,
+} from '@/services/session/authoringSession';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { ApplyResult } from '../domain/applyCensusImportDiff';
 import type { RayenSyncRun } from '../domain/rayenSyncHistory';
@@ -109,6 +113,7 @@ export const committedRayenImportResultFromError = <TApplyResult extends ApplyRe
     : null;
 
 export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult>({
+  session = guardAuthoringSession(),
   applyPreviousDays,
   cmaAdmissionResolutions = [],
   base,
@@ -124,6 +129,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
   createId,
   onRetry,
 }: {
+  session?: AuthoringSessionGuard;
   applyPreviousDays: boolean;
   cmaAdmissionResolutions?: CmaAdmissionResolution[];
   base: DailyRecord;
@@ -150,6 +156,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
   let appliedResult: TApplyResult | undefined;
   for (let attempt = 0; attempt <= MAX_FRESH_RECORD_RETRIES; attempt += 1) {
     try {
+      session.check();
       appliedResult = await applyDiff(candidate, candidateDiff, clinicalDay);
       break;
     } catch (error) {
@@ -157,9 +164,12 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
       lastConflict = error;
       if (attempt === MAX_FRESH_RECORD_RETRIES) break;
       onRetry?.();
+      session.check();
       const fresh = await getFreshRecord();
+      session.check();
       if (!fresh) throw error;
       const rawReplannedDiff = await replanDiff(fresh);
+      session.check();
       let replannedDiff: CensusImportDiff;
       try {
         replannedDiff = applyCmaAdmissionResolutions(rawReplannedDiff, cmaAdmissionResolutions);
@@ -201,6 +211,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
     let lastHistoricalConflict: unknown;
     for (let attempt = 0; attempt <= MAX_FRESH_RECORD_RETRIES; attempt += 1) {
       try {
+        session.check();
         const correctionResult = await fileCrossDayCorrections(
           dailyRecord,
           candidate,
@@ -208,8 +219,10 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
           clinicalDay ?? toIsoReportDate(candidate),
           isAdmin,
           createId,
-          { actor: run.by, syncRunId: run.id }
+          { actor: run.by, syncRunId: run.id },
+          session
         );
+        session.check();
         historicalCorrectionsPending = correctionResult.durablyQueued > 0;
         if ((!historicalCorrectionsPending || !applyPreviousDays) && finalizeHistoricalDischarges) {
           appliedResult = await finalizeHistoricalDischarges(appliedResult);
@@ -239,6 +252,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
   // reviewed carried occupant still needs removal from the selected census.
   if (!writesPreviousDays && finalizeHistoricalDischarges) {
     try {
+      session.check();
       appliedResult = await finalizeHistoricalDischarges(appliedResult);
     } catch (error) {
       throw new RayenHistoricalCorrectionAfterCommitError(
