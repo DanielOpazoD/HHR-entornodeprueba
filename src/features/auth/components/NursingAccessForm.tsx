@@ -36,10 +36,14 @@ export default function NursingAccessForm({
 }: Props) {
   const usernameHintId = useId();
   const mounted = useRef(true);
+  const prepared = useRef(false);
   useEffect(() => {
     mounted.current = true;
-    // Load the small callable SDK while the form is visible. Submission owns error handling.
-    void import('firebase/functions').catch(() => {});
+    // Overlap cold start and CORS with typing. Submission never waits for this request.
+    if (!prepared.current && navigator.onLine) {
+      prepared.current = true;
+      void callAccount('signInWithRut', { warmup: true }).catch(() => {});
+    }
     return () => {
       mounted.current = false;
     };

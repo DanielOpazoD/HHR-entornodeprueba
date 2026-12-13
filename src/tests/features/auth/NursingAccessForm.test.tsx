@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NursingAccessForm from '@/features/auth/components/NursingAccessForm';
@@ -6,7 +7,7 @@ import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
 import { establishNursingSession, callAccount } from '@/services/auth/nursingAccountService';
 vi.mock('@/services/auth/nursingAccountService', () => ({
   establishNursingSession: vi.fn(),
-  callAccount: vi.fn(),
+  callAccount: vi.fn().mockResolvedValue(null),
   accountErrorMessage: () => 'No se pudo completar el acceso.',
 }));
 beforeEach(() => {
@@ -15,6 +16,41 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 describe('private individual access forms', () => {
+  it('skips preparation offline and leaves the form available', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      render(<NursingAccessForm onSuccess={vi.fn()} />);
+      expect(callAccount).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Usuario')).toBeEnabled();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it('prepares the endpoint once without credentials and never waits for it to sign in', async () => {
+    const pending = Promise.withResolvers<null>();
+    vi.mocked(callAccount).mockReturnValueOnce(pending.promise);
+    vi.mocked(establishNursingSession).mockResolvedValueOnce(undefined);
+    const onSuccess = vi.fn();
+    render(
+      <StrictMode>
+        <NursingAccessForm onSuccess={onSuccess} />
+      </StrictMode>
+    );
+    expect(callAccount).toHaveBeenCalledExactlyOnceWith('signInWithRut', { warmup: true });
+    expect(establishNursingSession).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: '111111111' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), {
+      target: { value: 'Synthetic example 1' },
+    });
+    fireEvent.submit(screen.getByRole('form'));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    pending.reject(new Error('Offline'));
+    await Promise.resolve();
+    expect(callAccount).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('requires private activation and matching password, clears secrets and never writes browser storage', async () => {
     vi.mocked(establishNursingSession).mockResolvedValue(undefined);
     const onSuccess = vi.fn();

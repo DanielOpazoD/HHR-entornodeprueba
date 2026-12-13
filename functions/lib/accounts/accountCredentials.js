@@ -37,6 +37,7 @@ const { credentialLock, completeCredentialOperation } = require('./accountCreden
  *   rut?: unknown;
  *   password?: unknown;
  *   apiKey?: unknown;
+ *   warmup?: unknown;
  * }} SignInWithRutInput
  * @typedef {{
  *   password?: unknown;
@@ -188,6 +189,11 @@ const createAccountCredentials = ({
    * @param {import('./accountPolicy').AccountCallableContext} context
    */
   const signInWithRut = async (data, context) => {
+    // Load the callable and its SDKs only. Never accept account data in a warmup.
+    if (data?.warmup === true) {
+      if (Object.keys(data).length !== 1) throw genericFailure();
+      return null;
+    }
     const startedAt = performance.now();
     const rut = normalizeRut(data?.rut);
     /** @type {import('./accountTransport').RateLimitTimings} */
