@@ -1,12 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { useNotification } from '@/context/UIContext';
-import type {
-  RayenHospitalizationDocumentType,
-  RayenHospitalizationEpisode,
+import {
+  loadRayenHospitalizationBridge,
+  type RayenHospitalizationDocumentType,
+  type RayenHospitalizationEpisode,
 } from '@/features/rayen-import/census-status';
-
-const loadRayenHospitalizationBridge = () => import('@/features/rayen-import/census-status');
 
 interface PatientReportContext {
   patientRun: string;
@@ -42,13 +41,14 @@ export const usePatientHospitalizationReports = (): PatientHospitalizationReport
     const generation = ++requestGenerationRef.current;
     setIsLoading(true);
     setLoadError(null);
-    const { requestRayenHospitalizationEpisodes } = await loadRayenHospitalizationBridge();
-    const result = await requestRayenHospitalizationEpisodes(context);
+    const result = await loadRayenHospitalizationBridge()
+      .then(bridge => bridge.requestRayenHospitalizationEpisodes(context))
+      .catch(() => null);
     if (generation !== requestGenerationRef.current) return;
     setIsLoading(false);
-    if (!result.ok) {
+    if (!result?.ok) {
       setEpisodes([]);
-      setLoadError(result.error || 'Eloísa no entregó la lista de hospitalizaciones.');
+      setLoadError(result?.error || 'Eloísa no entregó la lista de hospitalizaciones.');
       return;
     }
     setEpisodes(result.episodes || []);
