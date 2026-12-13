@@ -26,11 +26,11 @@ const LOADING: UserSignatureImage = { status: 'loading', url: null };
 
 // Lightweight in-memory revision signal (no bytes, no persistence) so open document dialogs
 // immediately reflect changes saved in UserSignatureDialog without reloading the page.
-let assetStoreRevision = 0;
+const assetStoreRevision = { signature: 0, stamp: 0 };
 const assetStoreListeners = new Set<() => void>();
 
-export const notifyUserSignatureAssetsChanged = (): void => {
-  assetStoreRevision += 1;
+const notifyAssetChanged = (kind: UserSignatureAssetKind): void => {
+  assetStoreRevision[kind] += 1;
   for (const listener of assetStoreListeners) listener();
 };
 
@@ -40,28 +40,6 @@ const subscribeToAssetStore = (listener: () => void) => {
     assetStoreListeners.delete(listener);
   };
 };
-
-const getAssetStoreRevision = () => assetStoreRevision;
-
-const loadUserAsset = (
-  service: UserSignatureService,
-  uid: string,
-  kind: UserSignatureAssetKind
-): Promise<Blob | null> => (kind === 'signature' ? service.load(uid) : service.load(uid, kind));
-
-const saveUserAsset = (
-  service: UserSignatureService,
-  uid: string,
-  file: File,
-  kind: UserSignatureAssetKind
-): Promise<void> =>
-  kind === 'signature' ? service.save(uid, file) : service.save(uid, file, kind);
-
-const removeUserAsset = (
-  service: UserSignatureService,
-  uid: string,
-  kind: UserSignatureAssetKind
-): Promise<void> => (kind === 'signature' ? service.remove(uid) : service.remove(uid, kind));
 
 /**
  * The person's signature (or stamp) as an object URL, held only while the caller is mounted.
@@ -77,20 +55,20 @@ export const useUserSignatureImage = (
   const epoch = useSessionEpoch();
   const storeRevision = useSyncExternalStore(
     subscribeToAssetStore,
-    getAssetStoreRevision,
-    getAssetStoreRevision
+    () => assetStoreRevision[kind],
+    () => 0
   );
   const key = uid ? `${uid}|${kind}|${epoch}|${reloadToken}|${storeRevision}` : '';
-  const [loaded, setLoaded] = useState<{ key: string; image: UserSignatureImage }>({
-    key: '',
-    image: NONE,
-  });
+  const [loaded, setLoaded] = useState<{ key: string; image: UserSignatureImage } | null>(null);
+
+  // Once revoked, an old URL must stay discarded even if the same key returns.
+  if (loaded && loaded.key !== key) setLoaded(null);
 
   useEffect(() => {
     if (!uid) return;
     let active = true;
     let objectUrl: string | null = null;
-    loadUserAsset(service, uid, kind).then(
+    service.load(uid, kind).then(
       blob => {
         if (!active) return;
         if (blob) objectUrl = URL.createObjectURL(blob);
@@ -107,7 +85,7 @@ export const useUserSignatureImage = (
   }, [uid, kind, key, service]);
 
   if (!uid) return NONE;
-  return loaded.key === key ? loaded.image : LOADING;
+  return loaded?.key === key ? loaded.image : LOADING;
 };
 
 const FALLBACK_AUTH_CONTEXT = createContext<AuthContextType | undefined>(undefined);
@@ -149,10 +127,8 @@ export const useUserSignatureEditor = (
       setMessages(prev => ({ ...prev, [kind]: null }));
       try {
         await operation();
-        setReloadTokens(prev => ({ ...prev, [kind]: prev[kind] + 1 }));
-        if (service === userSignatureService) {
-          notifyUserSignatureAssetsChanged();
-        }
+        if (service === userSignatureService) notifyAssetChanged(kind);
+        else setReloadTokens(prev => ({ ...prev, [kind]: prev[kind] + 1 }));
       } catch {
         setMessages(prev => ({ ...prev, [kind]: failure }));
       } finally {
@@ -172,7 +148,7 @@ export const useUserSignatureEditor = (
       }
       const failure =
         kind === 'stamp' ? 'No se pudo guardar el timbre.' : 'No se pudo guardar la firma.';
-      void run(kind, () => saveUserAsset(service, uid, file, kind), failure);
+      void run(kind, () => service.save(uid, file, kind), failure);
     },
     [run, service, uid]
   );
@@ -181,7 +157,7 @@ export const useUserSignatureEditor = (
     (kind: UserSignatureAssetKind) => {
       const failure =
         kind === 'stamp' ? 'No se pudo eliminar el timbre.' : 'No se pudo eliminar la firma.';
-      void run(kind, () => removeUserAsset(service, uid, kind), failure);
+      void run(kind, () => service.remove(uid, kind), failure);
     },
     [run, service, uid]
   );

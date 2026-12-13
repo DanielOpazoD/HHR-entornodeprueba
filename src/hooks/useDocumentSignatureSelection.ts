@@ -55,22 +55,27 @@ const useAssetSlot = (
   const ownerKey = `${uid ?? ''}|${epoch}`;
   const includeScopeKey = `${ownerKey}|${scopeKey}|${defaultInclude ? '1' : '0'}`;
   const [reloadToken, setReloadToken] = useState(0);
-  const saved = useUserSignatureImage(uid, reloadToken, undefined, kind);
   const [localState, setLocalState] = useState<{ ownerKey: string; url: string | null }>({
     ownerKey,
     url: null,
   });
-  const [includeState, setIncludeState] = useState<{ key: string; value: boolean }>({
-    key: includeScopeKey,
-    value: defaultInclude,
-  });
+  const [includeState, setIncludeState] = useState<{ key: string; value: boolean } | null>(null);
+  // A colleague's draft only needs the asset the viewer selects. Keep it through further toggles.
+  const selected = includeState?.key === includeScopeKey;
+  if (includeState && !selected) setIncludeState(null);
+  const saved = useUserSignatureImage(
+    defaultInclude || selected ? uid : null,
+    reloadToken,
+    undefined,
+    kind
+  );
   const [errorState, setErrorState] = useState<{ ownerKey: string; message: string }>({
     ownerKey,
     message: '',
   });
   const owned = useRef<string | null>(null);
 
-  const include = includeState.key === includeScopeKey ? includeState.value : defaultInclude;
+  const include = selected ? includeState.value : defaultInclude;
   const setInclude = useCallback(
     (value: boolean) => {
       setIncludeState({ key: includeScopeKey, value });

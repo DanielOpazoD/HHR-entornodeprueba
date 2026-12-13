@@ -1,9 +1,19 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExamRequestModal } from '@/features/census/components/exam-request/ExamRequestModal';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
+import { useUserSignatureEditor } from '@/hooks/useUserSignatureImage';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { PatientData } from '@/types/domain/patient';
 import type { UserSignatureAssetKind } from '@/services/user-profile/userSignatureService';
@@ -60,7 +70,7 @@ describe('Lab request signature and stamp', () => {
     const stampImg = await within(signatureRow()).findByRole('img', { name: 'Timbre' });
     expect(sigImg).toHaveAttribute('src', 'blob:activo-1');
     expect(stampImg).toHaveAttribute('src', 'blob:activo-2');
-    expect(loadSignature).toHaveBeenCalledWith('firmante-1');
+    expect(loadSignature).toHaveBeenCalledWith('firmante-1', 'signature');
     expect(loadSignature).toHaveBeenCalledWith('firmante-1', 'stamp');
 
     // Toggle stamp off while keeping signature
@@ -73,10 +83,34 @@ describe('Lab request signature and stamp', () => {
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
   });
 
+  it('refreshes only the changed asset in both the editor and the open order', async () => {
+    loadSignature.mockResolvedValue(new Blob(['asset'], { type: 'image/png' }));
+    renderAs('firmante-1');
+    const { result } = renderHook(() => useUserSignatureEditor('firmante-1'));
+    await waitFor(() => expect(result.current.stamp.status).toBe('ready'));
+    const stamp = within(signatureRow()).getByRole('img', { name: 'Timbre' }).getAttribute('src');
+    const signature = result.current.signature.url;
+    loadSignature.mockClear();
+
+    await act(async () => {
+      result.current.saveAsset(
+        'signature',
+        new File(['update'], 'firma.png', { type: 'image/png' })
+      );
+    });
+    expect(loadSignature).toHaveBeenCalledTimes(2);
+    expect(result.current.signature.status).toBe('ready');
+    expect(result.current.signature.url).not.toBe(signature);
+    expect(within(signatureRow()).getByRole('img', { name: 'Timbre' })).toHaveAttribute(
+      'src',
+      stamp
+    );
+  });
+
   it('leaves the line blank when the person has neither signature nor stamp, or nobody is signed in', async () => {
     loadSignature.mockResolvedValue(null);
     renderAs('sin-firma');
-    await waitFor(() => expect(loadSignature).toHaveBeenCalledWith('sin-firma'));
+    await waitFor(() => expect(loadSignature).toHaveBeenCalledWith('sin-firma', 'signature'));
     await waitFor(() => expect(loadSignature).toHaveBeenCalledWith('sin-firma', 'stamp'));
     expect(within(signatureRow()).queryByRole('img')).not.toBeInTheDocument();
     cleanup();

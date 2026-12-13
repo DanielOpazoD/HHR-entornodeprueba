@@ -76,6 +76,27 @@ describe('PR 2 signature selection, PDF positioner, imaging marks & image utils'
     expect(result.current.signature.localUrl).toBeNull();
   });
 
+  it('drops an opt-in when leaving a draft and never restores a revoked preview', async () => {
+    loadUserSignature
+      .mockResolvedValueOnce(new Blob(['sig']))
+      .mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = renderHook(
+      (scopeKey: string) =>
+        useDocumentSignatureSelection('u1', { defaultInclude: false, scopeKey }),
+      { initialProps: 'first' }
+    );
+    act(() => result.current.signature.setInclude(true));
+    await waitFor(() => expect(result.current.signature.url).toBe('blob:test-1'));
+    rerender('other');
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-1');
+    rerender('first');
+    expect(result.current.signature.include).toBe(false);
+    expect(loadUserSignature).toHaveBeenCalledTimes(1);
+    act(() => result.current.signature.setInclude(true));
+    expect(result.current.signature.busy).toBe(true);
+    expect(result.current.signature.url).toBeNull();
+  });
+
   it('renders PdfSignaturePositionerModal fallback cleanly on fetch failure and applies placement', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 404 }));
     loadPdfJsTextRuntime.mockResolvedValue({});
