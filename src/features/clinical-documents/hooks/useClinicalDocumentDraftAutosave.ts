@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject } from 'react';
 
 import { executePersistClinicalDocumentEditorDraft } from '@/features/clinical-documents/use-cases/clinicalDocumentEditorUseCases';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useAuditContext } from '@/context/AuditContext';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
@@ -48,7 +49,8 @@ export const useClinicalDocumentDraftAutosave = ({
   const { logClinicalDocumentEdited } = useAuditContext();
   const autosaveTimerRef = useRef<number | null>(null);
   const latestAutosaveRequestIdRef = useRef(0);
-  const scheduledDraftIdRef = useRef<string | null>(null);
+  const canSave = canEdit && !!user && !draft?.isLocked && !hasPendingRemoteUpdate;
+  const retrySnapshotRef = useLatestRef(canSave ? pendingSnapshot : null);
   const pendingAutosaveRef = useRef<{
     draft: ClinicalDocumentRecord;
     requestedSnapshot: string;
@@ -69,6 +71,16 @@ export const useClinicalDocumentDraftAutosave = ({
       latestAutosaveRequestIdRef.current += 1;
       const requestId = latestAutosaveRequestIdRef.current;
       dispatch({ type: 'AUTOSAVE_REQUESTED' });
+      // A late failure must not requeue a resolved edit or a conflicted draft.
+      const retainForRetry = () => {
+        if (
+          !pendingAutosaveRef.current &&
+          draftRef.current?.id === record.id &&
+          retrySnapshotRef.current === requestedSnapshot
+        ) {
+          pendingAutosaveRef.current = { draft: record, requestedSnapshot };
+        }
+      };
       const recordCriticalSave = (
         recordToTrack: ClinicalDocumentRecord,
         outcome: 'success' | 'failed',
@@ -144,10 +156,7 @@ export const useClinicalDocumentDraftAutosave = ({
           context: { documentId: record.id },
         });
         recordCriticalSave(record, 'failed', [failureIssue]);
-        if (!pendingAutosaveRef.current && draftRef.current?.id === record.id) {
-          pendingAutosaveRef.current = { draft: record, requestedSnapshot };
-          scheduledDraftIdRef.current = record.id;
-        }
+        retainForRetry();
         dispatch({ type: 'AUTOSAVE_FAILED', message: failureIssue });
       } catch (error) {
         if (requestId !== latestAutosaveRequestIdRef.current) {
@@ -165,16 +174,14 @@ export const useClinicalDocumentDraftAutosave = ({
           context: { documentId: record.id },
         });
         recordCriticalSave(record, 'failed', [failureMessage]);
-        if (!pendingAutosaveRef.current && draftRef.current?.id === record.id) {
-          pendingAutosaveRef.current = { draft: record, requestedSnapshot };
-          scheduledDraftIdRef.current = record.id;
-        }
+        retainForRetry();
         dispatch({ type: 'AUTOSAVE_FAILED', message: failureMessage });
       }
     },
     [
       dispatch,
       draftRef,
+      retrySnapshotRef,
       hospitalId,
       lastPersistedSnapshotRef,
       logClinicalDocumentEdited,
@@ -195,67 +202,34 @@ export const useClinicalDocumentDraftAutosave = ({
     }
 
     pendingAutosaveRef.current = null;
-    scheduledDraftIdRef.current = null;
     void performAutosave({
       record: pendingAutosave.draft,
       requestedSnapshot: pendingAutosave.requestedSnapshot,
     });
   }, [performAutosave]);
 
-  const flushPendingAutosaveRef = useRef(flushPendingAutosave);
+  const flushPendingAutosaveRef = useLatestRef(flushPendingAutosave);
 
   useEffect(() => {
-    flushPendingAutosaveRef.current = flushPendingAutosave;
-  }, [flushPendingAutosave]);
-
-  useEffect(() => {
-    const pendingAutosave = pendingAutosaveRef.current;
-    if (
-      pendingAutosave &&
-      scheduledDraftIdRef.current &&
-      (draft?.id ?? null) !== scheduledDraftIdRef.current
-    ) {
-      if (autosaveTimerRef.current) {
-        window.clearTimeout(autosaveTimerRef.current);
-        autosaveTimerRef.current = null;
-      }
-
+    const pending = pendingAutosaveRef.current;
+    if (!user || !canEdit) {
       pendingAutosaveRef.current = null;
-      scheduledDraftIdRef.current = null;
-      void performAutosave({
-        record: pendingAutosave.draft,
-        requestedSnapshot: pendingAutosave.requestedSnapshot,
-      });
-    }
-
-    if (!draft || !canEdit || draft.isLocked || !isActive || !user || hasPendingRemoteUpdate) {
       return;
     }
+    if (pending && pending.draft.id !== draft?.id) flushPendingAutosave();
+    if (!draft || !canSave) {
+      pendingAutosaveRef.current = null;
+      return;
+    }
+    if (!isActive) return;
 
     if (pendingSnapshot === null || pendingSnapshot === lastPersistedSnapshotRef.current) {
       pendingAutosaveRef.current = null;
       return;
     }
 
-    if (autosaveTimerRef.current) {
-      window.clearTimeout(autosaveTimerRef.current);
-    }
-
-    pendingAutosaveRef.current = {
-      draft,
-      requestedSnapshot: pendingSnapshot,
-    };
-    scheduledDraftIdRef.current = draft.id;
-
-    autosaveTimerRef.current = window.setTimeout(async () => {
-      autosaveTimerRef.current = null;
-      pendingAutosaveRef.current = null;
-      scheduledDraftIdRef.current = null;
-      await performAutosave({
-        record: draft,
-        requestedSnapshot: pendingSnapshot,
-      });
-    }, AUTOSAVE_DELAY_MS);
+    pendingAutosaveRef.current = { draft, requestedSnapshot: pendingSnapshot };
+    autosaveTimerRef.current = window.setTimeout(flushPendingAutosave, AUTOSAVE_DELAY_MS);
 
     return () => {
       if (autosaveTimerRef.current) {
@@ -266,16 +240,16 @@ export const useClinicalDocumentDraftAutosave = ({
   }, [
     canEdit,
     draft,
-    hasPendingRemoteUpdate,
+    canSave,
     pendingSnapshot,
     isActive,
     lastPersistedSnapshotRef,
-    performAutosave,
+    flushPendingAutosave,
     user,
   ]);
 
   useEffect(() => {
-    if (!isActive || !canEdit || hasPendingRemoteUpdate || typeof window === 'undefined') {
+    if (!isActive || !canSave || typeof window === 'undefined') {
       return;
     }
     const handleOnline = () => {
@@ -285,7 +259,7 @@ export const useClinicalDocumentDraftAutosave = ({
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [canEdit, flushPendingAutosave, hasPendingRemoteUpdate, isActive]);
+  }, [canSave, flushPendingAutosave, isActive]);
 
   useEffect(() => {
     if (isActive) {
@@ -299,7 +273,7 @@ export const useClinicalDocumentDraftAutosave = ({
     () => () => {
       flushPendingAutosaveRef.current();
     },
-    []
+    [flushPendingAutosaveRef]
   );
 
   return flushPendingAutosave;

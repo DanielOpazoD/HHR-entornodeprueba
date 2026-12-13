@@ -7,7 +7,10 @@ import {
   callRayenClinicalEnrichmentBatch,
   type RayenClinicalEnrichmentBatchPayload,
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
-import { clinicalEnrichmentTargetKey } from './clinicalEnrichmentBatchPayload';
+import {
+  clinicalEnrichmentTargetKey,
+  summarizeClinicalEnrichmentSections,
+} from './clinicalEnrichmentBatchPayload';
 
 const errorCode = (error: unknown): string =>
   String((error as { code?: unknown })?.code || '')
@@ -130,18 +133,10 @@ export const assertCommittedResponse = (
   ) {
     throw new Error('El backend devolvió una confirmación inválida para el lote clínico.');
   }
-  const requestedTargetKeys = new Set([
-    ...payload.patches.map(clinicalEnrichmentTargetKey),
-    ...(payload.checkpoints ?? []).map(clinicalEnrichmentTargetKey),
-  ]);
-  const requestedFields =
-    payload.patches.reduce((total, patch) => total + Object.keys(patch.fields).length, 0) +
-    (payload.checkpoints?.length ?? 0);
-  const checkpointKeys = new Set((payload.checkpoints ?? []).map(clinicalEnrichmentTargetKey));
-  const clinicalKeys = new Set(payload.patches.map(clinicalEnrichmentTargetKey));
-  const checkpointOnlyTargets = [...checkpointKeys].filter(key => !clinicalKeys.has(key)).length;
+  const summary = summarizeClinicalEnrichmentSections(payload.patches, payload.checkpoints ?? []);
   const countsMatch =
-    response.targetCount === requestedTargetKeys.size && response.fieldCount === requestedFields;
+    response.targetCount === summary.clinicalTargets + summary.checkpointOnlyTargets &&
+    response.fieldCount === summary.requestedFields;
   const parity =
     response.authorityStatus === 'idempotent' && countsMatch
       ? 'matched'
@@ -154,12 +149,8 @@ export const assertCommittedResponse = (
     throw new Error('El backend no confirmó paridad para el lote clínico aplicado.');
   }
   return {
-    mode: payload.mode,
+    ...summary,
     parity,
-    clinicalTargets: clinicalKeys.size,
-    checkpointTargets: checkpointKeys.size,
-    checkpointOnlyTargets,
-    requestedFields,
     backendTargets: response.targetCount,
     backendFields: response.fieldCount,
   };

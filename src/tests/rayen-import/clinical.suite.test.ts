@@ -370,6 +370,20 @@ describe('clinicalBatchFieldConflictIsolation', () => {
   };
 
   describe('clinical batch when one patient changed concurrently', () => {
+    it('reports no updates when the server already has the three readings', async () => {
+      const { result, payloads } = await persistAgainst(record({ R1: 82, R2: 82, R3: 82 }, 2));
+      expect(payloads).toEqual([]);
+      expect(result).toMatchObject({ patched: 0, errors: [] });
+    });
+
+    it('counts only the remaining change, excluding an identical reading and a conflict', async () => {
+      const { result, payloads } = await persistAgainst(record({ R1: 82, R2: 75 }, 2));
+      expect(payloads).toHaveLength(1);
+      expect(payloads[0]!.patches.map(patch => patch.bedId)).toEqual(['R3']);
+      expect(result.errors.map(error => error.bedId)).toEqual(['R2']);
+      expect(result.patched).toBe(1);
+    });
+
     it('writes the other patients and leaves only the changed one pending', async () => {
       // Someone saved a newer heart rate for the second patient after the run read its base.
       const current = record({ R2: 75 }, 2);

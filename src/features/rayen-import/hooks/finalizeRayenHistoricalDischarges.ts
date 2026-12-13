@@ -54,34 +54,44 @@ export const finalizeRayenHistoricalDischarges = async (
   return runExclusiveDailyRecordWrite(result.record.date, async dailyRecordWriteLease => {
     let confirmed = result.record;
     for (const entry of entries) {
-      const historical = await repository.getAuthoritativeForDate(entry.correctedDay!);
+      const day = entry.correctedDay;
+      if (!day || day >= result.record.date) throw conflict();
       const original = result.record.beds[entry.bedId];
-      if (!historical || !hasConfirmedMovement(historical, entry)) {
-        throw new Error(
-          'El egreso histórico aún no está confirmado; la cama se conserva para reintentar.'
-        );
-      }
       if (!original || !matchesDischargeSubject(original, entry)) throw conflict();
-      // Clearing a parent also removes its crib. Require separately recorded evidence for that
-      // exact newborn, rather than treating the parent's movement as permission to erase both.
-      if (original.clinicalCrib && hasCribOccupant(original.clinicalCrib)) {
-        const cribEpisode = entry.associatedClinicalCrib?.clinicalEpisodeId;
-        if (
-          !cribEpisode ||
-          original.clinicalCrib.clinicalEpisodeId !== cribEpisode ||
-          !hasConfirmedMovement(historical, {
+      const readHistory = async () => {
+        const history = await repository.getAuthoritativeForDate(day);
+        if (history && history.date !== day) throw conflict();
+        if (!history || !hasConfirmedMovement(history, entry)) {
+          throw new Error(
+            'El egreso histórico aún no está confirmado; la cama se conserva para reintentar.'
+          );
+        }
+        return history;
+      };
+      const cribConfirmed = (history: DailyRecord, crib: PatientData | undefined) => {
+        if (!crib || !hasCribOccupant(crib)) return true;
+        const episode = entry.associatedClinicalCrib?.clinicalEpisodeId;
+        return Boolean(
+          episode &&
+          crib.clinicalEpisodeId === episode &&
+          hasConfirmedMovement(history, {
             ...entry,
-            encounterId: cribEpisode,
-            expectedOccupant: { clinicalEpisodeId: cribEpisode, rut: original.clinicalCrib.rut },
+            encounterId: episode,
+            expectedOccupant: { clinicalEpisodeId: episode, rut: crib.rut },
           })
-        ) {
+        );
+      };
+      // For an occupied crib retain the independent newborn check before and inside
+      // the write turn. Otherwise the authoritative read inside the turn suffices.
+      if (!clearHistoricalOccupants || hasCribOccupant(original.clinicalCrib)) {
+        if (!cribConfirmed(await readHistory(), original.clinicalCrib)) {
           throw new Error('La cuna asociada requiere confirmar su propio egreso histórico.');
         }
       }
       if (clearHistoricalOccupants) {
-        await runExclusiveDailyRecordWrite(historical.date, async historicalLease => {
-          const fresh = await repository.getAuthoritativeForDate(historical.date);
-          if (!fresh || !hasConfirmedMovement(fresh, entry)) throw conflict();
+        await runExclusiveDailyRecordWrite(day, async historicalLease => {
+          const fresh = await readHistory();
+          if (!cribConfirmed(fresh, original.clinicalCrib)) throw conflict();
           const occupied = Object.entries(fresh.beds).filter(
             ([, patient]) => patient.patientName && matchesDischargeSubject(patient, entry)
           );
@@ -92,21 +102,7 @@ export const finalizeRayenHistoricalDischarges = async (
             throw new Error('El censo histórico fue firmado después de la revisión.');
           }
           const [bedId, patient] = matched;
-          if (
-            patient.clinicalCrib &&
-            hasCribOccupant(patient.clinicalCrib) &&
-            (!entry.associatedClinicalCrib?.clinicalEpisodeId ||
-              patient.clinicalCrib.clinicalEpisodeId !==
-                entry.associatedClinicalCrib.clinicalEpisodeId ||
-              !hasConfirmedMovement(fresh, {
-                ...entry,
-                expectedOccupant: {
-                  clinicalEpisodeId: patient.clinicalCrib.clinicalEpisodeId,
-                  rut: patient.clinicalCrib.rut,
-                },
-              }))
-          )
-            throw conflict();
+          if (!cribConfirmed(fresh, patient.clinicalCrib)) throw conflict();
           const patch: DailyRecordPatch = {};
           patch[`beds.${bedId}`] = {
             ...EMPTY_PATIENT,
@@ -134,7 +130,9 @@ export const finalizeRayenHistoricalDischarges = async (
             write.confirmedRecord.date !== fresh.date ||
             write.confirmedRecord.beds[bedId]?.patientName ||
             write.confirmedRecord.beds[bedId]?.clinicalCrib ||
-            !hasConfirmedMovement(write.confirmedRecord, entry)
+            !hasConfirmedMovement(write.confirmedRecord, entry) ||
+            !cribConfirmed(write.confirmedRecord, original.clinicalCrib) ||
+            !cribConfirmed(write.confirmedRecord, patient.clinicalCrib)
           )
             throw conflict();
           await setRemoteConfirmedDailyRecordQueryData(
@@ -145,7 +143,12 @@ export const finalizeRayenHistoricalDischarges = async (
         });
       }
       const current = await repository.getAuthoritativeForDate(result.record.date);
-      if (!current || current.rayenSync?.runId !== result.confirmedHandoff.runId) throw conflict();
+      if (
+        !current ||
+        current.date !== result.record.date ||
+        current.rayenSync?.runId !== result.confirmedHandoff.runId
+      )
+        throw conflict();
       const currentBed = current.beds[entry.bedId];
       if (!currentBed?.patientName && !currentBed?.clinicalCrib) {
         const reviewedEpisodeStillPresent = Object.values(current.beds).some(patient =>

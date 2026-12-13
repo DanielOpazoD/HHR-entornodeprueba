@@ -8,6 +8,8 @@ import type { BedDefinition } from '@/types/domain/beds';
 import { BedType } from '@/types/domain/beds';
 import type { TableColumnConfig } from '@/context/TableConfigContext';
 
+import { buildOccupiedPatientRowIndicators } from '@/features/census/controllers/patientRowIndicatorsController';
+vi.mock('@/features/census/controllers/patientRowIndicatorsController', { spy: true });
 const patientRowSpy = vi.fn();
 const emptyBedRowSpy = vi.fn();
 const { pendingClearTargetsMock, pendingCribCreatesMock } = vi.hoisted(() => ({
@@ -23,11 +25,21 @@ vi.mock('@/features/census/hooks/usePendingBedClearIds', () => ({
   usePendingClinicalCribCreates: () => pendingCribCreatesMock,
 }));
 
-vi.mock('@/features/census/components/PatientRow', () => ({
-  PatientRow: (props: { bed: BedDefinition; actionMenuAlign: 'top' | 'bottom' }) => {
+vi.mock('@/features/census/components/patient-row/usePatientRowModel', () => ({
+  usePatientRowModel: (props: unknown) => {
     patientRowSpy(props);
-    return <tr data-testid={`patient-row-${props.bed.id}`} />;
+    return { mainRowProps: {}, subRowProps: {}, modalsProps: {} };
   },
+}));
+const mainView = vi.fn();
+vi.mock('@/features/census/components/patient-row/PatientMainRowView', () => ({
+  PatientMainRowView: (props: unknown) => {
+    mainView(props);
+    return <tr />;
+  },
+}));
+vi.mock('@/features/census/components/patient-row/PatientSubRowView', () => ({
+  PatientSubRowView: () => <tr />,
 }));
 
 vi.mock('@/features/census/components/EmptyBedRow', () => ({
@@ -57,6 +69,7 @@ describe('CensusTableBody', () => {
     pendingCribCreatesMock.clear();
     patientRowSpy.mockClear();
     emptyBedRowSpy.mockClear();
+    mainView.mockClear();
   });
 
   const columns: TableColumnConfig = {
@@ -109,11 +122,50 @@ describe('CensusTableBody', () => {
     expect(patientRowSpy.mock.calls[2][0].actionMenuAlign).toBe('bottom');
     expect(patientRowSpy.mock.calls[5][0].actionMenuAlign).toBe('bottom');
     expect(patientRowSpy.mock.calls[0][0].role).toBe('viewer');
-    expect(patientRowSpy.mock.calls[0][0].accessProfile).toBeUndefined();
+    expect(patientRowSpy.mock.calls[0][0].accessProfile).toBe('default');
     expect(patientRowSpy.mock.calls[0][0].indicators).toEqual({
       hasClinicalDocument: false,
       isNewAdmission: false,
     });
+  });
+
+  it('only recalculates indicators for the affected bed, including same-day readmission', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      kind: 'occupied' as const,
+      id: String(i),
+      bed: { id: String(i), name: String(i), type: BedType.MEDIA, isCuna: false },
+      data: DataFactory.createMockPatient(String(i), {
+        rut: String(i),
+        admissionDate: '2026-02-12',
+      }),
+      isSubRow: false,
+    }));
+    const props = {
+      unifiedRows: rows,
+      currentDateString: '2026-02-15',
+      readOnly: false,
+      columns,
+      visibleColumnCount: 9,
+      bedTypes: {},
+      onAction: vi.fn(),
+      onActivateEmptyBed: vi.fn(),
+    };
+    const table = (dischargedRuts: Set<string>) => (
+      <table>
+        <CensusTableBody
+          {...props}
+          clinicalDocumentCountsByBedId={{}}
+          dischargedRuts={dischargedRuts}
+        />
+      </table>
+    );
+    const { rerender } = render(table(new Set()));
+    vi.mocked(buildOccupiedPatientRowIndicators).mockClear();
+    rerender(table(new Set(['1'])));
+    expect(patientRowSpy.mock.lastCall?.[0].indicators.isNewAdmission).toBe(true);
+    expect(buildOccupiedPatientRowIndicators).toHaveBeenCalledTimes(1);
+    rerender(table(new Set(['1'])));
+    expect(buildOccupiedPatientRowIndicators).toHaveBeenCalledTimes(1);
   });
 
   it('forwards specialist census access profile to each patient row', () => {
@@ -193,8 +245,8 @@ describe('CensusTableBody', () => {
       </table>
     );
 
-    expect(patientRowSpy.mock.calls[0][0].clinicalDocumentCount).toBe(2);
-    expect(patientRowSpy.mock.calls[1][0].clinicalDocumentCount).toBeUndefined();
+    expect(mainView.mock.calls[0][0].clinicalDocumentCount).toBe(2);
+    expect(mainView).toHaveBeenCalledOnce();
     expect(patientRowSpy.mock.calls[0][0].indicators).toEqual({
       hasClinicalDocument: true,
       isNewAdmission: true,
@@ -205,43 +257,46 @@ describe('CensusTableBody', () => {
     });
   });
 
-  it('treats early next-day admissions as current clinical-day admissions', () => {
-    patientRowSpy.mockClear();
-    const unifiedRows: UnifiedBedRow[] = [
-      {
-        kind: 'occupied',
-        id: 'row-main',
-        bed: { id: 'R1', name: 'R1', type: BedType.MEDIA, isCuna: false },
-        data: DataFactory.createMockPatient('R1', {
-          admissionDate: '2026-02-16',
-          admissionTime: '02:10',
-        }),
-        isSubRow: false,
-      },
-    ];
+  it.each(['02:10', '07:30'])(
+    'treats next-day admission at %s as current clinical-day admission',
+    admissionTime => {
+      patientRowSpy.mockClear();
+      const unifiedRows: UnifiedBedRow[] = [
+        {
+          kind: 'occupied',
+          id: 'row-main',
+          bed: { id: 'R1', name: 'R1', type: BedType.MEDIA, isCuna: false },
+          data: DataFactory.createMockPatient('R1', {
+            admissionDate: '2026-02-16',
+            admissionTime,
+          }),
+          isSubRow: false,
+        },
+      ];
 
-    render(
-      <table>
-        <CensusTableBody
-          unifiedRows={unifiedRows}
-          currentDateString="2026-02-15"
-          readOnly={false}
-          columns={columns}
-          visibleColumnCount={9}
-          bedTypes={{}}
-          role="nurse_hospital"
-          clinicalDocumentCountsByBedId={{ R1: 2 }}
-          onAction={vi.fn()}
-          onActivateEmptyBed={vi.fn()}
-        />
-      </table>
-    );
+      render(
+        <table>
+          <CensusTableBody
+            unifiedRows={unifiedRows}
+            currentDateString="2026-02-15"
+            readOnly={false}
+            columns={columns}
+            visibleColumnCount={9}
+            bedTypes={{}}
+            role="nurse_hospital"
+            clinicalDocumentCountsByBedId={{ R1: 2 }}
+            onAction={vi.fn()}
+            onActivateEmptyBed={vi.fn()}
+          />
+        </table>
+      );
 
-    expect(patientRowSpy.mock.calls[0][0].indicators).toEqual({
-      hasClinicalDocument: true,
-      isNewAdmission: true,
-    });
-  });
+      expect(patientRowSpy.mock.calls[0][0].indicators).toEqual({
+        hasClinicalDocument: true,
+        isNewAdmission: true,
+      });
+    }
+  );
 
   it('renders empty bed rows and forwards empty bed activation', () => {
     emptyBedRowSpy.mockClear();

@@ -265,13 +265,29 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
           { date: DISCHARGE_DAY, record: historicalRecord }
         );
 
-        await expect(page.getByTestId('census-table')).toBeVisible({ timeout: 20_000 });
+        const table = page.getByTestId('census-table');
+        await expect(table).toBeVisible({ timeout: 20_000 });
+        // Admission and discharge change the body height, but must not shift the header
+        // or resize any column while the source or one of the writes is pending.
+        const readColumns = () =>
+          table.locator('thead th').evaluateAll(headers =>
+            headers.map(header => {
+              const { x, y, width, height } = header.getBoundingClientRect();
+              return [x, y, width, height].map(Math.round);
+            })
+          );
         const syncButton = page.getByTestId('rayen-import-button');
         await expect(syncButton).toBeEnabled({ timeout: 30_000 });
+        await page.evaluate(() => document.fonts.ready);
+        const columns = await readColumns();
+        expect(columns.length).toBeGreaterThan(0);
+        const initialHeight = await table.evaluate(el => el.getBoundingClientRect().height);
         await syncButton.click();
 
         const preview = page.getByTestId('rayen-import-preview');
         await expect(preview).toBeVisible({ timeout: 30_000 });
+        expect(await readColumns()).toEqual(columns);
+        expect(await table.evaluate(el => el.getBoundingClientRect().height)).toBe(initialHeight);
         if (!alreadyFiled) {
           const originalViewport = page.viewportSize();
           const reviewScroll = preview.getByTestId('rayen-import-review-scroll');
@@ -360,6 +376,7 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         expect(currentWrite.payload.date).toBe(CENSUS_DAY);
         await expect(patientRows.getByTitle('Acciones', { exact: true })).toHaveCount(0);
         expect(await rowHeights()).toEqual(heightsBeforeWrite);
+        expect(await readColumns()).toEqual(columns);
         await currentWrite.succeed();
 
         // Authority must receive the movements and vacated bed together: a split patch would
@@ -382,6 +399,7 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
           });
         }
         expect(historicalWrite.payload.patch).toEqual({});
+        expect(await readColumns()).toEqual(columns);
         await historicalWrite.succeed();
 
         const clearCarriedOccupants = await authority.nextCall();
@@ -393,6 +411,7 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
             ? { presenceOnly: true }
             : { clinicalEpisodeId: NEWBORN_EPISODE },
         });
+        expect(await readColumns()).toEqual(columns);
         await clearCarriedOccupants.succeed();
 
         await expect(preview).not.toBeVisible({ timeout: 20_000 });

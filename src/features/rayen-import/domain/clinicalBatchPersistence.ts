@@ -105,9 +105,12 @@ export const persistClinicalBatch = async ({
       const excludedError = (operation: ClinicalFillPatchOperation) =>
         excluded.get(operationLogicalTargetKey(operation));
       return {
-        patched: operations.filter(
-          operation => !excludedError(operation) && (operation.clinicalFieldCount ?? 1) > 0
-        ).length,
+        // Revalidation can discard fields that another session has already saved.
+        patched:
+          result.batch?.clinicalTargets ??
+          operations.filter(
+            operation => !excludedError(operation) && (operation.clinicalFieldCount ?? 1) > 0
+          ).length,
         errors: operations.flatMap(operation => {
           const error = excludedError(operation);
           return error ? [patchError(operation, error)] : [];

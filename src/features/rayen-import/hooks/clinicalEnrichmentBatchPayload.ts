@@ -123,7 +123,7 @@ export const prepareClinicalEnrichmentBatchPayload = ({
     return cudyr?.source === CUDYR_DOCUMENTARY_SOURCE || cudyr?.documentaryEvidence;
   });
   const evidence = summarizeClinicalEnrichmentSections(patches, checkpoints);
-  const targetCount = new Set([...patches, ...checkpoints].map(clinicalEnrichmentTargetKey)).size;
+  const targetCount = evidence.clinicalTargets + evidence.checkpointOnlyTargets;
   const sectionsPayload = { patches, ...(checkpoints.length > 0 ? { checkpoints } : {}) };
 
   if (

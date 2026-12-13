@@ -103,14 +103,12 @@ export const buildVisibleBedsFromSignature = (
 
 export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): CensusBedRows => {
   const unifiedRows: UnifiedBedRow[] = [];
-  let emptyBedCount = 0;
 
   visibleBeds.forEach(bed => {
     const bedData = beds?.[bed.id];
     if (!bedData || !hasVisibleBedOccupant(bedData)) {
       if (bed.activationMode !== 'historical') {
         unifiedRows.push({ kind: 'empty', id: bed.id, bed });
-        emptyBedCount++;
       }
       if (bedData) unifiedRows.push(...buildClinicalCribRows(bed, bedData));
       return;
@@ -119,10 +117,7 @@ export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): C
     unifiedRows.push(...buildOccupiedBedRows(bed, bedData));
   });
 
-  return {
-    unifiedRows,
-    emptyBedCount,
-  };
+  return { unifiedRows };
 };
 
 export const resolveVisibleBedTypes = ({

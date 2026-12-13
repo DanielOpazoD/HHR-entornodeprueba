@@ -1,75 +1,16 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
-import { buildOccupiedPatientRowIndicators } from '@/features/census/controllers/patientRowIndicatorsController';
-import type { CensusTableResolvedOccupiedRow } from '@/features/census/types/censusTableComponentContracts';
+import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 
-import type {
-  ClinicalDocumentCountsByBed,
-  UnifiedBedRow,
-} from '@/features/census/types/censusTableTypes';
-
-const MENU_ALIGN_BOTTOM_THRESHOLD = 4;
-
-const isOccupiedUnifiedBedRow = (
-  row: UnifiedBedRow
-): row is Extract<UnifiedBedRow, { kind: 'occupied' }> => row.kind === 'occupied';
-
-const buildResolvedOccupiedRow = (
-  row: Extract<UnifiedBedRow, { kind: 'occupied' }>,
-  index: number,
-  totalRows: number,
-  currentDateString: string,
-  clinicalDocumentCount: number | undefined,
-  dischargedRuts: ReadonlySet<string>
-): CensusTableResolvedOccupiedRow => ({
-  row,
-  clinicalDocumentCount,
-  actionMenuAlign: resolvePatientRowMenuAlign(index, totalRows),
-  indicators: buildOccupiedPatientRowIndicators({
-    isSubRow: row.isSubRow,
-    currentDateString,
-    firstSeenDate: row.data.firstSeenDate,
-    admissionDate: row.data.admissionDate,
-    admissionTime: row.data.admissionTime,
-    hasClinicalDocument: (clinicalDocumentCount ?? 0) > 0,
-    wasDischargedSameDay: Boolean(row.data.rut && dischargedRuts.has(row.data.rut)),
-  }),
-});
-
-export const resolvePatientRowMenuAlign = (index: number, totalRows: number): RowMenuAlign => {
-  return index >= totalRows - MENU_ALIGN_BOTTOM_THRESHOLD ? 'bottom' : 'top';
-};
-
-interface BuildResolvedOccupiedRowsParams {
-  unifiedRows: UnifiedBedRow[];
-  currentDateString: string;
-  clinicalDocumentCountsByBedId: ClinicalDocumentCountsByBed;
-  /**
-   * Set of patient RUTs that were discharged on this census day.
-   * Used to detect same-day readmissions for the new-admission badge.
-   */
-  dischargedRuts?: ReadonlySet<string>;
-}
-
-export const buildResolvedOccupiedRows = ({
-  unifiedRows,
-  currentDateString,
-  clinicalDocumentCountsByBedId,
-  dischargedRuts = new Set(),
-}: BuildResolvedOccupiedRowsParams): CensusTableResolvedOccupiedRow[] => {
-  const occupiedRows = unifiedRows.filter(isOccupiedUnifiedBedRow);
-
-  return occupiedRows.map((row, index) =>
-    buildResolvedOccupiedRow(
-      row,
-      index,
-      occupiedRows.length,
-      currentDateString,
-      row.isSubRow ? undefined : clinicalDocumentCountsByBedId[row.bed.id],
-      dischargedRuts
-    )
-  );
+// Only occupied rows (including cribs) count toward the last four menus.
+export const firstBottomMenuIndex = (rows: UnifiedBedRow[]): number => {
+  let occupied = 0;
+  for (let index = rows.length - 1; index >= 0; index--) {
+    if (rows[index]?.kind !== 'occupied') continue;
+    occupied += 1;
+    if (occupied === 4) return index;
+  }
+  return 0;
 };
 
 interface InjectPendingClinicalCribCreateRowsParams {

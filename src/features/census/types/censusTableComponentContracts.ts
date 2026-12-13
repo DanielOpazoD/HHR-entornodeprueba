@@ -8,10 +8,8 @@ import type {
   UnifiedBedRow,
 } from '@/features/census/types/censusTableTypes';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import type { RowMenuAlign } from '@/features/census/components/patient-row/patientRowContracts';
 
 import type { UserRole } from '@/types/authRoleTypes';
-import type { PatientActionMenuIndicators } from '@/features/census/components/patient-row/patientRowContracts';
 
 export interface CensusTableHeaderProps {
   scoresAction?: import('react').ReactNode;
@@ -42,11 +40,4 @@ export interface CensusTableBodyProps {
   dischargedRuts?: ReadonlySet<string>;
   onAction: (action: PatientRowAction, bedId: string, patient: PatientData) => void;
   onActivateEmptyBed: (bedId: string) => void;
-}
-
-export interface CensusTableResolvedOccupiedRow {
-  row: Extract<UnifiedBedRow, { kind: 'occupied' }>;
-  actionMenuAlign: RowMenuAlign;
-  clinicalDocumentCount?: number;
-  indicators: Required<PatientActionMenuIndicators>;
 }

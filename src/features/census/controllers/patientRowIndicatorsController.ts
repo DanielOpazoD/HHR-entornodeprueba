@@ -91,25 +91,6 @@ interface BuildOccupiedPatientRowIndicatorsParams {
   wasDischargedSameDay?: boolean;
 }
 
-const buildMainRowIndicators = ({
-  currentDateString,
-  firstSeenDate,
-  admissionDate,
-  admissionTime,
-  hasClinicalDocument,
-  wasDischargedSameDay,
-}: Omit<BuildOccupiedPatientRowIndicatorsParams, 'isSubRow'>): PatientRowResolvedIndicators =>
-  stableIndicators(
-    hasClinicalDocument,
-    Boolean(wasDischargedSameDay) ||
-      resolveIsNewAdmissionForRecord({
-        recordDate: currentDateString,
-        firstSeenDate,
-        admissionDate,
-        admissionTime,
-      })
-  );
-
 export const buildOccupiedPatientRowIndicators = ({
   isSubRow,
   currentDateString,
@@ -123,12 +104,14 @@ export const buildOccupiedPatientRowIndicators = ({
     return EMPTY_PATIENT_ROW_INDICATORS;
   }
 
-  return buildMainRowIndicators({
-    currentDateString,
-    firstSeenDate,
-    admissionDate,
-    admissionTime,
+  return stableIndicators(
     hasClinicalDocument,
-    wasDischargedSameDay,
-  });
+    Boolean(wasDischargedSameDay) ||
+      resolveIsNewAdmissionForRecord({
+        recordDate: currentDateString,
+        firstSeenDate,
+        admissionDate,
+        admissionTime,
+      })
+  );
 };

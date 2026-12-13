@@ -2,7 +2,7 @@ import React from 'react';
 import { EmptyBedRow } from '@/features/census/components/EmptyBedRow';
 import { PatientRow } from '@/features/census/components/PatientRow';
 import {
-  buildResolvedOccupiedRows,
+  firstBottomMenuIndex,
   injectPendingClinicalCribCreateRows,
 } from '@/features/census/controllers/censusTableBodyController';
 import type { CensusTableBodyProps } from '@/features/census/types/censusTableComponentContracts';
@@ -50,21 +50,11 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
       }),
     [unifiedRows, pendingCribCreates, pendingClearTargets.clinicalCribBedIds]
   );
-  const resolvedOccupiedMap = React.useMemo(() => {
-    const resolved = buildResolvedOccupiedRows({
-      unifiedRows: projectedRows,
-      currentDateString,
-      clinicalDocumentCountsByBedId,
-      dischargedRuts,
-    });
-    const map = new Map<string, (typeof resolved)[number]>();
-    resolved.forEach(entry => map.set(entry.row.id, entry));
-    return map;
-  }, [projectedRows, currentDateString, clinicalDocumentCountsByBedId, dischargedRuts]);
+  const bottomMenuStart = firstBottomMenuIndex(projectedRows);
 
   return (
     <tbody>
-      {projectedRows.map(row => {
+      {projectedRows.map((row, index) => {
         const isPendingBedClear = pendingClearTargets.bedIds.has(row.bed.id);
         const isPendingClinicalCribClear = pendingClearTargets.clinicalCribBedIds.has(row.bed.id);
 
@@ -98,9 +88,6 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
           );
         }
 
-        const resolved = resolvedOccupiedMap.get(row.id);
-        if (!resolved) return null;
-
         return (
           <PatientRow
             // A crib row is also keyed by its mother: another mother is another crib row (ID-05).
@@ -112,13 +99,17 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
             onAction={onAction}
             readOnly={readOnly || Boolean(row.isPendingCreate)}
             clinicalEditingDisabled={clinicalEditingDisabled}
-            actionMenuAlign={resolved.actionMenuAlign}
+            actionMenuAlign={index >= bottomMenuStart ? 'bottom' : 'top'}
             isSubRow={row.isSubRow}
             bedType={bedTypes[row.bed.id] ?? row.bed.type}
             role={role}
             accessProfile={accessProfile}
-            indicators={resolved.indicators}
-            clinicalDocumentCount={resolved.clinicalDocumentCount}
+            wasDischargedSameDay={Boolean(
+              !row.isSubRow && row.data.rut && dischargedRuts?.has(row.data.rut)
+            )}
+            clinicalDocumentCount={
+              row.isSubRow ? undefined : clinicalDocumentCountsByBedId[row.bed.id]
+            }
           />
         );
       })}

@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { resolvePatientRowModalMountState } from '@/features/census/controllers/patientRowModalRenderController';
 
-// Sub-components
+import { buildOccupiedPatientRowIndicators } from '../controllers/patientRowIndicatorsController';
 import { PatientSubRowView } from './patient-row/PatientSubRowView';
 import { PatientMainRowView } from './patient-row/PatientMainRowView';
 import { usePatientRowModel } from './patient-row/usePatientRowModel';
@@ -27,11 +27,34 @@ const PatientRowComponent: React.FC<PatientRowProps> = ({
   bedType,
   role,
   accessProfile = 'default',
-  indicators,
+  wasDischargedSameDay,
   style,
   isPendingClear = false,
   clinicalDocumentCount,
 }) => {
+  const { firstSeenDate, admissionDate, admissionTime } = data ?? {};
+  const hasClinicalDocument = (clinicalDocumentCount ?? 0) > 0;
+  const indicators = React.useMemo(
+    () =>
+      buildOccupiedPatientRowIndicators({
+        isSubRow,
+        currentDateString,
+        firstSeenDate,
+        admissionDate,
+        admissionTime,
+        hasClinicalDocument,
+        wasDischargedSameDay,
+      }),
+    [
+      isSubRow,
+      currentDateString,
+      firstSeenDate,
+      admissionDate,
+      admissionTime,
+      hasClinicalDocument,
+      wasDischargedSameDay,
+    ]
+  );
   const bindings = usePatientRowModel({
     bed,
     bedType,

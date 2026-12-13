@@ -199,7 +199,6 @@ describe('clinicalDocumentDraftReducer', () => {
 
     expect(committed.draft).toEqual(document);
     expect(committed.baseState.updatedAt).toBe('2026-03-06T12:45:00.000Z');
-    expect(committed.baseState.document).toEqual(autosaved);
     expect(committed.baseState.snapshot).toBe(JSON.stringify(document));
     expect(committed.isSaving).toBe(false);
   });
@@ -292,7 +291,7 @@ describe('clinicalDocumentDraftReducer', () => {
     expect(restored.draft?.sections.every(section => section.content === '')).toBe(true);
   });
 
-  it('swaps the visible draft without clearing base or staged remote state', () => {
+  it('switching documents discards the previous remote proposal and isolates the new draft', () => {
     const document = buildDocument();
     const visibleReplacement = {
       ...buildDocument(),
@@ -322,13 +321,13 @@ describe('clinicalDocumentDraftReducer', () => {
       type: 'LOAD_DOCUMENT',
       document: visibleReplacement,
       snapshot: JSON.stringify(visibleReplacement),
-      commitAsBase: false,
     });
 
     expect(swapped.draft?.title).toBe('Borrador visible alternativo');
-    expect(swapped.baseState.snapshot).toBe(originalSnapshot);
-    expect(swapped.hasPendingRemoteUpdate).toBe(true);
-    expect(swapped.pendingRemoteState.document?.audit.updatedAt).toBe('2026-03-06T13:30:00.000Z');
+    expect(swapped.draft?.sections).not.toBe(visibleReplacement.sections);
+    expect(swapped.baseState.snapshot).toBe(JSON.stringify(visibleReplacement));
+    expect(swapped.hasPendingRemoteUpdate).toBe(false);
+    expect(swapped.pendingRemoteState.document).toBeNull();
   });
 
   it('restores the original template structure while preserving patient values', () => {

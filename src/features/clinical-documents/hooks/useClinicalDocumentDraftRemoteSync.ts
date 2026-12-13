@@ -13,13 +13,14 @@ import {
 import type {
   ClinicalDocumentDraftAction,
   ClinicalDocumentDraftBaseState,
+  ClinicalDocumentPendingRemoteSnapshot,
 } from '@/features/clinical-documents/hooks/clinicalDocumentDraftReducer';
 
 interface UseClinicalDocumentDraftRemoteSyncParams {
   documents: ClinicalDocumentRecord[];
   selectedDocumentId: string | null;
   hasPendingRemoteUpdate: boolean;
-  pendingRemoteState: ClinicalDocumentDraftBaseState;
+  pendingRemoteState: ClinicalDocumentPendingRemoteSnapshot;
   dispatch: Dispatch<ClinicalDocumentDraftAction>;
   draftRef: MutableRefObject<ClinicalDocumentRecord | null>;
   draftDirtyRef: MutableRefObject<boolean>;

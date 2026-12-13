@@ -51,6 +51,18 @@ test('keeps long identity, vital grid, devices and open clinical panels legible 
     ['125', 1024, 666],
   ] as const) {
     await page.setViewportSize({ width, height });
+    const scores = page.locator('thead .census-column-scores');
+    const alerts = scores.getByRole('button', { name: 'Alertas' });
+    await expect(alerts).toBeVisible();
+    const scaleButton = scores.getByTestId('census-attention-filter-scale');
+    await expect(scaleButton).toBeVisible();
+    const headerFit = await scores.evaluate(cell => ({
+      height: cell.clientHeight,
+      overflow: cell.scrollWidth - cell.clientWidth,
+    }));
+    expect(headerFit.height).toBeLessThanOrEqual(40);
+    expect(headerFit.overflow).toBeLessThanOrEqual(1);
+
     const name = row.getByText(PATIENT);
     const vitals = row.locator('.census-vitals-grid');
     const vitalCell = vitals.locator('xpath=ancestor::td');

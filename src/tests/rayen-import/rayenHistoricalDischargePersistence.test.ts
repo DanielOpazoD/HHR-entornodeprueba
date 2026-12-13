@@ -217,6 +217,10 @@ describe('historical discharge structural-to-clinical handoff', () => {
         x.queryClient,
         true
       );
+      expect(x.repository.getAuthoritativeForDate.mock.calls.map(([day]) => day)).toEqual([
+        x.history.date,
+        x.applied.record.date,
+      ]);
       expect(x.patch).toHaveBeenCalledTimes(2);
       expect(x.patch.mock.calls[1][2]).toMatchObject({
         intentionalBedClear: { confirmedAssociatedCrib: { presenceOnly: true } },
@@ -378,6 +382,18 @@ describe('historical discharge structural-to-clinical handoff', () => {
     await expect(
       finalizeRayenHistoricalDischarges(x.applied, x.repository, x.queryClient)
     ).rejects.toThrow('aún no está confirmado');
+    expect(x.patch).not.toHaveBeenCalled();
+  });
+
+  it('rejects evidence returned for a different historical date before any clear', async () => {
+    const x = await setup();
+    x.repository.getAuthoritativeForDate.mockResolvedValueOnce({
+      ...x.history,
+      date: '2026-09-25',
+    });
+    await expect(
+      finalizeRayenHistoricalDischarges(x.applied, x.repository, x.queryClient, true)
+    ).rejects.toMatchObject({ name: 'ConcurrencyError' });
     expect(x.patch).not.toHaveBeenCalled();
   });
 

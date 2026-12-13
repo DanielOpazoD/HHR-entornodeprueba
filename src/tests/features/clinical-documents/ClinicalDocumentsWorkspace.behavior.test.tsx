@@ -385,8 +385,11 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
     });
 
     const antecedentesEditor = screen.getByRole('textbox', { name: /contenido antecedentes/i });
+    const workspace = screen.getByTestId('clinical-documents-workspace');
+    expect(workspace).not.toHaveAttribute('data-unsaved-changes');
     antecedentesEditor.innerHTML = 'Cambio local sin guardar';
     fireEvent.input(antecedentesEditor);
+    expect(workspace).toHaveAttribute('data-unsaved-changes', 'true');
 
     expect(subscriptionCallback).toBeTruthy();
     await act(async () => {
@@ -414,7 +417,7 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
     });
   });
 
-  it('keeps staged remote updates out of manual overwrite controls', async () => {
+  it('preserves local text until the user explicitly loads the incoming version', async () => {
     let subscriptionCallback: ((docs: ClinicalDocumentRecord[]) => void) | null = null;
     vi.mocked(ClinicalDocumentRepository.subscribeByEpisodeKeys).mockImplementation(
       (_episodeKeys, callback) => {
@@ -446,7 +449,9 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
           ...clinicalDocument,
           audit: {
             ...clinicalDocument.audit,
-            updatedAt: '2026-03-06T12:15:00.000Z',
+            updatedAt: new Date(
+              Date.parse(clinicalDocument.audit.updatedAt) + 60_000
+            ).toISOString(),
           },
           sections: clinicalDocument.sections.map(section =>
             section.id === 'antecedentes'
@@ -464,6 +469,14 @@ describe('ClinicalDocumentsWorkspace behavior', () => {
       expect(screen.queryByRole('button', { name: /descartar local/i })).not.toBeInTheDocument();
       expect(screen.queryByText('Cambio remoto definitivo')).not.toBeInTheDocument();
     });
+    expect(screen.getByText('Autoguardado en pausa')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mantener mis cambios' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar versión remota' }));
+    expect(await screen.findByText('Cambio remoto definitivo')).toBeVisible();
+    expect(screen.queryByText('Autoguardado en pausa')).toBeNull();
+    expect(screen.getByTestId('clinical-documents-workspace')).not.toHaveAttribute(
+      'data-unsaved-changes'
+    );
   });
 
   it('transitions stalled unconfirmed initial reads to error with retry instead of loading forever, and keeps loaded docs ready during local write echoes', async () => {

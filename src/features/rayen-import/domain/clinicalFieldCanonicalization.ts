@@ -16,19 +16,16 @@ export type CanonicalClinicalField =
   | 'clinicalAlerts'
   | 'fluidBalance';
 
-const sortedByCanonicalValue = <T>(items: T[]): T[] =>
-  [...items].sort((left, right) =>
-    canonicalizeClinicalValue(left).localeCompare(canonicalizeClinicalValue(right))
-  );
+// Compare exact keys, keeping duplicates. Locale collation can tie distinct strings
+// and leave the result dependent on the order in which the source returned them.
+const sortedKeys = (items: unknown[]): string[] => items.map(canonicalizeClinicalValue).sort();
 
 const normalizeItems = (value: unknown): unknown => {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) return value;
   const object = value as Record<string, unknown>;
   return {
     ...object,
-    ...(Array.isArray(object.items)
-      ? { items: sortedByCanonicalValue(object.items.map(normalizeItems)) }
-      : {}),
+    ...(Array.isArray(object.items) ? { items: sortedKeys(object.items.map(normalizeItems)) } : {}),
   };
 };
 
@@ -42,7 +39,7 @@ const normalizeEvaluationScores = (value: unknown): unknown => {
     ...(scores.downton ? { downton: normalizeItems(scores.downton) } : {}),
     ...(scores.cudyr ? { cudyr } : {}),
     ...(Array.isArray(scores.history)
-      ? { history: sortedByCanonicalValue(scores.history.map(normalizeItems)) }
+      ? { history: sortedKeys(scores.history.map(normalizeItems)) }
       : {}),
   };
 };
@@ -83,17 +80,12 @@ const normalizeClinicalFieldValue = (
   if (field === 'deviceDetails') return value ?? {};
   if (field === 'vitalSigns') return normalizeVitalForComparison(value);
   if (field === 'vitalSignsHistory') {
-    return sortedByCanonicalValue(
-      (Array.isArray(value) ? value : []).map(normalizeVitalForComparison)
-    );
+    return sortedKeys((Array.isArray(value) ? value : []).map(normalizeVitalForComparison));
   }
-  if (field === 'deviceInstanceHistory') {
-    return sortedByCanonicalValue<unknown>(Array.isArray(value) ? [...value] : []);
+  if (field === 'deviceInstanceHistory' || field === 'clinicalAlerts') {
+    return sortedKeys(Array.isArray(value) ? value : []);
   }
   if (field === 'evaluationScores') return normalizeEvaluationScores(value);
-  if (field === 'clinicalAlerts') {
-    return sortedByCanonicalValue<unknown>(Array.isArray(value) ? [...value] : []);
-  }
   return value;
 };
 
@@ -103,6 +95,7 @@ export const clinicalFieldValuesEqual = (
   left: PatientData[CanonicalClinicalField],
   right: PatientData[CanonicalClinicalField]
 ): boolean =>
+  left === right ||
   clinicalValuesEqual(
     normalizeClinicalFieldValue(field, left),
     normalizeClinicalFieldValue(field, right)

@@ -299,6 +299,20 @@ describe('clinicalFieldCanonicalization', () => {
         }
       );
     });
+    it('ignores a reorder even when distinct readings tie in locale collation', () => {
+      const a = { ...vital('1', 70), observations: 'Café' };
+      const b = { ...a, observations: 'Cafe\u0301' };
+      const patient = { vitalSignsHistory: [a, b] } as PatientData;
+      const changes = (vitalSignsHistory: PatientData['vitalSignsHistory']) =>
+        buildClinicalPatientPatch(patient, { vitalSignsHistory } as PatientData, 'R1', false)
+          .clinicalFieldCount;
+
+      expect(changes([b, a])).toBe(0);
+      expect(changes([a, a])).toBe(1);
+      expect(changes([a])).toBe(1);
+      expect(changes([b, { ...a, heartRate: 0 }])).toBe(1);
+    });
+
     it('does not resend nullable vital fields after the authoritative Firestore hydration', () => {
       const reading = vital('2', 80);
       const source = DataFactory.createMockDailyRecord('2026-07-10', {

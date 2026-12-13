@@ -72,6 +72,39 @@ describe('useVersionCheck', () => {
     }
   });
 
+  it('waits for connectivity and protects unsaved work even if a check is already in flight', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const editor = document.createElement('div');
+    document.body.append(editor);
+    try {
+      const view = renderHook(() => useVersionCheck());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(mockReconcileBootstrapRuntime).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledOnce();
+      const { canReloadForNewVersion } = mockReconcileBootstrapRuntime.mock.calls[0]![0];
+      expect(canReloadForNewVersion()).toBe(true);
+      editor.dataset.unsavedChanges = 'true';
+      expect(canReloadForNewVersion()).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(VERSION_RELOAD_IDLE_MS);
+      });
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledOnce();
+      editor.remove();
+      window.dispatchEvent(new Event('focus'));
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+      view.unmount();
+      window.dispatchEvent(new Event('online'));
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+    } finally {
+      editor.remove();
+      online.mockRestore();
+    }
+  });
+
   it('re-checks when the window regains focus', async () => {
     renderHook(() => useVersionCheck());
 

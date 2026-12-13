@@ -40,37 +40,25 @@ export const resolveClinicalDocumentDraftLoad = ({
     return { kind: 'clear' };
   }
 
-  const selected = documents.find(document => document.id === selectedDocumentId) || null;
-  if (!selected && currentDraft?.id === selectedDocumentId) {
+  const incoming = documents.find(document => document.id === selectedDocumentId) ?? null;
+  const sameDocument = currentDraft?.id === selectedDocumentId;
+  if (sameDocument && !incoming) return { kind: 'preserve' };
+  if (
+    sameDocument &&
+    hasLocalDraftChanges &&
+    (!incoming?.audit.updatedAt || incoming.audit.updatedAt === baseState.updatedAt)
+  ) {
     return { kind: 'preserve' };
   }
 
-  const incoming = selected ? structuredClone(selected) : null;
+  // Only the reducer takes ownership of a copy. Repeated subscription echoes
+  // should not replace the editor or its selection.
   const snapshot = serializeClinicalDocument(incoming);
-  const isSameSelectedDocument = Boolean(currentDraft) && currentDraft?.id === selectedDocumentId;
-
-  if (isSameSelectedDocument && hasLocalDraftChanges) {
-    const isNewRemoteVersion =
-      incoming?.audit.updatedAt &&
-      incoming.audit.updatedAt !== baseState.updatedAt &&
-      snapshot !== baseState.snapshot;
-
-    if (isNewRemoteVersion && incoming) {
-      return {
-        kind: 'stage_remote',
-        document: incoming,
-        snapshot,
-      };
-    }
-
-    return { kind: 'preserve' };
+  if (sameDocument && snapshot === baseState.snapshot) return { kind: 'preserve' };
+  if (sameDocument && hasLocalDraftChanges && incoming) {
+    return { kind: 'stage_remote', document: incoming, snapshot };
   }
-
-  return {
-    kind: 'load',
-    document: incoming,
-    snapshot,
-  };
+  return { kind: 'load', document: incoming, snapshot };
 };
 
 interface PersistClinicalDocumentEditorDraftInput {

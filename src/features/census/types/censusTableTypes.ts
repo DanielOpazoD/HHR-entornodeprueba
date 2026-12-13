@@ -19,7 +19,6 @@ export type UnifiedBedRow =
 
 export interface CensusBedRows {
   unifiedRows: UnifiedBedRow[];
-  emptyBedCount: number;
 }
 
 export type BedTypesById = Record<string, BedType>;
