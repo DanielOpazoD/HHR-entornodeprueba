@@ -153,16 +153,31 @@ Señal de regresión típica:
 ## Caso 6: acceso por RUT y ruta regional (`signInWithRutSantiago`)
 
 - **Ingreso aceptado seguido de cierre inmediato:** el monitor de sesión admite todos los roles administrables; si lecturas básicas devuelven `permission-denied`, comparar el ruleset desplegado en `hhr-pruebas` contra el SHA validado antes de repetir pruebas con cuenta sintética.
-- **Ruta regional:** en `hhr-pruebas` el cliente usa `southamerica-west1` por defecto (fallback automático 1 vez a `us-central1` ante `internal`/`unavailable`/`deadline-exceeded`, registrando `rut_sign_in_region_fallback`). En el navegador un 500 de plataforma puede verse como CORS; probar preflight (sano = `204` con `Access-Control-Allow-Origin`):
+- El acceso por RUT usa `signInWithRutSantiago` en `southamerica-west1`. El cliente no reenvía la contraseña a otra región ante un fallo. Ver [pruebas del enrutamiento](../src/tests/services/auth/nursingAccountRegion.test.ts).
+- **Login Google redirect/popup:** marcas `hhr_auth_bootstrap_pending_v1` (timeout 45 s) y `hhr_google_login_lock_v1` evitan rebotes; si falla `BroadcastChannel` al salir, `signOut` y limpieza de sesión continúan en best-effort conservando la cola local.
+
+### Comprobar el origen antes de pedir un ingreso
+
+Confirmar que el proyecto es `hhr-pruebas`. Comparar el origen exacto de la ventana de medición con el publicado. Ajustar el puerto local si corresponde. Esta consulta no lleva credenciales y puede iniciar una instancia de la función.
 
 ```bash
-curl -si -X OPTIONS -H 'Origin: https://hhr-hospitalizados.app' \
-  -H 'Access-Control-Request-Method: POST' \
-  https://southamerica-west1-hhr-pruebas.cloudfunctions.net/signInWithRutSantiago
+for origin in http://localhost:4497 https://hhr-hospitalizados.app; do
+  echo "$origin"
+  curl -sS --max-time 15 -D - -o /dev/null -X OPTIONS \
+    -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' \
+    -H 'Access-Control-Request-Headers: content-type,x-firebase-appcheck' \
+    https://southamerica-west1-hhr-pruebas.cloudfunctions.net/signInWithRutSantiago
+done
 ```
 
-- **Override temporal a US:** fijar `VITE_ACCOUNT_FUNCTIONS_REGION=us-central1` y reconstruir el cliente de pruebas; nunca relajar límites de rate-limit (100/IP, 10/cuenta cada 5 min) ni IAM para "arreglar" un fallo de transporte.
-- **Login Google redirect/popup:** marcas `hhr_auth_bootstrap_pending_v1` (timeout 45 s) y `hhr_google_login_lock_v1` evitan rebotes; si falla `BroadcastChannel` al salir, `signOut` y limpieza de sesión continúan en best-effort conservando la cola local.
+Si llega un 204 sin `Access-Control-Allow-Origin` para el origen solicitado, el navegador bloquea el envío. Comprobar en la pestaña Red si hubo un POST antes de interpretar el error como un rechazo de la cuenta. Si solo se admite el sitio publicado, usarlo para medir la versión desplegada. Para probar cambios locales, usar los emuladores con datos sintéticos. Mantener las restricciones de origen y las comprobaciones de acceso.
+
+### Medir la apertura sin modificar datos
+
+- Anotar la versión de la aplicación y distinguir el arranque de la instancia al abrir la página de su estado al pulsar Ingresar. Una comprobación previa o un intento anterior puede haberla preparado.
+- Usar una sesión de navegador desechable con datos ficticios. Activar `hhr_perf_audit` con valor `1` en el almacenamiento local antes de cargar la aplicación. Tomar como inicio el envío del formulario de RUT. En una recarga, medir desde la navegación y presentar los tiempos por separado.
+- En `window.__HHR_CENSUS_PERF__`, registrar `auth:ready` y los hitos de la visita correspondiente. Distinguir `local_record_available`, `remote_confirmed` y `table_paint_opportunity`. Medir aparte cuándo el control de edición de diagnóstico está habilitado, visible y libre de superposiciones. No guardar cambios. Si falta un hito, dejarlo sin dato.
+- Conservar solo tiempos y estados técnicos. Cerrar el perfil desechable al terminar.
 
 ## Señales esperadas del sistema sano
 
