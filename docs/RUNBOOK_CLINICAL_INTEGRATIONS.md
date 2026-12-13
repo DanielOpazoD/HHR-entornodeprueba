@@ -17,6 +17,12 @@ Referencia operativa unificada para los cuatro subsistemas clínicos con transpo
 - **Límite de confianza:** producción solo acepta `https://testinghhr.netlify.app`; desarrollo local solo `http://localhost:3000`.
 - **Fallback Express heredado:** solo activo si se define explícitamente `VITE_SYSLAB_API_URL` o `SYSLAB_PROXY_URL` (HHR nunca asume `localhost:3000` como proxy).
 
+### Sincronización del Resumen en Eloísa
+
+Cuando la extensión no confirma una sesión local de Syslab con red disponible, el equipo registrado usa `nursingHandoffDeviceSantiago` con los mismos secretos y la misma cola de detalles del Mac mini. La función verifica la cuenta y el RUN en cada solicitud. Solo el servidor maneja los enlaces de los informes. La cola distingue profesional, equipo y episodio. La consulta incluye el séptimo día previo al ingreso en Rapa Nui.
+
+Si el puente no responde, comprobar que la función tiene asignados `SYSLAB_PROXY_URL` y `SYSLAB_API_TOKEN` y que el puente admite `/api/jobs/details`. Un trabajo parcial o fallido no se publica como sincronización. Una búsqueda local vacía o una discrepancia de identidad no autorizan otra consulta por el puente.
+
 ### Síntomas y acciones rápidas
 
 | Síntoma                                   | Causa probable                                           | Acción                                                                                                                                                                                                                                                                                |
