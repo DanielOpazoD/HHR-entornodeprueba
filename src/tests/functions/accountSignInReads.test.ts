@@ -98,15 +98,45 @@ describe('RUT sign-in reads without permission caching', () => {
   it('prepares the service without reading accounts or consuming attempts', async () => {
     const f = setup();
     const documents = new Map(f.documents);
-    await expect(f.credentials.signInWithRut({ warmup: true }, f.context)).resolves.toBeNull();
+    const doc = vi.spyOn(f.firestore, 'doc');
+    await expect(
+      f.credentials.signInWithRut({ ...input, warmup: true }, f.context)
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(doc).not.toHaveBeenCalled();
+
+    const prepare = () => f.credentials.signInWithRut({ warmup: true }, f.context);
+    await expect(Promise.all([prepare(), prepare()])).resolves.toEqual([null, null]);
+    expect(doc).toHaveBeenCalledExactlyOnceWith('hhr_runtime/login');
     expect(f.documents).toEqual(documents);
     expect(f.batchReads).toEqual([]);
     expect(f.events).toEqual([]);
     expect(f.passwordVerifier).not.toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalled();
-    await expect(
-      f.credentials.signInWithRut({ ...input, warmup: true }, f.context)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('does not wait for a slow preparation or retry it after failure', async () => {
+    const f = setup();
+    const ref = f.firestore.doc('hhr_runtime/login');
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof ref.get>>>();
+    const get = vi.fn(() => pending.promise);
+    const doc = vi.spyOn(f.firestore, 'doc').mockReturnValueOnce({ ...ref, get });
+    const prepare = () => f.credentials.signInWithRut({ warmup: true }, f.context);
+    const first = prepare();
+    expect(get).toHaveBeenCalledOnce();
+    await expect(f.credentials.signInWithRut(input, f.context)).resolves.toMatchObject({ uid });
+    pending.reject(new Error('Unavailable'));
+    await expect(first).rejects.toThrow('Unavailable');
+    await expect(prepare()).resolves.toBeNull();
+    expect(doc).toHaveBeenCalledOnce();
+    expect(f.batchReads).toHaveLength(1);
+  });
+
+  it('skips the extra read if a login started first', async () => {
+    const f = setup();
+    const doc = vi.spyOn(f.firestore, 'doc');
+    await f.credentials.signInWithRut(input, f.context);
+    await f.credentials.signInWithRut({ warmup: true }, f.context);
+    expect(doc).not.toHaveBeenCalled();
   });
 
   it('uses one grouped counter/index read and only checks access after password verification', async () => {
