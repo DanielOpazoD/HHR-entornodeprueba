@@ -15,7 +15,6 @@ const { digest, genericFailure } = require('./accountPolicy');
  *   email: string;
  *   password: unknown;
  *   apiKey: unknown;
- *   fetchImpl?: typeof fetch;
  *   returnVerifiedSession?: boolean;
  * }} VerifyPasswordParams
  * @typedef {{
@@ -115,14 +114,7 @@ const rateLimit = async (firestore, context, key, readRef, timings) => {
  * @param {VerifyPasswordParams} params
  * @returns {Promise<string | VerifiedPasswordSession>}
  */
-async function verifyPassword({
-  auth,
-  email,
-  password,
-  apiKey,
-  fetchImpl = fetch,
-  returnVerifiedSession = false,
-}) {
+async function verifyPassword({ auth, email, password, apiKey, returnVerifiedSession = false }) {
   if (
     typeof password !== 'string' ||
     password.length > 128 ||
@@ -135,20 +127,32 @@ async function verifyPassword({
   const base = emulator
     ? `http://${emulator}/identitytoolkit.googleapis.com/v1`
     : 'https://identitytoolkit.googleapis.com/v1';
-  let response;
   try {
     const requestStartedAt = performance.now();
-    response = await fetchImpl(
-      `${base}/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, returnSecureToken: true }),
-        signal: AbortSignal.timeout(15000),
-      }
+    // Firebase Admin uses Node's HTTP(S) agent for the revocation lookup on this same host.
+    const { request } = emulator ? require('node:http') : require('node:https');
+    const url = `${base}/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
+    const response = await new Promise((resolve, reject) => {
+      const req = request(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(15000),
+        },
+        resolve
+      );
+      req.on('error', reject);
+      req.end(JSON.stringify({ email, password, returnSecureToken: true }));
+    });
+    if (response.statusCode !== 200) {
+      response.resume();
+      throw genericFailure();
+    }
+    const result = /** @type {{ idToken?: unknown }} */ (
+      await require('node:stream/consumers').json(response)
     );
-    if (!response.ok) throw genericFailure();
-    const result = /** @type {{ idToken: string }} */ (await response.json());
+    if (typeof result?.idToken !== 'string' || !result.idToken) throw genericFailure();
     const tokenReceivedAt = performance.now();
     // A client API key is public, but never an authority for project/UID selection.
     const verified = await auth.verifyIdToken(result.idToken, true);
@@ -163,7 +167,7 @@ async function verifyPassword({
       },
     };
   } catch {
-    // Do not propagate SDK/fetch errors: they can contain credentials or tokens.
+    // Do not propagate SDK or transport errors: they can contain credentials or tokens.
     throw genericFailure();
   }
 }
