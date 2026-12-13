@@ -4,14 +4,20 @@ export const censusDatesThrough = (date: string): string[] =>
     (_, i) => date.slice(0, 8) + String(i + 1).padStart(2, '0')
   );
 
+export const missingCensusDates = (records: readonly { date: string }[], through: string) => {
+  const present = new Set(records.map(r => r.date));
+  return censusDatesThrough(through).filter(date => !present.has(date));
+};
+
 export const censusMonthBlockReason = (
   records: readonly { date: string }[],
-  through: string
+  through: string,
+  action: 'Envío' | 'Respaldo' = 'Envío'
 ): string | null => {
-  const present = new Set(records.map(r => r.date));
-  const missing = censusDatesThrough(through).filter(date => !present.has(date));
+  const missing = missingCensusDates(records, through);
   return missing.length
-    ? 'Envío bloqueado. Faltan registros del censo para ' +
+    ? action +
+        ' bloqueado. Faltan registros del censo para ' +
         missing.map(date => date.split('-').reverse().join('-')).join(', ') +
         '.'
     : null;

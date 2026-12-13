@@ -95,10 +95,13 @@ export const useExportManager = ({
   ]);
 
   const handleBackupExcel = useCallback(async () => {
+    const isCurrent = beginPrint();
     setIsBackingUp(true);
     try {
       const { runBackupCensusExcelAction } = await loadExportManagerActions();
+      if (!isCurrent()) return;
       await runBackupCensusExcelAction({
+        isCurrent,
         prepareContext: buildPrepareContext(),
         selectedYear,
         selectedMonth,
@@ -111,6 +114,7 @@ export const useExportManager = ({
       setIsBackingUp(false);
     }
   }, [
+    beginPrint,
     buildPrepareContext,
     currentDateString,
     notifyError,
