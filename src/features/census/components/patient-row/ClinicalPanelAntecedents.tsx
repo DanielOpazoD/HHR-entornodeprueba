@@ -8,6 +8,7 @@ import {
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalAntecedentCard } from './ClinicalAntecedentCard';
 import { formatClinicalAntecedentDate } from './clinicalAntecedentDate';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
 const clinicalAntecedentEntryKey = (
@@ -26,8 +27,8 @@ export const uniqueClinicalAntecedentEntries = (
     return true;
   });
 };
-const sameResult = (left: ClinicalActionResult | null, right: ClinicalActionResult): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+
+const REFRESH_MS = 5 * 60_000;
 type OlderPage = { requestedEnd: string; data: ClinicalActionResult };
 
 const mergePartialResult = (
@@ -71,12 +72,23 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
     const controller = new AbortController();
     let refreshing = false;
     let timer: number | undefined;
-    let lastRefreshStarted = Number.NEGATIVE_INFINITY;
-    const refresh = (): void => {
-      if (refreshing || !active.current || document.visibilityState === 'hidden') return;
-      lastRefreshStarted = Date.now();
-      window.clearInterval(timer);
-      timer = window.setInterval(refresh, 300000);
+    let nextRefreshAt = 0;
+    // Only a visible, idle panel needs a timer. Keep the original deadline across tab changes.
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      if (
+        controller.signal.aborted ||
+        refreshing ||
+        !active.current ||
+        document.visibilityState === 'hidden'
+      )
+        return;
+      const remaining = nextRefreshAt - Date.now();
+      if (remaining > 0) {
+        timer = window.setTimeout(schedule, remaining);
+        return;
+      }
+      nextRefreshAt = Date.now() + REFRESH_MS;
       refreshing = true;
       void requestClinicalAction(clinicalEpisodeId, 'list', undefined, controller.signal)
         .then(value => {
@@ -91,32 +103,20 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
           }
           setResult(current => {
             const next = mergePartialResult(current, value);
-            return sameResult(current, next) ? current : next;
+            return arePatchValuesDeepEqual(current, next) ? current : next;
           });
         })
         .finally(() => {
           refreshing = false;
-          if (!controller.signal.aborted && Date.now() - lastRefreshStarted >= 300000) refresh();
+          schedule();
         });
     };
-    refresh();
-    // Retain the original deadline and pending request while the panel tab is inactive.
-    const onVisibilityChange = (): void => {
-      window.clearInterval(timer);
-      if (!active.current || document.visibilityState === 'hidden') return;
-      const remaining = 300000 - (Date.now() - lastRefreshStarted);
-      if (remaining > 0) {
-        timer = window.setTimeout(refresh, remaining);
-      } else {
-        timer = window.setInterval(refresh, 300000);
-        refresh();
-      }
-    };
-    updateRefreshSchedule.current = onVisibilityChange;
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    updateRefreshSchedule.current = schedule;
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
       controller.abort();
       updateRefreshSchedule.current = () => undefined;
     };
@@ -165,11 +165,22 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       if (!controller.signal.aborted) setOlderLoading(false);
     }
   };
-  const currentKeys = new Set((result?.entries ?? []).map(clinicalAntecedentEntryKey));
-  const entries = uniqueClinicalAntecedentEntries([
-    ...(result?.entries ?? []),
-    ...olderPages.flatMap(page => page.data.entries ?? []),
-  ]);
+  const cards = React.useMemo(() => {
+    const current = result?.entries ?? [];
+    const currentEntries = new Set(current);
+    const entries = uniqueClinicalAntecedentEntries([
+      ...current,
+      ...olderPages.flatMap(page => page.data.entries ?? []),
+    ]);
+    return entries.map(entry => (
+      <ClinicalAntecedentCard
+        key={clinicalAntecedentEntryKey(entry)}
+        entry={entry}
+        episode={clinicalEpisodeId}
+        autoLoadDetail={currentEntries.has(entry)}
+      />
+    ));
+  }, [result?.entries, olderPages, clinicalEpisodeId]);
   return (
     <div className="space-y-2">
       <div className="px-1 py-1.5">
@@ -230,19 +241,12 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
               </p>
             ))
           )}
-          {!entries.length && !result.warnings?.length && (
+          {!cards.length && !result.warnings?.length && (
             <p className="py-8 text-center text-xs text-slate-500">
               No se encontraron atenciones en los períodos consultados.
             </p>
           )}
-          {entries.map(entry => (
-            <ClinicalAntecedentCard
-              key={clinicalAntecedentEntryKey(entry)}
-              entry={entry}
-              episode={clinicalEpisodeId}
-              autoLoadDetail={currentKeys.has(clinicalAntecedentEntryKey(entry))}
-            />
-          ))}
+          {cards}
           {olderError && (
             <p role="alert" className="text-xs text-amber-800">
               {olderError}
