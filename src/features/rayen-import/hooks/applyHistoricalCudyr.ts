@@ -6,7 +6,11 @@ import type {
   HistoricalCudyrBatchItem,
 } from '../contracts/clinicalFillContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { resolveHistoricalCudyrBatchOperation } from '../domain/historicalCudyrPatch';
+import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
+import {
+  indexHistoricalCudyrTargets,
+  resolveHistoricalCudyrBatchOperation,
+} from '../domain/historicalCudyrPatch';
 import { readClinicalFillDerivedView } from './clinicalFillDerivedView';
 import { canApplyPreviousDayCudyr } from '@/shared/access/censusDayWriteAccessPolicy';
 
@@ -49,38 +53,21 @@ export const applyHistoricalCudyrBatchAuthoritatively = async ({
   check();
   const uniqueItems = uniqueBatchItems(items);
   if (uniqueItems.length === 0) return { results: [] };
-  if (
-    !canApplyPreviousDayCudyr({
-      censusDay,
-      sourceDate: sourceRecord.date,
-      role,
-    })
-  ) {
-    return {
-      results: uniqueItems.map(({ clinicalEpisodeId }) => ({
-        clinicalEpisodeId,
-        persisted: false,
-        changed: false,
-        applicable: false,
-      })),
-    };
-  }
-
-  const loadHistoricalRecord = async (): Promise<DailyRecord> => {
-    const historicalRecord = await dailyRecord.getAuthoritativeForDate(censusDay);
+  const readDay = async () => {
     check();
-    if (!historicalRecord) throw new Error('No existe el censo histórico para archivar CUDYR.');
-    const view = await readClinicalFillDerivedView(historicalRecord, () =>
-      dailyRecord.getAuthoritativeForDate(censusDay)
-    );
+    const day = await dailyRecord.getAuthoritativeForDate(censusDay);
     check();
-    return view.record;
+    assertPreviousCensusDate(censusDay, day);
+    return day;
   };
-  const historicalRecord = await dailyRecord.getAuthoritativeForDate(censusDay);
-  check();
-  // A previous CUDYR application can exist even when HHR has no census for that owning night.
-  // There is no destination to amend in that case, so the archive is not applicable and must not
-  // turn an otherwise successful current-day synchronization into a visible partial conflict.
+  const historicalRecord = canApplyPreviousDayCudyr({
+    censusDay,
+    sourceDate: sourceRecord.date,
+    role,
+  })
+    ? await readDay()
+    : null;
+  // A missing census before planning is not applicable. A missing write base later must stop the batch.
   if (!historicalRecord) {
     return {
       results: uniqueItems.map(({ clinicalEpisodeId }) => ({
@@ -91,29 +78,25 @@ export const applyHistoricalCudyrBatchAuthoritatively = async ({
       })),
     };
   }
-  const historicalView = await readClinicalFillDerivedView(historicalRecord, () =>
-    dailyRecord.getAuthoritativeForDate(censusDay)
-  );
+  const historicalView = await readClinicalFillDerivedView(historicalRecord, readDay);
   check();
-  const resolutions = uniqueItems.map(({ clinicalEpisodeId, cudyr }) => ({
-    clinicalEpisodeId,
-    ...resolveHistoricalCudyrBatchOperation(historicalView.record, clinicalEpisodeId, cudyr),
-  }));
+  const resolveItems = (record: DailyRecord, batch: HistoricalCudyrBatchItem[]) => {
+    const targets = indexHistoricalCudyrTargets(record);
+    return batch.map(({ clinicalEpisodeId, cudyr }) => ({
+      clinicalEpisodeId,
+      ...resolveHistoricalCudyrBatchOperation(record, clinicalEpisodeId, cudyr, targets),
+    }));
+  };
+  const resolutions = resolveItems(historicalView.record, uniqueItems);
   const effectiveResolutions = new Map(
     resolutions.map(resolution => [resolution.clinicalEpisodeId, resolution])
   );
-  const authoritativeItems = uniqueItems.filter(item =>
-    resolutions.some(
-      resolution =>
-        resolution.clinicalEpisodeId === item.clinicalEpisodeId && Boolean(resolution.operation)
-    )
+  const authoritativeItems = uniqueItems.filter(
+    item => effectiveResolutions.get(item.clinicalEpisodeId)?.operation
   );
   const rebuildOperations = (record: DailyRecord) => {
-    const rebuilt = authoritativeItems.map(({ clinicalEpisodeId, cudyr }) => ({
-      clinicalEpisodeId,
-      ...resolveHistoricalCudyrBatchOperation(record, clinicalEpisodeId, cudyr),
-    }));
-    // Isolate any episode that left or changed concurrently instead of aborting the other patients.
+    const rebuilt = resolveItems(record, authoritativeItems);
+    // Isolate an episode that moved or disappeared without aborting the rest of the batch.
     rebuilt.forEach(resolution =>
       effectiveResolutions.set(resolution.clinicalEpisodeId, resolution)
     );
@@ -133,8 +116,14 @@ export const applyHistoricalCudyrBatchAuthoritatively = async ({
       runId,
       operations,
       rebuildOperations,
-      refreshRecord: loadHistoricalRecord,
-      refreshCommittedRecord: () => dailyRecord.getAuthoritativeForDate(censusDay),
+      refreshRecord: async () => {
+        const fresh = await readDay();
+        if (!fresh) throw new Error('No existe el censo histórico para archivar CUDYR.');
+        const view = await readClinicalFillDerivedView(fresh, readDay);
+        check();
+        return view.record;
+      },
+      refreshCommittedRecord: readDay,
     });
     check();
     persistence = batchResult.persistence;
