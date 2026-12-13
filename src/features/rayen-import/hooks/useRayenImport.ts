@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useAuth } from '@/context/AuthContext';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
@@ -83,13 +84,16 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     };
   }, []);
 
-  const ensureEngine = useCallback((): Promise<RayenImportEngineValue> => {
-    if (engineRef.current) return Promise.resolve(engineRef.current);
+  const ensureEngine = useCallback(async (): Promise<RayenImportEngineValue> => {
+    if (engineRef.current) return engineRef.current;
+    const session = guardAuthoringSession();
     setEngineLoadError(null);
     setEngineActivated(true);
-    return new Promise<RayenImportEngineValue>((resolve, reject) => {
+    const engine = await new Promise<RayenImportEngineValue>((resolve, reject) => {
       waitersRef.current.push({ resolve, reject });
     });
+    session.check();
+    return engine;
   }, []);
 
   const triggerImport = useCallback<RayenImportEngineValue['triggerImport']>(

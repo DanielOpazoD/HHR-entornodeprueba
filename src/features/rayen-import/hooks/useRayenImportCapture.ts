@@ -7,13 +7,18 @@ import {
   type SetStateAction,
 } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
 import type { RayenSyncRun } from '../domain/rayenSyncHistory';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import type { RayenExtensionHealthState } from './useRayenExtensionHealth';
 import { resetRayenFillProgress } from './useRayenFillStatus';
-import { getRayenImportErrorMessage, type RayenImportState } from './rayenImportState';
+import {
+  INITIAL_RAYEN_IMPORT_STATE,
+  getRayenImportErrorMessage,
+  type RayenImportState,
+} from './rayenImportState';
 import type { RayenSyncRequestController } from './rayenSyncRequestLifecycle';
 import type {
   RayenCaptureFailureCheck,
@@ -126,6 +131,25 @@ export const useRayenImportCapture = ({
       capturePreparationLockRef.current = null;
     };
   }, [dispatchExecution]);
+
+  useEffect(
+    () =>
+      onSessionChange(() => {
+        const { stage } = executionRef.current;
+        // Preparation has its own session guard. Never cancel a write that already started.
+        if (
+          !preparedSyncContextRef.current ||
+          !isRayenSyncExecutionCancellableBeforeCommit(stage)
+        ) {
+          return;
+        }
+        clearSyncTimeout();
+        preparedSyncContextRef.current = null;
+        dispatchExecution({ type: 'cancel' });
+        setState(INITIAL_RAYEN_IMPORT_STATE);
+      }),
+    [clearSyncTimeout, dispatchExecution, executionRef, preparedSyncContextRef, setState]
+  );
 
   const startCaptureRequest = useCallback(
     ({ range, selectedDate }: PreparedRayenSyncContext, runId: string): string => {

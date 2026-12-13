@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -49,6 +50,7 @@ const setup = () => {
   const recordRunPerformance = vi.fn();
   const preparedSyncContextRef = { current: prepared as PreparedRayenSyncContext | null };
   const harness = createActiveExecutionHarness();
+  const clearSyncTimeout = vi.fn();
   const view = renderHook(() =>
     useRayenImportCapture({
       ...harness,
@@ -58,7 +60,7 @@ const setup = () => {
       setState: vi.fn(),
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
-      clearSyncTimeout: vi.fn(),
+      clearSyncTimeout,
       syncRequestController: {
         start,
         cancel: vi.fn(),
@@ -77,6 +79,7 @@ const setup = () => {
   ];
   return {
     onError,
+    clearSyncTimeout,
     start,
     failRun,
     recordRunPerformance,
@@ -165,6 +168,40 @@ describe('capture when a transient network failure occurs', () => {
     expect(start).toHaveBeenCalledOnce();
     expect(failRun).toHaveBeenCalledWith('snapshot_network_error', 'run-1', undefined, 'other');
   });
+
+  it('discards the capture and its delayed retry after a session change', () => {
+    const h = setup();
+    act(() => h.onError('Failed to fetch', 'request-1'));
+    act(() => {
+      setSessionGeneration('other');
+      setSessionGeneration(null);
+      vi.advanceTimersByTime(SNAPSHOT_NETWORK_CAPTURE_RETRY_DELAY_MS);
+    });
+    expect(h.start).not.toHaveBeenCalled();
+    expect(h.clearSyncTimeout).toHaveBeenCalledOnce();
+    expect(h.harness.executionRef.current.stage).toEqual({ type: 'cancelled' });
+    expect(h.preparedSyncContextRef.current).toBeNull();
+    expect(h.failRun).not.toHaveBeenCalled();
+  });
+
+  it.each(['awaiting_review', 'persisting_structure'] as const)(
+    'respects the write boundary when the session changes during %s',
+    phase => {
+      const h = setup();
+      const identity = { type: 'transition', runId: 'run-1', requestId: 'request-1' } as const;
+      h.harness.dispatchExecution({ ...identity, stage: { type: 'planning_structure' } });
+      h.harness.dispatchExecution({ ...identity, stage: { type: phase } });
+      expect(h.harness.executionRef.current.stage?.type).toBe(phase);
+      act(() => {
+        setSessionGeneration('replacement');
+        setSessionGeneration(null);
+      });
+      const reviewing = phase === 'awaiting_review';
+      expect(h.harness.executionRef.current.stage?.type).toBe(reviewing ? 'cancelled' : phase);
+      expect(h.preparedSyncContextRef.current).toBe(reviewing ? null : prepared);
+      expect(h.failRun).not.toHaveBeenCalled();
+    }
+  );
 
   it('does not start the network retry if the run is cancelled or unmounted during the wait', () => {
     const cancelled = setup();
