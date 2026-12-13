@@ -12,7 +12,7 @@ import {
   buildBedEpisodeBindings,
   mapClinicalDocumentCountsToBeds,
 } from '@/features/census/controllers/clinicalDocumentPresenceController';
-import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
+import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const clinicalDocumentPresenceLogger = createScopedLogger('useClinicalDocumentPresenceByBed');
@@ -25,13 +25,10 @@ interface UseClinicalDocumentPresenceByBedParams {
 export const CensusTableHiddenContext = createContext(false);
 
 const EMPTY_CLINICAL_DOCUMENT_COUNTS: ClinicalDocumentCountsByBed = Object.freeze({});
-const CLINICAL_DOCUMENT_PRESENCE_STALE_MS = 10 * 60 * 1000;
-const CLINICAL_DOCUMENT_PRESENCE_REFETCH_MS = 10 * 60 * 1000;
-
-// The module runtime caches successful imports. Do not retain a rejected promise here:
-// a later poll must be able to retry a transient chunk/network failure.
-const loadClinicalDocumentUseCases = () =>
-  import('@/application/clinical-documents/clinicalDocumentUseCases');
+const PRESENCE_REFRESH_MS = 10 * 60_000;
+const loadDocumentStore = createCachedRuntimeLoader(
+  () => import('@/services/repositories/clinicalDocumentStore')
+);
 
 export const useClinicalDocumentPresenceByBed = ({
   unifiedRows,
@@ -49,51 +46,33 @@ export const useClinicalDocumentPresenceByBed = ({
     const bindings: BedEpisodeBinding[] = JSON.parse(bindingKey);
     const episodeKeys = Array.from(new Set(bindings.map(binding => binding.episodeKey))).sort();
 
-    let loading: ReturnType<typeof loadClinicalDocumentUseCases> | undefined;
     return {
       queries: episodeKeys.map(episodeKey => ({
         enabled: !hidden,
         queryKey: [...queryKeys.clinicalDocuments.presence(hospitalId, episodeKey), epoch],
         queryFn: async () => {
           try {
-            const { executeCountClinicalDocumentsByEpisodeKeys } = await (loading ??=
-              loadClinicalDocumentUseCases().finally(() => {
-                loading = undefined;
-              }));
-            const outcome = await executeCountClinicalDocumentsByEpisodeKeys(
-              [episodeKey],
-              hospitalId
-            );
-            if (outcome.status === 'failed') {
-              throw new Error(
-                resolveApplicationOutcomeMessage(
-                  outcome,
-                  'No se pudo resolver presencia documental.'
-                )
-              );
-            }
-            return outcome.data;
-          } catch (error) {
-            clinicalDocumentPresenceLogger.warn(
-              'Failed to resolve clinical document presence',
-              error instanceof Error ? error.message : 'No se pudo resolver presencia documental.'
-            );
-            throw error;
+            const { countClinicalDocuments } = await loadDocumentStore();
+            return await countClinicalDocuments(episodeKey, hospitalId);
+          } catch {
+            const message = 'No se pudo consultar el conteo de documentos clínicos.';
+            clinicalDocumentPresenceLogger.warn(message);
+            throw new Error(message);
           }
         },
-        staleTime: CLINICAL_DOCUMENT_PRESENCE_STALE_MS,
-        refetchInterval: CLINICAL_DOCUMENT_PRESENCE_REFETCH_MS,
+        staleTime: PRESENCE_REFRESH_MS,
+        refetchInterval: PRESENCE_REFRESH_MS,
         refetchOnWindowFocus: true,
         refetchOnReconnect: true,
         retry: false,
       })),
       // React Query preserves the previous object when all bed counts are unchanged.
-      combine: (results: { data: Record<string, number> | undefined }[]) => {
+      combine: (results: { data: number | undefined }[]) => {
         if (!results.length) return EMPTY_CLINICAL_DOCUMENT_COUNTS;
         const counts: Record<string, number> = {};
         results.forEach(({ data }, index) => {
           const key = episodeKeys[index];
-          if (key && data !== undefined) counts[key] = data[key] ?? 0;
+          if (key && data !== undefined) counts[key] = data;
         });
         return mapClinicalDocumentCountsToBeds(
           bindings.filter(({ episodeKey }) => Object.hasOwn(counts, episodeKey)),

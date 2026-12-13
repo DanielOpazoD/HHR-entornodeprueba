@@ -73,18 +73,39 @@ describe('ClinicalDocumentRepository subscriptions', () => {
     vi.mocked(isFirestoreEnabled).mockReturnValue(true);
   });
 
+  it('reports cached snapshots as unconfirmed even without an error callback', () => {
+    vi.mocked(firestoreDb.subscribeQuery).mockImplementationOnce(
+      (_collection, _query, emit, onError) => {
+        expect(onError).toEqual(expect.any(Function));
+        emit([], false);
+        emit([], true);
+        return vi.fn();
+      }
+    );
+    const received = vi.fn();
+    const stop = ClinicalDocumentRepository.subscribeByEpisodeKeys(['episode-1'], received, 'hhr');
+    expect(received.mock.calls).toEqual([
+      [[], false],
+      [[], true],
+    ]);
+    stop();
+  });
+
   it('subscribes to multiple episode keys and emits deduplicated documents', () => {
     const unsubscribes = [vi.fn(), vi.fn()];
     vi.mocked(firestoreDb.subscribeQuery)
       .mockImplementationOnce((_collection, _query, callback) => {
-        callback([buildDoc('legacy-doc', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z')]);
+        callback([buildDoc('legacy-doc', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z')], true);
         return unsubscribes[0];
       })
       .mockImplementationOnce((_collection, _query, callback) => {
-        callback([
-          buildDoc('canonical-doc', 'episode-canonical-1', '2026-03-05T11:00:00.000Z'),
-          buildDoc('legacy-doc', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
-        ]);
+        callback(
+          [
+            buildDoc('canonical-doc', 'episode-canonical-1', '2026-03-05T11:00:00.000Z'),
+            buildDoc('legacy-doc', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
+          ],
+          true
+        );
         return unsubscribes[1];
       });
 
@@ -108,10 +129,14 @@ describe('ClinicalDocumentRepository subscriptions', () => {
     );
 
     expect(firestoreDb.subscribeQuery).toHaveBeenCalledTimes(2);
-    expect(callback).toHaveBeenLastCalledWith([
-      expect.objectContaining({ id: 'canonical-doc' }),
-      expect.objectContaining({ id: 'legacy-doc' }),
-    ]);
+    expect(callback).toHaveBeenNthCalledWith(1, expect.any(Array), false);
+    expect(callback).toHaveBeenLastCalledWith(
+      [
+        expect.objectContaining({ id: 'canonical-doc' }),
+        expect.objectContaining({ id: 'legacy-doc' }),
+      ],
+      true
+    );
 
     unsubscribe();
     expect(unsubscribes[0]).toHaveBeenCalled();

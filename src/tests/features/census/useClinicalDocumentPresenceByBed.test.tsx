@@ -10,7 +10,7 @@ import {
   CensusTableHiddenContext,
   useClinicalDocumentPresenceByBed,
 } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
-import { executeCountClinicalDocumentsByEpisodeKeys } from '@/application/clinical-documents/clinicalDocumentUseCases';
+import { countClinicalDocuments } from '@/services/repositories/clinicalDocumentStore';
 import {
   createQueryClientTestWrapper,
   alwaysRefetchDefaults,
@@ -19,8 +19,8 @@ import { BedType } from '@/types/domain/beds';
 
 const warnMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/application/clinical-documents/clinicalDocumentUseCases', () => ({
-  executeCountClinicalDocumentsByEpisodeKeys: vi.fn(),
+vi.mock('@/services/repositories/clinicalDocumentStore', () => ({
+  countClinicalDocuments: vi.fn(),
 }));
 
 vi.mock('@/services/utils/loggerService', () => ({
@@ -48,11 +48,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValue({
-      status: 'success',
-      data: {},
-      issues: [],
-    });
+    vi.mocked(countClinicalDocuments).mockResolvedValue(0);
   });
 
   it('does not query clinical documents when disabled', () => {
@@ -67,13 +63,11 @@ describe('useClinicalDocumentPresenceByBed', () => {
     );
 
     expect(result.current).toEqual({});
-    expect(executeCountClinicalDocumentsByEpisodeKeys).not.toHaveBeenCalled();
+    expect(countClinicalDocuments).not.toHaveBeenCalled();
   });
 
   it('leaves the count unknown when the first read fails', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockRejectedValueOnce(
-      new Error('denied')
-    );
+    vi.mocked(countClinicalDocuments).mockRejectedValueOnce(new Error('denied'));
     const { wrapper, queryClient } = createQueryClientTestWrapper();
 
     const { result } = renderHook(
@@ -91,18 +85,9 @@ describe('useClinicalDocumentPresenceByBed', () => {
   });
 
   it('keeps confirmed document indicators during a failed refresh and recovers on success', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys)
-      .mockResolvedValueOnce({
-        status: 'success',
-        data: { '1-9__2026-03-05': 1 },
-        issues: [],
-      })
-      .mockResolvedValueOnce({
-        status: 'failed',
-        data: {},
-        userSafeMessage: 'No se pudo actualizar la presencia documental.',
-        issues: [{ kind: 'unknown', message: 'temporary failure' }],
-      });
+    vi.mocked(countClinicalDocuments)
+      .mockResolvedValueOnce(1)
+      .mockRejectedValueOnce(new Error('raw failure'));
     const { queryClient, wrapper } = createQueryClientTestWrapper();
     const { result } = renderHook(
       () =>
@@ -116,29 +101,16 @@ describe('useClinicalDocumentPresenceByBed', () => {
     await waitFor(() => expect(result.current.R1).toBe(1));
     await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
 
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
+    expect(countClinicalDocuments).toHaveBeenCalledTimes(2);
     expect(result.current.R1).toBe(1);
-    expect(warnMock).toHaveBeenCalledWith(
-      'Failed to resolve clinical document presence',
-      'No se pudo actualizar la presencia documental.'
-    );
+    expect(warnMock).toHaveBeenCalledWith('No se pudo consultar el conteo de documentos clínicos.');
 
     await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
     await waitFor(() => expect(result.current.R1).toBe(0));
   });
 
   it('caches only episode counts and keeps badge data stable when counts do not change', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys)
-      .mockResolvedValueOnce({
-        status: 'success',
-        issues: [],
-        data: { '1-9__2026-03-05': 1 },
-      })
-      .mockResolvedValueOnce({
-        status: 'success',
-        issues: [],
-        data: { '1-9__2026-03-05': 1 },
-      });
+    vi.mocked(countClinicalDocuments).mockResolvedValue(1);
     const { wrapper, queryClient } = createQueryClientTestWrapper();
     const { result } = renderHook(
       () =>
@@ -152,92 +124,31 @@ describe('useClinicalDocumentPresenceByBed', () => {
     const query = queryClient.getQueryCache().getAll()[0];
     const cached = query.state.data;
     const badges = result.current;
-    expect(cached).toEqual({ '1-9__2026-03-05': 1 });
+    expect(cached).toBe(1);
     await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
+    expect(countClinicalDocuments).toHaveBeenCalledTimes(2);
     expect(query.state.data).toBe(cached);
     expect(result.current).toBe(badges);
   });
 
-  it('defaults beds without matching episode count to zero', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
-      status: 'success',
-      data: { '10.000.102-0__2026-03-05': 3 },
-      issues: [],
-    });
+  it('shares a single count when two rows refer to the same episode', async () => {
+    const first = unifiedRows[0];
+    if (first.kind !== 'occupied') throw new Error('Expected occupied bed');
+    const rows = [first, { ...first, bed: { ...first.bed, id: 'R2' } }];
     const { wrapper } = createQueryClientTestWrapper();
-
     const { result } = renderHook(
-      () =>
-        useClinicalDocumentPresenceByBed({
-          unifiedRows,
-          enabled: true,
-        }),
+      () => useClinicalDocumentPresenceByBed({ unifiedRows: rows, enabled: true }),
       { wrapper }
     );
-
-    await waitFor(() => {
-      expect(result.current).toEqual({ R1: 0 });
-    });
-  });
-
-  it('marks a bed with the aggregated count for its episode key', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
-      status: 'success',
-      data: { '1-9__2026-03-05': 2 },
-      issues: [],
-    });
-    const { wrapper } = createQueryClientTestWrapper();
-
-    const { result } = renderHook(
-      () =>
-        useClinicalDocumentPresenceByBed({
-          unifiedRows,
-          enabled: true,
-        }),
-      { wrapper }
-    );
-
-    await waitFor(() => {
-      expect(result.current).toEqual({ R1: 2 });
-    });
-  });
-
-  it('prefers userSafeMessage when the presence count fails with a typed outcome', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockResolvedValueOnce({
-      status: 'failed',
-      data: {},
-      userSafeMessage: 'La presencia documental no está disponible temporalmente.',
-      issues: [{ kind: 'unknown', message: 'raw failure' }],
-    });
-    const { wrapper } = createQueryClientTestWrapper();
-
-    renderHook(
-      () =>
-        useClinicalDocumentPresenceByBed({
-          unifiedRows,
-          enabled: true,
-        }),
-      { wrapper }
-    );
-
-    await waitFor(() => {
-      expect(warnMock).toHaveBeenCalledWith(
-        'Failed to resolve clinical document presence',
-        'La presencia documental no está disponible temporalmente.'
-      );
-    });
+    await waitFor(() => expect(result.current).toEqual({ R1: 0, R2: 0 }));
+    expect(countClinicalDocuments).toHaveBeenCalledOnce();
   });
 
   it('reuses an episode across census views but isolates readmissions, hospitals and sessions', async () => {
     const { wrapper } = createQueryClientTestWrapper();
     const original = getActiveHospitalId();
-    const count = vi.mocked(executeCountClinicalDocumentsByEpisodeKeys);
-    count.mockImplementation(async ([key]) => ({
-      status: 'success',
-      data: { [key]: count.mock.calls.length },
-      issues: [],
-    }));
+    const count = vi.mocked(countClinicalDocuments);
+    count.mockImplementation(async () => count.mock.calls.length);
     const mount = (admissionDate: string) =>
       renderHook(
         () =>
@@ -267,7 +178,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
     try {
       expect(other.result.current).toEqual({});
       await waitFor(() => expect(other.result.current.R1).toBe(3));
-      expect(count).toHaveBeenLastCalledWith(['1-9__2026-03-06'], 'other');
+      expect(count).toHaveBeenLastCalledWith('1-9__2026-03-06', 'other');
       act(() => setSessionGeneration('new', 'test'));
       expect(other.result.current).toEqual({});
       await waitFor(() => expect(other.result.current.R1).toBe(4));
@@ -311,16 +222,16 @@ describe('useClinicalDocumentPresenceByBed', () => {
         await act(async () => vi.advanceTimersByTimeAsync(1));
       };
       await act(async () => vi.advanceTimersByTimeAsync(1));
-      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      expect(countClinicalDocuments).toHaveBeenCalledTimes(18);
       await setHidden(true);
       await setHidden(false);
-      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      expect(countClinicalDocuments).toHaveBeenCalledTimes(18);
       await setHidden(true);
       await act(async () => vi.advanceTimersByTimeAsync(20 * 60_000));
-      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(18);
+      expect(countClinicalDocuments).toHaveBeenCalledTimes(18);
       expect(Object.keys(result.current)).toHaveLength(18);
       await setHidden(false);
-      expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(36);
+      expect(countClinicalDocuments).toHaveBeenCalledTimes(36);
     } finally {
       queryClient.clear();
       vi.useRealTimers();
@@ -337,7 +248,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
           ...queryKeys.clinicalDocuments.presence(getActiveHospitalId(), episode),
           getSessionEpoch(),
         ],
-        { [episode]: 1 }
+        1
       );
     });
     const { result, rerender } = renderHook(
@@ -354,16 +265,14 @@ describe('useClinicalDocumentPresenceByBed', () => {
     if (first.kind !== 'occupied') throw new Error('Expected occupied bed');
     rerender([{ ...first, data: { ...first.data, pathology: 'Cambio' } }, ...rows.slice(1)]);
     unsubscribe();
-    expect(executeCountClinicalDocumentsByEpisodeKeys).not.toHaveBeenCalled();
+    expect(countClinicalDocuments).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
   });
 
   it('queries only the newly added episode when one bed changes while keeping other beds cached', async () => {
-    vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mockImplementation(async keys => ({
-      status: 'success',
-      data: Object.fromEntries(keys.map(key => [key, key.startsWith('1-9') ? 2 : 1])),
-      issues: [],
-    }));
+    vi.mocked(countClinicalDocuments).mockImplementation(async key =>
+      key.startsWith('1-9') ? 2 : 1
+    );
     const { wrapper } = createQueryClientTestWrapper();
 
     const secondBedRow: UnifiedBedRow = {
@@ -388,9 +297,9 @@ describe('useClinicalDocumentPresenceByBed', () => {
     );
 
     await waitFor(() => expect(result.current).toEqual({ R1: 2 }));
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(1);
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith(
-      ['1-9__2026-03-05'],
+    expect(countClinicalDocuments).toHaveBeenCalledTimes(1);
+    expect(countClinicalDocuments).toHaveBeenLastCalledWith(
+      '1-9__2026-03-05',
       getActiveHospitalId()
     );
 
@@ -398,9 +307,9 @@ describe('useClinicalDocumentPresenceByBed', () => {
 
     await waitFor(() => expect(result.current).toEqual({ R1: 2, R2: 1 }));
     // Only the new bed's episode triggers an RPC; R1 stays cached without refetching.
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenCalledTimes(2);
-    expect(executeCountClinicalDocumentsByEpisodeKeys).toHaveBeenLastCalledWith(
-      ['2-7__2026-03-05'],
+    expect(countClinicalDocuments).toHaveBeenCalledTimes(2);
+    expect(countClinicalDocuments).toHaveBeenLastCalledWith(
+      '2-7__2026-03-05',
       getActiveHospitalId()
     );
   });
@@ -412,7 +321,7 @@ describe('useClinicalDocumentPresenceByBed', () => {
     const { queryClient, wrapper } = createQueryClientTestWrapper({
       config: { defaultOptions: alwaysRefetchDefaults },
     });
-    const reads = () => vi.mocked(executeCountClinicalDocumentsByEpisodeKeys).mock.calls.length;
+    const reads = () => vi.mocked(countClinicalDocuments).mock.calls.length;
     const returnToTab = () =>
       act(() => {
         focusManager.setFocused(false);

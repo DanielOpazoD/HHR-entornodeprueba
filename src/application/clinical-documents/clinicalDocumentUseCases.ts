@@ -22,7 +22,6 @@ export type ClinicalDocumentPort = Pick<
   typeof ClinicalDocumentRepository,
   | 'get'
   | 'listByEpisode'
-  | 'countByEpisodeKeys'
   | 'saveDraft'
   | 'createDraft'
   | 'delete'
@@ -72,8 +71,6 @@ const appendVersionAudit = (
   };
 };
 
-export type CachedClinicalDocumentCountsByEpisode = Record<string, number>;
-
 const refreshPresenceForEpisode = async (hospitalId: string, episodeKey: string) => {
   const filters = { queryKey: queryKeys.clinicalDocuments.presence(hospitalId, episodeKey) };
   // An initial read may still carry the count from before the write.
@@ -100,16 +97,9 @@ const reconcileClinicalDocumentPresenceForEpisode = (
     record => record.episodeKey === normalizedEpisodeKey && record.status !== 'archived'
   ).length;
 
-  queryClient.setQueriesData<CachedClinicalDocumentCountsByEpisode>(filters, current => {
-    if (!current || typeof current !== 'object' || Array.isArray(current)) return current;
-    if (current[normalizedEpisodeKey] === nextCount) {
-      return current;
-    }
-    return {
-      ...current,
-      [normalizedEpisodeKey]: nextCount,
-    };
-  });
+  queryClient.setQueriesData<number>(filters, current =>
+    current === undefined ? current : nextCount
+  );
 };
 
 export const executeCreateClinicalDocumentDraft = async (
@@ -127,28 +117,6 @@ export const executeCreateClinicalDocumentDraft = async (
       {
         kind: 'unknown',
         message: error instanceof Error ? error.message : 'No se pudo crear el borrador clínico.',
-      },
-    ]);
-  }
-};
-
-export const executeCountClinicalDocumentsByEpisodeKeys = async (
-  episodeKeys: string[],
-  hospitalId?: string,
-  dependencies: ClinicalDocumentUseCaseDependencies = {}
-): Promise<ApplicationOutcome<Record<string, number>>> => {
-  const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
-  try {
-    const counts = await clinicalDocumentPort.countByEpisodeKeys(episodeKeys, hospitalId);
-    return createApplicationSuccess(counts);
-  } catch (error) {
-    return createApplicationFailed({}, [
-      {
-        kind: 'unknown',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'No se pudo consultar el conteo de documentos clínicos.',
       },
     ]);
   }

@@ -453,8 +453,8 @@ describe('clinicalDocumentUseCases', () => {
       const draft = buildDraft();
       const presenceQueryKey = queryKeys.clinicalDocuments.presence('hhr', draft.episodeKey);
       const otherHospital = queryKeys.clinicalDocuments.presence('other', draft.episodeKey);
-      queryClient.setQueryData(presenceQueryKey, { [draft.episodeKey]: 1 });
-      queryClient.setQueryData(otherHospital, { [draft.episodeKey]: 3 });
+      queryClient.setQueryData(presenceQueryKey, 1);
+      queryClient.setQueryData(otherHospital, 3);
 
       let emitSnapshot: ((docs: ClinicalDocumentRecord[], confirmed?: boolean) => void) | undefined;
       const clinicalDocumentPort = {
@@ -475,23 +475,17 @@ describe('clinicalDocumentUseCases', () => {
 
         // Unconfirmed cache empty snapshot must not wipe the census badge cache.
         emitSnapshot?.([], false);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
-          [draft.episodeKey]: 1,
-        });
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual(1);
 
         // Confirmed empty server snapshot clears only the target episode count in presence cache.
         emitSnapshot?.([], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
-          [draft.episodeKey]: 0,
-        });
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual(0);
 
-        expect(queryClient.getQueryData(otherHospital)).toEqual({ [draft.episodeKey]: 3 });
+        expect(queryClient.getQueryData(otherHospital)).toEqual(3);
 
         // Confirmed non-empty snapshot restores the episode count.
         emitSnapshot?.([draft], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
-          [draft.episodeKey]: 1,
-        });
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual(1);
 
         unsubscribe();
 
@@ -504,9 +498,7 @@ describe('clinicalDocumentUseCases', () => {
           { clinicalDocumentPort }
         );
         emitSnapshot?.([], true);
-        expect(queryClient.getQueryData(presenceQueryKey)).toEqual({
-          [draft.episodeKey]: 1,
-        });
+        expect(queryClient.getQueryData(presenceQueryKey)).toEqual(1);
         localUnsubscribe();
       } finally {
         setFirestoreEnabled(true);

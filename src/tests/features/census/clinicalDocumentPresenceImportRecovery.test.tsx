@@ -6,10 +6,10 @@ import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 import { BedType } from '@/types/domain/beds';
 
-afterEach(() => vi.doUnmock('@/application/clinical-documents/clinicalDocumentUseCases'));
+afterEach(() => vi.doUnmock('@/services/repositories/clinicalDocumentStore'));
 
 it('retries the module import on the next query after a transient import failure', async () => {
-  vi.doMock('@/application/clinical-documents/clinicalDocumentUseCases', () => {
+  vi.doMock('@/services/repositories/clinicalDocumentStore', () => {
     throw new Error('Failed to fetch dynamically imported module');
   });
   const { wrapper, queryClient } = createQueryClientTestWrapper();
@@ -32,12 +32,8 @@ it('retries the module import on the next query after a transient import failure
   );
   await waitFor(() => expect(queryClient.getQueryCache().getAll()[0].state.status).toBe('error'));
 
-  vi.doMock('@/application/clinical-documents/clinicalDocumentUseCases', () => ({
-    executeCountClinicalDocumentsByEpisodeKeys: vi.fn().mockResolvedValue({
-      status: 'success',
-      issues: [],
-      data: { '1-9__2026-03-05': 1 },
-    }),
+  vi.doMock('@/services/repositories/clinicalDocumentStore', () => ({
+    countClinicalDocuments: vi.fn().mockResolvedValue(1),
   }));
   await queryClient.invalidateQueries({ queryKey: ['clinicalDocuments', 'presenceByBed'] });
   await waitFor(() => expect(result.current.R1).toBe(1));
