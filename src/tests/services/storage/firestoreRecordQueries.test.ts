@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Faults are keyed by document path / query, never by invocation number.
 const state = vi.hoisted(() => ({
   replies: new Map<string, unknown>(),
+  ready: vi.fn(() => Promise.resolve()),
   logger: vi.fn(),
   observe: vi.fn(),
 }));
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: {} }));
+vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
+  db: {},
+  ensureFirestoreReady: state.ready,
+}));
 vi.mock('@/constants/firestorePaths', () => ({
   COLLECTIONS: { HOSPITALS: 'hospitals' },
   getActiveHospitalId: () => 'hanga_roa',
@@ -93,6 +97,30 @@ describe('record query deterministic transport faults', () => {
     state.replies.clear();
     vi.clearAllMocks();
     state.observe.mockReset();
+  });
+
+  it('waits for Firestore on direct report reads and retries after a failed start', async () => {
+    const offline = new Error('offline');
+    state.ready.mockRejectedValueOnce(offline).mockRejectedValueOnce(offline);
+    await expect(getRecordFromFirestoreDetailed(date, { source: 'server' })).resolves.toMatchObject(
+      {
+        status: 'failed',
+        error: offline,
+      }
+    );
+    await expect(getRecordsRangeFromFirestore(date, date, { requireServer: true })).rejects.toBe(
+      offline
+    );
+    expect(getDocFromServer).not.toHaveBeenCalled();
+    expect(getDocsFromServer).not.toHaveBeenCalled();
+
+    state.replies.set(`records/${date}`, snapshot({ fromCache: false, hasPendingWrites: false }));
+    await expect(getRecordFromFirestoreDetailed(date, { source: 'server' })).resolves.toMatchObject(
+      {
+        status: 'resolved',
+        serverConfirmed: true,
+      }
+    );
   });
 
   it.each([
@@ -182,6 +210,7 @@ describe('record query deterministic transport faults', () => {
       })
     );
     const next = getRecordPagesFromFirestore(controller.signal).next();
+    await vi.waitFor(() => expect(getDocsFromServer).toHaveBeenCalledTimes(1));
     controller.abort();
     finish({ docs: [], size: 0 });
     await expect(next).rejects.toMatchObject({ name: 'AbortError' });
