@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/hooks/applyHistoricalCudyr';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -355,6 +357,46 @@ describe('Rayen clinical fill on a split day (D10)', () => {
     expect(metaOf(current)).toEqual(metaOf(loaded));
     expect(motherHistory(current)).toEqual(reading('doc-mother'));
   });
+
+  it.each(['unchanged', 'revision', 'generation', 'missing revision', 'timestamp'] as const)(
+    'rechecks the historical CUDYR day and reloads episode documents only if needed (%s)',
+    async change => {
+      const original = splitDay(5);
+      const latest = splitDay(5);
+      if (change === 'timestamp') latest.lastUpdated = splitDay(6).lastUpdated;
+      if (change === 'revision') Object.assign(latest, { meta: { revision: 6 } });
+      if (change === 'generation')
+        latest.clinicalDerivedLayout = { version: 1, generation: 'gen_synthetic_b' };
+      if (change === 'missing revision') Object.assign(latest, { meta: {} });
+      const load = vi.fn().mockResolvedValueOnce(original).mockResolvedValueOnce(latest);
+      mocks.readDocs.mockResolvedValueOnce(docsAt(5));
+      if (change !== 'unchanged')
+        mocks.readDocs.mockResolvedValueOnce({ status: 'resolved', fromCache: false, docs: [] });
+      const applyBatch = vi.fn().mockResolvedValue({ patientWrites: 1, historySnapshots: 1 });
+      await applyHistoricalCudyrBatchAuthoritatively({
+        dailyRecord: { ...buildMockDailyRecordRepository(), getAuthoritativeForDate: load },
+        sourceRecord: { ...splitDay(), date: '2026-11-03' },
+        censusDay: DATE,
+        role: 'admin',
+        runId: RUN_ID,
+        items: [
+          {
+            clinicalEpisodeId: 'ep_mother',
+            cudyr: { category: 'C1', recordedDate: DATE, source: 'Eloísa · Gestión de Camas' },
+          },
+        ],
+        applyBatch,
+      });
+      const batch = applyBatch.mock.calls[0][0];
+      expect(batch.record).toBe(original);
+      const current = await batch.refreshRecord();
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(mocks.readDocs).toHaveBeenCalledTimes(change === 'unchanged' ? 1 : 2);
+      expect(motherHistory(current)).toEqual(
+        reading(change === 'unchanged' ? 'doc-mother' : 'embedded-mother')
+      );
+    }
+  );
 
   it('passes the committed un-overlaid day captured after batch commit to completeRun', async () => {
     const loaded = splitDay(5);

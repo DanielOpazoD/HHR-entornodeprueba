@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -47,7 +48,8 @@ export const finalizeRayenHistoricalDischarges = async (
   result: ConfirmedRayenCensusApplyResult,
   repository: Pick<DailyRecordRepositoryPort, 'getAuthoritativeForDate' | 'updatePartial'>,
   queryClient: QueryClient,
-  clearHistoricalOccupants = false
+  clearHistoricalOccupants = false,
+  session = guardAuthoringSession()
 ): Promise<ConfirmedRayenCensusApplyResult> => {
   const entries = result.deferredHistoricalDischarges ?? [];
   if (!entries.length) return result;
@@ -59,7 +61,9 @@ export const finalizeRayenHistoricalDischarges = async (
       const original = result.record.beds[entry.bedId];
       if (!original || !matchesDischargeSubject(original, entry)) throw conflict();
       const readHistory = async () => {
+        session.check();
         const history = await repository.getAuthoritativeForDate(day);
+        session.check();
         if (history && history.date !== day) throw conflict();
         if (!history || !hasConfirmedMovement(history, entry)) {
           throw new Error(
@@ -110,7 +114,9 @@ export const finalizeRayenHistoricalDischarges = async (
             bedMode: patient.bedMode,
             location: patient.location,
           };
+          session.check();
           const write = await repository.updatePartial(fresh.date, patch, {
+            authoringSession: session.session,
             baseRecord: fresh,
             intentionalBedClear: {
               bedId,
@@ -124,6 +130,7 @@ export const finalizeRayenHistoricalDischarges = async (
             requireConfirmedRecord: true,
             dailyRecordWriteLease: historicalLease,
           });
+          session.check();
           assertRayenCensusPersistenceConfirmed({ record: fresh, result: write });
           if (
             !write.confirmedRecord ||
@@ -142,7 +149,9 @@ export const finalizeRayenHistoricalDischarges = async (
           );
         });
       }
+      session.check();
       const current = await repository.getAuthoritativeForDate(result.record.date);
+      session.check();
       if (
         !current ||
         current.date !== result.record.date ||
@@ -181,12 +190,14 @@ export const finalizeRayenHistoricalDischarges = async (
         location: currentBed.location,
       };
       const write = await repository.updatePartial(current.date, patch, {
+        authoringSession: session.session,
         baseRecord: current,
         intentionalBedClear: intent,
         requireRemoteAuthorityFirst: true,
         requireConfirmedRecord: true,
         dailyRecordWriteLease,
       });
+      session.check();
       assertRayenCensusPersistenceConfirmed({ record: current, result: write });
       if (
         !write.confirmedRecord ||

@@ -167,7 +167,8 @@ export const useRayenImportConfirmation = ({
                 result,
                 dailyRecord,
                 queryClient,
-                applyPreviousDays
+                applyPreviousDays,
+                session
               ),
             replanDiff: async record => {
               const replanned = await structuralReplan.replan(record);

@@ -1,9 +1,10 @@
+import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { createRayenSnapshotEvidenceClient } from './rayenSnapshotEvidenceClient';
 import type { CapturedRayenStructuralEvidence } from './replanRayenStructure';
-import { RayenPlanningStop } from '../domain/rayenPlanningStop';
+import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import type { InvalidClinicalEpisodeIds } from '../domain/invalidClinicalEpisodePolicy';
 
 interface EvidenceCounters {
@@ -76,11 +77,7 @@ export const prepareRayenStructuralPlan = async ({
   const previous = isHistoricalDay
     ? null
     : await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate));
-  if (previous && previous.date !== previousDate) {
-    throw new RayenPlanningStop(
-      'El censo previo quedó por verificar porque la fecha recibida no corresponde. Vuelve a sincronizar.'
-    );
-  }
+  assertPreviousCensusDate(previousDate, previous);
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
       ...new Map(
@@ -120,44 +117,56 @@ export const prepareRayenStructuralPlan = async ({
   );
 
   // Enrichment can attach a marked episode to a report row that arrived without one.
-  const egresoRows = excludeInvalidEpisodeRows(enrichedRows, invalidEpisodeIds);
-  const { planRayenCensusImport } = await import('../importRayenCensusUseCase');
-  const { applyEgresoReport } = await import('../domain/applyEgresoReport');
-  const { recoverPreviousCensusDischarges } =
-    await import('../domain/recoverPreviousCensusDischarges');
-  const preliminaryDiff = applyEgresoReport(
-    planRayenCensusImport({ current: baseRecord, snapshot: planningSnapshot, invalidEpisodeIds })
-      .diff,
-    egresoRows,
-    baseRecord
-  );
-  const recoveredRows = await measureEvidence(() =>
-    recoverPreviousCensusDischarges(
-      previous,
-      baseRecord,
-      preliminaryDiff,
-      planningSnapshot,
-      lookupEgresos,
-      { fetchStatisticalDischarge, extractText: extractStatisticalText }
-    )
-  );
+  let egresoRows = excludeInvalidEpisodeRows(enrichedRows, invalidEpisodeIds);
+  let initialDiff: CensusImportDiff | undefined;
+  if (previous) {
+    const { planRayenCensusImport } = await import('../importRayenCensusUseCase');
+    const { applyEgresoReport } = await import('../domain/applyEgresoReport');
+    const { recoverPreviousCensusDischarges } =
+      await import('../domain/recoverPreviousCensusDischarges');
+    const { diff } = planRayenCensusImport({
+      current: baseRecord,
+      snapshot: planningSnapshot,
+      invalidEpisodeIds,
+    });
+    const preliminary = applyEgresoReport(diff, egresoRows, baseRecord);
+    const recovered = await measureEvidence(() =>
+      recoverPreviousCensusDischarges(
+        previous,
+        baseRecord,
+        preliminary,
+        planningSnapshot,
+        lookupEgresos,
+        { fetchStatisticalDischarge, extractText: extractStatisticalText }
+      )
+    );
+    const additionalRows = excludeInvalidEpisodeRows(recovered, invalidEpisodeIds);
+    initialDiff = preliminary;
+    if (additionalRows.length) {
+      // Resolve competing reports together against the original bed plan.
+      egresoRows = [...egresoRows, ...additionalRows];
+      initialDiff = applyEgresoReport(diff, egresoRows, baseRecord);
+    }
+  }
 
   const capturedEvidence: CapturedRayenStructuralEvidence = {
     sourceSnapshot: planningSnapshot,
-    egresoRows: [...egresoRows, ...excludeInvalidEpisodeRows(recoveredRows, invalidEpisodeIds)],
+    egresoRows,
     reportDate,
     isHistoricalDay,
     invalidEpisodeIds,
   };
-  const replanDiff = (record: DailyRecord) =>
-    replanRayenStructure(record, capturedEvidence, {
-      dailyRecord,
-      isAdmin,
-      fetchPatientFlowReport,
-      fetchStatisticalDischarge,
-      lookupEgresos,
-      measureEvidence,
-    });
-
-  return { diff: await replanDiff(baseRecord), replanDiff };
+  const dependencies = {
+    dailyRecord,
+    isAdmin,
+    fetchPatientFlowReport,
+    fetchStatisticalDischarge,
+    lookupEgresos,
+    measureEvidence,
+  };
+  return {
+    diff: await replanRayenStructure(baseRecord, capturedEvidence, dependencies, initialDiff),
+    replanDiff: (record: DailyRecord) =>
+      replanRayenStructure(record, capturedEvidence, dependencies),
+  };
 };

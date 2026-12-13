@@ -303,6 +303,7 @@ export const persistRayenStructureThenClinical = async ({
         if (!isCurrent() || !writePlan) return Promise.resolve(null);
         return applyConfirmedRayenImport({
           ...writePlan,
+          session,
           applyPreviousDays,
           dailyRecord,
           isAdmin,

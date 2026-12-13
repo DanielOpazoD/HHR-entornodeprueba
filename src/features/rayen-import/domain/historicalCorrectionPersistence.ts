@@ -23,10 +23,11 @@ export const isHistoricalPatchOnlyQueued = (result: DailyRecordWriteResult): boo
 export const persistHistoricalOccupancyCorrection = async (
   repository: DailyRecordRepositoryPort,
   base: DailyRecord,
-  corrected: DailyRecord
+  corrected: DailyRecord,
+  authoringSession = captureAuthoringSession()
 ): Promise<void> => {
   const result = await repository.save(corrected, base.lastUpdated, {
-    authoringSession: captureAuthoringSession(),
+    authoringSession,
     rayenStructuralWriteGuard: true,
     requireConfirmedRecord: true,
   });

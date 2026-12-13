@@ -1,3 +1,4 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
@@ -140,6 +141,47 @@ describe('previous clinical-day admission corrections', () => {
       }),
     ]);
   });
+
+  it('rejects a different census date before proposing historical admissions', async () => {
+    vi.mocked(repository.getAuthoritativeForDate).mockResolvedValueOnce({
+      ...historicalRecord,
+      date: '2026-07-24',
+    });
+    await expect(
+      computePreviousDayEdits(repository, motherAndNewbornDiff, '2026-07-26', false)
+    ).rejects.toThrow('fecha recibida');
+  });
+
+  it.each(['sesión', 'fecha recibida'])(
+    'detiene el ingreso histórico si cambia la %s durante la lectura',
+    async reason => {
+      const plan = await computePreviousDayEdits(
+        repository,
+        motherAndNewbornDiff,
+        '2026-07-26',
+        false
+      );
+      vi.mocked(repository.getAuthoritativeForDate).mockImplementationOnce(async () => {
+        if (reason === 'fecha recibida') return { ...historicalRecord, date: '2026-07-24' };
+        setSessionGeneration('another-session');
+        setSessionGeneration(null);
+        return historicalRecord;
+      });
+
+      await expect(
+        fileCrossDayCorrections(
+          repository,
+          { ...historicalRecord, date: '2026-07-26' },
+          { ...motherAndNewbornDiff, previousDayEdits: plan.edits },
+          '2026-07-26',
+          false,
+          () => 'movement-id',
+          { syncRunId: 'test' }
+        )
+      ).rejects.toThrow(reason);
+      expect(repository.updatePartial).not.toHaveBeenCalled();
+    }
+  );
 
   it('writes mother and clinical crib atomically into the preceding night census', async () => {
     const plan = await computePreviousDayEdits(

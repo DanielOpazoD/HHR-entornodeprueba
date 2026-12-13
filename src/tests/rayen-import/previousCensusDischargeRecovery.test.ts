@@ -1,3 +1,4 @@
+import * as planner from '@/features/rayen-import/importRayenCensusUseCase';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
@@ -119,7 +120,7 @@ const fixture = () => {
         fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
       },
     });
-  return { prepare, lookupEgresos, previous, fetchStatisticalDischarge, extractText };
+  return { prepare, dailyRecord, lookupEgresos, previous, fetchStatisticalDischarge, extractText };
 };
 const apply = (
   current: DailyRecord,
@@ -132,6 +133,27 @@ const apply = (
   }).record;
 
 describe('D-1 departure absent from both live census and bulk report', () => {
+  it.each(['recovered', 'absent', 'historical'])(
+    'reconciles once per revision (%s)',
+    async scenario => {
+      const { prepare, dailyRecord } = fixture();
+      if (scenario === 'absent')
+        vi.mocked(dailyRecord.getAuthoritativeForDate).mockResolvedValue(null);
+      const plan = vi.spyOn(planner, 'planRayenCensusImport');
+      try {
+        const { diff, replanDiff } = await prepare(record(), snapshot, scenario === 'historical');
+        expect(plan).toHaveBeenCalledOnce();
+        if (scenario === 'recovered') expect(diff.reportEgresos).toHaveLength(1);
+        const changed = { ...record(), lastUpdated: 'next-revision' };
+        await replanDiff(changed);
+        expect(plan).toHaveBeenCalledTimes(2);
+        expect(plan.mock.calls[1][0].current).toBe(changed);
+      } finally {
+        plan.mockRestore();
+      }
+    }
+  );
+
   it.each(['P123456785', '1234567A', '12A3456785'])(
     'recovers a passport holder through the letterless echo of the exact episode: %s',
     async passport => {
@@ -437,16 +459,33 @@ No de Pasaporte u otro documento
   });
 
   it('routes a verified D-1 discharge to that day instead of creating a current-day movement', async () => {
-    const { prepare, lookupEgresos } = fixture();
+    const { prepare, lookupEgresos, dailyRecord, previous } = fixture();
     lookupEgresos.mockResolvedValue([
       { ...result, egreso: { ...result.egreso, dateDischarge: '2026-10-01T15:10:00-05:00' } },
     ]);
-    const { diff } = await prepare();
+    const { diff, replanDiff } = await prepare();
     expect(diff.previousDayEdits).toEqual(
       expect.arrayContaining([expect.objectContaining({ day: '2026-10-01' })])
     );
     expect(apply(record(), diff).discharges).toEqual([]);
     expect(diff.conflicts).toEqual([]);
+
+    // One read for the source investigation, then one shared by corrections and continuity.
+    const read = vi.mocked(dailyRecord.getAuthoritativeForDate);
+    expect(read.mock.calls).toEqual([[previous.date], [previous.date]]);
+    expect(dailyRecord.getLocalForDateWithMeta).toHaveBeenCalledOnce();
+
+    // A concurrent signature must be visible when replanning after a conflict.
+    read.mockResolvedValue({
+      ...previous,
+      medicalSignature: { doctorName: 'Prueba', signedAt: '2026-10-03T02:05:00Z' },
+    });
+    const next = await replanDiff(record());
+    expect(next.previousDayEdits).toEqual([
+      expect.objectContaining({ day: previous.date, isSigned: true }),
+    ]);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(dailyRecord.getLocalForDateWithMeta).toHaveBeenCalledTimes(2);
   });
 
   it.each(['missing episode', 'duplicate episode', 'duplicate response'])(

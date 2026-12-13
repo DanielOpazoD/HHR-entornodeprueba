@@ -104,6 +104,23 @@ describe('previousDayLocalBedEvidence', () => {
       ]);
     });
 
+    it('defers placement when a matching episode comes from a different census date', async () => {
+      const verified = await verifyPreviousDayAdmissionPlacements(
+        motherAndNewbornDiff,
+        '2026-07-26',
+        {
+          fetchReport: vi.fn(),
+          loadHistoricalRecord: async () => ({
+            ...historicalRecord,
+            date: '2026-07-24',
+            beds: { H4C1: motherAndNewbornDiff.admissions[0].patient },
+          }),
+        }
+      );
+      expect(verified.admissions[0].source?.verifiedBedPlacement).toBeUndefined();
+      expect(verified.deferredHistoricalAdmissionBedIds).toContain('H4C1');
+    });
+
     it('falls back to the official report when the historical census cannot be read', async () => {
       const admission = motherAndNewbornDiff.admissions[0];
       const fetchReport = vi.fn().mockResolvedValue({ base64: 'AQ==' });

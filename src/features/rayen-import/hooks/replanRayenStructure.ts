@@ -9,7 +9,7 @@ import {
   resolveOccupiedBedTraceabilityChain,
   type PatientFlowReportResult,
 } from '../bedTraceabilityResolver';
-import { RayenPlanningStop } from '../domain/rayenPlanningStop';
+import { assertPreviousCensusDate } from '../domain/rayenPlanningStop';
 import { applyEgresoLookupFallback } from '../domain/applyEgresoLookupFallback';
 import { applyEgresoReport } from '../domain/applyEgresoReport';
 import { reconstructHistoricalSnapshotAtClose } from '../domain/historicalSnapshotReconstruction';
@@ -109,7 +109,8 @@ const appendConflicts = (
 export const replanRayenStructure = async (
   record: DailyRecord,
   evidence: CapturedRayenStructuralEvidence,
-  dependencies: ReplanRayenStructureDependencies
+  dependencies: ReplanRayenStructureDependencies,
+  initialDiff?: CensusImportDiff
 ): Promise<CensusImportDiff> => {
   const measure = dependencies.measureEvidence ?? (async operation => operation());
   const { invalidEpisodeIds } = evidence;
@@ -139,15 +140,17 @@ export const replanRayenStructure = async (
     }).diff;
     diff = appendConflicts(diff, reconstruction.conflicts);
   } else {
-    diff = planRayenCensusImport({
-      current: record,
-      snapshot: evidenceSnapshot,
-      invalidEpisodeIds,
-    }).diff;
-    diff = applyEgresoReport(diff, [...evidence.egresoRows], record);
-    lookupResults = await measure(() =>
-      dependencies.lookupEgresos(collectEgresoLookupTargets(diff))
-    );
+    // Only the initial preview can reuse D-1 investigation of this exact revision.
+    diff =
+      initialDiff ??
+      applyEgresoReport(
+        planRayenCensusImport({ current: record, snapshot: evidenceSnapshot, invalidEpisodeIds })
+          .diff,
+        [...evidence.egresoRows],
+        record
+      );
+    const targets = collectEgresoLookupTargets(diff);
+    if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
     const recovered = await measure(() =>
       recoverMissingSnapshotPlacements(
         record,
@@ -193,24 +196,27 @@ export const replanRayenStructure = async (
       currentRecord: record,
     })
   );
-  const previousDayPlan = await measure(() =>
-    computePreviousDayEdits(
-      dependencies.dailyRecord,
-      diff,
-      evidence.reportDate,
-      dependencies.isAdmin
-    )
-  );
+  // Use one revision for continuity and corrections. Replans and writes still read afresh.
   const previousDate = previousCensusDate(evidence.reportDate);
-  const previousRecord = await measure(() =>
-    dependencies.dailyRecord.getAuthoritativeForDate(previousDate)
-  );
+  const [previousRecord, previousDayPlan] = await measure(() => {
+    const { dailyRecord } = dependencies;
+    const previous = dailyRecord.getAuthoritativeForDate(previousDate);
+    return Promise.all([
+      previous,
+      computePreviousDayEdits(
+        {
+          getAuthoritativeForDate: day =>
+            day === previousDate ? previous : dailyRecord.getAuthoritativeForDate(day),
+          getLocalForDateWithMeta: day => dailyRecord.getLocalForDateWithMeta(day),
+        },
+        diff,
+        evidence.reportDate,
+        dependencies.isAdmin
+      ),
+    ]);
+  });
+  assertPreviousCensusDate(previousDate, previousRecord);
   if (previousRecord) {
-    if (previousRecord.date !== previousDate) {
-      throw new RayenPlanningStop(
-        'El censo previo quedó por verificar porque la fecha recibida no corresponde. Vuelve a sincronizar.'
-      );
-    }
     diff = scrubInvalidEpisodesFromDiff(
       appendConflicts(diff, previousCensusContinuityConflicts(previousRecord, record, diff)),
       invalidEpisodeIds

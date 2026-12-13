@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook } from '@testing-library/react';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { QueryClient } from '@tanstack/react-query';
@@ -374,6 +375,21 @@ describe('historical discharge structural-to-clinical handoff', () => {
       finalizeRayenHistoricalDischarges(y.applied, y.repository, y.queryClient, true)
     ).rejects.toThrow('firmado');
     expect(y.patch).not.toHaveBeenCalled();
+  });
+
+  it('does not free a bed after the operator changes during the last read', async () => {
+    const x = await setup();
+    x.repository.getAuthoritativeForDate
+      .mockResolvedValueOnce(x.history)
+      .mockImplementationOnce(async () => {
+        setSessionGeneration('another-session');
+        setSessionGeneration(null);
+        return x.current();
+      });
+    await expect(
+      finalizeRayenHistoricalDischarges(x.applied, x.repository, x.queryClient)
+    ).rejects.toThrow('sesión');
+    expect(x.patch).not.toHaveBeenCalled();
   });
 
   it('never clears when the historical movement has not reached the server', async () => {

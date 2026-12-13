@@ -68,37 +68,6 @@ export const resolveClinicalFillDay = (
   record: DailyRecord
 ): string => (isConfirmedRayenCensusHandoff(source) ? source.clinicalDay : toIsoReportDate(record));
 
-const recordAuthorityRevision = (record: DailyRecord): unknown =>
-  (record as DailyRecord & { meta?: { revision?: unknown } }).meta?.revision;
-
-const readClinicalDerivedLayout = (
-  record: DailyRecord
-): { version?: unknown; generation?: unknown } | null => {
-  const layout = record.clinicalDerivedLayout;
-  return layout && typeof layout === 'object'
-    ? (layout as { version?: unknown; generation?: unknown })
-    : null;
-};
-
-const hasUnchangedDerivedDaySnapshot = (previous: DailyRecord, latest: DailyRecord): boolean => {
-  const previousRevision = recordAuthorityRevision(previous);
-  const previousLayout = readClinicalDerivedLayout(previous);
-  const latestLayout = readClinicalDerivedLayout(latest);
-  return (
-    previousLayout !== null &&
-    latestLayout !== null &&
-    previous.date === latest.date &&
-    previous.lastUpdated === latest.lastUpdated &&
-    typeof previousRevision === 'number' &&
-    previousRevision === recordAuthorityRevision(latest) &&
-    typeof previousLayout.version === 'number' &&
-    previousLayout.version === latestLayout.version &&
-    typeof previousLayout.generation === 'string' &&
-    previousLayout.generation.length > 0 &&
-    previousLayout.generation === latestLayout.generation
-  );
-};
-
 /** Steps 2–3: read clinical sources, persist authoritative batches, and retry field conflicts. */
 const executeClinicalFillPass = async ({
   input,
@@ -155,17 +124,14 @@ const executeClinicalFillPass = async ({
       check();
       const { createClinicalFillReaders } = await import('../bridge/clinicalFillReaders');
       check();
-      // The batch re-reads the day at its write turn: overlay that read too (D10).
-      // Per D2, episode documents only mutate in the same transaction that increments
-      // `meta.revision` (or layout generation), so an unchanged server day reuses `view`.
       const refreshFillRecord = async (): Promise<DailyRecord> => {
         check();
         const latest = await loadDay();
         check();
-        if (day.clinicalDerivedLayout != null && hasUnchangedDerivedDaySnapshot(day, latest)) {
-          return view;
-        }
-        const latestView = await readClinicalFillDerivedView(latest, loadDay);
+        const latestView = await readClinicalFillDerivedView(latest, loadDay, {
+          day,
+          record: view,
+        });
         check();
         return latestView.record;
       };

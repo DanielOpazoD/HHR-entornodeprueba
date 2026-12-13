@@ -4,6 +4,7 @@ import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
 import type { AdmissionEntry, CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnapshot';
+import { assertPreviousCensusDate } from './rayenPlanningStop';
 import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
 import { isOccupied } from './applyCensusImportDiff';
 import { clinicalAdmissionDay } from './censusDayPolicy';
@@ -239,6 +240,7 @@ const verifyCandidate = async (
     } catch {
       // The official patient-flow report remains a valid fallback when local history is unavailable.
     }
+    assertPreviousCensusDate(correctionDay, historicalRecord);
     const historicalPrincipal = historicalPrincipalFor(
       historicalRecord,
       admission.patient,

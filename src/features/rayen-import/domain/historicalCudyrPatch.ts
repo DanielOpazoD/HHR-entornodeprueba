@@ -13,30 +13,21 @@ import {
 interface LocatedHistoricalCudyrTarget {
   bedId: string;
   clinicalCrib?: true;
-  evaluationScores: DailyRecord['beds'][string]['evaluationScores'];
   patient: DailyRecord['beds'][string];
 }
 
-const locateHistoricalCudyrTarget = (
-  record: DailyRecord,
-  clinicalEpisodeId: string
-): LocatedHistoricalCudyrTarget | null => {
-  const matches: LocatedHistoricalCudyrTarget[] = [];
+// One index per authoritative revision. Duplicates across beds or cribs are ambiguous.
+export const indexHistoricalCudyrTargets = (record: DailyRecord) => {
+  const targets = new Map<string, LocatedHistoricalCudyrTarget | null>();
+  const add = (target: LocatedHistoricalCudyrTarget) => {
+    const episode = String(target.patient?.clinicalEpisodeId || '');
+    if (episode) targets.set(episode, targets.has(episode) ? null : target);
+  };
   for (const [bedId, patient] of Object.entries(record.beds)) {
-    if (String(patient?.clinicalEpisodeId || '') === clinicalEpisodeId) {
-      matches.push({ bedId, patient, evaluationScores: patient.evaluationScores });
-    }
-    const crib = patient?.clinicalCrib;
-    if (crib && String(crib.clinicalEpisodeId || '') === clinicalEpisodeId) {
-      matches.push({
-        bedId,
-        clinicalCrib: true,
-        evaluationScores: patient.clinicalCrib?.evaluationScores,
-        patient: crib,
-      });
-    }
+    add({ bedId, patient });
+    if (patient?.clinicalCrib) add({ bedId, patient: patient.clinicalCrib, clinicalCrib: true });
   }
-  return matches.length === 1 ? (matches[0] ?? null) : null;
+  return targets;
 };
 
 const sameCudyr = (current: ImportedCudyr | undefined, cudyr: ImportedCudyr): boolean =>
@@ -62,30 +53,32 @@ const sameCudyr = (current: ImportedCudyr | undefined, cudyr: ImportedCudyr): bo
 export const resolveHistoricalCudyrBatchOperation = (
   record: DailyRecord,
   clinicalEpisodeId: string,
-  cudyr: ImportedCudyr
+  cudyr: ImportedCudyr,
+  targets = indexHistoricalCudyrTargets(record)
 ): {
   matched: boolean;
   operation: ClinicalFillPatchOperation | null;
   administrativeOverridePreserved?: boolean;
 } => {
-  const target = locateHistoricalCudyrTarget(record, clinicalEpisodeId);
+  const target = targets.get(clinicalEpisodeId);
   if (!target) return { matched: false, operation: null };
+  const current = target.patient.evaluationScores?.cudyr;
   if (
-    target.evaluationScores?.cudyr?.source === CUDYR_DOCUMENTARY_SOURCE ||
+    current?.source === CUDYR_DOCUMENTARY_SOURCE ||
     (cudyr.source === CUDYR_DOCUMENTARY_SOURCE && hasAcceptedCudyr(target.patient))
   )
     return {
       matched: true,
       operation: null,
-      ...(isAdministrativeCudyrAdjustment(target.evaluationScores?.cudyr)
+      ...(isAdministrativeCudyrAdjustment(current)
         ? { administrativeOverridePreserved: true }
         : {}),
     };
   assertDocumentaryCudyrTarget(record, target.patient, cudyr);
-  if (sameCudyr(target.evaluationScores?.cudyr, cudyr)) {
+  if (sameCudyr(current, cudyr)) {
     return { matched: true, operation: null };
   }
-  if (isAdministrativeCudyrAdjustment(target.evaluationScores?.cudyr)) {
+  if (isAdministrativeCudyrAdjustment(current)) {
     return { matched: true, operation: null, administrativeOverridePreserved: true };
   }
   const prefix = `beds.${target.bedId}${target.clinicalCrib ? '.clinicalCrib' : ''}`;

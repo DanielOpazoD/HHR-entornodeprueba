@@ -1,3 +1,4 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { describe, expect, it, vi } from 'vitest';
 import {
   applyConfirmedRayenImport,
@@ -68,6 +69,32 @@ describe('applyConfirmedRayenImport', () => {
     });
     expect(finalizeHistoricalDischarges).toHaveBeenCalledWith(applied);
     expect(result.record.lastUpdated).toBe('cleared');
+  });
+
+  it('keeps the committed day but stops historical cleanup if the session changed during confirmation', async () => {
+    const base = record('confirmed');
+    const applied = createApplyResult(base);
+    const finalizeHistoricalDischarges = vi.fn().mockResolvedValue(applied);
+    await expect(
+      applyConfirmedRayenImport({
+        applyPreviousDays: false,
+        base,
+        diff: structuralDiff(),
+        dailyRecord: {} as DailyRecordRepositoryPort,
+        isAdmin: true,
+        ensureRun: vi.fn(),
+        applyDiff: async () => {
+          setSessionGeneration('another-session');
+          setSessionGeneration(null);
+          return applied;
+        },
+        getFreshRecord: vi.fn(),
+        replanDiff: vi.fn(),
+        createId: () => 'id',
+        finalizeHistoricalDischarges,
+      })
+    ).rejects.toMatchObject({ committedResult: { record: base } });
+    expect(finalizeHistoricalDischarges).not.toHaveBeenCalled();
   });
 
   it('retries a named concurrency conflict with a record freshly loaded into the query path', async () => {

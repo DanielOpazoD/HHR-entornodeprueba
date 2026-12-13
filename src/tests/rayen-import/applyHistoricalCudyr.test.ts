@@ -44,6 +44,63 @@ const recordWithTwoEpisodes = (revision: string): DailyRecord =>
 describe('applyHistoricalCudyr', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('indexes a full batch once and rejects an ambiguous crib episode after a concurrent revision', async () => {
+    const initial = record('initial');
+    const items = Array.from({ length: 18 }, (_, i) => ({
+      clinicalEpisodeId: String(142000 + i),
+      cudyr,
+    }));
+    const beds = Object.fromEntries(
+      items.map(({ clinicalEpisodeId }, i) => [
+        'R' + i,
+        { ...initial.beds.H2C1, bedId: 'R' + i, clinicalEpisodeId },
+      ])
+    );
+    const scan = vi.fn(Reflect.ownKeys);
+    initial.beds = new Proxy<typeof beds>(beds, { ownKeys: scan });
+    const applyBatch = vi.fn().mockResolvedValue({ patientWrites: 18, historySnapshots: 1 });
+    await applyHistoricalCudyrBatchAuthoritatively({
+      dailyRecord: {
+        ...buildMockDailyRecordRepository(),
+        getAuthoritativeForDate: async () => initial,
+      },
+      sourceRecord: { ...record('source'), date: '2026-07-30' },
+      censusDay: initial.date,
+      items,
+      role: 'admin',
+      runId: 'batch',
+      applyBatch,
+    });
+    const { operations, rebuildOperations } = applyBatch.mock.calls[0][0];
+    expect(operations).toHaveLength(18);
+    expect(scan).toHaveBeenCalledOnce();
+    const next = { ...initial, beds: { ...beds, R1: { ...beds.R1, clinicalCrib: beds.R0 } } };
+    const rebuilt = rebuildOperations(next);
+    expect(rebuilt).toHaveLength(17);
+    expect(rebuilt).not.toContainEqual(
+      expect.objectContaining({ target: expect.objectContaining({ clinicalEpisodeId: '142000' }) })
+    );
+  });
+
+  it('does not submit CUDYR if the repository returns a different census date', async () => {
+    const applyBatch = vi.fn().mockResolvedValue({ patientWrites: 1, historySnapshots: 1 });
+    await expect(
+      applyHistoricalCudyrBatchAuthoritatively({
+        dailyRecord: {
+          ...buildMockDailyRecordRepository(),
+          getAuthoritativeForDate: async () => ({ ...record('wrong'), date: '2026-07-28' }),
+        },
+        sourceRecord: { ...record('source'), date: '2026-07-30' },
+        censusDay: '2026-07-29',
+        items: [{ clinicalEpisodeId: '142000', cudyr }],
+        role: 'admin',
+        runId: 'wrong-day',
+        applyBatch,
+      })
+    ).rejects.toThrow('fecha');
+    expect(applyBatch).not.toHaveBeenCalled();
+  });
+
   it.each(['America/Santiago', 'UTC', 'Pacific/Pago_Pago', 'Pacific/Easter'])(
     'measures the 48-hour window from Rapa Nui midnight for a non-admin operator on a device in %s',
     timezone => {
