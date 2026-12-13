@@ -2,41 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import { canConnectNursingHandoff } from '@/shared/access/operationalAccessPolicy';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import { readConnectionFragment } from '@/shared/handoff/eloisaConnection';
 
 const resultType = 'HHR_NURSING_HANDOFF_LINK_RESULT';
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const validChallenge = /^[a-f0-9]{64}$/;
-
-export interface HandoffConnectionRequest {
-  requestId: string;
-  deviceId: string;
-  challenge: string;
-  registerDevice: boolean;
-}
-
-export function readHandoffConnection(request: unknown): HandoffConnectionRequest | null {
-  if (!request || typeof request !== 'object') return null;
-  const { requestId, deviceId, challenge, registerDevice } = request as Record<string, unknown>;
-  return typeof requestId === 'string' &&
-    uuid.test(requestId) &&
-    typeof deviceId === 'string' &&
-    uuid.test(deviceId) &&
-    typeof challenge === 'string' &&
-    validChallenge.test(challenge)
-    ? { requestId, deviceId, challenge, registerDevice: registerDevice === '1' }
-    : null;
-}
-
-function readConnectionFragment() {
-  return readHandoffConnection(
-    Object.fromEntries(new URLSearchParams(window.location.hash.slice(1)))
-  );
-}
-
 export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) {
-  const [request, setRequest] = useState(() =>
-    window.location.pathname === '/conectar-entrega-turno' ? readConnectionFragment() : null
-  );
+  const [request, setRequest] = useState(readConnectionFragment);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,12 +19,7 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
 
   const finish = (result?: { expiresAt: number } | { registered: true }) => {
     if (readConnectionFragment()?.requestId === request.requestId) {
-      const { pathname, search } = window.location;
-      window.history.replaceState(
-        window.history.state,
-        '',
-        (pathname === '/conectar-entrega-turno' ? '/' : pathname) + search
-      );
+      window.history.replaceState(window.history.state, '', '/' + window.location.search);
     }
     window.postMessage(
       { type: resultType, requestId: request.requestId, ...result },
@@ -110,7 +75,9 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
       }}
     >
       <h1 id="hhr-extension-handoff-title" className="text-lg font-semibold">
-        Entrega de turno desde Eloísa
+        {request.registerDevice
+          ? 'Vincular este equipo con Eloísa'
+          : 'Entrega de turno desde Eloísa'}
       </h1>
       {allowed && user ? (
         <p className="mt-2 text-sm text-slate-600">
@@ -121,7 +88,9 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
         </p>
       ) : (
         <p className="mt-2 text-sm text-slate-600">
-          Esta cuenta de HHR no tiene acceso a la entrega de enfermería.
+          {request.registerDevice
+            ? 'Esta cuenta de HHR no tiene permiso para vincular equipos.'
+            : 'Esta cuenta de HHR no tiene acceso a la entrega de enfermería.'}
         </p>
       )}
       {error && (
