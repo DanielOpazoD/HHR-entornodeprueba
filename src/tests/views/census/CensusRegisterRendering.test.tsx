@@ -28,6 +28,16 @@ vi.mock('@/features/census/components/TransfersSection', () => ({
 vi.mock('@/features/census/components/CMASection', () => ({
   CMASection: () => <MovementProbe bucket="cma" />,
 }));
+vi.mock('@/features/census/context/censusActionContexts', () => ({
+  useCensusActionState: () => ({
+    actionState: { type: null },
+    dischargeState: { isOpen: false },
+    transferState: { isOpen: false },
+  }),
+}));
+vi.mock('@/context/StaffContext', () => ({
+  useStaffContext: () => ({ showNurseManager: false, showTensManager: false }),
+}));
 vi.mock('@/features/census/components/CensusModals', () => ({
   CensusModals: ({
     showBedManagerModal,

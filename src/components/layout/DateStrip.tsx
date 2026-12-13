@@ -27,13 +27,7 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import type { ModuleType } from '@/constants/navigationConfig';
 import { canUseDayActions } from '@/shared/access/operationalAccessPolicy';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-
-const EmailDropdown = lazyWithRetry(() =>
-  import('./date-strip/actions/EmailDropdown').then(module => ({
-    default: module.EmailDropdown,
-  }))
-);
+import { EmailDropdown } from './date-strip/actions/EmailDropdown';
 
 export interface DateNavigationProps {
   selectedYear: number;
@@ -230,15 +224,13 @@ export const DateStrip: React.FC<DateStripProps> = ({
                 {showEmailAction &&
                   (onlineStartup ? (
                     <ErrorBoundary fallback={disabledEmail}>
-                      <React.Suspense fallback={disabledEmail}>
-                        <EmailDropdown
-                          onSendEmail={onSendEmail}
-                          onConfigureEmail={onConfigureEmail}
-                          emailStatus={emailStatus}
-                          emailErrorMessage={emailErrorMessage}
-                          emailBlockedReason={emailBlockedReason}
-                        />
-                      </React.Suspense>
+                      <EmailDropdown
+                        onSendEmail={onSendEmail}
+                        onConfigureEmail={onConfigureEmail}
+                        emailStatus={emailStatus}
+                        emailErrorMessage={emailErrorMessage}
+                        emailBlockedReason={emailBlockedReason}
+                      />
                     </ErrorBoundary>
                   ) : (
                     disabledEmail
