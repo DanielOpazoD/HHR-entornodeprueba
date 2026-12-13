@@ -18,6 +18,7 @@ interface CensusEmailOverlayModalProps {
   onDeleteRecipientList: AppContentRuntime['censusEmail']['deleteRecipientList'];
   recipientsSource: AppContentRuntime['censusEmail']['recipientsSource'];
   isRecipientsSyncing: AppContentRuntime['censusEmail']['isRecipientsSyncing'];
+  recipientReview?: AppContentRuntime['censusEmail']['recipientReview'];
   recipientsSyncError: AppContentRuntime['censusEmail']['recipientsSyncError'];
   message: AppContentRuntime['censusEmail']['message'];
   onMessageChange: AppContentRuntime['censusEmail']['onMessageChange'];
@@ -90,6 +91,7 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
             onDeleteRecipientList={censusEmail.deleteRecipientList}
             recipientsSource={censusEmail.recipientsSource}
             isRecipientsSyncing={censusEmail.isRecipientsSyncing}
+            recipientReview={censusEmail.recipientReview}
             recipientsSyncError={censusEmail.recipientsSyncError}
             message={censusEmail.message}
             onMessageChange={censusEmail.onMessageChange}

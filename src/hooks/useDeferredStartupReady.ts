@@ -54,3 +54,19 @@ export const useCensusStartupReady = (
 
   return unlocked || isCensusSettled;
 };
+
+// Optional network modules can wait on a cold offline start. Once mounted, keep
+// them alive across disconnects so an open menu or edit is never lost.
+export const useOnlineStartupReady = () => {
+  const [ready, setReady] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine !== false
+  );
+  useEffect(() => {
+    if (ready) return;
+    const resume = () => setReady(true);
+    if (navigator.onLine) resume();
+    else window.addEventListener('online', resume, { once: true });
+    return () => window.removeEventListener('online', resume);
+  }, [ready]);
+  return ready;
+};

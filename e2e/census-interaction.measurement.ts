@@ -1,6 +1,10 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { buildCanonicalE2ERecord } from './fixtures/auth';
+import { buildCanonicalE2ERecord, readIndexedDbDailyRecord } from './fixtures/auth';
+import {
+  installSyncQueueTransportHarness,
+  readSyncTask,
+} from './fixtures/syncQueueTransportHarness';
 import { CLINICAL_TIME_ZONE } from '../src/utils/clinicalTimeZone';
 
 const origin = 'http://127.0.0.1:4318';
@@ -251,3 +255,89 @@ test('synthetic census interactions produce a privacy-safe timing baseline', asy
     contentType: 'application/json',
   });
 });
+
+// Keep the short PR run unchanged. Measure an interruption separately from cold opens.
+// These times include UI automation and polling. The acknowledgement is synthetic.
+if (process.env.CENSUS_PERF_SMOKE !== '1') {
+  test('full census stays editable offline through a nursing handoff and reconnect', async ({
+    browser,
+  }, testInfo) => {
+    test.setTimeout(45_000);
+    const context = await browser.newContext({
+      baseURL: origin,
+      viewport: { width: 1280, height: 720 },
+      serviceWorkers: 'allow',
+      timezoneId: CLINICAL_TIME_ZONE,
+      locale: 'es-CL',
+    });
+    try {
+      await isolate(context);
+      const page = await context.newPage();
+      const start = performance.now();
+      await page.goto('/census?date=' + date, { waitUntil: 'domcontentloaded' });
+      const row = page.locator('[data-testid="patient-row"][data-bed-id="R1"]');
+      await expect(page.getByTestId('patient-row')).toHaveCount(21);
+      await expect(row.locator('input[name="patientName"]')).toHaveValue(patient);
+      await expect(row).toBeVisible();
+      const visible = performance.now();
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+      await context.setOffline(true);
+      const diagnosis = 'SYNTHETIC OFFLINE EDIT';
+      await row.getByTitle('Editar diagnóstico', { exact: true }).click();
+      await page.getByTestId('clinical-block-pathology-R1').fill(diagnosis);
+      const save = performance.now();
+      await page.getByTestId('clinical-block-save-R1').click();
+      await expect(row.getByTitle('Editar diagnóstico', { exact: true })).toContainText(diagnosis, {
+        timeout: 6000,
+      });
+      const accepted = performance.now();
+      await expect
+        .poll(() => readIndexedDbDailyRecord(page, date), {
+          timeout: 6000,
+          intervals: [40, 80, 150],
+        })
+        .toMatchObject({ beds: { R1: { pathology: diagnosis } } });
+      const persisted = performance.now();
+      await page.getByRole('button', { name: /Entrega Turno Enfermer/i }).click();
+      await expect(page.getByText('Observaciones', { exact: true }).first()).toBeVisible({
+        timeout: 6000,
+      });
+      await expect(page.getByText(diagnosis, { exact: true }).first()).toBeVisible({
+        timeout: 6000,
+      });
+      const transport = await installSyncQueueTransportHarness(page);
+      await expect
+        .poll(() => readSyncTask(page))
+        .toMatchObject([
+          { status: 'PENDING', payload: { beds: { R1: { pathology: diagnosis } } } },
+        ]);
+      const reconnect = performance.now();
+      await context.setOffline(false);
+      const pending = await transport.nextCall();
+      const sent = performance.now();
+      expect(pending.task).toMatchObject({ payload: { beds: { R1: { pathology: diagnosis } } } });
+      const ack = performance.now();
+      pending.succeed();
+      await expect
+        .poll(() => readSyncTask(page), { timeout: 8000, intervals: [40, 80, 150] })
+        .toEqual([]);
+      const report = {
+        tableVisibleMs: Math.round(visible - start),
+        saveToVisibleMs: Math.round(accepted - save),
+        saveToIndexedDbObservedMs: Math.round(persisted - save),
+        reconnectToSendMs: Math.round(sent - reconnect),
+        simulatedAckToEmptyQueueObservedMs: Math.round(performance.now() - ack),
+      };
+      writeFileSync(
+        testInfo.outputPath('interruption.json'),
+        JSON.stringify(report, null, 2) + '\n'
+      );
+      await testInfo.attach('full-census-interruption', {
+        body: JSON.stringify(report),
+        contentType: 'application/json',
+      });
+    } finally {
+      await context.close();
+    }
+  });
+}

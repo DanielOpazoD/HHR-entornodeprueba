@@ -26,7 +26,6 @@ vi.mock('@/services/email/emailRecipientListService', () => ({
     data: { deleted: true },
     issues: [],
   }),
-  saveGlobalEmailRecipientList: vi.fn(),
   saveGlobalEmailRecipientListWithResult: vi.fn().mockResolvedValue({
     status: 'success',
     data: { saved: true },

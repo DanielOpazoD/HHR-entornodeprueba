@@ -91,11 +91,15 @@ describe('lazyWithRetry', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    'contains a persistent chunk error after offline=%s and only reloads with consent',
-    async offline => {
+  it.each([
+    [false, chunkError()],
+    [true, chunkError()],
+    [false, new Error('Unable to preload CSS for /assets/form.css')],
+  ] as const)(
+    'contains a persistent chunk error after offline=%s and only reloads with consent (%s)',
+    async (offline, error) => {
       setOnline(!offline);
-      const factory = vi.fn().mockRejectedValue(chunkError());
+      const factory = vi.fn().mockRejectedValue(error);
       const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
       const confirm = vi.spyOn(defaultBrowserWindowRuntime, 'confirm').mockReturnValue(false);
       mount(factory);

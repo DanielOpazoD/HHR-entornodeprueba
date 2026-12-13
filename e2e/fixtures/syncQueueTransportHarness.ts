@@ -48,3 +48,22 @@ export const installSyncQueueTransportHarness = async (
     },
   };
 };
+
+export const readSyncTask = (page: Page, id?: number) =>
+  page.evaluate(async taskId => {
+    const request = indexedDB.open('HangaRoaDB');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const store = db.transaction('syncQueue', 'readonly').objectStore('syncQueue');
+      const read = taskId === undefined ? store.getAll() : store.get(taskId);
+      return await new Promise<unknown>((resolve, reject) => {
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, id);

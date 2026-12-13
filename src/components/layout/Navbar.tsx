@@ -15,6 +15,7 @@ import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { getVisibleAppModules } from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
+import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { useNotification } from '@/context/UIContext';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -76,9 +77,10 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
   const userAvatar = useUserAvatarProfile(currentUser, {
-    enabled: !hideRuntimeIndicators && postRemoteStartupReady,
+    enabled: !hideRuntimeIndicators && onlineStartup && postRemoteStartupReady,
   });
   const { success, error: notifyError } = useNotification();
 
@@ -165,7 +167,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
         {/* Status Indicators & User Menu */}
         <div className="hhr-navbar-utilities flex shrink-0 items-center gap-2 sm:gap-3 py-1 ml-auto">
           {runtimeIndicatorSlot}
-          {!hideRuntimeIndicators && (
+          {!hideRuntimeIndicators && onlineStartup && (
             <ErrorBoundary
               fallbackRender={() => (
                 <button

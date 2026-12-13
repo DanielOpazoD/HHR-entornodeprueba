@@ -5,21 +5,24 @@ import {
 } from '@/services/email/emailRecipientListSupport';
 import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
-  getGlobalEmailRecipientList,
   getGlobalEmailRecipientListsWithResult,
-  getGlobalEmailRecipientListWithResult,
   normalizeGlobalEmailRecipients,
-  saveGlobalEmailRecipientList,
   saveGlobalEmailRecipientListWithResult,
   deleteGlobalEmailRecipientListWithResult,
+  ensureGlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
 
+const tx = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
+vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
+  defaultFirestoreServiceRuntime: { getDb: () => ({}) },
+}));
+vi.mock('firebase/firestore', () => ({
+  doc: (_: unknown, collection: string, id: string) => collection + '/' + id,
+  runTransaction: (_: unknown, run: (t: typeof tx) => unknown) => run(tx),
+}));
 vi.mock('@/services/storage/firestore', () => ({
   firestoreDb: {
-    getDoc: vi.fn().mockResolvedValue(null),
     getDocs: vi.fn().mockResolvedValue([]),
-    setDoc: vi.fn().mockResolvedValue(undefined),
-    deleteDoc: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -33,6 +36,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 describe('emailRecipientListService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tx.get.mockResolvedValue({ data: () => undefined });
   });
 
   it('normalizes recipients and removes invalid or duplicate entries', () => {
@@ -52,38 +56,8 @@ describe('emailRecipientListService', () => {
     );
   });
 
-  it('fetches and normalizes a global list', async () => {
-    vi.mocked(firestoreDb.getDoc).mockResolvedValueOnce({
-      name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
-      recipients: ['A@MAIL.COM', 'invalid'],
-      updatedAt: '2026-03-02T10:00:00.000Z',
-    });
-
-    const result = await getGlobalEmailRecipientList(CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id);
-
-    expect(firestoreDb.getDoc).toHaveBeenCalledWith(
-      'emailRecipientLists',
-      CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id
-    );
-    expect(result).toEqual(
-      expect.objectContaining({
-        id: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-        recipients: ['a@mail.com'],
-      })
-    );
-  });
-
-  it('returns a failed outcome when global list loading throws', async () => {
-    vi.mocked(firestoreDb.getDoc).mockRejectedValueOnce(new Error('boom'));
-
-    const result = await getGlobalEmailRecipientListWithResult('missing');
-
-    expect(result.status).toBe('failed');
-    expect(result.issues[0]?.userSafeMessage).toContain('No se pudo cargar');
-  });
-
   it('persists a normalized global list', async () => {
-    await saveGlobalEmailRecipientList({
+    await saveGlobalEmailRecipientListWithResult({
       listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
       name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
       description: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
@@ -92,9 +66,8 @@ describe('emailRecipientListService', () => {
       updatedByEmail: 'admin@test.com',
     });
 
-    expect(firestoreDb.setDoc).toHaveBeenCalledWith(
-      'emailRecipientLists',
-      CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
+    expect(tx.set).toHaveBeenCalledWith(
+      'emailRecipientLists/' + CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
       expect.objectContaining({
         recipients: ['a@mail.com'],
         updatedByUid: 'user-1',
@@ -104,7 +77,7 @@ describe('emailRecipientListService', () => {
   });
 
   it('returns a typed save failure when persistence fails', async () => {
-    vi.mocked(firestoreDb.setDoc).mockRejectedValueOnce(new Error('boom'));
+    tx.get.mockRejectedValueOnce(new Error('boom'));
 
     const result = await saveGlobalEmailRecipientListWithResult({
       listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
@@ -117,11 +90,11 @@ describe('emailRecipientListService', () => {
     expect(result.data.saved).toBe(false);
   });
 
-  it('throws userSafeMessage from the save wrapper when persistence fails', async () => {
-    vi.mocked(firestoreDb.setDoc).mockRejectedValueOnce(new Error('boom'));
+  it('reports a safe message during initialization when persistence fails', async () => {
+    tx.get.mockRejectedValueOnce(new Error('boom'));
 
     await expect(
-      saveGlobalEmailRecipientList({
+      ensureGlobalEmailRecipientList({
         listId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
         name: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.name,
         description: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
@@ -141,6 +114,10 @@ describe('emailRecipientListService', () => {
     ]);
 
     const result = await getGlobalEmailRecipientListsWithResult();
+    expect(firestoreDb.getDocs).toHaveBeenCalledWith(
+      'emailRecipientLists',
+      expect.objectContaining({ source: 'server' })
+    );
     expect(result.status).toBe('success');
     expect(result.data).toEqual([
       expect.objectContaining({
@@ -180,10 +157,48 @@ describe('emailRecipientListService', () => {
     });
   });
 
+  const snapshot = {
+    id: 'lista-1',
+    name: 'Equipo',
+    description: null,
+    scope: 'global' as const,
+    recipients: ['a@example.invalid'],
+    updatedAt: '2026-12-01',
+    updatedByUid: null,
+    updatedByEmail: null,
+  };
+  it.each([
+    undefined,
+    { ...snapshot, updatedAt: '2026-12-02' },
+    { ...snapshot, name: 'Otro equipo' },
+    { ...snapshot, recipients: [] },
+  ])('rejects stale edits, renames and deletes (%#)', async current => {
+    tx.get.mockResolvedValue({ data: () => current });
+    const edit = await saveGlobalEmailRecipientListWithResult(
+      { ...snapshot, name: 'Nuevo', listId: snapshot.id },
+      snapshot
+    );
+    const remove = await deleteGlobalEmailRecipientListWithResult(snapshot.id, snapshot);
+    expect(edit.issues[0]?.kind).toBe('conflict');
+    expect(remove.issues[0]?.kind).toBe('conflict');
+    expect(tx.set).not.toHaveBeenCalled();
+    expect(tx.delete).not.toHaveBeenCalled();
+  });
+  it('prevents a colliding create and permits a versioned deletion', async () => {
+    tx.get.mockResolvedValue({ data: () => snapshot });
+    expect(
+      (await saveGlobalEmailRecipientListWithResult({ ...snapshot, listId: snapshot.id })).status
+    ).toBe('failed');
+    expect((await deleteGlobalEmailRecipientListWithResult(snapshot.id, snapshot)).status).toBe(
+      'success'
+    );
+    expect(tx.delete).toHaveBeenCalledOnce();
+    expect(tx.set).not.toHaveBeenCalled();
+  });
   it('returns a typed delete failure when deletion throws', async () => {
-    vi.mocked(firestoreDb.deleteDoc).mockRejectedValueOnce(new Error('boom'));
+    tx.get.mockRejectedValueOnce(new Error('boom'));
 
-    const result = await deleteGlobalEmailRecipientListWithResult('lista-1');
+    const result = await deleteGlobalEmailRecipientListWithResult('lista-1', snapshot);
 
     expect(result.status).toBe('failed');
     expect(result.data.deleted).toBe(false);

@@ -1,5 +1,5 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
+import React, { useEffect, useMemo, useState } from 'react';
+import { LazyExamRequestModal } from '../exam-request/LazyExamRequestModal';
 import clsx from 'clsx';
 import {
   clinicalExplorerPatientIdentity,
@@ -15,12 +15,6 @@ import { ClinicalExplorerVitals } from './ClinicalExplorerVitals';
 import { ClinicalExplorerNotes } from './ClinicalExplorerNotes';
 import { ClinicalExplorerPatientPanel } from './ClinicalExplorerPatientPanel';
 import { EXPLORER_TABS, type ClinicalExplorerTab } from './clinicalExplorerUi';
-
-const LazyExamRequestModal = lazyWithRetry(() =>
-  import('@/features/census/components/exam-request/ExamRequestModal').then(module => ({
-    default: module.ExamRequestModal,
-  }))
-);
 
 export interface ClinicalExplorerViewProps {
   censusDate: string;
@@ -210,16 +204,14 @@ export const ClinicalExplorerView: React.FC<ClinicalExplorerViewProps> = ({
         )}
       </div>
       {examOpener && (
-        <Suspense fallback={null}>
-          <LazyExamRequestModal
-            isOpen
-            onClose={() => setExamRequestFor(null)}
-            patient={examOpener.patient}
-            recordDate={censusDate}
-            candidates={examCandidates}
-            patientKey={examOpener.key}
-          />
-        </Suspense>
+        <LazyExamRequestModal
+          isOpen
+          onClose={() => setExamRequestFor(null)}
+          patient={examOpener.patient}
+          recordDate={censusDate}
+          candidates={examCandidates}
+          patientKey={examOpener.key}
+        />
       )}
     </div>
   );

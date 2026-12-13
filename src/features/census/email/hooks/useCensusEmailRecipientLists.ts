@@ -12,6 +12,8 @@ import {
   buildRenameRecipientListMutationSpec,
   resolveRecipientMutationFailureMessage,
   resolveRecipientSelectionRuntimeState,
+  buildRecipientReview,
+  type RecipientReview,
   resolveRecipientSyncState,
   resolveStoredRecipientRuntimeState,
   withRecipientListUseCases,
@@ -35,6 +37,7 @@ export interface UseCensusEmailRecipientListsParams {
 }
 
 export interface UseCensusEmailRecipientListsReturn {
+  recipientReview?: RecipientReview;
   flushRecipients: () => Promise<boolean> | undefined;
   recipients: string[];
   setRecipients: (recipients: string[]) => void;
@@ -49,7 +52,10 @@ export interface UseCensusEmailRecipientListsReturn {
   recipientsSyncError: string | null;
 }
 
-const initialSelection = () => ({
+const initialSelection = (): RecipientRuntimeState & {
+  recipientsReady: boolean;
+  conflict?: GlobalEmailRecipientList | null;
+} => ({
   ...resolveStoredRecipientRuntimeState(null),
   recipientsReady: false,
 });
@@ -122,9 +128,12 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
       const confirmed = next.lastRemoteRecipients;
       setState(current => ({
         ...current,
+        conflict: next.conflict,
         recipientLists: confirmed
           ? current.recipientLists.map(list =>
-              list.id === current.activeRecipientListId ? { ...list, recipients: confirmed } : list
+              list.id === current.activeRecipientListId
+                ? (next.list ?? { ...list, recipients: confirmed })
+                : list
             )
           : current.recipientLists,
         recipientsSource: next.recipientsSource ?? current.recipientsSource,
@@ -135,8 +144,16 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
     []
   );
 
+  const recipientReview = useMemo((): RecipientReview | undefined => {
+    if (state.conflict === undefined) return;
+    return buildRecipientReview(state, state.conflict, next => {
+      setState(previous => (previous === state ? { ...next, recipientsReady: true } : previous));
+    });
+  }, [state]);
+
   return {
     ...state,
+    recipientReview,
     setRecipients,
     isRecipientsSyncing,
     setIsRecipientsSyncing,
@@ -397,6 +414,7 @@ export const useCensusEmailRecipientLists = ({
   const epoch = useSessionEpoch();
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const {
+    recipientReview,
     recipients,
     setRecipients,
     recipientLists,
@@ -472,7 +490,7 @@ export const useCensusEmailRecipientLists = ({
   });
 
   const flushRecipients = useCensusEmailRecipientDeferredSyncEffect({
-    enabled,
+    enabled: enabled && !recipientReview,
     canManageGlobalRecipientLists,
     recipientsReady,
     recipients,
@@ -504,6 +522,7 @@ export const useCensusEmailRecipientLists = ({
 
   return {
     flushRecipients,
+    recipientReview,
     recipients,
     setRecipients,
     recipientLists,

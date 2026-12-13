@@ -1,6 +1,6 @@
 import { useWarmDailyRecordSavePath } from '@/hooks/useWarmDailyRecordSavePath';
 import { useStalenessGuard } from '@/hooks/useStalenessGuard';
-import { useCensusStartupReady } from '@/hooks/useDeferredStartupReady';
+import { useCensusStartupReady, useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
 import {
   getDailyRecordLastRemoteConfirmedAt,
@@ -136,6 +136,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     isGenuineLocalOnly ||
     (isCensusSettled && isBrowserOffline);
   const isPostRemoteStartupReady = useCensusStartupReady(isRemoteSettled, 2_000);
+  const onlineStartup = useOnlineStartupReady();
   const isAppCheckReady =
     hasOpeningDayRemoteConfirmed ||
     dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
@@ -234,12 +235,12 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
           renderConflictQuickAction={renderConflictQuickAction}
-          renderReminderBadge={renderReminderBadge}
+          renderReminderBadge={onlineStartup ? renderReminderBadge : undefined}
           loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}
           onPrefetchDay={handlePrefetchDay}
           secondaryStartupReady={isSecondaryStartupReady}
-          postRemoteStartupReady={isPostRemoteStartupReady}
+          postRemoteStartupReady={onlineStartup && isPostRemoteStartupReady}
         />
       </CensusProvider>
     </AppProviders>

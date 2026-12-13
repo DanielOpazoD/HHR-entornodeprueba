@@ -1,3 +1,4 @@
+import { updateClinicalDiagnosis } from './fixtures/clinicalBlockEditor';
 import { readFile } from 'node:fs/promises';
 import PizZip from 'pizzip';
 import { checkCensusToolbarRefresh } from './fixtures/censusToolbarRefresh';
@@ -1047,5 +1048,96 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await testInfo.attach('formulario-traslado', {
     body: await paperwork.screenshot(),
     contentType: 'image/png',
+  });
+});
+
+test.describe('Laboratory orders in the census', () => {
+  test.beforeEach(async ({ page, context }) => {
+    // Exercise today's order in regular preview builds, where past edits require confirmation.
+    await page.clock.setFixedTime(new Date(`${PREVIEW_BOOTSTRAP_DATE}T16:00:00Z`));
+    await context.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
+    const beds = buildCanonicalE2ERecord(PREVIEW_BOOTSTRAP_DATE).beds as Record<
+      string,
+      Record<string, unknown>
+    >;
+    await seedPersistedSessionAndRecord(page, {
+      beds: {
+        ...beds,
+        R1: {
+          ...beds.R1,
+          clinicalEpisodeId: 'synthetic-order',
+          patientName: SEEDED_PATIENT_NAME,
+          pathology: 'DIAGNOSTICO PREVIEW',
+        },
+      },
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem('hhr_e2e_force_local_only_sync', 'true');
+      localStorage.setItem('hhr_e2e_force_editable_record', 'true');
+    });
+    await page.goto('/census?date=' + PREVIEW_BOOTSTRAP_DATE);
+    await expectSeededPatientVisible(page);
+  });
+
+  const openOrder = async (page: Page) => {
+    await page
+      .locator('[data-bed-id="R1"] [data-exam-order-name]')
+      .first()
+      .click({ modifiers: ['Shift'] });
+    await page.getByRole('button', { name: 'Orden de exámenes', exact: true }).click();
+  };
+
+  test('opens the first order after an offline reload and returns to the same census', async ({
+    page,
+    context,
+  }) => {
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expectSeededPatientVisible(page);
+    await openOrder(page);
+    const modal = page.getByTestId('exam-request-modal');
+    await modal.getByText('GLICEMIA', { exact: true }).first().click();
+    await expect(modal.getByText('1 examen', { exact: true })).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    for (const alt of ['Logo HHR', 'Logo SSMO']) {
+      const logo = modal.getByAltText(alt);
+      await expect(logo).toBeVisible();
+      await logo.evaluate((image: HTMLImageElement) => image.decode());
+    }
+    await page.emulateMedia({ media: 'screen' });
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expectSeededPatientVisible(page);
+    await expect(page.getByRole('status', { name: 'Eloísa sin conexión' })).toBeVisible();
+    await context.setOffline(false);
+    await expect(page.getByTestId('rayen-operations-loading')).toBeHidden();
+    await expect(page.getByTitle('Enviar censo')).toBeEnabled();
+  });
+
+  test.describe('Interrupted download', () => {
+    test.use({ serviceWorkers: 'block' });
+    test('keeps the row mounted and retries without reloading', async ({ page }) => {
+      const patient = page.locator('[data-testid="patient-row"][data-bed-id="R1"]');
+      await updateClinicalDiagnosis(page, patient, 'R1', 'EDICIÓN LOCAL');
+      const row = await patient.elementHandle();
+      await page.evaluate(() => window.scrollTo(0, 60));
+      const scrollY = await page.evaluate(() => window.scrollY);
+      await page.route('**/ExamRequestModal-*.js', route => route.abort(), { times: 1 });
+      await openOrder(page);
+      await expect(page.getByText('No se pudo abrir la solicitud de laboratorio.')).toBeVisible();
+      await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+      await expect(page.getByTestId('exam-request-modal')).toBeVisible();
+      await expect(
+        page.getByTestId('exam-request-modal').getByLabel('Diagnóstico', { exact: true })
+      ).toHaveValue('EDICIÓN LOCAL');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('exam-request-modal')).toBeHidden();
+      expect(await row?.evaluate(element => element.isConnected)).toBe(true);
+      await expect(patient.getByTitle('Editar diagnóstico', { exact: true })).toContainText(
+        'EDICIÓN LOCAL'
+      );
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+    });
   });
 });

@@ -74,7 +74,9 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
       vi.resetModules();
       fault.loads.mockClear();
       fault.permanent = permanent;
-      online(permanent);
+      // Eloísa now waits for the network on a cold start. Drop it mid-import
+      // to exercise the same transient transport failure as before.
+      online(permanent || panel === 'sync');
       const reload = fault.reload.mockReset();
       const confirm = fault.confirm.mockReset().mockReturnValue(false);
       const { CensusSummarySwitcher } =
@@ -92,6 +94,7 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
       );
       if (panel === 'cudyr')
         fireEvent.click(screen.getByRole('button', { name: 'Mostrar cumplimiento CUDYR mensual' }));
+      if (!permanent && panel === 'sync') online(false);
       const draft = screen.getByRole('textbox');
       await waitFor(() => expect(fault.loads).toHaveBeenCalledTimes(1));
       if (permanent) {

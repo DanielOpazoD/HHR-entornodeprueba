@@ -213,6 +213,16 @@ describe('chunkingPolicy', () => {
     expect(rewriteLucideNamedImports("import React from 'react';", exportMap)).toBeNull();
   });
 
+  it('shares only the inline signature controls needed by offline orders', () => {
+    for (const path of [
+      'hooks/useUserSignatureImage.ts',
+      'hooks/useDocumentSignatureSelection.ts',
+      'components/shared/DraggableInlineSignatureItem.tsx',
+    ]) {
+      expect(chunkForModule('/repo/src/' + path)).toBe('document-signature');
+    }
+  });
+
   it('keeps online-only signature, excel validation and clinical-document modules out of offline-shared chunks', () => {
     const graphWithSharedImporters = (id: string) =>
       ({
@@ -237,7 +247,6 @@ describe('chunkingPolicy', () => {
       '/repo/src/utils/signaturePlacementUtils.ts',
       '/repo/src/utils/excelValidation.ts',
       '/repo/src/components/shared/DraggableSignatureBox.tsx',
-      '/repo/src/components/shared/DraggableInlineSignatureItem.tsx',
       '/repo/src/domain/clinical-documents/versionHistory.ts',
       '/repo/src/domain/clinical-documents/runtimeContracts.ts',
       '/repo/src/domain/clinical-documents/compatibility.ts',

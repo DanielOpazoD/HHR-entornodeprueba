@@ -17,7 +17,7 @@ export const DeferredSystemHealthReporter = () => {
 
   React.useEffect(() => {
     let isMounted = true;
-    const timeoutId = window.setTimeout(() => {
+    const load = () => {
       void loadSystemHealthReporterBridge()
         .then(component => {
           if (!isMounted) {
@@ -29,11 +29,16 @@ export const DeferredSystemHealthReporter = () => {
           // Diagnostics are non-critical. A transient/offline chunk failure must not
           // surface as an unhandled rejection or interrupt the clinical workspace.
         });
+    };
+    const timeoutId = window.setTimeout(() => {
+      if (navigator.onLine === false) window.addEventListener('online', load, { once: true });
+      else load();
     }, SYSTEM_HEALTH_REPORTING_ENABLE_DELAY_MS);
 
     return () => {
       isMounted = false;
       window.clearTimeout(timeoutId);
+      window.removeEventListener('online', load);
     };
   }, []);
 

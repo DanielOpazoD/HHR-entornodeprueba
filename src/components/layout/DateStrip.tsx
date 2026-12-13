@@ -26,6 +26,7 @@ import { MONTH_NAMES } from '@/constants/export';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import type { ModuleType } from '@/constants/navigationConfig';
 import { canUseDayActions } from '@/shared/access/operationalAccessPolicy';
+import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
 const EmailDropdown = lazyWithRetry(() =>
@@ -173,6 +174,14 @@ export const DateStrip: React.FC<DateStripProps> = ({
   const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onExportPDF && onBackupPDF);
   const showCensusExcelAction =
     currentModule === 'CENSUS' && canShowRoleRestrictedActions && Boolean(onExportExcel);
+  const onlineStartup = useOnlineStartupReady();
+  const disabledEmail = (
+    <EmailButton
+      disabled
+      emailStatus={emailStatus}
+      emailErrorMessage={onlineStartup ? emailErrorMessage : 'Sin conexión'}
+    />
+  );
   const showEmailAction = canShowRoleRestrictedActions && Boolean(onSendEmail);
   const showCensusPdfAction = currentModule === 'CENSUS' && Boolean(onExportPDF);
   const hasLeadingActions =
@@ -229,35 +238,22 @@ export const DateStrip: React.FC<DateStripProps> = ({
                   />
                 )}
 
-                {showEmailAction && (
-                  <ErrorBoundary
-                    fallback={
-                      <EmailButton
-                        disabled
-                        emailStatus={emailStatus}
-                        emailErrorMessage={emailErrorMessage}
-                      />
-                    }
-                  >
-                    <React.Suspense
-                      fallback={
-                        <EmailButton
-                          disabled
+                {showEmailAction &&
+                  (onlineStartup ? (
+                    <ErrorBoundary fallback={disabledEmail}>
+                      <React.Suspense fallback={disabledEmail}>
+                        <EmailDropdown
+                          onSendEmail={onSendEmail}
+                          onConfigureEmail={onConfigureEmail}
                           emailStatus={emailStatus}
                           emailErrorMessage={emailErrorMessage}
+                          emailBlockedReason={emailBlockedReason}
                         />
-                      }
-                    >
-                      <EmailDropdown
-                        onSendEmail={onSendEmail}
-                        onConfigureEmail={onConfigureEmail}
-                        emailStatus={emailStatus}
-                        emailErrorMessage={emailErrorMessage}
-                        emailBlockedReason={emailBlockedReason}
-                      />
-                    </React.Suspense>
-                  </ErrorBoundary>
-                )}
+                      </React.Suspense>
+                    </ErrorBoundary>
+                  ) : (
+                    disabledEmail
+                  ))}
 
                 {showCensusPdfAction && onExportPDF && <PdfButton onExportPDF={onExportPDF} />}
               </div>

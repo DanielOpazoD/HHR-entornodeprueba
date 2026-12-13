@@ -278,6 +278,13 @@ export const chunkForModule = (
 
   const normalizedWithoutQuery = normalizedId.split('?')[0];
   if (
+    normalizedWithoutQuery.endsWith('/src/hooks/useDocumentSignatureSelection.ts') ||
+    normalizedWithoutQuery.endsWith('/src/hooks/useUserSignatureImage.ts') ||
+    normalizedWithoutQuery.endsWith('/src/components/shared/DraggableInlineSignatureItem.tsx')
+  )
+    return 'document-signature';
+
+  if (
     normalizedWithoutQuery.includes('/src/features/clinical-documents/') &&
     !CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN.test(normalizedWithoutQuery)
   ) {

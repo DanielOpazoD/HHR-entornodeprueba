@@ -92,7 +92,8 @@ it.each([0, 100, 249, 250, 300])('confirms a removal at %i ms exactly once', asy
   expect(result.current.showEmailConfig).toBe(false);
   expect(storage.load).toHaveBeenCalledTimes(reads);
   expect(storage.save).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ listId: 'a', recipients: edited })
+    expect.objectContaining({ listId: 'a', recipients: edited }),
+    expect.objectContaining({ id: 'a', recipients: initial })
   );
   act(() => {
     result.current.setShowEmailConfig(true);
@@ -114,7 +115,8 @@ it('flushes the original list before switching, including the cached selection',
   await tick();
   expect(result.current.recipients).toEqual(edited);
   expect(storage.save).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ listId: 'a', recipients: edited })
+    expect.objectContaining({ listId: 'a', recipients: edited }),
+    expect.objectContaining({ id: 'a', recipients: initial })
   );
 });
 
@@ -187,4 +189,73 @@ it('shares a slow save with confirmation and ignores its result after a session 
   await tick();
   expect(result.current.recipients).not.toEqual(edited);
   act(() => setSessionGeneration(null));
+});
+
+it('preserves the draft and requires explicit review before applying only the local changes', async () => {
+  const result = await edit();
+  const extra = 'added@example.invalid';
+  const remote = { id: 'a', name: 'A', recipients: [initial[0], 'remote@example.invalid'] };
+  storage.save.mockResolvedValueOnce({
+    status: 'failed',
+    data: { saved: false, conflict: remote },
+    issues: [{ kind: 'conflict', message: 'Lista modificada' }],
+  });
+  act(() => result.current.setRecipients([...initial, extra]));
+  await tick(350);
+  expect(result.current.recipients).toEqual([...initial, extra]);
+  expect(result.current.recipientReview?.shared).toEqual(remote);
+  expect(result.current.emailBlockedReason).toMatch(/destinatarios/i);
+  await tick(500);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+  act(() => result.current.recipientReview?.resolve(true));
+  await tick(300);
+  expect(result.current.recipients).toEqual([...remote.recipients, extra]);
+  expect(storage.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ recipients: [...remote.recipients, extra] }),
+    remote
+  );
+  expect(result.current.recipientReview).toBeUndefined();
+});
+
+it('keeps a deleted list closed to writes and identifies the replacement before switching', async () => {
+  const result = await edit();
+  storage.save.mockResolvedValueOnce({
+    status: 'failed',
+    data: { saved: false, conflict: null },
+    issues: [{ kind: 'conflict', message: 'Eliminada' }],
+  });
+  await tick(350);
+  expect(result.current.recipientReview?.fallbackName).toBe('B');
+  expect(result.current.recipients).toEqual(edited);
+  act(() => result.current.recipientReview?.resolve(false));
+  await tick(350);
+  expect(result.current.activeRecipientListId).toBe('b');
+  expect(result.current.recipients).toEqual(other);
+  expect(storage.save).toHaveBeenCalledTimes(1);
+});
+
+it('reviews a second conflict against the new version and allows discarding a local removal', async () => {
+  const result = await edit();
+  const first = { id: 'a', name: 'Revisada', recipients: [...initial, ...other] };
+  const latest = { ...first, recipients: [...first.recipients, 'last@example.invalid'] };
+  for (const conflict of [first, latest]) {
+    storage.save.mockResolvedValueOnce({
+      status: 'failed',
+      data: { saved: false, conflict },
+      issues: [{ kind: 'conflict', message: 'Modificada' }],
+    });
+  }
+  await tick(350);
+  expect(result.current.recipientReview?.removed).toEqual([initial[1]]);
+  act(() => result.current.recipientReview?.resolve(true));
+  await tick(350);
+  expect(storage.save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ recipients: [...edited, ...other] }),
+    first
+  );
+  expect(result.current.recipientReview?.shared).toEqual(latest);
+  act(() => result.current.recipientReview?.resolve(false));
+  await tick(350);
+  expect(result.current.recipients).toEqual(latest.recipients);
+  expect(storage.save).toHaveBeenCalledTimes(2);
 });

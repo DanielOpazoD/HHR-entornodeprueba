@@ -2,6 +2,8 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const EMAIL_RECIPIENT_LISTS_COLLECTION = 'emailRecipientLists';
 export const GLOBAL_EMAIL_RECIPIENT_LIST_QUERY = {
+  // An empty cache must never trigger creation of a shared list.
+  source: 'server' as const,
   orderBy: [{ field: 'updatedAt', direction: 'desc' as const }],
   limit: 100,
 };

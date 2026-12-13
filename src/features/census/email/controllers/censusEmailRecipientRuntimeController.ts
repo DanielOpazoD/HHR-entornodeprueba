@@ -9,7 +9,10 @@ import {
   type CensusRecipientSelectionState,
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListSupport';
+import {
+  normalizeGlobalEmailRecipients,
+  type GlobalEmailRecipientList,
+} from '@/services/email/emailRecipientListSupport';
 
 export interface CensusEmailBrowserRuntime {
   getLegacyRecipients: () => string | null;
@@ -119,6 +122,45 @@ export const resolveStoredRecipientRuntimeState = (
   lastRemoteRecipients: null,
 });
 
+export interface RecipientReview {
+  shared: GlobalEmailRecipientList | null;
+  added: string[];
+  removed: string[];
+  fallbackName?: string;
+  resolve: (apply: boolean) => void;
+}
+
+// Reapply only the local delta. An address removed elsewhere must not be
+// reintroduced just because it was still present in the original draft.
+export const buildRecipientReview = (
+  state: RecipientRuntimeState,
+  shared: GlobalEmailRecipientList | null,
+  commit: (next: RecipientRuntimeState) => void
+): RecipientReview => {
+  const before = state.lastRemoteRecipients ?? [];
+  const draft = normalizeGlobalEmailRecipients(state.recipients);
+  const current = shared?.recipients ?? [];
+  const added = draft.filter(address => !before.includes(address) && !current.includes(address));
+  const removed = before.filter(address => !draft.includes(address) && current.includes(address));
+  const lists = shared
+    ? state.recipientLists.map(item => (item.id === shared.id ? shared : item))
+    : state.recipientLists.filter(list => list.id !== state.activeRecipientListId);
+  const active = shared ?? lists[0];
+  return {
+    shared,
+    added,
+    removed,
+    fallbackName: shared ? undefined : active?.name,
+    resolve: apply => {
+      if (!active) return commit({ ...resolveStoredRecipientRuntimeState(null), recipients: [] });
+      const next = resolveActiveRecipientRuntimeState(lists, active);
+      if (apply && shared)
+        next.recipients = [...current.filter(address => !removed.includes(address)), ...added];
+      commit(next);
+    },
+  };
+};
+
 export const resolveBootstrapRecipientRuntimeState = (
   input: BootstrapRecipientSelectionState & {
     syncError: string | null;
@@ -139,9 +181,15 @@ export const resolveBootstrapRecipientFallbackMessage = (result: RecipientUseCas
   );
 
 export const resolveRecipientSyncState = (
-  result: RecipientUseCaseResult<{ skipped?: boolean }>,
+  result: RecipientUseCaseResult<{
+    skipped?: boolean;
+    list?: GlobalEmailRecipientList;
+    conflict?: GlobalEmailRecipientList | null;
+  }>,
   recipients: string[]
 ): {
+  list?: GlobalEmailRecipientList;
+  conflict?: GlobalEmailRecipientList | null;
   recipientsSource: CensusRecipientSelectionSource | null;
   recipientsSyncError: string | null;
   lastRemoteRecipients: string[] | null;
@@ -159,11 +207,13 @@ export const resolveRecipientSyncState = (
       recipientsSource: 'firebase',
       recipientsSyncError: null,
       lastRemoteRecipients: recipients,
+      ...(result.data?.list && { list: result.data.list }),
     };
   }
 
   return {
     recipientsSource: null,
+    ...(result.data?.conflict !== undefined && { conflict: result.data.conflict }),
     recipientsSyncError: resolveApplicationOutcomeMessage(
       result,
       'No se pudo sincronizar la lista global compartida. Se mantiene la copia local.'

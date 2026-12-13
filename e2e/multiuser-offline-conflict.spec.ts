@@ -12,7 +12,10 @@ import {
 } from './fixtures/clinicalBlockEditor';
 import { waitForPersistedBedFields } from './fixtures/censusPersistence';
 import { installDailyRecordAuthorityRoute } from './fixtures/dailyRecordAuthorityRoute';
-import { installSyncQueueTransportHarness } from './fixtures/syncQueueTransportHarness';
+import {
+  installSyncQueueTransportHarness,
+  readSyncTask,
+} from './fixtures/syncQueueTransportHarness';
 import { SESSION_OWNER_KEY } from '../src/services/session/sessionOwnerKey';
 import { getTodayISO } from '../src/utils/dateCoreUtils';
 import type { SyncTask } from '../src/services/storage/syncQueueTypes';
@@ -49,25 +52,6 @@ const insertSyncTask = async (page: Page, task: SyncTask) => {
   const [taskId] = await insertSyncTasks(page, [task]);
   return taskId;
 };
-
-const readSyncTask = (page: Page, id?: number) =>
-  page.evaluate(async taskId => {
-    const request = indexedDB.open('HangaRoaDB');
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      const store = db.transaction('syncQueue', 'readonly').objectStore('syncQueue');
-      const read = taskId === undefined ? store.getAll() : store.get(taskId);
-      return await new Promise<unknown>((resolve, reject) => {
-        read.onsuccess = () => resolve(read.result);
-        read.onerror = () => reject(read.error);
-      });
-    } finally {
-      db.close();
-    }
-  }, id);
 
 for (const rejection of [
   {

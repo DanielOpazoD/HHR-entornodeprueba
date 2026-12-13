@@ -11,6 +11,8 @@ import {
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListSupport';
 
+import type { RecipientReview } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -26,6 +28,7 @@ interface Props {
   recipientsSource: 'firebase' | 'local' | 'default';
   isRecipientsSyncing: boolean;
   recipientsSyncError: string | null;
+  recipientReview?: RecipientReview;
   message: string;
   onMessageChange: (message: string) => void;
   onResetMessage?: () => void;
@@ -53,6 +56,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   recipientsSource,
   isRecipientsSyncing,
   recipientsSyncError,
+  recipientReview,
   message,
   onMessageChange,
   onResetMessage,
@@ -118,69 +122,115 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   return (
     <BaseModal
       isOpen={isOpen}
-      onClose={onClose}
-      title={
-        <div>
-          <span className="block text-lg font-bold text-slate-800">Envío de Correo</span>
-          <p className="text-xs text-slate-500 font-medium">
-            Personaliza destinatarios y el mensaje antes de enviar el censo.
-          </p>
-        </div>
-      }
-      icon={<Mail size={20} />}
+      onClose={recipientReview && onKeepLocal ? onKeepLocal : onClose}
+      title="Envío del censo"
+      icon={<Mail size={17} />}
       size="5xl"
-      headerIconColor="text-blue-600"
-      scrollableBody={false}
+      headerIconColor="text-teal-700"
       bodyClassName="p-4 space-y-3"
       className="max-w-[88vw]"
     >
       <div className="space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-3">
-          <fieldset disabled={isRecipientsSyncing} className="min-w-0 space-y-3">
-            <CensusEmailRecipientsSection
-              canManageGlobalRecipientLists={isAdminUser}
-              safeRecipients={safeRecipients}
-              visibleRecipients={visibleRecipients}
-              hiddenRecipientsCount={hiddenRecipientsCount}
-              maxVisibleRecipients={maxVisibleRecipients}
-              showAllRecipients={showAllRecipients}
-              showBulkEditor={showBulkEditor}
-              recipientLists={recipientLists}
-              activeRecipientListId={activeRecipientListId}
-              onActiveRecipientListChange={onActiveRecipientListChange}
-              onCreateRecipientList={onCreateRecipientList}
-              onRenameRecipientList={onRenameRecipientList}
-              onDeleteRecipientList={onDeleteRecipientList}
-              recipientsSource={recipientsSource}
-              isRecipientsSyncing={isRecipientsSyncing}
-              recipientsSyncError={recipientsSyncError}
-              bulkRecipients={bulkRecipients}
-              newRecipient={newRecipient}
-              editingIndex={editingIndex}
-              editingValue={editingValue}
-              error={error}
-              onToggleShowAllRecipients={toggleShowAllRecipients}
-              onToggleBulkEditor={toggleBulkEditor}
-              onBulkRecipientsChange={setBulkRecipients}
-              onBulkCancel={cancelBulkEdit}
-              onBulkSave={saveBulkRecipients}
-              onNewRecipientChange={setNewRecipient}
-              onAddRecipient={addRecipient}
-              onStartEditRecipient={startEditRecipient}
-              onEditingValueChange={setEditingValue}
-              onSaveEditedRecipient={saveEditedRecipient}
-              onCancelEditRecipient={cancelEditRecipient}
-              onRemoveRecipient={removeRecipient}
-            />
+          <div className="min-w-0 space-y-2">
+            {recipientReview && (
+              <section
+                role="alert"
+                className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-slate-800"
+              >
+                <strong>
+                  {recipientReview.shared
+                    ? 'La lista compartida cambió'
+                    : 'La lista fue eliminada en otro equipo'}
+                </strong>
+                {recipientReview.shared && (
+                  <div className="max-h-32 space-y-1 overflow-auto break-words">
+                    <p>
+                      Vigente · {recipientReview.shared.name} ·{' '}
+                      {recipientReview.shared.recipients.join(', ') || 'Sin destinatarios'}
+                    </p>
+                    {recipientReview.added.length > 0 && (
+                      <p>Agregar · {recipientReview.added.join(', ')}</p>
+                    )}
+                    {recipientReview.removed.length > 0 && (
+                      <p>Quitar · {recipientReview.removed.join(', ')}</p>
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="font-semibold text-slate-700 hover:underline"
+                    onClick={() => recipientReview.resolve(false)}
+                  >
+                    {recipientReview.shared
+                      ? 'Usar lista vigente'
+                      : recipientReview.fallbackName
+                        ? 'Usar lista «' + recipientReview.fallbackName + '»'
+                        : 'Descartar borrador'}
+                  </button>
+                  {recipientReview.shared &&
+                    recipientReview.added.length + recipientReview.removed.length > 0 && (
+                      <button
+                        type="button"
+                        className="rounded-md bg-teal-700 px-3 py-1.5 font-semibold text-white"
+                        onClick={() => recipientReview.resolve(true)}
+                      >
+                        Aplicar estos cambios
+                      </button>
+                    )}
+                </div>
+              </section>
+            )}
+            <fieldset
+              disabled={isRecipientsSyncing || !!recipientReview}
+              className="min-w-0 space-y-3"
+            >
+              <CensusEmailRecipientsSection
+                canManageGlobalRecipientLists={isAdminUser}
+                safeRecipients={safeRecipients}
+                visibleRecipients={visibleRecipients}
+                hiddenRecipientsCount={hiddenRecipientsCount}
+                maxVisibleRecipients={maxVisibleRecipients}
+                showAllRecipients={showAllRecipients}
+                showBulkEditor={showBulkEditor}
+                recipientLists={recipientLists}
+                activeRecipientListId={activeRecipientListId}
+                onActiveRecipientListChange={onActiveRecipientListChange}
+                onCreateRecipientList={onCreateRecipientList}
+                onRenameRecipientList={onRenameRecipientList}
+                onDeleteRecipientList={onDeleteRecipientList}
+                recipientsSource={recipientsSource}
+                isRecipientsSyncing={isRecipientsSyncing}
+                recipientsSyncError={recipientReview ? 'Borrador sin guardar' : recipientsSyncError}
+                bulkRecipients={bulkRecipients}
+                newRecipient={newRecipient}
+                editingIndex={editingIndex}
+                editingValue={editingValue}
+                error={error}
+                onToggleShowAllRecipients={toggleShowAllRecipients}
+                onToggleBulkEditor={toggleBulkEditor}
+                onBulkRecipientsChange={setBulkRecipients}
+                onBulkCancel={cancelBulkEdit}
+                onBulkSave={saveBulkRecipients}
+                onNewRecipientChange={setNewRecipient}
+                onAddRecipient={addRecipient}
+                onStartEditRecipient={startEditRecipient}
+                onEditingValueChange={setEditingValue}
+                onSaveEditedRecipient={saveEditedRecipient}
+                onCancelEditRecipient={cancelEditRecipient}
+                onRemoveRecipient={removeRecipient}
+              />
 
-            <CensusEmailTestModeSection
-              isAdminUser={isAdminUser}
-              testModeEnabled={testModeEnabled}
-              onTestModeChange={onTestModeChange}
-              testRecipient={testRecipient}
-              onTestRecipientChange={onTestRecipientChange}
-            />
-          </fieldset>
+              <CensusEmailTestModeSection
+                isAdminUser={isAdminUser}
+                testModeEnabled={testModeEnabled}
+                onTestModeChange={onTestModeChange}
+                testRecipient={testRecipient}
+                onTestRecipientChange={onTestRecipientChange}
+              />
+            </fieldset>
+          </div>
 
           <div className="flex flex-col h-full">
             <CensusEmailMessageSection
@@ -192,7 +242,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
         </div>
 
         <div className="flex justify-end border-t border-slate-100 pt-2">
-          {retry && !isRecipientsSyncing && (
+          {!recipientReview && retry && !isRecipientsSyncing && (
             <button
               type="button"
               onClick={onKeepLocal}
@@ -202,14 +252,16 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
             </button>
           )}
           <button
-            onClick={onClose}
-            className="px-5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold hover:bg-black transition-all active:scale-95 shadow-md shadow-slate-200"
+            onClick={recipientReview ? onKeepLocal : onClose}
+            className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors"
           >
-            {isRecipientsSyncing
-              ? 'Guardando…'
-              : retry
-                ? 'Reintentar y cerrar'
-                : 'Confirmar y Cerrar'}
+            {recipientReview
+              ? 'Cerrar con borrador'
+              : isRecipientsSyncing
+                ? 'Guardando…'
+                : retry
+                  ? 'Reintentar y cerrar'
+                  : 'Confirmar y cerrar'}
           </button>
         </div>
       </div>

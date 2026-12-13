@@ -102,6 +102,7 @@ export const useCensusEmail = ({
   // ========== RECIPIENTS STATE ==========
   const {
     flushRecipients,
+    recipientReview,
     recipients,
     setRecipients,
     recipientLists,
@@ -125,12 +126,13 @@ export const useCensusEmail = ({
   const setEnabledShowEmailConfig = useCallback(
     async (show: boolean, localOnly = false) => {
       if (!show && enabled && !localOnly) {
+        if (recipientReview) return;
         const saving = flushRecipients();
         if (saving && !(await saving)) return;
       }
       setShowEmailConfig(enabled && show);
     },
-    [enabled, flushRecipients]
+    [enabled, flushRecipients, recipientReview]
   );
 
   // ========== MESSAGE STATE ==========
@@ -199,7 +201,7 @@ export const useCensusEmail = ({
   }, [setError, setStatus]);
 
   // ========== HANDLERS ==========
-  const { sendEmail } = useCensusEmailDeliveryActions({
+  const { sendEmail: deliver } = useCensusEmailDeliveryActions({
     record,
     currentDateString,
     nurseSignature,
@@ -220,11 +222,16 @@ export const useCensusEmail = ({
     alert,
   });
 
-  const emailBlockedReason = useMemo(
-    () => resolveUpcEmailBlockReason(record, currentDateString),
-    [record, currentDateString]
-  );
-
+  const sendEmail = useCallback(async () => {
+    if (recipientReview) {
+      setShowEmailConfig(true);
+      return;
+    }
+    await deliver();
+  }, [recipientReview, deliver]);
+  const emailBlockedReason = recipientReview
+    ? 'Revisa los destinatarios en la configuración de envío.'
+    : resolveUpcEmailBlockReason(record, currentDateString);
   return useMemo(
     () => ({
       showEmailConfig: activeShowEmailConfig,
@@ -240,6 +247,7 @@ export const useCensusEmail = ({
       recipientsSource,
       isRecipientsSyncing,
       recipientsSyncError,
+      recipientReview,
       message,
       onMessageChange,
       onResetMessage,
@@ -268,6 +276,7 @@ export const useCensusEmail = ({
       recipientsSource,
       isRecipientsSyncing,
       recipientsSyncError,
+      recipientReview,
       message,
       onMessageChange,
       onResetMessage,

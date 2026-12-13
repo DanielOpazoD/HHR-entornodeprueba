@@ -14,22 +14,23 @@ export const CensusEmailMessageSection: React.FC<CensusEmailMessageSectionProps>
   onResetMessage,
 }) => (
   <ModalSection
-    title="Cuerpo del Mensaje"
-    icon={<MessageSquare size={16} className="text-slate-600" />}
+    title="Mensaje"
+    icon={<MessageSquare size={16} className="text-teal-700" />}
     className="flex-1 flex flex-col p-3"
   >
     <div className="flex-1 flex flex-col space-y-1.5">
       <textarea
+        aria-label="Mensaje del correo"
         value={message}
         onChange={event => onMessageChange(event.target.value)}
         rows={8}
-        className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white flex-1 min-h-[150px] lg:min-h-[210px]"
+        className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30 bg-white flex-1 min-h-[150px] lg:min-h-[210px]"
         placeholder="Escribe el mensaje aquí…"
       />
       <div className="flex justify-end pt-0.5">
         <button
           onClick={onResetMessage}
-          className="flex items-center gap-1 text-[9px] text-blue-600 hover:text-blue-800 font-bold uppercase tracking-wider transition-all"
+          className="flex items-center gap-1 text-[11px] text-teal-700 hover:text-teal-900 font-semibold transition-colors"
         >
           <RefreshCw size={10} /> Restablecer
         </button>

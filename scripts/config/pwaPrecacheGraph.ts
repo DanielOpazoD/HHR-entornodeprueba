@@ -48,6 +48,8 @@ export const OFFLINE_STATIC_ASSETS: readonly string[] = [
   'app-chrome.css',
   'print.css',
   'images/logos/logo_HHR.png',
+  'images/logos/logo_HHR.svg',
+  'images/logos/logo_SSMO.jpg',
 ];
 
 // Dynamic route boundaries and lazy mounts of the offline census (including
@@ -103,6 +105,8 @@ export const OFFLINE_RUNTIME_WORKFLOW_CHUNKS: readonly string[] = [
   'ConfirmDialogRenderer',
   'TableConfigProvider',
   'PatientRowModals',
+  'CensusExamOrderLauncher',
+  'ExamRequestModal',
   'PatientActionMenuPanel',
   'CensusEmptyBedAdmissionModals',
   'DeliveryRoutePopoverPanel',
