@@ -8,6 +8,7 @@ import type {
   UnifiedBedRow,
 } from '@/features/census/types/censusTableTypes';
 import {
+  type BedEpisodeBinding,
   buildBedEpisodeBindings,
   mapClinicalDocumentCountsToBeds,
 } from '@/features/census/controllers/clinicalDocumentPresenceController';
@@ -36,64 +37,64 @@ export const useClinicalDocumentPresenceByBed = ({
 }: UseClinicalDocumentPresenceByBedParams): ClinicalDocumentCountsByBed => {
   const hospitalId = getActiveHospitalId();
   const epoch = useSessionEpoch();
-  const bindings = useMemo(() => buildBedEpisodeBindings(unifiedRows), [unifiedRows]);
-  const episodeKeys = useMemo(
-    () => Array.from(new Set(bindings.map(binding => binding.episodeKey))).sort(),
-    [bindings]
+  // Keep the observer options stable across edits that leave beds and episodes unchanged.
+  const bindingKey = useMemo(
+    () => (enabled ? JSON.stringify(buildBedEpisodeBindings(unifiedRows)) : '[]'),
+    [enabled, unifiedRows]
   );
+  const options = useMemo(() => {
+    const bindings: BedEpisodeBinding[] = JSON.parse(bindingKey);
+    const episodeKeys = Array.from(new Set(bindings.map(binding => binding.episodeKey))).sort();
 
-  // One independent cached query per episodeKey so changing 1 bed triggers only 1
-  // Firestore count() RPC while the remaining beds stay warm for 10 minutes.
-  // Confirmed document creations/deletions reconcile the affected episode immediately.
-  return useQueries({
-    queries: enabled
-      ? episodeKeys.map(episodeKey => ({
-          queryKey: [...queryKeys.clinicalDocuments.presence(hospitalId, episodeKey), epoch],
-          enabled,
-          queryFn: async () => {
-            try {
-              const { executeCountClinicalDocumentsByEpisodeKeys } =
-                await loadClinicalDocumentUseCases();
-              const outcome = await executeCountClinicalDocumentsByEpisodeKeys(
-                [episodeKey],
-                hospitalId
+    return {
+      queries: episodeKeys.map(episodeKey => ({
+        queryKey: [...queryKeys.clinicalDocuments.presence(hospitalId, episodeKey), epoch],
+        queryFn: async () => {
+          try {
+            const { executeCountClinicalDocumentsByEpisodeKeys } =
+              await loadClinicalDocumentUseCases();
+            const outcome = await executeCountClinicalDocumentsByEpisodeKeys(
+              [episodeKey],
+              hospitalId
+            );
+            if (outcome.status === 'failed') {
+              throw new Error(
+                resolveApplicationOutcomeMessage(
+                  outcome,
+                  'No se pudo resolver presencia documental.'
+                )
               );
-              if (outcome.status === 'failed') {
-                throw new Error(
-                  resolveApplicationOutcomeMessage(
-                    outcome,
-                    'No se pudo resolver presencia documental.'
-                  )
-                );
-              }
-              return outcome.data;
-            } catch (error) {
-              clinicalDocumentPresenceLogger.warn(
-                'Failed to resolve clinical document presence',
-                error instanceof Error ? error.message : 'No se pudo resolver presencia documental.'
-              );
-              throw error;
             }
-          },
-          staleTime: CLINICAL_DOCUMENT_PRESENCE_STALE_MS,
-          refetchInterval: CLINICAL_DOCUMENT_PRESENCE_REFETCH_MS,
-          refetchOnWindowFocus: true,
-          refetchOnReconnect: true,
-          retry: false,
-        }))
-      : [],
-    // React Query preserves the previous object when all bed counts are unchanged.
-    combine: results => {
-      if (!results.length) return EMPTY_CLINICAL_DOCUMENT_COUNTS;
-      const counts: Record<string, number> = {};
-      results.forEach(({ data }, index) => {
-        const key = episodeKeys[index];
-        if (key && data !== undefined) counts[key] = data[key] ?? 0;
-      });
-      return mapClinicalDocumentCountsToBeds(
-        bindings.filter(({ episodeKey }) => Object.hasOwn(counts, episodeKey)),
-        counts
-      );
-    },
-  });
+            return outcome.data;
+          } catch (error) {
+            clinicalDocumentPresenceLogger.warn(
+              'Failed to resolve clinical document presence',
+              error instanceof Error ? error.message : 'No se pudo resolver presencia documental.'
+            );
+            throw error;
+          }
+        },
+        staleTime: CLINICAL_DOCUMENT_PRESENCE_STALE_MS,
+        refetchInterval: CLINICAL_DOCUMENT_PRESENCE_REFETCH_MS,
+        refetchOnWindowFocus: true,
+        refetchOnReconnect: true,
+        retry: false,
+      })),
+      // React Query preserves the previous object when all bed counts are unchanged.
+      combine: (results: { data: Record<string, number> | undefined }[]) => {
+        if (!results.length) return EMPTY_CLINICAL_DOCUMENT_COUNTS;
+        const counts: Record<string, number> = {};
+        results.forEach(({ data }, index) => {
+          const key = episodeKeys[index];
+          if (key && data !== undefined) counts[key] = data[key] ?? 0;
+        });
+        return mapClinicalDocumentCountsToBeds(
+          bindings.filter(({ episodeKey }) => Object.hasOwn(counts, episodeKey)),
+          counts
+        );
+      },
+    };
+  }, [bindingKey, epoch, hospitalId]);
+
+  return useQueries(options);
 };
