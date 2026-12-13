@@ -68,6 +68,34 @@ describe('userSignatureService', () => {
     await expect(service.load('uid-1')).resolves.toBe(blob);
   });
 
+  it('reports an offline read without contacting Storage and allows a fresh retry', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    try {
+      await expect(service.load('uid-1')).rejects.toThrow(/conexión/);
+      expect(storageModule.ref).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    storageModule.getBlob.mockRejectedValueOnce({ code: 'storage/object-not-found' });
+    await expect(service.load('uid-1')).resolves.toBeNull();
+  });
+
+  it('bounds a stalled read and does not mistake a timeout for a missing stamp', async () => {
+    vi.useFakeTimers();
+    try {
+      storageModule.getBlob.mockReturnValueOnce(new Promise(() => {}));
+      const stalled = expect(service.load('uid-1', 'stamp')).rejects.toThrow(/espera/);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await stalled;
+      const stamp = new Blob(['new']);
+      storageModule.getBlob.mockResolvedValueOnce(stamp);
+      await expect(service.load('uid-1', 'stamp')).resolves.toBe(stamp);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('deletes the signature, and deleting a missing one is not an error', async () => {
     storageModule.deleteObject.mockRejectedValueOnce({ code: 'storage/object-not-found' });
     await expect(service.remove('uid-1')).resolves.toBeUndefined();

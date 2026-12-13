@@ -1,4 +1,6 @@
 import type { FirebaseStorage } from 'firebase/storage';
+import { DEFAULT_FILES_TIMEOUT_MS } from '@/services/backup/storageListSupport';
+import { withStorageDeadline } from '@/services/backup/storageLookupContracts';
 import { defaultStorageRuntime } from '@/services/firebase-runtime/storageRuntime';
 
 /**
@@ -71,9 +73,15 @@ export const createUserSignatureService = (
   return {
     /** The owner's signature or stamp, or null when they have none. A failed read throws. */
     async load(uid: string, kind: UserSignatureAssetKind = 'signature'): Promise<Blob | null> {
-      const { storageModule, ref } = await assetRef(uid, kind);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Sin conexión para consultar la firma o el timbre.');
+      }
+      // Bound the whole read, including SDK startup. A late response cannot replace a retry.
+      const read = assetRef(uid, kind).then(({ storageModule, ref }) => storageModule.getBlob(ref));
       try {
-        return await storageModule.getBlob(ref);
+        return await withStorageDeadline(read, DEFAULT_FILES_TIMEOUT_MS, () => {
+          throw new Error('Se agotó el tiempo de espera para consultar la firma o el timbre.');
+        });
       } catch (error) {
         if (isObjectNotFound(error)) return null;
         throw error;

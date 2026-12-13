@@ -1099,6 +1099,8 @@ test.describe('Laboratory orders in the census', () => {
     const modal = page.getByTestId('exam-request-modal');
     await modal.getByText('GLICEMIA', { exact: true }).first().click();
     await expect(modal.getByText('1 examen', { exact: true })).toBeVisible();
+    await expect(modal.getByRole('button', { name: 'Imprimir', exact: true })).toBeEnabled();
+    await expect(modal.getByText(/La línea FIRMA se imprimirá en blanco/)).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     for (const alt of ['Logo HHR', 'Logo SSMO']) {
       const logo = modal.getByAltText(alt);
