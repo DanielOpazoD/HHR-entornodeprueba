@@ -177,6 +177,12 @@ const seedFailedDiagnosisTask = (page: Page) =>
           getRecord.onerror = () => reject(getRecord.error);
           transaction.oncomplete = () => {
             db.close();
+            // This raw fixture bypasses the daily-record transaction's post-commit event.
+            window.dispatchEvent(
+              new CustomEvent('daily-record-store-changed', {
+                detail: { operation: 'save', dates: [date] },
+              })
+            );
             resolve();
           };
           transaction.onerror = () => reject(transaction.error);
