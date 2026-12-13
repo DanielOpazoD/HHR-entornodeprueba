@@ -1,9 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import {
-  EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS,
-  isSameEpisodeForExplicitCensusPatch,
-} from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { isPlainObject } from '@/services/repositories/conflictResolutionUtils';
 
 const isEmptyClinicalValue = (value: unknown): boolean =>
@@ -19,7 +17,7 @@ export const shouldKeepExplicitLocalCensusValue = (
   remoteValue: unknown,
   localValue: unknown
 ): boolean =>
-  EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS.has(key) &&
+  isClinicalAuthorityBedField(key) &&
   isSameEpisodeForExplicitCensusPatch(remotePatient, localPatient) &&
   isEmptyClinicalValue(remoteValue) &&
   !isEmptyClinicalValue(localValue);

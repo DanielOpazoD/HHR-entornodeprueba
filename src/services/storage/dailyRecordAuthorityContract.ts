@@ -72,6 +72,9 @@ export const RAYEN_CLINICAL_FIELDS = Object.freeze([
 
 const CLINICAL_AUTHORITY_BED_FIELD_SET = new Set<string>(CLINICAL_AUTHORITY_BED_FIELDS);
 
+export const isClinicalAuthorityBedField = (field: string): boolean =>
+  CLINICAL_AUTHORITY_BED_FIELD_SET.has(field);
+
 export const splitPatchPath = (path: string): string[] =>
   String(path)
     .split('.')
@@ -83,7 +86,7 @@ export const isClinicalAuthorityBedScalarPath = (path: string): boolean => {
   const parts = splitPatchPath(path);
   const [root, bedId, field, cribField] = parts;
   if (root !== 'beds' || !bedId || !field) return false;
-  if (parts.length === 3) return CLINICAL_AUTHORITY_BED_FIELD_SET.has(field);
+  if (parts.length === 3) return isClinicalAuthorityBedField(field);
   return (
     parts.length === 4 &&
     field === 'clinicalCrib' &&

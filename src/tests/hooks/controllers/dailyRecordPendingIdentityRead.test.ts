@@ -78,6 +78,13 @@ afterEach(() => {
   clearPendingDailyRecordPatchesForTests();
 });
 
+it('never promotes a nested UPC edit into an entire checklist when a patient moves', () => {
+  const { previous, incoming } = setup();
+  incoming.beds.R2.clinicalEpisodeId = previous.beds.R1.clinicalEpisodeId;
+  cleanups.push(registerPendingDailyRecordPatch(date, { 'beds.R1.upcChecklist.uciCriteria': [] }));
+  expect(applyPendingExplicitCensusPatch(date, incoming, previous)).toBe(incoming);
+});
+
 it('retains the pending episode reference against an unconfirmed listener answer', () => {
   const { incoming, publish, read } = setup();
   cleanups.push(registerPendingDailyRecordPatch(date, { 'beds.R1.pathology': 'Pending A' }));

@@ -19,10 +19,8 @@ import {
   shouldUseRemoteEpisodeScopedValue,
 } from '@/services/repositories/patientEpisodeNarrativePolicy';
 import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
-import {
-  EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS,
-  isSameEpisodeForExplicitCensusPatch,
-} from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 
 export const resolvePathValueWithMatrix = (
   remote: DailyRecord,
@@ -53,7 +51,7 @@ export const resolvePathValueWithMatrix = (
   const isSameParentBed = !isCribPath || isSameEpisodeForExplicitCensusPatch(remoteBed, localBed);
   const slotPrefix = isCribPath ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`;
 
-  if (EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS.has(patientField)) {
+  if (isClinicalAuthorityBedField(patientField)) {
     if (isSameParentBed && isSameEpisodeForExplicitCensusPatch(remotePatient, localPatient)) {
       traceContext.add({
         path,

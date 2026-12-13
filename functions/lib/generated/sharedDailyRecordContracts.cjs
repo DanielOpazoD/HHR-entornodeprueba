@@ -112,12 +112,13 @@ var RAYEN_CLINICAL_FIELDS = Object.freeze([
   ...RAYEN_BATCH_ONLY_CLINICAL_FIELDS
 ]);
 var CLINICAL_AUTHORITY_BED_FIELD_SET = new Set(CLINICAL_AUTHORITY_BED_FIELDS);
+var isClinicalAuthorityBedField = (field) => CLINICAL_AUTHORITY_BED_FIELD_SET.has(field);
 var splitPatchPath = (path) => String(path).split(".").map((part) => part.trim()).filter(Boolean);
 var isClinicalAuthorityBedScalarPath = (path) => {
   const parts = splitPatchPath(path);
   const [root, bedId, field, cribField] = parts;
   if (root !== "beds" || !bedId || !field) return false;
-  if (parts.length === 3) return CLINICAL_AUTHORITY_BED_FIELD_SET.has(field);
+  if (parts.length === 3) return isClinicalAuthorityBedField(field);
   return parts.length === 4 && field === "clinicalCrib" && (cribField === "upcChecklist" || cribField === "isUPC");
 };
 var isBedTypeOverridePath = (path) => {

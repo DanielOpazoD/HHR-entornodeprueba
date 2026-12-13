@@ -12,11 +12,8 @@ import {
   migrateLegacyData,
   migrateLegacyDataWithReport,
 } from '@/services/repositories/dataMigration';
-import {
-  EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS,
-  isSameEpisodeForExplicitCensusPatch,
-  PENDING_LOCAL_CENSUS_PATCH_FIELDS,
-} from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { CLINICAL_AUTHORITY_BED_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import { buildInvariantRepairReviewContext } from '@/services/repositories/invariantRepairReviewContext';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -288,12 +285,7 @@ describe('explicitLocalCensusPatchPolicy', () => {
         'surgicalComplication',
       ];
 
-      expect(Array.from(EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS).sort()).toEqual(
-        [...expectedClinicalFields].sort()
-      );
-      expect(Array.from(PENDING_LOCAL_CENSUS_PATCH_FIELDS).sort()).toEqual(
-        [...expectedClinicalFields].sort()
-      );
+      expect([...CLINICAL_AUTHORITY_BED_FIELDS].sort()).toEqual([...expectedClinicalFields].sort());
     });
 
     it('matches the same persisted clinical episode id', () => {

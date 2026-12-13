@@ -2,10 +2,8 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { applyPatches } from '@/utils/patchUtils';
 import { isPlainObject } from '@/utils/recordGuards';
-import {
-  PENDING_LOCAL_CENSUS_PATCH_FIELDS,
-  isSameEpisodeForExplicitCensusPatch,
-} from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { buildSyncMutationIdentity } from '@/services/storage/sync/syncMutationIdentity';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import {
@@ -36,8 +34,11 @@ let pendingPatchSequence = 0;
 const getNow = (): number => Date.now();
 
 const isTrackableExplicitCensusPath = (path: string): boolean => {
-  const [root, bedId, field] = path.split('.');
-  return Boolean(root === 'beds' && bedId && field && PENDING_LOCAL_CENSUS_PATCH_FIELDS.has(field));
+  const parts = path.split('.');
+  const [root, bedId, field] = parts;
+  return Boolean(
+    parts.length === 3 && root === 'beds' && bedId && field && isClinicalAuthorityBedField(field)
+  );
 };
 
 const filterTrackableExplicitCensusPatch = (patch: DailyRecordPatch): DailyRecordPatch => {
@@ -322,10 +323,9 @@ const collectPendingExplicitCensusPatch = (
   const resolvedPatch: Record<string, unknown> = {};
   pendingPatches.forEach(({ patch }) => {
     Object.entries(patch as Record<string, unknown>).forEach(([path, value]) => {
-      const [root, bedId, field] = path.split('.');
-      if (root !== 'beds' || !bedId || !field || !PENDING_LOCAL_CENSUS_PATCH_FIELDS.has(field)) {
-        return;
-      }
+      if (!isTrackableExplicitCensusPath(path)) return;
+      const [, bedId, field] = path.split('.');
+      if (!bedId) return;
 
       if (matchesEpisode(incomingRecord.beds[bedId], previousRecord.beds[bedId])) {
         resolvedPatch[path] = value;

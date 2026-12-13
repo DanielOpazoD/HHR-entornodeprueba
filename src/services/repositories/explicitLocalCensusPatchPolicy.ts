@@ -1,19 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import { CLINICAL_AUTHORITY_BED_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import { documentIdentityKey } from '@/utils/rutUtils';
-
-// Fuente de verdad: el contrato único de autoridad (compartido con functions).
-export const CLINICAL_CENSUS_EDITABLE_FIELDS = CLINICAL_AUTHORITY_BED_FIELDS;
-
-export const EXPLICIT_LOCAL_CENSUS_PATCH_FIELDS: ReadonlySet<string> = new Set(
-  CLINICAL_CENSUS_EDITABLE_FIELDS
-);
-
-export const PENDING_LOCAL_CENSUS_PATCH_FIELDS: ReadonlySet<string> = new Set(
-  CLINICAL_CENSUS_EDITABLE_FIELDS
-);
 
 const normalizeEpisodeScalar = (value: unknown): string =>
   String(value || '')
