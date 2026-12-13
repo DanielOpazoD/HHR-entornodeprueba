@@ -24,7 +24,7 @@ const stripClinicalDocumentHtmlToText = (value: string): string => {
   return (template.content.textContent || '').replace(/\n{3,}/g, '\n\n').trim() || stripTags(value);
 };
 
-export const buildClinicalDocumentRenderedText = (
+export const renderClinicalDocument = (
   record: Pick<
     ClinicalDocumentRecord,
     | 'title'
@@ -35,8 +35,9 @@ export const buildClinicalDocumentRenderedText = (
     | 'footerEspecialidadLabel'
     | 'medico'
     | 'especialidad'
-  >
-): string => {
+  >,
+  stripHtml = stripClinicalDocumentHtmlToText
+) => {
   const patientBlock = record.patientFields
     .filter(field => field.visible !== false)
     .map(field => `${field.label}: ${field.value || '—'}`)
@@ -44,12 +45,11 @@ export const buildClinicalDocumentRenderedText = (
   const sectionsBlock = record.sections
     .filter(section => section.visible !== false)
     .map(
-      section =>
-        `${section.title}\n${stripClinicalDocumentHtmlToText(section.content) || 'Sin contenido registrado.'}`
+      section => `${section.title}\n${stripHtml(section.content) || 'Sin contenido registrado.'}`
     )
     .join('\n\n');
 
-  return [
+  const renderedText = [
     record.title,
     record.patientInfoTitle || 'Información del Paciente',
     patientBlock,
@@ -60,18 +60,5 @@ export const buildClinicalDocumentRenderedText = (
     .filter(Boolean)
     .join('\n\n')
     .trim();
+  return { renderedText, integrityHash: createClinicalDocumentHash(renderedText) };
 };
-
-export const buildClinicalDocumentIntegrityHash = (
-  record: Pick<
-    ClinicalDocumentRecord,
-    | 'title'
-    | 'patientInfoTitle'
-    | 'patientFields'
-    | 'sections'
-    | 'footerMedicoLabel'
-    | 'footerEspecialidadLabel'
-    | 'medico'
-    | 'especialidad'
-  >
-): string => createClinicalDocumentHash(buildClinicalDocumentRenderedText(record));

@@ -1,10 +1,7 @@
 import { firestoreDb } from '@/services/storage/firestore';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
-import {
-  buildClinicalDocumentIntegrityHash,
-  buildClinicalDocumentRenderedText,
-} from '@/domain/clinical-documents/rendering';
+import { renderClinicalDocument } from '@/domain/clinical-documents/rendering';
 import {
   hydrateClinicalDocumentRecord,
   normalizeClinicalDocumentForPersistence,
@@ -191,12 +188,7 @@ const deleteLocalClinicalDocument = (documentId: string, hospitalId: string): vo
 
 const enrichRecord = (record: ClinicalDocumentRecord): ClinicalDocumentRecord => {
   const hydrated = parseClinicalDocumentRecord(normalizeClinicalDocumentForPersistence(record));
-  const renderedText = buildClinicalDocumentRenderedText(hydrated);
-  return {
-    ...hydrated,
-    renderedText,
-    integrityHash: buildClinicalDocumentIntegrityHash(hydrated),
-  };
+  return { ...hydrated, ...renderClinicalDocument(hydrated) };
 };
 
 const validateReadRecord = (record: ClinicalDocumentRecord): ClinicalDocumentRecord | null => {

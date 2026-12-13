@@ -32,7 +32,7 @@ export const compactClinicalDocumentVersionHistory = (
 };
 
 export const buildClinicalDocumentVersionSectionSnapshots = (
-  record: ClinicalDocumentRecord
+  record: Pick<ClinicalDocumentRecord, 'sections'>
 ): ClinicalDocumentVersionSectionSnapshot[] =>
   [...record.sections]
     .sort((left, right) => left.order - right.order)
