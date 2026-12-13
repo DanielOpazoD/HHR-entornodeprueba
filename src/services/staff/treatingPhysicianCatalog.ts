@@ -69,30 +69,17 @@ export const mergeDiscoveredTreatingPhysicians = (
 interface CatalogLookupIndex {
   length: number;
   byId: ReadonlyMap<string, ProfessionalCatalogItem>;
-  byUniqueName?: ReadonlyMap<string, ProfessionalCatalogItem>;
+  byUniqueName?: ReadonlyMap<string, ProfessionalCatalogItem | undefined>;
 }
 
 const catalogIndexCache = new WeakMap<readonly ProfessionalCatalogItem[], CatalogLookupIndex>();
 
-const uniqueCatalogByName = (
-  catalog: readonly ProfessionalCatalogItem[]
-): ReadonlyMap<string, ProfessionalCatalogItem> => {
-  const grouped = new Map<string, ProfessionalCatalogItem[]>();
+const uniqueCatalogByName = (catalog: readonly ProfessionalCatalogItem[]) => {
+  const unique = new Map<string, ProfessionalCatalogItem | undefined>();
   for (const item of catalog) {
     const key = normalizedName(item.name);
-    if (!key) continue;
-    const bucket = grouped.get(key);
-    if (bucket) {
-      bucket.push(item);
-    } else {
-      grouped.set(key, [item]);
-    }
-  }
-  const unique = new Map<string, ProfessionalCatalogItem>();
-  for (const [key, items] of grouped) {
-    if (items.length === 1 && items[0]) {
-      unique.set(key, items[0]);
-    }
+    // Keep an ambiguous key present so a third match cannot make it unique again.
+    if (key) unique.set(key, unique.has(key) ? undefined : item);
   }
   return unique;
 };

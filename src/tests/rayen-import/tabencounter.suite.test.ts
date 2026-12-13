@@ -267,6 +267,16 @@ describe('treatingPhysicianCatalog', () => {
       ]);
     });
 
+    it('keeps three normalized names ambiguous and honors their stable ids', () => {
+      const catalog = ['Álex Soto', 'ALEX  SOTO', 'alex soto'].map((name, index) => ({
+        name,
+        phone: '',
+        rayenPractitionerId: String(index),
+      }));
+      expect(findProfessionalByRayenIdentity(catalog, undefined, 'Alex Soto')).toBeUndefined();
+      expect(findProfessionalByRayenIdentity(catalog, '2', 'Alex Soto')).toBe(catalog[2]);
+    });
+
     it('does not replace an unknown stable id with a same-name Rayen physician', () => {
       const catalog: ProfessionalCatalogItem[] = [
         {
