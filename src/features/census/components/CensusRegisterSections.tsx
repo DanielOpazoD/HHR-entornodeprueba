@@ -7,31 +7,8 @@ import { useCensusMovementData } from '@/features/census/hooks/useCensusMovement
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-
-type CensusRegisterMovementSectionId = 'discharges' | 'transfers' | 'cma';
-
-const DEFAULT_MOVEMENT_SECTION_ORDER: readonly CensusRegisterMovementSectionId[] = [
-  'discharges',
-  'transfers',
-  'cma',
-];
-
-const resolveCensusRegisterMovementSectionOrder = (counts: {
-  dischargesCount: number;
-  transfersCount: number;
-  cmaCount: number;
-}): CensusRegisterMovementSectionId[] => {
-  const hasMovementData = (sectionId: CensusRegisterMovementSectionId): boolean =>
-    sectionId === 'discharges'
-      ? counts.dischargesCount > 0
-      : sectionId === 'transfers'
-        ? counts.transfersCount > 0
-        : counts.cmaCount > 0;
-  return [
-    ...DEFAULT_MOVEMENT_SECTION_ORDER.filter(hasMovementData),
-    ...DEFAULT_MOVEMENT_SECTION_ORDER.filter(sectionId => !hasMovementData(sectionId)),
-  ];
-};
+import { useCensusActionState } from '@/features/census/context/censusActionContexts';
+import { useStaffContext } from '@/context/StaffContext';
 
 const LazyCensusModals = lazyWithRetry(() =>
   import('@/features/census/components/CensusModals').then(module => ({
@@ -46,63 +23,56 @@ interface CensusRegisterSectionsProps {
   accessProfile: CensusAccessProfile;
 }
 
-const MovementSectionById: Record<CensusRegisterMovementSectionId, React.FC> = {
-  discharges: DischargesSection,
-  transfers: TransfersSection,
-  cma: CMASection,
-};
+const movementSections = [
+  { id: 'discharges', name: 'Altas del Día', Section: DischargesSection },
+  { id: 'transfers', name: 'Traslados del Día', Section: TransfersSection },
+  { id: 'cma', name: 'Cirugía Mayor Ambulatoria', Section: CMASection },
+] as const;
 
-const MovementSectionBoundaryName: Record<CensusRegisterMovementSectionId, string> = {
-  discharges: 'Altas del Día',
-  transfers: 'Traslados del Día',
-  cma: 'Cirugía Mayor Ambulatoria',
-};
-
-const CensusMovementRegisterSections: React.FC = () => {
-  const { discharges, transfers, cma } = useCensusMovementData();
-  const sectionOrder = resolveCensusRegisterMovementSectionOrder({
-    dischargesCount: discharges?.length || 0,
-    transfersCount: transfers?.length || 0,
-    cmaCount: cma?.length || 0,
-  });
-
+const CensusMovementRegisterSections = () => {
+  const movements = useCensusMovementData();
+  const ordered = [
+    ...movementSections.filter(({ id }) => movements[id]?.length),
+    ...movementSections.filter(({ id }) => !movements[id]?.length),
+  ];
   return (
     <>
-      {sectionOrder.map(sectionId => {
-        const Section = MovementSectionById[sectionId];
-
-        return (
-          <SectionErrorBoundary
-            key={sectionId}
-            sectionName={MovementSectionBoundaryName[sectionId]}
-            fallbackHeight="100px"
-          >
-            <Section />
-          </SectionErrorBoundary>
-        );
-      })}
+      {ordered.map(({ id, name, Section }) => (
+        <SectionErrorBoundary key={id} sectionName={name} fallbackHeight="100px">
+          <Section />
+        </SectionErrorBoundary>
+      ))}
     </>
   );
 };
 
+const ActiveCensusModals = (props: React.ComponentProps<typeof LazyCensusModals>) => {
+  const { actionState, dischargeState, transferState } = useCensusActionState();
+  const { showNurseManager, showTensManager } = useStaffContext();
+  const active =
+    props.showBedManagerModal ||
+    showNurseManager ||
+    showTensManager ||
+    actionState.type !== null ||
+    dischargeState.isOpen ||
+    transferState.isOpen;
+  return active ? (
+    <Suspense fallback={null}>
+      <LazyCensusModals {...props} />
+    </Suspense>
+  ) : null;
+};
+
 export const CensusRegisterSections = React.memo(function CensusRegisterSections({
   readOnly,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   accessProfile,
+  ...modalProps
 }: CensusRegisterSectionsProps) {
+  if (isSpecialistCensusAccessProfile(accessProfile)) return null;
   return (
     <>
-      {!isSpecialistCensusAccessProfile(accessProfile) && <CensusMovementRegisterSections />}
-
-      {!readOnly && !isSpecialistCensusAccessProfile(accessProfile) && (
-        <Suspense fallback={null}>
-          <LazyCensusModals
-            showBedManagerModal={showBedManagerModal}
-            onCloseBedManagerModal={onCloseBedManagerModal}
-          />
-        </Suspense>
-      )}
+      <CensusMovementRegisterSections />
+      {!readOnly && <ActiveCensusModals {...modalProps} />}
     </>
   );
 });

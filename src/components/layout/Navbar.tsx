@@ -21,9 +21,9 @@ import { useNotification } from '@/context/UIContext';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
 import { ModuleType } from '@/constants/navigationConfig';
-type ViewMode = 'REGISTER' | 'ANALYTICS';
+import { MoaHelpButton } from './navbar/MoaHelpButton';
 
-const MoaHelpButton = React.lazy(() => import('./navbar/MoaHelpButton'));
+type ViewMode = 'REGISTER' | 'ANALYTICS';
 
 const UserAvatarModal = lazyWithRetry(() =>
   import('./UserAvatarModal').then(module => ({
@@ -181,22 +181,10 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
                 </button>
               )}
             >
-              <React.Suspense
-                fallback={
-                  <span
-                    role="status"
-                    aria-label="Cargando control de Moa"
-                    className="flex h-8 w-8 items-center justify-center"
-                  >
-                    <CircleHelp size={16} aria-hidden="true" />
-                  </span>
-                }
-              >
-                <MoaHelpButton
-                  key={`${currentUser?.uid ?? 'anonymous'}:${role ?? 'unknown'}`}
-                  currentModule={currentModule}
-                />
-              </React.Suspense>
+              <MoaHelpButton
+                key={`${currentUser?.uid ?? 'anonymous'}:${role ?? 'unknown'}`}
+                currentModule={currentModule}
+              />
             </ErrorBoundary>
           )}
 

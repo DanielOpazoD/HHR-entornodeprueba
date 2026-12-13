@@ -21,5 +21,3 @@ export const MoaHelpButton = ({ currentModule }: { currentModule?: ModuleType })
     </button>
   );
 };
-
-export default MoaHelpButton;
