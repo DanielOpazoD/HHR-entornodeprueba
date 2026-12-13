@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { getActiveHospitalId, setActiveHospitalId } from '@/constants/activeHospital';
-import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { queryKeys } from '@/config/queryClient';
+import { getSessionEpoch, setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -272,6 +273,45 @@ describe('useClinicalDocumentPresenceByBed', () => {
       setActiveHospitalId(original);
       setSessionGeneration(null);
     }
+  });
+
+  it('leaves document observers alone when only a diagnosis changes', async () => {
+    const { wrapper, queryClient } = createQueryClientTestWrapper();
+    const rows = Array.from(
+      { length: 18 },
+      (_, index) =>
+        ({
+          ...unifiedRows[0],
+          bed: { ...unifiedRows[0].bed, id: 'R' + index },
+          data: { rut: index + 1 + '-9', patientName: 'Paciente', admissionDate: '2026-03-05' },
+        }) as UnifiedBedRow
+    );
+    rows.forEach((_, i) => {
+      const episode = i + 1 + '-9__2026-03-05';
+      queryClient.setQueryData(
+        [
+          ...queryKeys.clinicalDocuments.presence(getActiveHospitalId(), episode),
+          getSessionEpoch(),
+        ],
+        { [episode]: 1 }
+      );
+    });
+    const { result, rerender } = renderHook(
+      (unifiedRows: UnifiedBedRow[]) =>
+        useClinicalDocumentPresenceByBed({ unifiedRows, enabled: true }),
+      { wrapper, initialProps: rows }
+    );
+    await waitFor(() => expect(Object.keys(result.current)).toHaveLength(rows.length));
+    const updates = vi.fn();
+    const unsubscribe = queryClient.getQueryCache().subscribe(event => {
+      if (event.type === 'observerOptionsUpdated') updates();
+    });
+    const first = rows[0];
+    if (first.kind !== 'occupied') throw new Error('Expected occupied bed');
+    rerender([{ ...first, data: { ...first.data, pathology: 'Cambio' } }, ...rows.slice(1)]);
+    unsubscribe();
+    expect(executeCountClinicalDocumentsByEpisodeKeys).not.toHaveBeenCalled();
+    expect(updates).not.toHaveBeenCalled();
   });
 
   it('queries only the newly added episode when one bed changes while keeping other beds cached', async () => {
