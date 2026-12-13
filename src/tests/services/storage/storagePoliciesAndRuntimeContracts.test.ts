@@ -55,6 +55,21 @@ describe('firestoreQuerySupport', () => {
 });
 
 describe('firestore runtime adapters', () => {
+  it('requests readiness on use without retaining the rejected attempt', async () => {
+    let attempts = 0;
+    const runtime = createFirestoreServiceRuntime({
+      getDb: () => {
+        throw new Error('not needed');
+      },
+      get readyFirestore() {
+        return ++attempts === 1 ? Promise.reject(new Error('offline')) : Promise.resolve();
+      },
+    });
+    expect(attempts).toBe(0);
+    await expect(runtime.ready).rejects.toThrow('offline');
+    await expect(runtime.ready).resolves.toBeUndefined();
+  });
+
   it('creates a storage/firestore service runtime from an injected config adapter', async () => {
     const db = { runtime: 'db' };
     const serviceRuntime = createFirestoreServiceRuntime({

@@ -187,7 +187,7 @@ describe('FirestoreProvider', () => {
         }
         return liveFirestore as never;
       },
-      ready,
+      whenReady: () => ready,
       api,
     });
 
@@ -216,7 +216,7 @@ describe('FirestoreProvider', () => {
       getFirestore: () => {
         throw new Error('Firestore instance is not available yet.');
       },
-      ready,
+      whenReady: () => ready,
       api,
     });
 
@@ -232,7 +232,7 @@ describe('FirestoreProvider', () => {
       getFirestore: () => {
         throw new Error('Firestore instance is not available yet.');
       },
-      ready: Promise.reject(new Error('boot failed')),
+      whenReady: () => Promise.reject(new Error('boot failed')),
       api,
     });
     failingProvider.subscribeQuery('clinicalDocuments', {}, vi.fn(), onError);

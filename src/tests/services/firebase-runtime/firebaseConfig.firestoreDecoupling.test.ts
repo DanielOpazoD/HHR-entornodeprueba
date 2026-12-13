@@ -99,6 +99,21 @@ describe('firebaseConfig – Firestore decoupling from authStateReady', () => {
     expect(firebaseReadyResolved).toBe(true);
   });
 
+  it('shares each Firestore attempt and allows the next read to recover after a failed warm-up', async () => {
+    const { ensureFirestoreReady } = await import('@/services/firebase-runtime/firebaseConfig');
+    mocks.initializeFirestoreService.mockRejectedValueOnce(new Error('temporary failure'));
+    const warmup = ensureFirestoreReady();
+    expect(ensureFirestoreReady()).toBe(warmup);
+    await expect(warmup).rejects.toThrow('temporary failure');
+    expect(mocks.initializeFirestoreService).toHaveBeenCalledTimes(1);
+
+    const retry = ensureFirestoreReady();
+    expect(ensureFirestoreReady()).toBe(retry);
+    await expect(retry).resolves.toMatchObject({ db: { type: 'firestore' } });
+    expect(mocks.initializeFirestoreService).toHaveBeenCalledTimes(2);
+    expect(ensureFirestoreReady()).toBe(retry);
+  });
+
   it('resolves whenFirebaseAuthInitialized before auth.authStateReady finishes', async () => {
     const firebaseConfig = await import('@/services/firebase-runtime/firebaseConfig');
 

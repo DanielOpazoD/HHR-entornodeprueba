@@ -171,8 +171,8 @@ export const ensureFirestoreReady = (): Promise<{
       // with auth.authStateReady() (accounts:lookup ~300–440 ms).
       const coreServices = await firebaseAppAndAuthInitPromise;
       const firestoreServices = await initializeFirestoreService(coreServices.app);
-      db = firestoreServices.db;
       await connectFirestoreEmulator(firestoreServices);
+      db = firestoreServices.db;
       return {
         app: coreServices.app,
         auth: coreServices.auth,
@@ -181,6 +181,8 @@ export const ensureFirestoreReady = (): Promise<{
     })();
 
     void firestoreBootstrapPromise.catch(error => {
+      // A failed warm-up must not block the next explicit read after connectivity returns.
+      firestoreBootstrapPromise = null;
       const message = error instanceof Error ? error.message : String(error);
       firebaseConfigLogger.error('Firestore initialization failed', { message });
     });
