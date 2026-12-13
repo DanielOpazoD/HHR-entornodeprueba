@@ -77,7 +77,10 @@ const InboxContent = ({
   const offset = pages.at(-1) ?? 0;
   const [onlyUnread, setOnlyUnread] = useState(true);
   const [force, setForce] = useState(false);
-  const [selected, setSelected] = useState<CensusLabEntry | null>(null);
+  const [selection, setSelected] = useState<Pick<
+    CensusLabEntry,
+    'id' | 'subjectKey' | 'revision'
+  > | null>(null);
   const [showPdf, setShowPdf] = useState(false);
   const [periodDraft, setPeriodDraft] = useState<CensusLaboratoryPeriodDraft>({
     mode: dateRange ? 'custom' : 'admission',
@@ -94,6 +97,14 @@ const InboxContent = ({
   );
   const data = inbox.state.data;
   const entries = data?.entries.filter(entry => !onlyUnread || !entry.reviewedAt) || [];
+  const selected =
+    selection &&
+    entries.find(
+      entry =>
+        entry.id === selection.id &&
+        entry.subjectKey === selection.subjectKey &&
+        entry.revision === selection.revision
+    );
   const activeJob = data?.jobs.find(job => job.status === 'queued' || job.status === 'running');
   const error =
     inbox.state.error || inbox.update.error || inbox.jobAction.error || inbox.review.error;
@@ -246,6 +257,7 @@ const InboxContent = ({
               type="checkbox"
               checked={onlyUnread}
               onChange={event => {
+                setSelected(null);
                 setOnlyUnread(event.target.checked);
                 setPages([0]);
               }}
@@ -284,7 +296,8 @@ const InboxContent = ({
                 <button
                   className={buttonClass}
                   onClick={() => {
-                    setSelected(entry);
+                    const { id, subjectKey, revision } = entry;
+                    setSelected({ id, subjectKey, revision });
                     setShowPdf(false);
                   }}
                 >
@@ -317,6 +330,11 @@ const InboxContent = ({
               Siguiente
             </button>
           </nav>
+        )}
+        {selection && !selected && (
+          <p role="status" className="text-sm text-amber-800">
+            El informe cambió o ya no está en esta página. Vuelve a abrirlo para revisarlo.
+          </p>
         )}
         {selected && (
           <section
@@ -374,7 +392,10 @@ const InboxContent = ({
                 className={buttonClass}
                 disabled={Boolean(selected.reviewedAt) || inbox.review.isPending}
                 onClick={() => {
-                  inbox.review.mutate(selected, { onSuccess: () => setSelected(null) });
+                  inbox.review.mutate(selected, {
+                    onSuccess: () =>
+                      setSelected(current => (current === selection ? null : current)),
+                  });
                 }}
               >
                 Marcar revisado

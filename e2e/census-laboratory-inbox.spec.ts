@@ -184,6 +184,14 @@ for (const viewport of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true
     );
+    entry.revision = 'corrected';
+    entry.findings[0].result = '94';
+    await inbox.getByRole('button', { name: 'Actualizar exámenes del censo' }).click();
+    await expect(inbox.getByText(/El informe cambió/)).toBeVisible({ timeout: 3000 });
+    await expect(inbox.getByRole('button', { name: 'Marcar revisado' })).toHaveCount(0);
+    expect(reviewed).toBe(false);
+    await inbox.getByRole('button', { name: 'Ver resultado' }).click();
+    await expect(inbox.getByRole('cell', { name: '94 mg/dL' })).toBeVisible();
     await inbox.getByRole('button', { name: 'Marcar revisado' }).focus();
     await page.keyboard.press('Enter');
     await expect(inbox.getByText('0 informes sin revisar')).toBeVisible();
