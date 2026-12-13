@@ -114,13 +114,19 @@ test.describe('Handoff shift export smoke', () => {
     await expect(first).toBeFocused();
     await expect(first).toHaveValue('Primera línea\nSegunda');
     await expect(second).toHaveValue('Otra nota');
-    await first.press('Home');
+    const start = 'Primera línea\n'.length;
+    await first.evaluate(
+      (field, index) => (field as HTMLTextAreaElement).setSelectionRange(index, index),
+      start
+    );
     await first.pressSequentially('A');
     await expect(first.locator('..').locator('div.print\\:block')).toHaveText(
       'Primera línea ASegunda'
     );
     await expect(first).toBeFocused();
-    expect(await first.evaluate(field => (field as HTMLTextAreaElement).selectionStart)).toBe(15);
+    expect(await first.evaluate(field => (field as HTMLTextAreaElement).selectionStart)).toBe(
+      start + 1
+    );
   });
 
   test('prints and backs up the active nursing handoff PDF in one click', async ({ page }) => {
