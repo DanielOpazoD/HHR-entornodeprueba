@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RayenImportPolicy } from '@/features/rayen-import/settings/rayenImportSettings';
@@ -99,6 +100,23 @@ describe('useRayenImport lazy engine activation', () => {
     mocks.receivedHostProps = [];
     mocks.engineTriggerImport.mockReset();
     mocks.engineTriggerImport.mockResolvedValue('started');
+  });
+
+  it('drops a click from a previous session while loading the engine', async () => {
+    let latest!: UseRayenImportReturn;
+    const Harness = () => {
+      latest = useRayenImport('2026-04-19');
+      return <>{latest.engineHost}</>;
+    };
+    render(<Harness />);
+    let started!: Promise<string>;
+    act(() => {
+      started = latest.triggerImport(makeHealth(true));
+      setSessionGeneration('other');
+      setSessionGeneration(null);
+    });
+    await expect(started).resolves.toBe('blocked');
+    expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
   });
 
   it('does not mount the lazy engine on a disconnected preflight and forwards ready policy on connected trigger', async () => {
