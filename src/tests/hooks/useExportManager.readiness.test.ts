@@ -171,7 +171,7 @@ describe('useExportManager readiness', () => {
     expect(result.current.isBackingUp).toBe(false);
   });
 
-  it.each(['record', 'date', 'shift', 'unmount'])(
+  it.each(['record', 'note', 'date', 'shift', 'unmount'])(
     'invalidates the actual PDF action on a change of %s',
     async change => {
       let stable = mockRecord;
@@ -190,6 +190,11 @@ describe('useExportManager readiness', () => {
         .mocked(backupExportArchiveUseCases.executeBackupHandoffPdf)
         .mock.calls.at(-1)!;
       expect(canPrint?.()).toBe(true);
+      if (change === 'note') {
+        stable = structuredClone(mockRecord);
+        expect(canPrint?.()).toBe(true);
+        stable = { ...stable, handoffNovedadesDayShift: 'Nueva observación del turno' };
+      }
       if (change === 'record') stable = { ...mockRecord, date: '2024-12-29' };
       if (change === 'date') rerender({ ...props, currentDateString: '2024-12-29' });
       if (change === 'shift') rerender({ ...props, selectedShift: 'night' });
