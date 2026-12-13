@@ -9,6 +9,7 @@ import {
   UPC_CLASSIFIABLE_BED_IDS,
 } from '@/features/census/components/patient-row/upcClassificationWindowModel';
 
+import { resolveUpcCellSubjectIdentity } from '@/features/census/components/patient-row/upcCellSubjectIdentity';
 import { resolveUpcEpisodeIdentity } from '@/domain/upc/upcRoundSubject';
 
 const DATE = '2026-09-15';
@@ -62,6 +63,19 @@ describe('upcClassificationWindowModel', () => {
       bedName: 'R1 · cuna clínica',
       patientName: 'Recién nacido',
     });
+  });
+
+  it('uses one episode rule for deferred clicks and drafts, even with a shared legacy ID', () => {
+    const patient = {
+      patientName: 'RN',
+      clinicalEpisodeId: ' legacy_ep_same ',
+      admissionDate: DATE,
+      admissionTime: '04:00',
+    };
+    for (const resolve of [resolveUpcCellSubjectIdentity, resolveUpcEpisodeIdentity]) {
+      expect(resolve(patient)).not.toBe(resolve({ ...patient, admissionTime: '05:00' }));
+      expect(resolve({ ...patient, clinicalEpisodeId: ' episode-1 ' })).toBe('episode-1');
+    }
   });
 
   it('distinguishes an episode, a legacy readmission and an occupant without a document', () => {

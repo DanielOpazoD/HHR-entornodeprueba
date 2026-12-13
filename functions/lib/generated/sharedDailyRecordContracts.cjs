@@ -260,6 +260,84 @@ var findStaleClinicalDerivedEpisodeIds = (record, docs) => {
   return [...currentDocsByEpisode(record, docs).values()].filter((doc) => Number(doc.dayRevision) > dayRevision).map((doc) => doc.clinicalEpisodeId).sort();
 };
 
+// src/utils/clinicalDateUtils.ts
+var normalizeCalendarDate = (value) => {
+  if (!value) return void 0;
+  const datePart = (value.split("T")[0] ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+    return datePart;
+  }
+  if (/^\d{2}-\d{2}-\d{4}$/.test(datePart)) {
+    const [day, month, year] = datePart.split("-");
+    return `${year}-${month}-${day}`;
+  }
+  return void 0;
+};
+var parseCalendarDateUtcNoon = (value) => {
+  const normalized = normalizeCalendarDate(value);
+  if (!normalized) return null;
+  const [year, month, day] = normalized.split("-").map(Number);
+  if (year === void 0 || month === void 0 || day === void 0 || [year, month, day].some((part) => Number.isNaN(part))) {
+    return null;
+  }
+  const anchor = /* @__PURE__ */ new Date(0);
+  anchor.setUTCFullYear(year, month - 1, day);
+  anchor.setUTCHours(12, 0, 0, 0);
+  return anchor.getTime();
+};
+var calendarDayAtUtcNoon = (dateString) => /* @__PURE__ */ new Date(`${dateString}T12:00:00Z`);
+var isCalendarDate = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = calendarDayAtUtcNoon(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
+// src/utils/clinicalDayScheduleUtils.ts
+var BUSINESS_DAY_SHIFT_START_MINUTES = 8 * 60;
+var NIGHT_SHIFT_START_MINUTES = 20 * 60;
+
+// src/utils/clinicalTimeZone.ts
+var CLINICAL_TIME_ZONE = "Pacific/Easter";
+var clinicalStampFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: CLINICAL_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23"
+});
+
+// src/utils/clinicalStayDayUtils.ts
+var calculateDischargeStayDays = (admissionDate, dischargeDate) => {
+  const start = parseCalendarDateUtcNoon(admissionDate);
+  const end = parseCalendarDateUtcNoon(dischargeDate);
+  if (start === null || end === null) {
+    return null;
+  }
+  const diffDays = Math.round((end - start) / (1e3 * 60 * 60 * 24));
+  if (diffDays < 0) {
+    return null;
+  }
+  return diffDays === 0 ? 1 : diffDays;
+};
+
+// src/domain/clinical-episode/clinicalEpisode.ts
+var normalizeClinicalEpisodeTime = (admissionTime) => String(admissionTime || "").trim();
+var buildClinicalEpisodeKey = (patientRut, admissionDate, admissionTime) => {
+  const baseKey = `${patientRut || "sin-rut"}__${admissionDate || "sin-ingreso"}`;
+  const normalizedAdmissionTime = normalizeClinicalEpisodeTime(admissionTime);
+  return normalizedAdmissionTime ? `${baseKey}__${normalizedAdmissionTime}` : baseKey;
+};
+var normalizeClinicalEpisodeId = (clinicalEpisodeId) => String(clinicalEpisodeId || "").trim();
+
+// src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts
+var LEGACY_EPISODE_ID_PREFIX = "legacy_ep_";
+var resolveAccreditedClinicalEpisodeId = (patient) => {
+  const id = normalizeClinicalEpisodeId(patient?.clinicalEpisodeId);
+  return id && !id.startsWith(LEGACY_EPISODE_ID_PREFIX) ? id : void 0;
+};
+
 // src/utils/stringUtils.ts
 var removeAccents = (str) => {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -280,10 +358,9 @@ var movementAccountsForBed = (movements, bedId, patientName) => movements.some((
 var documentIdentity = (patient) => scalar(patient.rut).replace(/[.\s-]/g, "").toUpperCase();
 var patientNameIdentity = (patient) => removeAccents(scalar(patient.patientName)).replace(/\s+/g, " ").toUpperCase();
 var sameRelocatedEpisode = (left, right) => {
-  const leftEpisode = scalar(left.clinicalEpisodeId);
-  const rightEpisode = scalar(right.clinicalEpisodeId);
-  if (leftEpisode && rightEpisode && !leftEpisode.startsWith("legacy_ep_") && !rightEpisode.startsWith("legacy_ep_"))
-    return leftEpisode === rightEpisode;
+  const leftEpisode = resolveAccreditedClinicalEpisodeId(left);
+  const rightEpisode = resolveAccreditedClinicalEpisodeId(right);
+  if (leftEpisode && rightEpisode) return leftEpisode === rightEpisode;
   if (left.documentType && right.documentType && left.documentType !== right.documentType)
     return false;
   return documentIdentity(left) === documentIdentity(right) && patientNameIdentity(left) === patientNameIdentity(right) && scalar(left.firstSeenDate || left.admissionDate) === scalar(right.firstSeenDate || right.admissionDate) && scalar(left.admissionTime) === scalar(right.admissionTime);
@@ -332,10 +409,9 @@ var findPersistedEpisodeDowngrades = (remote, local) => {
     survivingIds.add(scalar(readField(movement, "clinicalEpisodeId")));
     survivingIds.add(scalar(readField(readField(movement, "originalData"), "clinicalEpisodeId")));
   }
-  const weakPatients = localPatients.filter((patient) => {
-    const id = scalar(patient.clinicalEpisodeId);
-    return !id || id.startsWith("legacy_ep_");
-  });
+  const weakPatients = localPatients.filter(
+    (patient) => !resolveAccreditedClinicalEpisodeId(patient)
+  );
   const downgrades = [];
   for (const [bedId, bed] of Object.entries(remote?.beds || {})) {
     const slots = [
@@ -343,8 +419,8 @@ var findPersistedEpisodeDowngrades = (remote, local) => {
       [`${bedId} (cuna RN)`, bed?.clinicalCrib]
     ];
     for (const [location, patient] of slots) {
-      const remoteEpisodeId = scalar(patient?.clinicalEpisodeId);
-      if (!patient || !trimmedName(patient) || patient.isBlocked || !remoteEpisodeId || remoteEpisodeId.startsWith("legacy_ep_") || survivingIds.has(remoteEpisodeId) || !scalar(patient.firstSeenDate || patient.admissionDate))
+      const remoteEpisodeId = resolveAccreditedClinicalEpisodeId(patient);
+      if (!patient || !trimmedName(patient) || patient.isBlocked || !remoteEpisodeId || survivingIds.has(remoteEpisodeId) || !scalar(patient.firstSeenDate || patient.admissionDate))
         continue;
       const replacement = weakPatients.find((candidate) => {
         if ((patient.documentType === "Pasaporte" || candidate.documentType === "Pasaporte") && scalar(patient.rut) !== scalar(candidate.rut))
@@ -372,38 +448,6 @@ var deepClone = (value) => {
     return globalThis.structuredClone(value);
   }
   return JSON.parse(JSON.stringify(value));
-};
-
-// src/utils/clinicalDateUtils.ts
-var normalizeCalendarDate = (value) => {
-  if (!value) return void 0;
-  const datePart = (value.split("T")[0] ?? "").trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
-    return datePart;
-  }
-  if (/^\d{2}-\d{2}-\d{4}$/.test(datePart)) {
-    const [day, month, year] = datePart.split("-");
-    return `${year}-${month}-${day}`;
-  }
-  return void 0;
-};
-var parseCalendarDateUtcNoon = (value) => {
-  const normalized = normalizeCalendarDate(value);
-  if (!normalized) return null;
-  const [year, month, day] = normalized.split("-").map(Number);
-  if (year === void 0 || month === void 0 || day === void 0 || [year, month, day].some((part) => Number.isNaN(part))) {
-    return null;
-  }
-  const anchor = /* @__PURE__ */ new Date(0);
-  anchor.setUTCFullYear(year, month - 1, day);
-  anchor.setUTCHours(12, 0, 0, 0);
-  return anchor.getTime();
-};
-var calendarDayAtUtcNoon = (dateString) => /* @__PURE__ */ new Date(`${dateString}T12:00:00Z`);
-var isCalendarDate = (value) => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = calendarDayAtUtcNoon(value);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
 // src/services/repositories/clinicalCarryoverIdentity.ts
@@ -491,45 +535,6 @@ var seedClinicalCarryover = (source, destination, sourceDate, destinationDate) =
   }
   return result;
 };
-
-// src/utils/clinicalDayScheduleUtils.ts
-var BUSINESS_DAY_SHIFT_START_MINUTES = 8 * 60;
-var NIGHT_SHIFT_START_MINUTES = 20 * 60;
-
-// src/utils/clinicalTimeZone.ts
-var CLINICAL_TIME_ZONE = "Pacific/Easter";
-var clinicalStampFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: CLINICAL_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23"
-});
-
-// src/utils/clinicalStayDayUtils.ts
-var calculateDischargeStayDays = (admissionDate, dischargeDate) => {
-  const start = parseCalendarDateUtcNoon(admissionDate);
-  const end = parseCalendarDateUtcNoon(dischargeDate);
-  if (start === null || end === null) {
-    return null;
-  }
-  const diffDays = Math.round((end - start) / (1e3 * 60 * 60 * 24));
-  if (diffDays < 0) {
-    return null;
-  }
-  return diffDays === 0 ? 1 : diffDays;
-};
-
-// src/domain/clinical-episode/clinicalEpisode.ts
-var normalizeClinicalEpisodeTime = (admissionTime) => String(admissionTime || "").trim();
-var buildClinicalEpisodeKey = (patientRut, admissionDate, admissionTime) => {
-  const baseKey = `${patientRut || "sin-rut"}__${admissionDate || "sin-ingreso"}`;
-  const normalizedAdmissionTime = normalizeClinicalEpisodeTime(admissionTime);
-  return normalizedAdmissionTime ? `${baseKey}__${normalizedAdmissionTime}` : baseKey;
-};
-var normalizeClinicalEpisodeId = (clinicalEpisodeId) => String(clinicalEpisodeId || "").trim();
 
 // src/domain/movements/movementTombstonePolicy.ts
 var isMovementDeleted = (movement) => Boolean(
@@ -1047,13 +1052,6 @@ var createEpisodeAdmissionTracker = () => {
     resolveEpisodeStartDate,
     closeEpisode
   };
-};
-
-// src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts
-var LEGACY_EPISODE_ID_PREFIX = "legacy_ep_";
-var resolveAccreditedClinicalEpisodeId = (patient) => {
-  const id = normalizeClinicalEpisodeId(patient?.clinicalEpisodeId);
-  return id && !id.startsWith(LEGACY_EPISODE_ID_PREFIX) ? id : void 0;
 };
 
 // src/services/calculations/minsal/minsalEpisodeTraceability.ts

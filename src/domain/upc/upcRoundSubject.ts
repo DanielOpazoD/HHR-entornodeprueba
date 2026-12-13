@@ -1,3 +1,4 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 interface UpcRoundSubject {
   patientName?: string;
   clinicalEpisodeId?: string;
@@ -11,10 +12,10 @@ interface UpcRoundSubject {
 export const resolveUpcEpisodeIdentity = (subject?: UpcRoundSubject | null): string | null => {
   const name = subject?.patientName?.trim();
   if (!name) return null;
-  const episode = subject?.clinicalEpisodeId?.trim();
-  if (episode && !episode.startsWith('legacy_ep_')) return episode;
+  const accredited = resolveAccreditedClinicalEpisodeId(subject ?? undefined);
+  if (accredited) return accredited;
   return JSON.stringify([
-    episode,
+    subject?.clinicalEpisodeId?.trim(),
     subject?.rut?.trim(),
     name,
     subject?.firstSeenDate || subject?.admissionDate,

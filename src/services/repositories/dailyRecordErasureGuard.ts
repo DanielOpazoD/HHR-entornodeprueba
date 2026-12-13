@@ -1,3 +1,4 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { DischargeData, TransferData, CMAData } from '@/types/domain/movements';
@@ -55,15 +56,9 @@ const patientNameIdentity = (patient: PatientData): string =>
  * Without two stable ids, accept hydration only with concordant person and admission evidence.
  */
 const sameRelocatedEpisode = (left: PatientData, right: PatientData): boolean => {
-  const leftEpisode = scalar(left.clinicalEpisodeId);
-  const rightEpisode = scalar(right.clinicalEpisodeId);
-  if (
-    leftEpisode &&
-    rightEpisode &&
-    !leftEpisode.startsWith('legacy_ep_') &&
-    !rightEpisode.startsWith('legacy_ep_')
-  )
-    return leftEpisode === rightEpisode;
+  const leftEpisode = resolveAccreditedClinicalEpisodeId(left);
+  const rightEpisode = resolveAccreditedClinicalEpisodeId(right);
+  if (leftEpisode && rightEpisode) return leftEpisode === rightEpisode;
 
   if (left.documentType && right.documentType && left.documentType !== right.documentType)
     return false;
@@ -175,10 +170,9 @@ export const findPersistedEpisodeDowngrades = (
     survivingIds.add(scalar(readField(movement, 'clinicalEpisodeId')));
     survivingIds.add(scalar(readField(readField(movement, 'originalData'), 'clinicalEpisodeId')));
   }
-  const weakPatients = localPatients.filter(patient => {
-    const id = scalar(patient.clinicalEpisodeId);
-    return !id || id.startsWith('legacy_ep_');
-  });
+  const weakPatients = localPatients.filter(
+    patient => !resolveAccreditedClinicalEpisodeId(patient)
+  );
   const downgrades: PersistedEpisodeDowngrade[] = [];
   for (const [bedId, bed] of Object.entries(remote?.beds || {})) {
     const slots: Array<[string, PatientData | undefined]> = [
@@ -186,13 +180,12 @@ export const findPersistedEpisodeDowngrades = (
       [`${bedId} (cuna RN)`, bed?.clinicalCrib],
     ];
     for (const [location, patient] of slots) {
-      const remoteEpisodeId = scalar(patient?.clinicalEpisodeId);
+      const remoteEpisodeId = resolveAccreditedClinicalEpisodeId(patient);
       if (
         !patient ||
         !trimmedName(patient) ||
         patient.isBlocked ||
         !remoteEpisodeId ||
-        remoteEpisodeId.startsWith('legacy_ep_') ||
         survivingIds.has(remoteEpisodeId) ||
         !scalar(patient.firstSeenDate || patient.admissionDate)
       )
