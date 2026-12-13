@@ -81,6 +81,41 @@ describe('pharmacy PDF session', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pharmacy-test');
   });
 
+  it('starts only one preparation per gesture and releases the lock after a failure', async () => {
+    const draft = validDraft();
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(new Uint8Array([1]));
+    const { result } = renderHook(() => usePharmacyActPdf(draft, vi.fn(), generate));
+    await act(async () => {
+      await Promise.all([result.current.prepare(), result.current.download()]);
+    });
+    expect(generate).toHaveBeenCalledOnce();
+    expect(saveAs).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.download();
+    });
+    expect(saveAs).toHaveBeenCalledOnce();
+    expect(result.current.busy).toBe(false);
+  });
+
+  it('ignores cached callbacks after closing the act', async () => {
+    const draft = validDraft();
+    const view = renderHook(() =>
+      usePharmacyActPdf(draft, vi.fn(), async () => new Uint8Array([1]))
+    );
+    await act(async () => {
+      await view.result.current.prepare();
+    });
+    const { print: printOld, download } = view.result.current;
+    view.unmount();
+    await download();
+    await printOld();
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(print).not.toHaveBeenCalled();
+  });
+
   it('does not publish a PDF completed after the draft changed or the editor unmounted', async () => {
     let complete: ((bytes: Uint8Array) => void) | undefined;
     const generate = vi.fn(
