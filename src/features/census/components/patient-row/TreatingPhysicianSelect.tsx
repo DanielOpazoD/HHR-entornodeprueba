@@ -21,7 +21,21 @@ export const TreatingPhysicianSelect: React.FC<TreatingPhysicianSelectProps> = (
   value,
   onChange,
 }) => {
-  const selectedIsMissing = value && !findProfessionalByCatalogKey(professionals, value);
+  const { options, selectedIsMissing } = React.useMemo(() => {
+    let selectedIsMissing = Boolean(value);
+    const options = [];
+    for (const professional of professionals) {
+      const key = professionalCatalogKey(professional);
+      if (key === value) selectedIsMissing = false;
+      options.push(
+        <option key={key} value={key}>
+          {professional.name}
+          {professional.specialty ? ` · ${professional.specialty}` : ' · especialidad pendiente'}
+        </option>
+      );
+    }
+    return { options, selectedIsMissing };
+  }, [professionals, value]);
 
   return (
     <label className="block">
@@ -41,15 +55,7 @@ export const TreatingPhysicianSelect: React.FC<TreatingPhysicianSelectProps> = (
         {selectedIsMissing && (
           <option value={value}>{currentPhysicianName || 'Médico de Eloísa'}</option>
         )}
-        {professionals.map(professional => (
-          <option
-            key={professionalCatalogKey(professional)}
-            value={professionalCatalogKey(professional)}
-          >
-            {professional.name}
-            {professional.specialty ? ` · ${professional.specialty}` : ' · especialidad pendiente'}
-          </option>
-        ))}
+        {options}
       </select>
     </label>
   );

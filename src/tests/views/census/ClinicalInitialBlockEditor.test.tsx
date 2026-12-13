@@ -55,6 +55,22 @@ const renderEditor = (
 };
 
 describe('ClinicalInitialBlockEditor treating physician', () => {
+  it('does not rebuild physician keys when only the diagnosis changes', () => {
+    const readPhone = vi.fn(() => '');
+    const catalog = Array.from({ length: 100 }, (_, index) => ({
+      name: `Profesional ${index}`,
+      get phone() {
+        return readPhone();
+      },
+    }));
+    renderEditor(catalog, { treatingPhysicianName: 'Profesional 99' });
+    const field = screen.getByLabelText('Diagnóstico');
+    readPhone.mockClear();
+    for (const value of ['A', 'AB', 'ABC']) fireEvent.change(field, { target: { value } });
+    expect(field).toHaveValue('ABC');
+    expect(readPhone).not.toHaveBeenCalled();
+  });
+
   it('lets a read-only census cell disclose a full diagnosis without edit controls', () => {
     const diagnosis = 'Diagnóstico sintético que ocupa más de dos líneas en el censo';
     mockedStaffContext.value = contextValue([]);
