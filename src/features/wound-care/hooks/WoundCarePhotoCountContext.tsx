@@ -7,7 +7,7 @@
  * after closing its modal never re-renders sibling rows.
  */
 
-import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { logger } from '@/services/utils/loggerService';
 
 const WOUND_CARE_PHOTO_POLL_INTERVAL_MS = 5 * 60_000;
@@ -48,7 +48,7 @@ const createWoundCarePhotoCountStore = () => {
   const loadRepository = () => import('@/features/wound-care/services/WoundCarePhotoRepository');
   let repository: ReturnType<typeof loadRepository> | undefined;
   const states = new Map<string, ActivePhotoCountState>();
-  const versions = new Map<string, symbol>();
+  const versions = new Map<string, { started: number }>();
   const listenersByEpisode = new Map<string, Set<() => void>>();
 
   const notifyEpisode = (episodeKey: string) => {
@@ -87,8 +87,10 @@ const createWoundCarePhotoCountStore = () => {
       return states.get(episodeKey) ?? INITIAL_LOADING_PHOTO_COUNT_STATE;
     },
 
-    hasReady(episodeKey: string) {
-      return states.get(episodeKey)?.status === 'ready';
+    needsRead(key: string, age: number) {
+      if (states.get(key)?.status === 'loading') return false;
+      const last = versions.get(key);
+      return !last || Date.now() - last.started >= age;
     },
 
     pruneToActiveKeys(activeKeys: ReadonlySet<string>) {
@@ -103,7 +105,7 @@ const createWoundCarePhotoCountStore = () => {
     // A targeted refresh and a full round share one reader. The newest request wins per
     // episode, even when a bed leaves and returns before a previous response arrives.
     async refresh(keys: readonly string[]) {
-      const version = Symbol();
+      const version = { started: Date.now() };
       const current = (key: string) => versions.get(key) === version;
       for (const key of keys) {
         versions.set(key, version);
@@ -152,63 +154,38 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
   children,
 }) => {
   const [store] = useState<WoundCarePhotoCountStore>(() => createWoundCarePhotoCountStore());
-  const lastReadAtRef = useRef<number | null>(null);
+  const activeKeys = useMemo(
+    () => Array.from(new Set(episodeKeys.map(key => key.trim()).filter(Boolean))).sort(),
+    [episodeKeys]
+  );
+  const enabled = activeKeys.length > 0;
 
-  const normalizedKey = useMemo(() => {
-    const uniqueSorted = Array.from(
-      new Set(episodeKeys.map(key => key.trim()).filter(Boolean))
-    ).sort();
-    return uniqueSorted.join('\0');
-  }, [episodeKeys]);
+  const fetchDue = useEffectEvent((age: number) => {
+    if (document.visibilityState === 'hidden' || navigator.onLine === false) return;
+    const due = activeKeys.filter(key => store.needsRead(key, age));
+    if (due.length) void store.refresh(due);
+  });
 
   useEffect(() => () => store.pruneToActiveKeys(new Set()), [store]);
 
   useEffect(() => {
-    const activeKeys = normalizedKey ? normalizedKey.split('\0') : [];
     store.pruneToActiveKeys(new Set(activeKeys));
-    if (activeKeys.length === 0) return;
+    fetchDue(Infinity); // Only episodes without a previous read.
+  }, [activeKeys, store]);
 
-    let pending = false;
-
-    const fetchBatch = () => {
-      if (
-        pending ||
-        document.visibilityState === 'hidden' ||
-        (typeof navigator !== 'undefined' && navigator.onLine === false)
-      ) {
-        return;
-      }
-      pending = true;
-      lastReadAtRef.current = Date.now();
-      void store.refresh(activeKeys).finally(() => {
-        pending = false;
-      });
-    };
-
-    const refreshIfStale = () => {
-      if (
-        lastReadAtRef.current === null ||
-        Date.now() - lastReadAtRef.current >= WOUND_CARE_PHOTO_RETURN_REFRESH_AFTER_MS
-      ) {
-        fetchBatch();
-      }
-    };
-
-    if (activeKeys.some(key => !store.hasReady(key))) {
-      lastReadAtRef.current = null;
-      fetchBatch();
-    }
-
-    const interval = setInterval(fetchBatch, WOUND_CARE_PHOTO_POLL_INTERVAL_MS);
+  // Changes to the bed list must not postpone the regular round.
+  useEffect(() => {
+    if (!enabled) return;
+    const refreshIfStale = () => fetchDue(WOUND_CARE_PHOTO_RETURN_REFRESH_AFTER_MS);
+    const interval = setInterval(() => fetchDue(0), WOUND_CARE_PHOTO_POLL_INTERVAL_MS);
     document.addEventListener('visibilitychange', refreshIfStale);
     window.addEventListener('online', refreshIfStale);
-
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', refreshIfStale);
       window.removeEventListener('online', refreshIfStale);
     };
-  }, [normalizedKey, store]);
+  }, [enabled]);
 
   return (
     <WoundCarePhotoCountContext.Provider value={store}>
