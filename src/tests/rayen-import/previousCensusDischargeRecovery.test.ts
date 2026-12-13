@@ -1,3 +1,4 @@
+import * as planner from '@/features/rayen-import/importRayenCensusUseCase';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
@@ -132,6 +133,27 @@ const apply = (
   }).record;
 
 describe('D-1 departure absent from both live census and bulk report', () => {
+  it.each(['recovered', 'absent', 'historical'])(
+    'reconciles once per revision (%s)',
+    async scenario => {
+      const { prepare, dailyRecord } = fixture();
+      if (scenario === 'absent')
+        vi.mocked(dailyRecord.getAuthoritativeForDate).mockResolvedValue(null);
+      const plan = vi.spyOn(planner, 'planRayenCensusImport');
+      try {
+        const { diff, replanDiff } = await prepare(record(), snapshot, scenario === 'historical');
+        expect(plan).toHaveBeenCalledOnce();
+        if (scenario === 'recovered') expect(diff.reportEgresos).toHaveLength(1);
+        const changed = { ...record(), lastUpdated: 'next-revision' };
+        await replanDiff(changed);
+        expect(plan).toHaveBeenCalledTimes(2);
+        expect(plan.mock.calls[1][0].current).toBe(changed);
+      } finally {
+        plan.mockRestore();
+      }
+    }
+  );
+
   it.each(['P123456785', '1234567A', '12A3456785'])(
     'recovers a passport holder through the letterless echo of the exact episode: %s',
     async passport => {

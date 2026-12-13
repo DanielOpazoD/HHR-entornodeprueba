@@ -109,7 +109,8 @@ const appendConflicts = (
 export const replanRayenStructure = async (
   record: DailyRecord,
   evidence: CapturedRayenStructuralEvidence,
-  dependencies: ReplanRayenStructureDependencies
+  dependencies: ReplanRayenStructureDependencies,
+  initialDiff?: CensusImportDiff
 ): Promise<CensusImportDiff> => {
   const measure = dependencies.measureEvidence ?? (async operation => operation());
   const { invalidEpisodeIds } = evidence;
@@ -139,15 +140,17 @@ export const replanRayenStructure = async (
     }).diff;
     diff = appendConflicts(diff, reconstruction.conflicts);
   } else {
-    diff = planRayenCensusImport({
-      current: record,
-      snapshot: evidenceSnapshot,
-      invalidEpisodeIds,
-    }).diff;
-    diff = applyEgresoReport(diff, [...evidence.egresoRows], record);
-    lookupResults = await measure(() =>
-      dependencies.lookupEgresos(collectEgresoLookupTargets(diff))
-    );
+    // Only the initial preview can reuse D-1 investigation of this exact revision.
+    diff =
+      initialDiff ??
+      applyEgresoReport(
+        planRayenCensusImport({ current: record, snapshot: evidenceSnapshot, invalidEpisodeIds })
+          .diff,
+        [...evidence.egresoRows],
+        record
+      );
+    const targets = collectEgresoLookupTargets(diff);
+    if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
     const recovered = await measure(() =>
       recoverMissingSnapshotPlacements(
         record,
