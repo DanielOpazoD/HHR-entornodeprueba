@@ -30,15 +30,18 @@ const AlertsViewToggle: React.FC<{ active: boolean }> = ({ active }) => (
         : 'Ver las alertas de la ficha en lugar de Signos, DMI, Scores y UPC'
     }
     onClick={() => setCensusViewPreference({ alertsView: !active })}
-    className={ALERTS_TOGGLE_CLASS}
+    className={clsx(
+      ALERTS_TOGGLE_CLASS,
+      !active && '@max-[145px]:min-h-7 @max-[145px]:min-w-6 @max-[145px]:justify-center'
+    )}
     data-testid="census-alerts-view-toggle"
   >
     {active ? (
       <Columns3 size={10} aria-hidden="true" />
     ) : (
-      <AlertTriangle size={10} aria-hidden="true" />
+      <AlertTriangle size={10} aria-hidden="true" className="@max-[145px]:size-3" />
     )}
-    {active ? 'Columnas' : 'Alertas'}
+    {active ? 'Columnas' : <span className="@max-[145px]:sr-only">Alertas</span>}
   </button>
 );
 
@@ -159,11 +162,21 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
               minWidth={cell.key === 'status' ? 32 : undefined}
             >
               {cell.key === 'scores' && canSwitchView ? (
-                <span className="inline-flex flex-wrap items-center justify-center gap-1">
-                  <span>{cell.label}</span>
-                  {/* The reapplication shortcut only counts Braden and Downton. */}
-                  {nursingScalesVisible && scoresAction}
-                  <AlertsViewToggle active={false} />
+                <span className="@container block">
+                  <span className="flex flex-wrap items-center justify-center gap-1 @max-[105px]:gap-px">
+                    <span
+                      className={clsx(
+                        nursingScalesVisible &&
+                          scoresAction &&
+                          '@max-[105px]:text-[9px] @max-[105px]:tracking-tight @max-[86px]:sr-only'
+                      )}
+                    >
+                      {cell.label}
+                    </span>
+                    {/* The reapplication shortcut only counts Braden and Downton. */}
+                    {nursingScalesVisible && scoresAction}
+                    <AlertsViewToggle active={false} />
+                  </span>
                 </span>
               ) : cell.key === 'upc' ? (
                 <button
