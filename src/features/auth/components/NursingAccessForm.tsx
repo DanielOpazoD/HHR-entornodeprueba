@@ -348,6 +348,14 @@ export default function NursingAccessForm({
       </form>
       {busy && (
         <div className="col-start-1 row-start-1">
+          {/* The page-load connection may have expired. Reopen it during RUT validation. */}
+          {mode === 'login' && navigator.onLine && (
+            <link
+              rel="preconnect"
+              href="https://identitytoolkit.googleapis.com"
+              crossOrigin="anonymous"
+            />
+          )}
           <LoginAccessPending
             title={mode === 'request' ? 'Enviando código de recuperación…' : undefined}
             hint={
