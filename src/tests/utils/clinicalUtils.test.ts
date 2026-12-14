@@ -2,38 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { splitPatientName, calculateAge, formatDateToCL } from '@/utils/clinicalUtils';
 
 describe('clinicalUtils', () => {
-  describe('splitPatientName', () => {
-    it('should split standard names correctly', () => {
-      const [nombres, apPaterno, apMaterno] = splitPatientName('Munilep Vecasu Acese');
-      expect(nombres).toBe('Munilep');
-      expect(apPaterno).toBe('Vecasu');
-      expect(apMaterno).toBe('Acese');
-    });
-
-    it('should handle composite first names', () => {
-      const [nombres, apPaterno, apMaterno] = splitPatientName('Juan Carlos De La Fuente Perez');
-      expect(nombres).toBe('Juan Carlos De La');
-      expect(apPaterno).toBe('Fuente');
-      expect(apMaterno).toBe('Perez');
-    });
-
-    it('should handle single name', () => {
-      const [nombres, apPaterno, apMaterno] = splitPatientName('Munilep');
-      expect(nombres).toBe('Munilep');
-      expect(apPaterno).toBe('');
-      expect(apMaterno).toBe('');
-    });
+  it.each([
+    ['Munilep', ['Munilep', '', '']],
+    ['Munilep Vecasu', ['Munilep', 'Vecasu', '']],
+    ['Munilep Vecasu Acese', ['Munilep', 'Vecasu', 'Acese']],
+    ['Juan Carlos De La Fuente Perez', ['Juan Carlos De La', 'Fuente', 'Perez']],
+  ] as const)('splitPatientName separa los componentes de %s', (name, expected) => {
+    expect(splitPatientName(name)).toEqual(expected);
   });
 
   describe('calculateAge', () => {
-    it('should handle DD-MM-YYYY', () => {
-      const age = calculateAge('15-02-1990');
-      expect(age).toMatch(/\d+ años/);
-    });
-
-    it('should handle YYYY-MM-DD', () => {
-      const age = calculateAge('1990-02-15');
-      expect(age).toMatch(/\d+ años/);
+    it.each(['15-02-1990', '1990-02-15'])('acepta la fecha %s', date => {
+      expect(calculateAge(date)).toMatch(/\d+ años/);
     });
 
     it('should return empty for invalid', () => {

@@ -4,8 +4,6 @@ import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRunti
 
 import { injectPrintScript } from '@/services/pdf/pdfBase';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
-import { getTodayISO } from '@/utils/dateCoreUtils';
-import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 export interface CustomMark {
   x: number;
@@ -19,8 +17,6 @@ const MARK_Y_OFFSET = 4;
 const PDF_TEMPLATE_FETCH_TIMEOUT_MS = 15_000;
 const PDF_TAB_REVOKE_DELAY_MS = 60_000;
 const PDF_DOWNLOAD_REVOKE_DELAY_MS = 1_000;
-
-export const getTodayFormatted = (): string => formatDateDDMMYYYY(getTodayISO());
 
 export const loadPdfTemplate = async (
   templatePath: string,
