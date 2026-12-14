@@ -2,19 +2,17 @@ import { StabilityRules } from '@/hooks/useStabilityRules';
 import type { DischargeState } from '@/domain/censusActionContracts';
 import {
   normalizeOptionalText,
+  resolveMovementFields,
   validateDischargeExecutionInput,
 } from '@/features/census/validation/censusActionValidation';
 import { fail, failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type {
-  CensusActionError,
   CensusActionCommandResult,
   DischargeCommand,
   DischargeExecutionInput,
 } from '@/features/census/domain/movements/contracts';
 
-type CensusControllerResult<TValue> = CensusActionCommandResult<TValue, CensusActionError>;
-
-interface ResolveDischargeParams {
+export interface ResolveDischargeParams {
   dischargeState: DischargeState;
   data?: DischargeExecutionInput;
   stabilityRules: StabilityRules;
@@ -26,7 +24,7 @@ export const resolveDischargeCommand = ({
   data,
   stabilityRules,
   nowTime,
-}: ResolveDischargeParams): CensusControllerResult<DischargeCommand> => {
+}: ResolveDischargeParams): CensusActionCommandResult<DischargeCommand> => {
   if (!stabilityRules.canPerformActions && !dischargeState.recordId) {
     return failWithCode('ACTIONS_LOCKED', stabilityRules.lockReason || 'Acción bloqueada.');
   }
@@ -35,23 +33,15 @@ export const resolveDischargeCommand = ({
   const type = normalizeOptionalText(data?.type) || normalizeOptionalText(dischargeState.type);
   const typeOther =
     normalizeOptionalText(data?.typeOther) || normalizeOptionalText(dischargeState.typeOther);
-  const time =
-    normalizeOptionalText(data?.time) || normalizeOptionalText(dischargeState.time) || nowTime;
-  const movementDate =
-    normalizeOptionalText(data?.movementDate) || normalizeOptionalText(dischargeState.movementDate);
+  const { time, movementDate, diagnosis } = resolveMovementFields(dischargeState, data, nowTime);
   const dischargeTarget = data?.dischargeTarget || dischargeState.dischargeTarget;
-  const diagnosis =
-    data?.diagnosis !== undefined
-      ? normalizeOptionalText(data.diagnosis)
-      : normalizeOptionalText(dischargeState.diagnosis);
 
-  const dischargeValidationErrors = validateDischargeExecutionInput({
+  const [firstError] = validateDischargeExecutionInput({
     status,
     type,
     typeOther,
     time,
   });
-  const [firstError] = dischargeValidationErrors;
   if (firstError) {
     return fail(firstError);
   }

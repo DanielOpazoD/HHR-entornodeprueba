@@ -4,7 +4,7 @@ import {
   RECEIVING_CENTER_EXTRASYSTEM,
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
-import { applyTransferPatch } from '@/features/census/controllers/censusModalStateController';
+import { closeTransferModalState } from '@/features/census/controllers/censusModalStateController';
 import { executeTransferController } from '@/features/census/controllers/censusActionRuntimeController';
 import {
   buildTransferErrorNotification,
@@ -162,6 +162,6 @@ export const useCensusTransferCommand = ({
       destinationHospital,
       linkedTransferRequestId: transferState.recordId,
     });
-    setTransferState(prev => applyTransferPatch(prev, result.value.closeModalPatch));
+    setTransferState(closeTransferModalState);
   });
 };

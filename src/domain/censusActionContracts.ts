@@ -17,23 +17,26 @@ export interface ActionState {
   targetBedId: string | null;
 }
 
-export interface DischargeState {
+export interface MovementFields {
+  time?: string;
+  movementDate?: string;
+  diagnosis?: string;
+}
+
+export interface DischargeState extends MovementFields {
   bedId: string | null;
   recordId?: string;
   isOpen: boolean;
   status: DischargeStatus;
   type?: string;
   typeOther?: string;
-  time?: string;
-  movementDate?: string;
-  diagnosis?: string;
   hasClinicalCrib?: boolean;
   clinicalCribName?: string;
   clinicalCribStatus?: DischargeStatus;
   dischargeTarget?: DischargeTarget;
 }
 
-export interface TransferState {
+export interface TransferState extends MovementFields {
   bedId: string | null;
   recordId?: string;
   isOpen: boolean;
@@ -42,9 +45,6 @@ export interface TransferState {
   receivingCenter: ReceivingCenter;
   receivingCenterOther: string;
   transferEscort: string;
-  time?: string;
-  movementDate?: string;
-  diagnosis?: string;
   hasClinicalCrib?: boolean;
   clinicalCribName?: string;
 }

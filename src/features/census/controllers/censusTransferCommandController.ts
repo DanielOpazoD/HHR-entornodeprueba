@@ -2,19 +2,17 @@ import { StabilityRules } from '@/hooks/useStabilityRules';
 import type { TransferState } from '@/domain/censusActionContracts';
 import {
   normalizeOptionalText,
+  resolveMovementFields,
   validateTransferExecutionInput,
 } from '@/features/census/validation/censusActionValidation';
 import { fail, failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type {
-  CensusActionError,
   CensusActionCommandResult,
   TransferCommand,
   TransferExecutionInput,
 } from '@/features/census/domain/movements/contracts';
 
-type CensusControllerResult<TValue> = CensusActionCommandResult<TValue, CensusActionError>;
-
-interface ResolveTransferParams {
+export interface ResolveTransferParams {
   transferState: TransferState;
   data?: TransferExecutionInput;
   stabilityRules: StabilityRules;
@@ -26,24 +24,17 @@ export const resolveTransferCommand = ({
   data,
   stabilityRules,
   nowTime,
-}: ResolveTransferParams): CensusControllerResult<TransferCommand> => {
+}: ResolveTransferParams): CensusActionCommandResult<TransferCommand> => {
   if (!stabilityRules.canPerformActions && !transferState.recordId) {
     return failWithCode('ACTIONS_LOCKED', stabilityRules.lockReason || 'Acción bloqueada.');
   }
 
-  const time =
-    normalizeOptionalText(data?.time) || normalizeOptionalText(transferState.time) || nowTime;
-  const movementDate =
-    normalizeOptionalText(data?.movementDate) || normalizeOptionalText(transferState.movementDate);
+  const { time, movementDate, diagnosis } = resolveMovementFields(transferState, data, nowTime);
   const evacuationMethodOther = normalizeOptionalText(transferState.evacuationMethodOther) || '';
   const receivingCenterOther = normalizeOptionalText(transferState.receivingCenterOther) || '';
   const transferEscort = normalizeOptionalText(transferState.transferEscort) || '';
-  const diagnosis =
-    data?.diagnosis !== undefined
-      ? normalizeOptionalText(data.diagnosis)
-      : normalizeOptionalText(transferState.diagnosis);
 
-  const transferValidationErrors = validateTransferExecutionInput({
+  const [firstError] = validateTransferExecutionInput({
     evacuationMethod: transferState.evacuationMethod,
     evacuationMethodOther,
     receivingCenter: transferState.receivingCenter,
@@ -51,7 +42,6 @@ export const resolveTransferCommand = ({
     transferEscort,
     time,
   });
-  const [firstError] = transferValidationErrors;
   if (firstError) {
     return fail(firstError);
   }

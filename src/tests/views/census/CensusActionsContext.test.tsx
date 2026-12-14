@@ -177,28 +177,35 @@ describe('CensusActionsContext', () => {
     expect(typeof result.current.setTransferState).toBe('function');
   });
 
-  it('uses contextual notification title for discharge validation errors', () => {
-    const { result } = renderHook(() => useCensusActionCommands(), { wrapper });
-
-    act(() => {
-      result.current.executeDischarge({ status: 'Vivo', time: '2500' });
-    });
-
-    expect(mockNotifyError).toHaveBeenCalledWith('Datos de alta incompletos', expect.any(String));
-  });
-
-  it('uses transfer validation title when transfer input is invalid', () => {
-    const { result } = renderHook(() => useCensusActionCommands(), { wrapper });
-
-    act(() => {
-      result.current.executeTransfer({ time: '25:00' });
-    });
-
-    expect(mockNotifyError).toHaveBeenCalledWith(
-      'Datos de traslado incompletos',
-      expect.any(String)
-    );
-  });
+  it.each(['discharge', 'transfer'] as const)(
+    'keeps the %s form open when the time is invalid',
+    async action => {
+      const { result } = renderActions();
+      await act(async () => {
+        await result.current.commands.handleRowAction(
+          action,
+          'R1',
+          DataFactory.createMockPatient('R1', { patientName: 'Caso sintético' })
+        );
+      });
+      act(() => {
+        if (action === 'discharge')
+          result.current.commands.executeDischarge({ status: 'Vivo', time: '2500' });
+        else result.current.commands.executeTransfer({ time: '25:00' });
+      });
+      const form =
+        action === 'discharge'
+          ? result.current.state.dischargeState
+          : result.current.state.transferState;
+      expect(form).toMatchObject({ isOpen: true, bedId: 'R1' });
+      expect(addTransfer).not.toHaveBeenCalled();
+      expect(addDischarge).not.toHaveBeenCalled();
+      expect(mockNotifyError).toHaveBeenCalledWith(
+        action === 'discharge' ? 'Datos de alta incompletos' : 'Datos de traslado incompletos',
+        expect.any(String)
+      );
+    }
+  );
 
   it('uses copy-specific notification title when copy-to-date execution fails', async () => {
     prepareCopy(vi.fn().mockRejectedValue(new Error('copy failed')));
@@ -354,6 +361,7 @@ describe('CensusActionsContext', () => {
 
     await waitFor(() => {
       expect(addDischarge).toHaveBeenCalledTimes(1);
+      expect(result.current.state.dischargeState.isOpen).toBe(false);
     });
   });
 
@@ -375,5 +383,6 @@ describe('CensusActionsContext', () => {
     });
 
     expect(addTransfer).toHaveBeenCalledTimes(1);
+    expect(result.current.state.transferState.isOpen).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import type { ActionState } from '@/domain/censusActionContracts';
+import type { ActionState, MovementFields } from '@/domain/censusActionContracts';
 import type {
   CensusActionValidationError,
   CensusActionValidationErrorCode,
@@ -14,20 +14,14 @@ import type {
   TransferMovementActions,
 } from '@/types/movements';
 
-export interface DischargeExecutionInput {
+export interface DischargeExecutionInput extends MovementFields {
   status: MovementStatus;
   type?: string;
   typeOther?: string;
-  time?: string;
-  movementDate?: string;
   dischargeTarget?: DischargeTarget;
-  diagnosis?: string;
 }
 
-export interface TransferExecutionInput {
-  time?: string;
-  movementDate?: string;
-  diagnosis?: string;
+export interface TransferExecutionInput extends MovementFields {
   preparedPaperwork?: PreparedTransferPaperwork;
 }
 
@@ -83,28 +77,13 @@ export interface MoveOrCopyRuntimeError {
   field?: CensusActionValidationError['field'];
 }
 
-export type CensusActionCommandResult<TValue, TError> =
+export type CensusActionCommandResult<TValue, TError = CensusActionError> =
   { ok: true; value: TValue } | { ok: false; error: TError };
 
-export interface MoveOrCopyRuntimeSuccess {
-  nextActionState: ActionState;
-}
-
-export interface ModalCloseSuccess {
-  closeModalPatch: { isOpen: false };
-}
-
 export type MoveOrCopyRuntimeResult = CensusActionCommandResult<
-  MoveOrCopyRuntimeSuccess,
+  { nextActionState: ActionState },
   MoveOrCopyRuntimeError
 >;
-
-export type DischargeRuntimeResult = CensusActionCommandResult<
-  ModalCloseSuccess,
-  CensusActionError
->;
-
-export type TransferRuntimeResult = CensusActionCommandResult<ModalCloseSuccess, CensusActionError>;
 
 export interface MoveOrCopyRuntimeActions {
   moveOrCopyPatient: (type: 'move' | 'copy', sourceBedId: string, targetBedId: string) => void;

@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import { applyDischargePatch } from '@/features/census/controllers/censusModalStateController';
+import { closeDischargeModalState } from '@/features/census/controllers/censusModalStateController';
 import { executeDischargeController } from '@/features/census/controllers/censusActionRuntimeController';
 import {
   buildDischargeErrorNotification,
@@ -70,5 +70,5 @@ export const useCensusDischargeCommand = ({
     }
 
     recordDischargeCriticalAction('success');
-    setDischargeState(prev => applyDischargePatch(prev, result.value.closeModalPatch));
+    setDischargeState(closeDischargeModalState);
   });

@@ -1,79 +1,28 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { StabilityRules } from '@/hooks/useStabilityRules';
-import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
+import type { ActionState } from '@/domain/censusActionContracts';
 import { createInitialActionState } from '@/domain/censusActionContracts';
-import { resolveDischargeCommand } from '@/features/census/controllers/censusDischargeCommandController';
+import {
+  resolveDischargeCommand,
+  type ResolveDischargeParams,
+} from '@/features/census/controllers/censusDischargeCommandController';
 import { resolveMoveOrCopyCommand } from '@/features/census/controllers/censusMoveOrCopyCommandController';
-import { resolveTransferCommand } from '@/features/census/controllers/censusTransferCommandController';
+import {
+  resolveTransferCommand,
+  type ResolveTransferParams,
+} from '@/features/census/controllers/censusTransferCommandController';
 import { failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type {
-  DischargeCommand,
   DischargeRuntimeActions,
-  DischargeExecutionInput,
-  DischargeRuntimeResult,
   MoveOrCopyRuntimeActions,
   MoveOrCopyRuntimeResult,
-  TransferCommand,
   TransferRuntimeActions,
-  TransferExecutionInput,
-  TransferRuntimeResult,
 } from '@/features/census/domain/movements/contracts';
-
-export const executeDischargeRuntimeCommand = (
-  command: DischargeCommand,
-  actions: DischargeRuntimeActions
-): void => {
-  if (command.kind === 'addDischarge') {
-    actions.addDischarge(command.bedId, command.payload);
-    return;
-  }
-
-  const { status, type, typeOther, time, movementDate, diagnosis } = command.payload;
-  actions.updateDischarge(
-    command.id,
-    status,
-    type,
-    typeOther,
-    time,
-    movementDate,
-    undefined,
-    diagnosis
-  );
-};
-
-export const executeTransferRuntimeCommand = (
-  command: TransferCommand,
-  actions: TransferRuntimeActions
-): void => {
-  if (command.kind === 'addTransfer') {
-    actions.addTransfer(command.bedId, command.payload);
-    return;
-  }
-
-  actions.updateTransfer(command.id, command.payload);
-};
 
 interface ExecuteMoveOrCopyParams {
   actionState: ActionState;
   record: DailyRecord | null;
   targetDate?: string;
   actions: MoveOrCopyRuntimeActions;
-}
-
-interface ExecuteDischargeParams {
-  dischargeState: DischargeState;
-  data?: DischargeExecutionInput;
-  stabilityRules: StabilityRules;
-  nowTime: string;
-  actions: DischargeRuntimeActions;
-}
-
-interface ExecuteTransferParams {
-  transferState: TransferState;
-  data?: TransferExecutionInput;
-  stabilityRules: StabilityRules;
-  nowTime: string;
-  actions: TransferRuntimeActions;
 }
 
 export const executeMoveOrCopyController = async ({
@@ -106,50 +55,42 @@ export const executeMoveOrCopyController = async ({
   });
 };
 
-export const executeDischargeController = ({
-  dischargeState,
-  data,
-  stabilityRules,
-  nowTime,
-  actions,
-}: ExecuteDischargeParams): DischargeRuntimeResult => {
-  const resolution = resolveDischargeCommand({
-    dischargeState,
-    data,
-    stabilityRules,
-    nowTime,
-  });
-  if (!resolution.ok) {
-    return resolution;
+export const executeDischargeController = (
+  input: ResolveDischargeParams & { actions: DischargeRuntimeActions }
+) => {
+  const result = resolveDischargeCommand(input);
+  if (!result.ok) return result;
+
+  const command = result.value;
+  if (command.kind === 'addDischarge') {
+    input.actions.addDischarge(command.bedId, command.payload);
+  } else {
+    const { status, type, typeOther, time, movementDate, diagnosis } = command.payload;
+    input.actions.updateDischarge(
+      command.id,
+      status,
+      type,
+      typeOther,
+      time,
+      movementDate,
+      undefined,
+      diagnosis
+    );
   }
-
-  executeDischargeRuntimeCommand(resolution.value, actions);
-
-  return ok({
-    closeModalPatch: { isOpen: false },
-  });
+  return result;
 };
 
-export const executeTransferController = ({
-  transferState,
-  data,
-  stabilityRules,
-  nowTime,
-  actions,
-}: ExecuteTransferParams): TransferRuntimeResult => {
-  const resolution = resolveTransferCommand({
-    transferState,
-    data,
-    stabilityRules,
-    nowTime,
-  });
-  if (!resolution.ok) {
-    return resolution;
+export const executeTransferController = (
+  input: ResolveTransferParams & { actions: TransferRuntimeActions }
+) => {
+  const result = resolveTransferCommand(input);
+  if (!result.ok) return result;
+
+  const command = result.value;
+  if (command.kind === 'addTransfer') {
+    input.actions.addTransfer(command.bedId, command.payload);
+  } else {
+    input.actions.updateTransfer(command.id, command.payload);
   }
-
-  executeTransferRuntimeCommand(resolution.value, actions);
-
-  return ok({
-    closeModalPatch: { isOpen: false },
-  });
+  return result;
 };
