@@ -20,23 +20,8 @@ const RoleManagementPanel: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1180px] mx-auto px-4 py-4 md:px-6 md:py-6 animate-in fade-in duration-700">
-      <header className="mb-6 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="bg-indigo-600 p-2 rounded-2xl text-white shadow-lg shadow-indigo-100 ring-2 ring-indigo-50">
-              <CheckCircle2 size={20} />
-            </div>
-            <h1 className="text-2xl md:text-[2rem] font-display font-black text-slate-900 tracking-tight">
-              Usuarios y permisos
-            </h1>
-          </div>
-          <p className="text-slate-500 max-w-2xl font-medium leading-snug text-sm md:text-[15px]">
-            El equipo ingresa con RUT y contraseña. Los permisos se asignan por persona.
-          </p>
-        </div>
-      </header>
-
+    <div className="mx-auto w-full min-w-0 max-w-[1200px] p-2 sm:p-3">
+      <h1 className="sr-only">Usuarios y permisos</h1>
       <Suspense fallback={<p>Cargando usuarios…</p>}>
         <NursingAccountsPanel key={currentUser?.uid} onPolicyChange={setIndividualOnly} />
       </Suspense>
@@ -44,7 +29,7 @@ const RoleManagementPanel: React.FC = () => {
       {individualOnly === false && (
         <details
           onToggle={event => setShowLegacy(event.currentTarget.open)}
-          className="rounded-xl border border-slate-200 bg-white p-4"
+          className="rounded-lg border border-slate-200 bg-white p-3"
         >
           <summary className="cursor-pointer text-sm font-semibold text-slate-600">
             Accesos Google y permisos anteriores

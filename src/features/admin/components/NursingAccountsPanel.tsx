@@ -218,19 +218,19 @@ export default function NursingAccountsPanel({
   if (!isAdminAppRole(role)) return null;
   return (
     <section
-      className="mb-8 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+      className="mb-3 min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-4"
       aria-labelledby="nursing-accounts-title"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="nursing-accounts-title" className="text-xl font-bold text-slate-900">
+          <h2
+            id="nursing-accounts-title"
+            className="text-lg font-semibold tracking-tight text-slate-900"
+          >
             Usuarios del equipo
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Cuentas personales, roles y recuperación de acceso.
-          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1.5 [&_button]:rounded-lg [&_button]:px-2.5 [&_button]:py-1.5 [&_button]:text-xs">
           <button className={accountButtonClass} disabled={busy} onClick={() => void run()}>
             <RefreshCw size={16} aria-hidden="true" />
             Actualizar
@@ -376,7 +376,7 @@ export default function NursingAccountsPanel({
             onAction={(account, action) => void manage(account, action)}
           />
           <NursingAccountAudit events={list.recentAudit} accounts={accounts} />
-          <details className="border-t border-slate-200 pt-4 text-sm">
+          <details className="border-t border-slate-200 pt-2 text-xs">
             <summary className="cursor-pointer text-slate-500">
               Opciones de transición de accesos
             </summary>

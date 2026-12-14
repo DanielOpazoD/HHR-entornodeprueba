@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { rutUsername } from '@/services/auth/nursingPasswordPolicy';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
-import { accountInputClass } from './IndividualAccountFields';
-import { Pencil, RotateCcw, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react';
+import './individualAccounts.css';
+import { Search, KeyRound, Pencil, RotateCcw, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react';
 import type { NursingAccount } from '@/services/auth/nursingAccountService';
 import { resolveRoleAccess } from '@/shared/access/roleAccessMatrix';
 const accountIconButtonClass =
-  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex size-8 shrink-0 items-center justify-center rounded-md transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-40';
 
 export type AccountAction = 'reset' | 'repair_reset' | 'suspend' | 'enable' | 'delete';
 const statuses: Record<NursingAccount['status'], string> = {
@@ -77,42 +77,48 @@ export default function IndividualAccountsTable({
   );
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-0.5">
           {filters.map(([key, label]) => (
             <button
               key={key}
               type="button"
               aria-pressed={filter === key}
-              className="rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 aria-pressed:bg-teal-700 aria-pressed:text-white"
+              className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-semibold aria-pressed:text-teal-800 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-teal-200"
               onClick={() => setFilter(key)}
             >
               {label} <span className="ml-1 tabular-nums">{group(key).length}</span>
             </button>
           ))}
         </div>
-        <input
-          className={accountInputClass + ' mt-0 w-full sm:w-64'}
-          aria-label="Buscar funcionario"
-          type="search"
-          autoComplete="off"
-          placeholder="Nombre, RUT o correo"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <label className="relative min-w-0 w-full sm:w-56">
+          <Search
+            size={14}
+            aria-hidden="true"
+            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            className="w-full rounded-lg border border-slate-200 py-1.5 pr-2 pl-8 text-[13px] focus:outline-teal-600"
+            aria-label="Buscar funcionario"
+            type="search"
+            autoComplete="off"
+            placeholder="Nombre, RUT o correo"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </label>
       </div>
       <div
-        className="overflow-x-auto rounded-xl border border-slate-200"
+        className="account-registry rounded-lg border border-slate-200"
         role="region"
         aria-label="Lista de funcionarios"
-        tabIndex={0}
       >
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <table className="w-full table-fixed text-left text-[13px] leading-4 text-slate-700">
+          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
             <tr>
-              {['Funcionario', 'RUT', 'Correo de recuperación', 'Rol', 'Estado', 'Acciones'].map(
+              {['Funcionario y RUT', 'Correo de recuperación', 'Rol', 'Estado', 'Acciones'].map(
                 label => (
-                  <th key={label} scope="col" className="px-2 py-2.5 font-semibold">
+                  <th key={label} scope="col" className="px-2 py-2 font-semibold last:text-right">
                     {label}
                   </th>
                 )
@@ -122,24 +128,27 @@ export default function IndividualAccountsTable({
           <tbody className="divide-y divide-slate-100">
             {visible.map(account => (
               <tr key={account.uid} className="align-middle hover:bg-slate-50/50">
-                <th
-                  scope="row"
-                  className="min-w-32 [overflow-wrap:anywhere] px-2 py-2 font-semibold text-slate-900"
-                >
-                  {account.name}
+                <th scope="row" className="font-semibold text-slate-900">
+                  <span>{account.name}</span>
+                  <span className="block text-xs font-normal tabular-nums text-slate-500">
+                    {account.rut}
+                  </span>
                 </th>
-                <td className="whitespace-nowrap px-2 py-2 tabular-nums text-slate-600">
-                  {account.rut}
+                <td>
+                  {account.recoveryEmail ? (
+                    <span className="text-xs">
+                      {account.recoveryEmail.slice(0, account.recoveryEmail.indexOf('@') + 1)}
+                      <wbr />
+                      {account.recoveryEmail.slice(account.recoveryEmail.indexOf('@') + 1)}
+                    </span>
+                  ) : (
+                    <span className="text-slate-500 text-xs">Sin registrar</span>
+                  )}
                 </td>
-                <td className="min-w-28 [overflow-wrap:anywhere] px-2 py-2 text-slate-600">
-                  {account.recoveryEmail || <span className="text-slate-400">Sin registrar</span>}
-                </td>
-                <td className="min-w-28 [overflow-wrap:anywhere] px-2 py-2 text-slate-600">
-                  {resolveRoleAccess(account.role).label}
-                </td>
-                <td className="px-2 py-2">
+                <td className="text-balance">{resolveRoleAccess(account.role).label}</td>
+                <td>
                   <span
-                    className={`inline-flex rounded-xl px-2.5 py-1 text-xs font-medium ${account.status === 'active' ? 'bg-emerald-50 text-emerald-800' : account.status === 'suspended' || account.status === 'retired' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-800'}`}
+                    className={`inline-flex rounded-md px-1.5 py-0.5 text-xs font-medium ${account.status === 'active' ? 'bg-emerald-50 text-emerald-800' : account.status === 'suspended' || account.status === 'retired' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-800'}`}
                   >
                     {account.status === 'retired' && !account.deletedAt
                       ? 'Acceso retirado (anterior)'
@@ -149,14 +158,14 @@ export default function IndividualAccountsTable({
                         : statuses[account.status]}
                   </span>
                   {account.status === 'pending' && !account.recoveryRequired && (
-                    <p className="mt-1 text-xs text-slate-600">{pendingLabel(account)}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{pendingLabel(account)}</p>
                   )}
                   {account.recoveryRequired && (
                     <p className="mt-2 text-xs text-amber-800">Operación interrumpida</p>
                   )}
                 </td>
-                <td className="w-px px-2 py-2">
-                  <div className="inline-flex flex-nowrap items-center gap-1 whitespace-nowrap">
+                <td className="text-right">
+                  <div className="inline-flex flex-wrap items-center justify-end">
                     {account.uid === currentUid ? (
                       <span className="text-xs text-slate-500">Tu cuenta</span>
                     ) : (
@@ -180,7 +189,7 @@ export default function IndividualAccountsTable({
                             className={
                               accountIconButtonClass +
                               (account.status === 'pending'
-                                ? ' w-auto px-2 text-teal-800'
+                                ? ' bg-teal-50 text-teal-800 hover:bg-teal-100'
                                 : ' text-slate-600')
                             }
                             disabled={
@@ -194,11 +203,16 @@ export default function IndividualAccountsTable({
                             aria-label={
                               account.status === 'pending' ? 'Generar clave inicial' : 'Resetear'
                             }
-                            title="Resetear: generar nueva clave inicial temporal"
+                            title={
+                              account.status === 'pending'
+                                ? 'Generar clave inicial'
+                                : 'Restablecer contraseña'
+                            }
                           >
-                            <RotateCcw size={14} aria-hidden="true" />
-                            {account.status === 'pending' && (
-                              <span className="ml-1 text-xs">Generar clave</span>
+                            {account.status === 'pending' ? (
+                              <KeyRound size={15} aria-hidden="true" />
+                            ) : (
+                              <RotateCcw size={15} aria-hidden="true" />
                             )}
                           </button>
                           {account.status === 'suspended' ? (
@@ -225,7 +239,7 @@ export default function IndividualAccountsTable({
                             </button>
                           )}
                           <button
-                            className={`${accountIconButtonClass} text-red-700 hover:border-red-200 hover:bg-red-50`}
+                            className={`${accountIconButtonClass} text-red-600 hover:bg-red-50`}
                             disabled={
                               busy ||
                               account.recoveryRequired ||
@@ -244,7 +258,7 @@ export default function IndividualAccountsTable({
                     {account.status === 'retired' &&
                       (account.recoveryRequired || !account.deletedAt) && (
                         <button
-                          className={`${accountIconButtonClass} text-red-700 hover:border-red-200 hover:bg-red-50`}
+                          className={`${accountIconButtonClass} text-red-600 hover:bg-red-50`}
                           disabled={busy}
                           onClick={() => onAction(account, 'delete')}
                           type="button"
@@ -260,7 +274,7 @@ export default function IndividualAccountsTable({
             ))}
             {!visible.length && (
               <tr>
-                <td colSpan={6} className="py-10 text-center text-slate-500">
+                <td colSpan={5} className="py-10 text-center text-slate-500">
                   {!accounts.length
                     ? 'Aún no hay usuarios por RUT. Usa Nuevo usuario para crear el primero.'
                     : term

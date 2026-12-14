@@ -1,0 +1,88 @@
+.account-registry {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the action column independent of the longest email and role. */
+.account-registry thead th:nth-child(1) {
+  width: 23%;
+}
+.account-registry thead th:nth-child(2) {
+  width: 25%;
+}
+.account-registry thead th:nth-child(4) {
+  width: 11rem;
+}
+.account-registry thead th:last-child {
+  width: 9rem;
+}
+.account-registry tbody tr > :not([colspan]) {
+  padding: 0.375rem 0.5rem;
+}
+
+@container (max-width: 49rem) {
+  .account-registry :is(table, tbody) {
+    display: block;
+  }
+  .account-registry thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .account-registry tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'identity role actions' 'email state actions';
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem;
+  }
+  .account-registry tbody tr > :not([colspan]) {
+    padding: 0;
+  }
+  .account-registry tbody th {
+    grid-area: identity;
+  }
+  .account-registry tbody td:nth-child(2) {
+    grid-area: email;
+    font-size: 0.75rem;
+  }
+  .account-registry tbody td:nth-child(3) {
+    grid-area: role;
+  }
+  .account-registry tbody td:nth-child(4) {
+    grid-area: state;
+  }
+  .account-registry tbody td:nth-child(5) {
+    grid-area: actions;
+  }
+  .account-registry td[colspan] {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 35rem) {
+  .account-registry tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'identity' 'email' 'role' 'state' 'actions';
+  }
+  .account-registry tbody th span:last-child {
+    display: inline-block;
+    margin-left: 0.5rem;
+  }
+  .account-registry tbody td:nth-child(4) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .account-registry tbody td:nth-child(5) {
+    text-align: left;
+  }
+  .account-registry button {
+    width: 2.5rem;
+    height: 2.25rem;
+  }
+}
