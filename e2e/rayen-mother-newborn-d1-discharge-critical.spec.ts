@@ -269,7 +269,8 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
           date: CENSUS_DAY,
           record: currentRecord,
           useRuntimeOverride: true,
-          forceEditableRecord: true,
+          // Respect read-only cells instead of forcing the test user past the sync restriction.
+          forceEditableRecord: false,
           forceLocalOnlySync: false,
           seedRemoteAuthority: true,
           forceAuthorityCallable: true,
@@ -308,12 +309,17 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         expect(columns.length).toBeGreaterThan(0);
         const initialHeight = await table.evaluate(el => el.getBoundingClientRect().height);
         const nurse = page.locator('#staff-nurse-day-0');
+        const editDiagnosis = table.getByTitle('Editar diagnóstico');
+        await expect(editDiagnosis.first()).toBeVisible();
         await expect(nurse).toBeEnabled();
         await syncButton.click();
         await expect(nurse).toBeDisabled();
 
         const preview = page.getByTestId('rayen-import-preview');
         await expect(preview).toBeVisible({ timeout: 30_000 });
+        await expect(editDiagnosis).toHaveCount(0);
+        await expect(table.getByTitle('Ver diagnóstico').first()).toBeVisible();
+        await expect(table.getByTitle('Ver historial detallado de dispositivos')).toHaveCount(0);
         await expect(page.getByText('Eloísa · Solo lectura')).toBeVisible();
         await expect(nurse).toBeDisabled();
         expect(await readColumns()).toEqual(columns);
