@@ -51,18 +51,21 @@ describe('resolveAgeYears', () => {
 });
 
 describe('buildScoresCellModel — Braden countdown', () => {
-  it('riesgo bajo shows the days-remaining counter ("Faltan X días")', () => {
-    // Braden 17 adult (bajo → cada 7 días), taken on the 10th, viewed on the 12th → 5 days left.
-    const model = buildScoresCellModel(
-      patient({ evaluationScores: { braden: entry({}) } }),
-      '2026-07-12'
-    );
-    expect(model.braden?.assessment.riskLevel).toBe('bajo');
-    expect(model.braden?.displayLevel).toBe('bajo');
-    expect(model.braden?.severityLabel).toBe('Riesgo bajo');
-    expect(model.braden?.chipCountdown).toBe('5d');
-    expect(model.braden?.countdownLabel).toBe('Faltan 5 días para repetir la escala');
-    expect(model.alertUrgency).toBe('ok');
+  it.each([
+    ['2026-07-12', '5d', 'Faltan 5 días para repetir la escala', 'ok'],
+    ['2026-07-16', '1d', 'Falta 1 día para repetir la escala', 'ok'],
+    ['2026-07-17', 'hoy', 'Reaplicar hoy', 'due'],
+    ['2026-07-18', '-1d', 'Vencida hace 1 día — reaplicar', 'overdue'],
+    ['2026-07-19', '-2d', 'Vencida hace 2 días — reaplicar', 'overdue'],
+  ])('Braden del 10 de julio al consultar el %s', (day, chipCountdown, countdownLabel, urgency) => {
+    const model = buildScoresCellModel(patient({ evaluationScores: { braden: entry({}) } }), day);
+    expect(model.braden).toMatchObject({
+      assessment: { riskLevel: 'bajo', reapplication: { urgency } },
+      displayLevel: 'bajo',
+      severityLabel: 'Riesgo bajo',
+      chipCountdown,
+      countdownLabel,
+    });
   });
 
   it('shows the Eloísa classification without changing HHR reapplication policy', () => {
@@ -104,26 +107,6 @@ describe('buildScoresCellModel — Braden countdown', () => {
     expect(model.braden?.assessment.riskLevel).toBe('bajo');
   });
 
-  it('when the deadline arrives it visually asks to reapply ("Reaplicar hoy")', () => {
-    const model = buildScoresCellModel(
-      patient({ evaluationScores: { braden: entry({}) } }),
-      '2026-07-17' // recorded +7 → due today
-    );
-    expect(model.braden?.chipCountdown).toBe('hoy');
-    expect(model.braden?.countdownLabel).toBe('Reaplicar hoy');
-    expect(model.alertUrgency).toBe('due');
-  });
-
-  it('past the deadline it reports how long it has been overdue', () => {
-    const model = buildScoresCellModel(
-      patient({ evaluationScores: { braden: entry({}) } }),
-      '2026-07-19' // due the 17th → 2 days overdue
-    );
-    expect(model.braden?.chipCountdown).toBe('-2d');
-    expect(model.braden?.countdownLabel).toBe('Vencida hace 2 días — reaplicar');
-    expect(model.alertUrgency).toBe('overdue');
-  });
-
   it('uses the latest application date independently from the selected same-day result', () => {
     const model = buildScoresCellModel(
       patient({
@@ -146,7 +129,7 @@ describe('buildScoresCellModel — Braden countdown', () => {
     expect(model.braden?.assessment.riskLevel).toBe('bajo');
     expect(model.braden?.application).toMatchObject({ recordedDate: '2026-07-23', archived: true });
     expect(model.braden?.chipCountdown).toBe('4d');
-    expect(model.alertUrgency).toBe('ok');
+    expect(model.braden?.assessment.reapplication.urgency).toBe('ok');
   });
 
   it('repairs a stale application clock from a newer same-score history entry', () => {
@@ -239,88 +222,43 @@ describe('buildScoresCellModel — Braden countdown', () => {
 });
 
 describe('buildScoresCellModel — Downton and history', () => {
-  it('collapses an exact application attributed to different professionals', () => {
-    const valeria = entry({
+  it('combina copias exactas de la misma aplicación y conserva la primera atribución', () => {
+    const first = entry({
       code: 'DOWNTON',
-      encounterEventId: 20260726161638,
       sourceOrder: 1,
-      total: 3,
-      severity: 'Riesgo alto',
-      recordedDate: '2026-07-26',
-      recordedAt: '2026-07-26T16:16:38',
-      author: 'Valeria Salfate',
+      recordedAt: '2026-07-10T08:00:00',
+      author: 'Profesional A',
     });
-    const constanza = entry({
-      code: 'DOWNTON',
-      encounterEventId: 20260726161638,
+    const second = {
+      ...first,
       sourceOrder: 2,
-      total: 3,
-      severity: 'Riesgo alto',
-      recordedDate: '2026-07-26',
-      recordedAt: '26-07-2026 16:16:38 -06:00',
-      author: 'Constanza Guajardo',
-    });
-
-    expect(dedupeScoreHistory([valeria, constanza])).toEqual([
-      expect.objectContaining({ author: 'Valeria Salfate' }),
+      recordedAt: '10-07-2026 08:00:00 -06:00',
+      author: 'Profesional B',
+    };
+    expect(dedupeScoreHistory([first, second])).toMatchObject([
+      { author: first.author, sourceOrder: 1 },
     ]);
   });
 
-  it('preserves exact-time applications when their item answers conflict', () => {
+  it('conserva dos aplicaciones con respuestas contradictorias aunque coincidan la hora y el total', () => {
     const first = entry({
       code: 'DOWNTON',
-      encounterEventId: 101,
       total: 3,
-      severity: 'Riesgo alto',
       recordedAt: '2026-07-10T08:00:00',
       items: [{ id: 'DOWNTON_A', label: 'A', value: '1', valueName: 'Sí' }],
     });
-    const second = entry({
-      code: 'DOWNTON',
-      encounterEventId: 101,
-      total: 3,
-      severity: 'Riesgo alto',
+    const second = {
+      ...first,
       recordedAt: '10-07-2026 08:00:00 -06:00',
       items: [{ id: 'DOWNTON_A', label: 'A', value: '0', valueName: 'No' }],
-    });
-
-    expect(dedupeScoreHistory([first, second])).toHaveLength(2);
+    };
+    expect(dedupeScoreHistory([first, second])).toEqual([first, second]);
   });
 
-  it('preserves ambiguous minute-only applications even when their stable key matches', () => {
-    const first = entry({
-      code: 'DOWNTON',
-      encounterEventId: 20260710080000,
-      sourceOrder: 1,
-      total: 3,
-      recordedAt: '2026-07-10T08:00',
-    });
-    const second = entry({
-      code: 'DOWNTON',
-      encounterEventId: 20260710080000,
-      sourceOrder: 2,
-      total: 3,
-      recordedAt: '10-07-2026 08:00 -06:00',
-    });
-
-    expect(dedupeScoreHistory([first, second])).toHaveLength(2);
-  });
-
-  it('does not use malformed clocks as application identity evidence', () => {
-    const first = entry({
-      code: 'DOWNTON',
-      encounterEventId: 20260710250000,
-      total: 3,
-      recordedAt: '2026-07-10T25:00:00',
-    });
-    const second = entry({
-      code: 'DOWNTON',
-      encounterEventId: 20260710250000,
-      total: 3,
-      recordedAt: '10-07-2026 25:00:00 -06:00',
-    });
-
-    expect(dedupeScoreHistory([first, second])).toHaveLength(2);
+  it.each(['08:00', '25:00:00'])('no fusiona horas ambiguas o inválidas (%s)', time => {
+    const first = entry({ code: 'DOWNTON', sourceOrder: 1, recordedAt: `2026-07-10T${time}` });
+    const second = { ...first, sourceOrder: 2, recordedAt: `10-07-2026 ${time} -06:00` };
+    expect(dedupeScoreHistory([first, second])).toEqual([first, second]);
   });
 
   it('collapses minute/second copies for display but preserves precise genuine repeats', () => {
@@ -390,7 +328,6 @@ describe('buildScoresCellModel — Downton and history', () => {
     expect(model.downton?.reapplication?.urgency).toBe('due');
     expect(model.downton?.chipCountdown).toBe('hoy');
     expect(model.downton?.countdownLabel).toBe('Reaplicar hoy');
-    expect(model.alertUrgency).toBe('due'); // worst across scales, not Braden-only
 
     // Riesgo bajo → cada 7 días: recorded 10th, viewed 11th → 6 days left, no alert.
     const bajo = entry({
@@ -404,7 +341,7 @@ describe('buildScoresCellModel — Downton and history', () => {
       '2026-07-11'
     );
     expect(calm.downton?.chipCountdown).toBe('6d');
-    expect(calm.alertUrgency).toBe('ok');
+    expect(calm.downton?.reapplication?.urgency).toBe('ok');
   });
 
   it('maps an imported CUDYR to a band and marks the cell as having content', () => {
@@ -482,7 +419,6 @@ describe('buildScoresCellModel — Downton and history', () => {
 
     const empty = buildScoresCellModel(patient(), '2026-07-10');
     expect(empty.hasAny).toBe(false);
-    expect(empty.alertUrgency).toBe('ok');
   });
 
   it('does not expose future history in a backdated census row', () => {
