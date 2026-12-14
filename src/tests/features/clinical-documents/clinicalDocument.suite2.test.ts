@@ -12,8 +12,6 @@ import {
 import {
   buildClinicalDocumentEpisodeContext,
   buildClinicalDocumentPatientFieldValues,
-  getCurrentDateValue,
-  getCurrentTimeValue,
 } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { serializeClinicalDocument } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
@@ -548,8 +546,8 @@ describe('clinicalDocumentEpisodeController', () => {
       expect(values.nombre).toBe(patient.patientName);
       expect(values.rut).toBe(patient.rut);
       expect(values.fing).toBe('2026-03-04');
-      expect(values.finf).toBe(getCurrentDateValue());
-      expect(values.hinf).toBe(getCurrentTimeValue());
+      expect(values.finf).toBe('2026-03-04');
+      expect(values.hinf).toBe('08:45');
       vi.useRealTimers();
     });
 

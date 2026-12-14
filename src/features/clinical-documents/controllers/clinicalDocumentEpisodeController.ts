@@ -10,20 +10,6 @@ import { calculateAge } from '@/utils/clinicalUtils';
 import { normalizeCalendarDate } from '@/utils/clinicalDateUtils';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
-/** Returns the hospital's current date as an ISO date string (YYYY-MM-DD). */
-export const getCurrentDateValue = (): string => calendarStampInClinicalTimeZone().iso;
-
-/** Returns the hospital's current wall-clock time as an HH:MM string. */
-export const getCurrentTimeValue = (): string => calendarStampInClinicalTimeZone().hhmm;
-
-const resolveClinicalDocumentDischargeDateValue = (
-  patient: ClinicalDocumentsWorkspacePatientContract
-): string =>
-  normalizeCalendarDate(patient.episodeClosureDate) ||
-  normalizeCalendarDate(patient.dischargeDate) ||
-  normalizeCalendarDate(patient.transferDate) ||
-  getCurrentDateValue();
-
 /**
  * Resolves the full episode context for a clinical document.
  * @param patient - Patient demographic and admission data
@@ -48,12 +34,19 @@ export const buildClinicalDocumentEpisodeContext = (
  */
 export const buildClinicalDocumentPatientFieldValues = (
   patient: ClinicalDocumentsWorkspacePatientContract
-): Record<string, string> => ({
-  nombre: patient.patientName || '',
-  rut: patient.rut || '',
-  edad: patient.age || calculateAge(patient.birthDate),
-  fecnac: patient.birthDate || '',
-  fing: resolveClinicalEpisodeAdmissionDate(patient) || '',
-  finf: resolveClinicalDocumentDischargeDateValue(patient),
-  hinf: getCurrentTimeValue(),
-});
+): Record<string, string> => {
+  const { iso, hhmm } = calendarStampInClinicalTimeZone();
+  return {
+    nombre: patient.patientName || '',
+    rut: patient.rut || '',
+    edad: patient.age || calculateAge(patient.birthDate),
+    fecnac: patient.birthDate || '',
+    fing: resolveClinicalEpisodeAdmissionDate(patient) || '',
+    finf:
+      normalizeCalendarDate(patient.episodeClosureDate) ||
+      normalizeCalendarDate(patient.dischargeDate) ||
+      normalizeCalendarDate(patient.transferDate) ||
+      iso,
+    hinf: hhmm,
+  };
+};

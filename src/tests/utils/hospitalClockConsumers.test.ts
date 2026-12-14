@@ -3,12 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { todayDateString } from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 import { resolveMMRADDatePresetRange } from '@/features/radiology/controllers/radiologyViewerModalController';
 import { buildDeviceHistoryTimestamp } from '@/features/census/controllers/deviceHistoryController';
-import {
-  getCurrentDateValue,
-  getCurrentTimeValue,
-} from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
+import { buildClinicalDocumentPatientFieldValues } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { collectMonthlyPrescriptionExport } from '@/features/prescriptions/services/prescriptionMonthlyPdfService';
-import { getTodayFormatted } from '@/features/census/components/imaging-request/pdfBrowserUtils';
+import { getImagingFormFields } from '@/features/census/components/imaging-request/imagingViewerController';
+import { DataFactory } from '@/tests/factories/DataFactory';
 import { getCurrentShift } from '@/utils/clinicalDayUtils';
 import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 
@@ -26,9 +24,19 @@ describe('hospital clock consumers', () => {
     vi.setSystemTime(LATE_EVENING);
 
     expect(todayDateString()).toBe('2026-10-31');
-    expect(getCurrentDateValue()).toBe('2026-10-31');
-    expect(getCurrentTimeValue()).toBe('23:30');
-    expect(getTodayFormatted()).toBe('31-10-2026');
+    const patient = DataFactory.createMockPatient('R1', { birthDate: '1996-11-01', age: '' });
+    expect(buildClinicalDocumentPatientFieldValues(patient)).toMatchObject({
+      finf: '2026-10-31',
+      hinf: '23:30',
+      edad: '29 años',
+    });
+    const fields = getImagingFormFields('solicitud', patient, '');
+    expect(Object.fromEntries(fields.map(({ field, text }) => [field, text]))).toMatchObject({
+      dia: '31',
+      mes: '10',
+      anio: '2026',
+      edad: '29 años',
+    });
     expect(getCurrentShift()).toBe('night');
   });
 
