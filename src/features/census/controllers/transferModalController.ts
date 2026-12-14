@@ -5,11 +5,7 @@ import {
 } from '@/constants/clinicalMovementConstants';
 import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
 import { validateTransferExecutionInput } from '@/features/census/validation/censusActionValidation';
-import {
-  resolveMovementDateTimeValidationError,
-  resolveMovementEditorInitialDate,
-} from '@/features/census/controllers/clinicalShiftCalendarController';
-import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
+import { resolveMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
 
 export interface TransferModalFieldErrors {
   time?: string;
@@ -39,36 +35,14 @@ export interface TransferMethodChangeEffects {
   shouldClearEvacuationMethodOther: boolean;
 }
 
-export const resolveTransferInitialTime = (
-  initialTime: string | undefined,
-  defaultTime: string
-): string => resolveValidHourMinuteOrFallback(initialTime, defaultTime);
-
-export const resolveTransferInitialMovementDate = (
-  recordDate: string,
-  initialMovementDate: string | undefined,
-  initialTime: string | undefined
-): string => resolveMovementEditorInitialDate(recordDate, initialMovementDate, initialTime);
-
 export const buildTransferValidationErrors = ({
   recordDate,
   movementDate,
-  evacuationMethod,
-  evacuationMethodOther,
-  receivingCenter,
-  receivingCenterOther,
-  transferEscort,
   transferTime,
+  ...fields
 }: BuildTransferValidationErrorsParams): TransferModalFieldErrors => {
   const fieldErrors: TransferModalFieldErrors = {};
-  const validationErrors = validateTransferExecutionInput({
-    evacuationMethod,
-    evacuationMethodOther,
-    receivingCenter,
-    receivingCenterOther,
-    transferEscort,
-    time: transferTime,
-  });
+  const validationErrors = validateTransferExecutionInput({ ...fields, time: transferTime });
 
   validationErrors.forEach(validationError => {
     if (validationError.field === 'time') {
