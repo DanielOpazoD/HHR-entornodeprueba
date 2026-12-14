@@ -58,8 +58,8 @@ export const usePatientRowBedConfigActions = ({
       bedId,
       isCunaMode,
       hasCompanion,
-      actions: { updatePatient },
-      dialogs: { confirm },
+      updatePatient,
+      confirm,
     });
   }, [bedId, confirm, hasCompanion, isCunaMode, updatePatient]);
 
@@ -68,8 +68,8 @@ export const usePatientRowBedConfigActions = ({
       bedId,
       isCunaMode,
       hasCompanion,
-      actions: { updatePatient },
-      dialogs: { alert: showAlert },
+      updatePatient,
+      alert: showAlert,
     });
   }, [bedId, hasCompanion, isCunaMode, showAlert, updatePatient]);
 
@@ -77,7 +77,7 @@ export const usePatientRowBedConfigActions = ({
     executeToggleClinicalCribController({
       bedId,
       hasClinicalCrib,
-      actions: { updateClinicalCrib },
+      updateClinicalCrib,
     });
   }, [bedId, hasClinicalCrib, updateClinicalCrib]);
 

@@ -18,8 +18,8 @@ describe('patientRowBedConfigRuntimeController', () => {
         bedId: 'R1',
         isCunaMode: true,
         hasCompanion: false,
-        actions: { updatePatient },
-        dialogs: { confirm: vi.fn() },
+        updatePatient,
+        confirm: vi.fn(),
       });
 
       expect(result).toEqual({
@@ -40,8 +40,8 @@ describe('patientRowBedConfigRuntimeController', () => {
         bedId: 'R1',
         isCunaMode: false,
         hasCompanion: true,
-        actions: { updatePatient },
-        dialogs: { confirm },
+        updatePatient,
+        confirm,
       });
 
       expect(result.ok).toBe(true);
@@ -56,8 +56,8 @@ describe('patientRowBedConfigRuntimeController', () => {
         bedId: 'R1',
         isCunaMode: false,
         hasCompanion: true,
-        actions: { updatePatient },
-        dialogs: { confirm: vi.fn().mockResolvedValue(false) },
+        updatePatient,
+        confirm: vi.fn().mockResolvedValue(false),
       });
 
       expect(result).toEqual({
@@ -71,16 +71,18 @@ describe('patientRowBedConfigRuntimeController', () => {
     });
 
     it('returns explicit error when confirm dialog fails', async () => {
+      const confirm = vi.fn().mockRejectedValue(new Error('failed'));
+      const updatePatient = vi.fn();
       const result = await executeToggleBedModeController({
         bedId: 'R1',
         isCunaMode: false,
         hasCompanion: true,
-        actions: { updatePatient: vi.fn() },
-        dialogs: {
-          confirm: vi.fn().mockRejectedValue(new Error('dialog failed')),
-        },
+        updatePatient,
+        confirm,
       });
 
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(updatePatient).not.toHaveBeenCalled();
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe('CONFIRMATION_FAILED');
@@ -89,14 +91,16 @@ describe('patientRowBedConfigRuntimeController', () => {
 
     it('alerts and returns domain error when companion crib is forbidden', async () => {
       const alert = vi.fn().mockResolvedValue(undefined);
+      const updatePatient = vi.fn();
       const result = await executeToggleCompanionCribController({
         bedId: 'R1',
         isCunaMode: true,
         hasCompanion: false,
-        actions: { updatePatient: vi.fn() },
-        dialogs: { alert },
+        updatePatient,
+        alert,
       });
 
+      expect(updatePatient).not.toHaveBeenCalled();
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe('COMPANION_NOT_ALLOWED_IN_CUNA');
@@ -108,61 +112,45 @@ describe('patientRowBedConfigRuntimeController', () => {
     });
 
     it('returns explicit error when alert cannot be shown', async () => {
+      const alert = vi.fn().mockRejectedValue(new Error('failed'));
+      const updatePatient = vi.fn();
       const result = await executeToggleCompanionCribController({
         bedId: 'R1',
         isCunaMode: true,
         hasCompanion: false,
-        actions: { updatePatient: vi.fn() },
-        dialogs: {
-          alert: vi.fn().mockRejectedValue(new Error('alert failed')),
-        },
+        updatePatient,
+        alert,
       });
 
+      expect(alert).toHaveBeenCalledOnce();
+      expect(updatePatient).not.toHaveBeenCalled();
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error.code).toBe('ALERT_FAILED');
       }
     });
 
-    it('updates companion crib when command is valid', async () => {
-      const updatePatient = vi.fn();
-      const result = await executeToggleCompanionCribController({
-        bedId: 'R1',
-        isCunaMode: false,
-        hasCompanion: true,
-        actions: { updatePatient },
-        dialogs: { alert: vi.fn() },
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: {
-          outcome: 'updated',
-          nextValue: false,
-        },
-      });
-      expect(updatePatient).toHaveBeenCalledWith('R1', 'hasCompanionCrib', false);
-    });
-
-    it('clears a persisted companion crib mark in Cuna mode', async () => {
-      const updatePatient = vi.fn();
-      const result = await executeToggleCompanionCribController({
-        bedId: 'R1',
-        isCunaMode: true,
-        hasCompanion: true,
-        actions: { updatePatient },
-        dialogs: { alert: vi.fn() },
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: {
-          outcome: 'updated',
-          nextValue: false,
-        },
-      });
-      expect(updatePatient).toHaveBeenCalledWith('R1', 'hasCompanionCrib', false);
-    });
+    it.each([
+      [false, false, true],
+      [false, true, false],
+      [true, true, false],
+    ] as const)(
+      'changes the companion flag in crib mode %s from %s to %s',
+      async (isCunaMode, hasCompanion, nextValue) => {
+        const updatePatient = vi.fn();
+        const alert = vi.fn();
+        const result = await executeToggleCompanionCribController({
+          bedId: 'R1',
+          isCunaMode,
+          hasCompanion,
+          updatePatient,
+          alert,
+        });
+        expect(result).toEqual({ ok: true, value: { outcome: 'updated', nextValue } });
+        expect(updatePatient).toHaveBeenCalledExactlyOnceWith('R1', 'hasCompanionCrib', nextValue);
+        expect(alert).not.toHaveBeenCalled();
+      }
+    );
 
     it('toggles clinical crib with explicit create/remove action', () => {
       const updateClinicalCrib = vi.fn();
@@ -170,7 +158,7 @@ describe('patientRowBedConfigRuntimeController', () => {
       const createResult = executeToggleClinicalCribController({
         bedId: 'R1',
         hasClinicalCrib: false,
-        actions: { updateClinicalCrib },
+        updateClinicalCrib,
       });
       expect(createResult).toEqual({ action: 'create' });
       expect(updateClinicalCrib).toHaveBeenCalledWith('R1', 'create');
@@ -178,7 +166,7 @@ describe('patientRowBedConfigRuntimeController', () => {
       const removeResult = executeToggleClinicalCribController({
         bedId: 'R1',
         hasClinicalCrib: true,
-        actions: { updateClinicalCrib },
+        updateClinicalCrib,
       });
       expect(removeResult).toEqual({ action: 'remove' });
       expect(updateClinicalCrib).toHaveBeenCalledWith('R1', 'remove');
