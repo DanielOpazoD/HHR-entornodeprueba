@@ -484,9 +484,8 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     };
   };
 
-  it("keeps the copied day's sync when the person looks at another day while it waits", async () => {
-    // Synchronize yesterday, copy it into today, and glance back at yesterday while yesterday's
-    // clinical reading (minutes, up to the 8-minute watchdog) keeps today's sync waiting.
+  // La lectura clínica anterior mantiene pendiente la sincronización del día copiado.
+  const copyWhileReading = async () => {
     createCensusWorld(CLINICAL_TODAY, '2026-09-09');
     expect(beginRayenFill(4)).toBe(true);
     const previousFill = getRayenFillAttemptId();
@@ -501,6 +500,13 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     view.rerender(censusElement());
     await waitForRayenToolbar();
     expect(mocks.triggerImport).not.toHaveBeenCalled();
+    return { view, previousFill };
+  };
+
+  it("keeps the copied day's sync when the person looks at another day while it waits", async () => {
+    // Synchronize yesterday, copy it into today, and glance back at yesterday while yesterday's
+    // clinical reading (minutes, up to the 8-minute watchdog) keeps today's sync waiting.
+    const { view, previousFill } = await copyWhileReading();
 
     const away = showYesterdayWhileAway();
     await act(async () => {
@@ -512,20 +518,17 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     await act(async () => {
       endRayenFill(0, false, previousFill);
     });
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    });
+    await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
 
     // Back on today, the request still belongs to it and starts once the earlier reading ends.
     expect(mocks.triggerImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
       reviewRequirement: 'day_bootstrap',
     });
-    expect(mocks.triggerImport).toHaveBeenCalledTimes(1);
   });
 
   it("starts the copied day's sync on return when the copy finished while the person was away", async () => {
     const world = createCensusWorld(CLINICAL_TODAY, '2026-09-09');
-    let finishCopy!: (copied: boolean) => void;
+    const copy = Promise.withResolvers<boolean>();
     const copyWorld = mocks.screenModel.getMockImplementation()!;
     mocks.screenModel.mockImplementation(() => {
       const model = copyWorld();
@@ -535,13 +538,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
           ...model.dayView,
           emptyDayPromptProps: {
             ...model.dayView.emptyDayPromptProps,
-            onCreateDay: () =>
-              new Promise<boolean>(resolve => {
-                finishCopy = copied => {
-                  world.hasRecord = copied;
-                  resolve(copied);
-                };
-              }),
+            onCreateDay: () => copy.promise,
           },
         },
       };
@@ -558,11 +555,11 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     });
     await waitForRayenToolbar();
     await act(async () => {
-      finishCopy(true);
+      world.hasRecord = true;
+      copy.resolve(true);
+      await copy.promise;
     });
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 50));
-    });
+    expect(mocks.refreshHealth).not.toHaveBeenCalled();
     // Never for the day on screen: yesterday is not the day that was copied.
     expect(mocks.triggerImport).not.toHaveBeenCalled();
 
@@ -577,20 +574,8 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
 
   it("drops the copied day's sync when the session changes while another day is shown", async () => {
     setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a');
-    createCensusWorld(CLINICAL_TODAY, '2026-09-09');
-    expect(beginRayenFill(4)).toBe(true);
-    const previousFill = getRayenFillAttemptId();
-    mocks.triggerImport.mockImplementation(async () =>
-      resetRayenFillProgress() ? 'started' : 'blocked'
-    );
     try {
-      const view = renderCensus();
-      const copyButton = await screen.findByTestId('create-from-rayen-btn', {}, { timeout: 3000 });
-      await act(async () => {
-        fireEvent.click(copyButton);
-      });
-      view.rerender(censusElement());
-      await waitForRayenToolbar();
+      const { view, previousFill } = await copyWhileReading();
 
       const away = showYesterdayWhileAway();
       await act(async () => {
@@ -605,9 +590,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
       await act(async () => {
         endRayenFill(0, false, previousFill);
       });
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      });
+      expect(mocks.refreshHealth).not.toHaveBeenCalled();
 
       expect(mocks.triggerImport).not.toHaveBeenCalled();
     } finally {
@@ -621,30 +604,14 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     ['a logout', null, null],
   ])('drops a pending start when %s takes over the session', async (_label, generation, owner) => {
     setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a');
-    createCensusWorld(CLINICAL_TODAY, '2026-09-09');
-    // The previous sync's clinical reading keeps the request waiting across the session change.
-    expect(beginRayenFill(4)).toBe(true);
-    const previousFill = getRayenFillAttemptId();
-    mocks.triggerImport.mockImplementation(async () =>
-      resetRayenFillProgress() ? 'started' : 'blocked'
-    );
     try {
-      const view = renderCensus();
-      const copyButton = await screen.findByTestId('create-from-rayen-btn', {}, { timeout: 3000 });
-      await act(async () => {
-        fireEvent.click(copyButton);
-      });
-      view.rerender(censusElement());
-      await waitForRayenToolbar();
-      expect(mocks.triggerImport).not.toHaveBeenCalled();
+      const { previousFill } = await copyWhileReading();
 
       await act(async () => {
         setSessionGeneration(generation, owner);
         endRayenFill(0, false, previousFill);
       });
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      });
+      expect(mocks.refreshHealth).not.toHaveBeenCalled();
 
       expect(mocks.triggerImport).not.toHaveBeenCalled();
     } finally {
