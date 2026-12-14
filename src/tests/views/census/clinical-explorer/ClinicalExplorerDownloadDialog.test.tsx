@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   pdf: vi.fn(),
   download: vi.fn(),
   health: vi.fn(),
-  joinGate: null as Promise<void> | null,
 }));
 
 vi.mock('@/features/audit-documents/eloisa-history', () => ({
@@ -40,14 +39,6 @@ vi.mock('@/features/radiology/services/mmradService', async importOriginal => {
 vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: (...args: unknown[]) => mocks.download(...args),
 }));
-// The real pdf-lib, behind a gate a test can hold to act while the PDF is being joined.
-vi.mock('@/services/pdf/pdfLibRuntime', () => ({
-  loadPdfLibGenerationRuntime: async () => {
-    await mocks.joinGate;
-    return import('pdf-lib');
-  },
-}));
-
 import { ClinicalExplorerHeader } from '@/features/census/components/clinical-explorer/ClinicalExplorerHeader';
 import { openMMRADExamListMemory } from '@/features/radiology/controllers/radiologyExamListMemory';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
@@ -77,7 +68,6 @@ const auditAnswers = (result: Promise<AuditDocumentsResult>) =>
 describe('ClinicalExplorerDownloadDialog', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    mocks.joinGate = null;
     // 01:30 on 7 November in Santiago is still 6 November at the hospital (TIME-02).
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-07T04:30:00Z'));
@@ -86,6 +76,7 @@ describe('ClinicalExplorerDownloadDialog', () => {
 
   afterEach(() => {
     act(() => setSessionGeneration(null));
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -270,17 +261,24 @@ describe('ClinicalExplorerDownloadDialog', () => {
   });
 
   it('saves nothing when cancelled while the file is being joined', async () => {
-    let open: () => void = () => undefined;
-    mocks.joinGate = new Promise(resolve => (open = resolve));
+    const bundle =
+      await import('@/features/census/components/clinical-explorer/clinicalExplorerDownloadBundle');
+    const gate = Promise.withResolvers<void>();
+    const merge = bundle.mergePdfDocuments;
+    const join = vi.spyOn(bundle, 'mergePdfDocuments').mockImplementationOnce(async documents => {
+      await gate.promise;
+      return merge(documents);
+    });
     renderHeader();
     const dialog = openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Descargar' }));
     expect(await within(dialog).findByText('Armando el archivo…')).toBeVisible();
+    expect(join).toHaveBeenCalledOnce();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     await act(async () => {
-      open();
-      await new Promise(resolve => setTimeout(resolve, 20));
+      gate.resolve();
+      await join.mock.results[0].value;
     });
     expect(mocks.download).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('button', { name: 'Descargar' })).toBeEnabled();
@@ -358,53 +356,56 @@ describe('ClinicalExplorerDownloadDialog', () => {
     expect(await downloadedWidths()).toEqual([595]);
   });
 
-  it('stops the run on a session change: the extension is told to cancel and nothing is saved', async () => {
-    let settle: (result: AuditDocumentsResult) => void = () => undefined;
-    auditAnswers(new Promise(resolve => (settle = resolve)));
-    mocks.auditCancel.mockImplementation(() => settle({ ok: false, cancelled: true }));
+  it('cancela la solicitud a Eloísa cuando cambia la sesión', async () => {
+    const audit = Promise.withResolvers<AuditDocumentsResult>();
+    auditAnswers(audit.promise);
+    mocks.auditCancel.mockImplementationOnce(() => audit.resolve({ ok: false, cancelled: true }));
     act(() => setSessionGeneration('session-a'));
     renderHeader();
     const dialog = openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Descargar' }));
-    await waitFor(() => expect(mocks.audit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.audit).toHaveBeenCalledOnce());
 
-    act(() => setSessionGeneration('session-b'));
-
-    expect(mocks.auditCancel).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog')).toBeNull();
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 20));
+      setSessionGeneration('session-b');
+      expect(mocks.auditCancel).toHaveBeenCalledOnce();
+      await audit.promise;
     });
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(mocks.download).not.toHaveBeenCalled();
   });
 
-  it('closes and stops when another patient is chosen, and does not reopen on return', async () => {
-    auditAnswers(new Promise(() => undefined));
+  it.each([
+    ['cambiar de paciente', otherPatient!],
+    ['corregir el RUN', { ...patient!, data: { ...patient!.data, rut: '11.111.111-1' } }],
+  ] as const)('descarta la respuesta tardía de Eloísa al %s y volver', async (_, next) => {
+    const bundle =
+      await import('@/features/census/components/clinical-explorer/clinicalExplorerDownloadBundle');
+    const read = vi.spyOn(bundle, 'readHistoryArchive');
+    const audit = Promise.withResolvers<AuditDocumentsResult>();
+    auditAnswers(audit.promise);
     const view = renderHeader();
     const dialog = openDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Descargar' }));
-    await waitFor(() => expect(mocks.audit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.audit).toHaveBeenCalledOnce());
 
-    view.rerender(
-      <ClinicalExplorerHeader
-        patient={otherPatient!}
-        onRequestExams={vi.fn()}
-        censusDate="2026-11-06"
-        indicationDate={null}
-      />
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(mocks.auditCancel).toHaveBeenCalledTimes(1);
-
-    view.rerender(
-      <ClinicalExplorerHeader
-        patient={patient!}
-        onRequestExams={vi.fn()}
-        censusDate="2026-11-06"
-        indicationDate={null}
-      />
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const current of [next, patient!]) {
+      view.rerender(
+        <ClinicalExplorerHeader
+          patient={current}
+          onRequestExams={vi.fn()}
+          censusDate="2026-11-06"
+          indicationDate={null}
+        />
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    expect(mocks.auditCancel).toHaveBeenCalledOnce();
+    await act(async () => {
+      audit.resolve(await okRecord());
+      await audit.promise;
+    });
+    expect(read).not.toHaveBeenCalled();
     expect(mocks.download).not.toHaveBeenCalled();
   });
 
@@ -451,30 +452,6 @@ describe('ClinicalExplorerDownloadDialog', () => {
       await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
       // Neither history goes in: only the lab results and the CT report.
       expect(await downloadedWidths()).toEqual([595, 300]);
-    });
-
-    it('stops and closes when the RUN of the patient in the bed is corrected mid-run', async () => {
-      auditAnswers(new Promise(() => undefined));
-      const view = renderHeader();
-      const dialog = openDialog();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Descargar' }));
-      await waitFor(() => expect(mocks.audit).toHaveBeenCalledTimes(1));
-
-      const corrected = { ...patient!, data: { ...patient!.data, rut: '11.111.111-1' } };
-      view.rerender(
-        <ClinicalExplorerHeader
-          patient={corrected}
-          onRequestExams={vi.fn()}
-          censusDate="2026-11-06"
-          indicationDate={null}
-        />
-      );
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(mocks.auditCancel).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 20));
-      });
-      expect(mocks.download).not.toHaveBeenCalled();
     });
 
     it('never searches MMRAD without an admission day, so no other stay can come in', async () => {
