@@ -174,3 +174,13 @@ export interface RayenSyncBundle {
   captureRetries?: number;
   egresoRows: import('./egresoReport').EgresoReportRow[];
 }
+
+export const matchesCensusCapture = (
+  snapshot: RayenCensusSnapshot,
+  bundle: RayenSyncBundle,
+  range: Pick<RayenSyncBundle, 'dateStart' | 'dateEnd'>
+): boolean =>
+  bundle.facilityId === snapshot.facilityId &&
+  bundle.fichaMedicoCapturedAt === snapshot.capturedAt &&
+  bundle.dateStart === range.dateStart &&
+  bundle.dateEnd === range.dateEnd;

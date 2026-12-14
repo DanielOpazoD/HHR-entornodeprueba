@@ -44,6 +44,28 @@ export interface EgresoReportRow {
   fromClinicalCrib?: boolean;
 }
 
+const isEgresoReportRow = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    [
+      'run',
+      'patientName',
+      'bedLabel',
+      'servicio',
+      'edad',
+      'destino',
+      'motivo',
+      'fechaEgreso',
+    ].every(field => typeof candidate[field] === 'string') &&
+    (candidate.diagnostico === undefined || typeof candidate.diagnostico === 'string') &&
+    (candidate.encounterId === undefined || typeof candidate.encounterId === 'string')
+  );
+};
+
+export const isEgresoReportRows = (value: unknown): value is EgresoReportRow[] =>
+  Array.isArray(value) && value.every(isEgresoReportRow);
+
 /**
  * A report egreso that HHR never synced — its RUN is unknown to both the current census and the
  * snapshot. Surfaced in the preview for the nurse to review; never auto-applied, since the
