@@ -24,7 +24,7 @@ import type { PatientData } from '@/types/domain/patient';
  * untouched.
  */
 
-import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
+import { hasMeaningfulPatientIdentity } from '@/utils/patientDocumentIdentity';
 
 export interface PureAdmissionInput {
   patientName: string;

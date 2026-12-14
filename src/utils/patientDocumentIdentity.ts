@@ -1,7 +1,13 @@
 import type { PatientData } from '@/types/domain/patient';
 import { hasNonRutLetter, normalizeRut } from '@/utils/rutUtils';
 
-const hasIdentityText = (value?: string): boolean => Boolean(value?.trim());
+interface PatientIdentitySnapshot {
+  patientName?: string | null;
+  rut?: string | null;
+}
+
+export const hasMeaningfulPatientIdentity = (data: PatientIdentitySnapshot | null | undefined) =>
+  Boolean(data?.patientName?.trim() || data?.rut?.trim());
 
 const normalizeDocumentForComparison = (
   value?: string,
@@ -25,9 +31,7 @@ export const editsPatientDocumentIdentity = (
   current: Partial<PatientData> | undefined,
   updates: Partial<PatientData>
 ): boolean => {
-  if (!current) return false;
-  const hadIdentity = hasIdentityText(current.patientName) || hasIdentityText(current.rut);
-  if (!hadIdentity) return false;
+  if (!current || !hasMeaningfulPatientIdentity(current)) return false;
 
   if (
     current.clinicalEpisodeId &&

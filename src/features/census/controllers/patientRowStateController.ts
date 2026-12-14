@@ -1,3 +1,4 @@
+import { hasMeaningfulPatientIdentity } from '@/utils/patientDocumentIdentity';
 import type { PatientRowStateContract } from '@/features/census/components/patient-row/patientRowContracts';
 
 export interface PatientRowDerivedState {
@@ -17,11 +18,3 @@ export const derivePatientRowState = (
   isBlocked: data?.isBlocked || false,
   isEmpty: !hasMeaningfulPatientIdentity(data),
 });
-
-export interface PatientIdentitySnapshot {
-  patientName?: string | null;
-  rut?: string | null;
-}
-
-export const hasMeaningfulPatientIdentity = (data: PatientIdentitySnapshot | null | undefined) =>
-  Boolean(data?.patientName?.trim() || data?.rut?.trim());
