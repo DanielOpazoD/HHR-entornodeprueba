@@ -1,3 +1,4 @@
+import { isCensusSyncProtected } from '@/hooks/useCensusSyncProtection';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDailyRecordBeds, useDailyRecordMeta } from '@/context/DailyRecordContext';
 import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
@@ -22,7 +23,9 @@ type RoundResult = {
 
 const hasActiveSyncCommit = (date: string) => {
   const { activeKind } = getDailyRecordWriteState(date);
-  return activeKind === 'clinical_sync' || activeKind === 'structural_sync';
+  return (
+    isCensusSyncProtected() || activeKind === 'clinical_sync' || activeKind === 'structural_sync'
+  );
 };
 
 export const useSpecialtyRound = (date: string, disabled: boolean) => {

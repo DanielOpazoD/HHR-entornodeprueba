@@ -1,6 +1,8 @@
+import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   type Dispatch,
@@ -34,6 +36,8 @@ export const useRayenSyncExecutionController = ({
     rayenSyncExecutionReducer,
     INITIAL_RAYEN_SYNC_EXECUTION_STATE
   );
+  const protecting = !isRayenSyncExecutionSettled(execution.stage);
+  useLayoutEffect(() => (protecting ? protectCensusDuringSync() : undefined), [protecting]);
   const executionRef = useRef(execution);
   const importStateRef = useRef(importState);
   const clinicalRunIdRef = useRef<string | null>(null);

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { isCensusSyncProtected } from '@/hooks/useCensusSyncProtection';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
@@ -270,12 +271,14 @@ describe('RayenImportButton', () => {
 
     expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
 
+    expect(isCensusSyncProtected()).toBe(true);
     await act(async () => {
       resolveHealth(mocks.useRayenExtensionHealth());
       await Promise.resolve();
     });
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
     expect(mocks.warmClinicalBatch).toHaveBeenCalledOnce();
+    expect(isCensusSyncProtected()).toBe(false);
   });
 
   it('disables synchronization honestly when Gestión de Camas is unavailable', async () => {

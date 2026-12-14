@@ -1,3 +1,4 @@
+import { isCensusSyncProtected, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
 import {
   captureAuthoringSession,
   type AuthoringSession,
@@ -172,6 +173,8 @@ export const useDailyRecordSyncQuery = (
     async (updatedRecord: DailyRecord, baseRecord?: DailyRecord) => {
       const authoringSession = captureAuthoringSession();
       try {
+        if (isCensusSyncProtected())
+          throw new DailyRecordFreshnessGateError(SYNC_READ_ONLY_MESSAGE);
         const payload = await saveRecord({
           record: updatedRecord,
           authoringSession,
@@ -224,6 +227,8 @@ export const useDailyRecordSyncQuery = (
       const authoringSession = captureAuthoringSession();
       const startedAt = dailyActionNow();
       try {
+        if (isCensusSyncProtected())
+          throw new DailyRecordFreshnessGateError(SYNC_READ_ONLY_MESSAGE);
         const input = {
           date: currentDateString,
           partial,

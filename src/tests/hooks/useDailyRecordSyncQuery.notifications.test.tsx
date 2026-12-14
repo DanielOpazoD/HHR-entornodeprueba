@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
@@ -132,6 +133,30 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('rejects manual saves from an already open form until the last sync step finishes', async () => {
+    const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.record).not.toBeNull());
+    const { saveAndUpdate, patchRecord } = result.current;
+    const leaveCensus = protectCensusDuringSync();
+    const finishClinical = protectCensusDuringSync();
+    try {
+      await act(async () => {
+        await expect(saveAndUpdate(mockRecord)).rejects.toThrow(/Eloísa/);
+        leaveCensus();
+        await expect(patchRecord({ nurses: [] })).rejects.toThrow(/Eloísa/);
+      });
+      expect(repository.save).not.toHaveBeenCalled();
+      expect(repository.updatePartial).not.toHaveBeenCalled();
+    } finally {
+      leaveCensus();
+      finishClinical();
+    }
+    await act(async () => saveAndUpdate(mockRecord));
+    expect(repository.save).toHaveBeenCalledOnce();
+  });
 
   it('emits exactly one truthful notice for a server-confirmed save', async () => {
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {

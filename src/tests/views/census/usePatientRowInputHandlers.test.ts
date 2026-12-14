@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { flushPendingCensusEdits } from '@/hooks/useCensusSyncProtection';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode, type ChangeEvent } from 'react';
@@ -117,6 +118,30 @@ describe('usePatientRowInputHandlers', () => {
 
     expect(updatePatientMultiple).toHaveBeenCalledTimes(2);
     expect(updatePatientMultiple).toHaveBeenLastCalledWith('R1', { pathology: 'Neumonia' });
+  });
+
+  it('flushes the last diagnosis once before sync and reports a rejected save', async () => {
+    vi.useFakeTimers();
+    const updatePatientMultiple = vi.fn().mockResolvedValue(false);
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        documentType: 'RUT',
+        updatePatient: vi.fn(),
+        updatePatientMultiple,
+      })
+    );
+    act(() => result.current.handleTextValueChange('pathology')('Diagnóstico pendiente'));
+    await expect(flushPendingCensusEdits()).resolves.toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    expect(updatePatientMultiple).toHaveBeenCalledExactlyOnceWith('R1', {
+      pathology: 'Diagnóstico pendiente',
+    });
+    expect(flushPendingCensusEdits()).toBeNull();
   });
 
   it('awaits the specialty decision before submitting the rest of an explicit form', async () => {

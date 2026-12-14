@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { isCensusSyncProtected } from '@/hooks/useCensusSyncProtection';
 import { useState } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -124,6 +125,29 @@ describe('controller diagnostics for refused transitions', () => {
     const [importState, setImportState] = useState<RayenImportState>(INITIAL_RAYEN_IMPORT_STATE);
     return useRayenSyncExecutionController({ importState, setImportState });
   };
+
+  it('protects capture and review, then releases on cancellation or failure', () => {
+    const { result } = renderHook(useHarness);
+    const prepare = () =>
+      result.current.dispatchExecution({
+        type: 'prepare',
+        runId: 'run-1',
+        selectedDate: identity.selectedDate,
+      });
+    act(prepare);
+    expect(isCensusSyncProtected()).toBe(true);
+    act(() => {
+      result.current.transitionExecution({ type: 'capturing' }, 'run-1');
+      result.current.transitionExecution({ type: 'planning_structure' }, 'run-1');
+      result.current.transitionExecution({ type: 'awaiting_review' }, 'run-1');
+    });
+    expect(isCensusSyncProtected()).toBe(true);
+    act(() => result.current.dispatchExecution({ type: 'cancel' }));
+    expect(isCensusSyncProtected()).toBe(false);
+    act(prepare);
+    act(() => result.current.transitionExecution({ type: 'failed' }, 'run-1'));
+    expect(isCensusSyncProtected()).toBe(false);
+  });
 
   it('reports a graph refusal once, with both stage names, and leaves the state untouched', () => {
     reportRayenSyncWarning.mockClear();

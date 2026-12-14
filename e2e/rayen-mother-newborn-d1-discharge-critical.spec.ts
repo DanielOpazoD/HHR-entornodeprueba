@@ -88,6 +88,10 @@ const installSyntheticEloisa = async (page: Page) => {
       window.addEventListener('message', event => {
         if (event.origin !== window.location.origin || !event.data) return;
         const emptyResponses: Record<string, { type: string; payload: Record<string, unknown> }> = {
+          HHR_RAYEN_CUDYR_CATEGORIES_REQUEST: {
+            type: 'HHR_RAYEN_CUDYR_CATEGORIES_RESULT',
+            payload: { items: [] },
+          },
           HHR_RAYEN_EGRESO_LOOKUP_REQUEST: {
             type: 'HHR_RAYEN_EGRESO_LOOKUP_RESULT',
             payload: { results: [] },
@@ -101,6 +105,27 @@ const installSyntheticEloisa = async (page: Page) => {
             payload: { base64: '', error: 'Sin evidencia adicional en el escenario E2E.' },
           },
         };
+        // Keep the clinical read in flight until the test has checked editing after the review.
+        if (event.data.type === 'HHR_RAYEN_PATIENT_CLINICAL_BUNDLE_REQUEST') {
+          document.documentElement.dataset.clinicalRead = 'pending';
+          window.addEventListener(
+            'finish-clinical-read',
+            () =>
+              window.postMessage(
+                {
+                  type: 'HHR_RAYEN_PATIENT_CLINICAL_BUNDLE_RESULT',
+                  reqId: event.data.reqId,
+                  devices: { entries: [] },
+                  history: { events: [] },
+                  forms: { forms: [] },
+                  alerts: { alerts: [] },
+                },
+                window.location.origin
+              ),
+            { once: true }
+          );
+          return;
+        }
         const emptyResponse = emptyResponses[event.data.type];
         if (emptyResponse) {
           window.postMessage(
@@ -282,10 +307,15 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         const columns = await readColumns();
         expect(columns.length).toBeGreaterThan(0);
         const initialHeight = await table.evaluate(el => el.getBoundingClientRect().height);
+        const nurse = page.locator('#staff-nurse-day-0');
+        await expect(nurse).toBeEnabled();
         await syncButton.click();
+        await expect(nurse).toBeDisabled();
 
         const preview = page.getByTestId('rayen-import-preview');
         await expect(preview).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText('Eloísa · Solo lectura')).toBeVisible();
+        await expect(nurse).toBeDisabled();
         expect(await readColumns()).toEqual(columns);
         expect(await table.evaluate(el => el.getBoundingClientRect().height)).toBe(initialHeight);
         if (!alreadyFiled) {
@@ -415,6 +445,27 @@ test.describe('Eloísa · egreso madre y RN en D−1', () => {
         await clearCarriedOccupants.succeed();
 
         await expect(preview).not.toBeVisible({ timeout: 20_000 });
+        await expect(page.locator('html')).toHaveAttribute('data-clinical-read', 'pending');
+        await expect(nurse).toBeDisabled();
+        if (!alreadyFiled) {
+          await page.getByTestId('nav-tab-nursing-handoff').click();
+          await expect(page.getByTestId('handoff-shift-day-button')).toBeVisible();
+          await expect(page.getByText('Eloísa · Solo lectura')).toBeVisible();
+          await expect(
+            page.locator(
+              'main textarea:enabled:not([readonly]), main input:enabled:not([readonly]):not([type=hidden])'
+            )
+          ).toHaveCount(0);
+        }
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event('finish-clinical-read'));
+        });
+        await expect(page.getByText('Eloísa · Solo lectura')).toBeHidden({ timeout: 20_000 });
+        if (!alreadyFiled) {
+          await expect(page.locator('main textarea:enabled:not([readonly])').first()).toBeVisible();
+          await page.getByRole('button', { name: 'Censo Diario', exact: true }).click();
+        }
+        await expect(nurse).toBeEnabled();
         await expect
           .poll(async () => {
             const stored = (await readLocalCensusRecord(page, CENSUS_DAY)) as {

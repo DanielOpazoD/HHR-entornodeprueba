@@ -1,3 +1,4 @@
+import { registerPendingCensusEdit } from '@/hooks/useCensusSyncProtection';
 import type { CesareanLabor, DeliveryRoute, PatientData } from '@/types/domain/patient';
 
 import type { PatientRowSaveResult } from './inputCellTypes';
@@ -123,11 +124,13 @@ const usePatientRowUpdateAdapter = ({
     if (!coalesceClinicalInitialBlock) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let draft: PatientRowPatientPatch | undefined;
+    let unregister: (() => void) | undefined;
     const cancel = () => {
       if (timer === undefined) return;
       clearTimeout(timer);
       timer = undefined;
       draft = undefined;
+      unregister?.();
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onVisibility);
     };
@@ -135,7 +138,7 @@ const usePatientRowUpdateAdapter = ({
       if (!draft) return;
       const fields = draft;
       cancel();
-      if (currentScopeRef.current === scopeKey) updateManyRef.current(bedId, fields);
+      if (currentScopeRef.current === scopeKey) return updateManyRef.current(bedId, fields);
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
@@ -143,6 +146,7 @@ const usePatientRowUpdateAdapter = ({
     const queue = (fields: PatientRowPatientPatch) => {
       draft = fields;
       if (timer === undefined) {
+        unregister = registerPendingCensusEdit(flush);
         window.addEventListener('pagehide', flush);
         document.addEventListener('visibilitychange', onVisibility);
       } else clearTimeout(timer);
@@ -151,7 +155,12 @@ const usePatientRowUpdateAdapter = ({
     return { queue, flush, cancel };
   }, [bedId, scopeKey, coalesceClinicalInitialBlock]);
 
-  useEffect(() => diagnosis?.flush, [diagnosis]);
+  useEffect(
+    () => () => {
+      void diagnosis?.flush();
+    },
+    [diagnosis]
+  );
   useEffect(() => {
     currentScopeRef.current = scopeKey;
     return () => {

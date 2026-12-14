@@ -1,3 +1,4 @@
+import { isCensusSyncProtected, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
 import { useCallback } from 'react';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -32,6 +33,7 @@ export const useDailyRecordCopyActions = ({
 
       const { runCopyPatientToDateAction } =
         await import('@/hooks/controllers/dailyRecordCopyPatientAction');
+      if (isCensusSyncProtected()) return warning('Censo en actualización', SYNC_READ_ONLY_MESSAGE);
       await runCopyPatientToDateAction({
         sourceDate: currentRecord.date,
         bedId,

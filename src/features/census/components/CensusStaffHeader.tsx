@@ -1,3 +1,4 @@
+import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import type { Statistics } from '@/features/census/types/statistics';
@@ -86,6 +87,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
 
   const { updateShiftStaff, updateDetailedStaffing } = useCensusStaffActions();
   const { nursesList, tensList, professionalsCatalog = [] } = useStaffContext();
+  const syncProtected = useCensusSyncProtection();
   const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
   const [activeDetail, setActiveDetail] = React.useState<{
@@ -129,7 +131,10 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
           data-testid="census-staff-and-sync"
         >
           {!readModel.specialistAccess && (
-            <div className="census-toolbar-staff flex max-w-full flex-wrap items-stretch justify-center gap-1.5">
+            <fieldset
+              disabled={syncProtected}
+              className="census-toolbar-staff min-w-0 flex max-w-full flex-wrap items-stretch justify-center gap-1.5"
+            >
               <StaffSelector
                 role="nurse"
                 dayShift={readModel.staffSelectorsState.nursesDayShift}
@@ -150,7 +155,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
                 onOpenDetailedStaffing={readOnly ? undefined : () => openDetail('tens')}
                 className={`self-stretch ${readModel.selectorsClassName}`}
               />
-            </div>
+            </fieldset>
           )}
 
           {!readOnly && !readModel.specialistAccess && (
