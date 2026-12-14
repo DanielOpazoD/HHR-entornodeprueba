@@ -1,4 +1,9 @@
-import type { RayenScalesFormsResult } from '../contracts/patientClinicalBundle';
+import { verifyClinicalResponse } from '../contracts/clinicalReadEvidence';
+import type {
+  RayenDeviceReportResult,
+  RayenHistoryScalesResult,
+  RayenScalesFormsResult,
+} from '../contracts/patientClinicalBundle';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 import { CLINICAL_READ_TIMEOUT_MS, CUDYR_READ_TIMEOUT_MS } from '../contracts/clinicalReadPolicy';
 import {
@@ -6,12 +11,9 @@ import {
   mapHistoryScalesPayload,
   mapScalesFormsPayload,
 } from './patientClinicalBundleChannel';
-import type { RayenHistoryScaleEvent as HistoryScaleEvent } from '../contracts/patientClinicalBundle';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import { isEgresoReportRows, type EgresoReportRow } from '../contracts/egresoReport';
-import type { RayenNursingActivity } from '../contracts/nursingShiftInference';
 import type { RayenCudyrCategoriesResponse, RayenCudyrCategory } from '../contracts/rayenCudyr';
-import type { RayenInvasiveDeviceEntry } from '../mapping/mapDeviceToInstance';
 
 export type {
   RayenCudyrCategoriesResponse,
@@ -101,32 +103,21 @@ export const requestEgresoReport = (
   });
 };
 
-/**
- * Ask the extension to download one patient's "Resumen diario paciente" PDF (which carries the
- * invasive-devices table) for a date (ISO), returning it base64-encoded for HHR to parse with
- * pdfjs. Resolves to `{ base64: '' }` if the extension / Ficha Médico tab is unavailable or times
- * out, so the caller degrades gracefully (no devices synced for that patient).
- */
+/** Read JSON devices or the daily PDF. An empty string with an error is not evidence of absence. */
 export const requestDeviceReport = (
   encId: string,
   fecha: string,
   timeoutMs = CLINICAL_READ_TIMEOUT_MS,
   signal?: AbortSignal
-): Promise<{
-  entries?: RayenInvasiveDeviceEntry[];
-  base64: string;
-  source?: 'json' | 'pdf';
-  error?: string;
-}> => {
+): Promise<RayenDeviceReportResult> => {
   if (typeof window === 'undefined' || !encId || !fecha) {
-    return Promise.resolve({ base64: '' });
+    return Promise.resolve({
+      base64: '',
+      error: 'No se pudo solicitar el informe.',
+      errorCode: !encId || !fecha ? 'invalid_request' : 'source_unavailable',
+    });
   }
-  return requestViaBridgeChannel<{
-    entries?: RayenInvasiveDeviceEntry[];
-    base64: string;
-    source?: 'json' | 'pdf';
-    error?: string;
-  }>({
+  return requestViaBridgeChannel<RayenDeviceReportResult>({
     prefix: 'device',
     requestType: RAYEN_DEVICE_REPORT_REQUEST_TYPE,
     resultType: RAYEN_DEVICE_REPORT_RESULT_TYPE,
@@ -136,24 +127,25 @@ export const requestDeviceReport = (
     onTimeout: () => ({
       base64: '',
       error: 'Tiempo de espera agotado bajando el PDF de dispositivos.',
+      errorCode: 'source_timeout',
     }),
-    mapResult: mapDeviceReportPayload,
+    mapResult: data =>
+      mapDeviceReportPayload(verifyClinicalResponse(data, encId, fecha, 'devices')),
   });
 };
 
-/**
- * Ask the extension for one patient's evaluation-scale instruments (Braden/Downton) as the raw
- * JSON forms of Ficha Médico's encounter-form-entry endpoint (full history; HHR parses them with
- * `parseEvaluationScales`). Resolves to `{ forms: [] }` if the extension / Ficha Médico tab is
- * unavailable or times out, so the caller degrades gracefully (no scales synced for that patient).
- */
+/** Read the original forms for this episode. A failed read cannot replace verified scales. */
 export const requestScalesReport = (
   encId: string,
   timeoutMs = CLINICAL_READ_TIMEOUT_MS,
   signal?: AbortSignal
 ): Promise<RayenScalesFormsResult> => {
   if (typeof window === 'undefined' || !encId) {
-    return Promise.resolve({ forms: [] });
+    return Promise.resolve({
+      forms: [],
+      error: 'No se pudieron solicitar los formularios.',
+      errorCode: !encId ? 'invalid_request' : 'source_unavailable',
+    });
   }
   return requestViaBridgeChannel<RayenScalesFormsResult>({
     prefix: 'scales',
@@ -167,46 +159,30 @@ export const requestScalesReport = (
       error: 'Tiempo de espera agotado bajando las escalas de evaluación.',
       errorCode: 'source_timeout',
     }),
-    mapResult: mapScalesFormsPayload,
+    mapResult: data =>
+      mapScalesFormsPayload(verifyClinicalResponse(data, encId, undefined, 'forms')),
   });
 };
 
-/**
- * Ask the extension for one patient's evaluation scales (Braden/Downton) as clinical-history events
- * from Ficha Médico's "panel de historial" (`getPatientEncounterHistoryReportServer`). The census
- * date lets the extension reach the selected census and its morning handoff in the history window.
- * Each event's `publishDatetime` is real, so HHR (`parseHistoryScales`) can select the
- * last score applied ON the census day, including same-day re-applications encounterFormEntry
- * misses. Resolves to `{ events: [] }` if the extension / Ficha Médico tab is
- * unavailable or times out, so the caller degrades gracefully (no scales synced for that patient).
- */
+/** Read the history window for the selected census, including same-day reapplications missed by forms. */
 export const requestHistoryScales = (
   encId: string,
   censusDate: string,
   optionsOrTimeout: { lookbackDays?: number } | number = {},
   explicitTimeoutMs = CLINICAL_READ_TIMEOUT_MS,
   signal?: AbortSignal
-): Promise<{
-  events: HistoryScaleEvent[];
-  nursingActivity: RayenNursingActivity[];
-  effectiveLookbackDays?: number;
-  coverageWindowStartIsoDay?: string;
-  coverageWindowEndIsoDay?: string;
-  error?: string;
-}> => {
+): Promise<RayenHistoryScalesResult> => {
   const options = typeof optionsOrTimeout === 'number' ? {} : optionsOrTimeout;
   const timeoutMs = typeof optionsOrTimeout === 'number' ? optionsOrTimeout : explicitTimeoutMs;
   if (typeof window === 'undefined' || !encId) {
-    return Promise.resolve({ events: [], nursingActivity: [] });
+    return Promise.resolve({
+      events: [],
+      nursingActivity: [],
+      error: 'No se pudo solicitar el historial.',
+      errorCode: !encId ? 'invalid_request' : 'source_unavailable',
+    });
   }
-  return requestViaBridgeChannel<{
-    events: HistoryScaleEvent[];
-    nursingActivity: RayenNursingActivity[];
-    effectiveLookbackDays?: number;
-    coverageWindowStartIsoDay?: string;
-    coverageWindowEndIsoDay?: string;
-    error?: string;
-  }>({
+  return requestViaBridgeChannel<RayenHistoryScalesResult>({
     prefix: 'hist-scales',
     requestType: RAYEN_HISTORY_SCALES_REQUEST_TYPE,
     resultType: RAYEN_HISTORY_SCALES_RESULT_TYPE,
@@ -217,8 +193,10 @@ export const requestHistoryScales = (
       events: [],
       nursingActivity: [],
       error: 'Tiempo de espera agotado bajando el historial clínico.',
+      errorCode: 'source_timeout',
     }),
-    mapResult: mapHistoryScalesPayload,
+    mapResult: data =>
+      mapHistoryScalesPayload(verifyClinicalResponse(data, encId, censusDate, 'history')),
   });
 };
 

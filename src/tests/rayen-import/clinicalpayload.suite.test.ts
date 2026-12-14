@@ -126,6 +126,91 @@ describe('clinicalPayloadEvidence', () => {
         expect(bundle?.alerts).toBeUndefined();
       }
     );
+    it.each([
+      { ok: false },
+      { ok: 'true' },
+      { skipped: true },
+      { encId: 'other' },
+      { encounterId: 'other' },
+      { censusDate: '2026-09-27' },
+      { fecha: '2026-09-27' },
+    ])('rejects a contradictory envelope before projecting any evidence (%#)', async conflict => {
+      response = {
+        ...conflict,
+        devices: { entries: [] },
+        forms: { forms: [] },
+        history: { events: [] },
+        alerts: { alerts: [] },
+      };
+      const result = await requestPatientClinicalBundle('synthetic', '2026-09-28');
+      for (const item of [result?.devices, result?.history, result?.forms])
+        expect(item?.error).toBeTruthy();
+      expect(result?.alerts).toBeUndefined();
+    });
+    it('contains contradictions even with older siblings that omit optional metadata', async () => {
+      response = {
+        devices: { entries: [] },
+        history: { events: [], encounterId: 'other', coverageWindowStartIsoDay: '2026-09-26' },
+        forms: { forms: [null] },
+        alerts: { alerts: [], ok: false },
+      };
+      const result = await requestPatientClinicalBundle('synthetic', '2026-09-28');
+      expect(result?.devices.error).toBeUndefined();
+      expect(result?.history.errorCode).toBe('invalid_request');
+      expect(result?.history.coverageWindowStartIsoDay).toBeUndefined();
+      expect(result?.forms.errorCode).toBe('invalid_response');
+      expect(result?.alerts?.error).toBeTruthy();
+    });
+    it('does not send a bundle for inconsistent requested days', async () => {
+      const result = await requestPatientClinicalBundle('synthetic', '2026-09-28', {
+        censusDate: '2026-09-27',
+      });
+      expect(result?.history.errorCode).toBe('invalid_request');
+      expect(window.postMessage).not.toHaveBeenCalled();
+    });
+    it.each(channels.slice(0, 3))(
+      'guards the individual $name recovery channel as well',
+      async ({ read, empty }) => {
+        response = { ...empty, encId: 'other' };
+        expect(await read()).toMatchObject({ errorCode: 'invalid_request' });
+        response = { ...empty, skipped: true };
+        expect(await read()).toMatchObject({ errorCode: 'unexpected' });
+      }
+    );
+    it('rejects missing episodes without dispatching or claiming verified absence', async () => {
+      const results = await Promise.all([
+        requestHistoryScales('', '2026-09-28'),
+        requestScalesReport(''),
+        requestDeviceReport('', '2026-09-28'),
+      ]);
+      for (const result of results) expect(result.errorCode).toBe('invalid_request');
+      expect(window.postMessage).not.toHaveBeenCalled();
+    });
+    it('preserves a legacy partial series for inspection only, never on a denial', async () => {
+      const events = [{ publishDatetime: '2026-09-28T08:00:00', evaluationInstrumentsResume: [] }];
+      response = {
+        events,
+        vitalEvents: [],
+        error: 'El historial clínico llegó incompleto.',
+        nursingActivity: [{}],
+        coverageWindowStartIsoDay: '2026-09-26',
+      };
+      const read = () => requestHistoryScales('synthetic', '2026-09-28');
+      expect(await read()).toMatchObject({
+        errorCode: 'invalid_response',
+        events,
+        nursingActivity: [],
+      });
+      expect(await read()).not.toHaveProperty('coverageWindowStartIsoDay');
+      response.errorCode = 'permission_denied';
+      expect(await read()).toMatchObject({ errorCode: 'permission_denied', events: [] });
+    });
+    it('does not turn an empty PDF channel into verified JSON absence', async () => {
+      response = { source: 'pdf', base64: '', entries: [] };
+      expect(await requestDeviceReport('synthetic', '2026-09-28')).toMatchObject({
+        errorCode: 'invalid_response',
+      });
+    });
     it('marks malformed bundle sections independently while preserving successful siblings', async () => {
       response = {
         devices: {},
