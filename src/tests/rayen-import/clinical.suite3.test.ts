@@ -12,6 +12,7 @@ import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensu
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { resolveClinicalEnrichmentBatchPolicyForRun } from '@/features/rayen-import/domain/clinicalEnrichmentBatchMode';
 import { clinicalCensusDayInRapaNui } from '@/features/rayen-import/domain/historicalCensusSync';
+import { countRayenSyncIssueCauses } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { mergeClinicalDeviceRead } from '@/features/rayen-import/domain/mergeClinicalDeviceRead';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
@@ -398,6 +399,63 @@ describe('clinicalDeviceReadFailures', () => {
       expect(record.beds.R1.devices).toEqual(['CVC']);
     });
 
+    it('does not retry an expired session or persist a text guess instead of the source code', async () => {
+      const deps = dependencies();
+      const failure = { error: 'Revisa la conexión.', errorCode: 'session_required' };
+      deps.fetchPatientClinicalBundle = vi.fn().mockResolvedValue({
+        devices: { base64: '', ...failure },
+        history: { events: [], ...failure },
+        forms: { forms: [], ...failure },
+      });
+      const result = await runClinicalFill(census(), DAY, deps);
+      expect(
+        [deps.fetchDeviceReport, deps.fetchHistoryScales, deps.fetchScalesForms].map(
+          read => vi.mocked(read).mock.calls.length
+        )
+      ).toEqual([0, 0, 0]);
+      expect(result.errors.map(issue => issue.source)).toEqual(
+        expect.arrayContaining(['devices', 'staffing', 'scales', 'vitals'])
+      );
+      expect(countRayenSyncIssueCauses(result.errors)).toEqual({
+        'devices:session_required': 1,
+        'scales:session_required': 2,
+        'vitals:session_required': 2,
+        'staffing:session_required': 1,
+      });
+    });
+    it('recovers a temporary read once, retaining a typed timeout on failure', async () => {
+      const deps = dependencies();
+      deps.fetchHistoryScales = vi.fn().mockResolvedValue({
+        events: [],
+        error: 'Servicio sin respuesta',
+        errorCode: 'source_timeout',
+      });
+      const result = await runClinicalFill(census(), DAY, deps);
+      expect(deps.fetchHistoryScales).toHaveBeenCalledTimes(2);
+      expect(result.performance?.counters).toMatchObject({ retries: 1, timeouts: 1 });
+      expect(result.errors).toContainEqual(
+        expect.objectContaining({
+          source: 'staffing',
+          reason: 'source_timeout',
+          cause: 'source_timeout',
+        })
+      );
+    });
+    it('never promotes code-only failures to verified empty history or forms', async () => {
+      const deps = dependencies();
+      deps.fetchPatientClinicalBundle = vi.fn().mockResolvedValue({
+        devices: { base64: '', entries: [], source: 'json' },
+        history: { events: [], errorCode: 'permission_denied' },
+        forms: { forms: [], errorCode: 'invalid_request' },
+      });
+      const result = await runClinicalFill(census(), DAY, deps);
+      expect(result.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ source: 'staffing', cause: 'permission_denied' }),
+          expect.objectContaining({ source: 'vitals', cause: 'invalid_request' }),
+        ])
+      );
+    });
     it('persists a successful retirement and emits no second clinical patch on resynchronization', async () => {
       const record = census();
       const deps = dependencies();
