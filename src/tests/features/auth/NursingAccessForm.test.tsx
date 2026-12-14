@@ -56,7 +56,7 @@ describe('private individual access forms', () => {
     const onSuccess = vi.fn();
     render(<NursingAccessForm onSuccess={onSuccess} />);
     fireEvent.click(screen.getByRole('button', { name: 'Primer ingreso' }));
-    expect(screen.getByText(/clave inicial temporal entregada por administración/)).toBeVisible();
+    expect(screen.getByText(/RUT sin dígito verificador como contraseña/)).toBeVisible();
     fireEvent.click(screen.getByText('Tengo un código de activación'));
     fireEvent.change(screen.getByLabelText('Usuario'), {
       target: { value: '11.111.111-1' },
@@ -175,7 +175,7 @@ describe('private individual access forms', () => {
   it('shows setup without granting a session and requires email and a personal password', async () => {
     vi.mocked(establishNursingSession).mockResolvedValueOnce({
       requiresSetup: true,
-      activationToken: 'setup-only',
+      activationToken: 'abcd1234-rest.secret',
     });
     const onSuccess = vi.fn();
     render(<NursingAccessForm onSuccess={onSuccess} />);
@@ -188,6 +188,8 @@ describe('private individual access forms', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'text');
     fireEvent.submit(screen.getByRole('form'));
     await screen.findByText('Primer ingreso: cambia tu clave');
+    expect(screen.getByText('ABCD1234')).toBeVisible();
+    expect(document.body.textContent).not.toContain('rest.secret');
     expect(onSuccess).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Elige tu clave personal')).toHaveAttribute('type', 'password');
     expect(screen.getByLabelText('Elige tu clave personal')).toHaveValue('');
@@ -208,7 +210,7 @@ describe('private individual access forms', () => {
       {
         rut: '17752753k',
         password: 'Clave1',
-        activationToken: 'setup-only',
+        activationToken: 'abcd1234-rest.secret',
         recoveryEmail: 'nurse@example.invalid',
       },
       expect.any(Function)

@@ -5,9 +5,9 @@ su propia cuenta.
 
 ## Primer ingreso
 
-1. Abre **hhr-hospitalizados.app** en Chrome y pulsa **Primer ingreso**.
-2. Sigue la ayuda de esa pantalla y crea tu clave personal. No la compartas.
-3. Si no puedes entrar, pulsa **Olvidé mi contraseña** o avisa al responsable de HHR.
+1. En **hhr-hospitalizados.app**, usa tu RUT sin puntos ni guion. Incluye el dígito verificador en **Usuario** y omítelo en **Contraseña**. Pulsa **Ingresar**.
+2. Muestra la referencia al administrador para que apruebe tu solicitud. Tienes diez minutos para terminar.
+3. Elige y repite tu clave personal, registra tu correo de recuperación y pulsa **Establecer clave e ingresar**. En adelante usa tu RUT y tu clave personal.
 
 ## Al empezar tu turno
 

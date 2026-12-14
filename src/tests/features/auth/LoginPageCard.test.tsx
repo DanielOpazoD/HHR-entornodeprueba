@@ -78,7 +78,7 @@ describe('LoginPageCard', () => {
 
     expect(
       screen.getByText(
-        'Si es tu primera vez, ingresa con tu RUT como usuario y usa la clave inicial temporal entregada por administración.'
+        'Usa tu RUT completo como usuario y el RUT sin dígito verificador como contraseña. Muestra la referencia al administrador para que apruebe tu ingreso.'
       )
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Tengo un código de activación' }));
@@ -86,9 +86,7 @@ describe('LoginPageCard', () => {
     expect(screen.getByText('Activa tu acceso privado')).toBeVisible();
     expect(screen.getByLabelText('Código privado de activación')).toBeVisible();
     expect(
-      screen.getByText(
-        'Si administración te entregó un código de activación, ingrésalo aquí. Si recibiste una clave inicial temporal, vuelve al ingreso y úsala con tu RUT.'
-      )
+      screen.getByText('Si administración te entregó un código de activación, ingrésalo aquí.')
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Volver al ingreso' })).toBeVisible();
   });

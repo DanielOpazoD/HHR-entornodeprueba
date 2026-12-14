@@ -100,16 +100,43 @@ describe('individual account administration UI', () => {
     expect(await screen.findByText('synthetic@example.invalid')).toBeVisible();
   });
 
-  it('displays the generated one-time temporary initial password returned on reset', async () => {
+  it('explains initial RUT after a reset', async () => {
     vi.mocked(callAccount).mockImplementation(async name =>
       name === 'listNursingAccounts'
         ? { accounts: [account], individualOnly: false, recentAudit: [] }
-        : { success: true, initialPassword: 'K7M9-P4X2' }
+        : { success: true }
     );
     render(<NursingAccountsPanel />);
     fireEvent.click(await screen.findByRole('button', { name: 'Resetear' }));
     const status = await screen.findByRole('status');
-    expect(status).toHaveTextContent('K7M9-P4X2');
+    expect(status).toHaveTextContent('RUT sin dígito verificador');
+  });
+
+  it('confirms the reference and approves only the displayed request', async () => {
+    const id = 'abcd1234-efab-1234-abcd-012345678901';
+    vi.mocked(callAccount).mockResolvedValueOnce({
+      accounts: [
+        {
+          ...account,
+          status: 'pending',
+          setupRequest: { id, expiresAt: Date.now() + 60000, approved: false },
+        },
+      ],
+      individualOnly: false,
+      recentAudit: [],
+    });
+    render(<NursingAccountsPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprobar ABCD1234' }));
+    await waitFor(() =>
+      expect(callAccount).toHaveBeenCalledWith('manageNursingAccount', {
+        uid: account.uid,
+        action: 'approve_setup',
+        requestId: id,
+      })
+    );
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('ABCD1234') })
+    );
   });
 
   it('distinguishes loading, an empty registry and a filtered list', async () => {
@@ -136,10 +163,10 @@ describe('individual account administration UI', () => {
         },
         {
           ...account,
-          uid: 'expired',
+          uid: 'approved',
           status: 'pending',
-          name: 'Cuenta vencida',
-          initialPasswordExpiresAt: 1,
+          name: 'Cuenta aprobada',
+          setupRequest: { id: 'approved', expiresAt: Date.now() + 60000, approved: true },
         },
         { ...account, uid: 'retired', status: 'retired', deletedAt: 1, name: 'Cuenta eliminada' },
       ],
@@ -150,11 +177,11 @@ describe('individual account administration UI', () => {
     expect(await screen.findByText('Tu cuenta')).toBeVisible();
     expect(screen.queryByText('Cuenta eliminada')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pendientes 2' }));
-    expect(screen.getByText('Clave vencida')).toBeVisible();
+    expect(screen.getByText('Solicitud aprobada')).toBeVisible();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '22.222.222-2' } });
-    expect(screen.getByText('Sin clave inicial')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Generar clave inicial' })).toBeEnabled();
-    expect(screen.queryByText('Cuenta vencida')).toBeNull();
+    expect(screen.getByText('Sin solicitud')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reiniciar primer ingreso' })).toBeEnabled();
+    expect(screen.queryByText('Cuenta aprobada')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Eliminados 1' }));
     expect(screen.getByText('Cuenta eliminada')).toBeVisible();
@@ -181,15 +208,15 @@ describe('individual account administration UI', () => {
       vi.mocked(callAccount).mock.calls.every(([name]) => name === 'listNursingAccounts')
     ).toBe(true);
   });
-  it('preserves the only copy of a generated code if the following list read fails', async () => {
+  it('preserves the reset instructions if the following list read fails', async () => {
     vi.mocked(callAccount)
       .mockResolvedValueOnce({ accounts: [account], individualOnly: false, recentAudit: [] })
-      .mockResolvedValueOnce({ initialPassword: 'K7M9-P4X2' })
+      .mockResolvedValueOnce({ success: true })
       .mockRejectedValueOnce(new Error('offline'));
     render(<NursingAccountsPanel />);
     fireEvent.click(await screen.findByRole('button', { name: 'Resetear' }));
     expect(await screen.findByRole('alert')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('K7M9-P4X2');
+    expect(screen.getByRole('status')).toHaveTextContent('RUT sin dígito verificador');
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar' }));
     expect(screen.queryByRole('status')).toBeNull();
   });

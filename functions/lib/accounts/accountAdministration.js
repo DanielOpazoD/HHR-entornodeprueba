@@ -1,5 +1,5 @@
 const { accountProfile, manageAccountProfile, resumableStatus } = require('./accountManagement');
-const { initialPasswordExpiry } = require('./accountInitialPassword');
+const { approveSetup } = require('./accountInitialPassword');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
 const { HttpsError } = require('firebase-functions/v2/https');
@@ -16,13 +16,10 @@ const {
   POLICY,
   PROTECTED,
   INVITE_MS,
-  INITIAL_PASSWORD_MS,
   CLEAR_INITIAL_PASSWORD_STATE,
   genericFailure,
   normalizeRut,
   newSecret,
-  newInitialPassword,
-  buildInitialPasswordState,
   digest,
   randomUUID,
   isAuthUserNotFound,
@@ -183,8 +180,6 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       password: newSecret(),
       disabled: true,
     });
-    const initialPassword = newInitialPassword();
-    const initialPasswordExpiresAt = at + INITIAL_PASSWORD_MS;
     const provisioned = await firestore.runTransaction(async tx => {
       const ref = firestore.collection(ACCESS).doc(uid);
       const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
@@ -197,9 +192,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         current.version === 1;
       // Suspension/retirement during Auth creation must survive its late completion.
       tx.update(ref, {
-        ...(valid
-          ? { status: 'pending', ...buildInitialPasswordState(uid, 1, initialPassword, at) }
-          : CLEAR_INITIAL_PASSWORD_STATE),
+        ...(valid ? { status: 'pending' } : {}),
         credentialOperation: null,
         credentialStartedAt: null,
       });
@@ -210,8 +203,6 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       uid,
       username: rut.replace('-', '').toLowerCase(),
       initialPasswordRequired: true,
-      initialPassword,
-      initialPasswordExpiresAt,
     };
   };
 
@@ -248,7 +239,12 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
           name,
           status,
           role,
-          initialPasswordExpiresAt: initialPasswordExpiry(accountData),
+          setupRequest:
+            status === 'pending' &&
+            accountData.setupRequest &&
+            accountData.setupRequest.expiresAt > now()
+              ? accountData.setupRequest
+              : null,
           createdAt,
           updatedAt,
           rut: privateData?.rut || '',
@@ -289,6 +285,8 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
       ['reset', 'repair_reset', 'update', 'enable', 'delete'].includes(action)
     )
       return manageAccountProfile({ auth, firestore, now }, data || {}, context);
+    if (action === 'approve_setup')
+      return approveSetup(firestore, adminAuth.uid, uid, data?.requestId, now);
     if (action === 'invite') return issueInvitation(uid, context);
     if (action === 'recover') {
       if (typeof uid !== 'string' || !/^hhrn_[a-f0-9-]{36}$/.test(uid)) throw genericFailure();
@@ -321,7 +319,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         ...(action === 'suspend' && account.status !== 'suspended'
           ? { suspendedFrom: account.status }
           : {}),
-        ...(action !== 'revoke' ? CLEAR_INITIAL_PASSWORD_STATE : {}),
+        ...CLEAR_INITIAL_PASSWORD_STATE,
         updatedAt: now(),
         operationId,
         ...(!account.credentialOperation ? credentialLock(operationId, now()) : {}),

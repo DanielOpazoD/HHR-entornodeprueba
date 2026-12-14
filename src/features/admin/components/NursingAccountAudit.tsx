@@ -2,6 +2,7 @@ import type { NursingAccount, NursingAccountList } from '@/services/auth/nursing
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 
 const actions: Record<string, string> = {
+  approve_setup: 'Primer ingreso aprobado',
   account_created: 'Cuenta creada',
   invitation_issued: 'Activación emitida',
   password_recovery_requested: 'Código de recuperación solicitado',

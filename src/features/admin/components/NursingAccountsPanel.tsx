@@ -16,17 +16,23 @@ import {
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 
 const actionCopy: Record<AccountAction, { title: string; message: string; done: string }> = {
-  reset: {
-    title: 'Resetear contraseña',
+  approve_setup: {
+    title: 'Aprobar primer ingreso',
     message:
-      'Se generará una clave inicial temporal de un solo uso (válida por 24 horas). Al ingresar deberá elegir una nueva clave y registrar su correo. Se cerrarán las sesiones anteriores.',
-    done: 'Clave inicial temporal generada. El próximo ingreso exige nueva contraseña y correo.',
+      'Comprueba la identidad del funcionario y compara la referencia con la que aparece en su pantalla. Aprueba solo si coinciden.',
+    done: 'Primer ingreso aprobado. El funcionario ya puede guardar su clave personal y su correo.',
+  },
+  reset: {
+    title: 'Restablecer acceso',
+    message:
+      'Se cerrarán las sesiones y se anulará la clave actual. El funcionario usará su RUT sin dígito verificador y deberás aprobar su solicitud.',
+    done: 'Acceso restablecido. La clave inicial es el RUT sin dígito verificador. Actualiza la lista para aprobar la solicitud.',
   },
   repair_reset: {
-    title: 'Resetear acceso interrumpido',
+    title: 'Restablecer acceso interrumpido',
     message:
-      'Se recuperará la operación y se generará una clave inicial temporal de un solo uso (válida por 24 horas). Deben haber pasado cinco minutos desde la interrupción. El próximo ingreso exige nueva clave y correo.',
-    done: 'Acceso recuperado con clave inicial temporal.',
+      'Deben haber pasado cinco minutos desde la interrupción. Se restablecerá el primer ingreso con RUT sin dígito verificador y aprobación del administrador.',
+    done: 'Acceso recuperado. El funcionario ya puede solicitar su primer ingreso.',
   },
   suspend: {
     title: 'Deshabilitar usuario',
@@ -111,7 +117,6 @@ export default function NursingAccountsPanel({
     if (action) setMessage('');
     try {
       if (action) await action();
-      // A failed refresh must never hide the only copy of a temporary password.
       try {
         showList(await callAccount<NursingAccountList>('listNursingAccounts'));
       } catch (reason) {
@@ -137,14 +142,9 @@ export default function NursingAccountsPanel({
   const accounts = list?.accounts ?? [];
   const create = (data: NewAccountData) => {
     void run(async () => {
-      const result = await callAccount<{ username: string; initialPassword?: string }>(
-        'createNursingAccount',
-        data
-      );
+      const result = await callAccount<{ username: string }>('createNursingAccount', data);
       setMessage(
-        result.initialPassword
-          ? `Cuenta creada. Usuario: ${result.username}. Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse. El primer ingreso exige nueva clave y correo de recuperación.`
-          : `Cuenta creada. Usuario: ${result.username}. El primer ingreso exige nueva clave y correo de recuperación.`
+        `Cuenta creada. Usuario: ${result.username}. Clave inicial: RUT sin dígito verificador. Cuando el funcionario ingrese, actualiza la lista y aprueba su referencia.`
       );
       setShowCreate(false);
     });
@@ -156,11 +156,13 @@ export default function NursingAccountsPanel({
       !(await confirm({
         title: `${copy.title} · ${account.name} · ${account.rut}`,
         message:
-          action === 'enable' && account.requiresInitialPasswordOnEnable
-            ? 'La cuenta volverá a primer ingreso pendiente. Después deberás generar una nueva clave inicial.'
-            : action === 'reset' && account.status === 'suspended'
-              ? 'Se retirará la suspensión y se generará una clave de un solo uso, válida por 24 horas. La persona podrá completar el primer ingreso.'
-              : copy.message,
+          action === 'approve_setup'
+            ? `Referencia ${account.setupRequest?.id.slice(0, 8).toUpperCase()}. ${copy.message}`
+            : action === 'enable' && account.requiresInitialPasswordOnEnable
+              ? 'La cuenta volverá a primer ingreso pendiente. Deberás aprobar su solicitud.'
+              : action === 'reset' && account.status === 'suspended'
+                ? 'Se retirará la suspensión. El funcionario usará el RUT sin dígito verificador y deberás aprobar su solicitud.'
+                : copy.message,
         confirmText: copy.title,
         cancelText: 'Cancelar',
         variant: 'info',
@@ -168,16 +170,13 @@ export default function NursingAccountsPanel({
     )
       return;
     void run(async () => {
-      const result = await callAccount<{ initialPassword?: string }>('manageNursingAccount', {
+      await callAccount('manageNursingAccount', {
         uid: account.uid,
         action,
+        ...(action === 'approve_setup' ? { requestId: account.setupRequest?.id } : {}),
       });
       setEditing(null);
-      setMessage(
-        result?.initialPassword
-          ? `${copy.done} Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse.`
-          : copy.done
-      );
+      setMessage(copy.done);
     });
   };
   const saveEdit = (event: React.FormEvent) => {
@@ -193,7 +192,7 @@ export default function NursingAccountsPanel({
       setEditing(null);
       setMessage(
         editing.status === 'pending'
-          ? 'Cambios guardados. Genera una nueva clave inicial para completar el ingreso.'
+          ? 'Cambios guardados. Pide al funcionario que vuelva a ingresar con su RUT.'
           : 'Nombre y rol actualizados. El usuario deberá volver a ingresar.'
       );
     });
@@ -355,7 +354,7 @@ export default function NursingAccountsPanel({
           </div>
           <p className="col-span-full text-xs text-slate-500">
             {editing.status === 'pending'
-              ? 'Guardar invalida la clave inicial anterior. Genera una nueva después de guardar.'
+              ? 'Al guardar se cancela cualquier solicitud pendiente. El funcionario deberá iniciar el ingreso otra vez.'
               : 'Deberá volver a ingresar para aplicar los cambios.'}
           </p>
         </form>

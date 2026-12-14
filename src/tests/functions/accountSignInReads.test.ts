@@ -16,8 +16,6 @@ const {
   ACCESS,
   INDEX,
   INVITES,
-  INITIAL_PASSWORD_MS,
-  buildInitialPasswordState,
   digest,
   normalizeRut,
 } = require('../../../functions/lib/accounts/accountPolicy.js');
@@ -272,77 +270,46 @@ describe('RUT sign-in reads without permission caching', () => {
     expect(logger.info).not.toHaveBeenCalled();
   });
 
-  it('issues setup only for the exact hashed one-time code, rejects the numeric RUT body, expires after 24h and consumes on use', async () => {
+  it('accepts only the numeric body for a pending RUT and creates an unapproved request without signing in', async () => {
     const f = setup();
-    const initialCode = 'K7M9-P4X2';
-    f.documents.set(f.accessPath, {
-      status: 'pending',
-      version: 1,
-      ...buildInitialPasswordState(uid, 1, initialCode, f.now()),
+    f.documents.set(f.accessPath, { status: 'pending', version: 1 });
+    for (const password of ['K7M9-P4X2', '11111110', '111111111']) {
+      await expect(
+        f.credentials.signInWithRut({ ...input, password }, f.context)
+      ).rejects.toThrow();
+    }
+    expect([...f.documents.keys()].filter(path => path.startsWith(INVITES + '/'))).toEqual([]);
+    const result = await f.credentials.signInWithRut({ ...input, password: '11111111' }, f.context);
+    const [id, secret] = result.activationToken.split('.');
+    expect(result).toEqual({ requiresSetup: true, activationToken: expect.any(String) });
+    expect(f.documents.get(INVITES + '/' + id)).toMatchObject({
+      status: 'requested',
+      expiresAt: f.now() + 600000,
     });
-    // Public numeric RUT body must never grant setup.
-    await expect(
-      f.credentials.signInWithRut({ ...input, password: '11111111' }, f.context)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
-    // Wrong temporary code must fail closed without creating an invite.
-    await expect(
-      f.credentials.signInWithRut({ ...input, password: 'AAAA-2222' }, f.context)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
-    expect([...f.documents.keys()].filter(path => path.startsWith(`${INVITES}/`))).toEqual([]);
-    // Expired temporary code (>24h) is rejected.
+    expect(JSON.stringify([...f.documents.values()])).not.toContain(secret);
+    expect(f.auth.updateUser).not.toHaveBeenCalled();
+    expect(f.documents.get(f.accessPath)).toMatchObject({
+      status: 'pending',
+      setupRequest: { id, approved: false },
+    });
+  });
+  it.each([
+    { status: 'suspended' },
+    { status: 'active' },
+    { status: 'retired' },
+    { credentialOperation: 'new-reset' },
+  ])('rejects a changed account inside the setup transaction: %j', async changed => {
+    const f = setup();
+    f.documents.set(f.accessPath, { status: 'pending', version: 1, ...changed });
     await expect(
       beginInitialPassword({
         firestore: f.firestore,
         uid,
-        password: initialCode,
-        now: () => f.now() + INITIAL_PASSWORD_MS + 1,
-      })
-    ).rejects.toMatchObject({ code: 'permission-denied' });
-    // Valid temporary code issues a setup token and consumes itself atomically.
-    await expect(
-      f.credentials.signInWithRut({ ...input, password: initialCode }, f.context)
-    ).resolves.toEqual({ requiresSetup: true, activationToken: expect.any(String) });
-    expect(f.auth.updateUser).not.toHaveBeenCalled();
-    expect(f.documents.get(f.accessPath)).toMatchObject({
-      status: 'pending',
-      initialPasswordEnabled: false,
-      initialPasswordHash: null,
-      initialPasswordExpiresAt: null,
-    });
-    // Replaying the same one-time code is rejected.
-    await expect(
-      f.credentials.signInWithRut({ ...input, password: initialCode }, f.context)
-    ).rejects.toMatchObject({ code: 'permission-denied' });
-  });
-
-  it.each([
-    { status: 'suspended' },
-    { initialPasswordEnabled: false },
-    { version: 2 },
-    { credentialOperation: 'new-reset' },
-  ])('revalidates setup after a concurrent account change: %j', async changed => {
-    const f = setup();
-    const initialCode = 'K7M9-P4X2';
-    f.documents.set(f.accessPath, {
-      status: 'pending',
-      version: 1,
-      ...buildInitialPasswordState(uid, 1, initialCode, f.now()),
-    });
-    const firestore = {
-      ...f.firestore,
-      runTransaction: <T>(callback: Parameters<typeof f.firestore.runTransaction<T>>[0]) => {
-        f.documents.set(f.accessPath, { ...f.documents.get(f.accessPath), ...changed });
-        return f.firestore.runTransaction(callback);
-      },
-    };
-    await expect(
-      beginInitialPassword({
-        firestore,
-        uid,
-        password: initialCode,
+        rut: normalizeRut(rut),
+        password: '11111111',
         now: f.now,
       })
     ).rejects.toMatchObject({ code: 'permission-denied' });
-    expect([...f.documents.keys()].filter(path => path.startsWith(`${INVITES}/`))).toEqual([]);
+    expect([...f.documents.keys()].filter(path => path.startsWith(INVITES + '/'))).toEqual([]);
   });
 });

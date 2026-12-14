@@ -1,85 +1,102 @@
-const { timingSafeEqual } = require('node:crypto');
+const { HttpsError } = require('firebase-functions/v2/https');
 const {
   ACCESS,
   INVITES,
   CLEAR_INITIAL_PASSWORD_STATE,
   digest,
-  hashInitialPassword,
   newSecret,
-  normalizeInitialPassword,
   randomUUID,
   genericFailure,
+  audit,
 } = require('./accountPolicy');
 
-// Older pending accounts have no expiring code. Never expose the hash to the panel.
-/** @param {import('./accountPolicy').AccountAccessDoc | undefined} account */
-const initialPasswordExpiry = account =>
-  account?.status === 'pending' &&
-  account.initialPasswordEnabled === true &&
-  typeof account.initialPasswordHash === 'string' &&
-  account.initialPasswordHash.length === 64 &&
-  typeof account.initialPasswordExpiresAt === 'number' &&
-  Number.isFinite(account.initialPasswordExpiresAt)
-    ? account.initialPasswordExpiresAt
-    : null;
-
-// The one-time initial password never creates an Auth session or grants clinical access.
+// The RUT is public. Only a recently authenticated admin can turn a request into an
+// issued invitation. The browser keeps the secret, the panel sees only the request ID.
 /**
  * @param {{
  *   firestore: import('./accountPolicy').AccountFirestore;
  *   uid: string | undefined;
+ *   rut: string;
  *   password: unknown;
  *   now: () => number;
  * }} params
- * @returns {Promise<{ requiresSetup: true; activationToken: string } | null>}
  */
-const beginInitialPassword = async ({ firestore, uid, password, now }) => {
-  if (!uid) return null;
-  const normalizedCode = normalizeInitialPassword(password);
-  if (!normalizedCode) return null;
+const beginInitialPassword = async ({ firestore, uid, rut, password, now }) => {
+  if (!uid || password !== rut.split('-')[0]) return null;
   const ref = firestore.collection(ACCESS).doc(uid);
-  const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
-    (await ref.get()).data()
-  );
-  const at = now();
-  const expiresAt = initialPasswordExpiry(account);
-  if (!account || !account.initialPasswordHash || expiresAt === null) return null;
-  if (expiresAt <= at) throw genericFailure();
-  const candidateHash = hashInitialPassword(uid, account.version, normalizedCode);
-  if (!timingSafeEqual(Buffer.from(candidateHash), Buffer.from(account.initialPasswordHash))) {
-    throw genericFailure();
-  }
   const id = randomUUID();
   const secret = newSecret();
   await firestore.runTransaction(async tx => {
     const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
       (await tx.get(ref)).data()
     );
-    const txNow = now();
+    const at = now();
     if (
       current?.status !== 'pending' ||
-      !current.initialPasswordEnabled ||
       current.credentialOperation ||
-      current.version !== account.version ||
-      current.initialPasswordHash !== account.initialPasswordHash ||
-      typeof current.initialPasswordExpiresAt !== 'number' ||
-      !Number.isFinite(current.initialPasswordExpiresAt) ||
-      current.initialPasswordExpiresAt <= txNow
+      (current.setupRequest?.approved && current.setupRequest.expiresAt > at)
     ) {
       throw genericFailure();
     }
+    const expiresAt = at + 10 * 60000;
     tx.update(ref, {
       ...CLEAR_INITIAL_PASSWORD_STATE,
-      updatedAt: txNow,
+      setupRequest: { id, expiresAt, approved: false },
     });
     tx.create(firestore.collection(INVITES).doc(id), {
       uid,
       version: current.version,
-      status: 'issued',
+      status: 'requested',
       secretHash: digest(secret),
-      expiresAt: txNow + 10 * 60000,
+      expiresAt,
     });
   });
-  return { requiresSetup: true, activationToken: `${id}.${secret}` };
+  return { requiresSetup: /** @type {const} */ (true), activationToken: `${id}.${secret}` };
 };
-module.exports = { beginInitialPassword, initialPasswordExpiry };
+
+/**
+ * @param {import('./accountPolicy').AccountFirestore} firestore
+ * @param {string} actorUid
+ * @param {unknown} uid
+ * @param {unknown} requestId
+ * @param {() => number} now
+ */
+const approveSetup = async (firestore, actorUid, uid, requestId, now) => {
+  if (
+    typeof uid !== 'string' ||
+    !/^hhrn_[a-f0-9-]{36}$/.test(uid) ||
+    typeof requestId !== 'string' ||
+    !/^[a-f0-9-]{36}$/.test(requestId)
+  )
+    throw genericFailure();
+  const ref = firestore.collection(ACCESS).doc(uid);
+  const invite = firestore.collection(INVITES).doc(requestId);
+  await firestore.runTransaction(async tx => {
+    const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
+      (await tx.get(ref)).data()
+    );
+    const request = /** @type {import('./accountPolicy').AccountInvitationDoc | undefined} */ (
+      (await tx.get(invite)).data()
+    );
+    const at = now();
+    if (
+      account?.status !== 'pending' ||
+      account.credentialOperation ||
+      account.setupRequest?.id !== requestId ||
+      request?.status !== 'requested' ||
+      request.uid !== uid ||
+      request.version !== account.version ||
+      !Number.isFinite(request.expiresAt) ||
+      request.expiresAt <= at
+    )
+      throw new HttpsError('failed-precondition', 'La solicitud cambió o venció.', {
+        reason: 'setup-stale',
+      });
+    tx.update(invite, { status: 'issued' });
+    tx.update(ref, { setupRequest: { ...account.setupRequest, approved: true } });
+    audit(firestore, tx, actorUid, uid, 'approve_setup', at);
+  });
+  return { success: true };
+};
+
+module.exports = { beginInitialPassword, approveSetup };

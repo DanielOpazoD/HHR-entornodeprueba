@@ -13,12 +13,16 @@ const setup = async (role = 'nurse_hospital') => {
   const f = accountFixture();
   const admin = createAccountAdministration(f);
   const credentials = createAccountCredentials(f);
-  const { uid, initialPassword } = await admin.createAccount(
+  const { uid } = await admin.createAccount(
     { name: 'Persona Sintética', role, rut: '111111111', identityVerified: true },
     f.context
   );
   const initial = await credentials.signInWithRut(
-    { rut: '111111111', password: initialPassword },
+    { rut: '111111111', password: '11111111' },
+    f.context
+  );
+  await admin.manageAccount(
+    { uid, action: 'approve_setup', requestId: initial.activationToken.split('.')[0] },
     f.context
   );
   await credentials.activateAccount(
@@ -58,17 +62,16 @@ describe('plain-language individual account management', () => {
     const f = await setup();
     const beforePrivate = structuredClone(f.documents.get(`hhr_account_private/${f.uid}`));
     const resetResult = await f.manage('reset');
-    expect(resetResult.initialPassword).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
-    expect(JSON.stringify([...f.documents.values()])).not.toContain(resetResult.initialPassword);
+    expect(resetResult).not.toHaveProperty('initialPassword');
     expect(hasCurrentAccountSession(f.documents.get(f.ref), f.session, f.now())).toBe(false);
     await expect(
       f.credentials.signInWithRut({ rut: '111111111', password: 'Synthetic123' }, f.context)
     ).rejects.toThrow();
     await expect(
-      f.credentials.signInWithRut({ rut: '111111111', password: '11111111' }, f.context)
+      f.credentials.signInWithRut({ rut: '111111111', password: '11111110' }, f.context)
     ).rejects.toThrow();
     const setupToken = await f.credentials.signInWithRut(
-      { rut: '111111111', password: resetResult.initialPassword },
+      { rut: '111111111', password: '11111111' },
       f.context
     );
     expect(setupToken.requiresSetup).toBe(true);
@@ -200,20 +203,42 @@ describe('plain-language individual account management', () => {
     delete doc.initialPasswordExpiresAt;
     delete doc.initialPasswordHash;
     const list = async () => (await admin.listAccounts({}, f.context)).accounts;
-    expect(await list()).toMatchObject([
-      { uid, status: 'pending', initialPasswordExpiresAt: null },
-    ]);
-    const { initialPassword } = await admin.manageAccount({ uid, action: 'reset' }, f.context);
+    expect(await list()).toMatchObject([{ uid, status: 'pending', setupRequest: null }]);
+    const request = await credentials.signInWithRut({ rut, password: '11111111' }, f.context);
+    const [id, secret] = request.activationToken.split('.');
     const rows = await list();
-    expect(rows).toMatchObject([
-      { uid, status: 'pending', initialPasswordExpiresAt: f.now() + 86400000 },
-    ]);
-    expect(JSON.stringify(rows)).not.toContain(initialPassword);
+    expect(rows).toMatchObject([{ uid, status: 'pending', setupRequest: { id, approved: false } }]);
+    expect(JSON.stringify(rows)).not.toContain(secret);
     expect(rows[0]).not.toHaveProperty('initialPasswordHash');
-    expect(
-      (await credentials.signInWithRut({ rut, password: initialPassword }, f.context)).requiresSetup
-    ).toBe(true);
-    expect(await list()).toMatchObject([{ uid, initialPasswordExpiresAt: null }]);
+    const approve = () =>
+      admin.manageAccount({ uid, action: 'approve_setup', requestId: id }, f.context);
+    const second = await credentials.signInWithRut({ rut, password: '11111111' }, f.context);
+    await expect(approve()).rejects.toThrow();
+    const requestId = second.activationToken.split('.')[0];
+    await expect(
+      admin.manageAccount({ uid, action: 'approve_setup', requestId }, {})
+    ).rejects.toThrow();
+    const later = createAccountAdministration({ ...f, now: () => f.now() + 600001 });
+    await expect(
+      later.manageAccount({ uid, action: 'approve_setup', requestId }, f.context)
+    ).rejects.toThrow();
+    await admin.manageAccount({ uid, action: 'approve_setup', requestId }, f.context);
+    await expect(
+      admin.manageAccount({ uid, action: 'approve_setup', requestId }, f.context)
+    ).rejects.toThrow();
+    expect(await list()).toMatchObject([{ uid, setupRequest: { id: requestId, approved: true } }]);
+    await admin.manageAccount({ uid, action: 'reset' }, f.context);
+    await expect(
+      credentials.activateAccount(
+        {
+          rut,
+          activationToken: second.activationToken,
+          password: 'Test1234',
+          recoveryEmail: 'test@example.invalid',
+        },
+        f.context
+      )
+    ).rejects.toThrow();
     expect(f.users.size).toBe(1);
   });
   it('editing a pending account clears the obsolete code and keeps the same RUT', async () => {
@@ -222,7 +247,7 @@ describe('plain-language individual account management', () => {
     await f.manage('update', { name: 'Nuevo nombre', role: 'viewer' });
     const { accounts } = await f.admin.listAccounts({}, f.context);
     expect(accounts).toMatchObject([
-      { uid: f.uid, rut: '11111111-1', status: 'pending', initialPasswordExpiresAt: null },
+      { uid: f.uid, rut: '11111111-1', status: 'pending', setupRequest: null },
     ]);
     expect(f.documents.get(f.ref)?.initialPasswordHash).toBeNull();
   });

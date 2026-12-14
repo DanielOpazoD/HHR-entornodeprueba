@@ -161,9 +161,11 @@ Señal de regresión típica:
 En **Configuración → Usuarios y permisos** o `/role-management`, el administrador puede consultar el padrón mientras su sesión sea válida. Después de 15 minutos debe confirmar su identidad para guardar cambios. La confirmación no repite operaciones. Si falla la lectura, usa **Reintentar** antes de volver a crear una cuenta.
 
 - **Nuevo usuario** requiere un RUT válido y la verificación de identidad. Busca primero por nombre o RUT, con o sin puntos y guion.
-- **Pendientes** incluye las cuentas anteriores sin clave inicial y aquellas con clave vencida. Usa **Generar clave** cuando puedas entregarla en privado. Es de un solo uso y vence a las 24 horas. El primer ingreso exige contraseña personal y correo de recuperación.
-- **Modificar** conserva el RUT y cambia nombre o rol. Una cuenta pendiente necesitará una nueva clave. Otro administrador debe modificar tu propia cuenta.
-- **Deshabilitar** suspende el acceso temporalmente. **Habilitar** permite volver a ingresar. Si estaba pendiente, genera una nueva clave.
+- En **Pendientes** aparecen también las cuentas antiguas. El funcionario escribe su RUT completo como usuario y el RUT sin dígito verificador como contraseña. Esto solo inicia una solicitud. Los códigos aleatorios de contraseña inicial dejan de funcionar.
+- Pulsa **Actualizar** y verifica la identidad en persona. Compara los ocho caracteres en ambas pantallas y pulsa **Aprobar** solo si coinciden. La solicitud vence a los diez minutos. Si ha vencido o fue reemplazada, pide al funcionario que vuelva al ingreso y repita el proceso.
+- El funcionario establece su clave personal y su correo de recuperación. **Restablecer acceso** revoca las sesiones, invalida la contraseña anterior y exige una nueva aprobación.
+- **Modificar** conserva el RUT y cambia nombre o rol. Si había una solicitud pendiente, se cancela. Otro administrador debe modificar tu propia cuenta.
+- **Deshabilitar** suspende el acceso temporalmente. **Habilitar** conserva la clave personal o devuelve al primer ingreso si seguía pendiente.
 - **Eliminar** retira el acceso de forma permanente y conserva el RUT reservado, las autorías y la auditoría. Consulta **Eliminados** para verificarlo.
 
 La sección de Google se carga al abrirla. La administración del padrón por RUT no requiere finalizar la transición de accesos.

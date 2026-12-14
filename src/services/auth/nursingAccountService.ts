@@ -31,7 +31,7 @@ export interface NursingAccount {
   recoveryEmail?: string;
   canEnable?: boolean;
   requiresInitialPasswordOnEnable?: boolean;
-  initialPasswordExpiresAt?: number | null;
+  setupRequest?: { id: string; expiresAt: number; approved: boolean } | null;
   deletedAt?: number | null;
   status: 'provisioning' | 'pending' | 'setting_password' | 'active' | 'suspended' | 'retired';
   createdAt: number;
@@ -149,6 +149,11 @@ export const accountErrorMessage = (
   if (!navigator.onLine) return 'Sin conexión.';
   if (isFunctionsReloadRequired())
     return 'Recarga la aplicación para restablecer el acceso. Los cambios pendientes se conservan.';
+  const reason = (error as { details?: { reason?: string } })?.details?.reason;
+  if (reason === 'setup-stale')
+    return 'La solicitud cambió o venció. Actualiza la lista y vuelve a comparar la referencia.';
+  if (reason === 'setup-approval')
+    return 'Espera a que el administrador apruebe tu referencia y vuelve a pulsar Establecer clave e ingresar.';
   const code = (error as { code?: string })?.code;
   if (action === 'admin-list' && code === 'functions/resource-exhausted')
     return 'El padrón supera el límite de 500 cuentas. No se cargó una lista parcial.';

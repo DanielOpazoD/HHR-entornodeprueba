@@ -161,10 +161,17 @@ export default function NursingAccessForm({
                   : 'Acceso individual'}
           </p>
         )}
+        {mode === 'setup' && (
+          <p role="status" className="text-sm leading-5 text-teal-900">
+            Muestra la referencia{' '}
+            <strong className="tracking-wider">{activationToken.slice(0, 8).toUpperCase()}</strong>{' '}
+            al administrador. Espera su aprobación antes de guardar. Tienes 10 minutos para
+            completar el ingreso.
+          </p>
+        )}
         {mode === 'activation' && (
           <p className="text-xs leading-5 text-stone-600">
-            Si administración te entregó un código de activación, ingrésalo aquí. Si recibiste una
-            clave inicial temporal, vuelve al ingreso y úsala con tu RUT.
+            Si administración te entregó un código de activación, ingrésalo aquí.
           </p>
         )}
         <label className={LABEL_CLASS}>
@@ -332,8 +339,8 @@ export default function NursingAccessForm({
             className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-5 text-teal-950"
           >
             <p>
-              Si es tu primera vez, ingresa con tu RUT como usuario y usa la clave inicial temporal
-              entregada por administración.
+              Usa tu RUT completo como usuario y el RUT sin dígito verificador como contraseña.
+              Muestra la referencia al administrador para que apruebe tu ingreso.
             </p>
             <button
               type="button"

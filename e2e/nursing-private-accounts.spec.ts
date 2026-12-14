@@ -21,7 +21,6 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.clock.install();
     let adminContext: { uid: string; token: DecodedIdToken } | undefined;
     let createdNurseUid = '';
-    let createdInitialPassword = '';
     let recoveryCode = '';
     const revokedUids = new Set<string>();
     let successfulRoleChecks = 0;
@@ -139,7 +138,7 @@ test('initial RUT access, password visibility, mandatory setup and email recover
             : await api[name].run(callData, callContext);
         if (name === 'createNursingAccountSantiago') {
           createdNurseUid = result.uid;
-          createdInitialPassword = result.initialPassword;
+          expect(result).not.toHaveProperty('initialPassword');
         }
         await route.fulfill({
           headers,
@@ -185,21 +184,37 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.getByRole('checkbox', { name: /Confirmé la identidad/ }).check();
     await page.getByRole('button', { name: 'Crear usuario', exact: true }).click();
     await expect(page.getByText(/Cuenta creada\. Usuario: 222222222/)).toBeVisible();
-    expect(createdInitialPassword).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
-    await expect(page.getByText(new RegExp(createdInitialPassword))).toBeVisible();
+    await expect(page.getByText(/Clave inicial: RUT sin dígito verificador/)).toBeVisible();
     await page.getByRole('searchbox', { name: 'Buscar funcionario' }).fill('22.222.222-2');
     const row = page.getByRole('row').filter({ hasText: 'Enfermera Navegador Sintética' });
     await expect(row.getByText('Primer ingreso pendiente')).toBeVisible();
-    await expect(row.getByText(/Clave válida hasta/)).toBeVisible();
+    await expect(row.getByText('Sin solicitud')).toBeVisible();
     await page.getByRole('button', { name: /^Pendientes/ }).click();
-    await expect(row.getByRole('button', { name: 'Generar clave inicial' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Reiniciar primer ingreso' })).toBeVisible();
     await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
-    await expect(page.getByText(new RegExp(createdInitialPassword))).toHaveCount(0);
+
     const table = page.getByRole('region', { name: 'Lista de funcionarios' });
+    // Refresh an unapproved request on a second device. The user can restart it later.
+    const pending = await api.signInWithRutSantiago.run({
+      data: { rut: '222222222', password: '22222222' },
+      rawRequest: { ip: '127.0.0.1' },
+    });
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    const approve = row.getByRole('button', {
+      name: 'Aprobar ' + pending.activationToken.slice(0, 8).toUpperCase(),
+    });
+    await expect(approve).toBeEnabled();
     const desktop = page.viewportSize()!;
-    for (const width of [desktop.width, 800, 390]) {
+    for (const width of [desktop.width, 800, 390, 320]) {
       await page.setViewportSize({ width, height: desktop.height });
       await expect(row.getByText('22222222-2')).toBeVisible();
+      expect(
+        await approve.evaluate(
+          button =>
+            button.scrollHeight <= button.clientHeight + 1 &&
+            button.scrollWidth <= button.clientWidth + 1
+        )
+      ).toBe(true);
       await expect(row.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible();
       expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(
         true
@@ -210,13 +225,21 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByTestId('login-google-button')).toBeVisible();
     await page.getByLabel('Usuario', { exact: true }).fill('222222222');
-    await page.getByLabel('Contraseña', { exact: true }).fill(createdInitialPassword);
+    await page.getByLabel('Contraseña', { exact: true }).fill('22222222');
     await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
     await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
     await expect(page.getByText('Primer ingreso: cambia tu clave')).toBeVisible();
     await expect(page.getByTestId('authenticated-user-menu-button')).not.toBeVisible();
+    const list = await api.listNursingAccountsSantiago.run({ data: {}, auth: adminContext });
+    const requestId = list.accounts.find((row: { uid: string }) => row.uid === createdNurseUid)
+      .setupRequest.id;
+    await expect(page.getByText(requestId.slice(0, 8).toUpperCase())).toBeVisible();
+    await api.manageNursingAccountSantiago.run({
+      data: { uid: createdNurseUid, action: 'approve_setup', requestId },
+      auth: adminContext,
+    });
     await page.getByLabel('Correo de recuperación').fill('nurse@example.invalid');
     await page.getByLabel('Elige tu clave personal').fill('Private browser phrase 854!');
     await page.getByLabel('Repite tu nueva clave').fill('Private browser phrase 854!');
