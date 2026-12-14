@@ -1,4 +1,3 @@
-import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/censusStaffHeaderReadModel';
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import {
   executeResetDayController,
@@ -236,7 +235,13 @@ describe('censusResetDayController', () => {
 describe('censusStaffHeaderController', () => {
   describe('censusStaffHeaderController', () => {
     it('normalizes nullable staff arrays to safe arrays', () => {
-      expect(resolveHeaderStaff(null).staffSelectorsState).toEqual({
+      const empty = resolveHeaderStaff(null);
+      expect(empty.staffDetailsState).toBeNull();
+      expect(empty.staffIndicatorsState.nurseIndicators.day).toEqual({
+        extraCount: 0,
+        hasSpecialSchedule: false,
+      });
+      expect(empty.staffSelectorsState).toEqual({
         nursesDayShift: [],
         nursesNightShift: [],
         tensDayShift: [],
@@ -350,20 +355,6 @@ describe('censusStaffHeaderController', () => {
           recordDate: '2026-03-06',
         })
       ).toBe(0);
-    });
-
-    it.each([true, false])('reflects read-only access (%s) in the staff controls', readOnly => {
-      const header = buildCensusStaffHeaderReadModel({
-        readOnly,
-        stats: null,
-        accessProfile: 'default',
-      });
-      expect(header.selectorsClassName).toBe(readOnly ? 'pointer-events-none opacity-80' : '');
-      expect(header.staffDetailsState).toBeNull();
-      expect(header.staffIndicatorsState.nurseIndicators.day).toEqual({
-        extraCount: 0,
-        hasSpecialSchedule: false,
-      });
     });
   });
 });

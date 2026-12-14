@@ -20,7 +20,12 @@ import { useCensusStaffActions } from '../hooks/useCensusStaffActions';
 import { useStaffContext } from '@/context/StaffContext';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
-import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/censusStaffHeaderReadModel';
+import {
+  resolveAdmissionsCountForRecord,
+  resolveHeaderStaff,
+  resolveMovementSummaryState,
+} from '../controllers/censusStaffHeaderController';
+import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { DetailedStaffingRole } from '@/types/domain/dailyRecordStaffingDetails';
 // Keep the first paint responsive and recover interrupted panel downloads without
@@ -85,38 +90,19 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
   const staffData = useDailyRecordStaff();
   const movementsData = useDailyRecordMovements();
 
-  const { updateShiftStaff, updateDetailedStaffing } = useCensusStaffActions();
-  const { nursesList, tensList, professionalsCatalog = [] } = useStaffContext();
-  const syncProtected = useCensusSyncProtection();
+  const { professionalsCatalog = [] } = useStaffContext();
   const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
-  const [activeDetail, setActiveDetail] = React.useState<{
-    role: DetailedStaffingRole;
-    date: string;
-  } | null>(null);
   const recordDate = staffData?.date;
-  const openDetail = (role: DetailedStaffingRole) => {
-    if (recordDate && canEditDetail) setActiveDetail({ role, date: recordDate });
-  };
-  const closeDetail = () => setActiveDetail(null);
-  const readModel = buildCensusStaffHeaderReadModel({
-    readOnly,
-    stats,
-    accessProfile,
-    beds,
-    recordDate,
-    staffData,
-    movementsData,
-  });
-  const canEditDetail = !readOnly && !readModel.specialistAccess;
-  const detailScopeKey = canEditDetail && recordDate ? recordDate : null;
-  const [prevDetailScopeKey, setPrevDetailScopeKey] = React.useState(detailScopeKey);
-  if (prevDetailScopeKey !== detailScopeKey) {
-    // Discard the edit intent when its date or edit access changes.
-    setPrevDetailScopeKey(detailScopeKey);
-    if (activeDetail !== null) setActiveDetail(null);
-  }
-
+  const specialistAccess = isSpecialistCensusAccessProfile(accessProfile);
+  const canSync = !readOnly && !specialistAccess;
+  const summary =
+    stats && !specialistAccess
+      ? resolveMovementSummaryState({
+          ...movementsData,
+          admissionsCount: resolveAdmissionsCountForRecord({ beds, recordDate }),
+        })
+      : null;
   return (
     // animate-fade-in crea un stacking context propio (z auto), así que los
     // popovers de la barra (monitor Eloísa, chip de pendientes) quedaban
@@ -127,38 +113,17 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
     <div className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
       <div className="flex w-full flex-col items-stretch gap-1.5">
         <div
-          className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${!readOnly && !readModel.specialistAccess ? 'census-toolbar-with-sync' : ''}`}
+          className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${canSync ? 'census-toolbar-with-sync' : ''}`}
           data-testid="census-staff-and-sync"
         >
-          {!readModel.specialistAccess && (
-            <fieldset
-              disabled={syncProtected}
-              className="census-toolbar-staff min-w-0 flex max-w-full flex-wrap items-stretch justify-center gap-1.5"
-            >
-              <StaffSelector
-                role="nurse"
-                dayShift={readModel.staffSelectorsState.nursesDayShift}
-                nightShift={readModel.staffSelectorsState.nursesNightShift}
-                catalog={nursesList}
-                onUpdate={updateShiftStaff}
-                shiftIndicators={readModel.staffIndicatorsState.nurseIndicators}
-                onOpenDetailedStaffing={readOnly ? undefined : () => openDetail('nurse')}
-                className={`self-stretch ${readModel.selectorsClassName}`}
-              />
-              <StaffSelector
-                role="tens"
-                dayShift={readModel.staffSelectorsState.tensDayShift}
-                nightShift={readModel.staffSelectorsState.tensNightShift}
-                catalog={tensList}
-                onUpdate={updateShiftStaff}
-                shiftIndicators={readModel.staffIndicatorsState.tensIndicators}
-                onOpenDetailedStaffing={readOnly ? undefined : () => openDetail('tens')}
-                className={`self-stretch ${readModel.selectorsClassName}`}
-              />
-            </fieldset>
+          {!specialistAccess && (
+            <StaffShifts
+              key={readOnly ? 'readonly' : recordDate}
+              staff={staffData}
+              readOnly={readOnly}
+            />
           )}
-
-          {!readOnly && !readModel.specialistAccess && (
+          {canSync && (
             <div className="census-toolbar-sync relative isolate has-[[data-overlay-open]]:z-10 w-60 max-w-full shrink-0 self-stretch">
               {/* Keep shortcuts mounted while the synchronization controls load or retry. */}
               <EloisaLinksButton />
@@ -178,17 +143,17 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
 
           {/* Combined Stats Summary Card */}
           <div className="census-toolbar-summary relative flex min-w-0 max-w-full shrink-0 flex-wrap items-start justify-center gap-2 sm:flex-nowrap">
-            {readModel.showSummary && stats && (
+            {summary && stats && (
               <CensusSummarySwitcher
                 date={recordDate ?? selectedDate ?? ''}
                 stats={stats}
-                discharges={readModel.movementSummaryState.discharges}
-                transfers={readModel.movementSummaryState.transfers}
-                cmaCount={readModel.movementSummaryState.cmaCount}
-                newAdmissions={readModel.movementSummaryState.admissionsCount}
+                discharges={summary.discharges}
+                transfers={summary.transfers}
+                cmaCount={summary.cmaCount}
+                newAdmissions={summary.admissionsCount}
               />
             )}
-            {readModel.showSummary && stats && <MoaCompanionSlot />}
+            {summary && stats && <MoaCompanionSlot />}
           </div>
         </div>
       </div>
@@ -200,56 +165,102 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
           professionalsCatalog={professionalsCatalog}
         />
       )}
-
-      {canEditDetail &&
-        activeDetail &&
-        activeDetail.date === recordDate &&
-        readModel.staffDetailsState && (
-          <Suspense
-            fallback={
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Configuración detallada ${activeDetail.role === 'nurse' ? 'Enfermería' : 'TENS'}`}
-                onClick={event => {
-                  if (event.target === event.currentTarget) closeDetail();
-                }}
-              >
-                <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-slate-800">
-                      {`Configuración detallada ${activeDetail.role === 'nurse' ? 'Enfermería' : 'TENS'}`}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={closeDetail}
-                      aria-label="Cerrar modal"
-                      className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                  <p role="status" className="text-xs text-slate-600">
-                    Cargando dotación…
-                  </p>
-                </div>
-              </div>
-            }
-          >
-            <StaffShiftDetailsModal
-              isOpen={true}
-              onClose={closeDetail}
-              role={activeDetail.role}
-              initialShift="day"
-              recordDate={activeDetail.date}
-              detail={readModel.staffDetailsState}
-              nursesList={nursesList}
-              tensList={tensList}
-              onSave={updateDetailedStaffing}
-            />
-          </Suspense>
-        )}
     </div>
+  );
+});
+
+// Patient revisions update the summary, but the shift selectors only depend on staffing.
+const StaffShifts = React.memo(function StaffShifts({
+  staff,
+  readOnly,
+}: {
+  staff: ReturnType<typeof useDailyRecordStaff>;
+  readOnly: boolean;
+}) {
+  const { nursesList, tensList } = useStaffContext();
+  const { updateShiftStaff, updateDetailedStaffing } = useCensusStaffActions();
+  const syncProtected = useCensusSyncProtection();
+  const { staffSelectorsState, staffIndicatorsState, staffDetailsState } =
+    resolveHeaderStaff(staff);
+  const [role, setRole] = React.useState<DetailedStaffingRole | null>(null);
+  const closeDetail = () => setRole(null);
+  const selectorsClassName = readOnly
+    ? 'self-stretch pointer-events-none opacity-80'
+    : 'self-stretch';
+  return (
+    <>
+      {' '}
+      <fieldset
+        disabled={syncProtected}
+        className="census-toolbar-staff min-w-0 flex max-w-full flex-wrap items-stretch justify-center gap-1.5"
+      >
+        <StaffSelector
+          role="nurse"
+          dayShift={staffSelectorsState.nursesDayShift}
+          nightShift={staffSelectorsState.nursesNightShift}
+          catalog={nursesList}
+          onUpdate={updateShiftStaff}
+          shiftIndicators={staffIndicatorsState.nurseIndicators}
+          onOpenDetailedStaffing={readOnly ? undefined : () => setRole('nurse')}
+          className={selectorsClassName}
+        />
+        <StaffSelector
+          role="tens"
+          dayShift={staffSelectorsState.tensDayShift}
+          nightShift={staffSelectorsState.tensNightShift}
+          catalog={tensList}
+          onUpdate={updateShiftStaff}
+          shiftIndicators={staffIndicatorsState.tensIndicators}
+          onOpenDetailedStaffing={readOnly ? undefined : () => setRole('tens')}
+          className={selectorsClassName}
+        />
+      </fieldset>
+      {role && !readOnly && staff?.date && staffDetailsState && (
+        <Suspense
+          fallback={
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Configuración detallada ${role === 'nurse' ? 'Enfermería' : 'TENS'}`}
+              onClick={event => {
+                if (event.target === event.currentTarget) closeDetail();
+              }}
+            >
+              <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-slate-800">
+                    {`Configuración detallada ${role === 'nurse' ? 'Enfermería' : 'TENS'}`}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={closeDetail}
+                    aria-label="Cerrar modal"
+                    className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <p role="status" className="text-xs text-slate-600">
+                  Cargando dotación…
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <StaffShiftDetailsModal
+            isOpen={true}
+            onClose={closeDetail}
+            role={role}
+            initialShift="day"
+            recordDate={staff.date}
+            detail={staffDetailsState}
+            nursesList={nursesList}
+            tensList={tensList}
+            onSave={updateDetailedStaffing}
+          />
+        </Suspense>
+      )}
+    </>
   );
 });
