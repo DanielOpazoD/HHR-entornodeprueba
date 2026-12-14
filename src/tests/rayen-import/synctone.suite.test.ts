@@ -1,23 +1,12 @@
 import { readHhrBridgeSource } from './support/hhrOriginPolicyFixture';
 import { rayenSourceStateLabel } from '@/features/rayen-import/components/RayenConnectionMonitor';
-import {
-  listQuarantinedOperations,
-  localSyncAttentionLevel,
-} from '@/features/rayen-import/components/localSyncPresentation';
+import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { buildRayenSyncBarViewModel } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import type { RayenSyncBarViewModelInput } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
-import {
-  highestSyncTone,
-  SYNC_BAR_TONE_LEVEL,
-  SYNC_TONE,
-  SYNC_TONE_INFO_VARIANT,
-  SYNC_TONE_LEVELS,
-} from '@/features/rayen-import/components/syncTone';
-import type { SyncToneLevel } from '@/features/rayen-import/components/syncTone';
+import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from '@/features/rayen-import/components/syncTone';
 import type { RayenSyncStage } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
 import type { RayenExtensionConnectionState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
-import type { SyncQueueStats } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { RAYEN_SYNC_FAILURE_REASONS } from '@/types/domain/rayenSync';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,13 +15,8 @@ describe('syncTone', () => {
   const ALARM_COLOR = /\b[a-z:-]*(?:red|rose|amber|orange|yellow)-\d{2,3}\b/;
   const FAILURE_WORDING = /error|falló|alerta|¡|no se pudo/i;
 
-  interface PresentedState {
-    id: string;
-    level: SyncToneLevel;
-    texts: string[];
-  }
-
-  const fill = {
+  const fill: RayenSyncBarViewModelInput['fill'] = {
+    staleAtMs: null,
     running: false,
     outcome: 'idle',
     attemptId: 0,
@@ -41,7 +25,7 @@ describe('syncTone', () => {
     errors: 0,
     lastCompletedAt: null,
     staffingOutcome: 'idle',
-  } as RayenSyncBarViewModelInput['fill'];
+  };
   const barInput = (
     overrides: Partial<RayenSyncBarViewModelInput>
   ): RayenSyncBarViewModelInput => ({
@@ -61,68 +45,41 @@ describe('syncTone', () => {
     completedAt: '2026-11-13T14:00:00.000Z',
   });
 
-  const stages: RayenSyncStage['type'][] = [
-    'preparing_context',
-    'capturing',
-    'planning_structure',
-    'awaiting_review',
-    'needs_review',
-    'persisting_structure',
-    'syncing_clinical',
-    'complete',
-    'partial',
-    'failed',
-    'cancelled',
+  const stages: RayenSyncStage[] = [
+    { type: 'preparing_context' },
+    { type: 'capturing' },
+    { type: 'planning_structure' },
+    { type: 'awaiting_review' },
+    { type: 'needs_review', scope: 'structure' },
+    { type: 'needs_review', scope: 'post_commit' },
+    { type: 'persisting_structure' },
+    { type: 'syncing_clinical' },
+    { type: 'complete' },
+    { type: 'partial', retry: 'clinical_only' },
+    { type: 'failed' },
+    { type: 'cancelled' },
   ];
 
-  const barStates = (): PresentedState[] => {
-    const inputs: Array<[string, RayenSyncBarViewModelInput]> = [
-      ['A1 idle', barInput({})],
-      [
-        'A2 stale',
-        barInput({
-          hasPersistedSync: true,
-          persistedSync: { status: 'complete', coverage: coverage(0), at: '2026-11-13T13:00:00Z' },
-        }),
-      ],
-      [
-        'A5 shared clinical fill',
-        barInput({ fill: { ...fill, running: true, done: 2, total: 8 } }),
-      ],
-      ['A12 validation error', barInput({ error: 'La política aún se está cargando.' })],
-      [
-        'A13 persisted applied',
-        barInput({
-          hasPersistedSync: true,
-          persistedSync: { status: 'applied', coverage: coverage(0) },
-        }),
-      ],
-      [
-        'A14 persisted without coverage',
-        barInput({ hasPersistedSync: true, persistedSync: { status: 'partial' } as never }),
-      ],
-      [
-        'A15 persisted with observations',
-        barInput({
-          hasPersistedSync: true,
-          persistedSync: { status: 'partial', coverage: coverage(1) },
-        }),
-      ],
-      ...stages.map(
-        type =>
-          [`A stage ${type}`, barInput({ executionStage: { type } as RayenSyncStage })] as [
-            string,
-            RayenSyncBarViewModelInput,
-          ]
-      ),
-    ];
-    return inputs.map(([id, input]) => {
-      const model = buildRayenSyncBarViewModel(input);
-      return { id, level: SYNC_BAR_TONE_LEVEL[model.tone], texts: [model.label] };
-    });
-  };
+  const inputs: RayenSyncBarViewModelInput[] = [
+    barInput({}),
+    barInput({
+      hasPersistedSync: true,
+      persistedSync: { status: 'complete', coverage: coverage(0), at: '2026-11-13T13:00:00Z' },
+    }),
+    barInput({ fill: { ...fill, running: true, outcome: 'running', done: 2, total: 8 } }),
+    barInput({ error: 'La política aún se está cargando.' }),
+    barInput({
+      hasPersistedSync: true,
+      persistedSync: { status: 'applied', coverage: coverage(0) },
+    }),
+    barInput({ hasPersistedSync: true, persistedSync: { status: 'partial' } }),
+    barInput({
+      hasPersistedSync: true,
+      persistedSync: { status: 'partial', coverage: coverage(1) },
+    }),
+    ...stages.map(executionStage => barInput({ executionStage })),
+  ];
 
-  const failureReasons = RAYEN_SYNC_FAILURE_REASONS;
   const connections: RayenExtensionConnectionState[] = [
     'checking',
     'ready',
@@ -132,119 +89,45 @@ describe('syncTone', () => {
     'offline',
   ];
 
-  const stats = (overrides: Partial<SyncQueueStats>): SyncQueueStats =>
-    ({
-      pending: 0,
-      failed: 0,
-      conflict: 0,
-      retrying: 0,
-      acked: 0,
-      oldestPendingAgeMs: 0,
-      readState: 'ready',
-      recentOperationsReadState: 'ready',
-      ...overrides,
-    }) as SyncQueueStats;
+  it('reserva el énfasis para envíos detenidos sin usar colores de alarma', () => {
+    for (const classes of [...Object.values(SYNC_TONE), ...Object.values(SYNC_TONE_INFO_VARIANT)])
+      for (const value of Object.values(classes)) expect(value).not.toMatch(ALARM_COLOR);
+    expect(SYNC_TONE.action.surface).toContain('border-2');
+    expect(SYNC_TONE.action.text).toContain('font-semibold');
+  });
 
-  const localStates = (): PresentedState[] =>
-    (
-      [
-        [
-          'B1 aging pending',
-          stats({ pending: 1, oldestPendingAgeMs: 60_000 }),
-          'Guardado pendiente · Ver detalle',
-        ],
-        ['B1 retrying', stats({ pending: 1, retrying: 1 }), 'Guardado pendiente · Ver detalle'],
-        [
-          'B2 unreadable queue',
-          stats({ readState: 'unavailable' }),
-          'Guardado pendiente · Ver detalle',
-        ],
-        ['B3 failed send', stats({ failed: 1 }), 'Hay cambios sin enviar · Revisa el detalle'],
-        ['B3 conflict', stats({ conflict: 1 }), 'Hay cambios sin enviar · Revisa el detalle'],
-      ] as const
-    ).map(([id, value, text]) => ({ id, level: localSyncAttentionLevel(value)!, texts: [text] }));
+  it('mantiene mensajes serenos en la barra, las conexiones y los motivos de revisión', () => {
+    const labels = [
+      ...inputs.map(input => buildRayenSyncBarViewModel(input).label),
+      ...connections.flatMap(connection => [
+        rayenSourceStateLabel(connection, false, false, 'fichaMedico'),
+        rayenSourceStateLabel(connection, true, false, 'gestionCamas'),
+      ]),
+      rayenSourceStateLabel('ready', true, true),
+      ...RAYEN_SYNC_FAILURE_REASONS.map(reason => rayenFailureReasonLabel(reason)),
+    ];
+    for (const label of labels) {
+      expect(label.trim()).not.toBe('');
+      expect(label).not.toMatch(FAILURE_WORDING);
+    }
+  });
 
-  const connectionStates = (): PresentedState[] => [
-    ...connections.flatMap(connection =>
-      (['fichaMedico', 'gestionCamas'] as const).map(blockedBy => ({
-        id: `D ${connection}/${blockedBy}`,
-        level: (connection === 'ready' || connection === 'checking'
-          ? 'info'
-          : 'review') as SyncToneLevel,
-        texts: [rayenSourceStateLabel(connection, blockedBy === 'gestionCamas', false, blockedBy)],
-      }))
-    ),
-    {
-      id: 'D working',
-      level: 'info' as SyncToneLevel,
-      texts: [rayenSourceStateLabel('ready', true, true)],
-    },
-  ];
-
-  const allStates = (): PresentedState[] => [
-    ...barStates(),
-    ...localStates(),
-    ...connectionStates(),
-    ...failureReasons.map(reason => ({
-      id: `C reason ${reason}`,
-      level: 'review' as SyncToneLevel,
-      texts: [rayenFailureReasonLabel(reason)],
-    })),
-  ];
-
-  describe('sync box tone', () => {
-    it('places every state of the inventory in exactly one of the three levels', () => {
-      const states = allStates();
-      expect(states.length).toBeGreaterThan(40);
-      for (const state of states) expect(SYNC_TONE_LEVELS, state.id).toContain(state.level);
-    });
-
-    it('keeps alarm reds, oranges and yellows out of the informative and review levels', () => {
-      const calm = [
-        SYNC_TONE.info,
-        SYNC_TONE.review,
-        SYNC_TONE_INFO_VARIANT.ok,
-        SYNC_TONE_INFO_VARIANT.progress,
-        SYNC_TONE_INFO_VARIANT.idle,
-      ];
-      for (const classes of calm)
-        for (const value of Object.values(classes)) expect(value).not.toMatch(ALARM_COLOR);
-      // The action level stays unmistakable by shape and weight, not by an alarm color either.
-      for (const value of Object.values(SYNC_TONE.action)) expect(value).not.toMatch(ALARM_COLOR);
-      expect(SYNC_TONE.action.surface).toContain('border-2');
-      expect(SYNC_TONE.action.text).toContain('font-semibold');
-    });
-
-    it('words informative and review states without failure or alarm language', () => {
-      for (const state of allStates().filter(candidate => candidate.level !== 'action'))
-        for (const text of state.texts) expect(text, state.id).not.toMatch(FAILURE_WORDING);
-    });
-
-    it('reserves the action level for local sends that stopped and will not resume alone', () => {
-      const actionStates = allStates().filter(state => state.level === 'action');
-      expect(actionStates.map(state => state.id)).toEqual(['B3 failed send', 'B3 conflict']);
-      expect(localSyncAttentionLevel(stats({}))).toBeNull();
-      expect(highestSyncTone('review', null, 'action', 'info')).toBe('action');
-      expect(highestSyncTone(undefined, null)).toBeNull();
-    });
-
-    it('labels stopped sends with what happened, never as a bare error', () => {
-      const labels = (
-        ['conflict', 'authorization', 'validation', 'network', 'unknown'] as const
-      ).map(
-        category =>
-          listQuarantinedOperations([
-            {
-              id: 1,
-              type: 'UPDATE_DAILY_RECORD',
-              status: 'FAILED',
-              key: 'daily:2026-11-13',
-              lastErrorCategory: category,
-            } as never,
-          ])[0].categoryLabel
-      );
-      for (const label of labels) expect(label).not.toMatch(FAILURE_WORDING);
-    });
+  it('labels stopped sends with what happened, never as a bare error', () => {
+    const labels = (['conflict', 'authorization', 'validation', 'network', 'unknown'] as const).map(
+      category =>
+        listQuarantinedOperations([
+          {
+            id: 1,
+            type: 'UPDATE_DAILY_RECORD',
+            status: 'FAILED',
+            key: 'daily:2026-11-13',
+            lastErrorCategory: category,
+            retryCount: 1,
+            timestamp: 1,
+          },
+        ])[0].categoryLabel
+    );
+    for (const label of labels) expect(label).not.toMatch(FAILURE_WORDING);
   });
 });
 

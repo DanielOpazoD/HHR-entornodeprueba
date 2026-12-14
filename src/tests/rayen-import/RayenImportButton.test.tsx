@@ -2,99 +2,52 @@
 import { isCensusSyncProtected, trackCensusWrite } from '@/hooks/useCensusSyncProtection';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 import {
   RAYEN_EXTENSION_PROTOCOL_VERSION,
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
 } from '@/features/rayen-import/bridge/extensionHealthBridge';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
+import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
+import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
-const mocks = vi.hoisted(() => ({
-  triggerImport: vi.fn(),
-  useDailyRecordData: vi.fn(),
-  useRayenImport: vi.fn(),
-  useRayenFillProgress: vi.fn(),
-  useRayenExtensionHealth: vi.fn(),
-  refreshHealth: vi.fn(),
-  confirm: vi.fn(),
-  warmClinicalBatch: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => mocks.useRayenFillProgress(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => mocks.useRayenExtensionHealth(),
-}));
-
+const warmClinicalBatch = vi.hoisted(() => vi.fn());
 vi.mock('@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient', () => ({
-  warmRayenClinicalEnrichmentBatch: mocks.warmClinicalBatch,
-}));
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
+  warmRayenClinicalEnrichmentBatch: warmClinicalBatch,
 }));
 
 describe('RayenImportButton', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useRayenImport.mockReturnValue(
-      createRayenImportState({
-        triggerImport: mocks.triggerImport,
-        confirm: mocks.confirm,
-      })
-    );
-    mocks.useRayenFillProgress.mockReturnValue(createIdleRayenFillProgress());
-    const readyHealth = createReadyRayenExtensionHealth();
-    mocks.refreshHealth.mockResolvedValue(readyHealth);
-    mocks.useRayenExtensionHealth.mockReturnValue({
-      ...readyHealth,
-      refresh: mocks.refreshHealth,
-    });
+    resetRayenButton();
+    warmClinicalBatch.mockReset();
   });
 
   it('keeps provenance in history while the operational source stays compact', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSync: {
-          at: '2026-07-13T18:32:00.000Z',
-          by: 'Daniel Opazo',
-        },
-        rayenSyncHistory: [
-          {
-            id: 'run-provenance',
-            startedAt: '2026-07-13T18:32:00.000Z',
-            completedAt: '2026-07-13T18:33:00.000Z',
-            by: 'Daniel Opazo',
-            status: 'applied',
-            coverage: {
-              total: 10,
-              completed: 10,
-              errors: 0,
-              sourceErrors: 0,
-              completedAt: '2026-07-13T18:33:00.000Z',
-            },
-            changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
-            source: {
-              extensionVersion: '0.6.0',
-              fichaMedico: 'ready',
-              gestionCamas: 'ready',
-            },
-          },
-        ],
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSync: {
+        at: '2026-07-13T18:32:00.000Z',
+        by: 'Daniel Opazo',
       },
+      rayenSyncHistory: [
+        {
+          id: 'run-provenance',
+          startedAt: '2026-07-13T18:32:00.000Z',
+          completedAt: '2026-07-13T18:33:00.000Z',
+          by: 'Daniel Opazo',
+          status: 'applied',
+          coverage: {
+            total: 10,
+            completed: 10,
+            errors: 0,
+            sourceErrors: 0,
+            completedAt: '2026-07-13T18:33:00.000Z',
+          },
+          changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
+          source: {
+            extensionVersion: '0.6.0',
+            fichaMedico: 'ready',
+            gestionCamas: 'ready',
+          },
+        },
+      ],
     });
     mocks.useRayenFillProgress.mockReturnValue({
       running: false,
@@ -133,8 +86,6 @@ describe('RayenImportButton', () => {
   });
 
   it('separates extension connectivity from the first successful synchronization', async () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
-
     render(<RayenImportButton />);
 
     expect(screen.getByText('Conectada')).toBeInTheDocument();
@@ -146,32 +97,30 @@ describe('RayenImportButton', () => {
   });
 
   it('projects the route-selected date while its replacement record is still loading', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        date: '2026-08-07',
-        rayenSyncHistory: [
-          {
-            id: 'run-stale-date',
-            startedAt: '2026-08-07T18:32:00.000Z',
+    mocks.useDailyRecordRecord.mockReturnValue({
+      date: '2026-08-07',
+      rayenSyncHistory: [
+        {
+          id: 'run-stale-date',
+          startedAt: '2026-08-07T18:32:00.000Z',
+          completedAt: '2026-08-07T18:33:00.000Z',
+          by: 'Profesional del día anterior',
+          status: 'applied',
+          coverage: {
+            total: 1,
+            completed: 1,
+            errors: 0,
+            sourceErrors: 0,
             completedAt: '2026-08-07T18:33:00.000Z',
-            by: 'Profesional del día anterior',
-            status: 'applied',
-            coverage: {
-              total: 1,
-              completed: 1,
-              errors: 0,
-              sourceErrors: 0,
-              completedAt: '2026-08-07T18:33:00.000Z',
-            },
-            changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 1 },
-            source: {
-              extensionVersion: '0.6.0',
-              fichaMedico: 'ready',
-              gestionCamas: 'ready',
-            },
           },
-        ],
-      },
+          changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 1 },
+          source: {
+            extensionVersion: '0.6.0',
+            fichaMedico: 'ready',
+            gestionCamas: 'ready',
+          },
+        },
+      ],
     });
 
     render(<RayenImportButton selectedDate="2026-08-08" />);
@@ -186,7 +135,6 @@ describe('RayenImportButton', () => {
   });
 
   it('counts administrative discharges and crib repairs when reviewing a sync', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({
         isPreviewOpen: true,
@@ -208,7 +156,7 @@ describe('RayenImportButton', () => {
   });
 
   it('keeps a terminal execution labelled with the date it actually synchronized', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-08-08' } });
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-08-08' });
     mocks.useRayenImport.mockReturnValue({
       ...mocks.useRayenImport(),
       execution: {
@@ -229,12 +177,10 @@ describe('RayenImportButton', () => {
   });
 
   it('does not recreate legacy provenance outside the versioned history', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSync: {
-          at: '2026-07-13T18:32:00.000Z',
-          by: 'Daniel Opazo',
-        },
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSync: {
+        at: '2026-07-13T18:32:00.000Z',
+        by: 'Daniel Opazo',
       },
     });
 
@@ -253,14 +199,12 @@ describe('RayenImportButton', () => {
   });
 
   it('checks extension health before the existing reviewed synchronization action', async () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
-
     render(<RayenImportButton />);
     fireEvent.click(screen.getByRole('button', { name: 'Sincronizar' }));
 
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
     // The clinical save's server instance starts booting with the run, not at its end.
-    expect(mocks.warmClinicalBatch).toHaveBeenCalledOnce();
+    expect(warmClinicalBatch).toHaveBeenCalledOnce();
     expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
     expect(mocks.refreshHealth).toHaveBeenCalledWith({
       timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
@@ -277,7 +221,7 @@ describe('RayenImportButton', () => {
   });
 
   it('abandons a pending preflight when the selected day changes during a write', async () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-01-03' } });
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-01-03' });
     let finish!: () => void;
     const write = trackCensusWrite(
       new Promise<void>(resolve => {
@@ -298,7 +242,6 @@ describe('RayenImportButton', () => {
   });
 
   it('starts only one preflight and one import when the button is clicked twice rapidly', async () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     let resolveHealth!: (value: ReturnType<typeof mocks.useRayenExtensionHealth>) => void;
     mocks.refreshHealth.mockImplementationOnce(
       () =>
@@ -320,7 +263,7 @@ describe('RayenImportButton', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
-    expect(mocks.warmClinicalBatch).toHaveBeenCalledOnce();
+    expect(warmClinicalBatch).toHaveBeenCalledOnce();
     expect(isCensusSyncProtected()).toBe(false);
   });
 
@@ -342,7 +285,6 @@ describe('RayenImportButton', () => {
         'Gestión de Camas no está abierta. Se requieren Ficha Médico y Gestión de Camas para sincronizar.',
       canSync: false,
     };
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenExtensionHealth.mockReturnValue({
       ...blockedHealth,
       refresh: mocks.refreshHealth,
@@ -396,7 +338,6 @@ describe('RayenImportButton', () => {
       message: 'Abre Ficha Médico e inicia sesión.',
       canSync: false,
     };
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenExtensionHealth.mockReturnValue({
       ...blockedHealth,
       refresh: mocks.refreshHealth,
@@ -415,13 +356,33 @@ describe('RayenImportButton', () => {
   });
 
   it('explains a partial result and retries through the existing reviewed flow', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSync: {
-          at: '2026-07-14T10:00:00.000Z',
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSync: {
+        at: '2026-07-14T10:00:00.000Z',
+        by: 'Daniel Opazo',
+        runId: 'run-1',
+        status: 'partial',
+        coverage: {
+          total: 11,
+          completed: 10,
+          errors: 1,
+          sourceErrors: 1,
+          completedAt: '2026-07-14T10:03:00.000Z',
+        },
+      },
+      rayenSyncHistory: [
+        {
+          id: 'run-1',
+          startedAt: '2026-07-14T10:00:00.000Z',
+          completedAt: '2026-07-14T10:03:00.000Z',
           by: 'Daniel Opazo',
-          runId: 'run-1',
           status: 'partial',
+          structuralReview: {
+            structureConfirmed: true,
+            historicalCorrectionsPending: false,
+            historicalCorrectionsRequireFreshCapture: false,
+            isolatedConflicts: 0,
+          },
           coverage: {
             total: 11,
             completed: 10,
@@ -429,32 +390,10 @@ describe('RayenImportButton', () => {
             sourceErrors: 1,
             completedAt: '2026-07-14T10:03:00.000Z',
           },
+          changes: { admissions: 1, updates: 2, moves: 0, discharges: 0, unchanged: 8 },
+          source: { fichaMedico: 'ready', gestionCamas: 'ready' },
         },
-        rayenSyncHistory: [
-          {
-            id: 'run-1',
-            startedAt: '2026-07-14T10:00:00.000Z',
-            completedAt: '2026-07-14T10:03:00.000Z',
-            by: 'Daniel Opazo',
-            status: 'partial',
-            structuralReview: {
-              structureConfirmed: true,
-              historicalCorrectionsPending: false,
-              historicalCorrectionsRequireFreshCapture: false,
-              isolatedConflicts: 0,
-            },
-            coverage: {
-              total: 11,
-              completed: 10,
-              errors: 1,
-              sourceErrors: 1,
-              completedAt: '2026-07-14T10:03:00.000Z',
-            },
-            changes: { admissions: 1, updates: 2, moves: 0, discharges: 0, unchanged: 8 },
-            source: { fichaMedico: 'ready', gestionCamas: 'ready' },
-          },
-        ],
-      },
+      ],
     });
 
     render(<RayenImportButton />);

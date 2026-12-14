@@ -1,54 +1,11 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
-
-const mocks = vi.hoisted(() => ({
-  triggerImport: vi.fn(),
-  useDailyRecordData: vi.fn(),
-  useRayenImport: vi.fn(),
-  useRayenFillProgress: vi.fn(),
-  useRayenExtensionHealth: vi.fn(),
-  refreshHealth: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => mocks.useRayenFillProgress(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => mocks.useRayenExtensionHealth(),
-}));
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
-}));
 
 describe('RayenImportButton history and progress', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useRayenImport.mockReturnValue(
-      createRayenImportState({
-        triggerImport: mocks.triggerImport,
-      })
-    );
-    mocks.useRayenFillProgress.mockReturnValue(createIdleRayenFillProgress());
-    const readyHealth = createReadyRayenExtensionHealth();
-    mocks.refreshHealth.mockResolvedValue(readyHealth);
-    mocks.useRayenExtensionHealth.mockReturnValue({
-      ...readyHealth,
-      refresh: mocks.refreshHealth,
-    });
-  });
+  beforeEach(() => resetRayenButton());
 
   it.each([
     { running: false, done: 0, total: 0, outcome: 'idle' },
@@ -57,7 +14,7 @@ describe('RayenImportButton history and progress', () => {
     { running: false, done: 19, total: 19, outcome: 'complete' },
     { running: false, done: 19, total: 19, outcome: 'partial' },
   ])('keeps one fixed-height compact slot for progress: %j', progress => {
-    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-09-05' } });
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-09-05' });
     mocks.useRayenFillProgress.mockReturnValue({ ...mocks.useRayenFillProgress(), ...progress });
     if (progress.running || progress.outcome !== 'idle') {
       mocks.useRayenImport.mockReturnValue({
@@ -87,26 +44,24 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('keeps complete clinical coverage separate from a partial Camas source', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSyncHistory: [
-          {
-            id: 'run-camas',
-            startedAt: '2026-07-14T10:00:00.000Z',
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSyncHistory: [
+        {
+          id: 'run-camas',
+          startedAt: '2026-07-14T10:00:00.000Z',
+          completedAt: '2026-07-14T10:03:00.000Z',
+          by: 'Daniel Opazo',
+          status: 'partial',
+          coverage: {
+            total: 11,
+            completed: 11,
+            errors: 0,
+            sourceErrors: 0,
             completedAt: '2026-07-14T10:03:00.000Z',
-            by: 'Daniel Opazo',
-            status: 'partial',
-            coverage: {
-              total: 11,
-              completed: 11,
-              errors: 0,
-              sourceErrors: 0,
-              completedAt: '2026-07-14T10:03:00.000Z',
-            },
-            source: { fichaMedico: 'ready', gestionCamas: 'missing' },
           },
-        ],
-      },
+          source: { fichaMedico: 'ready', gestionCamas: 'missing' },
+        },
+      ],
     });
     render(<RayenImportButton />);
     await act(async () => {
@@ -119,34 +74,32 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('shows what was structurally omitted instead of a generic partial message', async () => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSyncHistory: [
-          {
-            id: 'run-structural',
-            startedAt: '2026-08-23T22:00:00.000Z',
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSyncHistory: [
+        {
+          id: 'run-structural',
+          startedAt: '2026-08-23T22:00:00.000Z',
+          completedAt: '2026-08-23T22:01:00.000Z',
+          by: 'Operador',
+          status: 'partial',
+          changes: { admissions: 1, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
+          coverage: {
+            total: 10,
+            completed: 10,
+            errors: 0,
+            sourceErrors: 0,
             completedAt: '2026-08-23T22:01:00.000Z',
-            by: 'Operador',
-            status: 'partial',
-            changes: { admissions: 1, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
-            coverage: {
-              total: 10,
-              completed: 10,
-              errors: 0,
-              sourceErrors: 0,
-              completedAt: '2026-08-23T22:01:00.000Z',
-            },
-            structuralReview: {
-              structureConfirmed: true,
-              historicalCorrectionsPending: false,
-              historicalCorrectionsRequireFreshCapture: false,
-              isolatedConflicts: 1,
-              issues: [{ bedId: 'H5C2', reason: 'occupied-local-bed' }],
-            },
-            source: { fichaMedico: 'ready', gestionCamas: 'ready' },
           },
-        ],
-      },
+          structuralReview: {
+            structureConfirmed: true,
+            historicalCorrectionsPending: false,
+            historicalCorrectionsRequireFreshCapture: false,
+            isolatedConflicts: 1,
+            issues: [{ bedId: 'H5C2', reason: 'occupied-local-bed' }],
+          },
+          source: { fichaMedico: 'ready', gestionCamas: 'ready' },
+        },
+      ],
     });
 
     render(<RayenImportButton />);
@@ -175,29 +128,27 @@ describe('RayenImportButton history and progress', () => {
       isolatedConflicts: 0,
       deferredHistoricalAdmissionBedIds: ['H5C2'],
     };
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSync: {
-          at: '2026-08-23T22:00:00.000Z',
-          by: 'Operador',
-          runId: 'run-deferred-history',
-          status: 'complete',
-          coverage,
-        },
-        rayenSyncHistory: [
-          {
-            id: 'run-deferred-history',
-            startedAt: '2026-08-23T22:00:00.000Z',
-            completedAt: '2026-08-23T22:01:00.000Z',
-            by: 'Operador',
-            status: 'complete',
-            changes: { admissions: 1, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
-            coverage,
-            structuralReview,
-            source: { fichaMedico: 'ready', gestionCamas: 'ready' },
-          },
-        ],
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSync: {
+        at: '2026-08-23T22:00:00.000Z',
+        by: 'Operador',
+        runId: 'run-deferred-history',
+        status: 'complete',
+        coverage,
       },
+      rayenSyncHistory: [
+        {
+          id: 'run-deferred-history',
+          startedAt: '2026-08-23T22:00:00.000Z',
+          completedAt: '2026-08-23T22:01:00.000Z',
+          by: 'Operador',
+          status: 'complete',
+          changes: { admissions: 1, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
+          coverage,
+          structuralReview,
+          source: { fichaMedico: 'ready', gestionCamas: 'ready' },
+        },
+      ],
     });
 
     render(<RayenImportButton />);
@@ -214,21 +165,20 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('shows the empty history state, closes with Escape and restores focus', async () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     render(<RayenImportButton />);
     const historyButton = screen.getByRole('button', {
       name: 'Abrir historial de sincronización del día, 0 eventos',
     });
     historyButton.focus();
     fireEvent.click(historyButton);
-    expect(screen.getByText('Sin sincronizaciones registradas')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Historial de sincronización · hoy' });
+    expect(dialog).toHaveTextContent('Sin sincronizaciones registradas');
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Historial de sincronización · hoy' })).toBeNull();
+    expect(dialog).not.toBeInTheDocument();
     await waitFor(() => expect(historyButton).toHaveFocus());
   });
 
   it('keeps the primary action width stable while the connection is checked', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenExtensionHealth.mockReturnValue({
       connection: 'checking',
       report: null,
@@ -243,7 +193,6 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('shows real clinical-fill progress without an invented global percentage', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenImport.mockReturnValue({
       ...mocks.useRayenImport(),
       execution: {
@@ -272,7 +221,6 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('blocks a second import while a shared clinical fill survives a remount', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     mocks.useRayenFillProgress.mockReturnValue({
       running: true,
       done: 2,
@@ -297,7 +245,6 @@ describe('RayenImportButton history and progress', () => {
   it.each(['complete', 'partial', 'cancelled'] as const)(
     'keeps canonical %s visuals while a surviving worker only blocks a duplicate capture',
     type => {
-      mocks.useDailyRecordData.mockReturnValue({ record: {} });
       mocks.useRayenImport.mockReturnValue({
         ...mocks.useRayenImport(),
         execution: {

@@ -4,7 +4,11 @@ import type {
   SyncQueueStats,
 } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { discardQuarantinedSyncTask, retryQuarantinedSyncTask } from '@/services/storage/sync';
-import { listQuarantinedOperations, targetLabelFromKey } from './localSyncPresentation';
+import {
+  getLocalSyncStatus,
+  listQuarantinedOperations,
+  targetLabelFromKey,
+} from './localSyncPresentation';
 import { SYNC_TONE, SYNC_TONE_ICON } from './syncTone';
 
 // A stopped send does not resume alone (SAVE-01): its guidance and discard decisions take the action
@@ -35,18 +39,13 @@ export const RayenSyncQueueDetails: React.FC<{
       .filter(view => operations.some(op => op.id === view.id && op.projectionReleased))
       .map(view => view.id)
   );
-  // Retrying tasks are already included in pending. Stopped sends do not go out by themselves:
-  // they are counted apart, for review, never as about to be sent.
-  const stopped = stats.failed + stats.conflict;
-  const total = stats.pending + stopped;
+  const { stopped, unavailable, hasDetails } = getLocalSyncStatus(stats);
   const summary = [
     stats.pending > 0 && `${stats.pending} por enviar`,
     stopped > 0 && `${stopped} por revisar`,
   ]
     .filter(Boolean)
     .join(' · ');
-  const unavailable =
-    stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable';
   const run = async (id: number, action: (taskId: number) => Promise<boolean>) => {
     setBusy(true);
     setActionFailed(false);
@@ -62,7 +61,7 @@ export const RayenSyncQueueDetails: React.FC<{
   };
   return (
     <>
-      {(total > 0 || unavailable) && (
+      {hasDetails && (
         <section
           className="mt-3 border-t border-slate-100 pt-2 text-[11px]"
           data-testid="rayen-local-sync-details"

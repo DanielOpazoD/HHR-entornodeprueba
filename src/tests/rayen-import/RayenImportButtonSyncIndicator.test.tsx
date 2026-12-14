@@ -1,34 +1,10 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from '@/features/rayen-import/components/syncTone';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
+import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
+import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
-const mocks = vi.hoisted(() => ({
-  useDailyRecordData: vi.fn(),
-  useRayenImport: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => createIdleRayenFillProgress(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => ({
-    ...createReadyRayenExtensionHealth({ report: null }),
-    refresh: vi.fn(),
-  }),
-}));
 vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({
   useSyncQueueMonitor: () => ({
     stats: { pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 },
@@ -36,33 +12,29 @@ vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({
     refresh: vi.fn(),
   }),
 }));
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
-}));
 
 describe('RayenImportButton sync indicator', () => {
   beforeEach(() => {
-    mocks.useDailyRecordData.mockReturnValue({
-      record: {
-        rayenSync: {
-          at: '2026-07-14T10:00:00.000Z',
+    resetRayenButton({ report: null });
+    mocks.useDailyRecordRecord.mockReturnValue({
+      rayenSync: {
+        at: '2026-07-14T10:00:00.000Z',
+        by: 'Daniel Opazo',
+        runId: 'run-partial',
+        status: 'partial',
+        coverage: { total: 10, completed: 9, errors: 1, sourceErrors: 0 },
+      },
+      rayenSyncHistory: [
+        {
+          id: 'run-partial',
+          startedAt: '2026-07-14T10:00:00.000Z',
+          completedAt: '2026-07-14T10:02:00.000Z',
           by: 'Daniel Opazo',
-          runId: 'run-partial',
           status: 'partial',
           coverage: { total: 10, completed: 9, errors: 1, sourceErrors: 0 },
+          changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
         },
-        rayenSyncHistory: [
-          {
-            id: 'run-partial',
-            startedAt: '2026-07-14T10:00:00.000Z',
-            completedAt: '2026-07-14T10:02:00.000Z',
-            by: 'Daniel Opazo',
-            status: 'partial',
-            coverage: { total: 10, completed: 9, errors: 1, sourceErrors: 0 },
-            changes: { admissions: 0, updates: 0, moves: 0, discharges: 0, unchanged: 10 },
-          },
-        ],
-      },
+      ],
     });
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({

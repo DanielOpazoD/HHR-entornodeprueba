@@ -5,6 +5,7 @@ import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
+import { getLocalSyncStatus } from './localSyncPresentation';
 import { RayenSyncQueueDetails } from './RayenSyncQueueDetails';
 
 const LOCAL_SYNC_QUEUE_PAGE_SIZE = 12;
@@ -23,11 +24,7 @@ export const LocalSyncQueueModal: React.FC<LocalSyncQueueModalProps> = ({ isOpen
   });
 
   const isAdmin = isAdminAppRole(role);
-  const totalQueued = queue.stats.pending + queue.stats.failed + queue.stats.conflict;
-  const unavailable =
-    queue.stats.readState === 'unavailable' ||
-    queue.stats.recentOperationsReadState === 'unavailable';
-  const hasItems = totalQueued > 0 || unavailable;
+  const { hasDetails } = getLocalSyncStatus(queue.stats);
 
   return (
     <BaseModal
@@ -40,7 +37,7 @@ export const LocalSyncQueueModal: React.FC<LocalSyncQueueModalProps> = ({ isOpen
       dataTestId="local-sync-queue-modal"
     >
       <div className="space-y-3">
-        {hasItems ? (
+        {hasDetails ? (
           <RayenSyncQueueDetails
             stats={queue.stats}
             operations={queue.operations.slice(0, operationLimit)}
