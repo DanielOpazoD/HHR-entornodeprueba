@@ -82,7 +82,7 @@ const readPatientSources = async ({
   };
   const toDeviceRead = async (report: DeviceReport): Promise<DeviceRead> => {
     if (report.error || report.errorCode) {
-      performance.recordTimeout(report.error || report.errorCode);
+      performance.recordTimeout(report.errorCode ?? report.error);
       throw Object.assign(new Error(report.error || report.errorCode), {
         errorCode: report.errorCode,
       });
@@ -121,7 +121,8 @@ const readPatientSources = async ({
       );
     } catch (error) {
       deps.signal?.throwIfAborted();
-      if (!canRetryClinicalRead(error)) throw error;
+      if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError')
+        throw error;
       const failure = decodeClinicalReadRejection(error);
       // A lost aggregate response consumed the first attempt for every section.
       // Individual channels get one recovery attempt, never a second full bundle.
@@ -144,10 +145,20 @@ const readPatientSources = async ({
         retryClinicalReadOnce(readDevices, () => false, countRetry, deps.signal)
       ),
       selected('history', () =>
-        retryClinicalReadOnce(readHistory, result => Boolean(result.error), countRetry, deps.signal)
+        retryClinicalReadOnce(
+          readHistory,
+          result => Boolean(result.error || result.errorCode),
+          countRetry,
+          deps.signal
+        )
       ),
       selected('forms', () =>
-        retryClinicalReadOnce(readForms, result => Boolean(result.error), countRetry, deps.signal)
+        retryClinicalReadOnce(
+          readForms,
+          result => Boolean(result.error || result.errorCode),
+          countRetry,
+          deps.signal
+        )
       ),
     ]);
     deps.signal?.throwIfAborted();
@@ -166,7 +177,10 @@ const readPatientSources = async ({
   const historyResult = (async (): Promise<
     PromiseSettledResult<Awaited<ReturnType<typeof readHistory>>>
   > => {
-    if (!bundle.history.error || !canRetryClinicalRead(bundle.history))
+    if (
+      (!bundle.history.error && !bundle.history.errorCode) ||
+      !canRetryClinicalRead(bundle.history)
+    )
       return fulfilled(bundle.history);
     countRetry();
     return settleOnce(readHistory, deps.signal);
@@ -174,7 +188,8 @@ const readPatientSources = async ({
   const formsResult = (async (): Promise<
     PromiseSettledResult<Awaited<ReturnType<typeof readForms>>>
   > => {
-    if (!bundle.forms.error || !canRetryClinicalRead(bundle.forms)) return fulfilled(bundle.forms);
+    if ((!bundle.forms.error && !bundle.forms.errorCode) || !canRetryClinicalRead(bundle.forms))
+      return fulfilled(bundle.forms);
     countRetry();
     return settleOnce(readForms, deps.signal);
   })();

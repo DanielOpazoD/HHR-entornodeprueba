@@ -15,6 +15,8 @@ import { mergeReportVitals } from './domain/mergeReportVitals';
 import { inferNursingShifts, type NursingActivityObservation } from './domain/inferNursingShifts';
 import { createConcurrencyGate } from './domain/concurrencyGate';
 import { parseFluidBalance } from './mapping/parseFluidBalance';
+import { decodeClinicalReadRejection } from './domain/clinicalReadRetry';
+import { decodeClinicalReadFailure, type ClinicalReadFailure } from './contracts/clinicalReadError';
 import { readClinicalPatientSources } from './domain/clinicalPatientReaders';
 import { collectClinicalFillCandidates } from './domain/clinicalFillCandidates';
 import { createClinicalCheckpointAccumulator } from './domain/clinicalCheckpointAccumulator';
@@ -57,6 +59,18 @@ export type {
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+// Preserve the old text classifier for senders without explicit codes.
+const rejectedFailure = (reason: unknown) =>
+  reason && typeof reason === 'object' && 'errorCode' in reason && reason.errorCode !== undefined
+    ? decodeClinicalReadRejection(reason)
+    : message(reason);
+
+const readFailure = (result: PromiseSettledResult<ClinicalReadFailure> | { status: 'skipped' }) => {
+  if (result.status === 'skipped') return undefined;
+  if (result.status === 'rejected') return rejectedFailure(result.reason);
+  return result.value.errorCode !== undefined ? result.value : result.value.error;
+};
 
 const READ_CONCURRENCY = 4;
 export { countClinicalFillEligiblePatients } from './domain/clinicalFillCandidates';
@@ -165,10 +179,29 @@ export const runClinicalFill = async (
   ): Promise<void> => {
     const encId = patient.clinicalEpisodeId;
     if (!encId) return;
-    const reportPatientError = (source: ClinicalFillError['source'], errorMessage: string): void =>
-      void summary.errors.push(
-        buildClinicalFillError({ bedId, clinicalEpisodeId: encId, source, error: errorMessage })
+    const reportPatientError = (
+      source: ClinicalFillError['source'],
+      failure: string | ClinicalReadFailure
+    ): void => {
+      const { error, errorCode } =
+        typeof failure === 'string'
+          ? { error: failure }
+          : failure.errorCode === undefined
+            ? failure
+            : decodeClinicalReadFailure(failure);
+      summary.errors.push(
+        buildClinicalFillError({
+          bedId,
+          clinicalEpisodeId: encId,
+          source,
+          error: error || 'No se pudo verificar la fuente.',
+          ...(errorCode && {
+            cause: errorCode,
+            reason: errorCode === 'source_timeout' ? 'source_timeout' : 'source_unavailable',
+          }),
+        })
       );
+    };
     let merged = patient;
     let historicalCudyrPatched = false;
     const recordIncrementalFacts = createClinicalCheckpointAccumulator(
@@ -205,7 +238,7 @@ export const runClinicalFill = async (
         },
       });
     if (deviceResult.status === 'rejected') {
-      reportPatientError('devices', message(deviceResult.reason));
+      reportPatientError('devices', rejectedFailure(deviceResult.reason));
     } else if (deviceResult.status === 'fulfilled') {
       try {
         merged = mergeClinicalDeviceRead(merged, deviceResult.value, fecha, deps, carryover);
@@ -215,17 +248,14 @@ export const runClinicalFill = async (
     }
     // Eloísa lists the alerts active now: a failed, skipped or missing read keeps the stored ones
     // and the next sync reads them again. Only its timeout is counted, as for the other sources.
-    performance.recordTimeout(alertsRead?.error);
+    performance.recordTimeout(alertsRead?.errorCode ?? alertsRead?.error);
     if (alertsRead && !alertsRead.error && !alertsRead.errorCode && !alertsRead.skipped) {
       const clinicalAlerts = parseClinicalAlerts(alertsRead.alerts);
       if (clinicalAlerts !== null) merged = { ...merged, clinicalAlerts };
     }
-    performance.recordTimeout(fluidBalanceRead?.error);
+    performance.recordTimeout(fluidBalanceRead?.errorCode ?? fluidBalanceRead?.error);
     if (fluidBalanceRead?.error || fluidBalanceRead?.errorCode) {
-      reportPatientError(
-        'fluid_balance',
-        fluidBalanceRead.error || 'No se pudo verificar el balance.'
-      );
+      reportPatientError('fluid_balance', fluidBalanceRead);
     }
     if (fluidBalanceRead && !fluidBalanceRead.error && !fluidBalanceRead.errorCode) {
       try {
@@ -240,26 +270,18 @@ export const runClinicalFill = async (
       }
     }
     // One forms read supplies both scales and vital signs.
-    const formsReadError =
-      formsResult.status === 'rejected'
-        ? message(formsResult.reason)
-        : formsResult.status === 'fulfilled'
-          ? formsResult.value.error
-          : undefined;
-    if (formsResult.status === 'fulfilled') performance.recordTimeout(formsResult.value.error);
+    const formsReadError = readFailure(formsResult);
+    if (formsResult.status === 'fulfilled')
+      performance.recordTimeout(formsResult.value.errorCode ?? formsResult.value.error);
     if (formsReadError) {
       reportPatientError('scales', formsReadError);
       reportPatientError('vitals', formsReadError);
     }
     const forms =
       formsResult.status === 'fulfilled' && !formsReadError ? formsResult.value.forms : [];
-    const historyReadError =
-      historyResult.status === 'rejected'
-        ? message(historyResult.reason)
-        : historyResult.status === 'fulfilled'
-          ? historyResult.value.error
-          : undefined;
-    if (historyResult.status === 'fulfilled') performance.recordTimeout(historyResult.value.error);
+    const historyReadError = readFailure(historyResult);
+    if (historyResult.status === 'fulfilled')
+      performance.recordTimeout(historyResult.value.errorCode ?? historyResult.value.error);
     if (historyReadError) {
       if (!clinicallyClosed) reportPatientError('scales', historyReadError);
       reportPatientError('staffing', historyReadError);

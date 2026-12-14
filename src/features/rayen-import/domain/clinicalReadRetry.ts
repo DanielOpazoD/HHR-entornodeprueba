@@ -2,10 +2,15 @@ import { decodeClinicalReadFailure } from '../contracts/clinicalReadError';
 
 export const decodeClinicalReadRejection = (failure: unknown) => {
   const value = failure && typeof failure === 'object' ? failure : {};
-  return decodeClinicalReadFailure({
-    error: 'error' in value ? value.error : 'message' in value ? value.message : String(failure),
-    errorCode: 'errorCode' in value ? value.errorCode : undefined,
-  });
+  const errorCode = 'errorCode' in value ? value.errorCode : undefined;
+  const detail = 'error' in value ? value.error : 'message' in value ? value.message : undefined;
+  return decodeClinicalReadFailure(
+    {
+      error: detail ?? (errorCode === undefined ? String(failure) : undefined),
+      errorCode,
+    },
+    'No se pudo verificar la fuente clínica.'
+  );
 };
 
 /** Cancellation and permanent refusals must not start another source request. */
@@ -13,7 +18,14 @@ export const canRetryClinicalRead = (failure: unknown): boolean => {
   if (failure && typeof failure === 'object' && 'name' in failure && failure.name === 'AbortError')
     return false;
   const code = decodeClinicalReadRejection(failure).errorCode;
-  return code !== 'permission_denied' && code !== 'invalid_request' && code !== 'unexpected';
+  // Repeating a request cannot renew a session. Episode authorization has its
+  // own snapshot recovery and remains retryable.
+  return (
+    code === 'source_timeout' ||
+    code === 'source_unavailable' ||
+    code === 'invalid_response' ||
+    code === 'episode_not_authorized'
+  );
 };
 
 /**

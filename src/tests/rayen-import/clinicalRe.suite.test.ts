@@ -208,13 +208,35 @@ describe('clinicalReadRetry', () => {
       expect(onRetry).not.toHaveBeenCalled();
     });
 
-    it.each(['permission_denied', 'invalid_request', 'future_unknown_code'])(
-      'does not retry explicit permanent code %s',
+    it.each([
+      'permission_denied',
+      'session_required',
+      'session_changed',
+      'batch_field_changed',
+      'invalid_request',
+      'future_unknown_code',
+    ])('does not retry explicit permanent code %s', async errorCode => {
+      const failure = { forms: [], error: 'timeout text must not override code', errorCode };
+      const read = vi.fn().mockResolvedValue(failure);
+      expect(await retryClinicalReadOnce(read, () => true, vi.fn())).toBe(failure);
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['episode_not_authorized', 'invalid_response', 'source_unavailable'])(
+      'still permits one recovery after %s',
       async errorCode => {
-        const failure = { forms: [], error: 'timeout text must not override code', errorCode };
-        const read = vi.fn().mockResolvedValue(failure);
-        expect(await retryClinicalReadOnce(read, () => true, vi.fn())).toBe(failure);
-        expect(read).toHaveBeenCalledTimes(1);
+        const read = vi
+          .fn<() => Promise<{ errorCode?: string; forms?: unknown[] }>>()
+          .mockResolvedValueOnce({ errorCode })
+          .mockResolvedValueOnce({ forms: [] });
+        const onRetry = vi.fn();
+        const result = await retryClinicalReadOnce(
+          read,
+          value => Boolean(value.errorCode),
+          onRetry
+        );
+        expect(result).toEqual({ forms: [] });
+        expect(onRetry).toHaveBeenCalledTimes(1);
       }
     );
 
