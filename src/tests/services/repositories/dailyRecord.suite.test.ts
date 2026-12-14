@@ -1,5 +1,5 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import { buildDischargeEntries } from '@/features/census/controllers/patientMovementDischargeMutationController';
+import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
 import { resolveConflictSnapshotRecoveryState } from '@/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
@@ -305,23 +305,25 @@ describe('dailyRecordCensusIncidentRegression', () => {
         admissionDate: '2026-06-28',
         location: 'Sala Hospitalizados',
       };
-      const { discharges } = buildDischargeEntries({
-        patient: budegutu,
+      const local = makeRecord('2026-07-01T13:24:23.000Z');
+      const discharge = resolveAddDischargeMovement({
+        record: { ...local, beds: { H2C2: budegutu } },
+        bedsCatalog: [],
         bedId: 'H2C2',
+        createEmptyPatient,
+        createId: () => 'discharge-budegutu-2026-07-01',
         payload: {
           status: 'Vivo',
           type: 'Domicilio (Habitual)',
           time: '13:24',
           dischargeTarget: 'mother',
         },
-        resolvedMovementDate: '2026-07-01',
-        createId: () => 'discharge-budegutu-2026-07-01',
       });
+      if (!discharge.ok) throw new Error(discharge.error.code);
 
       const remote = makeRecord('2026-07-01T13:30:00.000Z');
       remote.discharges = [];
-      const local = makeRecord('2026-07-01T13:24:23.000Z');
-      local.discharges = discharges;
+      local.discharges = discharge.value.updatedRecord.discharges;
 
       const resolved = resolveDailyRecordConflict(remote, local);
 

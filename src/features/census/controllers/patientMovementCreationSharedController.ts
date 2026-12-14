@@ -1,9 +1,16 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { BedDefinition } from '@/types/domain/beds';
+import type { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-import { ControllerResult, failWithCode, ok } from '@/features/census/controllers/controllerResult';
+import type { MovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
+import type { MovementStamp } from '@/application/census/movementRowBuilder';
+import { resolveMovementDisplayDate } from './censusMovementDatePresentationController';
+import {
+  type ControllerResult,
+  failWithCode,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 
 export type MovementCreationErrorCode = 'BED_NOT_FOUND' | 'SOURCE_BED_EMPTY';
 
@@ -21,32 +28,50 @@ export interface MovementAuditEntry {
   clinicalEpisodeId?: string;
 }
 
-export const resolveMovementBedDefinition = (
-  bedId: string,
-  bedsCatalog: readonly BedDefinition[]
-): BedDefinition | undefined => bedsCatalog.find(bed => bed.id === bedId);
+export interface MovementInput<TPayload> {
+  record: DailyRecord;
+  bedId: string;
+  payload: TPayload;
+  bedsCatalog: readonly BedDefinition[];
+  createEmptyPatient: (bedId: string) => PatientData;
+  createId?: () => string;
+  provenance?: MovementProvenanceSeed;
+}
+
+export interface MovementSource {
+  patient: PatientData;
+  bedId: string;
+  bedDef?: BedDefinition;
+  stamp: MovementStamp;
+  createEmptyPatient: (bedId: string) => PatientData;
+  createId: () => string;
+  provenance?: MovementProvenanceSeed;
+}
 
 export const buildClearedBedPatient = ({
   bedId,
-  location,
+  patient,
   createEmptyPatient,
-}: {
-  bedId: string;
-  location?: string;
-  createEmptyPatient: (bedId: string) => PatientData;
-}): PatientData => {
+}: MovementSource): PatientData => {
   const cleanPatient = createEmptyPatient(bedId);
-  cleanPatient.location = location;
+  cleanPatient.location = patient.location;
   return cleanPatient;
 };
+
+const defaultCreateId = () => crypto.randomUUID();
 
 export const resolveOccupiedMovementSource = ({
   record,
   bedId,
-}: {
-  record: DailyRecord;
-  bedId: string;
-}): ControllerResult<{ patient: PatientData }, MovementCreationErrorCode> => {
+  bedsCatalog,
+  payload,
+  createEmptyPatient,
+  createId = defaultCreateId,
+  provenance,
+}: MovementInput<{ movementDate?: string; time: string }>): ControllerResult<
+  MovementSource,
+  MovementCreationErrorCode
+> => {
   const patient = record.beds[bedId];
   if (!patient) {
     return failWithCode('BED_NOT_FOUND', `No existe la cama ${bedId} en el registro actual.`);
@@ -54,7 +79,18 @@ export const resolveOccupiedMovementSource = ({
   if (!patient.patientName) {
     return failWithCode('SOURCE_BED_EMPTY', `No se puede operar una cama vacia: ${bedId}.`);
   }
-  return ok({ patient });
+  return ok({
+    patient,
+    bedId,
+    bedDef: bedsCatalog.find(bed => bed.id === bedId),
+    stamp: {
+      movementDate: resolveMovementDisplayDate(record.date, payload.movementDate, payload.time),
+      time: payload.time || '',
+    },
+    createEmptyPatient,
+    createId,
+    provenance,
+  });
 };
 
 const HH_MM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;

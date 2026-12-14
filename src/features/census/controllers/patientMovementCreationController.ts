@@ -1,6 +1,3 @@
-import type { PatientData } from '@/types/domain/patient';
-
-import { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import type { DischargeAddCommandPayload, TransferCommandPayload } from '@/types/movements';
@@ -9,10 +6,10 @@ import {
   ControllerResult,
   ok,
 } from '@/features/census/controllers/controllerResult';
-import { resolveMovementDisplayDate } from '@/features/census/controllers/censusMovementDatePresentationController';
 import {
   resolveOccupiedMovementSource,
-  resolveMovementBedDefinition,
+  buildClearedBedPatient,
+  type MovementInput,
   type MovementAuditEntry,
   type MovementCreationErrorCode,
 } from '@/features/census/controllers/patientMovementCreationSharedController';
@@ -20,34 +17,10 @@ import {
   buildDischargeEntries,
   resolveDischargeUpdatedBed,
 } from '@/features/census/controllers/patientMovementDischargeMutationController';
-import {
-  buildTransferEntries,
-  resolveTransferUpdatedBed,
-} from '@/features/census/controllers/patientMovementTransferMutationController';
-import type { MovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
+import { buildTransferEntries } from '@/features/census/controllers/patientMovementTransferMutationController';
 
 export type { MovementCreationErrorCode } from '@/features/census/controllers/patientMovementCreationSharedController';
 export type MovementCreationError = ControllerError<MovementCreationErrorCode>;
-
-export interface AddDischargeMovementInput {
-  record: DailyRecord;
-  bedId: string;
-  payload: DischargeAddCommandPayload;
-  bedsCatalog: readonly BedDefinition[];
-  createEmptyPatient: (bedId: string) => PatientData;
-  createId?: () => string;
-  provenance?: MovementProvenanceSeed;
-}
-
-export interface AddTransferMovementInput {
-  record: DailyRecord;
-  bedId: string;
-  payload: TransferCommandPayload;
-  bedsCatalog: readonly BedDefinition[];
-  createEmptyPatient: (bedId: string) => PatientData;
-  createId?: () => string;
-  provenance?: MovementProvenanceSeed;
-}
 
 type AddDischargeMovementResult = ControllerResult<
   { updatedRecord: DailyRecord; auditEntries: MovementAuditEntry[] },
@@ -64,102 +37,41 @@ type AddTransferMovementResult = ControllerResult<
   MovementCreationError
 >;
 
-const defaultCreateId = (): string => crypto.randomUUID();
+export const resolveAddDischargeMovement = (
+  input: MovementInput<DischargeAddCommandPayload>
+): AddDischargeMovementResult => {
+  const source = resolveOccupiedMovementSource(input);
+  if (!source.ok) return source;
 
-export const resolveAddDischargeMovement = ({
-  record,
-  bedId,
-  payload,
-  bedsCatalog,
-  createEmptyPatient,
-  createId = defaultCreateId,
-  provenance,
-}: AddDischargeMovementInput): AddDischargeMovementResult => {
-  const sourceResolution = resolveOccupiedMovementSource({ record, bedId });
-  if (!sourceResolution.ok) {
-    return sourceResolution;
-  }
-
-  const { patient } = sourceResolution.value;
-  const bedDef = resolveMovementBedDefinition(bedId, bedsCatalog);
-  const resolvedMovementDate = resolveMovementDisplayDate(
-    record.date,
-    payload.movementDate,
-    payload.time
-  );
-  const { discharges: newDischarges, auditEntries } = buildDischargeEntries({
-    patient,
-    bedId,
-    bedDef,
-    payload,
-    resolvedMovementDate,
-    createId,
-    provenance,
-  });
-  const updatedBeds = {
-    ...record.beds,
-    [bedId]: resolveDischargeUpdatedBed({
-      patient,
-      bedId,
-      target: payload.dischargeTarget,
-      createEmptyPatient,
-    }),
-  };
-
+  const { record, bedId, payload } = input;
+  const { discharges, auditEntries } = buildDischargeEntries(source.value, payload);
   return ok({
     updatedRecord: {
       ...record,
-      beds: updatedBeds,
-      discharges: [...(record.discharges || []), ...newDischarges],
+      beds: {
+        ...record.beds,
+        [bedId]: resolveDischargeUpdatedBed(source.value, payload.dischargeTarget),
+      },
+      discharges: [...(record.discharges || []), ...discharges],
     },
     auditEntries,
   });
 };
 
-export const resolveAddTransferMovement = ({
-  record,
-  bedId,
-  payload,
-  bedsCatalog,
-  createEmptyPatient,
-  createId = defaultCreateId,
-  provenance,
-}: AddTransferMovementInput): AddTransferMovementResult => {
-  const sourceResolution = resolveOccupiedMovementSource({ record, bedId });
-  if (!sourceResolution.ok) {
-    return sourceResolution;
-  }
+export const resolveAddTransferMovement = (
+  input: MovementInput<TransferCommandPayload>
+): AddTransferMovementResult => {
+  const source = resolveOccupiedMovementSource(input);
+  if (!source.ok) return source;
 
-  const { patient } = sourceResolution.value;
-  const bedDef = resolveMovementBedDefinition(bedId, bedsCatalog);
-  const resolvedMovementDate = resolveMovementDisplayDate(
-    record.date,
-    payload.movementDate,
-    payload.time
-  );
-  const newTransfers = buildTransferEntries({
-    patient,
-    bedId,
-    bedDef,
-    payload,
-    resolvedMovementDate,
-    createId,
-    provenance,
-  });
-  const updatedBeds = {
-    ...record.beds,
-    [bedId]: resolveTransferUpdatedBed({
-      bedId,
-      patient,
-      createEmptyPatient,
-    }),
-  };
-
+  const { record, bedId, payload } = input;
+  const { patient } = source.value;
+  const transfers = buildTransferEntries(source.value, payload);
   return ok({
     updatedRecord: {
       ...record,
-      beds: updatedBeds,
-      transfers: [...(record.transfers || []), ...newTransfers],
+      beds: { ...record.beds, [bedId]: buildClearedBedPatient(source.value) },
+      transfers: [...(record.transfers || []), ...transfers],
     },
     auditEntry: {
       bedId,

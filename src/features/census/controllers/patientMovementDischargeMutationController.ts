@@ -1,36 +1,20 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { BedDefinition } from '@/types/domain/beds';
 import { DischargeData, DischargeType } from '@/types/domain/movements';
 
 import type { DischargeAddCommandPayload } from '@/types/movements';
 import {
   buildClearedBedPatient,
   type MovementAuditEntry,
+  type MovementSource,
 } from '@/features/census/controllers/patientMovementCreationSharedController';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import type { MovementProvenanceSeed } from '@/application/census/movementProvenancePolicy';
 import { buildMovementRow } from '@/application/census/movementRowBuilder';
 
-interface BuildDischargeEntriesParams {
-  patient: PatientData;
-  bedId: string;
-  bedDef?: BedDefinition;
-  payload: DischargeAddCommandPayload;
-  resolvedMovementDate: string;
-  createId: () => string;
-  provenance?: MovementProvenanceSeed;
-}
-
-export const buildDischargeEntries = ({
-  patient,
-  bedId,
-  bedDef,
-  payload,
-  resolvedMovementDate,
-  createId,
-  provenance,
-}: BuildDischargeEntriesParams): {
+export const buildDischargeEntries = (
+  { patient, bedId, bedDef, stamp, createId, provenance }: MovementSource,
+  payload: DischargeAddCommandPayload
+): {
   discharges: DischargeData[];
   auditEntries: MovementAuditEntry[];
 } => {
@@ -39,15 +23,11 @@ export const buildDischargeEntries = ({
     cribStatus,
     type: dischargeType,
     typeOther: dischargeTypeOther,
-    time,
     dischargeTarget: target = 'both',
   } = payload;
   const discharges: DischargeData[] = [];
   const auditEntries: MovementAuditEntry[] = [];
-  const stamp = { movementDate: resolvedMovementDate, time: time || '' };
   const crib = patient.clinicalCrib;
-  const cribLeaves =
-    (target === 'baby' || target === 'both') && !!crib?.patientName && !!cribStatus;
   const recordDischarge = (
     person: PatientData,
     isNested: boolean,
@@ -89,7 +69,7 @@ export const buildDischargeEntries = ({
     recordDischarge(ensurePatientClinicalEpisodeId(patient), false, status);
   }
 
-  if (cribLeaves && crib && cribStatus) {
+  if ((target === 'baby' || target === 'both') && crib?.patientName && cribStatus) {
     recordDischarge(ensurePatientClinicalEpisodeId(crib), true, cribStatus);
   }
 
@@ -99,48 +79,21 @@ export const buildDischargeEntries = ({
   };
 };
 
-interface ResolveDischargeUpdatedBedParams {
-  patient: PatientData;
-  bedId: string;
-  target?: DischargeAddCommandPayload['dischargeTarget'];
-  createEmptyPatient: (bedId: string) => PatientData;
-}
-
-export const resolveDischargeUpdatedBed = ({
-  patient,
-  bedId,
-  target = 'both',
-  createEmptyPatient,
-}: ResolveDischargeUpdatedBedParams): PatientData => {
-  if (target === 'both') {
-    return buildClearedBedPatient({
-      bedId,
+export const resolveDischargeUpdatedBed = (
+  source: MovementSource,
+  target: DischargeAddCommandPayload['dischargeTarget'] = 'both'
+): PatientData => {
+  const { patient, bedId, createEmptyPatient } = source;
+  if (target !== 'mother' && target !== 'both') return { ...patient, clinicalCrib: undefined };
+  if (target === 'mother' && patient.clinicalCrib?.patientName) {
+    return {
+      ...createEmptyPatient(bedId),
+      ...patient.clinicalCrib,
       location: patient.location,
-      createEmptyPatient,
-    });
+      bedMode: 'Cuna',
+      clinicalCrib: undefined,
+      hasCompanionCrib: false,
+    };
   }
-
-  if (target === 'mother') {
-    if (patient.clinicalCrib?.patientName) {
-      return {
-        ...createEmptyPatient(bedId),
-        ...patient.clinicalCrib,
-        location: patient.location,
-        bedMode: 'Cuna',
-        clinicalCrib: undefined,
-        hasCompanionCrib: false,
-      };
-    }
-
-    return buildClearedBedPatient({
-      bedId,
-      location: patient.location,
-      createEmptyPatient,
-    });
-  }
-
-  return {
-    ...patient,
-    clinicalCrib: undefined,
-  };
+  return buildClearedBedPatient(source);
 };
