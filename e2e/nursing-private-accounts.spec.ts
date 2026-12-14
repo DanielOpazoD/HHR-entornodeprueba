@@ -196,9 +196,16 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
     await expect(page.getByText(new RegExp(createdInitialPassword))).toHaveCount(0);
     const table = page.getByRole('region', { name: 'Lista de funcionarios' });
-    expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(
-      true
-    );
+    const desktop = page.viewportSize()!;
+    for (const width of [desktop.width, 800, 390]) {
+      await page.setViewportSize({ width, height: desktop.height });
+      await expect(row.getByText('22222222-2')).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible();
+      expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(
+        true
+      );
+    }
+    await page.setViewportSize(desktop);
     await page.getByTestId('authenticated-user-menu-button').click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByTestId('login-google-button')).toBeVisible();
