@@ -1,3 +1,4 @@
+import { countReviewChanges } from './rayenImportUpdatePresentation';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { RayenSyncMeta } from '@/types/domain/dailyRecord';
 import type { RayenSyncStage } from '../hooks/rayenSyncExecutionState';
@@ -37,16 +38,6 @@ export interface RayenSyncBarViewModel {
   ariaBusy: boolean;
   visuallyHidden: boolean;
 }
-
-const changeCount = (diff: CensusImportDiff | null): number =>
-  diff
-    ? diff.summary.admissions +
-      diff.summary.updates +
-      diff.summary.moves +
-      diff.summary.discharges +
-      diff.summary.pendingAdministrativeDischarges +
-      (diff.reportEgresos?.length ?? 0)
-    : 0;
 
 const persistedClinicalSyncHasIssues = (
   persistedSync: RayenSyncBarViewModelInput['persistedSync']
@@ -157,7 +148,7 @@ const canonicalExecutionViewModel = (
         kind: 'indeterminate',
       });
     case 'awaiting_review': {
-      const changes = changeCount(input.diff);
+      const changes = countReviewChanges(input.diff);
       const label = changes
         ? `${changes} cambio${changes === 1 ? '' : 's'} listo${changes === 1 ? '' : 's'} para revisar`
         : 'Revisión lista';

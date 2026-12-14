@@ -1,3 +1,4 @@
+import { countReviewChanges } from './rayenImportUpdatePresentation';
 import {
   flushPendingCensusEdits,
   protectCensusDuringSync,
@@ -202,13 +203,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     onAutoStart: handleSync,
     onAutoStartHandled,
   });
-  const pendingChangeCount = diff
-    ? diff.summary.admissions +
-      diff.summary.updates +
-      diff.summary.moves +
-      diff.summary.discharges +
-      (diff.reportEgresos?.length ?? 0)
-    : 0;
+  const pendingChangeCount = countReviewChanges(diff);
   const primaryActionLabel =
     isPreviewOpen && !result && pendingChangeCount > 0
       ? `Revisar ${pendingChangeCount} cambio${pendingChangeCount === 1 ? '' : 's'}`

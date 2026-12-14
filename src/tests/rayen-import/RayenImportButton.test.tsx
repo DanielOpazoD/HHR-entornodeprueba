@@ -185,6 +185,28 @@ describe('RayenImportButton', () => {
     expect(screen.queryByText('Profesional del día anterior')).not.toBeInTheDocument();
   });
 
+  it('counts administrative discharges and crib repairs when reviewing a sync', () => {
+    mocks.useDailyRecordData.mockReturnValue({ record: {} });
+    mocks.useRayenImport.mockReturnValue(
+      createRayenImportState({
+        isPreviewOpen: true,
+        diff: {
+          summary: {
+            admissions: 0,
+            updates: 1,
+            moves: 0,
+            discharges: 0,
+            pendingAdministrativeDischarges: 1,
+          },
+          pendingAdministrativeDischarges: [{}],
+          clinicalCribDischargeRepairs: [{}],
+        },
+      })
+    );
+    render(<RayenImportButton />);
+    expect(screen.getByTestId('rayen-import-button')).toHaveTextContent('Revisar 3 cambios');
+  });
+
   it('keeps a terminal execution labelled with the date it actually synchronized', () => {
     mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-08-08' } });
     mocks.useRayenImport.mockReturnValue({

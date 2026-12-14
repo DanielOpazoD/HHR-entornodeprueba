@@ -19,7 +19,7 @@ import {
   Section,
   VerificationBadges,
 } from './RayenImportDiffReviewParts';
-import { summarizePatientUpdates } from './rayenImportUpdatePresentation';
+import { countReviewChanges, summarizePatientUpdates } from './rayenImportUpdatePresentation';
 import type { RayenSyncStage } from '../hooks/rayenSyncExecutionState';
 import { EquivalentBedCollisionReview } from './EquivalentBedCollisionReview';
 import { reservedRayenStructuralTargetBedIds } from '../domain/bedOccupancyCollisionPolicy';
@@ -100,14 +100,7 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   );
   const hasChanges =
     !!diff &&
-    (diff.summary.admissions +
-      diff.summary.updates +
-      diff.summary.moves +
-      diff.summary.discharges +
-      diff.pendingAdministrativeDischarges.length +
-      (diff.reportEgresos?.length ?? 0) +
-      (diff.clinicalCribDischargeRepairs?.length ?? 0) >
-      0 ||
+    (countReviewChanges(diff) > 0 ||
       (diff.bedOccupancyCollisions?.length ?? 0) > 0 ||
       (diff.neonatalPlacementReviews?.length ?? 0) > 0 ||
       (diff.neonatalSourceChanges?.length ?? 0) > 0 ||
