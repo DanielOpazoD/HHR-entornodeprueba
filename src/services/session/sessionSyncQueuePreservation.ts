@@ -1,3 +1,4 @@
+import { CLINICAL_DRAFTS_KEY } from '@/services/storage/indexeddb/clinicalDraftStorage';
 import {
   ensureDbReady,
   hospitalDB,
@@ -60,6 +61,7 @@ const preserveSessionSyncQueue = async (
 };
 
 const USER_SCOPED_SETTINGS_KEYS = [
+  CLINICAL_DRAFTS_KEY,
   'censusEmailRecipients',
   'censusEmailActiveRecipientListId',
 ] as const;

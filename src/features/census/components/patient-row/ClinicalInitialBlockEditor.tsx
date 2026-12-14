@@ -9,9 +9,15 @@ import { SPECIALTY_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
 import { buildRestoreEloisaDiagnosisPatch } from '@/shared/census/diagnosisManualOverridePolicy';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useStaffContext } from '@/context/StaffContext';
-import { professionalSpecialtyToPatientSpecialty } from '@/services/staff/treatingPhysicianCatalog';
+import {
+  professionalSpecialtyToPatientSpecialty,
+  findProfessionalByCatalogKey,
+} from '@/services/staff/treatingPhysicianCatalog';
 import { TreatingPhysicianSelect } from './TreatingPhysicianSelect';
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import { useClinicalDraftRecovery } from './useClinicalDraftRecovery';
 import { useClinicalDraftGuard } from './useClinicalDraftGuard';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import type { PatientRowSaveResult } from '@/features/census/components/patient-row/inputCellTypes';
@@ -39,6 +45,7 @@ const clinicalBlockButtonClassName = clsx(
 interface ClinicalInitialBlockPopoverProps {
   data: PatientData;
   scopeKey: string;
+  dated: boolean;
   readOnly: boolean;
   triggerLabel: string;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
@@ -49,6 +56,7 @@ interface ClinicalInitialBlockPopoverProps {
 const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = ({
   data,
   scopeKey,
+  dated,
   readOnly,
   triggerLabel,
   triggerRef,
@@ -65,10 +73,27 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   );
 
   const [draft, setDraft] = useState(initial);
-  const dirty =
-    draft.pathology !== initial.pathology ||
-    draft.treatingPhysicianKey !== initial.treatingPhysicianKey ||
-    draft.specialtySelection !== initial.specialtySelection;
+  const epoch = useSessionEpoch();
+  const [openedAt] = useState(epoch);
+  const recovery = useClinicalDraftRecovery(
+    author,
+    data,
+    dated && !readOnly ? scopeKey : undefined,
+    initial,
+    draft
+  );
+  const { dirty, offer } = recovery;
+  const online = useOnlineStatus();
+  const specialtyOffline = draft.specialtyTouched && !online;
+  const physician =
+    offer?.delta.treatingPhysicianKey ??
+    (draft.physicianTouched ? draft.treatingPhysicianKey : undefined);
+  const selected = physician && findProfessionalByCatalogKey(professionalsCatalog, physician);
+  const conflict = recovery.conflict || !!(physician && !selected);
+  const cannotSave = !!offer || conflict || specialtyOffline;
+  useEffect(() => {
+    if (epoch !== openedAt) onClose();
+  }, [epoch, openedAt, onClose]);
   const guard = useClinicalDraftGuard(popoverRef, !readOnly && dirty, saveState.isSaving);
   const syncing = guard.review === 'sync';
 
@@ -122,6 +147,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     closeEditor();
   };
   const complete = () => {
+    if (!offer) recovery.remove();
     guard.finish(author.isCurrent());
     closeEditor();
   };
@@ -138,7 +164,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   });
 
   const saveDraft = async () => {
-    if (readOnly || !author.isCurrent()) return;
+    if (readOnly || cannotSave || !author.isCurrent()) return;
     const patch = buildClinicalInitialBlockPatch(draft, professionalsCatalog, data);
     if (Object.keys(patch).length === 0) return complete();
     if (await saveState.save(() => onMultipleUpdate?.(patch))) complete();
@@ -146,12 +172,13 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   };
 
   const restoreEloisaDiagnosisSync = async () => {
-    if (readOnly || !author.isCurrent()) return;
+    if (readOnly || cannotSave || !author.isCurrent()) return;
     if (await saveState.save(() => onMultipleUpdate?.(buildRestoreEloisaDiagnosisPatch()))) {
       closeEditor();
     }
   };
 
+  if (openedAt !== epoch) return null;
   return createPortal(
     <div
       ref={popoverRef}
@@ -200,7 +227,63 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
       )}
       {!readOnly && (
         <fieldset disabled={saveState.isSaving} className="space-y-2 p-3 pt-4">
-          <fieldset disabled={syncing} className="space-y-2">
+          {offer && (
+            <div className="rounded-md border border-teal-100 bg-teal-50 p-2 text-xs text-teal-950">
+              <p className="font-semibold">Borrador sin guardar en este equipo</p>
+              {conflict && (
+                <p className="mt-1">
+                  Los datos cambiaron. Puedes consultar el borrador sin reemplazar el registro
+                  actual.
+                </p>
+              )}
+              <div className="my-1 max-h-24 overflow-auto break-words">
+                {offer.delta.pathology !== undefined && (
+                  <p>Diagnóstico · {offer.delta.pathology || 'Sin diagnóstico'}</p>
+                )}
+                {offer.delta.specialtySelection !== undefined && (
+                  <p>Especialidad · {offer.delta.specialtySelection || 'Sin asignar'}</p>
+                )}
+                {physician !== undefined && (
+                  <p>
+                    Médico ·{' '}
+                    {selected ? selected.name : physician ? 'Fuera del catálogo' : 'Sin asignar'}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {!conflict && !dirty && (
+                  <button
+                    type="button"
+                    className="rounded bg-teal-700 px-2 py-1 font-semibold text-white"
+                    onClick={() => {
+                      const recovered = recovery.restore();
+                      if (recovered) setDraft(recovered);
+                    }}
+                  >
+                    Restaurar borrador
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="py-1 text-slate-700 underline"
+                  onClick={recovery.remove}
+                >
+                  Descartar borrador
+                </button>
+              </div>
+            </div>
+          )}
+          {!offer && conflict && (
+            <p role="alert" className="text-xs text-amber-800">
+              El registro cambió. Vuelve a abrirlo antes de guardar.
+            </p>
+          )}
+          {dirty && recovery.failed && (
+            <p role="status" className="text-xs text-amber-800">
+              Sin respaldo temporal. Guarda antes de salir.
+            </p>
+          )}
+          <fieldset disabled={syncing || !!offer} className="space-y-2">
             <TreatingPhysicianSelect
               bedId={data.bedId}
               currentPhysicianName={data.treatingPhysicianName}
@@ -257,7 +340,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                   type="button"
                   data-testid={`clinical-block-restore-eloisa-diagnosis-${data.bedId}`}
                   className="inline-flex shrink-0 items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 hover:underline disabled:opacity-50"
-                  disabled={saveState.isSaving || dirty}
+                  disabled={saveState.isSaving || dirty || cannotSave}
                   onClick={() => void restoreEloisaDiagnosisSync()}
                 >
                   <RotateCcw size={11} />
@@ -293,6 +376,11 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
               </select>
             </label>
           </fieldset>
+          {specialtyOffline && (
+            <p role="status" className="text-xs text-amber-800">
+              La especialidad requiere conexión. Vuelve a conectarte para guardar los cambios.
+            </p>
+          )}
           {saveState.isSaving && (
             <p role="status" className="text-[11px] text-slate-500">
               Guardando cambios…
@@ -330,7 +418,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
               type="button"
               data-testid={`clinical-block-save-${data.bedId}`}
               className="inline-flex items-center gap-1 rounded border border-teal-600 bg-teal-600 px-2 py-1 text-[12px] font-semibold text-white hover:bg-teal-700"
-              disabled={saveState.isSaving}
+              disabled={saveState.isSaving || cannotSave}
               onClick={() => void saveDraft()}
             >
               <Check size={13} />
@@ -391,6 +479,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
         <ClinicalInitialBlockPopover
           data={data}
           scopeKey={scopeKey}
+          dated={!!currentDateString}
           readOnly={readOnly}
           triggerLabel={triggerLabel}
           triggerRef={triggerRef}
