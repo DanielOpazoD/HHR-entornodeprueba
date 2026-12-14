@@ -70,182 +70,17 @@ describe('patientDemographicsEpisodeSyncController', () => {
     });
   });
 
-  it('never corrects a passport on earlier days without its accredited episode', async () => {
-    const sourcePatient = DataFactory.createMockPatient('R2', {
-      patientName: 'Paciente Pasaporte',
-      documentType: 'Pasaporte',
-      rut: 'X1234567',
-      firstSeenDate: '2026-04-09',
-      admissionDate: '2026-04-09',
-    });
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
-
-    await harmonizeEpisodeDemographicsHistory({
-      currentDate: '2026-04-10',
-      sourcePatient,
-      updatedFields: { patientName: 'Paciente Corregido' },
-      dailyRecordReadRepository: {
-        getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09', '2026-04-10']),
-        getForDate: vi.fn().mockResolvedValue(
-          DataFactory.createMockDailyRecord('2026-04-09', {
-            beds: {
-              // Another passport with the same digits is a different patient.
-              R4: DataFactory.createMockPatient('R4', {
-                patientName: 'Otro Paciente',
-                documentType: 'Pasaporte',
-                rut: 'Y1234567',
-                firstSeenDate: '2026-04-09',
-              }),
-              // The same passport written with other spacing, case or dashes is the same one.
-              R5: DataFactory.createMockPatient('R5', {
-                patientName: 'Paciente Pasaporte',
-                documentType: 'Pasaporte',
-                rut: 'x-123 4567',
-                firstSeenDate: '2026-04-09',
-              }),
-            },
-          })
-        ),
-      },
-      dailyRecordWriteRepository: { updatePartial },
-    });
-
-    // Neither another passport with the same digits nor the same passport in another format:
-    // without an accredited episode only two declared, valid and equal RUTs are one patient.
-    expect(updatePartial).not.toHaveBeenCalled();
-  });
-
-  it('never decides by name when a day holds any document text, even a marker', async () => {
-    const sourcePatient = DataFactory.createMockPatient('R2', {
-      patientName: 'Paciente Sin Documento',
-      rut: 'S/R',
-      firstSeenDate: '2026-04-09',
-      admissionDate: '2026-04-09',
-    });
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
-
-    await harmonizeEpisodeDemographicsHistory({
-      currentDate: '2026-04-10',
-      sourcePatient,
-      updatedFields: { age: '61' },
-      dailyRecordReadRepository: {
-        getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09', '2026-04-10']),
-        getForDate: vi.fn().mockResolvedValue(
-          DataFactory.createMockDailyRecord('2026-04-09', {
-            beds: {
-              // Same placeholder, different patient: never the same identity.
-              R4: DataFactory.createMockPatient('R4', {
-                patientName: 'Otro Paciente',
-                rut: 's/r',
-                firstSeenDate: '2026-04-09',
-              }),
-              R5: DataFactory.createMockPatient('R5', {
-                patientName: 'Paciente Sin Documento',
-                rut: 'SIN RUT',
-                firstSeenDate: '2026-04-09',
-              }),
-            },
-          })
-        ),
-      },
-      dailyRecordWriteRepository: { updatePartial },
-    });
-
-    // `S/R` and `SIN RUT` are text in the document field: the name no longer decides.
-    expect(updatePartial).not.toHaveBeenCalled();
-  });
-
-  it('falls back to patientName matching when rut is missing', async () => {
-    const sourcePatient = DataFactory.createMockPatient('R2', {
-      patientName: 'Paciente Sin Rut',
-      rut: '',
-      firstSeenDate: '2026-04-09',
-      admissionDate: '2026-04-09',
-    });
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
-
-    await harmonizeEpisodeDemographicsHistory({
-      currentDate: '2026-04-10',
-      sourcePatient,
-      updatedFields: {
-        patientName: 'Paciente Corregido',
-      },
-      dailyRecordReadRepository: {
-        getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09', '2026-04-10']),
-        getForDate: vi.fn().mockResolvedValue(
-          DataFactory.createMockDailyRecord('2026-04-09', {
-            beds: {
-              R1: DataFactory.createMockPatient('R1', {
-                patientName: 'Paciente Sin Rut',
-                rut: '',
-                firstSeenDate: '2026-04-09',
-              }),
-            },
-          })
-        ),
-      },
-      dailyRecordWriteRepository: { updatePartial },
-    });
-
-    expect(updatePartial).toHaveBeenCalledWith('2026-04-09', {
-      'beds.R1.patientName': 'Paciente Corregido',
-    });
-  });
-
-  it('updates clinical crib history when the edited patient belongs to the crib', async () => {
-    const sourcePatient = DataFactory.createMockPatient('C1', {
-      patientName: 'RN Antiguo',
-      rut: '9.876.543-2',
-      clinicalEpisodeId: 'episode-newborn',
-      firstSeenDate: '2026-04-09',
-      admissionDate: '2026-04-09',
-    });
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
-
-    await harmonizeEpisodeDemographicsHistory({
-      currentDate: '2026-04-10',
-      sourcePatient,
-      updatedFields: {
-        patientName: 'RN Corregido',
-      },
-      isClinicalCribPatient: true,
-      dailyRecordReadRepository: {
-        getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09', '2026-04-10']),
-        getForDate: vi.fn().mockResolvedValue(
-          DataFactory.createMockDailyRecord('2026-04-09', {
-            beds: {
-              R1: DataFactory.createMockPatient('R1', {
-                patientName: 'Madre',
-                rut: '1-9',
-                clinicalCrib: DataFactory.createMockPatient('C1', {
-                  patientName: 'RN Antiguo',
-                  rut: '9.876.543-2',
-                  clinicalEpisodeId: 'episode-newborn',
-                  firstSeenDate: '2026-04-09',
-                }),
-              }),
-            },
-          })
-        ),
-      },
-      dailyRecordWriteRepository: { updatePartial },
-    });
-
-    expect(updatePartial).toHaveBeenCalledWith('2026-04-09', {
-      'beds.R1.clinicalCrib.patientName': 'RN Corregido',
-    });
-  });
-
   const harmonizeOnDay = async (
     sourcePatient: PatientData,
     beds: Record<string, PatientData>,
-    isClinicalCribPatient: boolean
+    isClinicalCribPatient: boolean,
+    updatedFields: Partial<PatientData> = { age: '2d' }
   ) => {
     const updatePartial = vi.fn().mockResolvedValue(undefined);
     await harmonizeEpisodeDemographicsHistory({
       currentDate: '2026-04-10',
       sourcePatient,
-      updatedFields: { age: '2d' },
+      updatedFields,
       isClinicalCribPatient,
       dailyRecordReadRepository: {
         getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09']),
@@ -480,45 +315,58 @@ describe('patientDemographicsEpisodeSyncController', () => {
     expect(updatePartial).toHaveBeenCalledExactlyOnceWith('2026-04-09', { 'beds.R4.age': '2d' });
   });
 
-  it('harmonizes manual Pasaporte and document number edits with documentManualOverride across earlier days of the same accredited episode', async () => {
-    const sourcePatient = DataFactory.createMockPatient('R1', {
-      patientName: 'Turista Sintética',
-      documentType: 'RUT',
-      rut: '55.667.788-4',
-      clinicalEpisodeId: 'ep_tourist',
-      firstSeenDate: '2026-04-09',
-      admissionDate: '2026-04-09',
-    });
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
+  it.each([
+    ['Pasaporte', 'X1234567', 'Y1234567', 'x-123 4567'],
+    ['RUT', 'S/R', 's/r', 'SIN RUT'],
+  ] as const)(
+    'never falls back to a name for document %s with text',
+    async (type, source, other, sameName) => {
+      const patient = adultWith('R1', type, source);
+      const write = await harmonizeOnDay(
+        patient,
+        { R4: adultWith('R4', type, other), R5: { ...patient, bedId: 'R5', rut: sameName } },
+        false
+      );
+      expect(write).not.toHaveBeenCalled();
+    }
+  );
 
-    await harmonizeEpisodeDemographicsHistory({
-      currentDate: '2026-04-10',
-      sourcePatient,
-      updatedFields: {
-        documentType: 'Pasaporte',
-        rut: 'US556677884',
+  it('matches a normalized name without documents and propagates only demographic edits', async () => {
+    const patient = adultWith('R1', 'RUT', '');
+    const write = await harmonizeOnDay(
+      patient,
+      {
+        R4: { ...patient, bedId: 'R4', patientName: ' paciente   r1 ', secondLastName: 'Anterior' },
       },
-      dailyRecordReadRepository: {
-        getAvailableDates: vi.fn().mockResolvedValue(['2026-04-09']),
-        getForDate: vi.fn().mockResolvedValue(
-          DataFactory.createMockDailyRecord('2026-04-09', {
-            beds: {
-              R1: DataFactory.createMockPatient('R1', {
-                patientName: 'Turista Sintética',
-                documentType: 'RUT',
-                rut: '55.667.788-4',
-                clinicalEpisodeId: 'ep_tourist',
-                firstSeenDate: '2026-04-09',
-                pathology: 'Diagnóstico sincronizado',
-              }),
-            },
-          })
-        ),
-      },
-      dailyRecordWriteRepository: { updatePartial },
+      false,
+      { patientName: 'Paciente corregido', secondLastName: undefined, pathology: 'Solo hoy' }
+    );
+    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
+      'beds.R4.patientName': 'Paciente corregido',
+      'beds.R4.secondLastName': undefined,
     });
+    expect(Object.hasOwn(write.mock.calls[0][1], 'beds.R4.secondLastName')).toBe(true);
+  });
 
-    expect(updatePartial).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
+  it('renames only the associated crib with the same episode', async () => {
+    const child = newbornOf('C1', 'episode-newborn');
+    const write = await harmonizeOnDay(child, { R1: motherWith('R1', child) }, true, {
+      patientName: 'RN Corregido',
+    });
+    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
+      'beds.R1.clinicalCrib.patientName': 'RN Corregido',
+    });
+  });
+
+  it('marks manual passport edits across earlier days of the same accredited episode', async () => {
+    const patient = { ...adultWith('R1', 'RUT', '55.667.788-4'), clinicalEpisodeId: 'ep_tourist' };
+    const write = await harmonizeOnDay(
+      patient,
+      { R1: { ...patient, pathology: 'Diagnóstico sincronizado' } },
+      false,
+      { documentType: 'Pasaporte', rut: 'US556677884' }
+    );
+    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
       'beds.R1.rut': 'US556677884',
       'beds.R1.documentType': 'Pasaporte',
       'beds.R1.documentManualOverride': true,
