@@ -2,20 +2,27 @@ import { useSyncExternalStore } from 'react';
 
 export const SYNC_READ_ONLY_MESSAGE =
   'Eloísa está sincronizando. Espera a que termine para editar.';
-// Inline diagnosis is debounced. Submit an already typed edit before taking the snapshot.
+// The snapshot must wait for both edits and writes that have already started.
 type Flush = () => boolean | void | Promise<boolean | void>;
-const drafts = new Set<Flush>();
+const edits = new Set<Flush>();
 export const registerPendingCensusEdit = (flush: Flush) => {
-  drafts.add(flush);
+  edits.add(flush);
   return () => {
-    drafts.delete(flush);
+    edits.delete(flush);
   };
 };
+// Register the original promise so preflight never submits a second mutation.
+export const trackCensusWrite = (write: Promise<void>) => {
+  const unregister = registerPendingCensusEdit(() => write);
+  void write.then(unregister, unregister);
+  return write;
+};
+
 export const flushPendingCensusEdits = () =>
-  drafts.size
-    ? Promise.allSettled([...drafts].map(async flush => flush())).then(
+  edits.size
+    ? Promise.allSettled([...edits].map(async flush => flush())).then(
         results =>
-          !drafts.size &&
+          !edits.size &&
           results.every(result => result.status === 'fulfilled' && result.value !== false)
       )
     : null;

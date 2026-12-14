@@ -3,6 +3,7 @@ import {
   protectCensusDuringSync,
   useCensusSyncProtection,
 } from '@/hooks/useCensusSyncProtection';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
@@ -65,6 +66,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const preflightRef = React.useRef(false);
+  const currentDate = React.useRef(selectedDate);
+  React.useLayoutEffect(() => {
+    currentDate.current = selectedDate;
+  }, [selectedDate]);
   React.useEffect(
     () => () => {
       preflightRef.current = false;
@@ -152,6 +157,9 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
       if (!policyReady || preflightRef.current) return 'blocked';
       preflightRef.current = true;
+      const author = guardAuthoringSession();
+      const stillCurrent = () =>
+        preflightRef.current && currentDate.current === selectedDate && author.isCurrent();
       let release: (() => void) | undefined;
       // The clinical save comes at the end of the run; its server instance boots and opens its
       // database connection meanwhile.
@@ -161,14 +169,14 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       );
       try {
         const pending = flushPendingCensusEdits();
-        if (pending && (!(await pending) || !preflightRef.current)) return 'blocked';
+        if ((pending && !(await pending)) || !stillCurrent()) return 'blocked';
         release = protectCensusDuringSync();
         const startedAt = Date.now();
         const health = await refreshExtension({
           timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
           showChecking: true,
         });
-        if (!preflightRef.current) return 'blocked';
+        if (!stillCurrent()) return 'blocked';
         return await triggerImport(
           health,
           {
@@ -182,7 +190,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         preflightRef.current = false;
       }
     },
-    [policyReady, refreshExtension, triggerImport]
+    [policyReady, refreshExtension, selectedDate, triggerImport]
   );
 
   useRayenAutoStartSync({
