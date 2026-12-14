@@ -7,10 +7,12 @@ import clsx from 'clsx';
 import { Check, RotateCcw, X } from 'lucide-react';
 import { SPECIALTY_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
 import { buildRestoreEloisaDiagnosisPatch } from '@/shared/census/diagnosisManualOverridePolicy';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useStaffContext } from '@/context/StaffContext';
 import { professionalSpecialtyToPatientSpecialty } from '@/services/staff/treatingPhysicianCatalog';
 import { TreatingPhysicianSelect } from './TreatingPhysicianSelect';
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
+import { useClinicalDraftGuard } from './useClinicalDraftGuard';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import type { PatientRowSaveResult } from '@/features/census/components/patient-row/inputCellTypes';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
@@ -57,9 +59,22 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   const staffContext = useStaffContext();
   const professionalsCatalog = staffContext.professionalsCatalog ?? [];
   const popoverRef = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<ClinicalInitialBlockDraft>(() =>
+  const [author] = useState(() => guardAuthoringSession());
+  const [initial] = useState<ClinicalInitialBlockDraft>(() =>
     buildClinicalInitialBlockDraft(data, professionalsCatalog)
   );
+
+  const [draft, setDraft] = useState(initial);
+  const dirty =
+    draft.pathology !== initial.pathology ||
+    draft.treatingPhysicianKey !== initial.treatingPhysicianKey ||
+    draft.specialtySelection !== initial.specialtySelection;
+  const guard = useClinicalDraftGuard(popoverRef, !readOnly && dirty, saveState.isSaving);
+  const syncing = guard.review === 'sync';
+
+  useEffect(() => {
+    if (guard.review) popoverRef.current?.querySelector<HTMLElement>('[data-resume]')?.focus();
+  }, [guard.review]);
 
   const closeEditor = useCallback(() => {
     const shouldRestoreFocus = Boolean(popoverRef.current?.contains(document.activeElement));
@@ -96,24 +111,42 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     });
   }, [triggerRef]);
 
+  const returnToDraft = () => {
+    guard.finish(false);
+    popoverRef.current?.querySelector('textarea')?.focus();
+  };
+  const requestClose = () => {
+    if (saveState.isSaving) return;
+    if (guard.review) return returnToDraft();
+    if (guard.pending) return guard.requestClose();
+    closeEditor();
+  };
+  const complete = () => {
+    guard.finish(author.isCurrent());
+    closeEditor();
+  };
+
   const { position } = usePortalPopoverRuntime({
     isOpen: true,
     anchorRef: triggerRef,
     popoverRef,
     initialPosition: { top: 8, left: 8, placement: 'bottom' as const },
     resolvePosition,
-    onClose: closeEditor,
+    closeOnScroll: !guard.pending,
+    closeOnOutsideClick: !guard.pending,
+    onClose: requestClose,
   });
 
   const saveDraft = async () => {
-    if (readOnly) return;
+    if (readOnly || !author.isCurrent()) return;
     const patch = buildClinicalInitialBlockPatch(draft, professionalsCatalog, data);
-    if (Object.keys(patch).length === 0) return closeEditor();
-    if (await saveState.save(() => onMultipleUpdate?.(patch))) closeEditor();
+    if (Object.keys(patch).length === 0) return complete();
+    if (await saveState.save(() => onMultipleUpdate?.(patch))) complete();
+    else guard.finish(false);
   };
 
   const restoreEloisaDiagnosisSync = async () => {
-    if (readOnly) return;
+    if (readOnly || !author.isCurrent()) return;
     if (await saveState.save(() => onMultipleUpdate?.(buildRestoreEloisaDiagnosisPatch()))) {
       closeEditor();
     }
@@ -134,7 +167,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
         const targetTag = (event.target as HTMLElement).tagName;
         if (event.key === 'Escape') {
           event.stopPropagation();
-          closeEditor();
+          requestClose();
         } else if (
           event.key === 'Enter' &&
           !event.shiftKey &&
@@ -142,7 +175,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
         ) {
           event.preventDefault();
           event.stopPropagation();
-          void saveDraft();
+          if (!guard.review) void saveDraft();
         }
       }}
     >
@@ -151,7 +184,8 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
         className="absolute right-2 top-2 rounded p-0.5 text-slate-400 hover:text-slate-600"
         title="Cerrar"
         aria-label="Cerrar bloque clínico"
-        onClick={closeEditor}
+        onClick={requestClose}
+        disabled={saveState.isSaving}
       >
         <X size={13} />
       </button>
@@ -166,96 +200,99 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
       )}
       {!readOnly && (
         <fieldset disabled={saveState.isSaving} className="space-y-2 p-3 pt-4">
-          <TreatingPhysicianSelect
-            bedId={data.bedId}
-            currentPhysicianName={data.treatingPhysicianName}
-            professionals={professionalsCatalog}
-            value={draft.treatingPhysicianKey}
-            onChange={(key, professional) => {
-              const configuredSpecialty = professionalSpecialtyToPatientSpecialty(
-                professional?.specialty
-              );
-              setDraft(current => ({
-                ...current,
-                treatingPhysicianKey: key,
-                physicianTouched: true,
-                ...(configuredSpecialty
-                  ? {
-                      specialtyTouched: true,
-                      specialtySelection: isKnownSpecialtyOption(configuredSpecialty)
-                        ? configuredSpecialty
-                        : 'Otro',
-                    }
-                  : {}),
-              }));
-            }}
-          />
-
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold text-slate-600">Diagnóstico</span>
-            <textarea
-              id={`clinical-block-pathology-${data.bedId}`}
-              name={`clinical-block-pathology-${data.bedId}`}
-              data-testid={`clinical-block-pathology-${data.bedId}`}
-              rows={3}
-              className="min-h-[4.5rem] w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-[13px] leading-snug focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
-              value={draft.pathology}
-              onChange={event =>
-                setDraft(current => ({ ...current, pathology: event.target.value }))
-              }
-            />
-          </label>
-
-          {data.diagnosisManualOverride && (
-            <div
-              className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-600"
-              data-testid={`clinical-block-manual-diagnosis-notice-${data.bedId}`}
-            >
-              <span>
-                {data.diagnosisManualOverrideBase
-                  ? 'Editado a mano · volverá a actualizarse si cambia en Eloísa.'
-                  : 'Editado a mano · no se actualiza desde Eloísa.'}
-              </span>
-              <button
-                type="button"
-                data-testid={`clinical-block-restore-eloisa-diagnosis-${data.bedId}`}
-                className="inline-flex shrink-0 items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 hover:underline disabled:opacity-50"
-                disabled={saveState.isSaving}
-                onClick={() => void restoreEloisaDiagnosisSync()}
-              >
-                <RotateCcw size={11} />
-                Sincronizar con Eloísa
-              </button>
-            </div>
-          )}
-
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold text-slate-600">
-              Especialidad
-            </span>
-            <select
-              id={`clinical-block-specialty-${data.bedId}`}
-              name={`clinical-block-specialty-${data.bedId}`}
-              data-testid={`clinical-block-specialty-${data.bedId}`}
-              className="h-8 w-full rounded border border-slate-200 px-2 text-[12px] focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
-              value={draft.specialtySelection}
-              onChange={event =>
+          <fieldset disabled={syncing} className="space-y-2">
+            <TreatingPhysicianSelect
+              bedId={data.bedId}
+              currentPhysicianName={data.treatingPhysicianName}
+              professionals={professionalsCatalog}
+              value={draft.treatingPhysicianKey}
+              onChange={(key, professional) => {
+                const configuredSpecialty = professionalSpecialtyToPatientSpecialty(
+                  professional?.specialty
+                );
                 setDraft(current => ({
                   ...current,
-                  specialtyTouched: true,
-                  specialtySelection: event.target.value,
-                }))
-              }
-            >
-              <option value="">-- Esp --</option>
-              {SPECIALTY_OPTIONS.map(option => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+                  treatingPhysicianKey: key,
+                  physicianTouched: true,
+                  ...(configuredSpecialty
+                    ? {
+                        specialtyTouched: true,
+                        specialtySelection: isKnownSpecialtyOption(configuredSpecialty)
+                          ? configuredSpecialty
+                          : 'Otro',
+                      }
+                    : {}),
+                }));
+              }}
+            />
 
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                Diagnóstico
+              </span>
+              <textarea
+                id={`clinical-block-pathology-${data.bedId}`}
+                name={`clinical-block-pathology-${data.bedId}`}
+                data-testid={`clinical-block-pathology-${data.bedId}`}
+                rows={3}
+                className="min-h-[4.5rem] w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-[13px] leading-snug focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+                value={draft.pathology}
+                onChange={event =>
+                  setDraft(current => ({ ...current, pathology: event.target.value }))
+                }
+              />
+            </label>
+
+            {data.diagnosisManualOverride && (
+              <div
+                className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-600"
+                data-testid={`clinical-block-manual-diagnosis-notice-${data.bedId}`}
+              >
+                <span>
+                  {data.diagnosisManualOverrideBase
+                    ? 'Editado a mano · volverá a actualizarse si cambia en Eloísa.'
+                    : 'Editado a mano · no se actualiza desde Eloísa.'}
+                </span>
+                <button
+                  type="button"
+                  data-testid={`clinical-block-restore-eloisa-diagnosis-${data.bedId}`}
+                  className="inline-flex shrink-0 items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 hover:underline disabled:opacity-50"
+                  disabled={saveState.isSaving || dirty}
+                  onClick={() => void restoreEloisaDiagnosisSync()}
+                >
+                  <RotateCcw size={11} />
+                  Sincronizar con Eloísa
+                </button>
+              </div>
+            )}
+
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                Especialidad
+              </span>
+              <select
+                id={`clinical-block-specialty-${data.bedId}`}
+                name={`clinical-block-specialty-${data.bedId}`}
+                data-testid={`clinical-block-specialty-${data.bedId}`}
+                className="h-8 w-full rounded border border-slate-200 px-2 text-[12px] focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+                value={draft.specialtySelection}
+                onChange={event =>
+                  setDraft(current => ({
+                    ...current,
+                    specialtyTouched: true,
+                    specialtySelection: event.target.value,
+                  }))
+                }
+              >
+                <option value="">-- Esp --</option>
+                {SPECIALTY_OPTIONS.map(option => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
           {saveState.isSaving && (
             <p role="status" className="text-[11px] text-slate-500">
               Guardando cambios…
@@ -266,13 +303,28 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
               No se pudo confirmar todo el cambio. Revisa los datos e inténtalo de nuevo.
             </p>
           )}
-          <div className="flex justify-end gap-2 pt-1">
+          {guard.review && (
+            <p role="alert" className="text-xs font-medium text-amber-800">
+              {data.bedId} · Hay cambios sin guardar{syncing ? ' antes de sincronizar.' : '.'}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            {guard.review && (
+              <button
+                type="button"
+                className="px-1 text-xs text-slate-600 underline"
+                data-resume
+                onClick={returnToDraft}
+              >
+                Volver a editar
+              </button>
+            )}
             <button
               type="button"
               className="rounded border border-slate-200 px-2 py-1 text-[12px] font-semibold text-slate-600 hover:bg-slate-50"
-              onClick={closeEditor}
+              onClick={complete}
             >
-              Cancelar
+              {syncing ? 'Descartar y sincronizar' : dirty ? 'Descartar' : 'Cancelar'}
             </button>
             <button
               type="button"
@@ -282,7 +334,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
               onClick={() => void saveDraft()}
             >
               <Check size={13} />
-              {saveState.isSaving ? 'Guardando…' : 'Guardar'}
+              {saveState.isSaving ? 'Guardando…' : syncing ? 'Guardar y sincronizar' : 'Guardar'}
             </button>
           </div>
         </fieldset>
