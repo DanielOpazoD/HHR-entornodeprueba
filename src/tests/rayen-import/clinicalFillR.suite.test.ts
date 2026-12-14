@@ -290,6 +290,9 @@ describe('clinicalFillRunner.alerts', () => {
       ],
       ['a read skipped for another day', { alerts: [], skipped: true }, 0],
       ['an extension without alerts', undefined, 0],
+      ['a refused read with no message', { alerts: [], errorCode: 'permission_denied' }, 0],
+      ['an unknown format', { alerts: [{ unknown: true }] }, 0],
+      ['an incomplete list', { alerts: [eloisaAlert, null] }, 0],
     ])('keeps the stored alerts after %s, silently', async (_case, alerts, timeouts) => {
       const dependencies = deps(alerts);
       const summary = await runClinicalFill(record(), '2026-07-10', dependencies);

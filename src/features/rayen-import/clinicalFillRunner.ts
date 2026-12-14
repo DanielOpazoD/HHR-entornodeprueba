@@ -216,8 +216,9 @@ export const runClinicalFill = async (
     // Eloísa lists the alerts active now: a failed, skipped or missing read keeps the stored ones
     // and the next sync reads them again. Only its timeout is counted, as for the other sources.
     performance.recordTimeout(alertsRead?.error);
-    if (alertsRead && !alertsRead.error && !alertsRead.skipped) {
-      merged = { ...merged, clinicalAlerts: parseClinicalAlerts(alertsRead.alerts) };
+    if (alertsRead && !alertsRead.error && !alertsRead.errorCode && !alertsRead.skipped) {
+      const clinicalAlerts = parseClinicalAlerts(alertsRead.alerts);
+      if (clinicalAlerts !== null) merged = { ...merged, clinicalAlerts };
     }
     performance.recordTimeout(fluidBalanceRead?.error);
     if (fluidBalanceRead?.error || fluidBalanceRead?.errorCode) {
