@@ -24,7 +24,7 @@ import type {
 import { importedCudyrBelongsToCensus } from '@/domain/evaluationScales/importedCudyr';
 import { evaluationScaleStampInRapaNui } from '@/features/census/domain/evaluationScaleClock';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
-import { removeAccents } from '@/utils/stringUtils';
+import { foldSearchText, removeAccents } from '@/utils/stringUtils';
 
 /**
  * Maps the severity classification reported by Eloísa to the three visual risk bands used by HHR.
@@ -32,9 +32,7 @@ import { removeAccents } from '@/utils/stringUtils';
  * selects its color family. It must not be used to derive reapplication cadence.
  */
 const parseSourceRiskLevel = (severity: string | null): BradenRiskLevel | null => {
-  const value = removeAccents(severity ?? '')
-    .toLowerCase()
-    .trim();
+  const value = foldSearchText(severity ?? '');
 
   if (value.includes('alto') || value.includes('sever')) return 'alto';
   if (value.includes('medio') || value.includes('moderad')) return 'medio';
@@ -42,9 +40,6 @@ const parseSourceRiskLevel = (severity: string | null): BradenRiskLevel | null =
     return 'bajo';
   return null;
 };
-
-const sourceRiskLabel = (severity: string | null, fallback: string): string =>
-  severity?.trim() || fallback;
 
 export interface BradenCellModel {
   entry: EvaluationScoreEntry;
@@ -87,8 +82,6 @@ export interface ScoresCellModel {
   braden: BradenCellModel | null;
   downton: DowntonCellModel | null;
   cudyr: CudyrCellModel | null;
-  /** Highest urgency across scales — drives the cell-level visual alert. */
-  alertUrgency: ReapplicationUrgency;
   /** Unified stay history (most-recent-first) for the detail modal's risk timeline. */
   history: EvaluationScoreEntry[];
 }
@@ -161,11 +154,10 @@ const buildCountdownLabel = (daysUntilDue: number, urgency: ReapplicationUrgency
   return `${daysUntilDue === 1 ? 'Falta' : 'Faltan'} ${plural(daysUntilDue, 'día', 'días')} para repetir la escala`;
 };
 
-const buildChipCountdown = (daysUntilDue: number, urgency: ReapplicationUrgency): string => {
-  if (urgency === 'due') return 'hoy';
-  if (urgency === 'overdue') return `${daysUntilDue}d`; // negative, e.g. "-2d"
-  return `${daysUntilDue}d`;
-};
+const countdown = ({ daysUntilDue, urgency }: ReapplicationStatus) => ({
+  chipCountdown: urgency === 'due' ? 'hoy' : `${daysUntilDue}d`,
+  countdownLabel: buildCountdownLabel(daysUntilDue, urgency),
+});
 
 /** Preserve the existing Downton reapplication behavior independently from presentation. */
 const parseDowntonCadenceLevel = (severity: string | null): BradenRiskLevel | null => {
@@ -202,9 +194,7 @@ const clockParts = (
 };
 
 const normalizedProfessional = (value: string | undefined): string =>
-  (value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+  removeAccents(value ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
@@ -242,27 +232,23 @@ const sameCrossSourceApplication = (
   left: EvaluationScoreEntry,
   right: EvaluationScoreEntry
 ): boolean => {
-  const leftClock = clockParts(left.recordedAt);
-  const rightClock = clockParts(right.recordedAt);
   if (
     left.code !== right.code ||
     left.recordedDate !== right.recordedDate ||
-    left.total !== right.total ||
-    !leftClock ||
-    !rightClock ||
-    leftClock.minute !== rightClock.minute
+    left.total !== right.total
   )
     return false;
+  if (left.severity != null && right.severity != null && left.severity !== right.severity)
+    return false;
 
-  const severityCompatible =
-    left.severity == null || right.severity == null || left.severity === right.severity;
-  if (!severityCompatible) return false;
+  const leftClock = clockParts(left.recordedAt);
+  const rightClock = clockParts(right.recordedAt);
+  if (!leftClock || !rightClock || leftClock.minute !== rightClock.minute) return false;
 
   const exactClock =
     leftClock.hasSeconds && rightClock.hasSeconds && leftClock.seconds === rightClock.seconds;
-  // Exact copies are one clinical application even if separate Rayen forms attribute different
-  // professionals. This is the legacy shape observed for Franco Morales. Different second-precise
-  // times remain distinct because they may be genuine rapid reassessments.
+  // Distintos formularios pueden atribuir una misma aplicación a profesionales diferentes.
+  // Si cambian los segundos se conservan ambas evaluaciones.
   if (exactClock) {
     return sameStableApplication(left, right) && itemPayloadsAreCompatible(left, right);
   }
@@ -317,18 +303,20 @@ const latestApplicationEvidence = (
   entry: EvaluationScoreEntry,
   history: EvaluationScoreEntry[]
 ): EvaluationScaleApplicationEvidence => {
-  const candidates: EvaluationScaleApplicationEvidence[] = [
-    applicationEvidence(entry),
-    ...history
-      // Any completed application of the same instrument advances its cadence, even when the
-      // patient's score changed. The displayed result and latest application are intentionally
-      // separate because Rayen may hide a newer application from the quick summary.
-      .filter(candidate => candidate.code === entry.code && candidate.total != null)
-      .map(applicationEvidence),
-  ];
-  return candidates.reduce((latest, candidate) =>
-    applicationSortKey(candidate) > applicationSortKey(latest) ? candidate : latest
-  );
+  let latest = applicationEvidence(entry);
+  if (!history.length) return latest;
+  let latestKey = applicationSortKey(latest);
+  // La última aplicación completa fija el plazo, aunque el resumen muestre otro puntaje.
+  for (const candidate of history) {
+    if (candidate.code !== entry.code || candidate.total == null) continue;
+    const evidence = applicationEvidence(candidate);
+    const key = applicationSortKey(evidence);
+    if (key > latestKey) {
+      latest = evidence;
+      latestKey = key;
+    }
+  }
+  return latest;
 };
 
 /** Day and clock of an application on the hospital clock; its stored value stays as printed. */
@@ -350,106 +338,90 @@ export const buildScoresCellModel = (
   const stored: PatientEvaluationScores = patient.evaluationScores ?? {};
   let cudyr: CudyrCellModel | null = null;
   const importedCudyr = stored.cudyr;
+  const category = importedCudyr?.category.trim().toUpperCase();
   if (
     importedCudyr &&
     importedCudyrBelongsToCensus(importedCudyr, censusIsoDay) &&
-    /^[A-D][1-3]$/i.test(importedCudyr.category.trim())
+    category &&
+    /^[A-D][1-3]$/.test(category)
   ) {
-    const first = importedCudyr.category.trim().charAt(0).toUpperCase();
+    const first = category.charAt(0);
     cudyr = {
       entry: importedCudyr,
-      category: importedCudyr.category.trim().toUpperCase(),
+      category,
       band: first === 'A' || first === 'B' || first === 'C' || first === 'D' ? first : null,
     };
   }
 
-  if (!nursingScalesVisible) {
+  if (!nursingScalesVisible || (!stored.braden && !stored.downton && !stored.history?.length)) {
     return {
       hasAny: cudyr != null,
       braden: null,
       downton: null,
       cudyr,
-      alertUrgency: 'ok',
       history: [],
     };
   }
 
   // Braden and Downton keep the mainland clock Eloísa printed (TIME-02); CUDYR reads its own.
-  const scores: PatientEvaluationScores = {
-    ...stored,
-    braden: stored.braden && scaleInRapaNui(stored.braden),
-    downton: stored.downton && scaleInRapaNui(stored.downton),
-    history: stored.history?.map(scaleInRapaNui),
-  };
+  const bradenEntry = stored.braden && scaleInRapaNui(stored.braden);
+  const downtonEntry = stored.downton && scaleInRapaNui(stored.downton);
   // Defensive filter for records persisted before census-day bounded histories were introduced.
   const history = dedupeScoreHistory(
-    (scores.history ?? []).filter(
-      entry => !/^\d{4}-\d{2}-\d{2}$/.test(entry.recordedDate) || entry.recordedDate <= censusIsoDay
-    )
+    (stored.history ?? [])
+      .map(scaleInRapaNui)
+      .filter(
+        entry =>
+          !/^\d{4}-\d{2}-\d{2}$/.test(entry.recordedDate) || entry.recordedDate <= censusIsoDay
+      )
   );
 
   let braden: BradenCellModel | null = null;
-  const ageYears = resolveAgeYears(patient, censusIsoDay);
-  if (scores.braden && scores.braden.total != null && ageYears != null) {
-    const application = latestApplicationEvidence(scores.braden, history);
+  const ageYears = bradenEntry?.total != null ? resolveAgeYears(patient, censusIsoDay) : null;
+  if (bradenEntry?.total != null && ageYears != null) {
+    const application = latestApplicationEvidence(bradenEntry, history);
     const assessment = assessBraden(
-      scores.braden.total,
+      bradenEntry.total,
       ageYears,
       application.recordedDate,
       censusIsoDay
     );
-    const { daysUntilDue, urgency } = assessment.reapplication;
-    const sourceSeverity = scores.braden.severity?.trim() ?? '';
+    const sourceSeverity = bradenEntry.severity?.trim() ?? '';
     braden = {
-      entry: scores.braden,
+      entry: bradenEntry,
       application,
-      total: scores.braden.total,
+      total: bradenEntry.total,
       displayLevel: sourceSeverity ? parseSourceRiskLevel(sourceSeverity) : assessment.riskLevel,
-      severityLabel: sourceRiskLabel(scores.braden.severity, assessment.conducta.riskLabel),
+      severityLabel: sourceSeverity || assessment.conducta.riskLabel,
       assessment,
-      chipCountdown: buildChipCountdown(daysUntilDue, urgency),
-      countdownLabel: buildCountdownLabel(daysUntilDue, urgency),
+      ...countdown(assessment.reapplication),
     };
   }
 
   let downton: DowntonCellModel | null = null;
-  if (scores.downton && scores.downton.total != null) {
-    const application = latestApplicationEvidence(scores.downton, history);
-    const cadenceLevel = parseDowntonCadenceLevel(scores.downton.severity);
+  if (downtonEntry?.total != null) {
+    const application = latestApplicationEvidence(downtonEntry, history);
+    const cadenceLevel = parseDowntonCadenceLevel(downtonEntry.severity);
     // Downton reapplies with the SAME cadence as Braden by risk level (bajo 7d · medio 3d · alto 1d).
     const reapplication = cadenceLevel
       ? bradenReapplicationStatus(application.recordedDate, cadenceLevel, censusIsoDay)
       : null;
     downton = {
-      entry: scores.downton,
+      entry: downtonEntry,
       application,
-      total: scores.downton.total,
-      displayLevel: parseSourceRiskLevel(scores.downton.severity),
-      severityLabel: sourceRiskLabel(scores.downton.severity, ''),
+      total: downtonEntry.total,
+      displayLevel: parseSourceRiskLevel(downtonEntry.severity),
+      severityLabel: downtonEntry.severity?.trim() ?? '',
       reapplication,
-      chipCountdown: reapplication
-        ? buildChipCountdown(reapplication.daysUntilDue, reapplication.urgency)
-        : null,
-      countdownLabel: reapplication
-        ? buildCountdownLabel(reapplication.daysUntilDue, reapplication.urgency)
-        : null,
+      ...(reapplication ? countdown(reapplication) : { chipCountdown: null, countdownLabel: null }),
     };
   }
-
-  // Cell-level alert = the worst urgency across Braden and Downton (CUDYR has no cadence).
-  const RANK: Record<ReapplicationUrgency, number> = { ok: 0, due: 1, overdue: 2 };
-  const urgencies: ReapplicationUrgency[] = [
-    braden?.assessment.reapplication.urgency ?? 'ok',
-    downton?.reapplication?.urgency ?? 'ok',
-  ];
-  const alertUrgency = urgencies.reduce((worst, u) => (RANK[u] > RANK[worst] ? u : worst), 'ok');
 
   return {
     hasAny: braden != null || downton != null || cudyr != null || history.length > 0,
     braden,
     downton,
     cudyr,
-    alertUrgency,
     history,
   };
 };

@@ -82,9 +82,13 @@ describe('buildRowAcuity', () => {
     expect(acuity.reasons.map(r => r.kind)).toEqual(['scale', 'isolation']);
   });
 
-  it('returns none with no reasons when nothing is surfaced (even with vitals present)', () => {
-    const acuity = buildRowAcuity(patient({ vitalSigns: vitals({ spo2: 88 }) }), DAY);
-    expect(acuity).toEqual({ level: 'none', reasons: [] });
+  it('avisa de Downton por vencer hoy aunque Braden siga vigente', () => {
+    const downton = braden({ code: 'DOWNTON', severity: 'Riesgo alto', total: 5 });
+    const row = patient({ evaluationScores: { braden: braden({}), downton } });
+    expect(buildRowAcuity(row, '2026-07-06')).toEqual({
+      level: 'watch',
+      reasons: [{ kind: 'scale', level: 'watch', label: 'Downton por reaplicar' }],
+    });
   });
 });
 
