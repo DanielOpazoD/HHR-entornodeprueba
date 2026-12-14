@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LoginLandscape } from './LoginLandscape';
 import { LoginPageCard } from './LoginPageCard';
 import { useLoginPageController } from './useLoginPageController';
 import { LoginScreenLayout } from '@/components/ui/LoginScreenLayout';
@@ -28,9 +29,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     handleGoogleSignIn,
     toggleBackgroundMode,
   } = useLoginPageController(onLoginSuccess, initialAuthError, onPreloadPostLoginRoute);
+  const mode = isDayGradient ? 'day' : 'night';
   return (
     <LoginScreenLayout
-      mode={isDayGradient ? 'day' : 'night'}
+      mode={mode}
+      scenery={<LoginLandscape mode={mode} signingIn={isGoogleLoading || individualBusy} />}
       testId="login-page"
       authState={isGoogleLoading ? 'google-loading' : individualBusy ? 'rut-loading' : 'idle'}
       onToggleMode={toggleBackgroundMode}

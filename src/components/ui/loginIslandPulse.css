@@ -1,0 +1,76 @@
+.login-island {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+}
+
+/* A 112px scene centered on the 300px pulse. The two modes share the same frames. */
+.login-island::after {
+  content: '';
+  position: absolute;
+  inset: calc(10 / 132 * 100%) calc(94 / 300 * 100%);
+  border-radius: 50%;
+  image-rendering: pixelated;
+  background: url('../../assets/island-pulse-night.webp') center 25% / 100% 2100% no-repeat;
+}
+[data-background-mode='day'] .login-island::after {
+  background-image: url('../../assets/island-pulse-day.webp');
+}
+
+.login-island-spark,
+.login-island-ring {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-island-trace {
+    stroke-dasharray: 88 412;
+    stroke-dashoffset: 88;
+    animation: login-access 1.65s linear infinite;
+  }
+  .login-island-spark {
+    opacity: 1;
+    stroke-dasharray: 0.1 499.9;
+    animation: login-access 1.65s linear infinite;
+    --pulse-end: -500;
+  }
+  .login-island-ring {
+    transform-origin: 150px 66px;
+    animation: island-ring 1.65s ease-out infinite;
+  }
+  /* Five steps lift the sun or moon. The next fifteen loop back to the resting frame. */
+  .login-island::after {
+    animation:
+      island-rise 600ms steps(5),
+      island-tide 2.4s steps(15) 600ms infinite;
+  }
+}
+@keyframes login-access {
+  to {
+    stroke-dashoffset: var(--pulse-end, -412);
+  }
+}
+
+@keyframes island-ring {
+  29% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  31% {
+    opacity: 0.6;
+  }
+  74%,
+  100% {
+    opacity: 0;
+    transform: scale(1.17);
+  }
+}
+@keyframes island-rise {
+  from {
+    background-position-y: 0%;
+  }
+}
+@keyframes island-tide {
+  to {
+    background-position-y: 100%;
+  }
+}
