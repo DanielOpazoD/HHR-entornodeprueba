@@ -50,7 +50,9 @@ const captureSlot = ({ bedId, clinicalCrib, patient }: ClinicalFillCandidate) =>
       patient.dischargeVerification?.nursingEpicrisis === 'confirmed',
   ]);
 
-const decodeBundle = (data: Payload, encId: string, fecha: string): RayenPatientClinicalBundle => {
+// The v5 relay forwards sections but can drop top-level status and episode metadata.
+// Convert contradictions into section errors before that projection. Recheck at reception.
+export const verifyBundleBeforeRelay = (data: Payload, encId: string, fecha: string) => {
   const verify = (raw: unknown, key?: string): Payload => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const value = raw as Payload;
@@ -76,13 +78,22 @@ const decodeBundle = (data: Payload, encId: string, fecha: string): RayenPatient
   const envelope = verify(data);
   const section = (key: string) => (envelope.errorCode ? envelope : verify(envelope[key], key));
   return {
-    devices: mapDeviceReportPayload(section('devices')),
-    history: mapHistoryScalesPayload(section('history')),
-    forms: mapScalesFormsPayload(section('forms')),
-    ...(envelope.alerts !== undefined && { alerts: mapClinicalAlertsPayload(section('alerts')) }),
-    ...(envelope.fluidBalance !== undefined && {
-      fluidBalance: mapFluidBalancePayload(section('fluidBalance')),
-    }),
+    devices: section('devices'),
+    history: section('history'),
+    forms: section('forms'),
+    ...(envelope.alerts !== undefined && { alerts: section('alerts') }),
+    ...(envelope.fluidBalance !== undefined && { fluidBalance: section('fluidBalance') }),
+  };
+};
+
+const decodeBundle = (data: Payload, encId: string, fecha: string): RayenPatientClinicalBundle => {
+  const safe = verifyBundleBeforeRelay(data, encId, fecha);
+  return {
+    devices: mapDeviceReportPayload(safe.devices),
+    history: mapHistoryScalesPayload(safe.history),
+    forms: mapScalesFormsPayload(safe.forms),
+    ...(safe.alerts && { alerts: mapClinicalAlertsPayload(safe.alerts) }),
+    ...(safe.fluidBalance && { fluidBalance: mapFluidBalancePayload(safe.fluidBalance) }),
   };
 };
 

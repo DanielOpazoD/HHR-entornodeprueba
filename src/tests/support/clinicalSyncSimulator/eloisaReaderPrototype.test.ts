@@ -17,7 +17,11 @@ import {
   createClinicalSyncPatient,
 } from './clinicalSyncSimulatorFixtures';
 import '~/eloisa-extension/fichamedico/fichamedico-alert-entry-runtime.js';
-import { createEloisaReaderPrototype, verifyAlertSource } from './eloisaReaderPrototype';
+import {
+  createEloisaReaderPrototype,
+  verifyAlertSource,
+  verifyBundleBeforeRelay,
+} from './eloisaReaderPrototype';
 
 const day = '2026-07-03';
 const options = { censusDate: day, lookbackDays: 3 };
@@ -213,15 +217,27 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     ['alertas de otro episodio', { ...core, alerts: { encId: '102', alerts: [active] } }],
   ] as const)('protege la lista anterior ante %s', async (_, payload) => {
     reply = payload;
-    // The reference may also learn to reject a damaged response. Do not freeze its defects.
-    await preparedAlerts(requestPatientClinicalBundle);
+    // Check the receiving side independently, then pass only the sections carried by v5.
     expect(await preparedAlerts(reader)).toEqual([]);
-    expect(requests).toHaveLength(2);
-    expect(requests[1]).toEqual({ ...requests[0], reqId: expect.any(String) });
+    const { devices, history, forms, alerts } = verifyBundleBeforeRelay(payload, '101', day);
+    reply = { devices, history, forms, alerts };
+    expect(await preparedAlerts(requestPatientClinicalBundle)).toEqual([]);
+    expect(await preparedAlerts(reader)).toEqual([]);
+    expect(requests).toHaveLength(3);
+  });
+
+  it('descarta los datos de otro episodio antes de cruzar el canal', () => {
+    const data = { ...core, encId: '102', alerts: { alerts: [active] }, other: 'private' };
+    expect(verifyBundleBeforeRelay(data, '101', day)).toEqual({
+      devices: { errorCode: 'invalid_request' },
+      history: { errorCode: 'invalid_request' },
+      forms: { errorCode: 'invalid_request' },
+    });
   });
 
   it('aísla la sección fallida y conserva las demás lecturas', async () => {
     reply = { ...empty, ok: true, encId: '101', fecha: day, history: { ok: false, events: [] } };
+    reply = verifyBundleBeforeRelay(reply, '101', day);
     const result = await reader('101', day, options);
     expect(result?.history.errorCode).toBe('unexpected');
     expect(result?.devices.error).toBeUndefined();
