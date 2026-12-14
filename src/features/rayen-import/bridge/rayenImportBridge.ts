@@ -1,14 +1,4 @@
 import type { RayenScalesFormsResult } from '../contracts/patientClinicalBundle';
-/**
- * Bridge between the browser extension (which reads Rayen) and the HHR app.
- *
- * The extension's content script posts a `window.postMessage` with the snapshot;
- * this module validates the shape and forwards it to subscribers. `pushRayenSnapshot`
- * lets dev/test code inject a snapshot through the same path.
- *
- * Only the message SHAPE is trusted here; the app still previews/confirms before writing.
- */
-
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 import { CLINICAL_READ_TIMEOUT_MS, CUDYR_READ_TIMEOUT_MS } from '../contracts/clinicalReadPolicy';
 import {
@@ -18,7 +8,7 @@ import {
 } from './patientClinicalBundleChannel';
 import type { RayenHistoryScaleEvent as HistoryScaleEvent } from '../contracts/patientClinicalBundle';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
-import type { EgresoReportRow } from '../contracts/egresoReport';
+import { isEgresoReportRows, type EgresoReportRow } from '../contracts/egresoReport';
 import type { RayenNursingActivity } from '../contracts/nursingShiftInference';
 import type { RayenCudyrCategoriesResponse, RayenCudyrCategory } from '../contracts/rayenCudyr';
 import type { RayenInvasiveDeviceEntry } from '../mapping/mapDeviceToInstance';
@@ -105,8 +95,8 @@ export const requestEgresoReport = (
     timeoutMs,
     onTimeout: () => ({ ok: false, reason: 'timeout' }),
     mapResult: data =>
-      data.ok === true && Array.isArray(data.rows)
-        ? { ok: true, rows: data.rows as EgresoReportRow[] }
+      data.ok === true && isEgresoReportRows(data.rows)
+        ? { ok: true, rows: data.rows }
         : { ok: false, reason: 'unavailable' },
   });
 };

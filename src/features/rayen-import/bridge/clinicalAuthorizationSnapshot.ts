@@ -1,8 +1,7 @@
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import type { RayenCensusSnapshot } from '../contracts/rayenSnapshot';
 import {
-  isRayenCensusSnapshot,
-  isRayenSyncBundle,
+  isRayenImportMessage,
   RAYEN_IMPORT_MESSAGE_TYPE,
   RAYEN_IMPORT_ERROR_MESSAGE_TYPE,
   RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE,
@@ -56,17 +55,8 @@ export const requestClinicalAuthorizationSnapshot = (
         return;
       if (event.data.type === RAYEN_IMPORT_ERROR_MESSAGE_TYPE) finish(null);
       if (event.data.type === RAYEN_IMPORT_MESSAGE_TYPE) {
-        const { snapshot, bundle } = event.data;
         finish(
-          isRayenCensusSnapshot(snapshot) &&
-            snapshot.isComplete === true &&
-            isRayenSyncBundle(bundle) &&
-            bundle.facilityId === snapshot.facilityId &&
-            bundle.fichaMedicoCapturedAt === snapshot.capturedAt &&
-            bundle.dateStart === dateStart &&
-            bundle.dateEnd === dateEnd
-            ? snapshot
-            : null
+          isRayenImportMessage(event.data, { dateStart, dateEnd }) ? event.data.snapshot : null
         );
       }
     };

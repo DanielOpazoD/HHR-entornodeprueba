@@ -1,4 +1,8 @@
-import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
+import {
+  matchesCensusCapture,
+  type RayenCensusSnapshot,
+  type RayenSyncBundle,
+} from '../contracts/rayenSnapshot';
 import { toIsoReportDate } from './reportDateHelpers';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 import {
@@ -7,8 +11,7 @@ import {
 } from './rayenSyncTemporalContext';
 
 type EvidencePreparation =
-  | { valid: false; error: string }
-  | { valid: true; isHistoricalDay: boolean; reportDate: string };
+  { valid: false; error: string } | { valid: true; isHistoricalDay: boolean; reportDate: string };
 
 export const createRayenPlanningMetrics = () => {
   let historicalEvidenceMs = 0;
@@ -42,12 +45,7 @@ export const prepareRayenSnapshotEvidence = (
           : 'Selecciona una fecha de censo válida, actual o pasada.',
     };
   }
-  const matchesRequest =
-    bundle.facilityId === snapshot.facilityId &&
-    bundle.fichaMedicoCapturedAt === snapshot.capturedAt &&
-    bundle.dateStart === context.range.dateStart &&
-    bundle.dateEnd === context.range.dateEnd;
-  return matchesRequest
+  return matchesCensusCapture(snapshot, bundle, context.range)
     ? {
         valid: true,
         isHistoricalDay: context.target.kind === 'historical',
