@@ -124,7 +124,7 @@ describe('plain-language individual account management', () => {
     for (const action of ['enable', 'reset', 'suspend', 'update', 'invite'])
       await expect(f.manage(action, { name: 'Nombre Nuevo', role: 'admin' })).rejects.toThrow();
   });
-  it('admin-only email listing and mutations reject stale or non-admin sessions', async () => {
+  it('only admins may list accounts, and mutations still need a recent login', async () => {
     const f = await setup();
     expect((await f.admin.listAccounts({}, f.context)).accounts[0].recoveryEmail).toBe(
       'test@example.invalid'
@@ -139,7 +139,92 @@ describe('plain-language individual account management', () => {
         token: { ...f.context.auth.token, auth_time: f.now() / 1000 - 901 },
       },
     };
-    await expect(f.admin.manageAccount({ uid: f.uid, action: 'reset' }, stale)).rejects.toThrow();
+    const listed = await f.admin.listAccounts({}, stale);
+    expect(listed.accounts).toHaveLength(1);
+    expect(listed.writeUntil).toBeLessThan(f.now());
+    await expect(
+      f.admin.manageAccount({ uid: f.uid, action: 'reset' }, stale)
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      details: { reason: 'recent-login' },
+    });
+    await expect(f.admin.createAccount({}, stale)).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    await expect(f.admin.enableIndividualOnly({}, stale)).rejects.toMatchObject({
+      code: 'failed-precondition',
+    });
+    await expect(f.admin.listAccounts({}, undefined)).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await expect(
+      f.admin.listAccounts({}, { auth: { ...stale.auth, token: {} } })
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
+  });
+  it('admits a current RUT administrator after 15 minutes, but rejects a revoked version', async () => {
+    const f = await setup('admin');
+    const { createAuthHelpers } = require('../../../functions/lib/auth/authHelpersFactory.js');
+    const service = createAccountAdministration({
+      ...f,
+      helpers: createAuthHelpers(f),
+      now: Date.now,
+    });
+    const ctx = structuredClone(f.session);
+    ctx.auth.token.auth_time = Math.floor(Date.now() / 1000) - 901;
+    expect((await service.listAccounts({}, ctx)).accounts).toHaveLength(1);
+    ctx.auth.token.hhrAccountVersion = 0;
+    await expect(service.listAccounts({}, ctx)).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+  });
+  it('an admin cannot remove their own access, even through a direct call', async () => {
+    const f = await setup('admin');
+    f.helpers.resolveRoleForEmail.mockResolvedValue('admin');
+    for (const action of ['suspend', 'reset', 'delete', 'update', 'revoke', 'invite', 'retire']) {
+      await expect(f.admin.manageAccount({ uid: f.uid, action }, f.session)).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+    expect(f.documents.get(f.ref)?.status).toBe('active');
+  });
+  it('repairs an old pending account in place and never returns a secret in the list', async () => {
+    const f = accountFixture();
+    const admin = createAccountAdministration(f);
+    const credentials = createAccountCredentials(f);
+    const rut = '111111111';
+    const { uid } = await admin.createAccount(
+      { rut, role: 'viewer', name: 'Prueba local', identityVerified: true },
+      f.context
+    );
+    const doc = f.documents.get('hhr_account_access/' + uid)!;
+    delete doc.initialPasswordExpiresAt;
+    delete doc.initialPasswordHash;
+    const list = async () => (await admin.listAccounts({}, f.context)).accounts;
+    expect(await list()).toMatchObject([
+      { uid, status: 'pending', initialPasswordExpiresAt: null },
+    ]);
+    const { initialPassword } = await admin.manageAccount({ uid, action: 'reset' }, f.context);
+    const rows = await list();
+    expect(rows).toMatchObject([
+      { uid, status: 'pending', initialPasswordExpiresAt: f.now() + 86400000 },
+    ]);
+    expect(JSON.stringify(rows)).not.toContain(initialPassword);
+    expect(rows[0]).not.toHaveProperty('initialPasswordHash');
+    expect(
+      (await credentials.signInWithRut({ rut, password: initialPassword }, f.context)).requiresSetup
+    ).toBe(true);
+    expect(await list()).toMatchObject([{ uid, initialPasswordExpiresAt: null }]);
+    expect(f.users.size).toBe(1);
+  });
+  it('editing a pending account clears the obsolete code and keeps the same RUT', async () => {
+    const f = await setup();
+    await f.manage('reset');
+    await f.manage('update', { name: 'Nuevo nombre', role: 'viewer' });
+    const { accounts } = await f.admin.listAccounts({}, f.context);
+    expect(accounts).toMatchObject([
+      { uid: f.uid, rut: '11111111-1', status: 'pending', initialPasswordExpiresAt: null },
+    ]);
+    expect(f.documents.get(f.ref)?.initialPasswordHash).toBeNull();
   });
   it('rejects invented roles and protected Google UIDs without touching Auth', async () => {
     const f = await setup();

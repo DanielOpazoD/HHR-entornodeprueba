@@ -132,7 +132,8 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
       version,
       updatedAt: at,
       operationId,
-      ...(reset || action === 'delete' ? CLEAR_INITIAL_PASSWORD_STATE : {}),
+      // A temporary code is bound to the previous version and cannot survive a profile edit.
+      ...CLEAR_INITIAL_PASSWORD_STATE,
       ...(action === 'delete' ? { deletedAt: at } : {}),
       ...credentialLock(operationId, at),
     });
