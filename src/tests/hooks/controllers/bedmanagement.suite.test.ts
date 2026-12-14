@@ -427,48 +427,25 @@ describe('bedManagementSpecialtyPrecedence', () => {
   });
 });
 
-describe('bedManagementUpdatePatientController', () => {
-  describe('bedManagementUpdatePatientController', () => {
-    it('clears cie10 fields when pathology changes through a single-field update', () => {
-      const record = DataFactory.createMockDailyRecord('2026-04-19');
-      record.beds.R1 = DataFactory.createMockPatient('R1', {
-        pathology: 'Neumonia',
-        cie10Code: 'J18',
-        cie10Description: 'Neumonia no especificada',
-      });
-
-      const patch = buildUpdatePatientActionPatch(record, {
-        bedId: 'R1',
-        field: 'pathology',
-        value: 'Bronquitis',
-      });
-
-      expect(patch).toMatchObject({
-        'beds.R1.pathology': 'Bronquitis',
-        'beds.R1.cie10Code': undefined,
-        'beds.R1.cie10Description': undefined,
-      });
-    });
-
-    it('emite un parche VACÍO cuando la patología no cambia (CIE-10 intacto, nada que escribir)', () => {
-      // Contrato de diff (Fase 2): un valor presente-pero-idéntico no se reemite,
-      // así que tampoco existe escritura que pudiera arrastrar side-effects.
-      const record = DataFactory.createMockDailyRecord('2026-04-19');
-      record.beds.R1 = DataFactory.createMockPatient('R1', {
-        pathology: 'Neumonia',
-        cie10Code: 'J18',
-        cie10Description: 'Neumonia no especificada',
-      });
-
-      const patch = buildUpdatePatientActionPatch(record, {
-        bedId: 'R1',
-        field: 'pathology',
-        value: 'Neumonia',
-      });
-
-      expect(patch).toEqual({});
-    });
+it.each(['Neumonia', 'Bronquitis'])('solo borra el CIE-10 si cambia el diagnóstico (%s)', value => {
+  const record = DataFactory.createMockDailyRecord('2026-04-19');
+  record.beds.R1 = DataFactory.createMockPatient('R1', {
+    pathology: 'Neumonia',
+    cie10Code: 'J18',
+    cie10Description: 'Neumonia no especificada',
   });
+  const patch = buildUpdatePatientActionPatch(record, { bedId: 'R1', field: 'pathology', value });
+  expect(patch).toStrictEqual(
+    value === 'Neumonia'
+      ? {}
+      : {
+          'beds.R1.pathology': value,
+          'beds.R1.cie10Code': undefined,
+          'beds.R1.cie10Description': undefined,
+          'beds.R1.diagnosisManualOverride': true,
+          'beds.R1.diagnosisManualOverrideBase': { pathology: 'Neumonia', cie10Code: 'J18' },
+        }
+  );
 });
 
 describe('censusEmailOutcomeController', () => {

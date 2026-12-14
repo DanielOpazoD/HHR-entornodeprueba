@@ -76,21 +76,20 @@ export const filterUnchangedBedFieldPatches = (
   return filtered;
 };
 
+const isDiagnosisField = (field: string) =>
+  field === 'pathology' || field === 'cie10Code' || field === 'cie10Description';
+
+// Aplicar después de los campos del formulario: un marcador reenviado no puede
+// anular la edición ni sustituir el diagnóstico original de Eloísa.
 const markManualDiagnosis = (
   patches: Record<string, unknown>,
   prefix: string,
-  field: string,
-  currentPatient?: PatientData
+  patient?: PatientData
 ): void => {
-  if (['pathology', 'cie10Code', 'cie10Description'].includes(field)) {
-    patches[`${prefix}.diagnosisManualOverride`] = true;
-    if (currentPatient?.diagnosisManualOverride !== true) {
-      patches[`${prefix}.diagnosisManualOverrideBase`] =
-        buildDiagnosisManualOverrideBase(currentPatient);
-    } else if (currentPatient.diagnosisManualOverrideBase) {
-      patches[`${prefix}.diagnosisManualOverrideBase`] = currentPatient.diagnosisManualOverrideBase;
-    }
-  }
+  patches[`${prefix}.diagnosisManualOverride`] = true;
+  const base = `${prefix}.diagnosisManualOverrideBase`;
+  if (patient?.diagnosisManualOverride === true) delete patches[base];
+  else patches[base] = buildDiagnosisManualOverrideBase(patient);
 };
 
 const buildPatientFieldPatches = ({
@@ -105,8 +104,7 @@ const buildPatientFieldPatches = ({
   recordDate: string;
 }): Record<string, unknown> => {
   const patches: Record<string, unknown> = {};
-  const manualDiagnosisPatches: Record<string, unknown> = {};
-  const manualDocumentPatches: Record<string, unknown> = {};
+  let diagnosisEdited = false;
   const updatesGinecobstetriciaType = Object.prototype.hasOwnProperty.call(
     updates,
     'ginecobstetriciaType'
@@ -118,16 +116,14 @@ const buildPatientFieldPatches = ({
     patches[`beds.${bedId}.${key}`] =
       key === 'isUPC' ? resolveNormalizedUpcFlag(bedId, Boolean(value)) : value;
 
-    if (value !== currentPatient[key as keyof PatientData]) {
-      markManualDiagnosis(manualDiagnosisPatches, `beds.${bedId}`, key, currentPatient);
-    }
+    diagnosisEdited ||= isDiagnosisField(key) && value !== currentPatient[key as keyof PatientData];
   });
 
+  if (diagnosisEdited) markManualDiagnosis(patches, `beds.${bedId}`, currentPatient);
   if (editsPatientDocumentIdentity(currentPatient, updates)) {
-    manualDocumentPatches[`beds.${bedId}.documentManualOverride`] = true;
+    patches[`beds.${bedId}.documentManualOverride`] = true;
   }
 
-  Object.assign(patches, manualDiagnosisPatches, manualDocumentPatches);
   if (editsEloisaNameParts(currentPatient, updates)) {
     patches[`beds.${bedId}.namePartsSource`] = undefined;
   }
@@ -287,38 +283,19 @@ export const buildClinicalCribMultipleFieldPatches = (
     ? new Map<string, unknown>(Object.entries(currentCrib))
     : undefined;
   const patches: Record<string, unknown> = {};
-  const manualDiagnosisPatches: Record<string, unknown> = {};
-  const manualDocumentPatches: Record<string, unknown> = {};
+  let diagnosisEdited = false;
   Object.entries(fields).forEach(([key, value]) => {
     if (currentCribFields && arePatchValuesDeepEqual(value, currentCribFields.get(key))) return;
     patches[`beds.${bedId}.clinicalCrib.${key}`] = value;
-    markManualDiagnosis(manualDiagnosisPatches, `beds.${bedId}.clinicalCrib`, key, currentCrib);
+    diagnosisEdited ||= isDiagnosisField(key);
   });
-  if (
-    currentCrib?.diagnosisManualOverride === true &&
-    arePatchValuesDeepEqual(
-      manualDiagnosisPatches[`beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`],
-      currentCrib.diagnosisManualOverrideBase
-    )
-  ) {
-    delete manualDiagnosisPatches[`beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`];
-    if (
-      Object.prototype.hasOwnProperty.call(
-        patches,
-        `beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`
-      ) &&
-      manualDiagnosisPatches[`beds.${bedId}.clinicalCrib.diagnosisManualOverride`] === true
-    ) {
-      delete patches[`beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`];
-    }
-  }
+  if (diagnosisEdited) markManualDiagnosis(patches, `beds.${bedId}.clinicalCrib`, currentCrib);
   if (
     editsPatientDocumentIdentity(currentCrib, fields) &&
     (currentCrib?.documentManualOverride !== true || fields.documentManualOverride === false)
   ) {
-    manualDocumentPatches[`beds.${bedId}.clinicalCrib.documentManualOverride`] = true;
+    patches[`beds.${bedId}.clinicalCrib.documentManualOverride`] = true;
   }
-  Object.assign(patches, manualDiagnosisPatches, manualDocumentPatches);
   if (editsEloisaNameParts(currentCrib, fields)) {
     patches[`beds.${bedId}.clinicalCrib.namePartsSource`] = undefined;
   }
@@ -441,16 +418,14 @@ export const buildUpdateClinicalCribPatches = (
   const patches: Record<string, unknown> = {
     [`beds.${bedId}.clinicalCrib.${field}`]: value,
   };
-  markManualDiagnosis(patches, `beds.${bedId}.clinicalCrib`, field, currentCrib);
   if (
+    field === 'diagnosisManualOverrideBase' &&
     currentCrib?.diagnosisManualOverride === true &&
-    arePatchValuesDeepEqual(
-      patches[`beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`],
-      currentCrib.diagnosisManualOverrideBase
-    )
-  ) {
-    delete patches[`beds.${bedId}.clinicalCrib.diagnosisManualOverrideBase`];
-  }
+    arePatchValuesDeepEqual(value, currentCrib.diagnosisManualOverrideBase)
+  )
+    return {};
+  if (isDiagnosisField(field))
+    markManualDiagnosis(patches, `beds.${bedId}.clinicalCrib`, currentCrib);
   if (
     editsPatientDocumentIdentity(currentCrib, update) &&
     currentCrib?.documentManualOverride !== true
