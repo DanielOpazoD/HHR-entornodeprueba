@@ -100,6 +100,71 @@ const patientError = (
 });
 
 describe('runClinicalFill', () => {
+  it('keeps a clinically closed bed pending administration without requiring forms or importing history scores', async () => {
+    const day = record({ R3: { encId: 'E1' } });
+    day.beds.R3.dischargeVerification = {
+      encounterId: 'E1',
+      medicalEpicrisis: 'confirmed',
+      nursingEpicrisis: 'confirmed',
+    };
+    const deps = okDeps({
+      fetchPatientClinicalBundle: vi.fn().mockResolvedValue(null),
+      fetchScalesForms: vi.fn().mockResolvedValue({ forms: [], error: 'source unavailable' }),
+    });
+    const summary = await runClinicalFill(day, day.date, deps);
+
+    expect(summary).toMatchObject({ total: 1, errors: [] });
+    expect(deps.fetchPatientClinicalBundle).not.toHaveBeenCalled();
+    expect(deps.fetchScalesForms).not.toHaveBeenCalled();
+    expect(deps.fetchHistoryScales).toHaveBeenCalledTimes(1);
+    const patch = vi.mocked(deps.applyPatch).mock.calls[0][0];
+    expect(patch['beds.R3.evaluationScores']).toEqual({
+      cudyr: expect.objectContaining({ category: 'D3' }),
+    });
+    expect(day.beds.R3.clinicalEpisodeId).toBe('E1');
+    expect(day.discharges).toEqual([]);
+  });
+
+  it('keeps staffing errors for the closed episode and form errors for its active crib on retry', async () => {
+    const day = record({ R3: { encId: 'E1' } });
+    day.beds.R3.dischargeVerification = {
+      encounterId: 'E1',
+      medicalEpicrisis: 'confirmed',
+      nursingEpicrisis: 'confirmed',
+    };
+    day.beds.R3.clinicalCrib = record({ R3: { encId: 'E2', name: 'RN' } }).beds.R3;
+    const deps = okDeps({
+      pendingReads: { E1: ['history', 'forms'], E2: ['forms'] },
+      fetchHistoryScales: vi.fn().mockResolvedValue({ events: [], error: 'history unavailable' }),
+      fetchScalesForms: vi.fn().mockResolvedValue({ forms: [], error: 'forms unavailable' }),
+    });
+    const summary = await runClinicalFill(day, day.date, deps);
+    expect(vi.mocked(deps.fetchScalesForms).mock.calls).toEqual([['E2'], ['E2']]);
+    expect(summary.errors.map(e => [e.clinicalEpisodeId, e.source]).sort()).toEqual([
+      ['E1', 'staffing'],
+      ['E2', 'scales'],
+      ['E2', 'vitals'],
+    ]);
+  });
+
+  it.each([
+    ['E1', 'confirmed', 'unknown'],
+    ['E1', 'not-detected', 'confirmed'],
+    ['previous', 'confirmed', 'confirmed'],
+    [undefined, 'confirmed', 'confirmed'],
+  ] as const)(
+    'still reports failed forms for verification %s / %s / %s',
+    async (encounterId, medicalEpicrisis, nursingEpicrisis) => {
+      const day = record({ R3: { encId: 'E1' } });
+      day.beds.R3.dischargeVerification = { encounterId, medicalEpicrisis, nursingEpicrisis };
+      const deps = okDeps({
+        fetchScalesForms: vi.fn().mockResolvedValue({ forms: [], error: 'source unavailable' }),
+      });
+      const summary = await runClinicalFill(day, day.date, deps);
+      expect(summary.errors.map(error => error.source)).toEqual(['scales', 'vitals']);
+    }
+  );
+
   it('applies one granular patch per patient (scales + CUDYR), never a full-record save', async () => {
     const deps = okDeps();
     const summary = await runClinicalFill(record({ H1C2: { encId: 'E1' } }), '2026-07-10', deps);
