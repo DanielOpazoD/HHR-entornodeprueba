@@ -21,7 +21,10 @@ import {
 } from '@/shared/census/upcBedPolicy';
 import { buildClinicalCribDraft } from '@/hooks/controllers/clinicalCribController';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
-import { editsPatientDocumentIdentity } from '@/utils/patientDocumentIdentity';
+import {
+  editsPatientDocumentIdentity,
+  hasMeaningfulPatientIdentity,
+} from '@/utils/patientDocumentIdentity';
 import { editsEloisaNameParts } from '@/utils/patientNamePartsSource';
 import { buildDiagnosisManualOverrideBase } from '@/shared/census/diagnosisManualOverridePolicy';
 
@@ -138,20 +141,8 @@ const buildPatientFieldPatches = ({
     patches[`beds.${bedId}.documentManualOverride`] = undefined;
   }
 
-  // Corregir identidad (nombre, RUT o tipo de documento) en una cama ocupada
-  // nunca borra el diagnóstico ni suelta el clinicalEpisodeId: un reemplazo de
-  // paciente pasa siempre por egreso/traslado/limpieza explícita de la cama.
-  const nextPatientName = String(updates.patientName ?? currentPatient.patientName ?? '');
-  const nextRut = String(updates.rut ?? currentPatient.rut ?? '');
-  if (
-    shouldAnchorFirstSeenDate({
-      currentPatientName: currentPatient.patientName,
-      currentRut: currentPatient.rut,
-      nextPatientName,
-      nextRut,
-      currentFirstSeenDate: currentPatient.firstSeenDate,
-    })
-  ) {
+  // Una corrección conserva la fecha. Una cama vacía puede arrastrar una fecha anterior.
+  if (!hasMeaningfulPatientIdentity(currentPatient) && hasMeaningfulPatientIdentity(updates)) {
     patches[`beds.${bedId}.firstSeenDate`] = recordDate;
   }
 
@@ -436,27 +427,4 @@ export const buildUpdateClinicalCribPatches = (
     patches[`beds.${bedId}.clinicalCrib.namePartsSource`] = undefined;
   }
   return patches as DailyRecordPatch;
-};
-
-const hasMeaningfulIdentityValue = (value?: string): boolean => Boolean(value?.trim());
-
-export const shouldAnchorFirstSeenDate = ({
-  currentPatientName,
-  currentRut,
-  nextPatientName,
-  nextRut,
-}: {
-  currentPatientName?: string;
-  currentRut?: string;
-  nextPatientName?: string;
-  nextRut?: string;
-  currentFirstSeenDate?: string;
-}): boolean => {
-  const hadIdentity =
-    hasMeaningfulIdentityValue(currentPatientName) || hasMeaningfulIdentityValue(currentRut);
-  const hasIdentityNow =
-    hasMeaningfulIdentityValue(nextPatientName) || hasMeaningfulIdentityValue(nextRut);
-
-  // Empty identity means a new episode, even if a remote partial clear left a stale anchor behind.
-  return !hadIdentity && hasIdentityNow;
 };

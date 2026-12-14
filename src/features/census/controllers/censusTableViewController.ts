@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { type BedDefinition, BedType } from '@/types/domain/beds';
-import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
+import { hasMeaningfulPatientIdentity } from '@/utils/patientDocumentIdentity';
 import { buildClinicalCribScopeOwner } from '@/features/census/controllers/patientRowInputController';
 
 import type { BedTypesById, UnifiedBedRow } from '@/features/census/types/censusTableTypes';
