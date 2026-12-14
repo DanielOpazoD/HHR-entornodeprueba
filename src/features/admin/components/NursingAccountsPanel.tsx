@@ -93,10 +93,10 @@ export default function NursingAccountsPanel({
   }, [showList, role]);
 
   useEffect(() => {
-    if (!list?.writeUntil) return;
+    if (needsAuth || !list?.writeUntil) return;
     const timer = setTimeout(() => setNeedsAuth(true), Math.max(0, list.writeUntil - Date.now()));
     return () => clearTimeout(timer);
-  }, [list]);
+  }, [list, needsAuth]);
 
   useEffect(() => {
     if (!message) return;
