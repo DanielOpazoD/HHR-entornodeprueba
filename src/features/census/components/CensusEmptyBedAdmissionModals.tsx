@@ -117,10 +117,7 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
         case 'admit-command': {
           const outcome = await admitPatient({
             bedId: activeEmptyBedId,
-            patientName: action.input.patientName,
-            rut: action.input.rut,
-            admissionDate: action.input.admissionDate,
-            pathology: action.input.pathology,
+            ...action.input,
             recordDate: currentDateString,
             baseRecord: record,
           });

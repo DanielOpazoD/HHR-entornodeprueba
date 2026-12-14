@@ -1,26 +1,3 @@
-/**
- * Pilot of the DailyRecord command layer (PDF audit, mejora estructural #4.1).
- *
- * The clinical aggregate today is mutated from many places: hooks call
- * repositories directly, side-effects (audit, sync) are scattered across the
- * UI tree, and the outcome is exposed as untyped booleans. This command is
- * a single, isolated example of the canonical write contract every clinical
- * mutation should follow:
- *
- *   1. Reject anonymous actors up front (consistent with the audit policy).
- *   2. Validate the input deterministically.
- *   3. Persist via an injected port — no Firestore / IndexedDB knowledge here.
- *   4. Audit the result through executeWriteAuditEvent (which already
- *      enforces the actor policy on the audit side too).
- *   5. Return a typed AdmitPatientOutcome that carries both the canonical
- *      ApplicationOutcome and a runtime status snapshot UI can render
- *      without re-deriving severity / blocking semantics.
- *
- * No existing caller is migrated yet: this commit only establishes the
- * pattern and proves it end-to-end with tests. Follow-up bloques can move
- * useBedAudit / patient-flow hooks onto it without rewriting the contract.
- */
-
 import {
   loadExecuteWriteAuditEvent,
   type WriteAuditEvent,
