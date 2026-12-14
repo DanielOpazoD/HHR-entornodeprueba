@@ -176,7 +176,7 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
   }
 
   return (
-    <div className="nursing-handoff space-y-2.5 print:space-y-2 animate-fade-in pb-20 font-sans w-full max-w-[1320px] mx-auto print:max-w-none print:pb-0">
+    <div className="nursing-handoff space-y-2.5 print:space-y-2 pb-20 font-sans w-full max-w-[1320px] mx-auto print:max-w-none print:pb-0">
       <HandoffPrintHeader
         title={title}
         dateString={formatPrintDate()}
