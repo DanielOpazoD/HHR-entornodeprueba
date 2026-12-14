@@ -75,11 +75,12 @@ Ejecutar `npm run test:e2e:eloisa-prototype` con Node 22 y Chromium de Playwrigh
 El ensayo abre dos perfiles temporales. Primero ejecuta el paquete de referencia y después una copia experimental con el mismo manifiesto de permisos. Las páginas, la sesión y las respuestas clínicas son sintéticas. El proceso elimina la copia al terminar. Para volver a la versión de referencia basta con cerrar la prueba. La dependencia y la extensión de uso habitual permanecen intactas.
 
 - Comparar los datos válidos de alertas, signos, escalas, formularios y dispositivos. Una respuesta parcial o ilegible debe quedar identificada sin invalidar las demás fuentes.
+- Si una serie del historial está dañada, conservar la serie independiente para inspección. Marcar el historial como incompleto, sin acreditar cobertura ni actualizar la dotación a partir de esos datos.
 - Comprobar la lectura agrupada y las lecturas individuales. El contador de 16 corresponde a ocho fallos simulados por dos vías. Las alertas se comprueban aparte porque solo viajan en el paquete.
 - Ante un dispositivo ilegible se permite el respaldo PDF existente. Comprobar el fallo cuando el PDF falta, el transporte cuando está disponible y la vuelta a JSON en la lectura siguiente.
 - Verificar que una consulta sin episodio autorizado no lee alertas y que un cambio de episodio descarta el resultado tardío.
 
-La prueba instrumenta una función interna de la copia. Si cambia esa función, revisar el punto de integración antes de actualizar el ensayo. Para adoptar el cambio, trasladar la validación a la fuente de la extensión y repetir la comparación con su paquete nativo. Estas pruebas no miden latencia de red, contenido clínico de los PDF ni escrituras en el servidor.
+La prueba instrumenta la lectura JSON y la proyección del historial en la copia. Si cambia alguno de esos puntos, revisar la integración antes de actualizar el ensayo. Para adoptar el cambio, trasladar la validación a la fuente de la extensión y repetir la comparación con su paquete nativo. Estas pruebas no miden latencia de red, contenido clínico de los PDF ni escrituras en el servidor.
 
 #### Comprobación de un cambio de lector
 

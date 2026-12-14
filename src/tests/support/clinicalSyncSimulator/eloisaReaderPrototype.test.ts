@@ -19,6 +19,7 @@ import {
 import '~/eloisa-extension/fichamedico/fichamedico-alert-entry-runtime.js';
 import {
   createEloisaReaderPrototype,
+  projectHistory,
   verifyClinicalListSource,
   verifyBundleBeforeRelay,
 } from './eloisaReaderPrototype';
@@ -206,17 +207,50 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     }
   );
 
-  it('acepta un historial sin instrumentos y rechaza listas anidadas incompletas', () => {
-    const valid = {
-      status: 200,
-      data: [{ vitalSignObsResume: [], evaluationInstrumentsResume: null }, {}],
-    };
-    expect(verifyClinicalListSource(valid, true)).toBe(valid);
-    for (const key of ['vitalSignObsResume', 'evaluationInstrumentsResume']) {
-      const incomplete = { status: 200, data: [{}, { [key]: [{}, null] }] };
-      expect(verifyClinicalListSource(incomplete, true).data).toBeNull();
-    }
+  it('no degrada un historial sin instrumentos ni certifica dos series dañadas', () => {
+    const result = { events: [], vitalEvents: [] };
+    const project = vi.fn(() => result);
+    expect(
+      projectHistory([{ vitalSignObsResume: [], evaluationInstrumentsResume: null }, {}], project)
+    ).toBe(result);
+    expect(
+      projectHistory(
+        [{ vitalSignObsResume: [null] }, { evaluationInstrumentsResume: [{}, null] }],
+        project
+      )
+    ).toMatchObject({
+      errorCode: 'invalid_response',
+      events: [],
+      vitalEvents: [],
+    });
+    expect(project).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['events', 'vitalEvents'] as const)(
+    'conserva solo la serie íntegra %s sin certificar la cobertura',
+    async series => {
+      const events = [{ publishDatetime: '2026-07-03T09:30:00' }];
+      const history = {
+        intactSeries: series,
+        events,
+        vitalEvents: events,
+        errorCode: 'invalid_response',
+        coverageWindowStartIsoDay: day,
+      };
+      reply = verifyBundleBeforeRelay({ ...core, history }, '101', day);
+      const result = await reader('101', day, options);
+      expect(result?.history).toMatchObject({
+        errorCode: 'invalid_response',
+        events: [],
+        vitalEvents: [],
+        [series]: events,
+      });
+      expect(result?.history.coverageWindowStartIsoDay).toBeUndefined();
+      reply = { ...core, history: { ...history, errorCode: 'permission_denied' } };
+      const denied = await reader('101', day, options);
+      expect(denied?.history[series] ?? []).toEqual([]);
+    }
+  );
 
   it.each([
     ['fallo global sin mensaje', { ...empty, ok: false }],

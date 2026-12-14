@@ -28,25 +28,34 @@ const validRows = (rows: unknown): rows is Payload[] =>
 
 // Reject a broken list before the extension drops unreadable rows. Each reader keeps its
 // own semantics for 204, permanent failures and the verified PDF fallback for devices.
-export const verifyClinicalListSource = (
-  response: { status: number; data?: unknown },
-  history = false
-) => {
+export const verifyClinicalListSource = (response: { status: number; data?: unknown }) => {
   const { status, data } = response;
-  if (status === 204) return response;
-  if (
-    status !== 200 ||
-    !validRows(data) ||
-    (history &&
-      data.some(
-        row =>
-          (row.vitalSignObsResume != null && !validRows(row.vitalSignObsResume)) ||
-          (row.evaluationInstrumentsResume != null && !validRows(row.evaluationInstrumentsResume))
-      ))
-  ) {
-    return { status, data: null };
-  }
-  return response;
+  if (status === 204 || (status === 200 && validRows(data))) return response;
+  return { status, data: null };
+};
+
+// A broken series cannot certify a history window. Keep the independent series for
+// inspection, never staffing or coverage derived from an incomplete history.
+export const projectHistory = (
+  rows: Payload[],
+  project: (data: Payload[]) => { events: unknown[]; vitalEvents: unknown[] }
+) => {
+  const intact = (key: string) => rows.every(row => row[key] == null || validRows(row[key]));
+  const vitals = intact('vitalSignObsResume');
+  const instruments = intact('evaluationInstrumentsResume');
+  if (vitals && instruments) return project(rows);
+
+  const series = instruments ? 'events' : vitals ? 'vitalEvents' : undefined;
+  const partial = {
+    error: 'El historial clínico llegó incompleto.',
+    errorCode: 'invalid_response',
+    events: [],
+    vitalEvents: [],
+  };
+  if (!series) return partial;
+  const key = instruments ? 'vitalSignObsResume' : 'evaluationInstrumentsResume';
+  const safe = project(rows.map(row => ({ ...row, [key]: [] })));
+  return { ...partial, intactSeries: series, [series]: safe[series] };
 };
 
 // Snapshot by value. A bed can be reused and can contain a separate crib.
@@ -78,6 +87,21 @@ export const verifyBundleBeforeRelay = (data: Payload, encId: string, fecha: str
       return { errorCode: 'invalid_request' };
     }
     const failure = decodeClinicalReadFailure(value);
+    const series = value.intactSeries;
+    if (
+      key === 'history' &&
+      failure.errorCode === 'invalid_response' &&
+      (series === 'events' || series === 'vitalEvents') &&
+      validRows(value[series])
+    ) {
+      return {
+        ...failure,
+        intactSeries: series,
+        events: [],
+        vitalEvents: [],
+        [series]: value[series],
+      };
+    }
     if (failure.error) return { ...failure };
     if (
       (value.ok !== undefined && value.ok !== true) ||

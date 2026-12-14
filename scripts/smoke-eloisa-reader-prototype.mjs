@@ -45,14 +45,22 @@ const addPrototype = async (extensionPath, manifest) => {
   const clientPath = path.join(extensionPath, 'fichamedico/fichamedico-clinical-client.js');
   const source = await readFile(clientPath, 'utf8');
   const readJson = "options => request({ ...options, responseType: 'json' })";
-  assert.equal(
-    source.split(readJson).length,
-    2,
-    'Review the JSON reader before comparing versions'
-  );
+  const projection = 'const projection = root.HhrFichaMedicoHistoryReadModel.project(result.data);';
+  for (const anchor of [readJson, projection]) {
+    assert.equal(
+      source.split(anchor).length,
+      2,
+      'Review the clinical reader before comparing versions'
+    );
+  }
   await writeFile(
     clientPath,
-    source.replace(readJson, 'HhrLocalReader.checkLists(' + readJson + ')')
+    source
+      .replace(readJson, 'HhrLocalReader.checkLists(' + readJson + ')')
+      .replace(
+        projection,
+        'const projection = HhrLocalReader.projectHistory(result.data, root.HhrFichaMedicoHistoryReadModel.project); if (projection.error) return projection;'
+      )
   );
   await appendFile(
     path.join(extensionPath, 'censo/patient-clinical-bundle-runtime.js'),
@@ -117,8 +125,8 @@ const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
     ];
     if (source === 'history')
       samples.push(
-        ['invalid vitals', 200, [{ vitalSignObsResume: [null] }]],
-        ['invalid scales', 200, [{ evaluationInstrumentsResume: [null] }]]
+        ['invalid vitals', 200, [{ ...valid[0], vitalSignObsResume: [null] }]],
+        ['invalid scales', 200, [{ ...valid[0], evaluationInstrumentsResume: [null] }]]
       );
     for (const [name, status, data] of samples) {
       await worker.evaluate(
@@ -151,6 +159,18 @@ const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
         } else {
           malformed++;
           if (candidate) assert.ok(failed, source + ' accepted ' + name);
+          if (name === 'invalid vitals') {
+            assert.equal(result.events[0].evaluationInstrumentsResume[0].VALUE, '17');
+            assert.deepEqual(result.vitalEvents, []);
+          }
+          if (name === 'invalid scales') {
+            assert.equal(result.vitalEvents[0].vitalSignObsResume[0].VALUE, '72');
+            assert.deepEqual(result.events, []);
+          }
+          if (candidate && source === 'history') {
+            assert.equal(result.coverageWindowStartIsoDay, undefined);
+            assert.equal(result.coverageWindowEndIsoDay, undefined);
+          }
           if (failed) rejected++;
         }
       }
