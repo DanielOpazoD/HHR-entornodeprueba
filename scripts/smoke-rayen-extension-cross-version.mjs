@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { useNativeReader } from './lib/rayenExtensionSmoke/readerComparison.mjs';
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
 import { extensionDirectory } from '@hhr/eloisa-extension/package';
@@ -13,7 +14,15 @@ import { extensionDirectory } from '@hhr/eloisa-extension/package';
 // while preserving the already-open documents and their MAIN readers.
 const PREVIOUS_REF = 'd0af164e076619f593433c53ad398581b92a6979';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SOURCE_EXTENSION = path.resolve(extensionDirectory);
+const [, , previousRoot, nextRoot] = process.argv;
+assert.equal(
+  Boolean(previousRoot),
+  Boolean(nextRoot),
+  'Supply both extension repositories or neither'
+);
+const SOURCE_EXTENSION = nextRoot
+  ? path.resolve(nextRoot, 'extension')
+  : path.resolve(extensionDirectory);
 const currentManifest = JSON.parse(
   await readFile(path.join(SOURCE_EXTENSION, 'manifest.json'), 'utf8')
 );
@@ -116,6 +125,9 @@ const holdClinicalBackend = worker =>
       const url = String(input);
       if (!url.startsWith('https://fichamedicoback.rayensalud.cl/'))
         return originalFetch(input, init);
+      if (url.includes('/alertEntry/') || url.includes('/inputOutputHydricBalanceEntry/')) {
+        return Response.json([]);
+      }
       const section = [
         '/invasiveDeviceEntry/',
         '/getPatientEncounterHistoryReportServer/',
@@ -146,16 +158,21 @@ const temp = await mkdtemp(path.join(os.tmpdir(), 'hhr-extension-upgrade-'));
 const extensionPath = path.join(temp, 'extension');
 let context;
 try {
-  const archive = execFileSync('git', ['archive', PREVIOUS_REF, 'extension'], {
-    cwd: ROOT,
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  const archivePath = path.join(temp, 'previous.tar');
-  await writeFile(archivePath, archive);
-  execFileSync('tar', ['-xf', archivePath, '-C', temp]);
+  if (previousRoot) {
+    await cp(path.resolve(previousRoot, 'extension'), extensionPath, { recursive: true });
+  } else {
+    const archive = execFileSync('git', ['archive', PREVIOUS_REF, 'extension'], {
+      cwd: ROOT,
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    const archivePath = path.join(temp, 'previous.tar');
+    await writeFile(archivePath, archive);
+    execFileSync('tar', ['-xf', archivePath, '-C', temp]);
+  }
   const previousManifestPath = path.join(extensionPath, 'manifest.json');
   const previousManifest = JSON.parse(await readFile(previousManifestPath, 'utf8'));
-  assert.equal(previousManifest.version, '0.48.56', 'The pinned previous tree changed');
+  if (!previousRoot)
+    assert.equal(previousManifest.version, '0.48.56', 'The pinned previous tree changed');
   assert.notEqual(previousManifest.version, currentManifest.version);
   // 0.48.148+ pins a fixed Chrome manifest key; carry it onto the temporary 0.48.56 copy
   // so Chrome's in-place reload keeps one extension ID while still exercising the full upgrade.
@@ -169,7 +186,11 @@ try {
   context = await chromium.launchPersistentContext('', {
     channel: 'chromium',
     headless: true,
-    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+    args: [
+      '--host-resolver-rules=MAP * ~NOTFOUND',
+      `--disable-extensions-except=${extensionPath}`,
+      `--load-extension=${extensionPath}`,
+    ],
   });
   const oldWorker =
     context.serviceWorkers()[0] ||
@@ -283,6 +304,7 @@ try {
   // Only its package contents change before Chrome's actual reload control runs.
   await rm(extensionPath, { recursive: true, force: true });
   await cp(SOURCE_EXTENSION, extensionPath, { recursive: true });
+  if (nextRoot) await useNativeReader(extensionPath);
   const extensionsPage = await context.newPage();
   await extensionsPage.goto('chrome://extensions/');
   const developerMode = extensionsPage.locator('extensions-manager extensions-toolbar #devMode');
