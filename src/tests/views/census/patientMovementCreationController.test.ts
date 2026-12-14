@@ -8,8 +8,7 @@ import {
   resolveAddDischargeMovement,
   resolveAddTransferMovement,
 } from '@/features/census/controllers/patientMovementCreationController';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DischargeData } from '@/types/domain/movements';
+import type { DischargeData, TransferData } from '@/types/domain/movements';
 
 const expectAvailableCensusBed = (patient: PatientData): void => {
   expect(patient).toEqual(
@@ -36,109 +35,175 @@ const expectAvailableCensusBed = (patient: PatientData): void => {
   );
 };
 
-describe('patientMovementCreationController', () => {
-  it('fails discharge creation when source bed is empty', () => {
-    const record = DataFactory.createMockDailyRecord('2025-01-01');
-    const result = resolveAddDischargeMovement({
-      record,
-      bedId: 'R1',
-      payload: {
-        status: 'Vivo',
-        time: '',
-        dischargeTarget: 'both',
-      },
-      bedsCatalog: BEDS,
-      createEmptyPatient,
-    });
+const transfer = {
+  evacuationMethod: 'Ambulancia',
+  receivingCenter: 'Hospital Base',
+  receivingCenterOther: '',
+  transferEscort: '',
+  time: '',
+} as const;
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('SOURCE_BED_EMPTY');
-    }
+const withMotherAndCrib = () => {
+  const record = DataFactory.createMockDailyRecord('2025-01-01');
+  record.beds.R1 = DataFactory.createMockPatient('R1', {
+    patientName: 'Madre A',
+    insurance: 'Fonasa',
+    origin: 'Residente',
+    isRapanui: true,
+    location: 'Sala 1',
+    rut: '11-1',
+    clinicalEpisodeId: 'ep-mother',
+    admissionDate: '2024-12-31',
+    admissionTime: '23:10',
+    firstSeenDate: '2024-12-31',
+    devices: ['VVP'],
+    handoffNoteDayShift: 'Nota anterior',
+    handoffNoteNightShift: 'Nota anterior noche',
+    medicalHandoffNote: 'Evolución previa',
+    clinicalEvents: [
+      {
+        id: 'ev-1',
+        name: 'Evento previo',
+        date: '2024-12-31T12:00:00.000Z',
+        createdAt: '2024-12-31T12:00:00.000Z',
+      },
+    ],
+    clinicalCrib: DataFactory.createMockPatient('R1', {
+      patientName: 'RN A',
+      insurance: 'Particular',
+      origin: 'Turista Nacional',
+      isRapanui: false,
+      rut: '22-2',
+      clinicalEpisodeId: 'ep-baby',
+    }),
   });
 
-  it('creates mother+baby discharges and clears bed', () => {
-    const record = DataFactory.createMockDailyRecord('2025-01-01');
-    record.beds.R1 = DataFactory.createMockPatient('R1', {
-      patientName: 'Madre A',
-      rut: '11-1',
+  let n = 0;
+  return {
+    record,
+    bedId: 'R1',
+    bedsCatalog: BEDS,
+    createEmptyPatient,
+    createId: () => 'id-' + ++n,
+    provenance: {
+      source: 'manual' as const,
+      actor: 'nurse@example.invalid',
+      at: '2025-01-01T12:00:00.000Z',
+    },
+  };
+};
+
+const expectJointMovement = (rows: (TransferData | DischargeData)[], bed: PatientData) => {
+  expect(rows).toMatchObject([
+    {
       clinicalEpisodeId: 'ep-mother',
-      admissionDate: '2024-12-31',
-      admissionTime: '23:10',
-      firstSeenDate: '2024-12-31',
-      devices: ['VVP'],
-      handoffNoteDayShift: 'Nota anterior',
-      handoffNoteNightShift: 'Nota anterior noche',
-      medicalHandoffNote: 'Evolución previa',
-      clinicalEvents: [
-        {
-          id: 'ev-1',
-          name: 'Evento previo',
-          date: '2024-12-31T12:00:00.000Z',
-          createdAt: '2024-12-31T12:00:00.000Z',
-        },
-      ],
-      clinicalCrib: DataFactory.createMockPatient('R1', {
-        patientName: 'RN A',
-        rut: '22-2',
-        clinicalEpisodeId: 'ep-baby',
-      }),
-    });
-
-    const result = resolveAddDischargeMovement({
-      record,
-      bedId: 'R1',
-      payload: {
-        status: 'Vivo',
-        cribStatus: 'Vivo',
-        time: '',
-        dischargeTarget: 'both',
-      },
-      bedsCatalog: BEDS,
-      createEmptyPatient,
-      createId: (() => {
-        let n = 0;
-        return () => `id-${++n}`;
-      })(),
-      provenance: {
-        source: 'manual',
-        actor: 'enfermera@hospital.cl',
-        at: '2025-01-01T12:00:00.000Z',
-      },
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.updatedRecord.discharges).toHaveLength(2);
-      expect(result.value.updatedRecord.discharges[0].clinicalEpisodeId).toBe('ep-mother');
-      expect(result.value.updatedRecord.discharges[1].clinicalEpisodeId).toBe('ep-baby');
-      expect(result.value.updatedRecord.discharges[0].movementProvenance).toEqual({
+      originalData: { clinicalEpisodeId: 'ep-mother', clinicalCrib: { patientName: 'RN A' } },
+      movementProvenance: {
         source: 'manual',
         lineageId: 'id-1',
+        classifiedBy: 'nurse@example.invalid',
         classifiedAt: '2025-01-01T12:00:00.000Z',
-        classifiedBy: 'enfermera@hospital.cl',
-      });
-      expect(result.value.updatedRecord.discharges[1].movementProvenance?.lineageId).toBe('id-2');
-      expect(result.value.updatedRecord.discharges[0].originalData?.clinicalEpisodeId).toBe(
-        'ep-mother'
-      );
-      expect(result.value.updatedRecord.beds.R1.patientName).toBe('');
-      expect(result.value.updatedRecord.beds.R1.admissionDate).toBe('');
-      expect(result.value.updatedRecord.beds.R1.admissionTime).toBe('');
-      expect(result.value.updatedRecord.beds.R1.firstSeenDate).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.devices).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.handoffNote).toBe('');
-      expect(result.value.updatedRecord.beds.R1.handoffNoteDayShift).toBe('');
-      expect(result.value.updatedRecord.beds.R1.handoffNoteNightShift).toBe('');
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffNote).toBe('');
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffEntries).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffAudit).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.clinicalCrib).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.clinicalEvents).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.hasCompanionCrib).toBe(false);
-      expectAvailableCensusBed(result.value.updatedRecord.beds.R1);
-      expect(result.value.auditEntries).toHaveLength(2);
-    }
+      },
+    },
+    {
+      clinicalEpisodeId: 'ep-baby',
+      bedName: `${BEDS.find(bed => bed.id === 'R1')?.name} (Cuna RN)`,
+      bedType: 'Cuna',
+      isNested: true,
+      patientName: 'RN A',
+      insurance: 'Particular',
+      origin: 'Turista Nacional',
+      isRapanui: false,
+      movementProvenance: { lineageId: 'id-2' },
+    },
+  ]);
+  expectAvailableCensusBed(bed);
+  expect(bed.location).toBe('Sala 1');
+};
+
+describe('patientMovementCreationController', () => {
+  it.each([
+    ['R1', 'SOURCE_BED_EMPTY'],
+    ['missing', 'BED_NOT_FOUND'],
+  ])('rejects both movements for %s with %s', (bedId, code) => {
+    const input = {
+      record: DataFactory.createMockDailyRecord('2025-01-01'),
+      bedId,
+      bedsCatalog: BEDS,
+      createEmptyPatient,
+    };
+    const failure = { ok: false, error: { code } };
+    expect(
+      resolveAddDischargeMovement({
+        ...input,
+        payload: { status: 'Vivo', time: '', dischargeTarget: 'both' },
+      })
+    ).toMatchObject(failure);
+    expect(resolveAddTransferMovement({ ...input, payload: transfer })).toMatchObject(failure);
+  });
+
+  it('discharges mother and newborn as distinct episodes with separate audit entries', () => {
+    const result = resolveAddDischargeMovement({
+      ...withMotherAndCrib(),
+      payload: { status: 'Vivo', cribStatus: 'Vivo', time: '', dischargeTarget: 'both' },
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const { updatedRecord, auditEntries } = result.value;
+    expectJointMovement(updatedRecord.discharges, updatedRecord.beds.R1);
+    expect(auditEntries).toMatchObject([
+      { movementId: 'id-1', clinicalEpisodeId: 'ep-mother' },
+      { movementId: 'id-2', clinicalEpisodeId: 'ep-baby' },
+    ]);
+  });
+
+  it('transfers both episodes with one destination audit entry', () => {
+    const result = resolveAddTransferMovement({ ...withMotherAndCrib(), payload: transfer });
+    if (!result.ok) throw new Error(result.error.code);
+    const { updatedRecord, auditEntry } = result.value;
+    expectJointMovement(updatedRecord.transfers, updatedRecord.beds.R1);
+    expect(auditEntry).toEqual({
+      bedId: 'R1',
+      patientName: 'Madre A',
+      rut: '11-1',
+      receivingCenter: 'Hospital Base',
+    });
+  });
+
+  it('keeps the mother in place when only the newborn leaves', () => {
+    const input = withMotherAndCrib();
+    const original = structuredClone(input.record.beds.R1);
+    const result = resolveAddDischargeMovement({
+      ...input,
+      payload: { status: 'Vivo', cribStatus: 'Vivo', time: '10:00', dischargeTarget: 'baby' },
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const { updatedRecord } = result.value;
+    expect(updatedRecord.discharges).toMatchObject([{ clinicalEpisodeId: 'ep-baby' }]);
+    expect(updatedRecord.beds.R1).toEqual({ ...original, clinicalCrib: undefined });
+    expect(input.record.beds.R1).toEqual(original);
+  });
+
+  it.each([
+    { time: '10:00', movementDate: '2025-01-02' },
+    { time: '02:30', movementDate: undefined },
+  ])('uses the explicit date or the overnight calendar day at $time', stamp => {
+    const record = DataFactory.createMockDailyRecord('2025-01-01');
+    record.beds.R1 = DataFactory.createMockPatient('R1', {
+      patientName: 'Paciente A',
+      rut: '11-1',
+    });
+    const input = { record, bedId: 'R1', bedsCatalog: BEDS, createEmptyPatient };
+    const discharge = resolveAddDischargeMovement({
+      ...input,
+      payload: { ...stamp, status: 'Vivo', dischargeTarget: 'mother' },
+    });
+    const moved = resolveAddTransferMovement({ ...input, payload: { ...transfer, ...stamp } });
+    const expected = [{ time: stamp.time, movementDate: '2025-01-02' }];
+    expect(discharge).toMatchObject({
+      ok: true,
+      value: { updatedRecord: { discharges: expected } },
+    });
+    expect(moved).toMatchObject({ ok: true, value: { updatedRecord: { transfers: expected } } });
   });
 
   it('promotes clinical crib when discharge target is mother', () => {
@@ -181,6 +246,7 @@ describe('patientMovementCreationController', () => {
       }),
     });
 
+    const newborn = structuredClone(record.beds.R1.clinicalCrib);
     const result = resolveAddDischargeMovement({
       record,
       bedId: 'R1',
@@ -203,146 +269,12 @@ describe('patientMovementCreationController', () => {
         isNested: false,
       });
       expect(result.value.updatedRecord.beds.R1).toMatchObject({
-        patientName: 'RN A',
-        firstName: 'RN',
-        lastName: 'A',
-        rut: '22-2',
-        clinicalEpisodeId: 'ep-baby',
-        admissionDate: '2024-12-31',
-        admissionTime: '23:10',
-        firstSeenDate: '2024-12-31',
-        pathology: 'RN sano',
-        specialty: 'Pediatría',
-        status: PatientStatus.ESTABLE,
-        age: '1d',
-        devices: ['Incubadora', 'VVP'],
-        handoffNote: 'Nota RN',
-        handoffNoteDayShift: 'Nota día RN',
-        handoffNoteNightShift: 'Nota noche RN',
-        medicalHandoffNote: 'Evolución RN',
-        clinicalEvents: [
-          {
-            id: 'ev-rn-1',
-            name: 'Control neonatal',
-            date: '2024-12-31T23:30:00.000Z',
-            createdAt: '2024-12-31T23:30:00.000Z',
-          },
-        ],
+        ...newborn,
         location: 'Sala 1',
         bedMode: 'Cuna',
         hasCompanionCrib: false,
       });
       expect(result.value.updatedRecord.beds.R1.clinicalCrib).toBeUndefined();
-    }
-  });
-
-  it('creates transfer entries for mother and clinical crib and clears bed', () => {
-    const record = DataFactory.createMockDailyRecord('2025-01-01');
-    record.beds.R1 = DataFactory.createMockPatient('R1', {
-      patientName: 'Madre A',
-      rut: '11-1',
-      clinicalEpisodeId: 'ep-mother',
-      admissionDate: '2024-12-31',
-      admissionTime: '23:10',
-      firstSeenDate: '2024-12-31',
-      devices: ['CVC'],
-      handoffNoteNightShift: 'Nota antigua',
-      medicalHandoffNote: 'Evolución previa',
-      clinicalEvents: [
-        {
-          id: 'ev-1',
-          name: 'Evento previo',
-          date: '2024-12-31T12:00:00.000Z',
-          createdAt: '2024-12-31T12:00:00.000Z',
-        },
-      ],
-      clinicalCrib: DataFactory.createMockPatient('R1', {
-        patientName: 'RN A',
-        rut: '22-2',
-        clinicalEpisodeId: 'ep-baby',
-      }),
-    });
-
-    const result = resolveAddTransferMovement({
-      record,
-      bedId: 'R1',
-      payload: {
-        evacuationMethod: 'Ambulancia',
-        receivingCenter: 'Hospital Base',
-        receivingCenterOther: '',
-        transferEscort: '',
-        time: '',
-      },
-      bedsCatalog: BEDS,
-      createEmptyPatient,
-      createId: (() => {
-        let n = 0;
-        return () => `id-${++n}`;
-      })(),
-      provenance: {
-        source: 'manual',
-        actor: 'enfermera@hospital.cl',
-        at: '2025-01-01T12:00:00.000Z',
-      },
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.updatedRecord.transfers).toHaveLength(2);
-      expect(result.value.updatedRecord.transfers[0].clinicalEpisodeId).toBe('ep-mother');
-      expect(result.value.updatedRecord.transfers[1].clinicalEpisodeId).toBe('ep-baby');
-      expect(result.value.updatedRecord.transfers[0].movementProvenance).toEqual({
-        source: 'manual',
-        lineageId: 'id-1',
-        classifiedAt: '2025-01-01T12:00:00.000Z',
-        classifiedBy: 'enfermera@hospital.cl',
-      });
-      expect(result.value.updatedRecord.transfers[0].originalData?.clinicalEpisodeId).toBe(
-        'ep-mother'
-      );
-      expect(result.value.updatedRecord.beds.R1.patientName).toBe('');
-      expect(result.value.updatedRecord.beds.R1.admissionDate).toBe('');
-      expect(result.value.updatedRecord.beds.R1.admissionTime).toBe('');
-      expect(result.value.updatedRecord.beds.R1.firstSeenDate).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.devices).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.handoffNote).toBe('');
-      expect(result.value.updatedRecord.beds.R1.handoffNoteDayShift).toBe('');
-      expect(result.value.updatedRecord.beds.R1.handoffNoteNightShift).toBe('');
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffNote).toBe('');
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffEntries).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.medicalHandoffAudit).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.clinicalCrib).toBeUndefined();
-      expect(result.value.updatedRecord.beds.R1.clinicalEvents).toEqual([]);
-      expect(result.value.updatedRecord.beds.R1.hasCompanionCrib).toBe(false);
-      expectAvailableCensusBed(result.value.updatedRecord.beds.R1);
-      expect(result.value.auditEntry.patientName).toBe('Madre A');
-    }
-  });
-
-  it('respects explicit movementDate when creating a discharge movement', () => {
-    const record = DataFactory.createMockDailyRecord('2025-01-01');
-    record.beds.R1 = DataFactory.createMockPatient('R1', {
-      patientName: 'Paciente A',
-      rut: '11-1',
-    });
-
-    const result = resolveAddDischargeMovement({
-      record,
-      bedId: 'R1',
-      payload: {
-        status: 'Vivo',
-        time: '10:00',
-        movementDate: '2025-01-02',
-        dischargeTarget: 'mother',
-      },
-      bedsCatalog: BEDS,
-      createEmptyPatient,
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.updatedRecord.discharges).toHaveLength(1);
-      expect(result.value.updatedRecord.discharges[0].movementDate).toBe('2025-01-02');
     }
   });
 
@@ -387,117 +319,5 @@ describe('patientMovementCreationController', () => {
         }),
       ]);
     }
-  });
-
-  it('respects explicit movementDate when creating a transfer movement', () => {
-    const record = DataFactory.createMockDailyRecord('2025-01-01');
-    record.beds.R1 = DataFactory.createMockPatient('R1', {
-      patientName: 'Paciente A',
-      rut: '11-1',
-    });
-
-    const result = resolveAddTransferMovement({
-      record,
-      bedId: 'R1',
-      payload: {
-        evacuationMethod: 'Ambulancia',
-        receivingCenter: 'Hospital Base',
-        receivingCenterOther: '',
-        transferEscort: '',
-        time: '10:00',
-        movementDate: '2025-01-02',
-      },
-      bedsCatalog: BEDS,
-      createEmptyPatient,
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.updatedRecord.transfers).toHaveLength(1);
-      expect(result.value.updatedRecord.transfers[0].movementDate).toBe('2025-01-02');
-    }
-  });
-
-  describe('mother and clinical crib leave together', () => {
-    const recordWithMotherAndCrib = (): DailyRecord => {
-      const record = DataFactory.createMockDailyRecord('2025-01-01');
-      record.beds.R1 = DataFactory.createMockPatient('R1', {
-        patientName: 'Madre Sintética',
-        rut: '12.345.678-5',
-        clinicalEpisodeId: 'ep-mother',
-        insurance: 'Fonasa',
-        origin: 'Residente',
-        isRapanui: true,
-        clinicalCrib: DataFactory.createMockPatient('R1', {
-          patientName: 'RN Sintético',
-          rut: '11.111.111-1',
-          clinicalEpisodeId: 'ep-baby',
-          insurance: 'Particular',
-          origin: 'Turista Nacional',
-          isRapanui: false,
-        }),
-      });
-      return record;
-    };
-
-    const dischargeBoth = (): {
-      record: DailyRecord;
-      mother: DischargeData;
-      crib: DischargeData;
-    } => {
-      const result = resolveAddDischargeMovement({
-        record: recordWithMotherAndCrib(),
-        bedId: 'R1',
-        payload: { status: 'Vivo', cribStatus: 'Vivo', time: '10:00', dischargeTarget: 'both' },
-        bedsCatalog: BEDS,
-        createEmptyPatient,
-        createId: (() => {
-          let n = 0;
-          return () => `id-${++n}`;
-        })(),
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      const [mother, crib] = result.value.updatedRecord.discharges;
-      return { record: result.value.updatedRecord, mother, crib };
-    };
-
-    it('records the newborn as its own person, as Eloísa does', () => {
-      const { mother, crib } = dischargeBoth();
-
-      // As before: undoing the mother's manual discharge brings her crib back with her.
-      expect(mother.originalData?.clinicalCrib?.patientName).toBe('RN Sintético');
-      expect(crib).toMatchObject({
-        bedName: `${BEDS.find(bed => bed.id === 'R1')?.name} (Cuna RN)`,
-        bedType: 'Cuna',
-        isNested: true,
-        patientName: 'RN Sintético',
-        insurance: 'Particular',
-        origin: 'Turista Nacional',
-        isRapanui: false,
-      });
-    });
-
-    it('records the transferred newborn as its own person, mother copy unchanged', () => {
-      const result = resolveAddTransferMovement({
-        record: recordWithMotherAndCrib(),
-        bedId: 'R1',
-        payload: {
-          evacuationMethod: 'Ambulancia',
-          receivingCenter: 'Hospital Base',
-          receivingCenterOther: '',
-          transferEscort: '',
-          time: '10:00',
-        },
-        bedsCatalog: BEDS,
-        createEmptyPatient,
-      });
-
-      expect(result.ok).toBe(true);
-      if (!result.ok) return;
-      const [mother, crib] = result.value.updatedRecord.transfers;
-      expect(mother.originalData?.clinicalCrib?.patientName).toBe('RN Sintético');
-      expect(crib).toMatchObject({ bedType: 'Cuna', isNested: true, insurance: 'Particular' });
-      expect(crib.bedName.endsWith(' (Cuna RN)')).toBe(true);
-    });
   });
 });

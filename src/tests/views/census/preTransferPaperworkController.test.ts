@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
 import {
   findPreviousTransferPaperwork,
@@ -8,7 +9,7 @@ import {
   savePreTransferPaperwork,
 } from '@/features/census/controllers/preTransferPaperworkController';
 import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkController';
-import { buildTransferEntries } from '@/features/census/controllers/patientMovementTransferMutationController';
+import { resolveAddTransferMovement } from '@/features/census/controllers/patientMovementCreationController';
 import { preparePatientForCarryover } from '@/services/repositories/dailyRecordClinicalDomainService';
 import { TransferDataSchema } from '@/schemas/zod/movements';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -158,10 +159,14 @@ describe('Preparación previa al traslado en el censo', () => {
       patientName: 'Cuna de prueba',
       clinicalEpisodeId: 'ep-pilot-rn',
     });
-    const transfer = (receivingCenter: string) =>
-      buildTransferEntries({
+    const transfer = (receivingCenter: string) => {
+      const record = DataFactory.createMockDailyRecord(recordDate);
+      record.beds[patient.bedId] = { ...withDraft(patient, draft), clinicalCrib: crib };
+      const result = resolveAddTransferMovement({
+        record,
         bedId: patient.bedId,
-        patient: { ...withDraft(patient, draft), clinicalCrib: crib },
+        bedsCatalog: [],
+        createEmptyPatient,
         payload: {
           evacuationMethod: 'Avión comercial',
           receivingCenter,
@@ -169,9 +174,10 @@ describe('Preparación previa al traslado en el censo', () => {
           transferEscort: '',
           time: '12:30',
         },
-        resolvedMovementDate: recordDate,
-        createId: () => 'movement-pilot',
       });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value.updatedRecord.transfers;
+    };
     const [parent, newborn] = transfer('Hospital Salvador');
 
     expect(TransferDataSchema.parse(parent).paperwork?.[hospitalId]).toEqual(draft);
