@@ -186,6 +186,43 @@ describe('mergeVitalSources', () => {
     ...overrides,
   });
 
+  it('separa dos eventos del mismo minuto y une cada formulario por evento aunque se publique más tarde', () => {
+    const history = parseHistoryVitalSigns(
+      ['41', '42'].map((encounterEventId, i) => ({
+        encounterEventId,
+        publishDatetime: '2026-12-09T10:00:00',
+        vitalSignObsResume: [{ LABEL: 'HGT', VALUE: String(120 + i) }],
+      }))
+    );
+    expect(history).toHaveLength(2);
+    const forms = [
+      baseVital({ sourceEventId: '42', recordedAt: '09-12-2026 09:45', painEva: 0 }),
+      baseVital({ sourceEventId: '41', recordedAt: '09-12-2026 09:25', hgt: 111 }),
+    ];
+    expect(mergeVitalSources(forms, history)).toEqual([{ ...forms[0], hgt: 121 }, forms[1]]);
+  });
+
+  it('no añade insulina a otro evento por compartir minuto ni adivina ante una hora ambigua', () => {
+    const a = baseVital({ sourceEventId: '41', hgt: 123 });
+    const b = baseVital({ sourceEventId: '42', insulinUnits: 4 });
+    const legacy = baseVital({ heartRate: 77 });
+    expect(mergeVitalSources([a], [b])).toEqual([a, b]);
+    expect(mergeVitalSources([a, b], [legacy])).toEqual([a, b, legacy]);
+    expect(mergeVitalSources([legacy], [a, b])).toEqual([legacy, a, b]);
+  });
+
+  it('reserva el formulario para la coincidencia exacta aunque primero llegue un control sin id', () => {
+    const form = baseVital({ sourceEventId: '41', hgt: 123 });
+    const exact = baseVital({ sourceEventId: '41', recordedAt: '09-12-2026 10:32', painEva: 0 });
+    const legacy = baseVital({ insulinUnits: 4 });
+    for (const rows of [
+      [legacy, exact],
+      [exact, legacy],
+    ]) {
+      expect(mergeVitalSources([form], rows)).toEqual([{ ...form, painEva: 0 }, legacy]);
+    }
+  });
+
   it('une controles distintos y enriquece campos faltantes cuando coinciden en sello u origen', () => {
     const formVitals = [
       baseVital({

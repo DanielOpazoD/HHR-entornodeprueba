@@ -282,7 +282,7 @@ interface VitalBucket {
   recordedDate: string;
   recordedAt: string;
   sortKey: string;
-  eventIds: Set<string>;
+  eventId: string;
   systolic: number | null;
   diastolic: number | null;
   explicitPam: number | null;
@@ -354,14 +354,14 @@ export const parseHistoryVitalSigns = (rawEvents: unknown): PatientVitalSigns[] 
     author: string,
     authorRole: string
   ): VitalBucket => {
-    const key = `${parts.recordedDate}|${parts.recordedAt}`;
+    const key = `${parts.recordedDate}|${parts.recordedAt}|${eventId}`;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
         recordedDate: parts.recordedDate,
         recordedAt: parts.recordedAt,
         sortKey: parts.sortKey,
-        eventIds: new Set(),
+        eventId,
         systolic: null,
         diastolic: null,
         explicitPam: null,
@@ -380,7 +380,6 @@ export const parseHistoryVitalSigns = (rawEvents: unknown): PatientVitalSigns[] 
       buckets.set(key, bucket);
     }
     if (eventId) {
-      bucket.eventIds.add(eventId);
       const keys = eventBucketKeys.get(eventId) ?? new Set<string>();
       keys.add(key);
       eventBucketKeys.set(eventId, keys);
@@ -450,14 +449,11 @@ export const parseHistoryVitalSigns = (rawEvents: unknown): PatientVitalSigns[] 
 
   const records: Array<{ sortKey: string; record: PatientVitalSigns }> = [];
   for (const bucket of buckets.values()) {
-    const singleEventId = bucket.eventIds.size === 1 ? [...bucket.eventIds][0] : undefined;
-    const stableSourceEventId = singleEventId
-      ? (eventBucketKeys.get(singleEventId)?.size ?? 0) === 1
-        ? singleEventId
-        : `${singleEventId}@${bucket.recordedAt}`
-      : bucket.eventIds.size > 1
-        ? `history:${bucket.recordedDate}|${bucket.recordedAt}`
-        : undefined;
+    const { eventId } = bucket;
+    const stableSourceEventId =
+      eventId && eventBucketKeys.get(eventId)?.size !== 1
+        ? `${eventId}@${bucket.recordedAt}`
+        : eventId;
 
     const record: PatientVitalSigns = {
       ...(stableSourceEventId ? { sourceEventId: stableSourceEventId } : {}),
@@ -519,8 +515,8 @@ const fillMissingVitals = (
 
 /**
  * Union `encounterFormEntry` (`VITAL_SIGNS`) and history (`vitalEvents`) readings.
- * When both sources carry the same control (by `sourceEventId` or `recordedDate|recordedAt`),
- * the form reading stays authoritative while history fills any missing parameters.
+ * Prefer event identity. Only use the minute for a unique pair missing at least one id.
+ * The form reading stays authoritative while history fills any missing parameters.
  */
 export const mergeVitalSources = (
   formVitals: PatientVitalSigns[],
@@ -530,30 +526,37 @@ export const mergeVitalSources = (
   if (formVitals.length === 0) return historyVitals;
 
   const merged = [...formVitals];
-  const indexByEventId = new Map<string, number>();
-  const indexByStamp = new Map<string, number>();
-
-  merged.forEach((record, index) => {
-    const eventId = record.sourceEventId?.trim();
-    if (eventId && !indexByEventId.has(eventId)) indexByEventId.set(eventId, index);
-    const stampKey = `${record.recordedDate}|${record.recordedAt}`;
-    if (!indexByStamp.has(stampKey)) indexByStamp.set(stampKey, index);
-  });
+  const stamp = (r: PatientVitalSigns) => `${r.recordedDate}|${r.recordedAt}`;
+  const id = (r: PatientVitalSigns) => r.sourceEventId?.trim();
+  const uniqueIndex = (rows: PatientVitalSigns[], key: typeof id) => {
+    const index = new Map<string, number>();
+    rows.forEach((row, i) => {
+      const value = key(row);
+      if (value) index.set(value, index.has(value) ? -1 : i);
+    });
+    return index;
+  };
+  const formsById = uniqueIndex(formVitals, id);
+  const formsByStamp = uniqueIndex(formVitals, stamp);
+  const historyById = uniqueIndex(historyVitals, id);
+  const historyByStamp = uniqueIndex(historyVitals, stamp);
 
   for (const incoming of historyVitals) {
-    const eventId = incoming.sourceEventId?.trim();
-    const stampKey = `${incoming.recordedDate}|${incoming.recordedAt}`;
-    const existingIndex =
-      (eventId ? indexByEventId.get(eventId) : undefined) ?? indexByStamp.get(stampKey);
-    if (existingIndex != null) {
-      const existing = merged[existingIndex];
-      if (existing) merged[existingIndex] = fillMissingVitals(existing, incoming);
-      continue;
+    const eventId = id(incoming);
+    let index = eventId ? formsById.get(eventId) : undefined;
+    if (eventId && historyById.get(eventId) === -1) index = -1;
+    if (index === undefined && historyByStamp.get(stamp(incoming)) !== -1) {
+      const at = formsByStamp.get(stamp(incoming));
+      const form = at == null ? undefined : formVitals[at];
+      // A minute-only match must never consume a form reserved by an exact id elsewhere.
+      if (form) {
+        const formId = id(form);
+        if (!formId || (!eventId && !historyById.has(formId))) index = at;
+      }
     }
-    const nextIndex = merged.length;
-    merged.push(incoming);
-    if (eventId) indexByEventId.set(eventId, nextIndex);
-    indexByStamp.set(stampKey, nextIndex);
+    const existing = index == null ? undefined : merged[index];
+    if (index != null && existing) merged[index] = fillMissingVitals(existing, incoming);
+    else merged.push(incoming);
   }
 
   return merged.sort((left, right) =>
