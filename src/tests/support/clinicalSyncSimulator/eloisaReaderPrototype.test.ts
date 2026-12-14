@@ -19,7 +19,8 @@ import {
 import '~/eloisa-extension/fichamedico/fichamedico-alert-entry-runtime.js';
 import {
   createEloisaReaderPrototype,
-  verifyAlertSource,
+  projectHistory,
+  verifyClinicalListSource,
   verifyBundleBeforeRelay,
 } from './eloisaReaderPrototype';
 
@@ -49,7 +50,7 @@ const patient = (clinicalEpisodeId = '101') =>
 
 type Wire = Record<string, unknown>;
 // Run the installed worker reader with an in-memory transport. No extension session or endpoint.
-const readAlerts = async (response: Parameters<typeof verifyAlertSource>[0]) => {
+const readAlerts = async (response: Parameters<typeof verifyClinicalListSource>[0]) => {
   const { HhrFichaMedicoAlertEntryRuntime } = globalThis as unknown as {
     HhrFichaMedicoAlertEntryRuntime: {
       create: (deps: Wire) => { fetchAlertEntries: (request: Wire) => Promise<Wire> };
@@ -197,12 +198,57 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     async (_, response, expected) => {
       reply = { ...core, alerts: await readAlerts(response) };
       const baseline = await preparedAlerts(requestPatientClinicalBundle);
-      const alerts = await readAlerts(verifyAlertSource(response));
+      const alerts = await readAlerts(verifyClinicalListSource(response));
       reply = { ...core, alerts };
       if (!expected.length) expect(alerts.errorCode).toBe('invalid_response');
       else expect(baseline).toEqual(expected);
       expect(await preparedAlerts(reader)).toEqual(expected);
       expect(requests).toHaveLength(2);
+    }
+  );
+
+  it('no degrada un historial sin instrumentos ni certifica dos series dañadas', () => {
+    const result = { events: [], vitalEvents: [] };
+    const project = vi.fn(() => result);
+    expect(
+      projectHistory([{ vitalSignObsResume: [], evaluationInstrumentsResume: null }, {}], project)
+    ).toBe(result);
+    expect(
+      projectHistory(
+        [{ vitalSignObsResume: [null] }, { evaluationInstrumentsResume: [{}, null] }],
+        project
+      )
+    ).toMatchObject({
+      errorCode: 'invalid_response',
+      events: [],
+      vitalEvents: [],
+    });
+    expect(project).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['events', 'vitalEvents'] as const)(
+    'conserva solo la serie íntegra %s sin certificar la cobertura',
+    async series => {
+      const events = [{ publishDatetime: '2026-07-03T09:30:00' }];
+      const history = {
+        intactSeries: series,
+        events,
+        vitalEvents: events,
+        errorCode: 'invalid_response',
+        coverageWindowStartIsoDay: day,
+      };
+      reply = verifyBundleBeforeRelay({ ...core, history }, '101', day);
+      const result = await reader('101', day, options);
+      expect(result?.history).toMatchObject({
+        errorCode: 'invalid_response',
+        events: [],
+        vitalEvents: [],
+        [series]: events,
+      });
+      expect(result?.history.coverageWindowStartIsoDay).toBeUndefined();
+      reply = { ...core, history: { ...history, errorCode: 'permission_denied' } };
+      const denied = await reader('101', day, options);
+      expect(denied?.history[series] ?? []).toEqual([]);
     }
   );
 

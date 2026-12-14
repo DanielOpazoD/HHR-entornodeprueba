@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 import {
   FIXTURE_URL,
+  authorizeSyntheticEpisode,
   HHR_FIXTURE_URL,
   diagnoseFichaReader,
   installSyntheticClinicalBackend,
@@ -36,14 +37,7 @@ export const verifyClinicalDataAndSessionLifecycle = async ({
     false,
     'Unauthorized scales must not reach the clinical backend'
   );
-  await reloadedWorker.evaluate(async url => {
-    const [tab] = await chrome.tabs.query({ url });
-    if (!tab) throw new Error('Synthetic HHR tab is unavailable');
-    await patientFlowRuntime.authorizeSnapshotResponse(
-      { tab, url, origin: new URL(url).origin },
-      Promise.resolve({ snapshot: { encounters: [{ encounterId: '141121' }] } })
-    );
-  }, HHR_FIXTURE_URL);
+  await authorizeSyntheticEpisode(reloadedWorker);
   const clinicalBundle = await requestClinicalBundle(hhrPage, syntheticClinicalDate);
   assert.equal(clinicalBundle.error, undefined);
   for (const section of ['devices', 'history', 'forms']) {

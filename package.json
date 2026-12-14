@@ -29,6 +29,7 @@
     "test:e2e:census-visual:ci": "bash scripts/run-emulator-ci.sh census-visual-nightly",
     "test:e2e:moa-companion": "PLAYWRIGHT_PREVIEW_LANE=moa-companion playwright test -c playwright.preview.config.ts e2e/moa-companion.spec.ts --project=chromium",
     "test:e2e:dicom-graphics-stress": "PLAYWRIGHT_PREVIEW_LANE=dicom-graphics-stress playwright test -c playwright.preview.config.ts e2e/dicom-graphics-stress.spec.ts --project=chromium",
+    "test:e2e:eloisa-prototype": "node --experimental-strip-types scripts/smoke-eloisa-reader-prototype.mjs",
     "test:e2e:rayen-extension-runtime": "node --experimental-strip-types scripts/smoke-rayen-extension-runtime.mjs",
     "test:e2e:urgency-dau-login": "node scripts/smoke-urgency-dau-login.mjs",
     "test:e2e:rayen-extension-upgrade": "node scripts/smoke-rayen-extension-cross-version.mjs",

@@ -250,6 +250,16 @@ export const requestClinicalBundle = (page, fecha, encId = '141121') =>
     { encId, fecha }
   );
 
+export const authorizeSyntheticEpisode = worker =>
+  worker.evaluate(async url => {
+    const [tab] = await chrome.tabs.query({ url });
+    if (!tab) throw new Error('Synthetic HHR tab is unavailable');
+    await patientFlowRuntime.authorizeSnapshotResponse(
+      { tab, url, origin: new URL(url).origin },
+      Promise.resolve({ snapshot: { encounters: [{ encounterId: '141121' }] } })
+    );
+  }, HHR_FIXTURE_URL);
+
 export const installSyntheticClinicalBackend = worker =>
   worker.evaluate(() => {
     const originalFetch = globalThis.fetch;
