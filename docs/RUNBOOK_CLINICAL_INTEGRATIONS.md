@@ -82,6 +82,23 @@ El ensayo abre dos perfiles temporales. Primero ejecuta el paquete de referencia
 
 La prueba instrumenta la lectura JSON y la proyección del historial en la copia. Si cambia alguno de esos puntos, revisar la integración antes de actualizar el ensayo. Para adoptar el cambio, trasladar la validación a la fuente de la extensión y repetir la comparación con su paquete nativo. Estas pruebas no miden latencia de red, contenido clínico de los PDF ni escrituras en el servidor.
 
+#### Comparar dos revisiones locales con el candidato nativo
+
+Usar dos árboles verificados de la extensión, cada uno con su carpeta `extension/`. Ejecutar desde HHR en Node 22 con Chromium de Playwright. Mantener la dependencia fijada y la instalación diaria intactas.
+
+```sh
+npm run test:e2e:eloisa-prototype -- "$REFERENCIA" "$CANDIDATO"
+npm run test:e2e:rayen-extension-upgrade -- "$REFERENCIA" "$CANDIDATO"
+```
+
+La segunda ruta selecciona la validación **ya incluida** en el candidato. El ensayo cambia una sola dependencia estática en la copia desechable y falla si la selección no está desactivada de origen. No inyecta funciones del prototipo en esa comparación. Sin argumentos se conservan las pruebas anteriores. Cada ejecución usa contextos temporales, transporte simulado y resolución externa bloqueada.
+
+- Contar solo las seis rutas clínicas de la matriz. Exigir igualdad por fuente, salvo las dos recuperaciones previstas ante HTTP 206 de dispositivos. El contador de PDF de la matriz de fallos excluye la prueba del PDF válido y el día histórico. Verificar por separado que 401, 403 y un episodio contradictorio no pidan respaldo y que la siguiente lectura vuelva a JSON.
+- Medir duración de la matriz completa sin arranque, máximo de solicitudes simultáneas y memoria JS usada por el trabajador al final. El recolector de basura y la carga de la máquina pueden variar. No extrapolar a latencia insular, consumo total ni fugas.
+- Interrumpir una lectura al cambiar de versión con tres documentos abiertos. Comprobar que no se publique un éxito vacío, que la respuesta anterior no complete la nueva solicitud y que se pueda reintentar con autorización fresca.
+
+El primer contraste local de 0.48.661 con el lector nativo inactivo de 0.48.662, habilitado solo en la copia de prueba, dio 2/16 frente a 16/16 y 0/3 frente a 3/3 en alertas. En tres pares se contaron 131 frente a 133 peticiones, 5 simultáneas y un reintento de 503 en ambos. Las medianas fueron 1.101 y 1.070 ms y 4.174.572 y 4.224.292 bytes de memoria JS. Los tiempos se solapan. El PDF sintético acredita transporte, no interpretación clínica. No promover con esta sola evidencia.
+
 #### Comprobación de un cambio de lector
 
 1. Ejecutar `npx vitest run src/tests/rayen-import`. La prueba de contrato compara el protocolo esperado con `contracts/bridge-protocol.json` de la dependencia instalada. Revisar cualquier discrepancia antes de modificar la versión admitida.

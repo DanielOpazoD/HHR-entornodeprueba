@@ -14,6 +14,13 @@ import {
   unpackExtensionArtifact,
 } from './lib/rayenExtensionSmoke/runtimeHelpers.mjs';
 
+import {
+  measureTraffic,
+  useNativeReader,
+  workerHeap,
+  verifyNativeBoundaries,
+} from './lib/rayenExtensionSmoke/readerComparison.mjs';
+
 const note = {
   guid: 'demo',
   observation: 'Nota sintética',
@@ -235,7 +242,7 @@ const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
     }
   }, day);
   assert.ok(cancelled, 'A late bundle must not reach a different episode');
-  return accepted;
+  return { accepted, pdfReads };
 };
 
 const run = async (extensionPath, candidate) => {
@@ -291,6 +298,8 @@ const run = async (extensionPath, candidate) => {
     await Promise.all([ficha.goto(FIXTURE_URL), hhr.goto(HHR_FIXTURE_URL)]);
     await ficha.waitForFunction(() => document.documentElement.dataset.rayenRelay === '1');
     await hhr.addScriptTag({ content: browserReaders.outputFiles[0].text });
+    await worker.evaluate(measureTraffic);
+    const start = performance.now();
     const denied = await requestClinicalBundle(hhr, day);
     assert.equal(denied.alerts?.errorCode, 'episode_not_authorized');
     assert.equal(await worker.evaluate(() => globalThis.__alertReads), 0);
@@ -325,22 +334,46 @@ const run = async (extensionPath, candidate) => {
     const skipped = await requestClinicalBundle(hhr, '2020-01-01');
     assert.equal(skipped.alerts?.skipped, true);
     assert.equal(await worker.evaluate(() => globalThis.__alertReads), reads);
-    const accepted = await verifyClinicalSources({ worker, hhr, day, candidate });
-    return { alerts: results, accepted };
+    const { accepted, pdfReads } = await verifyClinicalSources({ worker, hhr, day, candidate });
+    const elapsedMs = Math.round(performance.now() - start);
+    const { requests, peak, counts } = await worker.evaluate(() => globalThis.__traffic);
+    const heapBytes = await workerHeap(hhr, worker);
+    console.log({ requests, peak, counts, elapsedMs, heapBytes, retries503: reads - cases.length });
+    counts['Resumen_diario_paciente.pdf'] -= pdfReads;
+    assert.ok(peak > 0 && peak <= 6);
+    if (candidate && nativeRoot) {
+      await verifyNativeBoundaries(worker, () => requestClinicalBundle(hhr, day));
+    }
+    return { alerts: results, accepted, otherReads: counts };
   } finally {
     await context.close();
   }
 };
 
-if (process.argv[2]) await access(path.join(process.argv[2], 'extension/manifest.json'));
+const [, , referenceRoot, nativeRoot] = process.argv;
+for (const root of [referenceRoot, nativeRoot]) {
+  if (root) await access(path.join(root, 'extension/manifest.json'));
+}
 const { extensionPath, packageDirectory, manifest } = await unpackExtensionArtifact(
-  process.argv[2] ?? process.cwd()
+  referenceRoot ?? process.cwd()
 );
+let native;
 try {
   console.log('Eloísa', manifest.version);
-  const { alerts: reference, accepted } = await run(extensionPath, false);
-  await addPrototype(extensionPath, manifest);
-  const { alerts: candidate, accepted: compared } = await run(extensionPath, true);
+  const { alerts: reference, accepted, otherReads } = await run(extensionPath, false);
+  if (nativeRoot) {
+    native = await unpackExtensionArtifact(nativeRoot);
+    console.log('Native candidate', native.manifest.version);
+    await useNativeReader(native.extensionPath);
+  } else {
+    await addPrototype(extensionPath, manifest);
+  }
+  const {
+    alerts: candidate,
+    accepted: compared,
+    otherReads: comparedReads,
+  } = await run(native?.extensionPath ?? extensionPath, true);
+  assert.deepEqual(comparedReads, otherReads, 'Extra requests outside the permitted PDF recovery');
   assert.deepEqual(compared, accepted);
   assert.deepEqual(candidate.slice(0, 3), reference.slice(0, 3));
   assert.deepEqual(candidate[0].alerts, [note]);
@@ -348,5 +381,6 @@ try {
   for (const index of [3, 4, 5]) assert.equal(candidate[index].errorCode, 'invalid_response');
   assert.ok(candidate[6].errorCode);
 } finally {
+  if (native) await rm(native.packageDirectory, { recursive: true, force: true });
   await rm(packageDirectory, { recursive: true, force: true });
 }
