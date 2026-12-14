@@ -16,7 +16,7 @@ import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEven
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/dailyRecordAuthorityContract';
-import * as specialtyIntentControls from '@/hooks/controllers/bedManagementSpecialtyIntentController';
+import { resolveSpecialtyEdit } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
 export interface BedManagementValidationPort {
   processFieldValue: (
     field: keyof PatientData,
@@ -269,27 +269,9 @@ export const executeBedManagementAction = async ({
     if (!originalPatch) {
       return false;
     }
-    const specialtyIntent = specialtyIntentControls.resolveManualSpecialtyIntent(
-      validatedAction,
-      currentRecord,
-      originalPatch
-    );
-    const patch = specialtyIntentControls.preserveExplicitEmptySpecialtyChoice(
-      originalPatch,
-      specialtyIntent,
-      currentRecord
-    );
-    if (
-      specialtyIntentControls.blocksUnanchoredSpecialtyEdit(validatedAction, patch, specialtyIntent)
-    )
-      return false;
-    // One accepted decision is one scalar write. The server enforces this too,
-    // including for direct callers and Jev acceptance.
-    if (
-      specialtyIntent &&
-      !specialtyIntentControls.isExclusiveSpecialtyIntentPatch(patch, specialtyIntent)
-    )
-      return false;
+    const edit = resolveSpecialtyEdit(validatedAction, currentRecord, originalPatch);
+    if (!edit) return false;
+    const { patch, specialtyIntent } = edit;
     if (Object.keys(patch).length === 0) {
       // Diff vacío: el gesto no cambia nada respecto del registro vigente.
       // No hay nada que escribir, auditar ni confirmar (tampoco prompt de día
