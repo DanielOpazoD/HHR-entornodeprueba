@@ -10,7 +10,10 @@ import {
 import { RAYEN_GC_CONNECT_RESULT_TYPE } from '@/features/rayen-import/bridge/gestionCamasConnectChannel';
 import { RAYEN_CONNECTION_REPAIR_RESULT_TYPE } from '@/features/rayen-import/bridge/connectionRepairChannel';
 import * as connectionRepairChannel from '@/features/rayen-import/bridge/connectionRepairChannel';
-import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
+import {
+  deriveHealthState,
+  type RayenExtensionHealthState,
+} from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 
 const NOW = Date.parse('2026-09-25T12:00:00.000Z');
 
@@ -130,45 +133,31 @@ describe('RayenConnectionMonitor', () => {
     fireEvent.click(screen.getByText('Detalles de conexión'));
     expect(screen.getByText(/vence en ~30 min · verificada hace 3 min/)).toBeVisible();
     expect(screen.getByText(/v0\.48\.61 · estado hace 45 s/)).toBeVisible();
-    expect(screen.queryByTestId('rayen-compatible-reader-version-notice')).not.toBeInTheDocument();
     // Con todo verde no corresponde ofrecer la conexión de Gestión de Camas.
     expect(screen.queryByTestId('rayen-monitor-connect-gc')).not.toBeInTheDocument();
   });
 
-  it('avisa de un lector compatible de otra versión sin bloquear la sincronización', () => {
-    const extension = baseExtension({
-      report: {
-        ...baseExtension().report!,
-        version: '0.48.61',
-        fichaMedico: {
-          ...baseExtension().report!.fichaMedico,
-          bridgeVersion: '0.48.56',
-        },
-        gestionCamas: {
-          ...baseExtension().report!.gestionCamas,
-          bridgeVersion: '0.48.61',
-        },
-      },
-    });
-    const monitor = renderMonitor(extension);
+  it.each(['gestionCamas', 'fichaMedico'] as const)(
+    'no pide abrir pestañas cuando %s informa otra versión pero sigue disponible',
+    source => {
+      const report = baseExtension().report!;
+      const extension = baseExtension(
+        deriveHealthState({
+          ...report,
+          version: '0.48.634',
+          [source]: { ...report[source], bridgeVersion: '0.48.633', lastVerifiedAt: NOW - 600_000 },
+        })
+      );
+      renderMonitor(extension);
+      fireEvent.click(screen.getByText('Detalles de conexión'));
 
-    expect(screen.getByText('Conectada')).toBeVisible();
-    expect(extension.canSync).toBe(true);
-    expect(screen.getByTestId('rayen-compatible-reader-version-notice')).toHaveTextContent(
-      'Abre una pestaña nueva de Ficha Médico para cargar el lector actual (extensión v0.48.61)'
-    );
-    expect(screen.queryByTestId('rayen-monitor-repair')).not.toBeInTheDocument();
-
-    monitor.rerenderMonitor(
-      baseExtension({
-        report: {
-          ...extension.report!,
-          fichaMedico: { ...extension.report!.fichaMedico, bridgeVersion: '0.48.61' },
-        },
-      })
-    );
-    expect(screen.queryByTestId('rayen-compatible-reader-version-notice')).not.toBeInTheDocument();
-  });
+      expect(screen.getByText('Conectada')).toBeVisible();
+      expect(screen.getAllByText('Disponible')).toHaveLength(2);
+      expect(screen.getByText(/v0\.48\.634 · estado/)).toBeVisible();
+      expect(screen.queryByText(/pestaña nueva|actualiza|recarga/i)).not.toBeInTheDocument();
+      expect(screen.queryByTestId('rayen-monitor-repair')).not.toBeInTheDocument();
+    }
+  );
 
   it('con GC caída ofrece abrir la ventana oficial y reporta un fallo de apertura', async () => {
     const extension = baseExtension({
@@ -391,20 +380,19 @@ describe('RayenConnectionMonitor', () => {
   });
 
   it('no ofrece descarga de la extensión en HHR y muestra el aviso de actualización en el monitor', () => {
-    const extension = baseExtension({
-      connection: 'incompatible',
-      canSync: false,
-      message: 'Actualiza la extensión Eloísa a la versión 0.48.61 o superior y recárgala.',
-    });
-    renderMonitor(extension);
-
-    expect(screen.getByText('Actualizar extensión')).toBeVisible();
+    const extension = baseExtension(
+      deriveHealthState({ ...baseExtension().report!, version: '0.48.60' })
+    );
+    const monitor = renderMonitor(extension);
+    expect(screen.getByText('Revisar extensión')).toBeVisible();
     expect(screen.getByTestId('rayen-incompatible-extension-notice')).toHaveTextContent(
-      'Actualiza la extensión Eloísa a la versión 0.48.61 o superior y recárgala.'
+      'Actualiza la extensión Eloísa'
     );
     expect(
       screen.queryByRole('button', { name: /Descargar extensión|Actualización necesaria/ })
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Descargar ZIP/)).not.toBeInTheDocument();
+    monitor.rerenderMonitor(baseExtension());
+    expect(screen.queryByTestId('rayen-incompatible-extension-notice')).not.toBeInTheDocument();
   });
 });

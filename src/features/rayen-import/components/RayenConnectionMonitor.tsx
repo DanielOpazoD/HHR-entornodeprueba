@@ -1,4 +1,3 @@
-import { RayenCompatibleReaderNotice } from './RayenCompatibleReaderNotice';
 import React from 'react';
 import { normalizeHealthExpiry } from '../bridge/sourceHealthExpiry';
 import { ExternalLink, RefreshCw, Wrench } from 'lucide-react';
@@ -6,6 +5,7 @@ import { requestRayenConnectionRepair } from '../bridge/connectionRepairChannel'
 import { requestGestionCamasConnect } from '../bridge/gestionCamasConnectChannel';
 import { deriveRayenRecoveryAction } from '../bridge/rayenRecoveryAction';
 import {
+  isRayenExtensionVersion,
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
   type RayenExtensionHealthReport,
   type RayenSourceHealth,
@@ -64,7 +64,7 @@ export const rayenSourceStateLabel = (
   if (working) return 'Sincronizando';
   if (connection === 'checking') return 'Comprobando';
   if (connection === 'degraded') return 'Conexión parcial';
-  if (connection === 'incompatible') return 'Actualizar extensión';
+  if (connection === 'incompatible') return 'Revisar extensión';
   if (connection === 'blocked') {
     const source = blockedBy ?? (fichaMedicoReady ? 'gestionCamas' : 'fichaMedico');
     return source === 'gestionCamas' ? 'Conectar Gestión de Camas' : 'Revisar Ficha Médico';
@@ -339,13 +339,14 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
                     Detalles de conexión
                   </summary>
                   <p className="mt-1 tabular-nums">
-                    v{report.version}
+                    {isRayenExtensionVersion(report.version)
+                      ? `v${report.version}`
+                      : 'Versión sin confirmar'}
                     {reportAgo && ` · estado ${reportAgo}`}
                   </p>
                   {gestionDetailParts.length > 0 && (
                     <p>Gestión de Camas · {gestionDetailParts.join(' · ')}</p>
                   )}
-                  <RayenCompatibleReaderNotice report={report} connection={connection} />
                 </details>
               </div>
             ) : (
@@ -355,7 +356,7 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
             {connection === 'incompatible' && (
               <p
                 data-testid="rayen-incompatible-extension-notice"
-                className={`mt-2 rounded-md border px-2 py-1.5 text-[11px] leading-snug ${SYNC_TONE.review.surface}`}
+                className="mt-2 text-[11px] leading-snug text-slate-700"
               >
                 {extension.message}
               </p>
