@@ -203,18 +203,13 @@ describe('deriveHealthState', () => {
   });
 
   it('deja de confiar en un reporte que perdió más de dos latidos', () => {
-    const now = Date.parse('2026-09-03T12:00:00.000Z');
-    const fresh = deriveHealthState(
-      makeReport({ checkedAt: new Date(now - RAYEN_EXTENSION_HEALTH_LEASE_MS + 1).toISOString() })
+    const now = Date.now();
+    const fresh = deriveHealthState(makeReport({ checkedAt: new Date(now).toISOString() }));
+    expectConnection(fresh, 'ready', true);
+    expect(expireRayenExtensionHealthState(fresh, now + RAYEN_EXTENSION_HEALTH_LEASE_MS - 1)).toBe(
+      fresh
     );
-    expect(expireRayenExtensionHealthState(fresh, now)).toBe(fresh);
-
-    const expired = expireRayenExtensionHealthState(
-      deriveHealthState(
-        makeReport({ checkedAt: new Date(now - RAYEN_EXTENSION_HEALTH_LEASE_MS).toISOString() })
-      ),
-      now
-    );
+    const expired = expireRayenExtensionHealthState(fresh, now + RAYEN_EXTENSION_HEALTH_LEASE_MS);
     expectConnection(expired, 'offline', false);
     expect(expired.message).toContain('dejó de actualizarse');
     expect(expired.report?.fichaMedico.status).toBe('stale');
@@ -321,7 +316,7 @@ describe('useRayenExtensionHealth', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-03T12:00:00.000Z'));
     try {
-      mocks.requestHealth.mockResolvedValue({ report: makeReport() });
+      mocks.requestHealth.mockImplementation(async () => ({ report: makeReport() }));
       const { result } = renderHook(() => useRayenExtensionHealth());
       await act(async () => Promise.resolve());
       expect(result.current.connection).toBe('ready');

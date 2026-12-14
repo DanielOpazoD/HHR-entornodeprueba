@@ -1,9 +1,9 @@
 # HHR · `Pacific/Easter`
 
-- Escritorio clínico sobrio, compacto y legible. Alinea textos e iconos, destaca alertas y facilita la edición directa. Quita clics y datos repetidos.
-- Conserva lo útil. Evita capas extra. Reduce esperas y tráfico de Firebase sin perder seguridad ni continuidad offline. Comprueba usos dinámicos antes de borrar.
-- Pasos pequeños y reversibles. Mide antes y después con el mismo caso. Prueba en localhost con datos sintéticos. Nunca en producción. Sin credenciales en logs.
-- Una PR por tema en español claro. Abre y fusiona a petición. Valida antes de integrar. Conserva la última prueba vigente.
-- GitHub Actions puede desplegar Functions en `hhr-pruebas` tras integrar en `main` y pasar controles. Producción, reglas y demás despliegues de Functions requieren petición explícita.
+- UI clínica sobria, compacta y legible. Alinea texto e iconos. Destaca alertas, facilita edición directa y evita repetir clics y datos.
+- Conserva lo útil sin capas extra. Reduce esperas y tráfico de Firebase. Preserva seguridad y uso offline. Comprueba usos dinámicos antes de borrar.
+- Pasos pequeños y reversibles. Mide el mismo caso antes y después. Pruebas sintéticas en localhost, nunca en producción. Sin credenciales en logs.
+- Una PR por tema en español claro. Prefijo del conector `API HHR-ELOISA`. Abre y fusiona a petición tras validar. Conserva la última prueba vigente.
+- Tras integrar en `main` y pasar controles, Actions puede desplegar Functions en `hhr-pruebas`. Producción, reglas y demás despliegues de Functions requieren petición explícita.
 - No alteres historial clínico verificado ni `HHR_CLINICAL_DERIVED_SPLIT_FROM` sin aprobación explícita.
 - No toques la rama remota `codex/diat-formulario-interno`.
