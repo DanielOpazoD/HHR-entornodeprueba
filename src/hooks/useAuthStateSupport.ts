@@ -32,6 +32,7 @@ import { applyResolvedBootstrapSessionState } from '@/hooks/controllers/authReso
 import { subscribeToResolvedAuthState } from '@/hooks/controllers/authResolvedStateSubscription';
 
 export { subscribeToResolvedAuthState };
+export { useOnlineStatus } from './useOnlineStatus';
 export {
   createHandleLogout,
   flushPendingAuditEventsBeforeSignOut,
@@ -40,7 +41,6 @@ export {
   useFirebaseConnectionStatus,
   useInactivityLogout,
   useLogoutAuditPreload,
-  useOnlineStatus,
 } from '@/hooks/useAuthStateSessionSupport';
 
 export const useResolvedAuthBootstrap = ({
