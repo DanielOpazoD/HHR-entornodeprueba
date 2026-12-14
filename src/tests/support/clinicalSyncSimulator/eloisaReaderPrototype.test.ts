@@ -77,7 +77,9 @@ const respond = (request: Wire, body: Wire, origin = window.location.origin) =>
 describe('API HHR-ELOISA · lectura agregada en simulador', () => {
   let census: ReturnType<typeof createClinicalSyncCensusRecord>;
   let controller: AbortController;
-  let reader: ReturnType<typeof createEloisaReaderPrototype>;
+  let prototype: ReturnType<typeof createEloisaReaderPrototype>;
+  let reader: typeof prototype.fetchPatientClinicalBundle;
+  const previous = { fetchPatientClinicalBundle: requestPatientClinicalBundle };
   let requests: Wire[];
   let reply: Wire | undefined;
 
@@ -93,7 +95,8 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     setSessionGeneration('simulation', 'demo');
     controller = new AbortController();
     census = createClinicalSyncCensusRecord({ beds: { R1: patient() } });
-    reader = createEloisaReaderPrototype(() => census, controller.signal);
+    prototype = createEloisaReaderPrototype(() => census, controller.signal);
+    reader = prototype.fetchPatientClinicalBundle;
   });
 
   afterEach(() => {
@@ -126,11 +129,13 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     expect(requests[1]).toEqual({ ...requests[0], reqId: expect.any(String) });
   });
 
-  const prepare = async (read: NonNullable<ClinicalFillDeps['fetchPatientClinicalBundle']>) => {
+  const prepare = async (
+    source: Pick<ClinicalFillDeps, 'fetchPatientClinicalBundle' | 'riskScaleSource'>
+  ) => {
     const applyPatch = vi.fn<ClinicalFillDeps['applyPatch']>().mockResolvedValue(undefined);
     const fallback = vi.fn();
     await runClinicalFill(census, day, {
-      fetchPatientClinicalBundle: read,
+      ...source,
       fetchDeviceReport: fallback,
       fetchScalesForms: fallback,
       fetchHistoryScales: fallback,
@@ -151,6 +156,61 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
       'beds.R1.clinicalAlerts' in patch ? [patch['beds.R1.clinicalAlerts']] : []
     );
 
+  it('conserva los signos sin proponer puntajes externos de Braden ni Downton', async () => {
+    const stamp = day + 'T10:00:00';
+    reply = {
+      ...core,
+      history: {
+        events: ['Braden', 'Downton'].map(FORM_NAME => ({
+          publishDatetime: stamp,
+          evaluationInstrumentsResume: [{ FORM_NAME, LABEL: 'Puntaje', VALUE: '7' }],
+        })),
+        vitalEvents: [
+          {
+            publishDatetime: stamp,
+            vitalSignObsResume: [{ LABEL: 'Fre. Cardíaca', VALUE: '78', PUBLISH_DATE: stamp }],
+          },
+        ],
+      },
+    };
+    const legacy = await prepare(previous);
+    expect(legacy[0][0]['beds.R1.evaluationScores']).toMatchObject({
+      braden: { total: 7 },
+      downton: { total: 7 },
+    });
+    const candidate = await prepare(prototype);
+    expect(candidate[0][0]['beds.R1.evaluationScores']).toBeUndefined();
+    expect(candidate[0][0]['beds.R1.vitalSigns']).toBeDefined();
+    expect(candidate[0][0]['beds.R1.vitalSigns']).toEqual(legacy[0][0]['beds.R1.vitalSigns']);
+  });
+
+  it('una ventana externa completa y vacía no retira las escalas propias', async () => {
+    census.beds.R1.evaluationScores = {
+      braden: {
+        code: 'BRADEN',
+        name: 'Braden',
+        total: 17,
+        severity: null,
+        recordedDate: day,
+        recordedAt: day + 'T08:00:00',
+        encounterEventId: 20260703080000,
+      },
+    };
+    reply = {
+      ...core,
+      history: {
+        ...core.history,
+        effectiveLookbackDays: 14,
+        coverageWindowStartIsoDay: '2026-06-20',
+        coverageWindowEndIsoDay: day,
+      },
+    };
+    const candidate = await prepare(prototype);
+    expect(candidate).toHaveLength(1);
+    expect(candidate[0][0]['beds.R1.evaluationScores']).toBeUndefined();
+    expect(candidate[0][0]['beds.R1.clinicalSyncCheckpoint']).not.toHaveProperty('sources.scales');
+  });
+
   it('prepara el mismo lote de 18 episodios con un mensaje por episodio en cada lector', async () => {
     const ids = Array.from({ length: 18 }, (_, i) => String(101 + i));
     census.beds = Object.fromEntries(
@@ -160,7 +220,7 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
       })
     );
     reply = { ...core, alerts: { alerts: [active] } };
-    const baseline = await prepare(requestPatientClinicalBundle);
+    const baseline = await prepare({ ...previous, riskScaleSource: 'hhr' });
     expect(baseline).toHaveLength(ids.length);
     expect(requests.map(m => m.encId).sort()).toEqual(ids);
     requests = [];
@@ -181,8 +241,8 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     ['denegada', { ...empty, errorCode: 'permission_denied' }, []],
   ] as const)('conserva los cambios propuestos ante una lista %s', async (_, payload, expected) => {
     reply = payload;
-    expect(await preparedAlerts(requestPatientClinicalBundle)).toEqual(expected);
-    expect(await preparedAlerts(reader)).toEqual(expected);
+    expect(await preparedAlerts(previous)).toEqual(expected);
+    expect(await preparedAlerts(prototype)).toEqual(expected);
     expect(requests).toHaveLength(2);
   });
 
@@ -197,12 +257,12 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     'verifica la fuente antes del filtro de la extensión · %s',
     async (_, response, expected) => {
       reply = { ...core, alerts: await readAlerts(response) };
-      const baseline = await preparedAlerts(requestPatientClinicalBundle);
+      const baseline = await preparedAlerts(previous);
       const alerts = await readAlerts(verifyClinicalListSource(response));
       reply = { ...core, alerts };
       if (!expected.length) expect(alerts.errorCode).toBe('invalid_response');
       else expect(baseline).toEqual(expected);
-      expect(await preparedAlerts(reader)).toEqual(expected);
+      expect(await preparedAlerts(prototype)).toEqual(expected);
       expect(requests).toHaveLength(2);
     }
   );
@@ -264,11 +324,11 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
   ] as const)('protege la lista anterior ante %s', async (_, payload) => {
     reply = payload;
     // Check the receiving side independently, then pass only the sections carried by v5.
-    expect(await preparedAlerts(reader)).toEqual([]);
+    expect(await preparedAlerts(prototype)).toEqual([]);
     const { devices, history, forms, alerts } = verifyBundleBeforeRelay(payload, '101', day);
     reply = { devices, history, forms, alerts };
-    expect(await preparedAlerts(requestPatientClinicalBundle)).toEqual([]);
-    expect(await preparedAlerts(reader)).toEqual([]);
+    expect(await preparedAlerts(previous)).toEqual([]);
+    expect(await preparedAlerts(prototype)).toEqual([]);
     expect(requests).toHaveLength(3);
   });
 
@@ -293,7 +353,10 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
 
   it('rechaza episodios ambiguos, fechas ajenas y sesiones ausentes antes de consultar', async () => {
     census.beds.R2 = createClinicalSyncPatient('R2', { clinicalEpisodeId: '101' });
-    const ambiguous = createEloisaReaderPrototype(() => census, controller.signal);
+    const { fetchPatientClinicalBundle: ambiguous } = createEloisaReaderPrototype(
+      () => census,
+      controller.signal
+    );
     await expect(reader('101', day, options)).rejects.toMatchObject({ name: 'AbortError' });
     await expect(reader('102', day, options)).rejects.toMatchObject({ name: 'AbortError' });
     census.beds.R2.clinicalEpisodeId = '102';
@@ -371,7 +434,10 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
 
   it('mantiene separadas las respuestas fuera de orden para cama y cuna', async () => {
     census.beds.R1.clinicalCrib = patient('102');
-    const read = createEloisaReaderPrototype(() => census, controller.signal);
+    const { fetchPatientClinicalBundle: read } = createEloisaReaderPrototype(
+      () => census,
+      controller.signal
+    );
     const bed = read('101', day, options);
     const crib = read('102', day, options);
     respond(requests[0], empty, 'https://example.invalid');

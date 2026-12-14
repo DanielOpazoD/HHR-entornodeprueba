@@ -237,7 +237,7 @@ const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
   const cancelled = await hhr.evaluate(async fecha => {
     const patient = { clinicalEpisodeId: '141121', patientName: 'Sintético', rut: 'demo' };
     const census = { date: fecha, beds: { R1: patient } };
-    const read = ClinicalReads.createEloisaReaderPrototype(
+    const { fetchPatientClinicalBundle: read } = ClinicalReads.createEloisaReaderPrototype(
       () => census,
       new AbortController().signal
     );
@@ -307,7 +307,10 @@ const run = async (extensionPath, candidate) => {
     });
     const ficha = await context.newPage();
     const hhr = await context.newPage();
-    await Promise.all([ficha.goto(FIXTURE_URL), hhr.goto(HHR_FIXTURE_URL)]);
+    // Keep a session without opening the chart. Its own background form and
+    // history reads can otherwise race the worker traffic measurement.
+    const worklist = new URL('.', FIXTURE_URL).href;
+    await Promise.all([ficha.goto(worklist), hhr.goto(HHR_FIXTURE_URL)]);
     await ficha.waitForFunction(() => document.documentElement.dataset.rayenRelay === '1');
     await hhr.addScriptTag({ content: browserReaders.outputFiles[0].text });
     await worker.evaluate(measureTraffic);
@@ -386,7 +389,13 @@ try {
     accepted: compared,
     otherReads: comparedReads,
   } = await run(native?.extensionPath ?? extensionPath, true);
-  assert.deepEqual(comparedReads, otherReads, 'Extra requests outside the permitted PDF recovery');
+  // The original worker also fetched a fifth section that never reached HHR.
+  // Allow only its complete removal across revisions. Never normalize an increase.
+  const expectedReads =
+    nativeRoot && comparedReads.inputOutputHydricBalanceEntry === 0
+      ? { ...otherReads, inputOutputHydricBalanceEntry: 0 }
+      : otherReads;
+  assert.deepEqual(comparedReads, expectedReads, 'Unexpected change in clinical requests');
   assert.deepEqual(compared, accepted);
   assert.deepEqual(candidate.slice(0, 3), reference.slice(0, 3));
   assert.deepEqual(candidate[0].alerts, [note]);

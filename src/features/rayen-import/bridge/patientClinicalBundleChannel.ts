@@ -67,15 +67,20 @@ export const mapHistoryScalesPayload = (
       ...(partial && { vitalEvents: partial === 'vitalEvents' && vitalEvents ? vitalEvents : [] }),
     };
   }
+  // A partial projection can carry positive observations but never prove absence,
+  // even if a relay also forwards the original request's full date range.
+  const limited = [data.partialVitals, data.incrementalOnly].some(
+    flag => flag !== undefined && flag !== false
+  );
+  const days = data.effectiveLookbackDays;
   return {
     events: events ?? [],
     nursingActivity: nursingActivity ?? [],
     ...(vitalEvents && { vitalEvents }),
-    effectiveLookbackDays: Number.isFinite(Number(data.effectiveLookbackDays))
-      ? Number(data.effectiveLookbackDays)
-      : undefined,
-    coverageWindowStartIsoDay: optionalString(data.coverageWindowStartIsoDay),
-    coverageWindowEndIsoDay: optionalString(data.coverageWindowEndIsoDay),
+    effectiveLookbackDays:
+      typeof days === 'number' && Number.isSafeInteger(days) && days > 0 ? days : undefined,
+    coverageWindowStartIsoDay: limited ? undefined : optionalString(data.coverageWindowStartIsoDay),
+    coverageWindowEndIsoDay: limited ? undefined : optionalString(data.coverageWindowEndIsoDay),
   };
 };
 

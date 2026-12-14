@@ -82,6 +82,10 @@ El ensayo abre dos perfiles temporales. Primero ejecuta el paquete de referencia
 
 La prueba instrumenta la lectura JSON y la proyección del historial en la copia. Si cambia alguno de esos puntos, revisar la integración antes de actualizar el ensayo. Para adoptar el cambio, trasladar la validación a la fuente de la extensión y repetir la comparación con su paquete nativo. Estas pruebas no miden latencia de red, contenido clínico de los PDF ni escrituras en el servidor.
 
+#### Escalas de riesgo en el simulador
+
+El lector experimental selecciona las pautas de HHR para Braden y Downton. La comparación del transporte conserva las muestras externas para detectar incompatibilidades. Al preparar cambios, el simulador ignora sus puntajes y conserva las pautas locales incluso si Eloísa declara una ventana completa sin aplicaciones. La validación en fichas reales no requiere localizar estas escalas. CUDYR mantiene su fuente propia. La captura habitual conserva su configuración hasta una migración explícita.
+
 #### Comparar dos revisiones locales con el candidato nativo
 
 Usar dos árboles verificados de la extensión, cada uno con su carpeta `extension/`. Ejecutar desde HHR en Node 22 con Chromium de Playwright. Mantener la dependencia fijada y la instalación diaria intactas.
@@ -93,7 +97,7 @@ npm run test:e2e:rayen-extension-upgrade -- "$REFERENCIA" "$CANDIDATO"
 
 La segunda ruta selecciona la validación **ya incluida** en el candidato. El ensayo cambia una sola dependencia estática en la copia desechable y falla si la selección no está desactivada de origen. No inyecta funciones del prototipo en esa comparación. Sin argumentos se conservan las pruebas anteriores. Cada ejecución usa contextos temporales, transporte simulado y resolución externa bloqueada.
 
-- Contar solo las seis rutas clínicas de la matriz. Exigir igualdad por fuente, salvo las dos recuperaciones previstas ante HTTP 206 de dispositivos. El contador de PDF de la matriz de fallos excluye la prueba del PDF válido y el día histórico. Verificar por separado que 401, 403 y un episodio contradictorio no pidan respaldo y que la siguiente lectura vuelva a JSON.
+- Contar solo las seis rutas clínicas de la matriz. Exigir igualdad por fuente, salvo las dos recuperaciones previstas ante HTTP 206 de dispositivos y la eliminación completa de consultas de balance descartadas por el puente desde la versión 0.48.665. Un aumento de consultas de balance debe fallar. El contador de PDF de la matriz de fallos excluye la prueba del PDF válido y el día histórico. Verificar por separado que 401, 403 y un episodio contradictorio no pidan respaldo y que la siguiente lectura vuelva a JSON.
 - Medir duración de la matriz completa sin arranque, máximo de solicitudes simultáneas y memoria JS usada por el trabajador al final. El recolector de basura y la carga de la máquina pueden variar. No extrapolar a latencia insular, consumo total ni fugas.
 - Interrumpir una lectura al cambiar de versión con tres documentos abiertos. Comprobar que no se publique un éxito vacío, que la respuesta anterior no complete la nueva solicitud y que se pueda reintentar con autorización fresca.
 
