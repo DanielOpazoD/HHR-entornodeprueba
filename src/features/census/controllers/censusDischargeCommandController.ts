@@ -29,29 +29,18 @@ export const resolveDischargeCommand = ({
     return failWithCode('ACTIONS_LOCKED', stabilityRules.lockReason || 'Acción bloqueada.');
   }
 
-  const status = data?.status || dischargeState.status;
-  const type = normalizeOptionalText(data?.type) || normalizeOptionalText(dischargeState.type);
-  const typeOther =
-    normalizeOptionalText(data?.typeOther) || normalizeOptionalText(dischargeState.typeOther);
-  const { time, movementDate, diagnosis } = resolveMovementFields(dischargeState, data, nowTime);
-  const dischargeTarget = data?.dischargeTarget || dischargeState.dischargeTarget;
-
-  const [firstError] = validateDischargeExecutionInput({
-    status,
-    type,
-    typeOther,
-    time,
-  });
-  if (firstError) {
-    return fail(firstError);
-  }
+  const payload = {
+    status: data?.status || dischargeState.status,
+    type: normalizeOptionalText(data?.type) || normalizeOptionalText(dischargeState.type),
+    typeOther:
+      normalizeOptionalText(data?.typeOther) || normalizeOptionalText(dischargeState.typeOther),
+    ...resolveMovementFields(dischargeState, data, nowTime),
+  };
+  const [firstError] = validateDischargeExecutionInput(payload);
+  if (firstError) return fail(firstError);
 
   if (dischargeState.recordId) {
-    return ok({
-      kind: 'updateDischarge',
-      id: dischargeState.recordId,
-      payload: { status, type, typeOther, time, movementDate, diagnosis },
-    });
+    return ok({ kind: 'updateDischarge', id: dischargeState.recordId, payload });
   }
 
   if (!dischargeState.bedId) {
@@ -62,14 +51,9 @@ export const resolveDischargeCommand = ({
     kind: 'addDischarge',
     bedId: dischargeState.bedId,
     payload: {
-      status,
+      ...payload,
       cribStatus: dischargeState.clinicalCribStatus,
-      type,
-      typeOther,
-      time,
-      movementDate,
-      dischargeTarget,
-      diagnosis,
+      dischargeTarget: data?.dischargeTarget || dischargeState.dischargeTarget,
     },
   });
 };

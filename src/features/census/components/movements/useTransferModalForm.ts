@@ -1,11 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
 import { isTransferEscortOption } from '@/constants/clinicalMovementConstants';
-import { resolveMovementDateTimeBounds } from '@/features/census/controllers/clinicalShiftCalendarController';
+import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
+import {
+  resolveMovementEditorInitialDate,
+  resolveMovementDateTimeBounds,
+} from '@/features/census/controllers/clinicalShiftCalendarController';
 import {
   buildTransferValidationErrors,
-  resolveTransferInitialMovementDate,
-  resolveTransferInitialTime,
   resolveTransferMethodChangeEffects,
   type TransferModalFieldErrors,
 } from '@/features/census/controllers/transferModalController';
@@ -89,12 +91,8 @@ export const useTransferModalForm = ({
 
   const resolveInitialState = useCallback(
     (): TransferModalLocalFormState => ({
-      transferDate: resolveTransferInitialMovementDate(
-        recordDate,
-        initialMovementDate,
-        initialTime
-      ),
-      transferTime: resolveTransferInitialTime(initialTime, resolveDefaultTimeRef.current()),
+      transferDate: resolveMovementEditorInitialDate(recordDate, initialMovementDate, initialTime),
+      transferTime: resolveValidHourMinuteOrFallback(initialTime, resolveDefaultTimeRef.current()),
     }),
     [initialMovementDate, initialTime, recordDate, resolveDefaultTimeRef]
   );

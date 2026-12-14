@@ -19,7 +19,6 @@ import {
 } from '@/features/census/controllers/patientMovementCreationSharedController';
 import {
   buildTransferValidationErrors,
-  resolveTransferInitialTime,
   resolveTransferMethodChangeEffects,
 } from '@/features/census/controllers/transferModalController';
 import {
@@ -184,69 +183,61 @@ describe('timeInputController', () => {
 
     it('resolves valid time and falls back for invalid input', () => {
       expect(resolveValidHourMinuteOrFallback(' 10:15 ', '09:00')).toBe('10:15');
+      expect(resolveValidHourMinuteOrFallback(undefined, '09:00')).toBe('09:00');
       expect(resolveValidHourMinuteOrFallback('25:10', '09:00')).toBe('09:00');
     });
   });
 });
 
 describe('transferModalController', () => {
-  describe('transferModalController', () => {
-    it('resolves transfer time preferring initial time', () => {
-      expect(resolveTransferInitialTime('10:15', '12:00')).toBe('10:15');
-      expect(resolveTransferInitialTime(' 10:15 ', '12:00')).toBe('10:15');
-      expect(resolveTransferInitialTime('99:99', '12:00')).toBe('12:00');
-      expect(resolveTransferInitialTime(undefined, '12:00')).toBe('12:00');
+  it('maps validation errors including escort error', () => {
+    const errors = buildTransferValidationErrors({
+      recordDate: '2024-12-11',
+      movementDate: '2024-12-11',
+      evacuationMethod: EVACUATION_METHOD_OTHER,
+      evacuationMethodOther: '',
+      receivingCenter: RECEIVING_CENTER_OTHER,
+      receivingCenterOther: '',
+      transferEscort: '',
+      transferTime: '99:99',
     });
 
-    it('maps validation errors including escort error', () => {
-      const errors = buildTransferValidationErrors({
-        recordDate: '2024-12-11',
-        movementDate: '2024-12-11',
-        evacuationMethod: EVACUATION_METHOD_OTHER,
-        evacuationMethodOther: '',
-        receivingCenter: RECEIVING_CENTER_OTHER,
-        receivingCenterOther: '',
-        transferEscort: '',
-        transferTime: '99:99',
-      });
+    expect(errors.time).toBeTypeOf('string');
+    expect(errors.otherCenter).toBeTypeOf('string');
+    expect(errors.otherEvacuation).toBeTypeOf('string');
+    expect(errors.escort).toBeTypeOf('string');
+  });
 
-      expect(errors.time).toBeTypeOf('string');
-      expect(errors.otherCenter).toBeTypeOf('string');
-      expect(errors.otherEvacuation).toBeTypeOf('string');
-      expect(errors.escort).toBeTypeOf('string');
+  it('does not return escort error for Aerocardal even with empty escort', () => {
+    const errors = buildTransferValidationErrors({
+      recordDate: '2024-12-11',
+      movementDate: '2024-12-11',
+      evacuationMethod: EVACUATION_METHOD_AEROCARDAL,
+      evacuationMethodOther: '',
+      receivingCenter: RECEIVING_CENTER_OTHER,
+      receivingCenterOther: 'Centro externo',
+      transferEscort: '',
+      transferTime: '10:00',
     });
 
-    it('does not return escort error for Aerocardal even with empty escort', () => {
-      const errors = buildTransferValidationErrors({
-        recordDate: '2024-12-11',
-        movementDate: '2024-12-11',
-        evacuationMethod: EVACUATION_METHOD_AEROCARDAL,
-        evacuationMethodOther: '',
-        receivingCenter: RECEIVING_CENTER_OTHER,
-        receivingCenterOther: 'Centro externo',
-        transferEscort: '',
-        transferTime: '10:00',
-      });
+    expect(errors.escort).toBeUndefined();
+  });
 
-      expect(errors.escort).toBeUndefined();
+  it('returns transfer method side effects for commercial and non-other method', () => {
+    const commercialEffects = resolveTransferMethodChangeEffects({
+      nextMethod: EVACUATION_METHOD_COMMERCIAL,
+    });
+    const fachEffects = resolveTransferMethodChangeEffects({
+      nextMethod: 'Avión FACH',
     });
 
-    it('returns transfer method side effects for commercial and non-other method', () => {
-      const commercialEffects = resolveTransferMethodChangeEffects({
-        nextMethod: EVACUATION_METHOD_COMMERCIAL,
-      });
-      const fachEffects = resolveTransferMethodChangeEffects({
-        nextMethod: 'Avión FACH',
-      });
-
-      expect(commercialEffects).toEqual({
-        nextTransferEscort: DEFAULT_TRANSFER_ESCORT,
-        shouldClearEvacuationMethodOther: true,
-      });
-      expect(fachEffects).toEqual({
-        nextTransferEscort: undefined,
-        shouldClearEvacuationMethodOther: true,
-      });
+    expect(commercialEffects).toEqual({
+      nextTransferEscort: DEFAULT_TRANSFER_ESCORT,
+      shouldClearEvacuationMethodOther: true,
+    });
+    expect(fachEffects).toEqual({
+      nextTransferEscort: undefined,
+      shouldClearEvacuationMethodOther: true,
     });
   });
 });

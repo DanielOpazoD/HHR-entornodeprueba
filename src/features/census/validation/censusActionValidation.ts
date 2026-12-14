@@ -44,21 +44,20 @@ interface TransferValidationInput {
   time: string;
 }
 
-const resolveInvalidTimeMessage = (time: string): string => {
-  const timeResult = TimeSchema.safeParse(time);
-  return timeResult.success
-    ? ''
-    : timeResult.error.issues[0]?.message || 'Formato de hora inválido. Use HH:mm (24h).';
+const validateMovementTime = (time: string): CensusActionValidationError[] => {
+  const result = TimeSchema.safeParse(time);
+  if (result.success) return [];
+  return [
+    {
+      code: 'INVALID_TIME_FORMAT',
+      field: 'time',
+      message: result.error.issues[0]?.message || 'Formato de hora inválido. Use HH:mm (24h).',
+    },
+  ];
 };
 
-export const normalizeOptionalText = (value?: string): string | undefined => {
-  if (!value) {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-};
+export const normalizeOptionalText = (value?: string): string | undefined =>
+  value?.trim() || undefined;
 
 export const resolveMovementFields = (
   state: MovementFields,
@@ -80,16 +79,7 @@ export const validateDischargeExecutionInput = ({
   typeOther,
   time,
 }: DischargeValidationInput): CensusActionValidationError[] => {
-  const errors: CensusActionValidationError[] = [];
-  const invalidTimeMessage = resolveInvalidTimeMessage(time);
-
-  if (invalidTimeMessage) {
-    errors.push({
-      code: 'INVALID_TIME_FORMAT',
-      field: 'time',
-      message: invalidTimeMessage,
-    });
-  }
+  const errors = validateMovementTime(time);
 
   if (
     status === 'Vivo' &&
@@ -114,16 +104,7 @@ export const validateTransferExecutionInput = ({
   transferEscort,
   time,
 }: TransferValidationInput): CensusActionValidationError[] => {
-  const errors: CensusActionValidationError[] = [];
-  const invalidTimeMessage = resolveInvalidTimeMessage(time);
-
-  if (invalidTimeMessage) {
-    errors.push({
-      code: 'INVALID_TIME_FORMAT',
-      field: 'time',
-      message: invalidTimeMessage,
-    });
-  }
+  const errors = validateMovementTime(time);
 
   if (
     evacuationMethod === EVACUATION_METHOD_OTHER &&

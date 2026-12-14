@@ -29,39 +29,21 @@ export const resolveTransferCommand = ({
     return failWithCode('ACTIONS_LOCKED', stabilityRules.lockReason || 'Acción bloqueada.');
   }
 
-  const { time, movementDate, diagnosis } = resolveMovementFields(transferState, data, nowTime);
-  const evacuationMethodOther = normalizeOptionalText(transferState.evacuationMethodOther) || '';
-  const receivingCenterOther = normalizeOptionalText(transferState.receivingCenterOther) || '';
-  const transferEscort = normalizeOptionalText(transferState.transferEscort) || '';
-
-  const [firstError] = validateTransferExecutionInput({
-    evacuationMethod: transferState.evacuationMethod,
-    evacuationMethodOther,
-    receivingCenter: transferState.receivingCenter,
-    receivingCenterOther,
-    transferEscort,
-    time,
-  });
-  if (firstError) {
-    return fail(firstError);
-  }
-
   const payload = {
     evacuationMethod: transferState.evacuationMethod,
     receivingCenter: transferState.receivingCenter,
-    receivingCenterOther,
-    transferEscort,
-    time,
-    movementDate,
-    diagnosis,
+    receivingCenterOther: normalizeOptionalText(transferState.receivingCenterOther) || '',
+    transferEscort: normalizeOptionalText(transferState.transferEscort) || '',
+    ...resolveMovementFields(transferState, data, nowTime),
   };
+  const [firstError] = validateTransferExecutionInput({
+    ...payload,
+    evacuationMethodOther: transferState.evacuationMethodOther,
+  });
+  if (firstError) return fail(firstError);
 
   if (transferState.recordId) {
-    return ok({
-      kind: 'updateTransfer',
-      id: transferState.recordId,
-      payload,
-    });
+    return ok({ kind: 'updateTransfer', id: transferState.recordId, payload });
   }
 
   if (!transferState.bedId) {
