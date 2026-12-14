@@ -6,6 +6,7 @@ import {
   CensusActionsProvider,
   useCensusActionCommands,
   useCensusActionState,
+  useCensusActions,
 } from '@/features/census/components/CensusActionsContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -38,6 +39,15 @@ const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <CensusActionsProvider>{children}</CensusActionsProvider>
 );
 
+const renderActions = () =>
+  renderHook(
+    () => ({
+      state: useCensusActionState(),
+      commands: useCensusActionCommands(),
+    }),
+    { wrapper }
+  );
+
 const buildCopyActionState = () => ({
   type: 'copy' as const,
   sourceBedId: 'R1',
@@ -53,14 +63,14 @@ const createDeferredVoid = () => {
   return { promise, resolve };
 };
 
-describe('CensusActionsContext execution and feedback', () => {
+describe('CensusActionsContext', () => {
   const mockNotifyError = vi.fn();
+  const addDischarge = vi.fn();
+  const addTransfer = vi.fn();
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-
+  const setRecord = (record: DailyRecord | null) => {
     mockedUseDailyRecordData.mockReturnValue({
-      record: null as DailyRecord | null,
+      record,
       stabilityRules: {
         isDateLocked: false,
         isDayShiftLocked: false,
@@ -69,6 +79,12 @@ describe('CensusActionsContext execution and feedback', () => {
         canPerformActions: true,
       },
     });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    setRecord(null);
 
     mockedUseDailyRecordBedActions.mockReturnValue({
       clearPatient: vi.fn(),
@@ -77,9 +93,9 @@ describe('CensusActionsContext execution and feedback', () => {
     });
 
     mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge: vi.fn(),
+      addDischarge,
       updateDischarge: vi.fn(),
-      addTransfer: vi.fn(),
+      addTransfer,
       updateTransfer: vi.fn(),
       addCMA: vi.fn(),
     });
@@ -96,7 +112,7 @@ describe('CensusActionsContext execution and feedback', () => {
     });
   });
 
-  it('uses copy-specific notification title when copy-to-date execution fails', async () => {
+  const prepareCopy = (copyPatientToDate: ReturnType<typeof vi.fn>) => {
     const record = DataFactory.createMockDailyRecord('2026-02-13', {
       beds: {
         R1: DataFactory.createMockPatient('R1', { patientName: 'Paciente 1' }),
@@ -104,37 +120,87 @@ describe('CensusActionsContext execution and feedback', () => {
       },
     });
 
-    mockedUseDailyRecordData.mockReturnValue({
-      record,
-      stabilityRules: {
-        isDateLocked: false,
-        isDayShiftLocked: false,
-        isNightShiftLocked: false,
-        canEditField: () => true,
-        canPerformActions: true,
-      },
-    });
+    setRecord(record);
 
     mockedUseDailyRecordBedActions.mockReturnValue({
       clearPatient: vi.fn(),
       moveOrCopyPatient: vi.fn(),
-      copyPatientToDate: vi.fn().mockRejectedValue(new Error('copy failed')),
+      copyPatientToDate,
     });
+  };
 
-    const { result } = renderHook(
-      () => ({
-        state: useCensusActionState(),
-        commands: useCensusActionCommands(),
-      }),
-      { wrapper }
+  it('throws outside provider', () => {
+    expect(() => renderHook(() => useCensusActionState())).toThrow(
+      'useCensusActionState must be used within a CensusActionsProvider'
     );
+    expect(() => renderHook(() => useCensusActionCommands())).toThrow(
+      'useCensusActionCommands must be used within a CensusActionsProvider'
+    );
+  });
+
+  it('keeps commands reference stable on local state updates', () => {
+    const { result } = renderActions();
+
+    const initialCommandsRef = result.current.commands;
 
     act(() => {
       result.current.state.setActionState({
-        type: 'copy',
+        type: 'move',
         sourceBedId: 'R1',
         targetBedId: 'R2',
       });
+    });
+
+    expect(result.current.state.actionState).toEqual({
+      type: 'move',
+      sourceBedId: 'R1',
+      targetBedId: 'R2',
+    });
+    expect(result.current.commands).toBe(initialCommandsRef);
+  });
+
+  it('exposes merged state and command contract through useCensusActions', () => {
+    const { result } = renderHook(() => useCensusActions(), { wrapper });
+
+    expect(result.current.actionState).toEqual({
+      type: null,
+      sourceBedId: null,
+      targetBedId: null,
+    });
+    expect(typeof result.current.executeMoveOrCopy).toBe('function');
+    expect(typeof result.current.handleRowAction).toBe('function');
+    expect(typeof result.current.setTransferState).toBe('function');
+  });
+
+  it('uses contextual notification title for discharge validation errors', () => {
+    const { result } = renderHook(() => useCensusActionCommands(), { wrapper });
+
+    act(() => {
+      result.current.executeDischarge({ status: 'Vivo', time: '2500' });
+    });
+
+    expect(mockNotifyError).toHaveBeenCalledWith('Datos de alta incompletos', expect.any(String));
+  });
+
+  it('uses transfer validation title when transfer input is invalid', () => {
+    const { result } = renderHook(() => useCensusActionCommands(), { wrapper });
+
+    act(() => {
+      result.current.executeTransfer({ time: '25:00' });
+    });
+
+    expect(mockNotifyError).toHaveBeenCalledWith(
+      'Datos de traslado incompletos',
+      expect.any(String)
+    );
+  });
+
+  it('uses copy-specific notification title when copy-to-date execution fails', async () => {
+    prepareCopy(vi.fn().mockRejectedValue(new Error('copy failed')));
+    const { result } = renderActions();
+
+    act(() => {
+      result.current.state.setActionState(buildCopyActionState());
     });
 
     act(() => {
@@ -149,37 +215,8 @@ describe('CensusActionsContext execution and feedback', () => {
   it('ignores concurrent move/copy execution while one request is pending', async () => {
     const deferredCopy = createDeferredVoid();
     const copyPatientToDate = vi.fn().mockImplementation(() => deferredCopy.promise);
-    const record = DataFactory.createMockDailyRecord('2026-02-13', {
-      beds: {
-        R1: DataFactory.createMockPatient('R1', { patientName: 'Paciente 1' }),
-        R2: DataFactory.createMockPatient('R2', { patientName: '' }),
-      },
-    });
-
-    mockedUseDailyRecordData.mockReturnValue({
-      record,
-      stabilityRules: {
-        isDateLocked: false,
-        isDayShiftLocked: false,
-        isNightShiftLocked: false,
-        canEditField: () => true,
-        canPerformActions: true,
-      },
-    });
-
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate,
-    });
-
-    const { result } = renderHook(
-      () => ({
-        state: useCensusActionState(),
-        commands: useCensusActionCommands(),
-      }),
-      { wrapper }
-    );
+    prepareCopy(copyPatientToDate);
+    const { result } = renderActions();
 
     act(() => {
       result.current.state.setActionState(buildCopyActionState());
@@ -248,23 +285,7 @@ describe('CensusActionsContext execution and feedback', () => {
   });
 
   it('ignores concurrent discharge execution while one request is in flight', async () => {
-    const addDischarge = vi.fn();
-
-    mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge,
-      updateDischarge: vi.fn(),
-      addTransfer: vi.fn(),
-      updateTransfer: vi.fn(),
-      addCMA: vi.fn(),
-    });
-
-    const { result } = renderHook(
-      () => ({
-        state: useCensusActionState(),
-        commands: useCensusActionCommands(),
-      }),
-      { wrapper }
-    );
+    const { result } = renderActions();
 
     act(() => {
       result.current.state.setDischargeState(prev => ({
@@ -286,23 +307,7 @@ describe('CensusActionsContext execution and feedback', () => {
   });
 
   it('ignores concurrent transfer execution while one request is in flight', () => {
-    const addTransfer = vi.fn();
-
-    mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge: vi.fn(),
-      updateDischarge: vi.fn(),
-      addTransfer,
-      updateTransfer: vi.fn(),
-      addCMA: vi.fn(),
-    });
-
-    const { result } = renderHook(
-      () => ({
-        state: useCensusActionState(),
-        commands: useCensusActionCommands(),
-      }),
-      { wrapper }
-    );
+    const { result } = renderActions();
 
     act(() => {
       result.current.state.setTransferState(prev => ({
