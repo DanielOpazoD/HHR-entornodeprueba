@@ -81,7 +81,7 @@ export const verifyBundleBeforeRelay = (data: Payload, encId: string, fecha: str
 export const createEloisaReaderPrototype = (
   getCensus: () => DailyRecord | null,
   signal: AbortSignal
-): ReadBundle => {
+) => {
   const guard = guardAuthoringSession({ signal });
   const initial = getCensus();
   const day = initial?.date;
@@ -93,7 +93,11 @@ export const createEloisaReaderPrototype = (
     }
   }
 
-  return async (encId, fecha, { censusDate, lookbackDays }) => {
+  const fetchPatientClinicalBundle: ReadBundle = async (
+    encId,
+    fecha,
+    { censusDate, lookbackDays }
+  ) => {
     const check = () => {
       const current = getCensus();
       const matches = current && collectClinicalFillCandidates(current, [encId]);
@@ -125,4 +129,6 @@ export const createEloisaReaderPrototype = (
     check();
     return result;
   };
+  // This is HHR policy. A response from the page cannot override it.
+  return { fetchPatientClinicalBundle, riskScaleSource: 'hhr' } as const;
 };

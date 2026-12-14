@@ -95,6 +95,45 @@ describe('clinicalPayloadEvidence', () => {
       response = { error: 'Fuente temporalmente no disponible' };
       expect((await read()).error).toBe('Fuente temporalmente no disponible');
     });
+    it.each([{ partialVitals: true }, { incrementalOnly: true }, { incrementalOnly: 'false' }])(
+      'retains observations but withholds contradictory coverage on both history channels, case %#',
+      async flag => {
+        const vitalEvents = [{ vitalSignObsResume: [{ LABEL: 'EVA', VALUE: '0' }] }];
+        const history = {
+          ...flag,
+          events: [],
+          vitalEvents,
+          effectiveLookbackDays: 14,
+          coverageWindowStartIsoDay: '2026-09-15',
+          coverageWindowEndIsoDay: '2026-09-28',
+        };
+        response = history;
+        const individual = await requestHistoryScales('synthetic', '2026-09-28');
+        response = { history, devices: { entries: [] }, forms: { forms: [] } };
+        const bundle = await requestPatientClinicalBundle('synthetic', '2026-09-28');
+        for (const result of [individual, bundle?.history]) {
+          expect(result?.error).toBeUndefined();
+          expect(result?.vitalEvents).toEqual(vitalEvents);
+          expect(result?.coverageWindowStartIsoDay).toBeUndefined();
+          expect(result?.coverageWindowEndIsoDay).toBeUndefined();
+        }
+      }
+    );
+    it('requires a numeric day count and preserves complete coverage for legacy responses', async () => {
+      const history = {
+        events: [],
+        coverageWindowStartIsoDay: '2026-09-15',
+        coverageWindowEndIsoDay: '2026-09-28',
+      };
+      for (const days of [[14], true, -1, 0, 1.5, '14']) {
+        response = { ...history, effectiveLookbackDays: days };
+        expect(
+          (await requestHistoryScales('synthetic', '2026-09-28')).effectiveLookbackDays
+        ).toBeUndefined();
+      }
+      response = { ...history, effectiveLookbackDays: 14 };
+      expect(await requestHistoryScales('synthetic', '2026-09-28')).toMatchObject(response);
+    });
     it('rejects an explicitly malformed nursing collection while keeping legacy omission valid', async () => {
       response = { events: [], nursingActivity: null };
       expect((await requestHistoryScales('synthetic', '2026-09-28')).error).toBeTruthy();

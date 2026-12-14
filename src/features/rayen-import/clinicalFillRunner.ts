@@ -88,6 +88,7 @@ export const runClinicalFill = async (
   deps: ClinicalFillDeps,
   onProgress?: (progress: ClinicalFillProgress) => void
 ): Promise<ClinicalFillSummary> => {
+  const importRiskScales = deps.riskScaleSource !== 'hhr';
   const eligible = collectClinicalFillCandidates(record, deps.allowedClinicalEpisodeIds);
   // Verification consumes fresh clinical sources. Load it before any reads or writes begin.
   const carryover = eligible.some(({ patient }) => patient.clinicalCarryover)
@@ -274,7 +275,7 @@ export const runClinicalFill = async (
     if (formsResult.status === 'fulfilled')
       performance.recordTimeout(formsResult.value.errorCode ?? formsResult.value.error);
     if (formsReadError) {
-      reportPatientError('scales', formsReadError);
+      if (importRiskScales) reportPatientError('scales', formsReadError);
       reportPatientError('vitals', formsReadError);
     }
     const forms =
@@ -283,7 +284,7 @@ export const runClinicalFill = async (
     if (historyResult.status === 'fulfilled')
       performance.recordTimeout(historyResult.value.errorCode ?? historyResult.value.error);
     if (historyReadError) {
-      if (!clinicallyClosed) reportPatientError('scales', historyReadError);
+      if (importRiskScales && !clinicallyClosed) reportPatientError('scales', historyReadError);
       reportPatientError('staffing', historyReadError);
       if (!clinicallyClosed) reportPatientError('vitals', historyReadError);
     }
@@ -318,44 +319,47 @@ export const runClinicalFill = async (
       );
     }
 
-    try {
-      // Union BOTH scale sources — neither is complete on its own.
-      const historyScales = historyAuthoritative
-        ? parseHistoryScales(historyResult.value.events)
-        : [];
-      const summaryScales = parseEvaluationScales(forms);
-      const scales = mergeScaleSources(historyScales, summaryScales);
-      // Always canonicalize, even without new scales: older versions persisted one Rayen
-      // application twice under different form authors, and that duplicate must not linger.
-      if (historyAuthoritative || formsAuthoritative) {
-        merged = mergeReportScales(merged, scales, {
-          censusIsoDay: fecha,
-          sourceCompleteness: scalesAuthoritativeWindow ? 'authoritative' : 'partial',
-          ...(scalesAuthoritativeWindow
-            ? {
-                authoritativeWindowStartIsoDay: scalesAuthoritativeWindow.startIsoDay,
-                authoritativeWindowEndIsoDay: scalesAuthoritativeWindow.endIsoDay,
-              }
-            : {}),
-        });
+    // Local scores must survive even a complete remote window with no applications.
+    if (importRiskScales) {
+      try {
+        // Union BOTH scale sources — neither is complete on its own.
+        const historyScales = historyAuthoritative
+          ? parseHistoryScales(historyResult.value.events)
+          : [];
+        const summaryScales = parseEvaluationScales(forms);
+        const scales = mergeScaleSources(historyScales, summaryScales);
+        // Always canonicalize, even without new scales: older versions persisted one Rayen
+        // application twice under different form authors, and that duplicate must not linger.
+        if (historyAuthoritative || formsAuthoritative) {
+          merged = mergeReportScales(merged, scales, {
+            censusIsoDay: fecha,
+            sourceCompleteness: scalesAuthoritativeWindow ? 'authoritative' : 'partial',
+            ...(scalesAuthoritativeWindow
+              ? {
+                  authoritativeWindowStartIsoDay: scalesAuthoritativeWindow.startIsoDay,
+                  authoritativeWindowEndIsoDay: scalesAuthoritativeWindow.endIsoDay,
+                }
+              : {}),
+          });
+        }
+        if (historyAuthoritative && formsAuthoritative) {
+          recordIncrementalFacts(
+            'scales',
+            scales.map(scale => ({
+              sourceId: `${scale.code}:${scale.encounterEventId}:${scale.sourceOrder ?? 0}`,
+              watermark: scale.encounterEventId,
+              value: scale,
+            })),
+            {
+              fullValidationAt: scalesFullValidationAt,
+              fullValidationAttemptAt: historyReadPolicy.fullValidationAttemptAt,
+              fullValidationLookbackDays: historyReadPolicy.lookbackDays,
+            }
+          );
+        }
+      } catch (error) {
+        reportPatientError('scales', message(error));
       }
-      if (historyAuthoritative && formsAuthoritative) {
-        recordIncrementalFacts(
-          'scales',
-          scales.map(scale => ({
-            sourceId: `${scale.code}:${scale.encounterEventId}:${scale.sourceOrder ?? 0}`,
-            watermark: scale.encounterEventId,
-            value: scale,
-          })),
-          {
-            fullValidationAt: scalesFullValidationAt,
-            fullValidationAttemptAt: historyReadPolicy.fullValidationAttemptAt,
-            fullValidationLookbackDays: historyReadPolicy.lookbackDays,
-          }
-        );
-      }
-    } catch (error) {
-      reportPatientError('scales', message(error));
     }
 
     try {

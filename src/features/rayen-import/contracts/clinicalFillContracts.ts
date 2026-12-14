@@ -26,6 +26,8 @@ export interface ClinicalPersistenceEvidence {
 }
 
 export interface ClinicalFillDeps {
+  /** Local policy for Braden and Downton only. Legacy captures default to Eloísa. */
+  riskScaleSource?: 'hhr' | 'eloisa';
   /** Correlates aggregate diagnostics with the user-initiated synchronization run. */
   diagnosticRunId?: string;
   /** Stage watchdog: once aborted, queued reads are skipped and no further patient writes start. */
