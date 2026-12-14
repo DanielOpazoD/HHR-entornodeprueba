@@ -19,7 +19,7 @@ import {
 import '~/eloisa-extension/fichamedico/fichamedico-alert-entry-runtime.js';
 import {
   createEloisaReaderPrototype,
-  verifyAlertSource,
+  verifyClinicalListSource,
   verifyBundleBeforeRelay,
 } from './eloisaReaderPrototype';
 
@@ -49,7 +49,7 @@ const patient = (clinicalEpisodeId = '101') =>
 
 type Wire = Record<string, unknown>;
 // Run the installed worker reader with an in-memory transport. No extension session or endpoint.
-const readAlerts = async (response: Parameters<typeof verifyAlertSource>[0]) => {
+const readAlerts = async (response: Parameters<typeof verifyClinicalListSource>[0]) => {
   const { HhrFichaMedicoAlertEntryRuntime } = globalThis as unknown as {
     HhrFichaMedicoAlertEntryRuntime: {
       create: (deps: Wire) => { fetchAlertEntries: (request: Wire) => Promise<Wire> };
@@ -197,7 +197,7 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
     async (_, response, expected) => {
       reply = { ...core, alerts: await readAlerts(response) };
       const baseline = await preparedAlerts(requestPatientClinicalBundle);
-      const alerts = await readAlerts(verifyAlertSource(response));
+      const alerts = await readAlerts(verifyClinicalListSource(response));
       reply = { ...core, alerts };
       if (!expected.length) expect(alerts.errorCode).toBe('invalid_response');
       else expect(baseline).toEqual(expected);
@@ -205,6 +205,18 @@ describe('API HHR-ELOISA · lectura agregada en simulador', () => {
       expect(requests).toHaveLength(2);
     }
   );
+
+  it('acepta un historial sin instrumentos y rechaza listas anidadas incompletas', () => {
+    const valid = {
+      status: 200,
+      data: [{ vitalSignObsResume: [], evaluationInstrumentsResume: null }, {}],
+    };
+    expect(verifyClinicalListSource(valid, true)).toBe(valid);
+    for (const key of ['vitalSignObsResume', 'evaluationInstrumentsResume']) {
+      const incomplete = { status: 200, data: [{}, { [key]: [{}, null] }] };
+      expect(verifyClinicalListSource(incomplete, true).data).toBeNull();
+    }
+  });
 
   it.each([
     ['fallo global sin mensaje', { ...empty, ok: false }],

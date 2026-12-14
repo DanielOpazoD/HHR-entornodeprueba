@@ -68,7 +68,18 @@ Ejecutar `npm run test:clinical-sync-simulator`. El prototipo vive en `src/tests
 - **En HHR**, comprobar la sesión, el día, la unicidad del episodio, la identidad y la ubicación en cama o cuna al salir y al volver. Rechazar un fallo del paquete completo y aislar los fallos de sección. Un cambio de contexto cancela la lectura.
 - **Para comparar**, exigir el mismo lote y el mismo número de mensajes con 18 episodios válidos. Probar por separado la recepción directa y la transmisión limitada a las secciones del protocolo 5. Si la fuente omite el episodio o el día, solo se puede comprobar el contexto local y la correlación de la solicitud.
 
-Antes de activar el cambio, verificar la conservación de esas señales en el recorrido completo de la extensión, incluidos los reintentos individuales. Probar la versión instalada y la candidata por separado con datos sintéticos. La comparación en memoria no mide latencia de red ni valida escrituras reales.
+#### Comparar la extensión en Chromium
+
+Ejecutar `npm run test:e2e:eloisa-prototype` con Node 22 y Chromium de Playwright. Para contrastar otra revisión local ya verificada, pasar la raíz del repositorio de la extensión con `npm run test:e2e:eloisa-prototype -- /ruta/al/repositorio`. Registrar el commit de esa revisión junto con el resultado.
+
+El ensayo abre dos perfiles temporales. Primero ejecuta el paquete de referencia y después una copia experimental con el mismo manifiesto de permisos. Las páginas, la sesión y las respuestas clínicas son sintéticas. El proceso elimina la copia al terminar. Para volver a la versión de referencia basta con cerrar la prueba. La dependencia y la extensión de uso habitual permanecen intactas.
+
+- Comparar los datos válidos de alertas, signos, escalas, formularios y dispositivos. Una respuesta parcial o ilegible debe quedar identificada sin invalidar las demás fuentes.
+- Comprobar la lectura agrupada y las lecturas individuales. El contador de 16 corresponde a ocho fallos simulados por dos vías. Las alertas se comprueban aparte porque solo viajan en el paquete.
+- Ante un dispositivo ilegible se permite el respaldo PDF existente. Comprobar el fallo cuando el PDF falta, el transporte cuando está disponible y la vuelta a JSON en la lectura siguiente.
+- Verificar que una consulta sin episodio autorizado no lee alertas y que un cambio de episodio descarta el resultado tardío.
+
+La prueba instrumenta una función interna de la copia. Si cambia esa función, revisar el punto de integración antes de actualizar el ensayo. Para adoptar el cambio, trasladar la validación a la fuente de la extensión y repetir la comparación con su paquete nativo. Estas pruebas no miden latencia de red, contenido clínico de los PDF ni escrituras en el servidor.
 
 #### Comprobación de un cambio de lector
 

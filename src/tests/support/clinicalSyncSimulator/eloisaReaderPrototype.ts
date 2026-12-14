@@ -22,15 +22,27 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 type ReadBundle = NonNullable<ClinicalFillDeps['fetchPatientClinicalBundle']>;
 type Payload = Record<string, unknown>;
 
-// Worker side, before the extension projects alert fields. Let its existing invalid-response
-// path handle a malformed list instead of silently deleting unreadable rows.
-export const verifyAlertSource = (response: { status: number; data?: unknown }) => {
+const validRows = (rows: unknown): rows is Payload[] =>
+  Array.isArray(rows) &&
+  rows.every(row => row !== null && typeof row === 'object' && !Array.isArray(row));
+
+// Reject a broken list before the extension drops unreadable rows. Each reader keeps its
+// own semantics for 204, permanent failures and the verified PDF fallback for devices.
+export const verifyClinicalListSource = (
+  response: { status: number; data?: unknown },
+  history = false
+) => {
   const { status, data } = response;
   if (status === 204) return response;
   if (
     status !== 200 ||
-    !Array.isArray(data) ||
-    data.some(row => !row || typeof row !== 'object' || Array.isArray(row))
+    !validRows(data) ||
+    (history &&
+      data.some(
+        row =>
+          (row.vitalSignObsResume != null && !validRows(row.vitalSignObsResume)) ||
+          (row.evaluationInstrumentsResume != null && !validRows(row.evaluationInstrumentsResume))
+      ))
   ) {
     return { status, data: null };
   }
