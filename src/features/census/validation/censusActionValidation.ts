@@ -1,3 +1,4 @@
+import type { MovementFields } from '@/domain/censusActionContracts';
 import {
   DISCHARGE_TYPE_OTHER,
   EVACUATION_METHOD_AEROCARDAL,
@@ -58,6 +59,20 @@ export const normalizeOptionalText = (value?: string): string | undefined => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 };
+
+export const resolveMovementFields = (
+  state: MovementFields,
+  data: MovementFields | undefined,
+  nowTime: string
+) => ({
+  time: normalizeOptionalText(data?.time) || normalizeOptionalText(state.time) || nowTime,
+  movementDate:
+    normalizeOptionalText(data?.movementDate) || normalizeOptionalText(state.movementDate),
+  // An explicitly cleared diagnosis must not be restored from the modal.
+  diagnosis: normalizeOptionalText(
+    data?.diagnosis === undefined ? state.diagnosis : data.diagnosis
+  ),
+});
 
 export const validateDischargeExecutionInput = ({
   status,

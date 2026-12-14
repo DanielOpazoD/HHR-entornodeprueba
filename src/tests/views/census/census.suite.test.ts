@@ -1,12 +1,15 @@
 import {
-  DEFAULT_DISCHARGE_STATUS,
   DEFAULT_EVACUATION_METHOD,
   DEFAULT_RECEIVING_CENTER,
   DEFAULT_TRANSFER_ESCORT,
   EVACUATION_METHOD_OTHER,
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
-import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
+import {
+  type ActionState,
+  createInitialDischargeState,
+  createInitialTransferState,
+} from '@/domain/censusActionContracts';
 import {
   executeDischargeController,
   executeMoveOrCopyController,
@@ -32,7 +35,7 @@ describe('censusActionRuntimeController', () => {
     canPerformActions: true,
   };
 
-  describe('censusActionRuntimeController', () => {
+  describe('move or copy', () => {
     it('executes move command and returns reset state', async () => {
       const record = DataFactory.createMockDailyRecord('2026-02-13', {
         beds: {
@@ -151,97 +154,170 @@ describe('censusActionRuntimeController', () => {
       expect(moveOrCopyPatient).not.toHaveBeenCalled();
       expect(copyPatientToDate).not.toHaveBeenCalled();
     });
+  });
 
-    it('executes discharge add and returns modal close patch', () => {
-      const dischargeState: DischargeState = {
-        bedId: 'R1',
-        isOpen: true,
-        status: DEFAULT_DISCHARGE_STATUS,
-      };
-      const addDischarge = vi.fn();
-      const updateDischarge = vi.fn();
+  const common = { stabilityRules: unlockedRules, nowTime: '10:30' };
+  const dischargeState = { ...createInitialDischargeState(), bedId: 'R1', isOpen: true };
+  const transferState = { ...createInitialTransferState(), bedId: 'R2', isOpen: true };
 
-      const result = executeDischargeController({
-        dischargeState,
-        data: { status: 'Vivo', time: '11:20' },
-        stabilityRules: unlockedRules,
-        nowTime: '10:00',
-        actions: { addDischarge, updateDischarge },
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: {
-          closeModalPatch: {
-            isOpen: false,
-          },
-        },
-      });
-      expect(addDischarge).toHaveBeenCalledWith('R1', { status: 'Vivo', time: '11:20' });
-      expect(updateDischarge).not.toHaveBeenCalled();
+  it('adds the joint discharge with its date and crib status', () => {
+    const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
+    const data = {
+      status: 'Vivo',
+      time: '09:30',
+      movementDate: '2026-02-15',
+      type: 'Domicilio (Habitual)',
+      dischargeTarget: 'both',
+    } as const;
+    const result = executeDischargeController({
+      ...common,
+      dischargeState: { ...dischargeState, clinicalCribStatus: 'Vivo' },
+      data,
+      actions,
     });
-
-    it('propagates discharge validation field when time is invalid', () => {
-      const dischargeState: DischargeState = {
-        bedId: 'R1',
-        isOpen: true,
-        status: DEFAULT_DISCHARGE_STATUS,
-      };
-
-      const result = executeDischargeController({
-        dischargeState,
-        data: { status: 'Vivo', time: '2360' },
-        stabilityRules: unlockedRules,
-        nowTime: '10:00',
-        actions: { addDischarge: vi.fn(), updateDischarge: vi.fn() },
-      });
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe('INVALID_TIME_FORMAT');
-        expect(result.error.field).toBe('time');
-      }
+    expect(result.ok).toBe(true);
+    expect(actions.addDischarge).toHaveBeenCalledExactlyOnceWith('R1', {
+      ...data,
+      cribStatus: 'Vivo',
+      typeOther: undefined,
+      diagnosis: undefined,
     });
+    expect(actions.updateDischarge).not.toHaveBeenCalled();
+  });
 
-    it('executes transfer update and returns modal close patch', () => {
-      const transferState: TransferState = {
+  it('edits only the discharge, retaining the form time and the diagnosis argument position', () => {
+    const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
+    const result = executeDischargeController({
+      ...common,
+      dischargeState: { ...dischargeState, bedId: null, recordId: 'd-1', time: '11:05' },
+      data: { status: 'Fallecido', diagnosis: ' Diagnóstico actualizado ' },
+      actions,
+    });
+    expect(result.ok).toBe(true);
+    expect(actions.updateDischarge).toHaveBeenCalledExactlyOnceWith(
+      'd-1',
+      'Fallecido',
+      undefined,
+      undefined,
+      '11:05',
+      undefined,
+      undefined,
+      'Diagnóstico actualizado'
+    );
+    expect(actions.addDischarge).not.toHaveBeenCalled();
+  });
+
+  it('adds a transfer using the selected destination, escort and date', () => {
+    const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
+    const destination = {
+      evacuationMethod: 'Avión comercial',
+      receivingCenter: 'Hospital Salvador',
+      transferEscort: 'Médico',
+    } as const;
+    const data = { time: '16:20', movementDate: '2026-02-15' };
+    const result = executeTransferController({
+      ...common,
+      transferState: { ...transferState, ...destination },
+      data,
+      actions,
+    });
+    expect(result.ok).toBe(true);
+    expect(actions.addTransfer).toHaveBeenCalledExactlyOnceWith('R2', {
+      ...destination,
+      ...data,
+      receivingCenterOther: '',
+      diagnosis: undefined,
+    });
+    expect(actions.updateTransfer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Diagnóstico actualizado', 'Diagnóstico actualizado'],
+    ['   ', undefined],
+    [undefined, 'Diagnóstico previo'],
+  ])('edits a transfer with diagnosis input %s', (diagnosis, expected) => {
+    const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
+    const result = executeTransferController({
+      ...common,
+      transferState: {
+        ...transferState,
         bedId: null,
-        recordId: 'tr-1',
-        isOpen: true,
-        evacuationMethod: DEFAULT_EVACUATION_METHOD,
-        evacuationMethodOther: '',
-        receivingCenter: DEFAULT_RECEIVING_CENTER,
-        receivingCenterOther: '',
-        transferEscort: DEFAULT_TRANSFER_ESCORT,
-      };
-      const addTransfer = vi.fn();
-      const updateTransfer = vi.fn();
-
-      const result = executeTransferController({
-        transferState,
-        data: { time: '09:45' },
-        stabilityRules: unlockedRules,
-        nowTime: '10:00',
-        actions: { addTransfer, updateTransfer },
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: {
-          closeModalPatch: {
-            isOpen: false,
-          },
-        },
-      });
-      expect(updateTransfer).toHaveBeenCalledWith('tr-1', {
-        evacuationMethod: DEFAULT_EVACUATION_METHOD,
-        receivingCenter: DEFAULT_RECEIVING_CENTER,
-        receivingCenterOther: '',
-        transferEscort: DEFAULT_TRANSFER_ESCORT,
-        time: '09:45',
-      });
-      expect(addTransfer).not.toHaveBeenCalled();
+        recordId: 't-1',
+        diagnosis: 'Diagnóstico previo',
+      },
+      data: { time: '12:20', diagnosis },
+      actions,
     });
+    expect(result.ok).toBe(true);
+    expect(actions.addTransfer).not.toHaveBeenCalled();
+    expect(actions.updateTransfer).toHaveBeenCalledExactlyOnceWith('t-1', {
+      evacuationMethod: DEFAULT_EVACUATION_METHOD,
+      receivingCenter: DEFAULT_RECEIVING_CENTER,
+      receivingCenterOther: '',
+      transferEscort: DEFAULT_TRANSFER_ESCORT,
+      time: '12:20',
+      movementDate: undefined,
+      diagnosis: expected,
+    });
+  });
+
+  it('rejects both new movements while locked', () => {
+    const stabilityRules = { ...unlockedRules, canPerformActions: false, lockReason: 'Bloqueado' };
+    const actions = {
+      addDischarge: vi.fn(),
+      updateDischarge: vi.fn(),
+      addTransfer: vi.fn(),
+      updateTransfer: vi.fn(),
+    };
+    const locked = { ok: false, error: { code: 'ACTIONS_LOCKED', message: 'Bloqueado' } };
+    expect(
+      executeDischargeController({ ...common, stabilityRules, actions, dischargeState })
+    ).toEqual(locked);
+    expect(
+      executeTransferController({ ...common, stabilityRules, actions, transferState })
+    ).toEqual(locked);
+    for (const write of Object.values(actions)) expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ time: '2500' }, 'INVALID_TIME_FORMAT', 'time'],
+    [{ type: 'Otra', typeOther: '   ' }, 'DISCHARGE_TYPE_OTHER_REQUIRED', 'typeOther'],
+  ] as const)('prevents discharge for %s', (data, code, field) => {
+    const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
+    expect(
+      executeDischargeController({
+        ...common,
+        dischargeState,
+        data: { status: 'Vivo', ...data },
+        actions,
+      })
+    ).toMatchObject({ ok: false, error: { code, field } });
+    expect(actions.addDischarge).not.toHaveBeenCalled();
+    expect(actions.updateDischarge).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { receivingCenter: RECEIVING_CENTER_OTHER, receivingCenterOther: '  ' },
+      'TRANSFER_RECEIVING_CENTER_OTHER_REQUIRED',
+      'receivingCenterOther',
+    ],
+    [
+      { evacuationMethod: EVACUATION_METHOD_OTHER, evacuationMethodOther: '   ' },
+      'TRANSFER_EVACUATION_METHOD_OTHER_REQUIRED',
+      'evacuationMethodOther',
+    ],
+  ] as const)('prevents transfer for %s', (patch, code, field) => {
+    const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
+    expect(
+      executeTransferController({
+        ...common,
+        transferState: { ...transferState, ...patch },
+        actions,
+      })
+    ).toMatchObject({ ok: false, error: { code, field } });
+    expect(actions.addTransfer).not.toHaveBeenCalled();
+    expect(actions.updateTransfer).not.toHaveBeenCalled();
   });
 });
 

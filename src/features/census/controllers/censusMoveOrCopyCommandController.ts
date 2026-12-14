@@ -3,12 +3,9 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type { ActionState } from '@/domain/censusActionContracts';
 import type {
-  CensusActionError,
   CensusActionCommandResult,
   MoveOrCopyCommand,
 } from '@/features/census/domain/movements/contracts';
-
-type CensusControllerResult<TValue> = CensusActionCommandResult<TValue, CensusActionError>;
 
 interface ResolveMoveOrCopyParams {
   actionState: ActionState;
@@ -20,7 +17,7 @@ export const resolveMoveOrCopyCommand = ({
   actionState,
   record,
   targetDate,
-}: ResolveMoveOrCopyParams): CensusControllerResult<MoveOrCopyCommand> => {
+}: ResolveMoveOrCopyParams): CensusActionCommandResult<MoveOrCopyCommand> => {
   if (!record) {
     return failWithCode(
       'RECORD_NOT_AVAILABLE',
