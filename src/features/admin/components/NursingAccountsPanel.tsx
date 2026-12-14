@@ -1,11 +1,9 @@
+import NewAccountForm, { type NewAccountData } from './NewAccountForm';
+import { confirmAdminSession } from '@/services/auth/confirmAdminSession';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, RefreshCw, Search } from 'lucide-react';
-import NursingCandidateImport from './NursingCandidateImport';
+import { Plus, RefreshCw } from 'lucide-react';
 import NursingAccountAudit from './NursingAccountAudit';
-import IndividualAccountFields, {
-  accountButtonClass,
-  accountInputClass,
-} from './IndividualAccountFields';
+import IndividualAccountFields, { accountButtonClass } from './IndividualAccountFields';
 import IndividualAccountsTable, { type AccountAction } from './IndividualAccountsTable';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog } from '@/context/UIContext';
@@ -15,7 +13,6 @@ import {
   type NursingAccount,
   type NursingAccountList,
 } from '@/services/auth/nursingAccountService';
-import { type ManagedUserRole } from '@/shared/access/roleAccessMatrix';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 
 const actionCopy: Record<AccountAction, { title: string; message: string; done: string }> = {
@@ -46,7 +43,7 @@ const actionCopy: Record<AccountAction, { title: string; message: string; done: 
   delete: {
     title: 'Eliminar usuario',
     message:
-      'Se eliminará su cuenta de acceso. Sus registros de trabajo y autorías se conservarán, junto con la constancia de eliminación. No podrá ingresar ni habilitarse desde esta lista.',
+      'Se eliminará su cuenta de acceso y el RUT quedará reservado. Para una ausencia temporal, usa Deshabilitar. Sus registros de trabajo y autorías se conservarán, junto con la constancia de eliminación. No podrá ingresar ni habilitarse desde esta lista.',
     done: 'Usuario eliminado. Se conservaron sus registros y autorías.',
   },
 };
@@ -56,92 +53,114 @@ export default function NursingAccountsPanel({
 }: {
   onPolicyChange?: (enabled: boolean) => void;
 }) {
-  const { role } = useAuth();
+  const { role, currentUser } = useAuth();
   const { confirm } = useConfirmDialog();
-  const [accounts, setAccounts] = useState<NursingAccount[]>([]);
-  const [individualOnly, setIndividualOnly] = useState(false);
-  const [recentAudit, setRecentAudit] = useState<NursingAccountList['recentAudit']>([]);
-  const [name, setName] = useState('');
-  const [accountRole, setAccountRole] = useState<ManagedUserRole>('nurse_hospital');
-  const [sourceReference, setSourceReference] = useState('');
-  const [rut, setRut] = useState('');
-  const [verified, setVerified] = useState(false);
-  const [search, setSearch] = useState('');
-  const [showDeleted, setShowDeleted] = useState(false);
+  const [list, setList] = useState<NursingAccountList>();
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [listError, setListError] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<NursingAccount | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [error, setError] = useState('');
+  const feedback = React.useRef<HTMLDivElement>(null);
   const showList = useCallback(
     (result: NursingAccountList) => {
-      setAccounts(result.accounts);
-      setRecentAudit(result.recentAudit);
-      setIndividualOnly(result.individualOnly);
-      setLoadFailed(false);
+      setList(result);
+      setListError('');
+      setNeedsAuth(!!result.writeUntil && result.writeUntil <= Date.now());
       onPolicyChange?.(result.individualOnly);
     },
     [onPolicyChange]
   );
-  const reload = async () => showList(await callAccount<NursingAccountList>('listNursingAccounts'));
+
   useEffect(() => {
-    if (isAdminAppRole(role))
-      void callAccount<NursingAccountList>('listNursingAccounts')
-        .then(showList)
-        .catch(error => {
-          setLoadFailed(true);
-          setMessage(accountErrorMessage(error, 'admin-list'));
-        });
+    if (!isAdminAppRole(role)) return;
+    let active = true;
+    void callAccount<NursingAccountList>('listNursingAccounts')
+      .then(result => {
+        if (active) showList(result);
+      })
+      .catch(reason => {
+        if (active) setListError(accountErrorMessage(reason, 'admin-list'));
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [showList, role]);
-  const run = async (
-    action?: () => Promise<void>,
-    errorMode: 'admin-list' | 'admin-manage' = 'admin-manage'
-  ) => {
+
+  useEffect(() => {
+    if (needsAuth || !list?.writeUntil) return;
+    const timer = setTimeout(() => setNeedsAuth(true), Math.max(0, list.writeUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [list, needsAuth]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(''), 120000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const run = async (action?: () => Promise<void>, reauth = false) => {
     if (busy) return;
     setBusy(true);
-    setMessage('');
+    setError('');
+    if (action) setMessage('');
     try {
       if (action) await action();
-      await reload();
-    } catch (error) {
-      if (!action || errorMode === 'admin-list') setLoadFailed(true);
-      setMessage(accountErrorMessage(error, action ? errorMode : 'admin-list'));
+      // A failed refresh must never hide the only copy of a temporary password.
+      try {
+        showList(await callAccount<NursingAccountList>('listNursingAccounts'));
+      } catch (reason) {
+        setListError(accountErrorMessage(reason, 'admin-list'));
+        setList(undefined);
+      }
+    } catch (reason) {
+      if ((reason as { details?: { reason?: string } })?.details?.reason === 'recent-login') {
+        setNeedsAuth(true);
+      } else {
+        setError(
+          reauth
+            ? 'No se pudo confirmar tu identidad. Vuelve a intentarlo.'
+            : accountErrorMessage(reason, 'admin-manage')
+        );
+      }
     } finally {
       setBusy(false);
+      feedback.current?.scrollIntoView?.({ block: 'nearest' });
     }
   };
-  const create = (event: React.FormEvent) => {
-    event.preventDefault();
+  const locked = busy || needsAuth || !list;
+  const accounts = list?.accounts ?? [];
+  const create = (data: NewAccountData) => {
     void run(async () => {
       const result = await callAccount<{ username: string; initialPassword?: string }>(
         'createNursingAccount',
-        {
-          name,
-          role: accountRole,
-          rut,
-          identityVerified: verified,
-          sourceReference,
-        }
+        data
       );
       setMessage(
         result.initialPassword
           ? `Cuenta creada. Usuario: ${result.username}. Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse. El primer ingreso exige nueva clave y correo de recuperación.`
           : `Cuenta creada. Usuario: ${result.username}. El primer ingreso exige nueva clave y correo de recuperación.`
       );
-      setName('');
-      setSourceReference('');
-      setRut('');
-      setVerified(false);
-      setAccountRole('nurse_hospital');
       setShowCreate(false);
     });
   };
   const manage = async (account: NursingAccount, action: AccountAction) => {
+    if (locked) return;
     const copy = actionCopy[action];
     if (
       !(await confirm({
-        title: `${copy.title}: ${account.name}`,
-        message: copy.message,
+        title: `${copy.title} · ${account.name} · ${account.rut}`,
+        message:
+          action === 'enable' && account.requiresInitialPasswordOnEnable
+            ? 'La cuenta volverá a primer ingreso pendiente. Después deberás generar una nueva clave inicial.'
+            : action === 'reset' && account.status === 'suspended'
+              ? 'Se retirará la suspensión y se generará una clave de un solo uso, válida por 24 horas. La persona podrá completar el primer ingreso.'
+              : copy.message,
         confirmText: copy.title,
         cancelText: 'Cancelar',
         variant: 'info',
@@ -153,6 +172,7 @@ export default function NursingAccountsPanel({
         uid: account.uid,
         action,
       });
+      setEditing(null);
       setMessage(
         result?.initialPassword
           ? `${copy.done} Clave inicial temporal (uso único, 24 h): ${result.initialPassword}. Entrégala de forma privada; no volverá a mostrarse.`
@@ -162,7 +182,7 @@ export default function NursingAccountsPanel({
   };
   const saveEdit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!editing) return;
+    if (!editing || locked) return;
     void run(async () => {
       await callAccount('manageNursingAccount', {
         uid: editing.uid,
@@ -171,7 +191,11 @@ export default function NursingAccountsPanel({
         role: editing.role,
       });
       setEditing(null);
-      setMessage('Nombre y rol actualizados. El usuario deberá volver a ingresar.');
+      setMessage(
+        editing.status === 'pending'
+          ? 'Cambios guardados. Genera una nueva clave inicial para completar el ingreso.'
+          : 'Nombre y rol actualizados. El usuario deberá volver a ingresar.'
+      );
     });
   };
   const cutover = async () => {
@@ -192,16 +216,6 @@ export default function NursingAccountsPanel({
     });
   };
   if (!isAdminAppRole(role)) return null;
-  const visible = accounts.filter(
-    account =>
-      (showDeleted ||
-        account.status !== 'retired' ||
-        !account.deletedAt ||
-        account.recoveryRequired) &&
-      `${account.name} ${account.rut} ${account.recoveryEmail || ''}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-  );
   return (
     <section
       className="mb-8 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
@@ -217,133 +231,95 @@ export default function NursingAccountsPanel({
           </p>
         </div>
         <div className="flex gap-2">
-          <button
-            className={accountButtonClass}
-            disabled={busy}
-            onClick={() => void run(undefined, 'admin-list')}
-          >
+          <button className={accountButtonClass} disabled={busy} onClick={() => void run()}>
             <RefreshCw size={16} aria-hidden="true" />
             Actualizar
           </button>
           <button
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-            disabled={busy}
-            onClick={() => setShowCreate(!showCreate)}
+            disabled={locked}
+            onClick={() => {
+              setEditing(null);
+              setShowCreate(!showCreate);
+              setError('');
+              setMessage('');
+            }}
           >
             <Plus size={16} aria-hidden="true" />
             Nuevo usuario
           </button>
         </div>
       </div>
-      {message &&
-        (loadFailed ? (
+      <div ref={feedback} className="space-y-2 empty:hidden">
+        {message && (
           <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-lg bg-teal-50 p-3 text-sm text-teal-950"
           >
             <span>{message}</span>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(undefined, 'admin-list')}
-              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50"
-            >
+            <button className={accountButtonClass} onClick={() => setMessage('')}>
+              Ocultar
+            </button>
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="text-sm text-red-800">
+            {error}
+          </div>
+        )}
+        {listError && (
+          <div role="alert" className="flex items-center gap-3 text-sm text-amber-900">
+            {listError}
+            <button className={accountButtonClass} disabled={busy} onClick={() => void run()}>
               Reintentar
             </button>
           </div>
-        ) : (
-          <p
-            role="status"
-            className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+        )}
+        {busy && !list && <p>Cargando usuarios…</p>}
+        {needsAuth && currentUser && (
+          <form
+            className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950"
+            onSubmit={event => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const password = String(new FormData(form).get('password') || '');
+              form.reset();
+              void run(() => confirmAdminSession(currentUser.uid, password), true);
+            }}
           >
-            {message}
-          </p>
-        ))}
-      {showCreate && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="mb-4 font-semibold text-slate-800">Crear usuario</h3>
-          <form onSubmit={create} className="grid gap-4 sm:grid-cols-2">
-            <IndividualAccountFields
-              name={name}
-              role={accountRole}
-              onName={setName}
-              onRole={setAccountRole}
-              disabled={busy}
-            />
-            <label className="text-sm font-medium text-slate-700">
-              RUT con dígito verificador
+            <span className="flex-1">
+              Puedes consultar el listado. Para hacer cambios, confirma tu identidad cada 15
+              minutos.
+            </span>
+            {currentUser.uid.startsWith('hhrn_') && (
               <input
-                className={accountInputClass}
-                value={rut}
-                onChange={e => setRut(e.target.value)}
-                maxLength={20}
+                type="password"
+                name="password"
+                aria-label="Tu contraseña actual"
+                placeholder="Tu contraseña actual"
+                autoComplete="current-password"
                 required
                 disabled={busy}
-                autoComplete="off"
-                placeholder="Ej. 17752753k"
+                className="rounded-lg border border-amber-200 bg-white p-2"
               />
-            </label>
-            <label className="text-sm font-medium text-slate-700">
-              Observación de verificación (opcional)
-              <input
-                className={accountInputClass}
-                value={sourceReference}
-                onChange={e => setSourceReference(e.target.value)}
-                maxLength={120}
-                disabled={busy}
-                placeholder="Ej. Identidad confirmada con el funcionario"
-              />
-              <span className="mt-1 block text-xs font-normal text-slate-500">
-                Deja una referencia si consultaste el registro de personal u otro respaldo.
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={verified}
-                onChange={e => setVerified(e.target.checked)}
-                required
-                disabled={busy}
-                className="mt-0.5 h-4 w-4 accent-teal-700"
-              />
-              Confirmé la identidad, el RUT y que trabaja en el hospital.
-            </label>
-            <p className="text-xs text-slate-500 sm:col-span-2">
-              Al crear el usuario se generará una clave inicial temporal de un solo uso (válida por
-              24 horas). El funcionario elegirá una clave nueva y registrará su correo al ingresar.
-            </p>
-            <div className="flex gap-2 sm:col-span-2">
-              <button
-                disabled={busy || !verified}
-                className="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
-              >
-                Crear usuario
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className={accountButtonClass}
-                onClick={() => setShowCreate(false)}
-              >
-                Cancelar
-              </button>
-            </div>
+            )}
+            <button className={accountButtonClass} disabled={busy}>
+              {currentUser.uid.startsWith('hhrn_') ? 'Confirmar identidad' : 'Confirmar con Google'}
+            </button>
           </form>
-          <details className="mt-4 border-t border-slate-200 pt-3 text-sm">
-            <summary className="cursor-pointer text-slate-600">
-              Preparar datos desde una lista de funcionarios
-            </summary>
-            <NursingCandidateImport
-              existingRuts={accounts.map(account => account.rut)}
-              onSelect={row => {
-                setName(row.name);
-                setRut(row.rut);
-                setSourceReference(row.sourceReference);
-                setVerified(false);
-              }}
-            />
-          </details>
-        </div>
+        )}
+      </div>
+      {showCreate && (
+        <NewAccountForm
+          accounts={accounts}
+          busy={busy}
+          locked={locked}
+          onCreate={create}
+          onCancel={() => {
+            setShowCreate(false);
+            setError('');
+          }}
+        />
       )}
       {editing && (
         <form
@@ -363,7 +339,7 @@ export default function NursingAccountsPanel({
           />
           <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1 [&_button]:py-1.5 [&_button]:text-xs">
             <button
-              disabled={busy}
+              disabled={locked}
               className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >
               Guardar cambios
@@ -378,64 +354,48 @@ export default function NursingAccountsPanel({
             </button>
           </div>
           <p className="col-span-full text-xs text-slate-500">
-            Deberá volver a ingresar para aplicar los cambios.
+            {editing.status === 'pending'
+              ? 'Guardar invalida la clave inicial anterior. Genera una nueva después de guardar.'
+              : 'Deberá volver a ingresar para aplicar los cambios.'}
           </p>
         </form>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <label className="w-full text-sm font-medium text-slate-600 sm:max-w-md">
-          Buscar funcionario
-          <span className="relative mt-1 block">
-            <Search
-              size={17}
-              aria-hidden="true"
-              className="absolute left-3 top-3.5 text-slate-400"
-            />
-            <input
-              className={`${accountInputClass} pl-9`}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Nombre, RUT o correo"
-              autoComplete="off"
-            />
-          </span>
-        </label>
-        <label className="flex items-center gap-2 py-2 text-xs text-slate-500">
-          <input
-            type="checkbox"
-            checked={showDeleted}
-            onChange={e => setShowDeleted(e.target.checked)}
+      {list && (
+        <>
+          <IndividualAccountsTable
+            accounts={accounts}
+            currentUid={currentUser?.uid}
+            busy={locked}
+            onEdit={account => {
+              setEditing(account);
+              setShowCreate(false);
+              setError('');
+              setMessage('');
+              feedback.current?.parentElement?.scrollIntoView?.({ block: 'start' });
+            }}
+            onAction={(account, action) => void manage(account, action)}
           />
-          Mostrar eliminados
-        </label>
-      </div>
-      {!(loadFailed && accounts.length === 0) && (
-        <IndividualAccountsTable
-          accounts={visible}
-          busy={busy}
-          onEdit={setEditing}
-          onAction={(account, action) => void manage(account, action)}
-        />
+          <NursingAccountAudit events={list.recentAudit} accounts={accounts} />
+          <details className="border-t border-slate-200 pt-4 text-sm">
+            <summary className="cursor-pointer text-slate-500">
+              Opciones de transición de accesos
+            </summary>
+            <div className="pt-3">
+              {list.individualOnly ? (
+                <p>Acceso limitado a cuentas individuales activas y los dos Google protegidos.</p>
+              ) : (
+                <button
+                  disabled={locked}
+                  onClick={() => void cutover()}
+                  className="rounded border border-amber-600 p-2 text-amber-900"
+                >
+                  Finalizar migración de accesos antiguos
+                </button>
+              )}
+            </div>
+          </details>
+        </>
       )}
-      <NursingAccountAudit events={recentAudit} accounts={accounts} />
-      <details className="border-t border-slate-200 pt-4 text-sm">
-        <summary className="cursor-pointer text-slate-500">
-          Opciones de transición de accesos
-        </summary>
-        <div className="pt-3">
-          {individualOnly ? (
-            <p>Acceso limitado a cuentas individuales activas y los dos Google protegidos.</p>
-          ) : (
-            <button
-              disabled={busy}
-              onClick={() => void cutover()}
-              className="rounded border border-amber-600 p-2 text-amber-900"
-            >
-              Finalizar migración de accesos antiguos
-            </button>
-          )}
-        </div>
-      </details>
     </section>
   );
 }

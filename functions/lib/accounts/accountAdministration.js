@@ -1,4 +1,5 @@
 const { accountProfile, manageAccountProfile, resumableStatus } = require('./accountManagement');
+const { initialPasswordExpiry } = require('./accountInitialPassword');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
 const { HttpsError } = require('firebase-functions/v2/https');
@@ -55,23 +56,30 @@ const {
 const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now }) => {
   /**
    * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
-   * @returns {Promise<{ uid: string; token: FirebaseAuthTokenLike }>}
+   * @param {boolean} [requireRecent]
    */
-  const assertAdmin = async context => {
+  const assertAdmin = async (context, requireRecent = true) => {
     const email = context?.auth?.token?.email;
     if (!context?.auth || !isAdminRole(await helpers.resolveRoleForEmail(email, context))) {
       throw new HttpsError('permission-denied', 'Se requiere una sesión administradora vigente.');
     }
     const token = context.auth.token;
+    if (!token) throw genericFailure();
     if (
-      !token ||
       typeof token.auth_time !== 'number' ||
       !Number.isFinite(token.auth_time) ||
-      now() / 1000 - token.auth_time > 900
+      token.auth_time <= 0 ||
+      token.auth_time > now() / 1000 + 60
     ) {
-      throw new HttpsError('failed-precondition', 'Vuelve a ingresar para administrar accesos.');
+      throw new HttpsError('unauthenticated', 'Sesión no válida.');
     }
-    return { uid: context.auth.uid, token };
+    const writeUntil = (token.auth_time + 900) * 1000;
+    if (requireRecent && now() > writeUntil) {
+      throw new HttpsError('failed-precondition', 'Vuelve a ingresar para administrar accesos.', {
+        reason: 'recent-login',
+      });
+    }
+    return { uid: context.auth.uid, token, writeUntil };
   };
 
   /**
@@ -212,7 +220,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
    * @param {import('./accountPolicy').AccountCallableContext} context
    */
   const listAccounts = async (_data, context) => {
-    await assertAdmin(context);
+    const { writeUntil } = await assertAdmin(context, false);
     const snapshot = await firestore.collection(ACCESS).limit(501).get();
     if (snapshot.size > 500)
       throw new HttpsError(
@@ -240,10 +248,13 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
           name,
           status,
           role,
+          initialPasswordExpiresAt: initialPasswordExpiry(accountData),
           createdAt,
           updatedAt,
           rut: privateData?.rut || '',
           recoveryEmail: privateData?.recoveryEmail || '',
+          requiresInitialPasswordOnEnable:
+            status === 'suspended' && accountData.suspendedFrom === 'pending',
           canEnable:
             status === 'suspended' &&
             !credentialOperation &&
@@ -255,6 +266,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     );
     return {
       accounts,
+      writeUntil,
       individualOnly: (await firestore.doc(POLICY).get()).data()?.enabled === true,
       recentAudit: (
         await firestore.collection('hhr_account_audit').orderBy('at', 'desc').limit(20).get()
@@ -269,6 +281,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
   const manageAccount = async (data, context) => {
     const adminAuth = await assertAdmin(context);
     const { uid, action } = data || {};
+    if (uid === adminAuth.uid) {
+      throw new HttpsError('permission-denied', 'Otro administrador debe modificar tu cuenta.');
+    }
     if (
       typeof action === 'string' &&
       ['reset', 'repair_reset', 'update', 'enable', 'delete'].includes(action)
