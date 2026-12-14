@@ -1,3 +1,4 @@
+import { formatClinicalUpdateStamp } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { formatDateToCL } from '@/utils/clinicalUtils';
 import { generateClinicalDocumentPrintStyledPdfBlob } from '@/features/clinical-documents/services/clinicalDocumentPdfRenderService';
@@ -129,16 +130,11 @@ const generateStructuredClinicalDocumentPdfBlob = async (
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(11);
       ensureSpace(lineHeight + 2);
-      const formatPdfDate = (iso?: string): string => {
-        if (!iso) return '';
-        const p = iso.split('-');
-        return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
-      };
-      const dateTimeSuffix =
-        section.kind === 'clinical-update' && (section.updateDate || section.updateTime)
-          ? `  ${formatPdfDate(section.updateDate)}${section.updateDate && section.updateTime ? ', ' : ''}${section.updateTime || ''}`
+      const stamp =
+        section.kind === 'clinical-update'
+          ? formatClinicalUpdateStamp(section.updateDate, section.updateTime)
           : '';
-      const sectionHeader = `${section.title}${dateTimeSuffix}`.trim();
+      const sectionHeader = (stamp ? `${section.title}  ${stamp}` : section.title).trim();
       pdf.text(sectionHeader, marginX, cursorY);
       cursorY += lineHeight + 1;
       addWrappedText(

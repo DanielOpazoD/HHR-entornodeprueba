@@ -1,3 +1,4 @@
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import React, { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { MessageSquare } from 'lucide-react';
@@ -163,7 +164,6 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
     selectedShift,
     setSelectedShift,
     clinicalEventActions,
-    formatPrintDate,
     shouldShowPatient,
     handleNursingNoteChange,
     updateHandoffChecklist,
@@ -179,7 +179,7 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
     <div className="nursing-handoff space-y-2.5 print:space-y-2 pb-20 font-sans w-full max-w-[1320px] mx-auto print:max-w-none print:pb-0">
       <HandoffPrintHeader
         title={title}
-        dateString={formatPrintDate()}
+        dateString={record.date ? formatDateDDMMYYYY(record.date) : ''}
         Icon={MessageSquare}
         schedule={schedule}
         selectedShift={selectedShift}

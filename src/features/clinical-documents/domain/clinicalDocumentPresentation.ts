@@ -15,3 +15,12 @@ export const formatClinicalDocumentDateTime = (isoString?: string): string => {
         hourCycle: 'h23',
       });
 };
+
+export const formatClinicalDocumentDate = (iso: string): string => {
+  const parts = iso.split('-');
+  return parts.length === 3 ? parts.reverse().join('/') : iso;
+};
+
+/** El editor y la impresión usan la misma fecha local, incluso si solo se indicó la hora. */
+export const formatClinicalUpdateStamp = (date?: string, time?: string): string =>
+  [date && formatClinicalDocumentDate(date), time].filter(Boolean).join(', ');

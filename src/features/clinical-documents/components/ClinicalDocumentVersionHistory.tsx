@@ -33,6 +33,7 @@ import type {
   ClinicalDocumentVersionMeta,
   ClinicalDocumentVersionSectionSnapshot,
 } from '@/domain/clinical-documents/entities';
+import { formatClinicalDocumentDate } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import { readClinicalTimestamp } from '@/utils/dateDisplayUtils';
 
 interface ClinicalDocumentVersionHistoryProps {
@@ -48,8 +49,7 @@ interface ClinicalDocumentVersionHistoryProps {
 const formatDateTime = (iso: string): string => {
   const stamp = readClinicalTimestamp(iso);
   if (!stamp) return iso;
-  const [year, month, day] = stamp.iso.split('-');
-  return `${day}/${month}/${year} ${stamp.hhmm}`;
+  return `${formatClinicalDocumentDate(stamp.iso)} ${stamp.hhmm}`;
 };
 
 const reasonConfig: Record<

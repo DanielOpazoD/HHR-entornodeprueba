@@ -297,12 +297,6 @@ export const useHandoffViewScreenModel = ({
     [readOnly, handleClinicalEventAdd, handleClinicalEventDelete, handleClinicalEventUpdate]
   );
 
-  const formatPrintDate = useCallback(() => {
-    if (!recordDate) return '';
-    const [year, month, day] = recordDate.split('-');
-    return `${day}-${month}-${year}`;
-  }, [recordDate]);
-
   return {
     record,
     title: resolveHandoffTitle(selectedShift),
@@ -318,7 +312,6 @@ export const useHandoffViewScreenModel = ({
     selectedShift,
     setSelectedShift,
     clinicalEventActions,
-    formatPrintDate,
     shouldShowPatient,
     handleNursingNoteChange,
     updateHandoffChecklist,

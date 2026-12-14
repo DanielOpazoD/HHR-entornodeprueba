@@ -1,3 +1,4 @@
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { MovementProvenance } from '@/types/domain/movements';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
@@ -13,7 +14,7 @@ const formatStamp = (iso?: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const { iso: calendarDate, hhmm } = calendarStampInClinicalTimeZone(date);
-  return `${calendarDate.split('-').reverse().join('-')} ${hhmm}`;
+  return `${formatDateDDMMYYYY(calendarDate)} ${hhmm}`;
 };
 
 const withDetails = (base: string, provenance: MovementProvenance): string =>
