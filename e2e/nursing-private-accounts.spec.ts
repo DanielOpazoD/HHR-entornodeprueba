@@ -194,10 +194,27 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
 
     const table = page.getByRole('region', { name: 'Lista de funcionarios' });
+    // Refresh an unapproved request on a second device. The user can restart it later.
+    const pending = await api.signInWithRutSantiago.run({
+      data: { rut: '222222222', password: '22222222' },
+      rawRequest: { ip: '127.0.0.1' },
+    });
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    const approve = row.getByRole('button', {
+      name: 'Aprobar ' + pending.activationToken.slice(0, 8).toUpperCase(),
+    });
+    await expect(approve).toBeEnabled();
     const desktop = page.viewportSize()!;
-    for (const width of [desktop.width, 800, 390]) {
+    for (const width of [desktop.width, 800, 390, 320]) {
       await page.setViewportSize({ width, height: desktop.height });
       await expect(row.getByText('22222222-2')).toBeVisible();
+      expect(
+        await approve.evaluate(
+          button =>
+            button.scrollHeight <= button.clientHeight + 1 &&
+            button.scrollWidth <= button.clientWidth + 1
+        )
+      ).toBe(true);
       await expect(row.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible();
       expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(
         true
