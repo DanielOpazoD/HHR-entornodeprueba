@@ -1,11 +1,6 @@
 import { useMemo, type CSSProperties } from 'react';
 
-import {
-  resolveVisibleCensusColumnCount,
-  resolveVisibleCensusColumns,
-  resolveVisibleCensusTotalWidth,
-} from '@/features/census/controllers/censusTableColumnProfileController';
-import type { TableColumnConfig } from '@/context/TableConfigContext';
+import { resolveCensusTableProjection } from '@/features/census/controllers/censusTableColumnProfileController';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
 import { canReadClinicalDocuments } from '@/shared/access/clinicalDocumentAccessPolicy';
@@ -41,15 +36,6 @@ const buildDischargedRuts = (
 const resolveCensusTableStyle = (totalWidth: number): CSSProperties => ({
   width: `${totalWidth}px`,
   minWidth: '100%',
-});
-
-const resolveCensusTableProjection = (
-  columns: TableColumnConfig,
-  accessProfile?: CensusAccessProfile
-) => ({
-  projectedColumns: resolveVisibleCensusColumns(columns, accessProfile),
-  visibleColumnCount: resolveVisibleCensusColumnCount(columns, accessProfile),
-  visibleTotalWidth: resolveVisibleCensusTotalWidth(columns, accessProfile),
 });
 
 export const useCensusTableBindingsModel = ({

@@ -65,12 +65,7 @@ export const useCensusTableModel = ({
     [visibleExtraBedsSignature]
   );
 
-  const { unifiedRows } = useMemo(() => {
-    return buildCensusBedRows({
-      visibleBeds,
-      beds,
-    });
-  }, [beds, visibleBeds]);
+  const unifiedRows = useMemo(() => buildCensusBedRows({ visibleBeds, beds }), [beds, visibleBeds]);
 
   const bedTypes = useMemo(() => {
     return resolveVisibleBedTypes({

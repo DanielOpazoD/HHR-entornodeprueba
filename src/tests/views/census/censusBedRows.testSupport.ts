@@ -6,4 +6,4 @@ import type { PatientData } from '@/types/domain/patient';
 export const buildTestCensusRows = (
   beds: Record<string, PatientData>,
   visibleBeds: BedDefinition[] = BEDS.filter(bed => !bed.isExtra)
-) => buildCensusBedRows({ visibleBeds, beds }).unifiedRows;
+) => buildCensusBedRows({ visibleBeds, beds });

@@ -1,95 +1,91 @@
 import type { TableColumnConfig } from '@/context/TableConfigContext';
-import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
-import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
+import {
+  isSpecialistCensusAccessProfile,
+  type CensusAccessProfile,
+} from '@/shared/access/censusAccessProfile';
 
-/**
- * Columnas ocultas para todos los perfiles (rediseño censo 2026):
- * - rut / age: integradas a la columna única "Paciente" (PatientIdentityCell).
- * - cqx: oculta sin borrar el campo surgicalComplication del registro.
- * - type: "Tipo de cama" oculta; su lugar lo ocupa ahora el Estado clínico (círculo).
- * Las claves siguen existiendo en TableColumnConfig para no romper configuraciones
- * guardadas ni fixtures; solo dejan de renderizarse y aportan ancho 0.
- */
-export const HIDDEN_CENSUS_COLUMNS: readonly (keyof TableColumnConfig)[] = [
-  'rut',
-  'age',
-  'cqx',
-  'type',
-  // Especialidad: ya no es columna propia; se muestra como etiqueta de texto junto a la fecha de
-  // ingreso en la celda "Paciente" (PatientIdentityCell). Se sigue editando desde el editor de
-  // Diagnóstico. La clave se mantiene por compatibilidad.
-  'specialty',
-] as const;
+interface CensusHeaderColumn {
+  key: Exclude<keyof TableColumnConfig, 'actions'>;
+  label: string;
+  minWidth: number;
+  title?: string;
+  className?: string;
+  hideForSpecialist?: boolean;
+}
 
-export const SPECIALIST_HIDDEN_CENSUS_COLUMNS: readonly (keyof TableColumnConfig)[] = [
-  'status',
-  'dmi',
-  'scores',
-  'cqx',
-  'upc',
-] as const;
+const ACTIONS_MIN_WIDTH = 40;
+const HEADER_COLUMNS: readonly CensusHeaderColumn[] = [
+  { key: 'bed', label: 'Cama', minWidth: 70 },
+  { key: 'status', label: '', minWidth: 32, hideForSpecialist: true },
+  { key: 'name', label: 'Paciente', minWidth: 246 },
+  // En impresión se colapsa el ancho de los accesos, pero cuentan para el colSpan.
+  {
+    key: 'access',
+    label: '',
+    minWidth: 64,
+    title: 'Ficha clínica, laboratorio, imágenes y documentos del paciente',
+  },
+  { key: 'diagnosis', label: 'Diagnóstico', minWidth: 280 },
+  // Signos conserva la clave histórica de las preferencias guardadas.
+  {
+    key: 'admission',
+    label: 'Signos',
+    minWidth: 128,
+    title: 'Signos vitales (PA · FC · SatO₂ · T°)',
+  },
+  {
+    key: 'dmi',
+    label: 'DMI',
+    minWidth: 96,
+    title: 'Dispositivos médicos invasivos',
+    hideForSpecialist: true,
+  },
+  {
+    key: 'scores',
+    label: 'Scores',
+    minWidth: 138,
+    title: 'Escalas de enfermería (Braden UPP · Downton caídas)',
+    hideForSpecialist: true,
+  },
+  { key: 'upc', label: 'UPC', minWidth: 48, className: 'border-r-0', hideForSpecialist: true },
+];
+const SPECIALIST_HEADERS = HEADER_COLUMNS.filter(column => !column.hideForSpecialist);
 
-// Presentation only. Keep saved widths intact, including wider custom columns.
-const MINIMUM_WIDTHS = {
-  actions: 40,
-  bed: 70,
-  status: 32,
-  name: 246,
-  access: 64,
-  diagnosis: 280,
-  admission: 128, // Keep three-digit pressure readings separate from the heart rate.
-  dmi: 96,
-  scores: 138,
-  upc: 48,
-} satisfies Partial<TableColumnConfig>;
-const sizedColumns = Object.keys(MINIMUM_WIDTHS) as (keyof typeof MINIMUM_WIDTHS)[];
+export const getCensusHeaderColumns = (profile: CensusAccessProfile = 'default') =>
+  isSpecialistCensusAccessProfile(profile) ? SPECIALIST_HEADERS : HEADER_COLUMNS;
 
 export const hasCustomCensusWidths = (columns: TableColumnConfig): boolean =>
-  sizedColumns.some(key => columns[key] > MINIMUM_WIDTHS[key]);
+  columns.actions > ACTIONS_MIN_WIDTH ||
+  HEADER_COLUMNS.some(({ key, minWidth }) => columns[key] > minWidth);
 
-export const isVisibleCensusColumn = (
-  column: keyof TableColumnConfig,
-  accessProfile: CensusAccessProfile = 'default'
-): boolean =>
-  !HIDDEN_CENSUS_COLUMNS.includes(column) &&
-  (!isSpecialistCensusAccessProfile(accessProfile) ||
-    !SPECIALIST_HIDDEN_CENSUS_COLUMNS.includes(column));
-
-export const resolveVisibleCensusColumnKeys = (
+export const resolveCensusTableProjection = (
   columns: TableColumnConfig,
-  accessProfile: CensusAccessProfile = 'default'
-): Array<keyof TableColumnConfig> =>
-  (Object.keys(columns) as Array<keyof TableColumnConfig>).filter(column =>
-    isVisibleCensusColumn(column, accessProfile)
-  );
-
-export const resolveVisibleCensusColumns = (
-  columns: TableColumnConfig,
-  accessProfile: CensusAccessProfile = 'default'
-): TableColumnConfig => {
-  const projected = { ...columns };
-  for (const key of HIDDEN_CENSUS_COLUMNS) projected[key] = 0;
-  for (const key of sizedColumns) projected[key] = Math.max(columns[key], MINIMUM_WIDTHS[key]);
-  if (isSpecialistCensusAccessProfile(accessProfile)) {
-    for (const key of SPECIALIST_HIDDEN_CENSUS_COLUMNS) projected[key] = 0;
+  profile: CensusAccessProfile = 'default'
+) => {
+  const headers = getCensusHeaderColumns(profile);
+  // Las claves antiguas y las ocultas mantienen ancho cero solo en la vista.
+  const projectedColumns: TableColumnConfig = {
+    actions: Math.max(columns.actions, ACTIONS_MIN_WIDTH),
+    bed: 0,
+    type: 0,
+    name: 0,
+    access: 0,
+    rut: 0,
+    age: 0,
+    diagnosis: 0,
+    specialty: 0,
+    status: 0,
+    admission: 0,
+    dmi: 0,
+    scores: 0,
+    cqx: 0,
+    upc: 0,
+  };
+  let visibleTotalWidth = projectedColumns.actions;
+  for (const { key, minWidth } of headers) {
+    const width = Math.max(columns[key], minWidth);
+    projectedColumns[key] = width;
+    visibleTotalWidth += width;
   }
-  return projected;
+  return { projectedColumns, visibleColumnCount: 1 + headers.length, visibleTotalWidth };
 };
-
-export const resolveVisibleCensusColumnCount = (
-  columns: TableColumnConfig,
-  accessProfile: CensusAccessProfile = 'default'
-): number => resolveVisibleCensusColumnKeys(columns, accessProfile).length;
-
-export const resolveVisibleCensusTotalWidth = (
-  columns: TableColumnConfig,
-  accessProfile: CensusAccessProfile = 'default'
-): number =>
-  (
-    Object.entries(resolveVisibleCensusColumns(columns, accessProfile)) as Array<
-      [keyof TableColumnConfig, number]
-    >
-  ).reduce(
-    (sum, [column, width]) => (isVisibleCensusColumn(column, accessProfile) ? sum + width : sum),
-    0
-  );

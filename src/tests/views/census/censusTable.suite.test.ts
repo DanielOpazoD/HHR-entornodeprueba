@@ -3,16 +3,11 @@ import {
   injectPendingClinicalCribCreateRows,
 } from '@/features/census/controllers/censusTableBodyController';
 import {
-  HIDDEN_CENSUS_COLUMNS,
+  getCensusHeaderColumns,
   hasCustomCensusWidths,
-  resolveVisibleCensusColumnCount,
-  resolveVisibleCensusColumnKeys,
-  resolveVisibleCensusColumns,
+  resolveCensusTableProjection,
 } from '@/features/census/controllers/censusTableColumnProfileController';
-import {
-  buildCensusHeaderCellModels,
-  resolveVisibleHeaderColumns,
-} from '@/features/census/controllers/censusTableHeaderController';
+import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigDefaults';
 import {
   buildCensusBedRows,
   buildVisibleBeds,
@@ -148,163 +143,77 @@ describe('censusTableBodyPendingCribProjection', () => {
   });
 });
 
-describe('censusTableColumnProfileController', () => {
-  describe('censusTableColumnProfileController', () => {
-    const columns = {
-      actions: 50,
-      bed: 80,
-      type: 60,
-      name: 200,
-      access: 64,
-      rut: 100,
-      age: 50,
-      diagnosis: 200,
-      specialty: 80,
-      status: 100,
-      admission: 100,
-      dmi: 60,
-      scores: 56,
-      cqx: 60,
-      upc: 60,
-    };
-
-    it('resolves visible column keys for specialist access', () => {
-      const keys = resolveVisibleCensusColumnKeys(columns, 'specialist');
-
-      expect(keys).not.toContain('status');
-      expect(keys).not.toContain('dmi');
-      expect(keys).not.toContain('cqx');
-      expect(keys).not.toContain('upc');
-      expect(keys).toContain('diagnosis');
-    });
-
-    it('keeps visible count aligned with resolved keys', () => {
-      const keys = resolveVisibleCensusColumnKeys(columns, 'specialist');
-
-      expect(resolveVisibleCensusColumnCount(columns, 'specialist')).toBe(keys.length);
-    });
-
-    it('fits the UPC control without overwriting saved widths or exposing it to specialists', () => {
-      const compact = { ...columns, upc: 22 };
-      expect(resolveVisibleCensusColumns(compact).upc).toBe(48);
-      expect(resolveVisibleCensusColumns(compact, 'specialist').upc).toBe(0);
-      expect(compact.upc).toBe(22);
-    });
-
-    it('fits standard widths but preserves wider visible columns', () => {
-      const compact = { ...columns, actions: 22, bed: 28, status: 20, upc: 24 };
-      expect(hasCustomCensusWidths(resolveVisibleCensusColumns(compact))).toBe(false);
-      expect(
-        hasCustomCensusWidths(resolveVisibleCensusColumns({ ...compact, diagnosis: 345 }))
-      ).toBe(true);
-      expect(
-        hasCustomCensusWidths(
-          resolveVisibleCensusColumns({ ...compact, scores: 185 }, 'specialist')
-        )
-      ).toBe(false);
-    });
-
-    it('keeps VVP within the DMI column for old compact preferences', () => {
-      const compact = { ...columns, dmi: 60 };
-      expect(resolveVisibleCensusColumns(compact)).toMatchObject({ admission: 128, dmi: 96 });
-      expect(resolveVisibleCensusColumns(compact, 'specialist').dmi).toBe(0);
-      expect(compact.dmi).toBe(60);
-    });
-
-    it('hides rut, age, cqx, type and specialty columns in every access profile', () => {
-      expect(HIDDEN_CENSUS_COLUMNS).toEqual(['rut', 'age', 'cqx', 'type', 'specialty']);
-
-      for (const accessProfile of ['default', 'specialist'] as const) {
-        const keys = resolveVisibleCensusColumnKeys(columns, accessProfile);
-
-        expect(keys).not.toContain('rut');
-        expect(keys).not.toContain('age');
-        expect(keys).not.toContain('cqx');
-        expect(keys).not.toContain('type');
-        expect(keys).not.toContain('specialty');
-        expect(keys).toContain('name');
-        expect(resolveVisibleCensusColumnCount(columns, accessProfile)).toBe(keys.length);
-      }
-    });
-
-    it('zeroes hidden column widths in the projected columns (incl. type, both profiles)', () => {
-      for (const accessProfile of ['default', 'specialist'] as const) {
-        const projected = resolveVisibleCensusColumns(columns, accessProfile);
-        expect(projected.rut).toBe(0);
-        expect(projected.age).toBe(0);
-        expect(projected.cqx).toBe(0);
-        expect(projected.type).toBe(0); // type is hidden even in the specialist profile
-      }
-    });
-
-    it.each(['default', 'specialist'] as const)(
-      'balances patient identity and diagnosis without mutating saved widths (%s)',
-      profile => {
-        const saved = { ...columns, actions: 22, bed: 28, name: 150, diagnosis: 123, status: 20 };
-        const projected = resolveVisibleCensusColumns(saved, profile);
-        expect(projected).toMatchObject({
-          actions: 40,
-          bed: 70,
-          name: 246,
-          access: 64,
-          diagnosis: 280,
-          status: profile === 'specialist' ? 0 : 32,
-        });
-        expect(saved).toMatchObject({
-          actions: 22,
-          bed: 28,
-          name: 150,
-          diagnosis: 123,
-          status: 20,
-        });
-        const wider = resolveVisibleCensusColumns({ ...saved, name: 400, diagnosis: 350 }, profile);
-        expect(wider).toMatchObject({ name: 400, diagnosis: 350 });
-      }
-    );
+describe('Columnas del censo', () => {
+  const saved = Object.freeze({
+    ...DEFAULT_COLUMN_WIDTHS,
+    rut: 100,
+    age: 50,
+    cqx: 40,
+    type: 60,
+    specialty: 80,
+    upc: 22,
+    dmi: 60,
   });
-});
 
-describe('censusTableHeaderController', () => {
-  describe('censusTableHeaderController', () => {
-    it('keeps visible census columns in default access profile', () => {
-      const cells = buildCensusHeaderCellModels(undefined, 'default');
-      const keys = cells.map(cell => cell.key);
+  it.each([
+    [
+      'default',
+      ['bed', 'status', 'name', 'access', 'diagnosis', 'admission', 'dmi', 'scores', 'upc'],
+    ],
+    ['specialist', ['bed', 'name', 'access', 'diagnosis', 'admission']],
+  ] as const)('alinea cabecera, filas vacías y ancho del perfil %s', (profile, keys) => {
+    const headers = getCensusHeaderColumns(profile);
+    expect(headers.map(cell => cell.key)).toEqual(keys);
+    expect(headers.find(cell => cell.key === 'name')?.label).toBe('Paciente');
 
-      expect(keys).toContain('status');
-      expect(keys).toContain('dmi');
-      expect(keys).toContain('upc');
+    const { projectedColumns, visibleColumnCount, visibleTotalWidth } =
+      resolveCensusTableProjection(saved, profile);
+    const specialist = profile === 'specialist';
+    expect(projectedColumns).toEqual({
+      actions: 40,
+      bed: 70,
+      type: 0,
+      name: 246,
+      access: 64,
+      rut: 0,
+      age: 0,
+      diagnosis: 280,
+      specialty: 0,
+      status: specialist ? 0 : 32,
+      admission: 128,
+      dmi: specialist ? 0 : 96,
+      scores: specialist ? 0 : 138,
+      cqx: 0,
+      upc: specialist ? 0 : 48,
     });
+    expect(visibleColumnCount).toBe(1 + keys.length);
+    expect(visibleTotalWidth).toBe(
+      Object.values(projectedColumns).reduce((sum, width) => sum + width, 0)
+    );
+    expect(hasCustomCensusWidths(projectedColumns)).toBe(false);
+  });
 
-    it('hides rut, age and cqx columns and unifies identity under "Paciente"', () => {
-      const cells = buildCensusHeaderCellModels(undefined, 'default');
-      const keys = cells.map(cell => cell.key);
+  it.each(['default', 'specialist'] as const)(
+    'conserva anchos personalizados visibles en %s',
+    profile => {
+      const wider = { ...saved, name: 400, diagnosis: 350 };
+      const layout = resolveCensusTableProjection(wider, profile);
+      expect(layout.projectedColumns).toMatchObject({ name: 400, diagnosis: 350 });
+      expect(hasCustomCensusWidths(layout.projectedColumns)).toBe(true);
+      expect(layout.visibleTotalWidth).toBe(
+        resolveCensusTableProjection(saved, profile).visibleTotalWidth + (400 - 246) + (350 - 280)
+      );
+    }
+  );
 
-      expect(keys).not.toContain('rut');
-      expect(keys).not.toContain('age');
-      expect(keys).not.toContain('cqx');
-
-      const nameCell = cells.find(cell => cell.key === 'name');
-      expect(nameCell?.label).toBe('Paciente');
-    });
-
-    it('hides specialist-restricted census columns', () => {
-      const cells = buildCensusHeaderCellModels(undefined, 'specialist');
-      const keys = cells.map(cell => cell.key);
-
-      expect(keys).not.toContain('status');
-      expect(keys).not.toContain('dmi');
-      expect(keys).not.toContain('cqx');
-      expect(keys).not.toContain('upc');
-      expect(keys).not.toContain('specialty'); // especialidad ahora es texto en la celda Paciente
-      expect(keys).toContain('diagnosis');
-    });
-
-    it('exposes visible header column definitions before projecting cells', () => {
-      const columns = resolveVisibleHeaderColumns(undefined, 'specialist');
-
-      expect(columns.map(column => column.key)).not.toContain('status');
-      expect(columns.map(column => column.key)).toContain('diagnosis');
-    });
+  it('ignora el ancho personalizado de Scores al ocultarlo a especialistas', () => {
+    const columns = { ...saved, scores: 185 };
+    expect(resolveCensusTableProjection(columns, 'specialist')).toEqual(
+      resolveCensusTableProjection(saved, 'specialist')
+    );
+    expect(hasCustomCensusWidths(resolveCensusTableProjection(columns).projectedColumns)).toBe(
+      true
+    );
   });
 });
 
@@ -315,233 +224,117 @@ describe('censusTableViewController', () => {
     { id: 'E1', name: 'E1', type: BedType.MEDIA, isCuna: false, isExtra: true },
   ];
 
-  describe('censusTableViewController', () => {
-    it.each(['Cuna', 'Cama', undefined] as const)(
-      'keeps an identified newborn visible after its maternal bed is freed, including legacy mode %s',
-      bedMode => {
-        const result = buildCensusBedRows({
-          visibleBeds: TEST_BEDS,
-          beds: {
-            R1: DataFactory.createMockPatient('R1', {
-              patientName: '',
-              rut: '',
-              clinicalEpisodeId: undefined,
-              clinicalCrib: DataFactory.createMockPatient('R1', {
-                patientName: 'RN pendiente de egreso propio',
-                rut: '',
-                clinicalEpisodeId: 'child-1',
-                bedMode,
-              }),
-            }),
-          },
-        });
-        expect(result.unifiedRows.filter(row => row.kind === 'empty')).toHaveLength(3);
-        expect(
-          result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)
-        ).toEqual(['R1-cuna']);
-      }
+  it('muestra las camas habituales y solo las extras activadas', () => {
+    expect(buildVisibleBeds({ allBeds: TEST_BEDS, activeExtraBeds: ['E1'] })).toEqual(TEST_BEDS);
+    expect(buildVisibleBeds({ allBeds: TEST_BEDS, activeExtraBeds: [] })).toEqual(
+      TEST_BEDS.slice(0, 2)
     );
-    it('buildVisibleBeds keeps regular beds and enabled extra beds only', () => {
-      const visibleBeds = buildVisibleBeds({
-        allBeds: TEST_BEDS,
-        activeExtraBeds: ['E1'],
-      });
+  });
 
-      expect(visibleBeds.map(bed => bed.id)).toEqual(['R1', 'R2', 'E1']);
-
-      const visibleWithoutExtras = buildVisibleBeds({
-        allBeds: TEST_BEDS,
-        activeExtraBeds: [],
-      });
-
-      expect(visibleWithoutExtras.map(bed => bed.id)).toEqual(['R1', 'R2']);
-    });
-
-    it('buildCensusBedRows creates sub-row for clinical crib unless bed is blocked', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Paciente principal',
-          clinicalCrib: DataFactory.createMockPatient('R1-cuna', {
-            patientName: 'RN clínico',
-          }),
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          patientName: '',
-          isBlocked: true,
-          clinicalCrib: DataFactory.createMockPatient('R2-cuna', {
-            patientName: 'No debería mostrarse',
-          }),
-        }),
-      };
-
-      const result = buildCensusBedRows({
+  it('aplica solo los cambios válidos de tipo de cama', () => {
+    expect(
+      resolveVisibleBedTypes({
         visibleBeds: TEST_BEDS,
-        beds: bedsMap,
+        overrides: { R1: BedType.UCI, R2: 'INVALID', E1: BedType.MEDIA },
+      })
+    ).toEqual({ R1: BedType.UCI, R2: BedType.MEDIA, E1: BedType.MEDIA });
+  });
+
+  it('muestra las camas vacías aun sin registro', () => {
+    expect(buildCensusBedRows({ visibleBeds: TEST_BEDS, beds: undefined })).toEqual(
+      TEST_BEDS.map(bed => ({ kind: 'empty', id: bed.id, bed }))
+    );
+  });
+
+  it('conserva el bloqueo y la identidad por RUN, omite la cuna de una cama bloqueada', () => {
+    const beds = {
+      R1: DataFactory.createMockPatient('R1', { patientName: '   ', rut: '' }),
+      R2: DataFactory.createMockPatient('R2', {
+        patientName: '',
+        rut: '',
+        isBlocked: true,
+        clinicalCrib: DataFactory.createMockPatient('R2-cuna'),
+      }),
+      E1: DataFactory.createMockPatient('E1', { patientName: '', rut: '12345678-9' }),
+    };
+    expect(buildCensusBedRows({ visibleBeds: TEST_BEDS, beds })).toMatchObject([
+      { kind: 'empty', id: 'R1' },
+      { kind: 'occupied', id: 'R2', data: { isBlocked: true } },
+      { kind: 'occupied', id: 'E1' },
+    ]);
+  });
+
+  it.each(['Cuna', 'Cama', undefined] as const)(
+    'conserva al recién nacido tras liberar la cama materna incluso con modo %s',
+    bedMode => {
+      const clinicalCrib = DataFactory.createMockPatient('R1', {
+        patientName: 'RN pendiente de egreso propio',
+        rut: '',
+        clinicalEpisodeId: 'child-1',
+        bedMode,
+      });
+      const mother = DataFactory.createMockPatient('R1', {
+        clinicalEpisodeId: 'mother-1',
+        clinicalCrib,
+      });
+      const rows = buildCensusBedRows({ visibleBeds: TEST_BEDS, beds: { R1: mother } });
+      expect(rows[0]).toMatchObject({ kind: 'occupied', id: 'R1', isSubRow: false });
+      expect(rows[1]).toMatchObject({
+        id: 'R1-cuna',
+        data: clinicalCrib,
+        saveScopeOwner: 'mother-1',
       });
 
-      const occupiedIds = result.unifiedRows
-        .filter(row => row.kind === 'occupied')
-        .map(row => row.id);
-      const emptyIds = result.unifiedRows.filter(row => row.kind === 'empty').map(row => row.id);
-      expect(occupiedIds).toEqual(['R1', 'R1-cuna', 'R2']);
-      expect(emptyIds).toEqual(['E1']);
-    });
-
-    it('does not render an empty clinical crib placeholder as an occupied cuna row', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Paciente principal',
-          clinicalCrib: DataFactory.createMockPatient('R1-cuna', {
-            patientName: '   ',
-            rut: '',
-          }),
-        }),
-      };
-
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: bedsMap,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)).toEqual([
-        'R1',
-      ]);
-    });
-
-    it('keeps an intentional Cuna-mode draft visible before identity is completed', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Paciente principal',
-          clinicalCrib: DataFactory.createMockPatient('R1-cuna', {
-            patientName: '',
-            rut: '',
-            bedMode: 'Cuna',
-            identityStatus: 'provisional',
-          }),
-        }),
-      };
-
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: bedsMap,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)).toEqual([
-        'R1',
-        'R1-cuna',
-      ]);
-    });
-
-    it('does not revive an identity-less Cuna-mode residue without the provisional draft marker', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Paciente principal',
-          clinicalCrib: DataFactory.createMockPatient('R1-cuna', {
-            patientName: '',
-            rut: '',
-            bedMode: 'Cuna',
-            identityStatus: undefined,
-          }),
-        }),
-      };
-
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: bedsMap,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)).toEqual([
-        'R1',
-      ]);
-    });
-
-    it('resolveVisibleBedTypes applies only valid overrides', () => {
-      const bedTypes = resolveVisibleBedTypes({
-        visibleBeds: TEST_BEDS,
-        overrides: {
-          R1: BedType.UCI,
-          R2: 'INVALID',
-          E1: BedType.MEDIA,
+      const freed = { ...mother, patientName: '', rut: '', clinicalEpisodeId: undefined };
+      expect(buildCensusBedRows({ visibleBeds: TEST_BEDS, beds: { R1: freed } })).toMatchObject([
+        { kind: 'empty', id: 'R1' },
+        {
+          kind: 'occupied',
+          id: 'R1-cuna',
+          data: clinicalCrib,
+          isSubRow: true,
+          saveScopeOwner: undefined,
         },
-      });
-
-      expect(bedTypes.R1).toBe(BedType.UCI);
-      expect(bedTypes.R2).toBe(BedType.MEDIA);
-      expect(bedTypes.E1).toBe(BedType.MEDIA);
-    });
-
-    it('buildCensusBedRows treats undefined map as all-empty rows', () => {
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: undefined,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied')).toEqual([]);
-      expect(result.unifiedRows.filter(row => row.kind === 'empty').map(row => row.id)).toEqual([
-        'R1',
-        'R2',
-        'E1',
+        { kind: 'empty', id: 'R2' },
+        { kind: 'empty', id: 'E1' },
       ]);
-    });
+    }
+  );
 
-    it('keeps an identity-bearing stored crib visible when its primary bed is empty', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: '',
-          rut: '',
-          isBlocked: false,
-          clinicalCrib: DataFactory.createMockPatient('R1-cuna', {
-            patientName: 'RN huérfano',
-          }),
-        }),
+  it.each([
+    ['Cuna', 'provisional', true],
+    ['Cuna', undefined, false],
+    ['Cama', 'provisional', false],
+    [undefined, undefined, false],
+  ] as const)(
+    'sin identidad solo se muestra un borrador explícito de cuna (%s, %s)',
+    (bedMode, identityStatus, visible) => {
+      const clinicalCrib = DataFactory.createMockPatient('R1-cuna', {
+        patientName: '   ',
+        rut: '',
+        bedMode,
+        identityStatus,
+      });
+      const beds = {
+        R1: DataFactory.createMockPatient('R1', { clinicalEpisodeId: 'mother-1', clinicalCrib }),
       };
+      const rows = buildCensusBedRows({ visibleBeds: TEST_BEDS, beds });
+      expect(rows.map(row => row.id)).toEqual(
+        visible ? ['R1', 'R1-cuna', 'R2', 'E1'] : ['R1', 'R2', 'E1']
+      );
+    }
+  );
 
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: bedsMap,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)).toEqual([
-        'R1-cuna',
-      ]);
-      expect(result.unifiedRows.filter(row => row.kind === 'empty').map(row => row.id)).toEqual([
-        'R1',
-        'R2',
-        'E1',
-      ]);
-    });
-
-    it('keeps activation placeholders empty while preserving blocked and RUT-only occupied rows', () => {
-      const bedsMap = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: '   ',
-          rut: '',
-          isBlocked: false,
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          patientName: '',
-          rut: '',
-          isBlocked: true,
-        }),
-        E1: DataFactory.createMockPatient('E1', {
-          patientName: '',
-          rut: '12345678-9',
-          isBlocked: false,
-        }),
-      };
-
-      const result = buildCensusBedRows({
-        visibleBeds: TEST_BEDS,
-        beds: bedsMap,
-      });
-
-      expect(result.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)).toEqual([
-        'R2',
-        'E1',
-      ]);
-      expect(result.unifiedRows.filter(row => row.kind === 'empty').map(row => row.id)).toEqual([
-        'R1',
-      ]);
-    });
+  it('una cama histórica libre aparece solo por la cuna que sigue ocupada', () => {
+    const allBeds: BedDefinition[] = [{ ...TEST_BEDS[2], activationMode: 'historical' }];
+    const clinicalCrib = DataFactory.createMockPatient('E1-cuna');
+    const beds = {
+      E1: DataFactory.createMockPatient('E1', { patientName: '', rut: '', clinicalCrib }),
+    };
+    const visibleBeds = buildVisibleBeds({ allBeds, activeExtraBeds: [], beds });
+    expect(buildCensusBedRows({ visibleBeds, beds })).toMatchObject([
+      { kind: 'occupied', id: 'E1-cuna', isSubRow: true, data: clinicalCrib },
+    ]);
+    expect(buildVisibleBeds({ allBeds, activeExtraBeds: [], beds: {} })).toEqual([]);
   });
 });
