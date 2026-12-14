@@ -10,7 +10,7 @@
  * - **CMA**: Always shown in day shift only (by definition it's daytime)
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { UserMinus, ArrowRightLeft, Sun } from 'lucide-react';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 import {
@@ -35,20 +35,10 @@ const areMovementsSummaryPropsEqual = (
 
 export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
   function MovementsSummary({ record, selectedShift = 'day' }) {
-    const { discharges: recordDischarges, transfers: recordTransfers, cma: recordCma } = record;
-    const movementsSummaryViewModel = useMemo(
-      () =>
-        buildMovementsSummaryViewModel({
-          record: {
-            discharges: recordDischarges,
-            transfers: recordTransfers,
-            cma: recordCma,
-          },
-          selectedShift,
-        }),
-      [recordDischarges, recordTransfers, recordCma, selectedShift]
-    );
-    const { discharges, transfers, cma } = movementsSummaryViewModel;
+    const { discharges, transfers, cma } = buildMovementsSummaryViewModel({
+      record,
+      selectedShift,
+    });
     const allEmpty =
       discharges.items.length === 0 && transfers.items.length === 0 && cma.items.length === 0;
 
