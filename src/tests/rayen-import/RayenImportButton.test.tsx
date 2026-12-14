@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { isCensusSyncProtected } from '@/hooks/useCensusSyncProtection';
+import { isCensusSyncProtected, trackCensusWrite } from '@/hooks/useCensusSyncProtection';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
@@ -252,6 +252,27 @@ describe('RayenImportButton', () => {
       }),
       undefined
     );
+  });
+
+  it('abandons a pending preflight when the selected day changes during a write', async () => {
+    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-01-03' } });
+    let finish!: () => void;
+    const write = trackCensusWrite(
+      new Promise<void>(resolve => {
+        finish = resolve;
+      })
+    );
+    const view = render(<RayenImportButton selectedDate="2026-01-03" />);
+    fireEvent.click(screen.getByTestId('rayen-import-button'));
+    expect(mocks.refreshHealth).not.toHaveBeenCalled();
+    view.rerender(<RayenImportButton selectedDate="2026-01-04" />);
+    await act(async () => {
+      finish();
+      await write;
+    });
+    expect(mocks.triggerImport).not.toHaveBeenCalled();
+    expect(mocks.refreshHealth).not.toHaveBeenCalled();
+    expect(isCensusSyncProtected()).toBe(false);
   });
 
   it('starts only one preflight and one import when the button is clicked twice rapidly', async () => {

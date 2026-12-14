@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
+import { flushPendingCensusEdits, protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
@@ -165,10 +165,13 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
     await waitFor(() => expect(result.current.record).not.toBeNull());
 
     await act(async () => {
-      await result.current.saveAndUpdate({
+      const saving = result.current.saveAndUpdate({
         ...mockRecord,
         lastUpdated: '2026-01-01T00:00:02.000Z',
       });
+      await expect(flushPendingCensusEdits()).resolves.toBe(true);
+      await saving;
+      expect(flushPendingCensusEdits()).toBeNull();
     });
 
     expect(screen.getAllByText('Censo guardado')).toHaveLength(1);
@@ -186,9 +189,11 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
     await waitFor(() => expect(result.current.record).not.toBeNull());
 
     await act(async () => {
-      await expect(result.current.patchRecord({ nurses: [] })).rejects.toThrow(
-        'storage unavailable'
-      );
+      const saving = result.current.patchRecord({ nurses: [] });
+      const synced = flushPendingCensusEdits();
+      await expect(saving).rejects.toThrow('storage unavailable');
+      await expect(synced).resolves.toBe(false);
+      expect(flushPendingCensusEdits()).toBeNull();
     });
 
     expect(screen.getAllByText('Cambio no guardado')).toHaveLength(1);
