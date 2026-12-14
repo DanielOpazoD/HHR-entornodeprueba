@@ -79,27 +79,6 @@ const listEpisodeCalendarDays = (firstSeenDate: string, currentDate: string): st
 const normalizePatientName = (patientName?: string): string =>
   (patientName ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-const hasOwn = <T extends object, K extends PropertyKey>(
-  value: T,
-  key: K
-): key is Extract<K, keyof T> => Object.prototype.hasOwnProperty.call(value, key);
-
-const pickDemographicUpdates = (
-  updatedFields: PatientRowPatientPatch
-): Partial<Pick<PatientData, EpisodeDemographicField>> => {
-  const result: Partial<Pick<PatientData, EpisodeDemographicField>> = {};
-
-  for (const field of EPISODE_DEMOGRAPHIC_FIELDS) {
-    if (hasOwn(updatedFields, field)) {
-      (result as Record<EpisodeDemographicField, PatientData[EpisodeDemographicField] | undefined>)[
-        field
-      ] = updatedFields[field] as PatientData[EpisodeDemographicField];
-    }
-  }
-
-  return result;
-};
-
 /** Any text in the document field, even a marker such as `S/R` or a passport of letters only. */
 const hasDocument = (patient: PatientData): boolean => (patient.rut ?? '').trim().length > 0;
 
@@ -131,14 +110,6 @@ const matchesPatientIdentity = (sourcePatient: PatientData, candidate: PatientDa
 
   return sourceName.length > 0 && sourceName === candidateName;
 };
-
-const resolveMatchBasePath = ({
-  bedId,
-  isClinicalCribPatient,
-}: {
-  bedId: string;
-  isClinicalCribPatient: boolean;
-}): string => (isClinicalCribPatient ? `beds.${bedId}.clinicalCrib` : `beds.${bedId}`);
 
 /**
  * The one patient of that day who is this episode (ID-02, ID-03). Same document or name is a
@@ -183,7 +154,7 @@ const findMatchingPatientPath = ({
 
     candidates.push({
       patient: candidate,
-      basePath: resolveMatchBasePath({ bedId, isClinicalCribPatient }),
+      basePath: `beds.${bedId}${isClinicalCribPatient ? '.clinicalCrib' : ''}`,
       episode,
     });
   }
@@ -199,19 +170,17 @@ const findMatchingPatientPath = ({
 const buildDemographicsPatch = ({
   basePath,
   patient,
+  fields,
   updatedFields,
 }: {
+  fields: EpisodeDemographicField[];
   basePath: string;
   patient: PatientData;
   updatedFields: Partial<Pick<PatientData, EpisodeDemographicField>>;
 }): DailyRecordPatch => {
   const patch: DailyRecordPatch = {};
 
-  for (const field of EPISODE_DEMOGRAPHIC_FIELDS) {
-    if (!hasOwn(updatedFields, field)) {
-      continue;
-    }
-
+  for (const field of fields) {
     const nextValue = updatedFields[field];
     if (Object.is(patient[field], nextValue)) {
       continue;
@@ -245,10 +214,10 @@ export const harmonizeEpisodeDemographicsHistory = async ({
     return;
   }
 
-  const demographicUpdates = pickDemographicUpdates(updatedFields);
-  if (Object.keys(demographicUpdates).length === 0) {
-    return;
-  }
+  // Snapshot only allowed fields before reading earlier days, including explicit clears.
+  const fields = EPISODE_DEMOGRAPHIC_FIELDS.filter(field => Object.hasOwn(updatedFields, field));
+  if (!fields.length) return;
+  const demographicUpdates = Object.fromEntries(fields.map(field => [field, updatedFields[field]]));
 
   const episodeDates =
     listEpisodeCalendarDays(sourceFirstSeenDate, currentDate) ??
@@ -273,8 +242,8 @@ export const harmonizeEpisodeDemographicsHistory = async ({
     }
 
     const patch = buildDemographicsPatch({
-      basePath: match.basePath,
-      patient: match.patient,
+      ...match,
+      fields,
       updatedFields: demographicUpdates,
     });
     if (Object.keys(patch).length === 0) {
