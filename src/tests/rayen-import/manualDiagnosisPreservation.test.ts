@@ -39,31 +39,20 @@ describe('diagnosis authority', () => {
       }
     }
   );
-  it('marks manual text and code edits in the same patient patch', () => {
+  it('protects the original baseline from stale fields on a repeat edit, including legacy locks', () => {
     const record = DataFactory.createMockDailyRecord('2026-11-04');
-    expect(
-      bedManagementReducer(record, {
-        type: 'UPDATE_PATIENT',
-        bedId: 'R1',
-        field: 'pathology',
-        value: 'Manual',
-      })
-    ).toMatchObject({ 'beds.R1.pathology': 'Manual', 'beds.R1.diagnosisManualOverride': true });
-    expect(
-      bedManagementReducer(record, {
-        type: 'UPDATE_PATIENT_MULTIPLE',
-        bedId: 'R1',
-        fields: diagnosis,
-      })
-    ).toMatchObject({ 'beds.R1.diagnosisManualOverride': true });
-    expect(
-      bedManagementReducer(record, {
-        type: 'UPDATE_CLINICAL_CRIB',
-        bedId: 'R1',
-        field: 'pathology',
-        value: 'Manual RN',
-      })
-    ).toMatchObject({ 'beds.R1.clinicalCrib.diagnosisManualOverride': true });
+    record.beds.R1.diagnosisManualOverride = true;
+    record.beds.R1.clinicalCrib = DataFactory.createMockPatient('R1', {
+      diagnosisManualOverride: true,
+      diagnosisManualOverrideBase: { pathology: 'Original' },
+    });
+    const fields = { ...diagnosis, diagnosisManualOverrideBase: { pathology: 'Desactualizado' } };
+    expect(buildUpdatePatientPatches(record, 'R1', fields)).not.toHaveProperty([
+      'beds.R1.diagnosisManualOverrideBase',
+    ]);
+    expect(buildClinicalCribMultipleFieldPatches(record, 'R1', fields)).not.toHaveProperty([
+      'beds.R1.clinicalCrib.diagnosisManualOverrideBase',
+    ]);
   });
   it('updates a source-owned diagnosis but preserves a deliberate manual blank or text', () => {
     const incoming = DataFactory.createMockPatient('R1', {
