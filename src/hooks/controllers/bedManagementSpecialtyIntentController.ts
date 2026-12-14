@@ -16,117 +16,53 @@ const currentSpecialtyDecision = (patient: PatientData | undefined) => {
     : null;
 };
 
-/** Translate an existing bed edit to an episode-bound request; the server remains authoritative. */
-export const resolveManualSpecialtyIntent = (
+// null bloquea la edición completa antes de cualquier escritura. Un parche
+// sin intención de especialidad sigue el guardado habitual.
+export const resolveSpecialtyEdit = (
   action: BedAction,
   record: DailyRecord,
-  patch?: DailyRecordPatch
-): SpecialtyManualIntent | null => {
-  const isCrib =
-    action.type === 'UPDATE_CLINICAL_CRIB' || action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE';
-  const isBed = action.type === 'UPDATE_PATIENT' || action.type === 'UPDATE_PATIENT_MULTIPLE';
-  if (!isCrib && !isBed) return null;
-  const value =
-    'field' in action
-      ? action.field === 'specialty'
-        ? action.value
-        : undefined
-      : 'fields' in action
-        ? action.fields.specialty
-        : undefined;
-  if (typeof value !== 'string') return null;
-  // Multi-field forms may resend an unchanged specialty. Only a scalar that
-  // survived the reducer's diff represents a new explicit decision.
-  if (patch && 'fields' in action) {
-    const scalarPath = isCrib
-      ? `beds.${action.bedId}.clinicalCrib.specialty`
-      : `beds.${action.bedId}.specialty`;
-    if (!Object.prototype.hasOwnProperty.call(patch, scalarPath)) return null;
+  patch: DailyRecordPatch
+): { patch: DailyRecordPatch; specialtyIntent: SpecialtyManualIntent | null } | null => {
+  const ordinary = { patch, specialtyIntent: null };
+  if ('field' in action) {
+    if (action.field !== 'specialty') return ordinary;
+  } else if (
+    !('fields' in action) ||
+    !Object.prototype.hasOwnProperty.call(action.fields, 'specialty')
+  ) {
+    return ordinary;
   }
-  const patient = isCrib ? record.beds[action.bedId]?.clinicalCrib : record.beds[action.bedId];
-  if (!patient?.clinicalEpisodeId) return null;
-  const currentDecision = currentSpecialtyDecision(patient);
-  if (currentDecision?.source === 'manual' && value === patient.specialty) return null;
+
+  const { bedId } = action;
+  const crib =
+    action.type === 'UPDATE_CLINICAL_CRIB' || action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE';
+  const path = crib ? `beds.${bedId}.clinicalCrib.specialty` : `beds.${bedId}.specialty`;
+  const hasSpecialty = Object.prototype.hasOwnProperty.call(patch, path);
+  // El formulario completo puede reenviar una especialidad que no cambió.
+  if ('fields' in action && !hasSpecialty) return ordinary;
+
+  const value = 'field' in action ? action.value : action.fields.specialty;
+  const patient = crib ? record.beds[bedId]?.clinicalCrib : record.beds[bedId];
+  if (typeof value !== 'string' || !patient?.clinicalEpisodeId)
+    return hasSpecialty ? null : ordinary;
+  const decision = currentSpecialtyDecision(patient);
+  if (decision?.source === 'manual' && value === patient.specialty)
+    return hasSpecialty ? null : ordinary;
+
+  // La confirmación remota solo admite la especialidad. Así quedan fuera
+  // también los cambios simultáneos de episodio y de identidad.
+  const count = Object.keys(patch).length;
+  if (count && (count !== 1 || !hasSpecialty)) return null;
+  if (!count && value === '' && decision?.source === 'manual') return null;
   return {
-    kind: 'manual',
-    bedId: action.bedId,
-    target: isCrib ? 'clinicalCrib' : 'bed',
-    episodeId: patient.clinicalEpisodeId,
-    value,
-    expectedDecisionId: currentDecision?.decisionId ?? null,
+    patch: count ? patch : ({ [path]: value } as DailyRecordPatch),
+    specialtyIntent: {
+      kind: 'manual',
+      bedId,
+      target: crib ? 'clinicalCrib' : 'bed',
+      episodeId: patient.clinicalEpisodeId,
+      value,
+      expectedDecisionId: decision?.decisionId ?? null,
+    },
   };
-};
-
-export const isSpecialtyEditAction = (action: BedAction): boolean =>
-  ((action.type === 'UPDATE_PATIENT' || action.type === 'UPDATE_CLINICAL_CRIB') &&
-    action.field === 'specialty') ||
-  ((action.type === 'UPDATE_PATIENT_MULTIPLE' || action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE') &&
-    Object.prototype.hasOwnProperty.call(action.fields, 'specialty'));
-
-export const changesSpecialtyEpisode = (
-  patch: DailyRecordPatch,
-  intent: SpecialtyManualIntent
-): boolean => {
-  const path =
-    intent.target === 'clinicalCrib'
-      ? `beds.${intent.bedId}.clinicalCrib.clinicalEpisodeId`
-      : `beds.${intent.bedId}.clinicalEpisodeId`;
-  return (
-    Object.prototype.hasOwnProperty.call(patch, path) &&
-    (patch as Record<string, unknown>)[path] !== intent.episodeId
-  );
-};
-
-/** A confirmed decision never shares a patch with another patient field. */
-export const isExclusiveSpecialtyIntentPatch = (
-  patch: DailyRecordPatch,
-  intent: SpecialtyManualIntent
-): boolean => {
-  const scalarPath =
-    intent.target === 'clinicalCrib'
-      ? `beds.${intent.bedId}.clinicalCrib.specialty`
-      : `beds.${intent.bedId}.specialty`;
-  return Object.keys(patch).length === 1 && Object.prototype.hasOwnProperty.call(patch, scalarPath);
-};
-
-export const blocksUnanchoredSpecialtyEdit = (
-  action: BedAction,
-  patch: DailyRecordPatch,
-  intent: SpecialtyManualIntent | null
-): boolean => {
-  if (!isSpecialtyEditAction(action)) return false;
-  if (
-    action.type !== 'UPDATE_PATIENT' &&
-    action.type !== 'UPDATE_PATIENT_MULTIPLE' &&
-    action.type !== 'UPDATE_CLINICAL_CRIB' &&
-    action.type !== 'UPDATE_CLINICAL_CRIB_MULTIPLE'
-  )
-    return false;
-  const scalarPath =
-    action.type === 'UPDATE_CLINICAL_CRIB' || action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE'
-      ? `beds.${action.bedId}.clinicalCrib.specialty`
-      : `beds.${action.bedId}.specialty`;
-  return (
-    (Boolean(intent) || Object.prototype.hasOwnProperty.call(patch, scalarPath)) &&
-    (!intent || changesSpecialtyEpisode(patch, intent))
-  );
-};
-
-/** An intentional empty choice is a write even when the visible scalar was already empty. */
-export const preserveExplicitEmptySpecialtyChoice = (
-  patch: DailyRecordPatch,
-  intent: SpecialtyManualIntent | null,
-  record: DailyRecord
-): DailyRecordPatch => {
-  if (Object.keys(patch).length || !intent) return patch;
-  const patient =
-    intent.target === 'clinicalCrib'
-      ? record.beds[intent.bedId]?.clinicalCrib
-      : record.beds[intent.bedId];
-  if (intent.value === '' && currentSpecialtyDecision(patient)?.source === 'manual') return patch;
-  const path =
-    intent.target === 'clinicalCrib'
-      ? `beds.${intent.bedId}.clinicalCrib.specialty`
-      : `beds.${intent.bedId}.specialty`;
-  return { [path]: intent.value } as DailyRecordPatch;
 };
