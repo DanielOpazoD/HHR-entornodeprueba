@@ -1,3 +1,4 @@
+import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 /**
  * AppRouter
  * Handles module-based routing within the application.
@@ -43,7 +44,10 @@ export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
   const currentModule = ui.currentModule;
   const { censusAccessProfile, visibleModules, e2eEditableOverride } =
     resolveAppRouterContext(role);
+  // The census keeps its own sync controls mounted while its clinical fields are read-only.
+  const syncProtected = useCensusSyncProtection();
   const resolveReadOnly = (module: ModuleType) =>
+    (syncProtected && module !== 'CENSUS') ||
     resolveModuleReadOnly({
       role,
       module,

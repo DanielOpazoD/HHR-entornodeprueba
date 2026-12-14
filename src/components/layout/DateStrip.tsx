@@ -1,3 +1,4 @@
+import { useCensusSyncProtection, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
 /**
  * DateStrip Component
  * Navigation bar with date selection, action buttons, and export functionality.
@@ -180,6 +181,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
 
   // Keep the census shortcut visible, including on today, so the toolbar
   // retains its layout across day changes and refresh bootstrap.
+  const syncProtected = useCensusSyncProtection();
   const isViewingClinicalToday = !clinicalToday || currentDateString === clinicalToday;
   const showGoToToday = currentModule === 'CENSUS' && Boolean(goToClinicalToday);
 
@@ -197,7 +199,10 @@ export const DateStrip: React.FC<DateStripProps> = ({
         <div className="hhr-date-navigation flex min-w-0 flex-1 items-center gap-2 max-md:overflow-x-auto">
           {hasLeadingActions && (
             <>
-              <div className="flex items-center gap-1 shrink-0 min-w-0">
+              <div
+                inert={syncProtected || undefined}
+                className="flex items-center gap-1 shrink-0 min-w-0 inert:opacity-50"
+              >
                 {showBookmarkAction && onToggleBookmarks && (
                   <BookmarkButton
                     onToggleBookmarks={onToggleBookmarks}
@@ -326,8 +331,18 @@ export const DateStrip: React.FC<DateStripProps> = ({
             </>
           )}
         </div>
-        {trailingActions && (
-          <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">{trailingActions}</div>
+        {syncProtected ? (
+          <span
+            role="status"
+            title={SYNC_READ_ONLY_MESSAGE}
+            className="ml-auto shrink-0 rounded-md bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-800"
+          >
+            Eloísa · Solo lectura
+          </span>
+        ) : (
+          trailingActions && (
+            <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">{trailingActions}</div>
+          )
         )}
       </div>
     </div>

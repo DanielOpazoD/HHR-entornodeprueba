@@ -1,3 +1,8 @@
+import {
+  flushPendingCensusEdits,
+  protectCensusDuringSync,
+  useCensusSyncProtection,
+} from '@/hooks/useCensusSyncProtection';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
@@ -59,7 +64,13 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     queue.stats.recentOperationsReadState === 'unavailable';
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const syncPreflightInFlightRef = React.useRef(false);
+  const preflightRef = React.useRef(false);
+  React.useEffect(
+    () => () => {
+      preflightRef.current = false;
+    },
+    []
+  );
   const {
     policyStatus,
     policyBlockReason,
@@ -125,7 +136,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   // The shared single-flight lock can survive this view. It blocks duplicate writes without
   // rewriting a contextual terminal outcome as an active synchronization.
   const captureBlocked = mainWorking || fill.running;
-  const working = captureBlocked || isStaffingProposalBusy;
+  const syncProtected = useCensusSyncProtection();
+  const working = captureBlocked || isStaffingProposalBusy || syncProtected;
   const history = React.useMemo(
     () =>
       (recordForSelectedDate?.rayenSyncHistory ?? [])
@@ -138,8 +150,9 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
 
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
-      if (!policyReady || syncPreflightInFlightRef.current) return 'blocked';
-      syncPreflightInFlightRef.current = true;
+      if (!policyReady || preflightRef.current) return 'blocked';
+      preflightRef.current = true;
+      let release: (() => void) | undefined;
       // The clinical save comes at the end of the run; its server instance boots and opens its
       // database connection meanwhile.
       void import('../bridge/rayenClinicalEnrichmentBatchClient').then(
@@ -147,11 +160,15 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         () => undefined
       );
       try {
+        const pending = flushPendingCensusEdits();
+        if (pending && (!(await pending) || !preflightRef.current)) return 'blocked';
+        release = protectCensusDuringSync();
         const startedAt = Date.now();
         const health = await refreshExtension({
           timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
           showChecking: true,
         });
+        if (!preflightRef.current) return 'blocked';
         return await triggerImport(
           health,
           {
@@ -161,7 +178,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           options
         );
       } finally {
-        syncPreflightInFlightRef.current = false;
+        release?.();
+        preflightRef.current = false;
       }
     },
     [policyReady, refreshExtension, triggerImport]
@@ -323,7 +341,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           <button
             type="button"
             onClick={() => void handleSync()}
-            disabled={!canSync || mainWorking}
+            disabled={!canSync || mainWorking || syncProtected}
             aria-busy={mainWorking || extension.connection === 'checking'}
             title={
               // La política se antepone a la extensión: sin política confirmada

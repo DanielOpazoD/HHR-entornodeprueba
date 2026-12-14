@@ -1,3 +1,4 @@
+import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -75,6 +76,7 @@ export const runRayenStructuralPersistenceLifecycle = async ({
 }: RunRayenStructuralPersistenceLifecycleInput): Promise<RayenStructuralPersistenceExecutionResult> => {
   if (!isCurrent() || activeExecutionKeys.has(executionKey)) return { kind: 'not_started' };
   activeExecutionKeys.add(executionKey);
+  const release = protectCensusDuringSync();
   try {
     if (startPersistence() === false) return { kind: 'not_started' };
     let outcome: Awaited<ReturnType<typeof executeRayenStructuralPersistence>>;
@@ -106,6 +108,7 @@ export const runRayenStructuralPersistenceLifecycle = async ({
     }
   } finally {
     activeExecutionKeys.delete(executionKey);
+    release();
   }
 };
 

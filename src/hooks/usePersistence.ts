@@ -1,3 +1,4 @@
+import { isCensusSyncProtected, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
 import { useCallback } from 'react';
 import { useNotification } from '@/context/UIContext';
 import { useRepositories } from '@/context/RepositoryContext';
@@ -39,6 +40,10 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
    */
   const createDay = useCallback(
     async (sourceDate: string) => {
+      if (isCensusSyncProtected()) {
+        warning('Censo en actualización', SYNC_READ_ONLY_MESSAGE);
+        return false;
+      }
       try {
         if (resolveCreateDayCopyAvailability(currentDateString, new Date()).isCopyLocked) {
           recordOperationalTelemetry({
@@ -138,6 +143,10 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
    * Deletes the current day's record.
    */
   const resetDay = useCallback(async () => {
+    if (isCensusSyncProtected()) {
+      warning('Censo en actualización', SYNC_READ_ONLY_MESSAGE);
+      return;
+    }
     // Fail closed: audit-first via the delete use-case. If the audit cannot be written, the record is
     // NOT deleted — a daily record is never removed without a guaranteed audit trail (Ley 20.584).
     const outcome = await executeDeleteDailyRecord({
@@ -162,7 +171,7 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
     );
     setRecord(null);
     success('Registro eliminado', 'El registro del día ha sido eliminado.');
-  }, [currentDateString, setRecord, success, notifyError, dailyRecord]);
+  }, [currentDateString, setRecord, success, notifyError, dailyRecord, warning]);
 
   return {
     createDay,

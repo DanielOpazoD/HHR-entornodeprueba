@@ -1,3 +1,4 @@
+import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import React, { Suspense, type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -149,7 +150,8 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const isAuxiliaryReady = useDeferredCensusEnhancement(true);
   const [attentionFilter, setAttentionFilter] = useState<CensusAttentionFilter>('all');
   const clearAttentionFilter = useCallback(() => setAttentionFilter('all'), []);
-  const isSyncCommit = useIsDailyRecordSyncCommit(currentDateString);
+  const syncProtected = useCensusSyncProtection();
+  const isSyncCommit = useIsDailyRecordSyncCommit(currentDateString) || syncProtected;
   const editingReadOnly = readOnly || isSyncCommit;
   const explorer = useClinicalExplorerSelection(currentDateString);
   const loadedExplorerView = useLoadedClinicalExplorerView();
@@ -247,12 +249,14 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                       />
                     }
                   >
-                    <LazyCensusRegisterSections
-                      readOnly={readOnly}
-                      showBedManagerModal={showBedManagerModal}
-                      onCloseBedManagerModal={onCloseBedManagerModal}
-                      accessProfile={accessProfile}
-                    />
+                    <div className="contents" inert={syncProtected || undefined}>
+                      <LazyCensusRegisterSections
+                        readOnly={readOnly}
+                        showBedManagerModal={showBedManagerModal}
+                        onCloseBedManagerModal={onCloseBedManagerModal}
+                        accessProfile={accessProfile}
+                      />
+                    </div>
                   </Suspense>
                 ) : null}
               </div>

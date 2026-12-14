@@ -1,3 +1,4 @@
+import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import { useEffect, useMemo, useState } from 'react';
 import type { DailyRecordDateRef } from '@/types/domain/dailyRecordSlices';
 import { useAuth } from '@/context/AuthContext';
@@ -70,7 +71,8 @@ export const useStabilityRules = (record: DailyRecordDateRef | null): StabilityR
   const { role, isEditor } = useAuth();
   const e2eEditableOverride = isE2EEditableRecordOverrideEnabled();
   const isAdmin = isAdminAppRole(role) || e2eEditableOverride;
-  const canEdit = isEditor || e2eEditableOverride;
+  const syncProtected = useCensusSyncProtection();
+  const canEdit = !syncProtected && (isEditor || e2eEditableOverride);
   const recordDate = record ? record.date : null;
   const [, setWindowClosedAt] = useState<number | null>(null);
 
