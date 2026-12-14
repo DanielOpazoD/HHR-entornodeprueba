@@ -44,6 +44,30 @@ Si el puente no responde, comprobar que la función tiene asignados `SYSLAB_PROX
 
 ## 2. Enriquecimiento Clínico Transaccional Rayen
 
+### API HHR-ELOISA
+
+Esta serie comienza en [#2674](https://github.com/DanielOpazoD/HHR-entornodeprueba/pull/2674). La API es el contrato interno que HHR exige a su lector. Eloísa conserva el registro oficial. El protocolo 5 describe la comunicación con la extensión. Su compatibilidad con futuros cambios del proveedor se comprueba en cada actualización.
+
+En `src/features/rayen-import`, los adaptadores de `bridge/` convierten las respuestas a los tipos de `contracts/`. La interfaz de censo y entrega consume los datos de HHR. Si llega un conector oficial, se puede evaluar una fuente a la vez con los mismos casos sintéticos, empezando por las lecturas. Evitar enviar operaciones duplicadas a ambos conectores.
+
+| Situación                         | Qué debe hacer HHR                                                                                                                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Extensión ausente o incompatible  | Mantener disponible la edición de HHR con los permisos habituales. Deshabilitar la sincronización y conservar la última lectura.                                                                               |
+| Última señal vigente              | Mostrar el estado. Antes de sincronizar, exigir una comprobación activa reciente de ambas fuentes. Una señal vencida, futura o incoherente no habilita la captura.                                             |
+| Llega una captura                 | Comprobar origen, ventana, solicitud activa, intervalo solicitado, establecimiento, instante y cobertura. Revisar el día clínico y el episodio antes de aplicar cambios. La cama solo identifica la ubicación. |
+| Falla una sección                 | Conservar los datos anteriores de esa fuente y procesar las demás secciones verificadas. Una denegación del paquete invalida el conjunto.                                                                      |
+| Lista de alertas vacía o ilegible | Una lectura válida sin alertas activas permite vaciar la lista. Una omitida o ilegible conserva la última lista del episodio.                                                                                  |
+| Egresos                           | Una fila incompleta invalida el informe. Una ausencia de datos no demuestra un egreso ni autoriza liberar una cama.                                                                                            |
+
+#### Comprobación de un cambio de lector
+
+1. Ejecutar `npx vitest run src/tests/rayen-import`. La prueba de contrato compara el protocolo esperado con `contracts/bridge-protocol.json` de la dependencia instalada. Revisar cualquier discrepancia antes de modificar la versión admitida.
+2. Probar la extensión instalada en Chromium con `npm run test:e2e:rayen-extension-runtime` y la actualización con `npm run test:e2e:rayen-extension-upgrade`. Usar las respuestas sintéticas de esas pruebas.
+3. Verificar `e2e/rayen-delayed-health-preflight.spec.ts` en el entorno de emuladores. Sin extensión debe poder guardarse una edición del censo y leerse en entrega de turno. Una comprobación fallida debe dejar el historial intacto.
+4. Si un cambio rompe la lectura, mantener deshabilitada la fuente afectada. Corregir el adaptador con una muestra sintética y verificar el reintento antes de restablecerla. Contrastar en Eloísa cualquier dato cuya vigencia esté en duda.
+
+### Persistencia del lote clínico
+
 Operación y diagnóstico de `applyRayenClinicalEnrichmentBatchSantiago` (`southamerica-west1`) y días divididos (`clinicalDerived`, fase 1a).
 
 - **Contrato operativo:** solo modo `enforced` (`settings/rayenImportPolicy` v2 confirmada por servidor; nunca fallback al escritor individual). Campos exclusivos del lote: dispositivos, escalas, signos vitales + historiales, `clinicalAlerts`, `clinicalSyncCheckpoint` y `clinicalCarryover`.

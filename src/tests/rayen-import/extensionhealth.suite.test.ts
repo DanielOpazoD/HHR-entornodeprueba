@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { extensionPackageRoot } from './extensionSourcePath';
 import '~/eloisa-extension/centro/hhr-ui-styles.js';
 import '~/eloisa-extension/centro/hhr-ui.js';
 import {
   isRayenExtensionHealthReport,
   RAYEN_EXTENSION_HEALTH_PUSH_TYPE,
+  RAYEN_EXTENSION_PROTOCOL_VERSION,
   RAYEN_EXTENSION_HEALTH_REQUEST_TYPE,
   RAYEN_EXTENSION_HEALTH_RESULT_TYPE,
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
@@ -54,6 +58,70 @@ describe('extensionHealthBridge', () => {
         })
       ).toBe(false);
       expect(isRayenExtensionHealthReport({ ...report, capabilities: [false] })).toBe(false);
+    });
+
+    it('agrees with the installed extension contract', () => {
+      const contract = JSON.parse(
+        readFileSync(join(extensionPackageRoot, 'contracts', 'bridge-protocol.json'), 'utf8')
+      );
+      expect(contract).toMatchObject({
+        schemaVersion: 1,
+        consumer: 'HHR',
+        protocolVersion: RAYEN_EXTENSION_PROTOCOL_VERSION,
+        clinicalDataInRelease: false,
+      });
+    });
+
+    it('rejects invalid clocks and malformed session metadata', () => {
+      expect(isRayenExtensionHealthReport({ ...report, checkedAt: '2026-02-30T18:00:00Z' })).toBe(
+        false
+      );
+      for (const fields of [
+        { remainingSeconds: NaN },
+        { expiresAt: Infinity },
+        { identity: { fullName: [] } },
+      ]) {
+        expect(
+          isRayenExtensionHealthReport({
+            ...report,
+            fichaMedico: { ...report.fichaMedico, ...fields },
+          })
+        ).toBe(false);
+      }
+    });
+
+    it('settles offline without leaking a transport error or leaving a pending timer', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(window, 'postMessage').mockImplementation(() => {
+        throw new Error('transport detail');
+      });
+      await expect(requestRayenExtensionHealth()).resolves.toEqual({
+        report: null,
+        error: 'Sin conexión con Eloísa. Puedes seguir trabajando en HHR.',
+      });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('a relay error overrides an attached green report', async () => {
+      const post = vi.spyOn(window, 'postMessage');
+      const pending = requestRayenExtensionHealth(1000, { verifySessions: true });
+      const { reqId } = post.mock.calls[0][0] as { reqId: string };
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window,
+          data: {
+            type: RAYEN_EXTENSION_HEALTH_RESULT_TYPE,
+            reqId,
+            report,
+            error: 'transport detail',
+          },
+        })
+      );
+      await expect(pending).resolves.toEqual({
+        report: null,
+        error: 'Sin conexión con Eloísa. Puedes seguir trabajando en HHR.',
+      });
     });
 
     it('correlates the health response and returns the extension report', async () => {
@@ -167,44 +235,25 @@ describe('extensionHealthBridge', () => {
       const unsubscribe = subscribeToRayenExtensionHealthPush(pushed => received.push(pushed));
       const pushedReport = { ...report, capabilities: ['health-push'] };
 
-      // Un push malformado o de otro origen no llega al suscriptor.
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: 'https://otro-origen.example',
-          source: window,
-          data: { type: RAYEN_EXTENSION_HEALTH_PUSH_TYPE, report: pushedReport },
-        })
-      );
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: window,
-          data: { type: RAYEN_EXTENSION_HEALTH_PUSH_TYPE, report: { version: 42 } },
-        })
-      );
+      const push = (data: Record<string, unknown>, origin = window.location.origin) =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin,
+            source: window,
+            data: { type: RAYEN_EXTENSION_HEALTH_PUSH_TYPE, ...data },
+          })
+        );
+      push({ report: pushedReport }, 'https://otro-origen.example');
+      push({ report: { version: 42 } });
+      push({ report: pushedReport, errorCode: 'session_required' });
+      push({ report: pushedReport, ok: false });
       expect(received).toEqual([]);
 
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: window,
-          data: {
-            type: RAYEN_EXTENSION_HEALTH_PUSH_TYPE,
-            report: pushedReport,
-            reason: 'heartbeat',
-          },
-        })
-      );
+      push({ report: pushedReport });
       expect(received).toEqual([pushedReport]);
 
       unsubscribe();
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: window,
-          data: { type: RAYEN_EXTENSION_HEALTH_PUSH_TYPE, report: pushedReport },
-        })
-      );
+      push({ report: pushedReport });
       expect(received).toHaveLength(1);
     });
 
@@ -216,7 +265,7 @@ describe('extensionHealthBridge', () => {
 
       await expect(request).resolves.toEqual({
         report: null,
-        error: 'La extensión Eloísa no respondió. Recárgala desde Chrome y vuelve a comprobar.',
+        error: 'Sin conexión con Eloísa. Puedes seguir trabajando en HHR.',
       });
     });
   });

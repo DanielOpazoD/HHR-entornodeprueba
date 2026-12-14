@@ -59,16 +59,18 @@ const CHECKING_STATE: RayenExtensionHealthState = {
   canSync: false,
 };
 
+const isFreshReport = (report: RayenExtensionHealthReport, now: number): boolean => {
+  const age = now - Date.parse(report.checkedAt);
+  return age >= 0 && age < RAYEN_EXTENSION_HEALTH_LEASE_MS;
+};
+
 export const expireRayenExtensionHealthState = (
   previous: RayenExtensionHealthState,
   now = Date.now()
 ): RayenExtensionHealthState => {
   const report = previous.report;
   if (!report || previous.connection === 'incompatible') return previous;
-  const checkedAt = Date.parse(report.checkedAt);
-  if (Number.isFinite(checkedAt) && now - checkedAt < RAYEN_EXTENSION_HEALTH_LEASE_MS) {
-    return previous;
-  }
+  if (isFreshReport(report, now)) return previous;
   const staleMessage =
     'La señal de la extensión Eloísa dejó de actualizarse. Comprueba la extensión y las pestañas abiertas.';
   return {
@@ -111,11 +113,7 @@ export const absorbTransientHealthFailure = (
   if (!isUnconfirmedSourceFailure(next)) return next;
   const previousReport = previous.report;
   if (!previousReport || previous.connection !== 'ready') return next;
-  const checkedAt = Date.parse(previousReport.checkedAt);
-  if (!Number.isFinite(checkedAt) || now - checkedAt >= RAYEN_EXTENSION_HEALTH_LEASE_MS) {
-    return next;
-  }
-  return previous;
+  return isFreshReport(previousReport, now) ? previous : next;
 };
 
 const deriveHealthState = (
@@ -215,14 +213,15 @@ const deriveHealthState = (
   }
 
   const camasInBackground = report.gestionCamas.pageState === 'login';
-  return {
+  // Check before returning to the action. The expiry timer only covers a future lapse.
+  return expireRayenExtensionHealthState({
     connection: 'ready',
     report,
     message: camasInBackground
       ? `Extensión Eloísa v${report.version} operativa; Gestión de Camas disponible en segundo plano.`
       : `Extensión Eloísa v${report.version} operativa.`,
     canSync: true,
-  };
+  });
 };
 
 export const useRayenExtensionHealth = () => {

@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useRayenExtensionHealth,
+  RAYEN_EXTENSION_HEALTH_LEASE_MS,
   type RayenExtensionHealthState,
 } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import {
@@ -14,6 +15,22 @@ import {
 
 describe('useRayenExtensionHealth synchronization preflight', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it.each([-RAYEN_EXTENSION_HEALTH_LEASE_MS, 60_000])(
+    'blocks a verified response outside the current lease (%i ms) before returning to the caller',
+    async offset => {
+      mocks.requestHealth.mockResolvedValueOnce({ report: makeReport() }).mockResolvedValueOnce({
+        report: makeReport({ checkedAt: new Date(Date.now() + offset).toISOString() }),
+      });
+      const { result } = renderHook(() => useRayenExtensionHealth());
+      await act(async () => Promise.resolve());
+      expectConnection(result.current, 'ready', true);
+      await act(async () => {
+        expectConnection(await result.current.refresh({ showChecking: true }), 'offline', false);
+      });
+      expectConnection(result.current, 'offline', false);
+    }
+  );
 
   it('lets a 20-second preflight finish without a shorter focus refresh cancelling it', async () => {
     vi.useFakeTimers();

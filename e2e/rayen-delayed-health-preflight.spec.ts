@@ -4,9 +4,56 @@ import {
   bootstrapSeededRecord,
   buildCanonicalE2ERecord,
   ensureAuthenticated,
+  readIndexedDbDailyRecord,
 } from './fixtures/auth';
 
 test.describe('Rayen delayed extension health preflight', () => {
+  test('keeps census editing and nursing handoff available without an extension', async ({
+    page,
+  }) => {
+    test.setTimeout(45_000);
+    const date = resolveCurrentClinicalDay();
+    const record = buildCanonicalE2ERecord(date);
+    const beds = record.beds as Record<string, Record<string, unknown>>;
+    Object.assign(beds.R1, {
+      patientName: 'Paciente sintético',
+      clinicalEpisodeId: 'e2e-independent',
+      admissionDate: date,
+      status: 'Estable',
+      pathology: 'Diagnóstico inicial',
+      specialty: 'Medicina',
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'hhr_e2e_rayen_import_policy',
+        JSON.stringify({ mode: 'preview', clinicalBatchMode: 'enforced', revision: 1 })
+      );
+    });
+    await bootstrapSeededRecord(page, { date, record });
+    await page.goto(`/census?date=${date}`);
+    await ensureAuthenticated(page);
+    const sync = page.getByTestId('rayen-import-button');
+    await expect(sync).toHaveAttribute('title', /Sin conexión con Eloísa/, { timeout: 25_000 });
+    await expect(sync).toBeDisabled();
+    await expect(page.getByTestId('rayen-sync-history-button')).toHaveAttribute(
+      'aria-label',
+      /0 eventos/
+    );
+    const diagnosis = 'Diagnóstico de prueba sin extensión';
+    await page
+      .locator('[data-testid="patient-row"][data-bed-id="R1"]')
+      .getByTitle('Editar diagnóstico', { exact: true })
+      .click();
+    await page.getByTestId('clinical-block-pathology-R1').fill(diagnosis);
+    await page.getByTestId('clinical-block-save-R1').click();
+    await expect
+      .poll(() => readIndexedDbDailyRecord(page, date))
+      .toMatchObject({ beds: { R1: { pathology: diagnosis } } });
+    await page.getByRole('button', { name: /Entrega Turno Enfermer/i }).click();
+    await expect(page.getByText('Observaciones', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(diagnosis, { exact: true }).first()).toBeVisible();
+  });
+
   test('keeps a disconnected preflight out of history and records an error only after verification', async ({
     page,
   }) => {

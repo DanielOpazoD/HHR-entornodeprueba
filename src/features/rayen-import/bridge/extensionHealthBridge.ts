@@ -6,6 +6,7 @@
  * currently open Ficha Médico and Gestión de Camas tabs.
  */
 
+import { parseStrictIsoInstant } from '../mapping/localTimestamp';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 
 export const RAYEN_EXTENSION_HEALTH_REQUEST_TYPE = 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST';
@@ -70,6 +71,14 @@ export interface RayenExtensionHealthCheck {
   error?: string;
 }
 
+const isSourceIdentity = (value: unknown): boolean => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const identity = value as Record<string, unknown>;
+  return ['fullName', 'username', 'role'].every(
+    key => identity[key] === undefined || typeof identity[key] === 'string'
+  );
+};
+
 const isSourceHealth = (value: unknown): value is RayenSourceHealth => {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
@@ -89,16 +98,15 @@ const isSourceHealth = (value: unknown): value is RayenSourceHealth => {
     (candidate.bridgeGeneration === undefined || typeof candidate.bridgeGeneration === 'string') &&
     (candidate.remainingSeconds === undefined ||
       candidate.remainingSeconds === null ||
-      typeof candidate.remainingSeconds === 'number') &&
+      Number.isFinite(candidate.remainingSeconds)) &&
     (candidate.expiresAt === undefined ||
       candidate.expiresAt === null ||
-      typeof candidate.expiresAt === 'number') &&
+      Number.isFinite(candidate.expiresAt)) &&
     (candidate.expiring === undefined || typeof candidate.expiring === 'boolean') &&
     (candidate.lastVerifiedAt === undefined ||
       candidate.lastVerifiedAt === null ||
-      typeof candidate.lastVerifiedAt === 'number') &&
-    (candidate.identity === undefined ||
-      (typeof candidate.identity === 'object' && candidate.identity !== null))
+      Number.isFinite(candidate.lastVerifiedAt)) &&
+    (candidate.identity === undefined || isSourceIdentity(candidate.identity))
   );
 };
 
@@ -113,17 +121,30 @@ export const isRayenExtensionHealthReport = (
       (typeof candidate.buildId === 'string' && /^[a-f0-9]{64}$/.test(candidate.buildId))) &&
     (candidate.runtimeGeneration === undefined ||
       typeof candidate.runtimeGeneration === 'string') &&
-    (candidate.runtimeStartedAt === undefined || typeof candidate.runtimeStartedAt === 'number') &&
-    typeof candidate.protocolVersion === 'number' &&
+    (candidate.runtimeStartedAt === undefined || Number.isFinite(candidate.runtimeStartedAt)) &&
+    Number.isSafeInteger(candidate.protocolVersion) &&
     (candidate.syncPreflight === undefined || typeof candidate.syncPreflight === 'boolean') &&
     (candidate.capabilities === undefined ||
       (Array.isArray(candidate.capabilities) &&
         candidate.capabilities.every(capability => typeof capability === 'string'))) &&
     typeof candidate.checkedAt === 'string' &&
+    parseStrictIsoInstant(candidate.checkedAt) !== null &&
     isSourceHealth(candidate.fichaMedico) &&
     isSourceHealth(candidate.gestionCamas) &&
     (candidate.hhr === undefined || isSourceHealth(candidate.hhr))
   );
+};
+
+const unavailableHealth = (): RayenExtensionHealthCheck => ({
+  report: null,
+  error: 'Sin conexión con Eloísa. Puedes seguir trabajando en HHR.',
+});
+
+const readHealth = (data: Record<string, unknown>): RayenExtensionHealthCheck => {
+  if (data.ok === false || data.error || data.errorCode) return unavailableHealth();
+  return isRayenExtensionHealthReport(data.report)
+    ? { report: data.report }
+    : { report: null, error: 'No se pudo verificar la conexión con Eloísa.' };
 };
 
 /**
@@ -138,10 +159,10 @@ export const subscribeToRayenExtensionHealthPush = (
   if (typeof window === 'undefined') return () => {};
   const onMessage = (event: MessageEvent): void => {
     if (event.source !== window || event.origin !== window.location.origin) return;
-    const data = event.data as { type?: unknown; report?: unknown } | null;
+    const data = event.data as Record<string, unknown> | null;
     if (!data || data.type !== RAYEN_EXTENSION_HEALTH_PUSH_TYPE) return;
-    if (!isRayenExtensionHealthReport(data.report)) return;
-    onReport(data.report);
+    const { report } = readHealth(data);
+    if (report) onReport(report);
   };
   window.addEventListener('message', onMessage);
   return () => window.removeEventListener('message', onMessage);
@@ -164,19 +185,8 @@ export const requestRayenExtensionHealth = (
     resultType: RAYEN_EXTENSION_HEALTH_RESULT_TYPE,
     payload: options.verifySessions ? { verifySessions: true } : {},
     timeoutMs,
-    onTimeout: () => ({
-      report: null,
-      error: 'La extensión Eloísa no respondió. Recárgala desde Chrome y vuelve a comprobar.',
-    }),
-    mapResult: data =>
-      isRayenExtensionHealthReport(data.report)
-        ? { report: data.report }
-        : {
-            report: null,
-            error:
-              typeof data.error === 'string'
-                ? data.error
-                : 'La extensión Eloísa respondió con un diagnóstico no reconocido.',
-          },
+    onTimeout: unavailableHealth,
+    onDispatchError: unavailableHealth,
+    mapResult: readHealth,
   });
 };
