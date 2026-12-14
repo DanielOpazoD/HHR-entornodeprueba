@@ -17,10 +17,6 @@ export type UnifiedBedRow =
     }
   | { kind: 'empty'; id: string; bed: BedDefinition };
 
-export interface CensusBedRows {
-  unifiedRows: UnifiedBedRow[];
-}
-
 export type BedTypesById = Record<string, BedType>;
 
 /** A missing bed has no confirmed count. Zero follows a successful read. */

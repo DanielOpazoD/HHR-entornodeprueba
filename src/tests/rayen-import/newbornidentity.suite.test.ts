@@ -475,9 +475,7 @@ describe('operationalBedOccupancy', () => {
             activeExtraBeds: result.record.activeExtraBeds ?? [],
           }),
         });
-        expect(
-          rows.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.bed.name)
-        ).toEqual(
+        expect(rows.filter(row => row.kind === 'occupied').map(row => row.bed.name)).toEqual(
           expect.arrayContaining([BEDS.find(bed => bed.id === bedId)?.name, `CMA ${bedId}`])
         );
         expect(HOSPITAL_CAPACITY).toBe(18);

@@ -208,7 +208,7 @@ const Census = () => {
   const day = useDailyRecord(date, 'ready');
   if (!day.record) return null;
   const record = day.record;
-  const { unifiedRows } = buildCensusBedRows({ visibleBeds: [bed], beds: record.beds });
+  const unifiedRows = buildCensusBedRows({ visibleBeds: [bed], beds: record.beds });
   return (
     <DailyRecordProvider value={day}>
       <table>

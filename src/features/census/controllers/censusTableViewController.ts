@@ -1,15 +1,10 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { BedDefinition } from '@/types/domain/beds';
-import { BedType } from '@/types/domain/beds';
+import { type BedDefinition, BedType } from '@/types/domain/beds';
 import { hasMeaningfulPatientIdentity } from '@/features/census/controllers/patientRowStateController';
 import { buildClinicalCribScopeOwner } from '@/features/census/controllers/patientRowInputController';
 
-import {
-  BedTypesById,
-  CensusBedRows,
-  UnifiedBedRow,
-} from '@/features/census/types/censusTableTypes';
+import type { BedTypesById, UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 
 interface BuildVisibleBedsParams {
   beds?: Record<string, PatientData> | null;
@@ -39,25 +34,6 @@ const hasVisibleClinicalCrib = (clinicalCrib: PatientData | null | undefined): b
     (hasMeaningfulPatientIdentity(clinicalCrib) ||
       (clinicalCrib.bedMode === 'Cuna' && clinicalCrib.identityStatus === 'provisional'))
   );
-
-const buildClinicalCribRows = (bed: BedDefinition, bedData: PatientData): UnifiedBedRow[] =>
-  bedData.clinicalCrib && !bedData.isBlocked && hasVisibleClinicalCrib(bedData.clinicalCrib)
-    ? [
-        {
-          kind: 'occupied',
-          id: `${bed.id}-cuna`,
-          bed,
-          data: bedData.clinicalCrib,
-          isSubRow: true,
-          saveScopeOwner: buildClinicalCribScopeOwner(bedData),
-        },
-      ]
-    : [];
-
-const buildOccupiedBedRows = (bed: BedDefinition, bedData: PatientData): UnifiedBedRow[] => [
-  { kind: 'occupied', id: bed.id, bed, data: bedData, isSubRow: false },
-  ...buildClinicalCribRows(bed, bedData),
-];
 
 export const buildVisibleBeds = (params: BuildVisibleBedsParams): BedDefinition[] =>
   buildVisibleBedsFromSignature(params.allBeds, resolveVisibleExtraBedsSignature(params));
@@ -101,23 +77,29 @@ export const buildVisibleBedsFromSignature = (
   return allBeds.filter(bed => !bed.isExtra || Boolean(visibleExtraSet?.has(bed.id)));
 };
 
-export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): CensusBedRows => {
-  const unifiedRows: UnifiedBedRow[] = [];
-
-  visibleBeds.forEach(bed => {
-    const bedData = beds?.[bed.id];
-    if (!bedData || !hasVisibleBedOccupant(bedData)) {
-      if (bed.activationMode !== 'historical') {
-        unifiedRows.push({ kind: 'empty', id: bed.id, bed });
-      }
-      if (bedData) unifiedRows.push(...buildClinicalCribRows(bed, bedData));
-      return;
+export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): UnifiedBedRow[] => {
+  const rows: UnifiedBedRow[] = [];
+  for (const bed of visibleBeds) {
+    const data = beds?.[bed.id];
+    if (data && hasVisibleBedOccupant(data)) {
+      rows.push({ kind: 'occupied', id: bed.id, bed, data, isSubRow: false });
+    } else if (bed.activationMode !== 'historical') {
+      rows.push({ kind: 'empty', id: bed.id, bed });
     }
 
-    unifiedRows.push(...buildOccupiedBedRows(bed, bedData));
-  });
-
-  return { unifiedRows };
+    // La cuna puede seguir ocupada después de liberar la cama materna.
+    if (data?.clinicalCrib && !data.isBlocked && hasVisibleClinicalCrib(data.clinicalCrib)) {
+      rows.push({
+        kind: 'occupied',
+        id: `${bed.id}-cuna`,
+        bed,
+        data: data.clinicalCrib,
+        isSubRow: true,
+        saveScopeOwner: buildClinicalCribScopeOwner(data),
+      });
+    }
+  }
+  return rows;
 };
 
 export const resolveVisibleBedTypes = ({

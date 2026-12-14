@@ -157,7 +157,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const loadedExplorerView = useLoadedClinicalExplorerView();
   const shouldComputeAuxiliaryData = isAuxiliaryReady || explorer !== null;
   const unifiedRows = useMemo(
-    () => (shouldComputeAuxiliaryData ? buildCensusBedRows({ visibleBeds, beds }).unifiedRows : []),
+    () => (shouldComputeAuxiliaryData ? buildCensusBedRows({ visibleBeds, beds }) : []),
     [shouldComputeAuxiliaryData, visibleBeds, beds]
   );
   const explorerPatients = useMemo(
