@@ -36,12 +36,11 @@ const setup = async (activate = true) => {
       {
         uid: created.uid,
         action: 'approve_setup',
-        requestId: initial.activationToken.split('.')[0],
+        approvalVersion: 1,
       },
       f.context
     );
   if (activate) {
-    await approve();
     await credentials.activateAccount(
       {
         rut: person.rut,
@@ -51,6 +50,7 @@ const setup = async (activate = true) => {
       },
       f.context
     );
+    await approve();
   }
   const request = async () => {
     const { challengeId } = await recovery.requestRecovery({ rut: person.rut }, f.context);
@@ -104,37 +104,29 @@ describe('RUT initial credentials and email recovery', () => {
     expect(f.initial).not.toHaveProperty('credentialEmail');
     expect(f.users.get(f.created.uid)?.disabled).toBe(true);
     expect(f.passwordVerifier).not.toHaveBeenCalled();
+    const data = {
+      rut: person.rut,
+      activationToken: f.initial.activationToken,
+      password: 'Clave1',
+      recoveryEmail: 'nurse@example.invalid',
+    };
     await expect(
-      f.credentials.activateAccount(
-        {
-          rut: person.rut,
-          activationToken: f.initial.activationToken,
-          password: 'Clave1',
-          recoveryEmail: 'nurse@example.invalid',
-        },
-        f.context
-      )
-    ).rejects.toMatchObject({ code: 'failed-precondition' });
-    expect(f.documents.get('hhr_account_private/' + f.created.uid)?.recoveryEmail).toBeUndefined();
+      f.credentials.activateAccount({ ...data, recoveryEmail: undefined }, f.context)
+    ).rejects.toThrow();
+    await expect(f.approve()).rejects.toThrow();
+    expect(await f.credentials.activateAccount(data, f.context)).toEqual({
+      awaitingApproval: true,
+    });
+    await expect(f.credentials.activateAccount(data, f.context)).rejects.toThrow();
+    for (const password of ['11111111', 'Clave1']) {
+      await expect(
+        f.credentials.signInWithRut({ rut: person.rut, password }, f.context)
+      ).rejects.toThrow();
+    }
+    const { challengeId } = await f.recovery.requestRecovery({ rut: person.rut }, f.context);
+    await f.recovery.deliverRecovery(challengeId);
+    expect(f.sendMail).not.toHaveBeenCalled();
     await f.approve();
-    await expect(
-      f.credentials.signInWithRut({ rut: person.rut, password: '11111111' }, f.context)
-    ).rejects.toThrow();
-    await expect(
-      f.credentials.activateAccount(
-        { rut: person.rut, activationToken: f.initial.activationToken, password: 'Clave1' },
-        f.context
-      )
-    ).rejects.toThrow();
-    await f.credentials.activateAccount(
-      {
-        rut: person.rut,
-        activationToken: f.initial.activationToken,
-        password: 'Clave1',
-        recoveryEmail: 'nurse@example.invalid',
-      },
-      f.context
-    );
     await expect(
       f.credentials.signInWithRut({ rut: person.rut, password: '11111111' }, f.context)
     ).rejects.toThrow();

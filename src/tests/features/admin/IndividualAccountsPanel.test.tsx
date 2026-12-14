@@ -112,30 +112,29 @@ describe('individual account administration UI', () => {
     expect(status).toHaveTextContent('RUT sin dígito verificador');
   });
 
-  it('confirms the reference and approves only the displayed request', async () => {
-    const id = 'abcd1234-efab-1234-abcd-012345678901';
+  it('confirms the registered email and approves only the displayed account version', async () => {
     vi.mocked(callAccount).mockResolvedValueOnce({
       accounts: [
         {
           ...account,
-          status: 'pending',
-          setupRequest: { id, expiresAt: Date.now() + 60000, approved: false },
+          status: 'awaiting_approval',
+          approvalVersion: 1,
         },
       ],
       individualOnly: false,
       recentAudit: [],
     });
     render(<NursingAccountsPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Aprobar ABCD1234' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aprobar' }));
     await waitFor(() =>
       expect(callAccount).toHaveBeenCalledWith('manageNursingAccount', {
         uid: account.uid,
         action: 'approve_setup',
-        requestId: id,
+        approvalVersion: 1,
       })
     );
     expect(mocks.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining('ABCD1234') })
+      expect.objectContaining({ message: expect.stringContaining(account.recoveryEmail) })
     );
   });
 
@@ -164,9 +163,9 @@ describe('individual account administration UI', () => {
         {
           ...account,
           uid: 'approved',
-          status: 'pending',
-          name: 'Cuenta aprobada',
-          setupRequest: { id: 'approved', expiresAt: Date.now() + 60000, approved: true },
+          status: 'awaiting_approval',
+          name: 'Cuenta en espera',
+          approvalVersion: 2,
         },
         { ...account, uid: 'retired', status: 'retired', deletedAt: 1, name: 'Cuenta eliminada' },
       ],
@@ -176,12 +175,14 @@ describe('individual account administration UI', () => {
     render(<NursingAccountsPanel />);
     expect(await screen.findByText('Tu cuenta')).toBeVisible();
     expect(screen.queryByText('Cuenta eliminada')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pendientes 2' }));
-    expect(screen.getByText('Solicitud aprobada')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Por aprobar 1' }));
+    expect(screen.getByText('Cuenta en espera')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Aprobar' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pendientes 1' }));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '22.222.222-2' } });
-    expect(screen.getByText('Sin solicitud')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Aprobar' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Reiniciar primer ingreso' })).toBeEnabled();
-    expect(screen.queryByText('Cuenta aprobada')).toBeNull();
+    expect(screen.queryByText('Cuenta en espera')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Eliminados 1' }));
     expect(screen.getByText('Cuenta eliminada')).toBeVisible();

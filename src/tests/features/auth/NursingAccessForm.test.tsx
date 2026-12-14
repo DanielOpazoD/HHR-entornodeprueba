@@ -51,19 +51,16 @@ describe('private individual access forms', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('requires private activation and matching password, clears secrets and never writes browser storage', async () => {
-    vi.mocked(establishNursingSession).mockResolvedValue(undefined);
+  it('requires matching passwords and clears secrets without opening a session', async () => {
+    vi.mocked(establishNursingSession)
+      .mockResolvedValueOnce({ requiresSetup: true, activationToken: 'internal-only' })
+      .mockResolvedValueOnce({ awaitingApproval: true });
     const onSuccess = vi.fn();
     render(<NursingAccessForm onSuccess={onSuccess} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Primer ingreso' }));
-    expect(screen.getByText(/RUT sin dígito verificador como contraseña/)).toBeVisible();
-    fireEvent.click(screen.getByText('Tengo un código de activación'));
-    fireEvent.change(screen.getByLabelText('Usuario'), {
-      target: { value: '11.111.111-1' },
-    });
-    fireEvent.change(screen.getByLabelText('Código privado de activación'), {
-      target: { value: 'private-code' },
-    });
+    fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: '11.111.111-1' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: '11111111' } });
+    fireEvent.submit(screen.getByRole('form'));
+    await screen.findByText('Primer ingreso: cambia tu clave');
     fireEvent.change(screen.getByLabelText('Elige tu clave personal'), {
       target: { value: 'Personal private phrase 1' },
     });
@@ -71,7 +68,7 @@ describe('private individual access forms', () => {
       target: { value: 'different private phrase' },
     });
     fireEvent.submit(screen.getByRole('form'));
-    expect(establishNursingSession).not.toHaveBeenCalled();
+    expect(establishNursingSession).toHaveBeenCalledOnce();
     fireEvent.change(screen.getByLabelText('Repite tu nueva clave'), {
       target: { value: 'Personal private phrase 1' },
     });
@@ -79,19 +76,23 @@ describe('private individual access forms', () => {
       target: { value: 'nurse@example.invalid' },
     });
     fireEvent.submit(screen.getByRole('form'));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    await screen.findByText(/Registro guardado/);
+    expect(onSuccess).not.toHaveBeenCalled();
     expect(establishNursingSession).toHaveBeenCalledWith(
       'activateNursingAccount',
       {
         rut: '111111111',
-        activationToken: 'private-code',
+        activationToken: 'internal-only',
         recoveryEmail: 'nurse@example.invalid',
         password: 'Personal private phrase 1',
       },
       expect.any(Function)
     );
-    expect(screen.getByLabelText('Código privado de activación')).toHaveValue('');
-    expect(screen.getByLabelText('Elige tu clave personal')).toHaveValue('');
+    expect(screen.queryByLabelText('Elige tu clave personal')).toBeNull();
+    expect(document.body.textContent).not.toContain('internal-only');
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al ingreso' }));
+    expect(screen.getByLabelText('Usuario')).toHaveValue('');
+    expect(screen.getByLabelText('Contraseña')).toHaveValue('');
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
@@ -188,7 +189,7 @@ describe('private individual access forms', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'text');
     fireEvent.submit(screen.getByRole('form'));
     await screen.findByText('Primer ingreso: cambia tu clave');
-    expect(screen.getByText('ABCD1234')).toBeVisible();
+    expect(screen.queryByText('ABCD1234')).toBeNull();
     expect(document.body.textContent).not.toContain('rest.secret');
     expect(onSuccess).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Elige tu clave personal')).toHaveAttribute('type', 'password');
@@ -202,9 +203,10 @@ describe('private individual access forms', () => {
     fireEvent.change(screen.getByLabelText('Correo de recuperación'), {
       target: { value: 'nurse@example.invalid' },
     });
-    vi.mocked(establishNursingSession).mockResolvedValueOnce(undefined);
+    vi.mocked(establishNursingSession).mockResolvedValueOnce({ awaitingApproval: true });
     fireEvent.submit(screen.getByRole('form'));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    await screen.findByText(/Tu solicitud no vence/);
+    expect(onSuccess).not.toHaveBeenCalled();
     expect(establishNursingSession).toHaveBeenLastCalledWith(
       'activateNursingAccount',
       {

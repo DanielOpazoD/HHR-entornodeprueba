@@ -283,18 +283,17 @@ describe('RUT sign-in reads without permission caching', () => {
     const [id, secret] = result.activationToken.split('.');
     expect(result).toEqual({ requiresSetup: true, activationToken: expect.any(String) });
     expect(f.documents.get(INVITES + '/' + id)).toMatchObject({
-      status: 'requested',
-      expiresAt: f.now() + 600000,
+      status: 'registration',
     });
     expect(JSON.stringify([...f.documents.values()])).not.toContain(secret);
     expect(f.auth.updateUser).not.toHaveBeenCalled();
     expect(f.documents.get(f.accessPath)).toMatchObject({
       status: 'pending',
-      setupRequest: { id, approved: false },
     });
   });
   it.each([
     { status: 'suspended' },
+    { status: 'awaiting_approval' },
     { status: 'active' },
     { status: 'retired' },
     { credentialOperation: 'new-reset' },

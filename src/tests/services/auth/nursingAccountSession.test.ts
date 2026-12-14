@@ -126,6 +126,15 @@ describe('individual login respects session replacement', () => {
       'synthetic-password'
     );
   });
+  it('does not sign in or replace an existing session after registration', async () => {
+    mocks.callable.mockResolvedValue({ data: { awaitingApproval: true } });
+    await expect(establishNursingSession('activateNursingAccount', {})).resolves.toEqual({
+      awaitingApproval: true,
+    });
+    expect(mocks.persistence).not.toHaveBeenCalled();
+    expect(mocks.signIn).not.toHaveBeenCalled();
+    expect(mocks.clearRoles).not.toHaveBeenCalled();
+  });
   it('returns setup without persistence, session replacement or Firebase sign-in', async () => {
     mocks.callable.mockResolvedValue({ data: { requiresSetup: true, activationToken: 'fake' } });
     await expect(

@@ -70,25 +70,13 @@ describe('LoginPageCard', () => {
     expect(screen.getByRole('button', { name: /^Ingresar$/ })).toBeDisabled();
   });
 
-  it('keeps both first-entry paths and exposes activation as a separate action', () => {
+  it('explains first entry without asking for a code', () => {
     vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
     render(<LoginPageCard {...identityProps} onIndividualLoginSuccess={vi.fn()} />);
-
     fireEvent.click(screen.getByRole('button', { name: 'Primer ingreso' }));
-
-    expect(
-      screen.getByText(
-        'Usa tu RUT completo como usuario y el RUT sin dígito verificador como contraseña. Muestra la referencia al administrador para que apruebe tu ingreso.'
-      )
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Tengo un código de activación' }));
-
-    expect(screen.getByText('Activa tu acceso privado')).toBeVisible();
-    expect(screen.getByLabelText('Código privado de activación')).toBeVisible();
-    expect(
-      screen.getByText('Si administración te entregó un código de activación, ingrésalo aquí.')
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Volver al ingreso' })).toBeVisible();
+    expect(screen.getByText(/RUT sin dígito verificador como contraseña/)).toBeVisible();
+    expect(screen.getByText(/avisa en persona/)).toBeVisible();
+    expect(screen.queryByText(/código de activación/i)).toBeNull();
   });
 
   it('renders a single lazy Google button without injecting GSI scripts even when OAuth client ID is configured', () => {

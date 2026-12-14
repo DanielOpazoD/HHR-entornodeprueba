@@ -1,5 +1,4 @@
 const { accountProfile, manageAccountProfile, resumableStatus } = require('./accountManagement');
-const { approveSetup } = require('./accountInitialPassword');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { HOSPITAL_ID } = require('../runtime/runtimeConfig');
 const { HttpsError } = require('firebase-functions/v2/https');
@@ -239,12 +238,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
           name,
           status,
           role,
-          setupRequest:
-            status === 'pending' &&
-            accountData.setupRequest &&
-            accountData.setupRequest.expiresAt > now()
-              ? accountData.setupRequest
-              : null,
+          approvalVersion: status === 'awaiting_approval' ? accountData.version : null,
           createdAt,
           updatedAt,
           rut: privateData?.rut || '',
@@ -282,11 +276,9 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     }
     if (
       typeof action === 'string' &&
-      ['reset', 'repair_reset', 'update', 'enable', 'delete'].includes(action)
+      ['reset', 'repair_reset', 'update', 'enable', 'delete', 'approve_setup'].includes(action)
     )
       return manageAccountProfile({ auth, firestore, now }, data || {}, context);
-    if (action === 'approve_setup')
-      return approveSetup(firestore, adminAuth.uid, uid, data?.requestId, now);
     if (action === 'invite') return issueInvitation(uid, context);
     if (action === 'recover') {
       if (typeof uid !== 'string' || !/^hhrn_[a-f0-9-]{36}$/.test(uid)) throw genericFailure();

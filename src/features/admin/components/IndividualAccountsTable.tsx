@@ -12,6 +12,7 @@ export type AccountAction =
 const statuses: Record<NursingAccount['status'], string> = {
   provisioning: 'Preparando',
   pending: 'Primer ingreso pendiente',
+  awaiting_approval: 'Por aprobar',
   setting_password: 'Configurando clave',
   active: 'Habilitado',
   suspended: 'Deshabilitado',
@@ -25,6 +26,7 @@ const filters = [
   ['all', 'Todos'],
   ['active', 'Activos'],
   ['pending', 'Pendientes'],
+  ['awaiting_approval', 'Por aprobar'],
   ['suspended', 'Deshabilitados'],
   ['deleted', 'Eliminados'],
 ] as const;
@@ -91,10 +93,10 @@ export default function IndividualAccountsTable({
           />
         </label>
       </div>
-      {group('pending').length > 0 && (
+      {group('awaiting_approval').length > 0 && (
         <p className="text-xs text-slate-600">
-          Primer ingreso con RUT sin dígito verificador. Pulsa Actualizar y compara la referencia
-          con la pantalla del funcionario antes de aprobar.
+          Antes de aprobar, confirma en persona que el funcionario completó el registro y verifica
+          su correo.
         </p>
       )}
       <div
@@ -146,23 +148,15 @@ export default function IndividualAccountsTable({
                         ? 'Eliminación pendiente'
                         : statuses[account.status]}
                   </span>
-                  {account.status === 'pending' && !account.recoveryRequired && (
-                    <div className="mt-1 text-xs text-slate-600">
-                      {!account.setupRequest ? (
-                        'Sin solicitud'
-                      ) : account.setupRequest.approved ? (
-                        'Solicitud aprobada'
-                      ) : (
-                        <button
-                          type="button"
-                          className="rounded bg-teal-700 px-2 py-1.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-                          disabled={busy || currentUid === account.uid}
-                          onClick={() => onAction(account, 'approve_setup')}
-                        >
-                          Aprobar {account.setupRequest.id.slice(0, 8).toUpperCase()}
-                        </button>
-                      )}
-                    </div>
+                  {account.status === 'awaiting_approval' && !account.recoveryRequired && (
+                    <button
+                      type="button"
+                      className="ml-1 rounded bg-teal-700 px-2 py-1.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                      disabled={busy || currentUid === account.uid}
+                      onClick={() => onAction(account, 'approve_setup')}
+                    >
+                      Aprobar
+                    </button>
                   )}
                   {account.recoveryRequired && (
                     <p className="mt-2 text-xs text-amber-800">Operación interrumpida</p>

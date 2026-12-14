@@ -161,11 +161,11 @@ Señal de regresión típica:
 En **Configuración → Usuarios y permisos** o `/role-management`, el administrador puede consultar el padrón mientras su sesión sea válida. Después de 15 minutos debe confirmar su identidad para guardar cambios. La confirmación no repite operaciones. Si falla la lectura, usa **Reintentar** antes de volver a crear una cuenta.
 
 - **Nuevo usuario** requiere un RUT válido y la verificación de identidad. Busca primero por nombre o RUT, con o sin puntos y guion.
-- En **Pendientes** aparecen también las cuentas antiguas. El funcionario escribe su RUT completo como usuario y el RUT sin dígito verificador como contraseña. Esto solo inicia una solicitud. Los códigos aleatorios de contraseña inicial dejan de funcionar.
-- Pulsa **Actualizar** y verifica la identidad en persona. Compara los ocho caracteres en ambas pantallas y pulsa **Aprobar** solo si coinciden. La solicitud vence a los diez minutos. Si ha vencido o fue reemplazada, pide al funcionario que vuelva al ingreso y repita el proceso.
-- El funcionario establece su clave personal y su correo de recuperación. **Restablecer acceso** revoca las sesiones, invalida la contraseña anterior y exige una nueva aprobación.
-- **Modificar** conserva el RUT y cambia nombre o rol. Si había una solicitud pendiente, se cancela. Otro administrador debe modificar tu propia cuenta.
-- **Deshabilitar** suspende el acceso temporalmente. **Habilitar** conserva la clave personal o devuelve al primer ingreso si seguía pendiente.
+- En **Pendientes** aparecen quienes todavía deben registrarse. El funcionario ingresa con el RUT completo y el RUT sin dígito verificador como contraseña inicial. Elige su clave personal, registra su correo y pulsa **Guardar y solicitar aprobación**.
+- La cuenta pasa a **Por aprobar** y permanece bloqueada sin plazo. Cuando el funcionario avise en persona, pulsa **Actualizar** y confirma su identidad, que completó el registro y que reconoce el correo. Revisa el rol y pulsa **Aprobar**. Nunca solicites su clave.
+- Si desconoce el registro o el correo, usa **Restablecer acceso**. Se invalidan las sesiones y se requiere un nuevo registro y aprobación. La recuperación de contraseña por correo solo funciona en cuentas activas.
+- **Modificar** cambia nombre o rol y conserva el RUT. Otro administrador debe modificar tu propia cuenta.
+- **Deshabilitar** suspende el acceso. **Habilitar** conserva el estado anterior, incluida cualquier aprobación pendiente.
 - **Eliminar** retira el acceso de forma permanente y conserva el RUT reservado, las autorías y la auditoría. Consulta **Eliminados** para verificarlo.
 
 La sección de Google se carga al abrirla. La administración del padrón por RUT no requiere finalizar la transición de accesos.

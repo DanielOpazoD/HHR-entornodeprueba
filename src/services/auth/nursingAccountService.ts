@@ -31,9 +31,16 @@ export interface NursingAccount {
   recoveryEmail?: string;
   canEnable?: boolean;
   requiresInitialPasswordOnEnable?: boolean;
-  setupRequest?: { id: string; expiresAt: number; approved: boolean } | null;
+  approvalVersion?: number | null;
   deletedAt?: number | null;
-  status: 'provisioning' | 'pending' | 'setting_password' | 'active' | 'suspended' | 'retired';
+  status:
+    | 'provisioning'
+    | 'pending'
+    | 'awaiting_approval'
+    | 'setting_password'
+    | 'active'
+    | 'suspended'
+    | 'retired';
   createdAt: number;
   updatedAt: number;
   recoveryRequired: boolean;
@@ -63,6 +70,7 @@ export const callAccount = async <T>(
     runtime: defaultFunctionsRuntime,
   });
 
+export type RegistrationPending = { awaitingApproval: true };
 export interface InitialAccountSetup {
   requiresSetup: true;
   activationToken: string;
@@ -73,7 +81,7 @@ export const establishNursingSession = async (
     'signInWithRut' | 'activateNursingAccount' | 'changeNursingPassword' | 'resetNursingPassword',
   data: Record<string, unknown>,
   isCurrent: () => boolean = () => true
-): Promise<void | InitialAccountSetup> => {
+): Promise<void | InitialAccountSetup | RegistrationPending> => {
   await defaultAuthRuntime.ready;
   // A logout still under way would leave this sign-in with its user, generation and token.
   await waitForPendingLogout();
@@ -82,11 +90,13 @@ export const establishNursingSession = async (
   const auth = defaultAuthRuntime.auth;
   const initialUser = auth.currentUser;
   const generation = localStorage.getItem(SESSION_GENERATION_KEY);
-  const response = await callAccount<{ credentialEmail: string } | InitialAccountSetup>(action, {
+  const response = await callAccount<
+    { credentialEmail: string } | InitialAccountSetup | RegistrationPending
+  >(action, {
     ...data,
     apiKey: auth.app.options.apiKey,
   });
-  if ('requiresSetup' in response) {
+  if ('requiresSetup' in response || 'awaitingApproval' in response) {
     if (
       !isRequestCurrent() ||
       auth.currentUser !== initialUser ||
@@ -151,9 +161,7 @@ export const accountErrorMessage = (
     return 'Recarga la aplicación para restablecer el acceso. Los cambios pendientes se conservan.';
   const reason = (error as { details?: { reason?: string } })?.details?.reason;
   if (reason === 'setup-stale')
-    return 'La solicitud cambió o venció. Actualiza la lista y vuelve a comparar la referencia.';
-  if (reason === 'setup-approval')
-    return 'Espera a que el administrador apruebe tu referencia y vuelve a pulsar Establecer clave e ingresar.';
+    return 'La cuenta cambió. Actualiza la lista y revisa los datos antes de aprobar.';
   const code = (error as { code?: string })?.code;
   if (action === 'admin-list' && code === 'functions/resource-exhausted')
     return 'El padrón supera el límite de 500 cuentas. No se cargó una lista parcial.';

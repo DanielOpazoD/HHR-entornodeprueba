@@ -126,21 +126,6 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
       credentials.signInWithRut({ rut: '333333333', password: '33333330' }, {})
     ).rejects.toThrow();
     const initial = await credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {});
-    await expect(
-      credentials.activateAccount(
-        {
-          rut: '333333333',
-          password,
-          recoveryEmail: 'viewer@example.invalid',
-          activationToken: initial.activationToken,
-        },
-        {}
-      )
-    ).rejects.toMatchObject({ code: 'failed-precondition' });
-    await administration.manageAccount(
-      { uid, action: 'approve_setup', requestId: initial.activationToken.split('.')[0] },
-      adminContext
-    );
     await credentials.activateAccount(
       {
         rut: '333333333',
@@ -149,6 +134,18 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
         activationToken: initial.activationToken,
       },
       {}
+    );
+    expect((await auth.getUser(uid)).disabled).toBe(true);
+    await expect(
+      requestAuth('signInWithPassword', {
+        email: `${uid}@accounts.hhr.invalid`,
+        password,
+        returnSecureToken: true,
+      })
+    ).rejects.toThrow();
+    await administration.manageAccount(
+      { uid, action: 'approve_setup', approvalVersion: 1 },
+      adminContext
     );
     const signed = await requestAuth('signInWithPassword', {
       email: `${uid}@accounts.hhr.invalid`,
@@ -307,14 +304,6 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
     };
     expect(invitation.requiresSetup).toBe(true);
     expect((await auth.getUser(invitation.uid)).disabled).toBe(true);
-    await administration.manageAccount(
-      {
-        uid: invitation.uid,
-        action: 'approve_setup',
-        requestId: invitation.activationToken.split('.')[0],
-      },
-      adminContext
-    );
     const activation = await credentials.activateAccount(
       {
         rut: '11111111-1',
@@ -335,11 +324,17 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
         {}
       )
     ).rejects.toThrow();
+    expect(activation).toEqual({ awaitingApproval: true });
+    expect((await auth.getUser(invitation.uid)).disabled).toBe(true);
+    await administration.manageAccount(
+      { uid: invitation.uid, action: 'approve_setup', approvalVersion: 1 },
+      adminContext
+    );
     const signIn = await credentials.signInWithRut(
       { rut: '11.111.111-1', password, apiKey: 'synthetic-key' },
       {}
     );
-    expect(signIn.credentialEmail).toBe(activation.credentialEmail);
+    expect(signIn.credentialEmail).toBe(`${invitation.uid}@accounts.hhr.invalid`);
     const signed = await requestAuth('signInWithPassword', {
       email: signIn.credentialEmail,
       password,

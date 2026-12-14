@@ -119,8 +119,8 @@ export default function NewAccountForm({
         </label>
         <p className="text-xs text-slate-500 sm:col-span-2">
           El funcionario ingresará con el RUT completo y como clave el RUT sin dígito verificador.
-          Compara la referencia de su pantalla y aprueba su solicitud antes de que guarde su clave
-          personal y correo.
+          Después de guardar su clave personal y correo, quedará en «Por aprobar» hasta que
+          confirmes su registro en persona.
         </p>
         {error && (
           <p role="alert" className="text-sm text-red-800 sm:col-span-2">

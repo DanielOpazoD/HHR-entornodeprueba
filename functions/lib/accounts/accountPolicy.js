@@ -9,7 +9,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
  * @typedef {import('firebase-admin/auth').Auth} AccountAuth
  * @typedef {import('firebase-admin/auth').UserRecord} AccountAuthUserRecord
  * @typedef {CallableContextLike | import('firebase-functions/v2/https').CallableRequest<unknown>} AccountCallableContext
- * @typedef {'provisioning' | 'pending' | 'setting_password' | 'active' | 'suspended' | 'retired'} AccountStatus
+ * @typedef {'provisioning' | 'pending' | 'awaiting_approval' | 'setting_password' | 'active' | 'suspended' | 'retired'} AccountStatus
  */
 
 /**
@@ -24,7 +24,6 @@ const { HttpsError } = require('firebase-functions/v2/https');
  *   operationId?: string;
  *   credentialOperation?: string | null;
  *   credentialStartedAt?: number | null;
- *   setupRequest?: { id: string; expiresAt: number; approved: boolean } | null;
  *   initialPasswordEnabled?: boolean;
  *   initialPasswordHash?: string | null;
  *   initialPasswordExpiresAt?: number | null;
@@ -57,7 +56,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
  * @typedef {{
  *   uid: string;
  *   secretHash?: string;
- *   expiresAt: number;
+ *   expiresAt?: number;
  *   version: number;
  *   status: string;
  *   consumedAt?: number;

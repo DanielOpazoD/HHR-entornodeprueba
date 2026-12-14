@@ -1,4 +1,3 @@
-const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCurrentIndividualAccountRole } = require('./accountAccess');
 const { timingSafeEqual } = require('node:crypto');
 const logger = require('firebase-functions/logger');
@@ -74,16 +73,16 @@ const createAccountCredentials = ({
    * @param {string} operationId
    * @param {string} password
    * @param {number} version
-   * @returns {Promise<{ credentialEmail: string }>}
+   * @param {boolean} registration
    */
-  const finalizePassword = async (uid, operationId, password, version) => {
+  const savePassword = async (uid, operationId, password, version, registration) => {
     const ref = firestore.collection(ACCESS).doc(uid);
     // Serialize credential changes across activation/recovery. A suspension can revoke
     // immediately, but a new activation cannot race a still-running Auth write.
     try {
-      await auth.updateUser(uid, { password, disabled: false });
+      await auth.updateUser(uid, { password, disabled: registration });
       await auth.revokeRefreshTokens(uid);
-      await publishVersion(uid, version);
+      if (!registration) await publishVersion(uid, version);
     } catch {
       // An uncertain provider result keeps the credential lock and access closed.
       // Operational repair must confirm the Auth write before issuing a fresh invitation.
@@ -100,7 +99,9 @@ const createAccountCredentials = ({
         current.status === 'setting_password';
       tx.update(ref, {
         status: valid
-          ? 'active'
+          ? registration
+            ? 'awaiting_approval'
+            : 'active'
           : current.status === 'setting_password'
             ? 'suspended'
             : current.status,
@@ -112,7 +113,11 @@ const createAccountCredentials = ({
         tx,
         uid,
         uid,
-        valid ? 'password_established' : 'password_operation_revoked',
+        valid
+          ? registration
+            ? 'registration_submitted'
+            : 'password_established'
+          : 'password_operation_revoked',
         now()
       );
       return valid;
@@ -123,13 +128,23 @@ const createAccountCredentials = ({
       await completeCredentialOperation(firestore, uid, operationId);
       throw genericFailure();
     }
+  };
+
+  /**
+   * @param {string} uid
+   * @param {string} operationId
+   * @param {string} password
+   * @param {number} version
+   */
+  const finalizePassword = async (uid, operationId, password, version) => {
+    await savePassword(uid, operationId, password, version, false);
     return { credentialEmail: `${uid}@accounts.hhr.invalid` };
   };
 
   /**
    * @param {ActivateAccountInput | null | undefined} data
    * @param {import('./accountPolicy').AccountCallableContext} context
-   * @returns {Promise<{ credentialEmail: string }>}
+   * @returns {Promise<{ awaitingApproval: true }>}
    */
   const activateAccount = async (data, context) => {
     const recoveryEmail = normalizeRecoveryEmail(data?.recoveryEmail);
@@ -152,8 +167,12 @@ const createAccountCredentials = ({
       );
       if (
         !invite ||
-        !['issued', 'requested'].includes(invite.status) ||
-        invite.expiresAt <= now() ||
+        (invite.status !== 'registration' &&
+          !(
+            invite.status === 'issued' &&
+            typeof invite.expiresAt === 'number' &&
+            invite.expiresAt > now()
+          )) ||
         typeof invite.secretHash !== 'string' ||
         invite.secretHash.length !== 64 ||
         !timingSafeEqual(Buffer.from(digest(secret)), Buffer.from(invite.secretHash))
@@ -163,12 +182,6 @@ const createAccountCredentials = ({
       const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
         (await tx.get(accessRef)).data()
       );
-      if (invite.status === 'requested' && account?.setupRequest?.id !== id) throw genericFailure();
-      if (invite.status === 'requested') {
-        throw new HttpsError('failed-precondition', 'Falta la aprobación del administrador.', {
-          reason: 'setup-approval',
-        });
-      }
       const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
         (await tx.get(firestore.collection(PRIVATE).doc(invite.uid))).data()
       );
@@ -188,7 +201,9 @@ const createAccountCredentials = ({
     });
     if (typeof data?.password !== 'string') throw genericFailure();
     // Consumed before the external Auth write; crashes fail closed until an admin repairs the operation.
-    return finalizePassword(claimed.uid, operationId, data.password, claimed.version);
+    // All registration paths, including previously issued invitations, require approval.
+    await savePassword(claimed.uid, operationId, data.password, claimed.version, true);
+    return { awaitingApproval: true };
   };
 
   let firestoreStarted = false;
@@ -229,7 +244,6 @@ const createAccountCredentials = ({
       uid,
       rut,
       password: data?.password,
-      now,
     });
     if (initial) return initial;
     const setupCheckedAt = performance.now();
