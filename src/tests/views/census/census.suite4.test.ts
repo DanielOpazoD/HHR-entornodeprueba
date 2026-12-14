@@ -2,7 +2,6 @@ import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/c
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import {
   executeResetDayController,
-  RESET_DAY_CONFIRM_DIALOG,
   resolveResetDayPermission,
 } from '@/features/census/controllers/censusResetDayController';
 import {
@@ -162,152 +161,75 @@ describe('censusOperationalStateController', () => {
 });
 
 describe('censusResetDayController', () => {
-  describe('censusResetDayController', () => {
-    it('allows admin users to delete records regardless of date', () => {
-      const result = resolveResetDayPermission({
-        role: 'admin',
-        isToday: false,
-      });
+  const actions = () => ({
+    warning: vi.fn(),
+    confirm: vi.fn().mockResolvedValue(true),
+    resetDay: vi.fn(),
+  });
 
-      expect(result.canDeleteRecord).toBe(true);
-      expect(result.denialTitle).toBe('Acceso Denegado');
-      expect(result.denialMessage).toBe('');
+  it.each([
+    ['nurse_hospital', false, 'Solo el administrador puede eliminar registros de días anteriores'],
+    ['viewer', true, 'No tienes permisos para reiniciar este registro.'],
+    [undefined, true, 'No tienes permisos para reiniciar este registro.'],
+    [' admin', false, 'Solo el administrador puede eliminar registros de días anteriores'],
+  ] as const)('denies %s (today = %s) before confirmation', async (role, isToday, message) => {
+    const runtime = actions();
+    const permission = resolveResetDayPermission({ role, isToday });
+    expect(permission.canDeleteRecord).toBe(false);
+    expect(await executeResetDayController(permission, runtime)).toEqual({
+      ok: true,
+      value: { outcome: 'denied' },
     });
+    expect(runtime.warning).toHaveBeenCalledExactlyOnceWith(
+      'Acceso Denegado',
+      expect.stringContaining(message)
+    );
+    expect(runtime.confirm).not.toHaveBeenCalled();
+    expect(runtime.resetDay).not.toHaveBeenCalled();
+  });
 
-    it('blocks non-admin users on previous dates with explicit message', () => {
-      const result = resolveResetDayPermission({
-        role: 'nurse_hospital',
-        isToday: false,
+  it.each([
+    ['admin', false, true],
+    ['admin', true, false],
+    ['admin', true, true],
+    ['nurse_hospital', true, true],
+  ] as const)(
+    'requires explicit confirmation for %s (today = %s, confirmed = %s)',
+    async (role, isToday, confirmed) => {
+      const runtime = actions();
+      runtime.confirm.mockResolvedValue(confirmed);
+      const permission = resolveResetDayPermission({ role, isToday });
+      expect(permission).toEqual({ canDeleteRecord: true, denialMessage: '' });
+      expect(await executeResetDayController(permission, runtime)).toEqual({
+        ok: true,
+        value: { outcome: confirmed ? 'reset' : 'cancelled' },
       });
-
-      expect(result.canDeleteRecord).toBe(false);
-      expect(result.denialMessage).toContain(
-        'Solo el administrador puede eliminar registros de días anteriores'
+      expect(runtime.confirm).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          title: 'Reiniciar registro del día',
+          confirmText: 'Sí, reiniciar',
+          cancelText: 'Cancelar',
+          variant: 'danger',
+          requireInputConfirm: 'Eliminardia',
+        })
       );
+      expect(runtime.resetDay).toHaveBeenCalledTimes(confirmed ? 1 : 0);
+      expect(runtime.warning).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not reset when the confirmation fails', async () => {
+    const runtime = actions();
+    runtime.confirm.mockRejectedValue(new Error('dialog failed'));
+    const permission = resolveResetDayPermission({ role: 'admin', isToday: true });
+    expect(await executeResetDayController(permission, runtime)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIRMATION_FAILED',
+        message: expect.stringContaining('No se pudo confirmar'),
+      },
     });
-
-    it('allows nursing users to delete records on the current day', () => {
-      const result = resolveResetDayPermission({
-        role: 'nurse_hospital',
-        isToday: true,
-      });
-
-      expect(result.canDeleteRecord).toBe(true);
-      expect(result.denialMessage).toBe('');
-    });
-
-    it('blocks current-day reset for roles without delete permission', () => {
-      const result = resolveResetDayPermission({
-        role: 'viewer',
-        isToday: true,
-      });
-
-      expect(result.canDeleteRecord).toBe(false);
-      expect(result.denialMessage).toBe('No tienes permisos para reiniciar este registro.');
-    });
-
-    it('exposes a stable confirmation descriptor for reset day action', () => {
-      expect(RESET_DAY_CONFIRM_DIALOG).toMatchObject({
-        title: 'Reiniciar registro del día',
-        confirmText: 'Sí, reiniciar',
-        cancelText: 'Cancelar',
-        variant: 'danger',
-      });
-    });
-
-    it('runtime warns and skips confirm when permission is denied', async () => {
-      const warning = vi.fn();
-      const confirm = vi.fn();
-      const resetDay = vi.fn();
-      const permission = resolveResetDayPermission({
-        role: 'nurse_hospital',
-        isToday: false,
-      });
-
-      const result = await executeResetDayController(permission, {
-        warning,
-        confirm,
-        resetDay,
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: { outcome: 'denied' },
-      });
-      expect(warning).toHaveBeenCalledWith(
-        'Acceso Denegado',
-        expect.stringContaining('Solo el administrador')
-      );
-      expect(confirm).not.toHaveBeenCalled();
-      expect(resetDay).not.toHaveBeenCalled();
-    });
-
-    it('runtime does not reset when user cancels confirmation', async () => {
-      const warning = vi.fn();
-      const confirm = vi.fn().mockResolvedValue(false);
-      const resetDay = vi.fn();
-      const permission = resolveResetDayPermission({
-        role: 'admin',
-        isToday: true,
-      });
-
-      const result = await executeResetDayController(permission, {
-        warning,
-        confirm,
-        resetDay,
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: { outcome: 'cancelled' },
-      });
-      expect(confirm).toHaveBeenCalledTimes(1);
-      expect(resetDay).not.toHaveBeenCalled();
-      expect(warning).not.toHaveBeenCalled();
-    });
-
-    it('runtime resets record when confirmation is accepted', async () => {
-      const warning = vi.fn();
-      const confirm = vi.fn().mockResolvedValue(true);
-      const resetDay = vi.fn();
-      const permission = resolveResetDayPermission({
-        role: 'admin',
-        isToday: true,
-      });
-
-      const result = await executeResetDayController(permission, {
-        warning,
-        confirm,
-        resetDay,
-      });
-
-      expect(result).toEqual({
-        ok: true,
-        value: { outcome: 'reset' },
-      });
-      expect(confirm).toHaveBeenCalledWith(RESET_DAY_CONFIRM_DIALOG);
-      expect(resetDay).toHaveBeenCalledTimes(1);
-      expect(warning).not.toHaveBeenCalled();
-    });
-
-    it('runtime surfaces explicit error when confirmation flow fails', async () => {
-      const permission = resolveResetDayPermission({
-        role: 'admin',
-        isToday: true,
-      });
-
-      const result = await executeResetDayController(permission, {
-        warning: vi.fn(),
-        confirm: vi.fn().mockRejectedValue(new Error('dialog failed')),
-        resetDay: vi.fn(),
-      });
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.code).toBe('CONFIRMATION_FAILED');
-        expect(result.error.message).toContain('No se pudo confirmar');
-      }
-    });
+    expect(runtime.resetDay).not.toHaveBeenCalled();
   });
 });
 

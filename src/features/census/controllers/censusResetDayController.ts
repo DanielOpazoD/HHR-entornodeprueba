@@ -4,26 +4,21 @@ import {
   failWithCode,
   ok,
 } from '@/features/census/controllers/controllerResult';
-import {
-  canDeleteTodayDailyRecord,
-  canResetOrDeleteDailyRecord,
-  isAdminAppRole,
-} from '@/shared/access/operationalAccessPolicy';
+import { canResetOrDeleteDailyRecord } from '@/shared/access/operationalAccessPolicy';
 
-export interface ResetDayPermissionResult {
+interface ResetDayPermissionResult {
   canDeleteRecord: boolean;
-  denialTitle: string;
   denialMessage: string;
 }
 
-export interface ResetDayRuntimeActions {
+interface ResetDayRuntimeActions {
   warning: (title: string, message: string) => void;
   confirm: (descriptor: ControllerConfirmDescriptor) => Promise<boolean>;
   resetDay: () => void;
 }
 
-export type ResetDayExecutionOutcome = 'denied' | 'cancelled' | 'reset';
-export type ResetDayRuntimeResult = ControllerResult<
+type ResetDayExecutionOutcome = 'denied' | 'cancelled' | 'reset';
+type ResetDayRuntimeResult = ControllerResult<
   { outcome: ResetDayExecutionOutcome },
   'CONFIRMATION_FAILED'
 >;
@@ -43,43 +38,9 @@ export const resolveResetDayPermission = ({
   role,
   isToday,
 }: ResolveResetDayPermissionParams): ResetDayPermissionResult => {
-  if (canResetOrDeleteDailyRecord({ role, isToday })) {
-    return {
-      canDeleteRecord: true,
-      denialTitle: DELETE_DENIED_TITLE,
-      denialMessage: '',
-    };
-  }
-
-  if (isAdminAppRole(role)) {
-    return {
-      canDeleteRecord: true,
-      denialTitle: DELETE_DENIED_TITLE,
-      denialMessage: '',
-    };
-  }
-
-  if (!isToday) {
-    return {
-      canDeleteRecord: false,
-      denialTitle: DELETE_DENIED_TITLE,
-      denialMessage: NON_ADMIN_OLD_DATE_MESSAGE,
-    };
-  }
-
-  if (!canDeleteTodayDailyRecord(role)) {
-    return {
-      canDeleteRecord: false,
-      denialTitle: DELETE_DENIED_TITLE,
-      denialMessage: NO_PERMISSION_MESSAGE,
-    };
-  }
-
-  return {
-    canDeleteRecord: true,
-    denialTitle: DELETE_DENIED_TITLE,
-    denialMessage: '',
-  };
+  const canDeleteRecord = canResetOrDeleteDailyRecord({ role, isToday });
+  const denied = isToday ? NO_PERMISSION_MESSAGE : NON_ADMIN_OLD_DATE_MESSAGE;
+  return { canDeleteRecord, denialMessage: canDeleteRecord ? '' : denied };
 };
 
 export interface ResetDayMenuEntryState {
@@ -103,7 +64,7 @@ export const resolveResetDayMenuEntryState = ({
   title: canDeleteRecord ? 'Eliminar todos los datos del día' : deniedMessage,
 });
 
-export const RESET_DAY_CONFIRM_DIALOG: ControllerConfirmDescriptor = {
+const RESET_DAY_CONFIRM_DIALOG: ControllerConfirmDescriptor = {
   title: 'Reiniciar registro del día',
   message:
     '¿Está seguro de que desea ELIMINAR todos los datos del día?\n\nEsto eliminará el registro completo y podrá crear uno nuevo (copiar del anterior o en blanco).',
@@ -118,7 +79,7 @@ export const executeResetDayController = async (
   actions: ResetDayRuntimeActions
 ): Promise<ResetDayRuntimeResult> => {
   if (!permission.canDeleteRecord) {
-    actions.warning(permission.denialTitle, permission.denialMessage);
+    actions.warning(DELETE_DENIED_TITLE, permission.denialMessage);
     return ok({ outcome: 'denied' });
   }
 

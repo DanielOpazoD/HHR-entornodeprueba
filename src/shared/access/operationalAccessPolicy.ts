@@ -181,28 +181,18 @@ export const canUseCensusUtilityActions = ({
   accessProfile?: CensusAccessProfile;
 }): boolean => !readOnly && !isSpecialistCensusAccessProfile(accessProfile);
 
+export const canDeleteTodayDailyRecord = (role: SupportedRole): boolean =>
+  canDoAction(knownRole(role), ACTIONS.RECORD_DELETE);
+
+export const isAdminAppRole = (role: SupportedRole): boolean => isAdmin(knownRole(role));
+
 export const canResetOrDeleteDailyRecord = ({
   role,
   isToday,
 }: {
   role: SupportedRole;
   isToday: boolean;
-}): boolean => {
-  if (isAdmin(knownRole(role))) {
-    return true;
-  }
-
-  if (!isToday) {
-    return false;
-  }
-
-  return canDoAction(knownRole(role), ACTIONS.RECORD_DELETE);
-};
-
-export const canDeleteTodayDailyRecord = (role: SupportedRole): boolean =>
-  canDoAction(knownRole(role), ACTIONS.RECORD_DELETE);
-
-export const isAdminAppRole = (role: SupportedRole): boolean => isAdmin(knownRole(role));
+}): boolean => isAdminAppRole(role) || (isToday && canDeleteTodayDailyRecord(role));
 
 export const canAccessAuditViewForRole = (role: SupportedRole): boolean =>
   getVisibleAppModules(role).includes('AUDIT') && canDoAction(knownRole(role), ACTIONS.AUDIT_READ);
