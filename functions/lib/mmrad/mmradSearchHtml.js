@@ -294,6 +294,7 @@ const examKey = exam =>
   ]);
 
 module.exports = {
+  extractIdPrestacion,
   MmradDocumentUnavailable,
   examKey,
   extractEmbeddedPdfBufferFromHtml,

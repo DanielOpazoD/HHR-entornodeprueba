@@ -13,6 +13,7 @@ const {
 const { HOSPITAL_ID, resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
 const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiagoCallable');
 const { isAdminOrHospitalNurseRole, isAdminRole } = require('../auth/rolePredicates');
+const { createEpisodeRadiology } = require('../mmrad/episodeRadiology');
 const { createEpisodeLabBridge } = require('../laboratory/episodeLabBridge');
 const { labProxySecrets } = require('../laboratory/labProxySantiago');
 const { createEpisodeLabs } = require('./episodeLabs');
@@ -52,6 +53,7 @@ function createDeviceHandoffHandlers({
   FieldValue,
   now = Date.now,
   labBridge,
+  mmrad,
 }) {
   const devices = firestore.collection(collection);
   const accounts = firestore.collection(ACCESS);
@@ -132,10 +134,11 @@ function createDeviceHandoffHandlers({
     if (isAdminRole(grant.role)) {
       const runHash = await administratorRunHash(user, uid, get);
       if (!compareHash(grant.runHash, runHash)) throw disconnected();
-      return;
+      return grant.role;
     }
     const account = (await get(accounts.doc(uid))).data();
     assertManagedHandoffAccount(account, grant.version);
+    return account.role;
   }
 
   async function register(data, context) {
@@ -238,11 +241,12 @@ function createDeviceHandoffHandlers({
       throw disconnected();
     const { uid } = grant;
     const user = await loadGrantUser(grant);
-    await assertGrantAccess(uid, user, grant, read);
+    const role = await assertGrantAccess(uid, user, grant, read);
     return {
       auth: { uid, token: { email: user.email } },
       deviceId,
       grant,
+      role,
       proofHash: nowProofHash,
     };
   }
@@ -267,6 +271,7 @@ function createDeviceHandoffHandlers({
       if (!compareHash(actor.grant.runHash, normalizedRunHash(profile?.rut))) throw disconnected();
     }
   }
+  const radiology = createEpisodeRadiology(mmrad);
   const remoteLabs = createEpisodeLabBridge(labBridge);
   const labs = createEpisodeLabs({
     firestore,
@@ -290,6 +295,16 @@ function createDeviceHandoffHandlers({
   return {
     register,
     async operate(data) {
+      if (['mmrad-list', 'mmrad-text', 'mmrad-pdf'].includes(data?.action)) {
+        const actor = await authorize(data);
+        await assertLabProfile(actor, read);
+        const result = await radiology(actor, data);
+        const current = await authorize(data);
+        if (current.auth.uid !== actor.auth.uid || current.role !== actor.role)
+          throw disconnected();
+        await assertLabProfile(current, read);
+        return result;
+      }
       if (['labs-read', 'labs-select', 'labs-sync'].includes(data?.action)) return labs(data);
       if (
         ['labs-remote-start', 'labs-remote-poll', 'labs-remote-list', 'labs-remote-pdf'].includes(
@@ -341,7 +356,7 @@ function createNursingHandoffDeviceFunctions(deps, env = process.env) {
       {
         region: SANTIAGO_REGION,
         invoker: 'public',
-        secrets: labProxySecrets,
+        secrets: [...labProxySecrets, 'MMRAD_USERNAME', 'MMRAD_PASSWORD'],
         serviceAccount: `${resolveFirebaseProjectId()}@appspot.gserviceaccount.com`,
         memory: '256MiB',
         cpu: 'gcf_gen1',

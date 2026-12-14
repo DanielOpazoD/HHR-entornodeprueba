@@ -543,3 +543,82 @@ describe('Syslab remoto por equipo registrado', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('TAC de MMRAD en el editor de Eloísa', () => {
+  const request = {
+    ...status,
+    action: 'mmrad-list',
+    patientRun: '22222222-2',
+    admission: '2026-11-20',
+    episode: 'd'.repeat(64),
+  };
+  const exam = {
+    mod: 'TC',
+    nombre_examen: 'TAC sintético',
+    fecha_examen: '13/11/2026 12:30',
+    informe_html_url: 'https://ris.mmrad.cl/html?idprestacion=55',
+    pdf_url: 'https://ris.mmrad.cl/pdf?idprestacion=55',
+  };
+  const row = { patientId: '22.222.222-2', exam };
+  const report = { findings: 'Prueba de texto.', impression: 'Conclusión de prueba.' };
+  const setup = () => {
+    const { deps, documents } = fixture();
+    const search = vi.fn(async () => [
+      row,
+      { ...row, exam: { ...exam, mod: 'DX' } },
+      { ...row, exam: { ...exam, fecha_examen: '12/11/2026' } },
+    ]);
+    const pdf = vi.fn(async () => ({ ok: true, buffer: Buffer.from('%PDF-test') }));
+    const mmrad = {
+      session: (work: (login: object) => unknown) =>
+        work({ cookies: 'mock', searchActionUrl: 'mock' }),
+      search,
+      pdf,
+      hydrate: async () => [{ report }],
+    };
+    return { documents, search, pdf, ...createDeviceHandoffHandlers({ ...deps, mmrad }) };
+  };
+  it('entrega solo TAC del RUN comprobado y resuelve el texto y PDF sin aceptar enlaces del cliente', async () => {
+    const { register, operate, search, pdf } = setup();
+    await expect(operate(request)).rejects.toBeDefined();
+    expect(search).not.toHaveBeenCalled();
+    await register(enrollment, context);
+    const { studies } = await operate(request);
+    expect(studies).toEqual([
+      {
+        id: expect.stringMatching(/^[a-f0-9]{64}$/),
+        name: exam.nombre_examen,
+        date: '13-11-2026 12:30',
+        pdf: true,
+        text: true,
+      },
+    ]);
+    expect(search).toHaveBeenCalledWith('22222222-2', 'mock', 'mock', '2026-11-13');
+    const examId = studies[0].id;
+    await expect(operate({ ...request, examId, action: 'mmrad-text' })).resolves.toEqual({
+      examId,
+      report,
+    });
+    const open = { ...request, examId, action: 'mmrad-pdf', link: 'https://ignored.invalid' };
+    await expect(operate({ ...open, episode: 'a'.repeat(64) })).rejects.toMatchObject({
+      code: 'invalid-argument',
+    });
+    search.mockResolvedValueOnce([{ ...row, patientId: '11111111-1' }]);
+    await expect(operate(open)).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(pdf).not.toHaveBeenCalled();
+    await expect(operate(open)).resolves.toEqual({
+      examId,
+      pdfBase64: Buffer.from('%PDF-test').toString('base64'),
+    });
+    expect(pdf).toHaveBeenCalledWith(exam.pdf_url, 'mock');
+  });
+  it('revalida la cuenta tras la espera de MMRAD', async () => {
+    const { register, operate, documents, search } = setup();
+    await register(enrollment, context);
+    search.mockImplementationOnce(async () => {
+      documents.delete('hhr_nursing_handoff_devices/' + deviceId);
+      return [row];
+    });
+    await expect(operate(request)).rejects.toMatchObject({ code: 'unauthenticated' });
+  });
+});
