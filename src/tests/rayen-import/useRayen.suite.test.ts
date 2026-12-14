@@ -9,7 +9,6 @@ import {
   getRayenFillAttemptId,
   getRayenFillProgressSnapshot,
   invalidateRayenFillAttempt,
-  isRayenFillAttemptCurrent,
   RAYEN_FILL_STALE_AFTER_MS,
   registerRayenFillAbort,
   reportRayenFillProgress,
@@ -93,7 +92,6 @@ describe('useRayenFillStatus', () => {
         attemptId: cancelledAttemptId + 1,
         staffingOutcome: 'resolved',
       });
-      expect(isRayenFillAttemptCurrent(cancelledAttemptId)).toBe(false);
 
       act(() => {
         expect(reportRayenStaffingOutcome('pending', cancelledAttemptId)).toBe(false);

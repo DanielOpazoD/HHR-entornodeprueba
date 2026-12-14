@@ -17,7 +17,7 @@ import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
 import { RayenImportToolbarModals } from './RayenImportToolbarModals';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
-import { localSyncAttentionLevel } from './localSyncPresentation';
+import { getLocalSyncStatus } from './localSyncPresentation';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 import { RayenSyncStatusLine } from './RayenSyncStatusLine';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -58,12 +58,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const queue = useSyncQueueMonitor({
     operationLimit: connectionMonitorOpen ? operationLimit + 1 : 0,
   });
-  const queueAttentionLevel = localSyncAttentionLevel(queue.stats);
-  const queueAttention = queueAttentionLevel !== null;
-  const hasLocalSyncQueueDetails =
-    queue.stats.pending + queue.stats.failed + queue.stats.conflict > 0 ||
-    queue.stats.readState === 'unavailable' ||
-    queue.stats.recentOperationsReadState === 'unavailable';
+  const { attention, hasDetails } = getLocalSyncStatus(queue.stats);
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const preflightRef = React.useRef(false);
@@ -151,8 +146,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
     [recordForSelectedDate?.rayenSyncHistory]
   );
-
-  const historyAttentionLevel = queueAttentionLevel ?? 'info';
 
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
@@ -254,7 +247,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           extension={extension}
           working={working}
           syncQueueDetail={
-            hasLocalSyncQueueDetails ? (
+            hasDetails ? (
               <React.Suspense fallback={null}>
                 <RayenSyncQueueDetails
                   stats={queue.stats}
@@ -272,7 +265,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           }
           lastSyncLine={
             <RayenSyncStatusLine
-              pending={working ? null : queueAttentionLevel}
+              pending={working ? null : attention}
               onOpen={() => setConnectionMonitorOpen(true)}
             >
               <RayenImportFlowStatus
@@ -300,12 +293,12 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             className="relative inline-flex size-7 min-h-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
             <History size={14} aria-hidden="true" />
-            {queueAttention && (
+            {attention && (
               <span
                 className={`absolute -right-0.5 -top-0.5 size-2 rounded-full border border-white ${
-                  working ? SYNC_TONE_INFO_VARIANT.idle.dot : SYNC_TONE[historyAttentionLevel].dot
+                  working ? SYNC_TONE_INFO_VARIANT.idle.dot : SYNC_TONE[attention].dot
                 }`}
-                data-tone={working ? undefined : historyAttentionLevel}
+                data-tone={working ? undefined : attention}
                 data-testid="rayen-sync-history-indicator"
                 aria-hidden="true"
               />

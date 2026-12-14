@@ -1,41 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
 
-const mocks = vi.hoisted(() => ({
-  useRayenImport: vi.fn(),
-  refreshExtension: vi.fn(),
-  useDailyRecordData: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => createIdleRayenFillProgress(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => ({
-    ...createReadyRayenExtensionHealth({ report: null, message: 'Extensión operativa.' }),
-    refresh: mocks.refreshExtension,
-  }),
-}));
-
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
-}));
 vi.mock('@/features/rayen-import/components/RayenImportFlowStatus', () => ({
   RayenImportFlowStatus: () => null,
 }));
@@ -61,10 +29,7 @@ vi.mock('@/features/rayen-import/components/RayenNursingShiftProposalModal', () 
 
 describe('RayenImportButton staffing review', () => {
   beforeEach(() => {
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
-    mocks.refreshExtension.mockResolvedValue(
-      createReadyRayenExtensionHealth({ report: null, message: 'Extensión operativa.' })
-    );
+    resetRayenButton({ report: null, message: 'Extensión operativa.' });
     mocks.useRayenImport.mockReturnValue(
       createRayenImportState({
         hasSkippedItems: false,
@@ -89,7 +54,7 @@ describe('RayenImportButton staffing review', () => {
   });
 
   it('requires only Ficha Medico for the independent staffing read', async () => {
-    mocks.refreshExtension.mockResolvedValue({
+    mocks.refreshHealth.mockResolvedValue({
       connection: 'blocked',
       report: {
         fichaMedico: { status: 'ready' },
@@ -114,7 +79,7 @@ describe('RayenImportButton staffing review', () => {
   });
 
   it('waits for the selected census record before reading staffing', () => {
-    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-08-07' } });
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-08-07' });
     const refreshStaffingProposal = vi.fn();
     mocks.useRayenImport.mockReturnValue({
       ...mocks.useRayenImport(),

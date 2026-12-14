@@ -1,5 +1,4 @@
 import { CircleAlert, Info, type LucideIcon } from 'lucide-react';
-import type { RayenSyncBarTone } from './rayenSyncBarViewModel';
 
 /**
  * Única fuente del tono del cuadro de sincronización. Hay tres niveles y solo tres:
@@ -13,8 +12,6 @@ import type { RayenSyncBarTone } from './rayenSyncBarViewModel';
  * (borde marcado, ! en círculo y texto en negrita con lo que hay que hacer), no por color.
  */
 export type SyncToneLevel = 'info' | 'review' | 'action';
-
-export const SYNC_TONE_LEVELS: readonly SyncToneLevel[] = ['info', 'review', 'action'];
 
 export interface SyncToneClasses {
   /** Texto de una línea de estado. */
@@ -78,23 +75,4 @@ export const SYNC_TONE_INFO_VARIANT = {
 export const SYNC_TONE_ICON: Record<Exclude<SyncToneLevel, 'info'>, LucideIcon> = {
   review: Info,
   action: CircleAlert,
-};
-
-const rank: Record<SyncToneLevel, number> = { info: 0, review: 1, action: 2 };
-
-/** El nivel más exigente entre los presentes; `null` cuando no hay nada que mostrar. */
-export const highestSyncTone = (
-  ...levels: Array<SyncToneLevel | null | undefined>
-): SyncToneLevel | null =>
-  levels.reduce<SyncToneLevel | null>(
-    (highest, level) => (level && (!highest || rank[level] > rank[highest]) ? level : highest),
-    null
-  );
-
-/** La línea de estado nunca llega al nivel `action`: una lectura de Eloísa pendiente no pierde ediciones. */
-export const SYNC_BAR_TONE_LEVEL: Record<RayenSyncBarTone, SyncToneLevel> = {
-  neutral: 'info',
-  progress: 'info',
-  success: 'info',
-  warning: 'review',
 };

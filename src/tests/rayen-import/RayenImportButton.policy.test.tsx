@@ -1,46 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
-
-const mocks = vi.hoisted(() => ({
-  triggerImport: vi.fn(),
-  refreshHealth: vi.fn(),
-  useRayenImport: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => ({}),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => createIdleRayenFillProgress(),
-}));
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => ({
-    ...createReadyRayenExtensionHealth(),
-    refresh: mocks.refreshHealth,
-  }),
-}));
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
-}));
 
 const importState = (policyStatus: 'ready' | 'loading' | 'unauthorized') =>
-  createRayenImportState({ policyStatus, triggerImport: mocks.triggerImport });
+  createRayenImportState({ policyStatus });
 
 describe('RayenImportButton policy readiness', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.refreshHealth.mockResolvedValue({ canSync: true });
-  });
+  beforeEach(() => resetRayenButton());
 
   it('blocks synchronization when policy access is unauthorized', () => {
     mocks.useRayenImport.mockReturnValue({

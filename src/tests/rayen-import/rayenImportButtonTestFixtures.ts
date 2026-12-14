@@ -1,10 +1,37 @@
 import { vi } from 'vitest';
 import { RAYEN_EXTENSION_PROTOCOL_VERSION } from '@/features/rayen-import/bridge/extensionHealthBridge';
+import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
+import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
 
-/**
- * Shared default hook payloads for `RayenImportButton*.test.tsx`.
- * Keep every clinical scenario override visible inline inside its test.
- */
+// Importar estas fixtures antes del botón para que Vitest registre sus dependencias.
+const mocks = vi.hoisted(() => ({
+  useDailyRecordRecord: vi.fn(),
+  useRayenImport: vi.fn(),
+  useRayenFillProgress: vi.fn(),
+  useRayenExtensionHealth: vi.fn(),
+  triggerImport: vi.fn(),
+  confirm: vi.fn(),
+  refreshHealth: vi.fn(),
+}));
+
+vi.mock('@/context/DailyRecordContext', () => ({
+  useDailyRecordRecord: mocks.useDailyRecordRecord,
+}));
+vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
+  useRayenImport: mocks.useRayenImport,
+}));
+vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
+  useRayenFillProgress: mocks.useRayenFillProgress,
+}));
+vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
+  useRayenExtensionHealth: mocks.useRayenExtensionHealth,
+}));
+vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
+  RayenImportPreviewModal: () => null,
+}));
+
+export { mocks };
+
 export const createRayenImportState = (overrides: Record<string, unknown> = {}) => ({
   mode: 'preview',
   // Explícito siempre: sin política confirmada no hay sincronización posible,
@@ -19,37 +46,43 @@ export const createRayenImportState = (overrides: Record<string, unknown> = {}) 
   staffingProposal: null,
   isStaffingProposalBusy: false,
   staffingProposalError: null,
-  triggerImport: vi.fn(),
-  confirm: vi.fn(),
+  triggerImport: mocks.triggerImport,
+  confirm: mocks.confirm,
   cancel: vi.fn(),
   confirmStaffingProposal: vi.fn(),
   dismissStaffingProposal: vi.fn(),
   ...overrides,
 });
 
-export const createIdleRayenFillProgress = (overrides: Record<string, unknown> = {}) => ({
-  running: false,
-  done: 0,
-  total: 0,
-  errors: 0,
-  lastCompletedAt: null,
-  outcome: null,
-  attemptId: null,
-  staffingOutcome: null,
-  ...overrides,
-});
-
-export const createReadyRayenExtensionHealth = (overrides: Record<string, unknown> = {}) => ({
-  connection: 'ready',
-  report: {
-    version: '0.48.61',
-    protocolVersion: RAYEN_EXTENSION_PROTOCOL_VERSION,
-    capabilities: ['sync-preflight-verification'],
-    checkedAt: '2026-07-14T05:00:00.000Z',
-    fichaMedico: { status: 'ready', message: 'Ficha Médico disponible.' },
-    gestionCamas: { status: 'ready', message: 'Gestión de Camas disponible.' },
-  },
-  message: 'Extensión Eloísa v0.6.0 operativa.',
-  canSync: true,
-  ...overrides,
-});
+export const resetRayenButton = (healthOverrides: Partial<RayenExtensionHealthState> = {}) => {
+  for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.useDailyRecordRecord.mockReturnValue({});
+  mocks.useRayenImport.mockReturnValue(createRayenImportState());
+  mocks.useRayenFillProgress.mockReturnValue({
+    running: false,
+    done: 0,
+    total: 0,
+    errors: 0,
+    lastCompletedAt: null,
+    outcome: 'idle',
+    attemptId: 0,
+    staffingOutcome: 'idle',
+    staleAtMs: null,
+  } satisfies RayenFillProgress);
+  const health: RayenExtensionHealthState = {
+    connection: 'ready',
+    report: {
+      version: '0.48.61',
+      protocolVersion: RAYEN_EXTENSION_PROTOCOL_VERSION,
+      capabilities: ['sync-preflight-verification'],
+      checkedAt: '2026-07-14T05:00:00.000Z',
+      fichaMedico: { status: 'ready', message: 'Ficha Médico disponible.' },
+      gestionCamas: { status: 'ready', message: 'Gestión de Camas disponible.' },
+    },
+    message: 'Extensión Eloísa v0.48.61 operativa.',
+    canSync: true,
+    ...healthOverrides,
+  };
+  mocks.refreshHealth.mockResolvedValue(health);
+  mocks.useRayenExtensionHealth.mockReturnValue({ ...health, refresh: mocks.refreshHealth });
+};

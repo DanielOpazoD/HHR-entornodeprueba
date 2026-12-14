@@ -1,7 +1,6 @@
 import {
-  hasLocalSyncAttention,
+  getLocalSyncStatus,
   listQuarantinedOperations,
-  LOCAL_SYNC_PENDING_VISIBILITY_MS,
 } from '@/features/rayen-import/components/localSyncPresentation';
 import type { QuarantinedOperationView } from '@/features/rayen-import/components/localSyncPresentation';
 import type {
@@ -15,10 +14,10 @@ import type {
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import type {
-  SyncQueueOperation,
-  SyncQueueStats,
-} from '@/features/rayen-import/hooks/useSyncQueueMonitor';
+import {
+  EMPTY_SYNC_QUEUE_STATS,
+  type SyncQueueOperation,
+} from '@/features/rayen-import/hooks/syncQueueMonitorController';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it } from 'vitest';
@@ -273,48 +272,26 @@ describe('localBedTurnover', () => {
 });
 
 describe('localSyncPresentation', () => {
-  const makeStats = (overrides: Partial<SyncQueueStats> = {}): SyncQueueStats => ({
-    pending: 0,
-    failed: 0,
-    retrying: 0,
-    acked: 0,
-    conflict: 0,
-    oldestPendingAgeMs: 0,
-    ...overrides,
+  it.each([
+    [{}, null, false],
+    [{ oldestPendingAgeMs: 300_000 }, null, false],
+    [{ pending: 1, oldestPendingAgeMs: 9_999 }, null, true],
+    [{ pending: 1, oldestPendingAgeMs: 10_000 }, 'info', true],
+    [{ pending: 1, retrying: 1 }, 'info', true],
+    [{ readState: 'unavailable' }, 'review', true],
+    [{ recentOperationsReadState: 'unavailable' }, 'review', true],
+    [{ pending: 1, retrying: 1, readState: 'unavailable' }, 'review', true],
+    [{ failed: 1 }, 'action', true],
+    [{ conflict: 1 }, 'action', true],
+    [{ conflict: 1, pending: 1, retrying: 1, readState: 'unavailable' }, 'action', true],
+  ] as const)('prioriza el aviso y conserva el detalle para %j', (stats, attention, hasDetails) => {
+    expect(getLocalSyncStatus({ ...EMPTY_SYNC_QUEUE_STATS, ...stats })).toMatchObject({
+      attention,
+      hasDetails,
+    });
   });
 
-  describe('localSyncPresentation', () => {
-    it('keeps normal saves quiet, including the visibility grace period', () => {
-      expect(hasLocalSyncAttention(makeStats())).toBe(false);
-      expect(
-        hasLocalSyncAttention(
-          makeStats({ pending: 1, oldestPendingAgeMs: LOCAL_SYNC_PENDING_VISIBILITY_MS - 1 })
-        )
-      ).toBe(false);
-    });
-
-    it('shows aged pending writes without requiring a failure', () => {
-      expect(
-        hasLocalSyncAttention(
-          makeStats({ pending: 2, oldestPendingAgeMs: LOCAL_SYNC_PENDING_VISIBILITY_MS })
-        )
-      ).toBe(true);
-      expect(hasLocalSyncAttention(makeStats({ pending: 1, oldestPendingAgeMs: 300_000 }))).toBe(
-        true
-      );
-      expect(hasLocalSyncAttention(makeStats({ oldestPendingAgeMs: 300_000 }))).toBe(false);
-    });
-
-    it.each([
-      { failed: 1 },
-      { conflict: 1 },
-      { retrying: 1 },
-      { readState: 'unavailable' as const },
-      { recentOperationsReadState: 'unavailable' as const },
-    ])('shows interrupted saves immediately: %j', stats =>
-      expect(hasLocalSyncAttention(makeStats(stats))).toBe(true)
-    );
-
+  describe('operaciones en cuarentena', () => {
     it('presenta las operaciones en cuarentena con la taxonomía en castellano', () => {
       const operations: SyncQueueOperation[] = [
         {

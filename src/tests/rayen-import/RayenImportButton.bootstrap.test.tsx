@@ -2,13 +2,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as healthBridge from '@/features/rayen-import/bridge/extensionHealthBridge';
-import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 import { RAYEN_EXTENSION_PROTOCOL_VERSION } from '@/features/rayen-import/bridge/extensionHealthBridge';
-import {
-  createIdleRayenFillProgress,
-  createRayenImportState,
-  createReadyRayenExtensionHealth,
-} from './rayenImportButtonTestFixtures';
+import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
+import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
 const { RAYEN_FILL_STALE_AFTER_MS } = await vi.importActual<
   typeof import('@/features/rayen-import/hooks/useRayenFillStatus')
@@ -26,56 +22,8 @@ const { RAYEN_FILL_STALE_AFTER_MS } = await vi.importActual<
  * solicitud quedaba gastada y el día recién creado terminaba con historial 0 (E2E 09-09).
  */
 
-const mocks = vi.hoisted(() => ({
-  triggerImport: vi.fn(),
-  confirm: vi.fn(),
-  useDailyRecordData: vi.fn(),
-  useRayenImport: vi.fn(),
-  useRayenFillProgress: vi.fn(),
-  useRayenExtensionHealth: vi.fn(),
-  refreshHealth: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.useDailyRecordData()?.record ?? null,
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
-  useRayenImport: () => mocks.useRayenImport(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
-  useRayenFillProgress: () => mocks.useRayenFillProgress(),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
-  useRayenExtensionHealth: () => mocks.useRayenExtensionHealth(),
-}));
-
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
-}));
-
-const importState = (overrides: Record<string, unknown> = {}): Record<string, unknown> =>
-  createRayenImportState({
-    triggerImport: mocks.triggerImport,
-    confirm: mocks.confirm,
-    ...overrides,
-  });
-
 describe('RayenImportButton · inicio del día desde Eloísa', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
-    mocks.useRayenImport.mockReturnValue(importState());
-    mocks.useRayenFillProgress.mockReturnValue(createIdleRayenFillProgress());
-    const readyHealth = createReadyRayenExtensionHealth();
-    mocks.refreshHealth.mockResolvedValue(readyHealth);
-    mocks.useRayenExtensionHealth.mockReturnValue({
-      ...readyHealth,
-      refresh: mocks.refreshHealth,
-    });
-  });
+  beforeEach(() => resetRayenButton());
 
   it('blocks an obsolete extension without exposing a download button in HHR and enables the minimum version', async () => {
     const actualHealth = await vi.importActual<
@@ -92,7 +40,6 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
     const request = vi.spyOn(healthBridge, 'requestRayenExtensionHealth');
     request.mockResolvedValue({ report });
     mocks.useRayenExtensionHealth.mockImplementation(actualHealth.useRayenExtensionHealth);
-    mocks.useDailyRecordData.mockReturnValue({ record: {} });
     try {
       render(<RayenImportButton />);
       const button = screen.getByTestId('rayen-import-button');
@@ -159,7 +106,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
 
   it('espera a que la política global esté confirmada antes de consumir la solicitud', async () => {
     const onAutoStartHandled = vi.fn();
-    mocks.useRayenImport.mockReturnValue(importState({ policyStatus: 'loading' }));
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ policyStatus: 'loading' }));
 
     const { rerender } = render(
       <RayenImportButton autoStartRequestId={11} onAutoStartHandled={onAutoStartHandled} />
@@ -171,7 +118,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
     expect(mocks.triggerImport).not.toHaveBeenCalled();
     expect(onAutoStartHandled).not.toHaveBeenCalled();
 
-    mocks.useRayenImport.mockReturnValue(importState({ policyStatus: 'ready' }));
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ policyStatus: 'ready' }));
     rerender(<RayenImportButton autoStartRequestId={11} onAutoStartHandled={onAutoStartHandled} />);
 
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
@@ -191,7 +138,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
   it('no captura nada cuando la política global bloquea la sincronización', async () => {
     const onAutoStartHandled = vi.fn();
     mocks.useRayenImport.mockReturnValue(
-      importState({
+      createRayenImportState({
         policyStatus: 'unauthorized',
         policyBlockReason:
           'Tu sesión perdió permisos para leer la política global. Vuelve a iniciar sesión para sincronizar.',
@@ -212,7 +159,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
   it('conserva la solicitud cuando la captura la bloquea sin dejar evidencia y la reintenta', async () => {
     const onAutoStartHandled = vi.fn();
     const blockedTrigger = vi.fn().mockResolvedValue('blocked');
-    mocks.useRayenImport.mockReturnValue(importState({ triggerImport: blockedTrigger }));
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ triggerImport: blockedTrigger }));
 
     const { rerender } = render(
       <RayenImportButton autoStartRequestId={17} onAutoStartHandled={onAutoStartHandled} />
@@ -224,7 +171,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
 
     // Cuando la compuerta cambia (por ejemplo, el censo terminó de cargar), el mismo id arranca.
     const startedTrigger = vi.fn().mockResolvedValue('started');
-    mocks.useRayenImport.mockReturnValue(importState({ triggerImport: startedTrigger }));
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ triggerImport: startedTrigger }));
     rerender(<RayenImportButton autoStartRequestId={17} onAutoStartHandled={onAutoStartHandled} />);
 
     await waitFor(() => expect(startedTrigger).toHaveBeenCalledTimes(1));
@@ -274,7 +221,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
       outcomes.push(outcome);
       return outcome;
     });
-    mocks.useRayenImport.mockReturnValue(importState({ triggerImport }));
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ triggerImport }));
     const onAutoStartHandled = vi.fn();
     render(<RayenImportButton autoStartRequestId={22} onAutoStartHandled={onAutoStartHandled} />);
     await act(async () => {
@@ -311,7 +258,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
         outcomes.push(outcome);
         return outcome;
       });
-      mocks.useRayenImport.mockReturnValue(importState({ triggerImport }));
+      mocks.useRayenImport.mockReturnValue(createRayenImportState({ triggerImport }));
       const onAutoStartHandled = vi.fn();
       render(<RayenImportButton autoStartRequestId={23} onAutoStartHandled={onAutoStartHandled} />);
       await act(async () => {
@@ -389,7 +336,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
 
   it('espera al censo del día antes de arrancar y no repite cuando llega', async () => {
     const onAutoStartHandled = vi.fn();
-    mocks.useDailyRecordData.mockReturnValue({ record: null });
+    mocks.useDailyRecordRecord.mockReturnValue(null);
 
     const { rerender } = render(
       <RayenImportButton
@@ -403,7 +350,7 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
     expect(mocks.triggerImport).not.toHaveBeenCalled();
     expect(onAutoStartHandled).not.toHaveBeenCalled();
 
-    mocks.useDailyRecordData.mockReturnValue({ record: { date: '2026-09-10' } });
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-09-10' });
     rerender(
       <RayenImportButton
         selectedDate="2026-09-10"

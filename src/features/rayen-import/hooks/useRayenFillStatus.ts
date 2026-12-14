@@ -145,9 +145,6 @@ export const resetRayenFillProgress = (nowMs: number = Date.now()): boolean => {
 
 export const getRayenFillAttemptId = (): number => progress.attemptId;
 
-export const isRayenFillAttemptCurrent = (attemptId: number): boolean =>
-  progress.attemptId === attemptId && progress.outcome !== 'rejected';
-
 /**
  * Invalidate the active attempt without aborting its best-effort clinical writes. Late callbacks
  * can finish their work, but they can no longer publish staffing UI or revive a dismissed flow.
@@ -207,15 +204,13 @@ const subscribe = (listener: () => void): (() => void) => {
   };
 };
 
-const getSnapshot = (): RayenFillProgress => progress;
 const getServerSnapshot = (): RayenFillProgress => IDLE;
 
-/** Imperative snapshot used by the synchronization orchestrator when a worker settles. */
 export const getRayenFillProgressSnapshot = (): RayenFillProgress => progress;
 
 /** Full fill progress (button area: "Sincronizando 4/9…", completion summary, error count). */
 export const useRayenFillProgress = (): RayenFillProgress =>
-  useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  useSyncExternalStore(subscribe, getRayenFillProgressSnapshot, getServerSnapshot);
 
 /** True while the Rayen background fill (devices/scales/CUDYR) is running — cell skeletons. */
 export const useRayenFillStatus = (): boolean =>

@@ -9,30 +9,29 @@ import type {
 import type { SyncToneLevel } from './syncTone';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
-/**
- * Evita parpadeos durante guardados normales. El aviso del cuadro Eloísa aparece
- * al envejecer una escritura o ante reintentos, fallos o una lectura no disponible.
- */
-export const LOCAL_SYNC_PENDING_VISIBILITY_MS = 10_000;
+const LOCAL_SYNC_PENDING_VISIBILITY_MS = 10_000;
 
-export const hasLocalSyncAttention = (stats: SyncQueueStats): boolean =>
-  stats.failed + stats.conflict > 0 ||
-  stats.retrying > 0 ||
-  stats.readState === 'unavailable' ||
-  stats.recentOperationsReadState === 'unavailable' ||
-  (stats.pending > 0 && stats.oldestPendingAgeMs >= LOCAL_SYNC_PENDING_VISIBILITY_MS);
+/** Un envío reciente tiene detalle desde el inicio, pero solo avisa si tarda o requiere revisión. */
+export const getLocalSyncStatus = (stats: SyncQueueStats) => {
+  const stopped = stats.failed + stats.conflict;
+  const unavailable =
+    stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable';
+  // Los reintentos ya cuentan como pendientes. Solo los envíos detenidos requieren intervención.
+  let attention: SyncToneLevel | null = null;
+  if (stopped > 0) attention = 'action';
+  else if (unavailable) attention = 'review';
+  else if (
+    stats.retrying > 0 ||
+    (stats.pending > 0 && stats.oldestPendingAgeMs >= LOCAL_SYNC_PENDING_VISIBILITY_MS)
+  )
+    attention = 'info';
 
-/**
- * How the local save indicator reads, only while `hasLocalSyncAttention` shows it. A stopped send
- * (failed or conflict) does not resume alone, so it is the only case that asks for action
- * (SAVE-01). An unreadable queue is something to check; aging or retrying sends go out by themselves.
- */
-export const localSyncAttentionLevel = (stats: SyncQueueStats): SyncToneLevel | null => {
-  if (!hasLocalSyncAttention(stats)) return null;
-  if (stats.failed + stats.conflict > 0) return 'action';
-  if (stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable')
-    return 'review';
-  return 'info';
+  return {
+    attention,
+    stopped,
+    unavailable,
+    hasDetails: stats.pending + stopped > 0 || unavailable,
+  };
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
