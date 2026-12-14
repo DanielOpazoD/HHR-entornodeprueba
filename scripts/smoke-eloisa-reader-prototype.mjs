@@ -19,6 +19,7 @@ import {
   useNativeReader,
   workerHeap,
   verifyNativeBoundaries,
+  verifyTwoDayHistory,
 } from './lib/rayenExtensionSmoke/readerComparison.mjs';
 
 const note = {
@@ -101,6 +102,13 @@ const browserReaders = await build({
   globalName: 'ClinicalReads',
 });
 
+const device = {
+  name: 'VVP',
+  location: 'demo',
+  installationDatetime: '2024-03-01T01:20:00.000-03:00',
+  expirationDatetime: '2024-03-03T01:20:00.000-03:00',
+  removedDatetime: null,
+};
 const sources = [
   [
     'history',
@@ -113,7 +121,7 @@ const sources = [
     ],
   ],
   ['forms', '/encounterFormEntry/', [{ guid: 'demo-form', formCodigo: 'INSTRUMENTO' }]],
-  ['devices', '/invasiveDeviceEntry/', [{ name: 'VVP', location: 'demo' }]],
+  ['devices', '/invasiveDeviceEntry/', [device]],
 ];
 
 const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
@@ -161,8 +169,11 @@ const verifyClinicalSources = async ({ worker, hhr, day, candidate }) => {
           if (source === 'history') {
             assert.equal(result.vitalEvents[0].vitalSignObsResume[0].VALUE, '72');
             assert.equal(result.events[0].evaluationInstrumentsResume[0].VALUE, '17');
-          } else if (source === 'devices') assert.equal(result.entries[0].name, 'VVP');
-          else assert.equal(result.forms[0].guid, 'demo-form');
+          } else if (source === 'devices') {
+            assert.equal(result.entries[0].name, device.name);
+            assert.equal(result.entries[0].installationDatetime, device.installationDatetime);
+            assert.ok(!result.entries[0].removedDatetime);
+          } else assert.equal(result.forms[0].guid, 'demo-form');
         } else {
           malformed++;
           if (candidate) assert.ok(failed, source + ' accepted ' + name);
@@ -343,6 +354,7 @@ const run = async (extensionPath, candidate) => {
     assert.ok(peak > 0 && peak <= 6);
     if (candidate && nativeRoot) {
       await verifyNativeBoundaries(worker, () => requestClinicalBundle(hhr, day));
+      await verifyTwoDayHistory(worker, hhr, day);
     }
     return { alerts: results, accepted, otherReads: counts };
   } finally {
