@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeHealthExpiry } from '../bridge/sourceHealthExpiry';
 import {
+  isRayenExtensionVersion,
   RAYEN_EXTENSION_PROTOCOL_VERSION,
   requestRayenExtensionHealth,
   subscribeToRayenExtensionHealthPush,
@@ -137,15 +138,15 @@ const deriveHealthState = (
       { length: Math.max(version.length, minimum.length) },
       (_, index) => (version[index] ?? 0) - (minimum[index] ?? 0)
     ).find(difference => difference !== 0) ?? 0;
-  if (
-    report.protocolVersion !== RAYEN_EXTENSION_PROTOCOL_VERSION ||
-    !/^\d+(?:\.\d+){0,3}$/.test(report.version) ||
-    differentSegment < 0
-  ) {
+  const validVersion = isRayenExtensionVersion(report.version);
+  const outdated = validVersion && differentSegment < 0;
+  if (!validVersion || outdated || report.protocolVersion !== RAYEN_EXTENSION_PROTOCOL_VERSION) {
     return {
       connection: 'incompatible',
       report,
-      message: `Actualiza la extensión Eloísa a la versión ${RAYEN_EXTENSION_MINIMUM_VERSION} o superior y recárgala (instalada: v${report.version}).`,
+      message: outdated
+        ? `Actualiza la extensión Eloísa a la versión ${RAYEN_EXTENSION_MINIMUM_VERSION} o superior para sincronizar.`
+        : 'Recarga HHR después de guardar tus cambios para volver a comprobar la conexión con Eloísa.',
       canSync: false,
     };
   }

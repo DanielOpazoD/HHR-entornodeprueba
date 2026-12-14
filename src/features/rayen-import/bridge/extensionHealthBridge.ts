@@ -16,6 +16,7 @@ export const RAYEN_EXTENSION_PASSIVE_HEALTH_TIMEOUT_MS = 10_000;
 /** GC renewal can need 4 × 5 s: relay, rejected token, recapture, renewed-token probe. */
 export const RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS = 25_000;
 export const RAYEN_EXTENSION_PROTOCOL_VERSION = 5;
+export const isRayenExtensionVersion = (version: string) => /^\d+(?:\.\d+){0,3}$/.test(version);
 export type RayenSourceAvailability = 'ready' | 'missing' | 'stale';
 
 export interface RayenSourceHealth {

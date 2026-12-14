@@ -40,7 +40,9 @@ describe('deriveHealthState', () => {
       'blocked',
       false
     );
-    expectConnection(deriveHealthState(makeReport({ protocolVersion: 1 })), 'incompatible', false);
+    const incompatible = deriveHealthState(makeReport({ protocolVersion: 1, version: '0.48.634' }));
+    expectConnection(incompatible, 'incompatible', false);
+    expect(incompatible.message).toContain('Recarga HHR');
     expectConnection(deriveHealthState(null, 'Sin extensión.'), 'offline', false);
   });
 
@@ -70,7 +72,10 @@ describe('deriveHealthState', () => {
   ])('compares extension %s numerically before allowing sync', (version, supported) => {
     const state = deriveHealthState(makeReport({ version }));
     expectConnection(state, supported ? 'ready' : 'incompatible', supported);
-    if (!supported) expect(state.message).toContain('Actualiza');
+    if (!supported)
+      expect(state.message).toContain(
+        version === 'unknown' || !version ? 'Recarga HHR' : 'Actualiza'
+      );
   });
 
   it('preserves incompatibility when its health lease expires', () => {

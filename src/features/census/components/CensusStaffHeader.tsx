@@ -159,7 +159,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
           )}
 
           {!readOnly && !readModel.specialistAccess && (
-            <div className="census-toolbar-sync relative isolate w-60 max-w-full shrink-0 self-stretch">
+            <div className="census-toolbar-sync relative isolate has-[[data-overlay-open]]:z-10 w-60 max-w-full shrink-0 self-stretch">
               {/* Keep shortcuts mounted while the synchronization controls load or retry. */}
               <EloisaLinksButton />
               {(onlineStartup && postRemoteStartupReady) || Boolean(rayenBootstrapRequestId) ? (
