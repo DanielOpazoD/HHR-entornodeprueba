@@ -13,14 +13,12 @@ import {
   isDismissedTreatingPhysician,
 } from '@/shared/census/treatingPhysicianDismissal';
 
-// The clinical status was decoupled from this editor (rediseño 2026): it now lives in its own
-// column as a colored dot (StatusSelect). This editor only edits diagnosis + specialty.
 export interface ClinicalInitialBlockDraft {
   pathology: string;
   treatingPhysicianKey: string;
   physicianTouched: boolean;
   specialtySelection: string;
-  specialtyOther: string;
+  initialPathology: string;
   specialtyTouched: boolean;
 }
 export const isKnownSpecialtyOption = (specialty: string): boolean =>
@@ -52,7 +50,7 @@ export const buildClinicalInitialBlockDraft = (
             ? `stored-name:${encodeURIComponent(data.treatingPhysicianName)}`
             : '',
     specialtySelection: isKnownSpecialty ? specialty : 'Otro',
-    specialtyOther: isKnownSpecialty ? '' : specialty,
+    initialPathology: data.pathology || '',
   };
 };
 export const buildClinicalInitialBlockPatch = (
@@ -60,53 +58,39 @@ export const buildClinicalInitialBlockPatch = (
   professionalsCatalog: ProfessionalCatalogItem[],
   data: PatientData
 ): PatientRowPatientPatch => {
-  const selectedProfessional = findProfessionalByCatalogKey(
-    professionalsCatalog,
-    draft.treatingPhysicianKey
-  );
-  const currentProfessional = findProfessionalByRayenIdentity(
-    professionalsCatalog,
-    data.treatingPhysicianId,
-    data.treatingPhysicianName
-  );
-  const keepsStoredIdentity =
-    Boolean(draft.treatingPhysicianKey) ||
-    (!draft.physicianTouched && isDismissedTreatingPhysician(data, data));
-  const physicianId = selectedProfessional
-    ? selectedProfessional.rayenPractitionerId
-    : draft.treatingPhysicianKey.startsWith('rayen:')
-      ? draft.treatingPhysicianKey.slice('rayen:'.length)
-      : keepsStoredIdentity
-        ? data.treatingPhysicianId
-        : undefined;
-  const physicianName =
-    selectedProfessional?.name ?? (keepsStoredIdentity ? data.treatingPhysicianName : undefined);
-  return {
-    pathology: draft.pathology,
-    treatingPhysicianId: physicianId,
-    treatingPhysicianName: physicianName,
-    ...(draft.physicianTouched
-      ? physicianId || physicianName
-        ? isDismissedTreatingPhysician(data, {
-            ...data,
-            treatingPhysicianId: physicianId,
-            treatingPhysicianName: physicianName,
-          })
-          ? { dismissedTreatingPhysician: undefined }
-          : {}
-        : data.treatingPhysicianId || data.treatingPhysicianName
-          ? dismissTreatingPhysician(data, {
-              practitionerId: currentProfessional?.rayenPractitionerId,
-              name: currentProfessional?.name,
-            })
-          : {}
-      : {}),
-    ...(draft.specialtyTouched
-      ? {
-          specialty: (draft.specialtySelection === 'Otro'
-            ? draft.specialtyOther.trim() || 'Otro'
-            : draft.specialtySelection) as PatientData['specialty'],
-        }
-      : {}),
-  };
+  // Compare with the opening snapshot. Other fields may have changed remotely while editing.
+  const patch: PatientRowPatientPatch = {};
+  if (draft.pathology !== draft.initialPathology) patch.pathology = draft.pathology;
+  if (draft.specialtyTouched)
+    patch.specialty = draft.specialtySelection as PatientData['specialty'];
+  if (!draft.physicianTouched) return patch;
+
+  const key = draft.treatingPhysicianKey;
+  if (!key) {
+    if (!data.treatingPhysicianId && !data.treatingPhysicianName) return patch;
+    const current = findProfessionalByRayenIdentity(
+      professionalsCatalog,
+      data.treatingPhysicianId,
+      data.treatingPhysicianName
+    );
+    return {
+      ...patch,
+      ...dismissTreatingPhysician(data, {
+        practitionerId: current?.rayenPractitionerId,
+        name: current?.name,
+      }),
+    };
+  }
+
+  const selected = findProfessionalByCatalogKey(professionalsCatalog, key);
+  patch.treatingPhysicianId = selected
+    ? selected.rayenPractitionerId
+    : key.startsWith('rayen:')
+      ? key.slice('rayen:'.length)
+      : data.treatingPhysicianId;
+  patch.treatingPhysicianName = selected?.name ?? data.treatingPhysicianName;
+  if (isDismissedTreatingPhysician(data, { ...data, ...patch })) {
+    patch.dismissedTreatingPhysician = undefined;
+  }
+  return patch;
 };

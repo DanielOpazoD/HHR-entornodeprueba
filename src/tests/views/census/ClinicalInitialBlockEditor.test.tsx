@@ -220,13 +220,7 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    expect(onMultipleUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        treatingPhysicianId: undefined,
-        treatingPhysicianName: undefined,
-        specialty: 'Pediatría',
-      })
-    );
+    expect(onMultipleUpdate.mock.calls[0][0]).toStrictEqual({ specialty: 'Pediatría' });
   });
 
   it('preserves a name-only physician when saving another clinical field', () => {
@@ -242,13 +236,9 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    expect(onMultipleUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pathology: 'Diagnóstico actualizado',
-        treatingPhysicianId: undefined,
-        treatingPhysicianName: 'Médico histórico',
-      })
-    );
+    expect(onMultipleUpdate.mock.calls[0][0]).toStrictEqual({
+      pathology: 'Diagnóstico actualizado',
+    });
   });
 
   it('does not attach an arbitrary Rayen identity when a physician name is ambiguous', () => {
@@ -278,12 +268,9 @@ describe('ClinicalInitialBlockEditor treating physician', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    expect(onMultipleUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        treatingPhysicianId: undefined,
-        treatingPhysicianName: 'Alex Soto',
-      })
-    );
+    expect(onMultipleUpdate.mock.calls[0][0]).toStrictEqual({
+      pathology: 'Diagnóstico actualizado',
+    });
   });
 
   it('clears the previous Rayen id when selecting a manual physician', () => {

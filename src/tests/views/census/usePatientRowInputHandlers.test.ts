@@ -157,6 +157,23 @@ describe('usePatientRowInputHandlers', () => {
     });
   });
 
+  it('saves specialty alone once without starting demographic history work', async () => {
+    const updatePatientMultiple = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        updatePatient: vi.fn(),
+        updatePatientMultiple,
+      })
+    );
+    expect(await result.current.handleDemographicsSave({ specialty: 'Pediatría' })).toBe(true);
+    await vi.dynamicImportSettled();
+    expect(updatePatientMultiple).toHaveBeenCalledExactlyOnceWith('R1', { specialty: 'Pediatría' });
+    expect(harmonizeEpisodeDemographicsHistorySafely).not.toHaveBeenCalled();
+  });
+
   it('flushes pending initial clinical fields when the row unmounts', () => {
     vi.useFakeTimers();
     const updatePatient = vi.fn();

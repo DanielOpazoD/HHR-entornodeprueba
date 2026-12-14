@@ -33,7 +33,7 @@ const scheduleHarmonizeIfSaved = (
   result: PatientRowSaveResult,
   params: Parameters<typeof runHarmonizeEpisodeDemographicsHistory>[0]
 ): void => {
-  if (result === false) return;
+  if (result === false || isClinicalSubmission(params.updatedFields)) return;
   if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
     void Promise.resolve(result)
       .then(saved => {
@@ -66,6 +66,9 @@ const CLINICAL_SUBMISSION_FIELDS = new Set([
   'deliveryDate',
   'deliveryCesareanLabor',
 ]);
+
+const isClinicalSubmission = (fields: PatientRowPatientPatch) =>
+  Object.keys(fields).every(field => CLINICAL_SUBMISSION_FIELDS.has(field));
 
 interface UsePatientRowMainInputHandlersParams {
   bedId: string;
@@ -180,10 +183,7 @@ const usePatientRowUpdateAdapter = ({
       }
       // Identity/admission forms retain their atomic command and existing replacement guards.
       // Only the clinical editor may separate an explicit specialty from its clinical companions.
-      if (
-        typeof fields.specialty !== 'string' ||
-        Object.keys(fields).some(field => !CLINICAL_SUBMISSION_FIELDS.has(field))
-      ) {
+      if (typeof fields.specialty !== 'string' || !isClinicalSubmission(fields)) {
         return updateMany(bedId, fields);
       }
       const { specialty, ...remainingFields } = fields;
