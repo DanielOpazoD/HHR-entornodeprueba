@@ -25,6 +25,7 @@ const LazyTransferRowPaperworkModal = React.lazy(() =>
 );
 
 interface TransferRowActionHandlers {
+  openPaperwork?: () => void;
   undoTransfer: (id: string) => void | Promise<void>;
   editTransfer: (transfer: TransferData) => void | Promise<void>;
   deleteTransfer: (id: string) => void | Promise<void>;
@@ -81,18 +82,24 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
       center: string;
       revision?: string;
     }>();
+    const center = getTransferCenterLabel(item);
+    const paperworkEnabled = isTransferPaperworkEnabled();
     const viewModel = resolveTransferRowViewModel(item, {
+      openPaperwork: paperworkEnabled
+        ? () => {
+            const pack = resolveTransferPaperworkPackSummary(center);
+            setPaperworkSession({
+              center,
+              revision: pack ? item.paperwork?.[pack.id]?.updatedAt : undefined,
+            });
+          }
+        : undefined,
       undoTransfer: onUndo,
       editTransfer: onEdit,
       deleteTransfer: onDelete,
       convertTransferToHomeDischarge: onConvertToHomeDischarge,
       convertTransferToCma: onConvertToCma,
     });
-    const center = viewModel.receivingCenterLabel;
-    const packSummary = isTransferPaperworkEnabled()
-      ? resolveTransferPaperworkPackSummary(center)
-      : undefined;
-    const savedRevision = packSummary ? item.paperwork?.[packSummary.id]?.updatedAt : undefined;
     const showPaperwork = paperworkSession?.center === center;
 
     return (
@@ -114,11 +121,6 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
           }
           recordDate={recordDate}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
-          onOpenPaperwork={
-            isTransferPaperworkEnabled()
-              ? () => setPaperworkSession({ center, revision: savedRevision })
-              : undefined
-          }
         />
         {showPaperwork && (
           <React.Suspense fallback={null}>

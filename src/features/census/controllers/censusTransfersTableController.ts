@@ -20,6 +20,7 @@ export const getTransferEscortLabel = (transfer: TransferData): string | null =>
 };
 
 interface TransferRowActionHandlers {
+  openPaperwork?: () => void;
   undoTransfer: (id: string) => void;
   editTransfer: (transfer: TransferData) => void;
   deleteTransfer: (id: string) => void;
@@ -37,6 +38,13 @@ export const buildTransferRowActions = (
     onDelete: handlers.deleteTransfer,
   });
   const actions = [undoAction, editAction];
+  if (handlers.openPaperwork) {
+    actions.push({
+      kind: 'viewDocuments',
+      title: 'Formularios de traslado',
+      onClick: handlers.openPaperwork,
+    });
+  }
   if (handlers.convertTransferToHomeDischarge) {
     actions.push({
       kind: 'convert' as const,
