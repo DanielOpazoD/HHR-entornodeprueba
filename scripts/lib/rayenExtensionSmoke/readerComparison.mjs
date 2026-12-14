@@ -100,3 +100,55 @@ export const verifyNativeBoundaries = async (worker, read) => {
   assert.equal((await read()).devices.source, 'json');
   console.log('Native device checks: no PDF on denial or mismatch, JSON recovered');
 };
+
+// Run through the real extension channel, with only the two-day endpoint stubbed.
+export const verifyTwoDayHistory = async (worker, hhr, day) => {
+  await worker.evaluate(() => {
+    globalThis.__readFault = {
+      path: '/getPatientEncounterHistoryReportServer/false/0/0/-2',
+      status: 200,
+      data: ['Braden', 'Downton'].map((FORM_NAME, index) => {
+        const publishDatetime = index ? '2026-01-16T10:00:00' : '2026-01-15T10:00:00';
+        const common = { PUBLISH_DATE: publishDatetime, HCP_NAME: 'Demo', HCPR_ROLE: 'Test' };
+        return {
+          publishDatetime,
+          evaluationInstrumentsResume: [{ FORM_NAME, LABEL: 'Puntaje', VALUE: index ? '0' : '17' }],
+          vitalSignObsResume: [
+            { ...common, LABEL: 'FC', VALUE: '72' },
+            { ...common, LABEL: '', VALUE: 'Texto auxiliar', DATA_NRO: 3, ORDER: 1 },
+            { ...common, LABEL: 'EVA', VALUE: 0 },
+          ],
+        };
+      }),
+    };
+  });
+  const { result, scales } = await hhr.evaluate(async fecha => {
+    const result = await ClinicalReads.requestHistoryScales(
+      '141121',
+      fecha,
+      { lookbackDays: 2 },
+      12000
+    );
+    return { result, scales: ClinicalReads.parseHistoryScales(result.events) };
+  }, day);
+  assert.equal(result.error, undefined);
+  assert.equal(result.effectiveLookbackDays, 2);
+  assert.equal(result.coverageWindowStartIsoDay, undefined);
+  assert.equal(result.coverageWindowEndIsoDay, undefined);
+  assert.deepEqual(scales.map(scale => [scale.code, scale.total, scale.recordedDate]).sort(), [
+    ['BRADEN', 17, '2026-01-15'],
+    ['DOWNTON', 0, '2026-01-16'],
+  ]);
+  assert.equal(result.vitalEvents.length, 2);
+  for (const event of result.vitalEvents) {
+    assert.deepEqual(
+      event.vitalSignObsResume.map(item => item.VALUE),
+      ['72', '0']
+    );
+  }
+  assert.equal(result.nursingActivity.length, 4);
+  assert.ok(!JSON.stringify(result).includes('Texto auxiliar'));
+  console.log(
+    'Two-day history: both scales and named measurements retained without absence coverage'
+  );
+};

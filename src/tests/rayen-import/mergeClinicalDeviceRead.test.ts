@@ -50,6 +50,20 @@ const installed = () => sync(base(), [cvc, vvp1, vvp2]);
 const history = (patient: PatientData) => patient.deviceInstanceHistory!;
 
 describe('current complete Eloísa JSON device reconciliation', () => {
+  it('uses the island installation day and time even when administrative expiry has passed', () => {
+    const entry = { ...cvc, installationDatetime: '2026-10-17T01:15:00-03:00' };
+    const first = sync(base(), [entry]);
+    const second = sync(first, [{ ...entry, expirationDatetime: '2026-10-17T12:00:00Z' }]);
+    expect(history(second)).toHaveLength(1);
+    expect(history(second)[0]).toMatchObject({
+      id: history(first)[0].id,
+      installationDate: '2026-10-16',
+      installationTime: '23:15',
+      status: 'Active',
+    });
+    expect(history(second)[0]).not.toHaveProperty('removalDate');
+  });
+
   it('retires missing VVPs without carryover, keeps CVC, and uses the hospital day without inventing a time', () => {
     const before = installed();
     const result = sync(before, [cvc]);
