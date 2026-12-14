@@ -5,13 +5,16 @@ import {
   areGlobalEmailRecipientsEqual,
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListSupport';
-import { resolveDeferredRecipientSyncInput } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
+import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
+import {
+  resolveDeferredRecipientSyncInput,
+  resolveRecipientListForSelection,
+} from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
   buildCreateRecipientListMutationSpec,
   buildDeleteRecipientListMutationSpec,
   buildRenameRecipientListMutationSpec,
-  resolveRecipientMutationFailureMessage,
-  resolveRecipientSelectionRuntimeState,
+  resolveActiveRecipientRuntimeState,
   buildRecipientReview,
   type RecipientReview,
   resolveRecipientSyncState,
@@ -73,16 +76,17 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
 
   // Read the list cache after any just-confirmed write, not the snapshot from the click.
   const setActiveRecipientListId = useCallback((listId: string, canRead = true) => {
+    if (!canRead) return;
     setState(current => {
-      const next = resolveRecipientSelectionRuntimeState({
-        canReadGlobalRecipientLists: canRead,
-        canManageGlobalRecipientLists: false,
-        recipientLists: current.recipientLists,
-        listId,
-      });
-      return next.shouldApplyActiveList
-        ? { ...next.runtimeState, recipientsReady: true }
-        : { ...current, activeRecipientListId: next.activeRecipientListId };
+      // Before bootstrap the only available selection is the local preference.
+      if (!current.recipientsReady) return { ...current, activeRecipientListId: listId };
+      // A list can disappear while the previous selection finishes saving.
+      const list = resolveRecipientListForSelection(current.recipientLists, listId);
+      if (!list || list.id === current.activeRecipientListId) return current;
+      return {
+        ...resolveActiveRecipientRuntimeState(current.recipientLists, list),
+        recipientsReady: true,
+      };
     });
   }, []);
 
@@ -453,9 +457,7 @@ export const useCensusEmailRecipientLists = ({
           return;
         }
 
-        setRecipientsSyncError(
-          resolveRecipientMutationFailureMessage(result, spec.fallbackMessage)
-        );
+        setRecipientsSyncError(resolveApplicationOutcomeMessage(result, spec.fallbackMessage));
       } finally {
         if (session.isCurrent()) setIsRecipientsSyncing(false);
       }

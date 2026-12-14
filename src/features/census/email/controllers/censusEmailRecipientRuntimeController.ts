@@ -83,34 +83,6 @@ export const resolveActiveRecipientRuntimeState = (
   lastRemoteRecipients: list.recipients,
 });
 
-export const resolveRecipientSelectionRuntimeState = ({
-  canReadGlobalRecipientLists,
-  canManageGlobalRecipientLists,
-  recipientLists,
-  listId,
-}: {
-  canReadGlobalRecipientLists?: boolean;
-  canManageGlobalRecipientLists: boolean;
-  recipientLists: GlobalEmailRecipientList[];
-  listId: string;
-}):
-  | { shouldApplyActiveList: false; activeRecipientListId: string }
-  | { shouldApplyActiveList: true; runtimeState: RecipientRuntimeState } => {
-  const canSelectGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
-  const activeList = resolveRecipientListForSelection(recipientLists, listId);
-  if (!activeList || !canSelectGlobalLists) {
-    return {
-      shouldApplyActiveList: false,
-      activeRecipientListId: listId,
-    };
-  }
-
-  return {
-    shouldApplyActiveList: true,
-    runtimeState: resolveActiveRecipientRuntimeState(recipientLists, activeList),
-  };
-};
-
 export const resolveStoredRecipientRuntimeState = (
   storedRecipients: string[] | null,
   storedActiveListId?: string | null,
@@ -221,11 +193,6 @@ export const resolveRecipientSyncState = (
     lastRemoteRecipients: null,
   };
 };
-
-export const resolveRecipientMutationFailureMessage = (
-  result: RecipientUseCaseResult,
-  fallbackMessage: string
-): string => resolveApplicationOutcomeMessage(result, fallbackMessage);
 
 interface RecipientListActor {
   uid?: string;

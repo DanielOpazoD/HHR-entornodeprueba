@@ -100,7 +100,27 @@ describe('useCensusEmailRecipientRuntimeState', () => {
       const { result } = renderHook(() => useCensusEmailRecipientRuntimeState());
 
       act(() => {
-        result.current.setActiveRecipientListId('custom');
+        result.current.applyRecipientRuntimeState({
+          recipientLists: [
+            remoteList,
+            { ...remoteList, id: 'custom', recipients: ['custom@example.test'] },
+          ],
+          recipients: remoteList.recipients,
+          recipientsSource: 'firebase',
+          activeRecipientListId: remoteList.id,
+          recipientsSyncError: null,
+          lastRemoteRecipients: remoteList.recipients,
+        });
+        result.current.setActiveRecipientListId('custom', false);
+      });
+      expect(result.current.activeRecipientListId).toBe(remoteList.id);
+      act(() => result.current.setActiveRecipientListId('deleted'));
+      expect(result.current.activeRecipientListId).toBe(remoteList.id);
+      expect(result.current.recipients).toEqual(remoteList.recipients);
+
+      act(() => result.current.setActiveRecipientListId('custom'));
+      expect(result.current.recipients).toEqual(['custom@example.test']);
+      act(() => {
         result.current.applyRecipientSyncState({
           recipientsSource: 'firebase',
           recipientsSyncError: null,
