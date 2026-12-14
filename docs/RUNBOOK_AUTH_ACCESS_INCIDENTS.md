@@ -156,6 +156,18 @@ Señal de regresión típica:
 - El acceso por RUT usa `signInWithRutSantiago` en `southamerica-west1`. El cliente no reenvía la contraseña a otra región ante un fallo. Ver [pruebas del enrutamiento](../src/tests/services/auth/nursingAccountRegion.test.ts).
 - **Login Google redirect/popup:** marcas `hhr_auth_bootstrap_pending_v1` (timeout 45 s) y `hhr_google_login_lock_v1` evitan rebotes; si falla `BroadcastChannel` al salir, `signOut` y limpieza de sesión continúan en best-effort conservando la cola local.
 
+### Administración de usuarios por RUT
+
+En **Configuración → Usuarios y permisos** o `/role-management`, el administrador puede consultar el padrón mientras su sesión sea válida. Después de 15 minutos debe confirmar su identidad para guardar cambios. La confirmación no repite operaciones. Si falla la lectura, usa **Reintentar** antes de volver a crear una cuenta.
+
+- **Nuevo usuario** requiere un RUT válido y la verificación de identidad. Busca primero por nombre o RUT, con o sin puntos y guion.
+- **Pendientes** incluye las cuentas anteriores sin clave inicial y aquellas con clave vencida. Usa **Generar clave** cuando puedas entregarla en privado. Es de un solo uso y vence a las 24 horas. El primer ingreso exige contraseña personal y correo de recuperación.
+- **Modificar** conserva el RUT y cambia nombre o rol. Una cuenta pendiente necesitará una nueva clave. Otro administrador debe modificar tu propia cuenta.
+- **Deshabilitar** suspende el acceso temporalmente. **Habilitar** permite volver a ingresar. Si estaba pendiente, genera una nueva clave.
+- **Eliminar** retira el acceso de forma permanente y conserva el RUT reservado, las autorías y la auditoría. Consulta **Eliminados** para verificarlo.
+
+La sección de Google se carga al abrirla. La administración del padrón por RUT no requiere finalizar la transición de accesos.
+
 ### Comprobar el origen antes de pedir un ingreso
 
 Confirmar que el proyecto es `hhr-pruebas`. Comparar el origen exacto de la ventana de medición con el publicado. Ajustar el puerto local si corresponde. Esta consulta no lleva credenciales y puede iniciar una instancia de la función.

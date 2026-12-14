@@ -122,7 +122,7 @@ export const ConfigurationView: React.FC = () => {
         },
         {
           id: 'ROLES',
-          label: 'Roles y permisos',
+          label: 'Usuarios y permisos',
           icon: ShieldCheck,
           color: 'text-indigo-400',
           content: <RoleManagementView />,

@@ -187,6 +187,18 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await expect(page.getByText(/Cuenta creada\. Usuario: 222222222/)).toBeVisible();
     expect(createdInitialPassword).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     await expect(page.getByText(new RegExp(createdInitialPassword))).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Buscar funcionario' }).fill('22.222.222-2');
+    const row = page.getByRole('row').filter({ hasText: 'Enfermera Navegador Sintética' });
+    await expect(row.getByText('Primer ingreso pendiente')).toBeVisible();
+    await expect(row.getByText(/Clave válida hasta/)).toBeVisible();
+    await page.getByRole('button', { name: /^Pendientes/ }).click();
+    await expect(row.getByRole('button', { name: 'Generar clave inicial' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
+    await expect(page.getByText(new RegExp(createdInitialPassword))).toHaveCount(0);
+    const table = page.getByRole('region', { name: 'Lista de funcionarios' });
+    expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(
+      true
+    );
     await page.getByTestId('authenticated-user-menu-button').click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByTestId('login-google-button')).toBeVisible();

@@ -11,6 +11,18 @@ const {
   genericFailure,
 } = require('./accountPolicy');
 
+// Older pending accounts have no expiring code. Never expose the hash to the panel.
+/** @param {import('./accountPolicy').AccountAccessDoc | undefined} account */
+const initialPasswordExpiry = account =>
+  account?.status === 'pending' &&
+  account.initialPasswordEnabled === true &&
+  typeof account.initialPasswordHash === 'string' &&
+  account.initialPasswordHash.length === 64 &&
+  typeof account.initialPasswordExpiresAt === 'number' &&
+  Number.isFinite(account.initialPasswordExpiresAt)
+    ? account.initialPasswordExpiresAt
+    : null;
+
 // The one-time initial password never creates an Auth session or grants clinical access.
 /**
  * @param {{
@@ -30,17 +42,9 @@ const beginInitialPassword = async ({ firestore, uid, password, now }) => {
     (await ref.get()).data()
   );
   const at = now();
-  if (
-    account?.status !== 'pending' ||
-    account.initialPasswordEnabled !== true ||
-    typeof account.initialPasswordHash !== 'string' ||
-    account.initialPasswordHash.length !== 64 ||
-    typeof account.initialPasswordExpiresAt !== 'number' ||
-    !Number.isFinite(account.initialPasswordExpiresAt)
-  ) {
-    return null;
-  }
-  if (account.initialPasswordExpiresAt <= at) throw genericFailure();
+  const expiresAt = initialPasswordExpiry(account);
+  if (!account || !account.initialPasswordHash || expiresAt === null) return null;
+  if (expiresAt <= at) throw genericFailure();
   const candidateHash = hashInitialPassword(uid, account.version, normalizedCode);
   if (!timingSafeEqual(Buffer.from(candidateHash), Buffer.from(account.initialPasswordHash))) {
     throw genericFailure();
@@ -78,4 +82,4 @@ const beginInitialPassword = async ({ firestore, uid, password, now }) => {
   });
   return { requiresSetup: true, activationToken: `${id}.${secret}` };
 };
-module.exports = { beginInitialPassword };
+module.exports = { beginInitialPassword, initialPasswordExpiry };

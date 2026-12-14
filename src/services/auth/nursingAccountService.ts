@@ -30,6 +30,8 @@ export interface NursingAccount {
   role: ManagedUserRole;
   recoveryEmail?: string;
   canEnable?: boolean;
+  requiresInitialPasswordOnEnable?: boolean;
+  initialPasswordExpiresAt?: number | null;
   deletedAt?: number | null;
   status: 'provisioning' | 'pending' | 'setting_password' | 'active' | 'suspended' | 'retired';
   createdAt: number;
@@ -39,6 +41,7 @@ export interface NursingAccount {
 export interface NursingAccountList {
   accounts: NursingAccount[];
   individualOnly: boolean;
+  writeUntil?: number;
   recentAudit: { id: string; actorUid: string; targetUid: string; action: string; at: number }[];
 }
 
@@ -147,6 +150,13 @@ export const accountErrorMessage = (
   if (isFunctionsReloadRequired())
     return 'Recarga la aplicación para restablecer el acceso. Los cambios pendientes se conservan.';
   const code = (error as { code?: string })?.code;
+  if (action === 'admin-list' && code === 'functions/resource-exhausted')
+    return 'El padrón supera el límite de 500 cuentas. No se cargó una lista parcial.';
+  if (action === 'admin-list' || action === 'admin-manage') {
+    if (code === 'functions/permission-denied')
+      return 'Se requiere una cuenta administradora con permisos vigentes.';
+    if (code === 'functions/unauthenticated') return 'La sesión terminó. Vuelve a ingresar.';
+  }
   if (code === 'functions/resource-exhausted') return 'Demasiados intentos. Espera unos minutos.';
   if (action === 'sign-in') {
     return code && SIGN_IN_UNAVAILABLE_CODES.has(code)
@@ -161,7 +171,7 @@ export const accountErrorMessage = (
   if (code === 'functions/failed-precondition')
     return 'Vuelve a ingresar para administrar accesos.';
   if (code === 'functions/already-exists')
-    return 'El RUT ya tiene una cuenta. Revisa su estado en la lista.';
+    return 'El RUT ya tiene una cuenta. Búscalo en la lista, incluidos los eliminados.';
   if (action === 'admin-manage') {
     if (code === 'functions/invalid-argument')
       return 'Revisa los datos ingresados e inténtalo nuevamente.';
