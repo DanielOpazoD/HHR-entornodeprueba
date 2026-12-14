@@ -130,6 +130,8 @@ describe('Rayen synchronized source bundle bridge', () => {
 
   it('validates temporal evidence and rejects malformed report rows', () => {
     expect(isRayenSyncBundle(bundle)).toBe(true);
+    expect(isRayenSyncBundle({ ...bundle, startedAt: '2026-02-30T12:00:00Z' })).toBe(false);
+    expect(isRayenSyncBundle({ ...bundle, completedAt: '2026-07-24T15:00:00' })).toBe(false);
     expect(isRayenSyncBundle({ ...bundle, sourceSkewMs: Number.NaN })).toBe(false);
     expect(isRayenSyncBundle({ ...bundle, sourceSkewMs: 120_001 })).toBe(false);
     expect(
@@ -143,45 +145,24 @@ describe('Rayen synchronized source bundle bridge', () => {
     const unsubscribe = subscribeToRayenSnapshots(handler);
     const requestId = requestRayenSyncBundle(bundle.dateStart, bundle.dateEnd);
 
-    // A same-origin frame cannot impersonate the extension relay.
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        data: { type: 'HHR_RAYEN_CENSUS_SNAPSHOT', requestId, snapshot, bundle },
-      })
-    );
+    const send = (data: Record<string, unknown>, source: Window | null = window) =>
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source,
+          data: { type: 'HHR_RAYEN_CENSUS_SNAPSHOT', requestId, snapshot, ...data },
+        })
+      );
+    send({ bundle }, null);
+    send({});
+    send({ bundle, snapshot: { ...snapshot, isComplete: false } });
+    send({ bundle: { ...bundle, dateStart: '2026-07-23' } });
+    send({ bundle: { ...bundle, dateEnd: '2026-07-26' } });
     expect(handler).not.toHaveBeenCalled();
 
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: window,
-        data: { type: 'HHR_RAYEN_CENSUS_SNAPSHOT', requestId, snapshot },
-      })
-    );
-    expect(handler).not.toHaveBeenCalled();
-
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: window,
-        data: {
-          type: 'HHR_RAYEN_CENSUS_SNAPSHOT',
-          requestId,
-          snapshot: { ...snapshot, isComplete: false },
-          bundle,
-        },
-      })
-    );
-    expect(handler).not.toHaveBeenCalled();
-
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: window,
-        data: { type: 'HHR_RAYEN_CENSUS_SNAPSHOT', requestId, snapshot, bundle },
-      })
-    );
+    send({ bundle });
+    send({ bundle });
+    expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith(snapshot, bundle, requestId);
     unsubscribe();
   });
@@ -365,7 +346,11 @@ describe('bounded clinical-history bridge', () => {
 });
 
 describe('administrative-discharge report bridge', () => {
-  it('accepts a successful empty report as authoritative', async () => {
+  it.each([
+    ['confirmed empty', { ok: true, rows: [] }, { ok: true, rows: [] }],
+    ['unconfirmed', { rows: [] }, { ok: false, reason: 'unavailable' }],
+    ['malformed', { ok: true, rows: [{ run: '1' }] }, { ok: false, reason: 'unavailable' }],
+  ])('distinguishes a %s discharge report', async (_case, payload, expected) => {
     const postMessage = vi.spyOn(window, 'postMessage');
     const pending = requestEgresoReport('2026-07-14', '2026-07-15', 1000);
     const request = postMessage.mock.calls[0]?.[0] as { reqId: string };
@@ -377,30 +362,12 @@ describe('administrative-discharge report bridge', () => {
         data: {
           type: RAYEN_EGRESO_REPORT_RESULT_TYPE,
           reqId: request.reqId,
-          ok: true,
-          rows: [],
+          ...payload,
         },
       })
     );
 
-    await expect(pending).resolves.toEqual({ ok: true, rows: [] });
-    postMessage.mockRestore();
-  });
-
-  it('rejects a legacy rows-only response that cannot prove report availability', async () => {
-    const postMessage = vi.spyOn(window, 'postMessage');
-    const pending = requestEgresoReport('2026-07-14', '2026-07-15', 1000);
-    const request = postMessage.mock.calls[0]?.[0] as { reqId: string };
-
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: window,
-        data: { type: RAYEN_EGRESO_REPORT_RESULT_TYPE, reqId: request.reqId, rows: [] },
-      })
-    );
-
-    await expect(pending).resolves.toEqual({ ok: false, reason: 'unavailable' });
+    await expect(pending).resolves.toEqual(expected);
     postMessage.mockRestore();
   });
 

@@ -1,7 +1,9 @@
-import type {
-  RayenCensusSnapshot,
-  RayenEncounter,
-  RayenSyncBundle,
+import { isEgresoReportRows } from '../contracts/egresoReport';
+import {
+  matchesCensusCapture,
+  type RayenCensusSnapshot,
+  type RayenEncounter,
+  type RayenSyncBundle,
 } from '../contracts/rayenSnapshot';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import { parseStrictIsoInstant } from '../mapping/localTimestamp';
@@ -163,54 +165,39 @@ export const isRayenCensusSnapshot = (value: unknown): value is RayenCensusSnaps
   );
 };
 
-const isEgresoReportRow = (value: unknown): boolean => {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return [
-    'run',
-    'patientName',
-    'bedLabel',
-    'servicio',
-    'edad',
-    'destino',
-    'motivo',
-    'fechaEgreso',
-  ].every(field => typeof candidate[field] === 'string');
-};
+const captureInstant = (value: unknown) =>
+  typeof value === 'string' ? parseStrictIsoInstant(value)?.getTime() : undefined;
 
 export const isRayenSyncBundle = (value: unknown): value is RayenSyncBundle => {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  const fichaCapturedAt = Date.parse(String(candidate.fichaMedicoCapturedAt ?? ''));
-  const gestionCapturedAt = Date.parse(String(candidate.gestionCamasCapturedAt ?? ''));
-  const startedAt = Date.parse(String(candidate.startedAt ?? ''));
-  const completedAt = Date.parse(String(candidate.completedAt ?? ''));
-  const measuredSkew = Math.abs(fichaCapturedAt - gestionCapturedAt);
+  const fichaCapturedAt = captureInstant(candidate.fichaMedicoCapturedAt);
+  const gestionCapturedAt = captureInstant(candidate.gestionCamasCapturedAt);
+  const startedAt = captureInstant(candidate.startedAt);
+  const completedAt = captureInstant(candidate.completedAt);
   return (
     typeof candidate.id === 'string' &&
-    typeof candidate.startedAt === 'string' &&
-    typeof candidate.completedAt === 'string' &&
+    candidate.id.trim().length > 0 &&
     typeof candidate.facilityId === 'number' &&
+    Number.isSafeInteger(candidate.facilityId) &&
+    candidate.facilityId > 0 &&
     typeof candidate.dateStart === 'string' &&
     typeof candidate.dateEnd === 'string' &&
-    typeof candidate.fichaMedicoCapturedAt === 'string' &&
-    typeof candidate.gestionCamasCapturedAt === 'string' &&
-    typeof candidate.sourceSkewMs === 'number' &&
-    Number.isFinite(candidate.sourceSkewMs) &&
-    candidate.sourceSkewMs >= 0 &&
-    candidate.sourceSkewMs <= MAX_SOURCE_SKEW_MS &&
-    Number.isFinite(fichaCapturedAt) &&
-    Number.isFinite(gestionCapturedAt) &&
-    Number.isFinite(startedAt) &&
-    Number.isFinite(completedAt) &&
+    startedAt !== undefined &&
+    completedAt !== undefined &&
     startedAt <= completedAt &&
-    measuredSkew === candidate.sourceSkewMs &&
-    Array.isArray(candidate.egresoRows) &&
-    candidate.egresoRows.every(isEgresoReportRow)
+    fichaCapturedAt !== undefined &&
+    gestionCapturedAt !== undefined &&
+    candidate.sourceSkewMs === Math.abs(fichaCapturedAt - gestionCapturedAt) &&
+    candidate.sourceSkewMs <= MAX_SOURCE_SKEW_MS &&
+    isEgresoReportRows(candidate.egresoRows)
   );
 };
 
-const isRayenImportMessage = (value: unknown): value is RayenImportMessage => {
+export const isRayenImportMessage = (
+  value: unknown,
+  range: Pick<RayenSyncBundle, 'dateStart' | 'dateEnd'>
+): value is RayenImportMessage => {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
   return (
@@ -220,8 +207,7 @@ const isRayenImportMessage = (value: unknown): value is RayenImportMessage => {
     isRayenCensusSnapshot(candidate.snapshot) &&
     candidate.snapshot.isComplete === true &&
     isRayenSyncBundle(candidate.bundle) &&
-    candidate.bundle.facilityId === candidate.snapshot.facilityId &&
-    candidate.bundle.fichaMedicoCapturedAt === candidate.snapshot.capturedAt
+    matchesCensusCapture(candidate.snapshot, candidate.bundle, range)
   );
 };
 
@@ -240,7 +226,7 @@ type ImportErrorHandler = (
 const handlers = new Set<SnapshotHandler>();
 const errorHandlers = new Set<ImportErrorHandler>();
 let windowListenerAttached = false;
-let activeSyncRequestId: string | null = null;
+let activeSyncRequest: { requestId: string; dateStart: string; dateEnd: string } | null = null;
 
 const detachWindowListenerIfUnused = (): void => {
   if (
@@ -263,20 +249,15 @@ const attachWindowListener = (): void => {
 
 const onWindowMessage = (event: MessageEvent): void => {
   if (
-    typeof window !== 'undefined' &&
-    (event.source !== window || event.origin !== window.location.origin)
-  ) {
+    !activeSyncRequest ||
+    event.source !== window ||
+    event.origin !== window.location.origin ||
+    event.data?.requestId !== activeSyncRequest.requestId
+  )
     return;
-  }
-  if (
-    typeof event.data === 'object' &&
-    event.data !== null &&
-    event.data.type === RAYEN_IMPORT_ERROR_MESSAGE_TYPE &&
-    typeof event.data.error === 'string'
-  ) {
-    const requestId = typeof event.data.requestId === 'string' ? event.data.requestId : '';
-    if (!requestId || requestId !== activeSyncRequestId) return;
-    activeSyncRequestId = null;
+  const { requestId } = activeSyncRequest;
+  if (event.data.type === RAYEN_IMPORT_ERROR_MESSAGE_TYPE && typeof event.data.error === 'string') {
+    activeSyncRequest = null;
     const timeoutStage =
       event.data.timeoutStage === 'ficha_main_relay' ||
       event.data.timeoutStage === 'ficha_tab_relay'
@@ -291,9 +272,8 @@ const onWindowMessage = (event: MessageEvent): void => {
     );
     return;
   }
-  if (!isRayenImportMessage(event.data)) return;
-  if (event.data.requestId !== activeSyncRequestId) return;
-  activeSyncRequestId = null;
+  if (!isRayenImportMessage(event.data, activeSyncRequest)) return;
+  activeSyncRequest = null;
   handlers.forEach(handler =>
     handler(event.data.snapshot, event.data.bundle, event.data.requestId)
   );
@@ -319,12 +299,13 @@ export const subscribeToRayenImportErrors = (handler: ImportErrorHandler): (() =
 
 export const requestRayenSyncBundle = (dateStart: string, dateEnd: string): string => {
   const requestId = `rayen-sync-${crypto.randomUUID()}`;
-  activeSyncRequestId = requestId;
+  activeSyncRequest = null;
   if (typeof window === 'undefined') return requestId;
   window.postMessage(
     { type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE, requestId, dateStart, dateEnd },
     window.location.origin
   );
+  activeSyncRequest = { requestId, dateStart, dateEnd };
   return requestId;
 };
 
@@ -332,10 +313,14 @@ export const RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE = 'HHR_RAYEN_CANCEL_SYNC_BUND
 
 /** Drops the local correlation and tells the extension to discard the capture in flight. */
 export const cancelRayenSyncBundleRequest = (requestId: string): void => {
-  if (activeSyncRequestId === requestId) activeSyncRequestId = null;
+  if (activeSyncRequest?.requestId === requestId) activeSyncRequest = null;
   if (typeof window === 'undefined') return;
-  window.postMessage(
-    { type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId },
-    window.location.origin
-  );
+  try {
+    window.postMessage(
+      { type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId },
+      window.location.origin
+    );
+  } catch {
+    // Local cancellation is definitive even if the relay disappeared.
+  }
 };
