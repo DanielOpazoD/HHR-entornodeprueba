@@ -147,6 +147,55 @@ describe('devicesCellController', () => {
     );
   });
 
+  it.each([true, false])(
+    'al repetir un retiro conserva el anterior, con instancia activa %s',
+    hasActive => {
+      const previous: DeviceInstance = {
+        id: 'first',
+        type: 'CVC',
+        status: 'Removed',
+        installationDate: '2026-02-01',
+        removalDate: '2026-02-03',
+        note: 'Primer retiro',
+        createdAt: 1,
+        updatedAt: 2,
+      };
+      const active: DeviceInstance = {
+        id: 'second',
+        type: 'CVC',
+        status: 'Active',
+        installationDate: '2026-02-14',
+        createdAt: 3,
+        updatedAt: 3,
+      };
+      const dateProvider = vi.fn(() => new Date('2026-02-17T10:00:00Z'));
+      const { nextHistory } = buildDeviceBundleChangeResult({
+        previousDevices: ['CVC'],
+        nextDevices: [],
+        previousHistory: hasActive ? [previous, active] : [previous],
+        nextDetails: {
+          CVC: {
+            installationDate: '2026-02-14',
+            removalDate: '2026-02-16',
+            note: 'Segundo retiro',
+          },
+        },
+        createId: () => 'new',
+        dateProvider,
+      });
+      expect(nextHistory).toEqual([
+        previous,
+        expect.objectContaining({
+          id: hasActive ? 'second' : 'new',
+          status: 'Removed',
+          removalDate: '2026-02-16',
+          note: 'Segundo retiro',
+        }),
+      ]);
+      expect(dateProvider).toHaveBeenCalledOnce();
+    }
+  );
+
   it('compacts remaining VVP after retiring the first simultaneous VVP', () => {
     const result = buildDeviceBundleChangeResult({
       previousDevices: ['VVP#1', 'VVP#2', 'CVC'],

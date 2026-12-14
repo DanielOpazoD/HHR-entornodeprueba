@@ -24,6 +24,7 @@ interface BuildDeviceHistoryTimestampParams {
 
 interface SyncDeviceHistoryForSelectionParams {
   previousDevices: string[];
+  applyRetirementDetails?: boolean;
   nextDevices: string[];
   previousHistory: DeviceInstance[];
   deviceDetails: DeviceDetails;
@@ -205,6 +206,7 @@ export const buildInitialDeviceHistory = ({
 
 export const syncDeviceHistoryForSelection = ({
   previousDevices,
+  applyRetirementDetails,
   nextDevices,
   previousHistory,
   deviceDetails,
@@ -231,36 +233,33 @@ export const syncDeviceHistoryForSelection = ({
     const activeIdx = history.findIndex(
       item => item.type === oldDevice && item.status === 'Active'
     );
-    const activeEntry = activeIdx !== -1 ? history[activeIdx] : undefined;
-    if (activeEntry) {
-      history[activeIdx] = {
-        ...activeEntry,
-        status: 'Removed',
-        removalSource: 'manual',
-        removalDate: timestamp.date,
-        removalTime: timestamp.time,
-        updatedAt: timestamp.nowMs,
-      };
-      changed = true;
-      return;
-    }
-
-    const oldDetails = deviceDetails[oldDevice];
-    history.push({
-      id: createId(),
-      type: oldDevice,
-      ...owner,
+    const details = deviceDetails[oldDevice];
+    const retirement = {
       status: 'Removed',
-      source: 'manual',
       removalSource: 'manual',
-      removalDate: timestamp.date,
+      removalDate: (applyRetirementDetails && details?.removalDate) || timestamp.date,
       removalTime: timestamp.time,
-      installationDate: oldDetails?.installationDate || timestamp.date,
-      installationTime: '00:00',
-      location: oldDetails?.note || '',
-      createdAt: timestamp.nowMs,
       updatedAt: timestamp.nowMs,
-    });
+      ...(applyRetirementDetails && details?.note ? { note: details.note } : {}),
+    } as const;
+
+    // Un retiro solo afecta a la instancia activa, nunca a retiros previos del mismo tipo.
+    const active = history[activeIdx];
+    if (active) {
+      history[activeIdx] = { ...active, ...retirement };
+    } else {
+      history.push({
+        id: createId(),
+        type: oldDevice,
+        ...owner,
+        source: 'manual',
+        installationDate: details?.installationDate || timestamp.date,
+        installationTime: '00:00',
+        location: details?.note || '',
+        createdAt: timestamp.nowMs,
+        ...retirement,
+      });
+    }
     changed = true;
   });
 
