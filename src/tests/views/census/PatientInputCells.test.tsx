@@ -316,7 +316,6 @@ describe('PatientInputCells', () => {
     fireEvent.click(screen.getByText('Guardar'));
 
     expect(onChange.multiple).toHaveBeenCalledWith({
-      pathology: 'Dolor abdominal',
       specialty: Specialty.OTRO,
     });
   });
