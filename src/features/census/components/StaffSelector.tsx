@@ -1,7 +1,7 @@
 import React from 'react';
 import { Users, Settings, Sun, Moon, ChevronDown, RefreshCw, type LucideIcon } from 'lucide-react';
 import { useStaffContext, type StaffContextType } from '@/context/StaffContext';
-import type { ShiftIndicatorState } from '@/features/census/controllers/censusStaffHeaderController';
+import type { ShiftRoleStaffingMeta } from '@/services/staff/dailyRecordDetailedStaffing';
 import { listedStaffPerson, type NursingRole } from '@/services/staff/eloisaStaffIdentity';
 import {
   buildResolvedStaffSelectionOptions,
@@ -90,7 +90,7 @@ interface StaffSelectorProps {
   nightShift: string[];
   catalog: string[];
   onUpdate: (role: NursingRole, shift: Shift, index: number, name: string) => void;
-  shiftIndicators?: Record<Shift, ShiftIndicatorState>;
+  shiftIndicators?: Record<Shift, ShiftRoleStaffingMeta>;
   onOpenDetailedStaffing?: () => void;
   className?: string;
 }

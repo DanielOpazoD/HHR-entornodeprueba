@@ -6,29 +6,11 @@ import {
 } from '@/shared/access/censusAccessProfile';
 import {
   resolveAdmissionsCountForRecord,
-  resolveStaffDetailsState,
-  resolveStaffIndicatorsState,
+  resolveHeaderStaff,
   resolveMovementSummaryState,
-  resolveStaffSelectorsClassName,
-  resolveStaffSelectorsState,
+  type MovementsInput,
 } from './censusStaffHeaderController';
-import type { DischargeData, TransferData } from '@/types/domain/movements';
-import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
-
-interface CensusStaffData {
-  date?: string;
-  nursesDayShift?: string[] | null;
-  nursesNightShift?: string[] | null;
-  tensDayShift?: string[] | null;
-  tensNightShift?: string[] | null;
-  staffingDetailsV1?: DailyRecordStaffingDetailsV1;
-}
-
-interface CensusMovementsData {
-  discharges?: DischargeData[] | null;
-  transfers?: TransferData[] | null;
-  cma?: Array<{ id: string }> | null;
-}
+import type { DailyRecordDetailedStaffingShape } from '@/services/staff/dailyRecordDetailedStaffing';
 
 export const buildCensusStaffHeaderReadModel = ({
   readOnly,
@@ -44,12 +26,9 @@ export const buildCensusStaffHeaderReadModel = ({
   accessProfile: CensusAccessProfile;
   beds?: Record<string, CensusHeaderPatientContract | undefined> | null;
   recordDate?: string;
-  staffData?: CensusStaffData | null;
-  movementsData?: CensusMovementsData | null;
+  staffData?: DailyRecordDetailedStaffingShape | null;
+  movementsData?: MovementsInput | null;
 }) => {
-  const staffSelectorsState = resolveStaffSelectorsState(staffData);
-  const staffIndicatorsState = resolveStaffIndicatorsState(staffData);
-  const staffDetailsState = resolveStaffDetailsState(staffData);
   const admissionsCount = resolveAdmissionsCountForRecord({
     beds,
     recordDate,
@@ -62,11 +41,9 @@ export const buildCensusStaffHeaderReadModel = ({
 
   return {
     specialistAccess,
-    staffSelectorsState,
-    staffIndicatorsState,
-    staffDetailsState,
+    ...resolveHeaderStaff(staffData),
     movementSummaryState,
-    selectorsClassName: resolveStaffSelectorsClassName(readOnly),
+    selectorsClassName: readOnly ? 'pointer-events-none opacity-80' : '',
     showSummary: Boolean(stats) && !specialistAccess,
   };
 };
