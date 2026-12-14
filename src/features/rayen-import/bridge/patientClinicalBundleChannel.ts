@@ -1,3 +1,4 @@
+import { verifyClinicalResponse, validClinicalRows } from '../contracts/clinicalReadEvidence';
 import type { ClinicalReadErrorCode } from '@/types/domain/rayenSync';
 import { decodeClinicalReadFailure } from '../contracts/clinicalReadError';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
@@ -21,82 +22,102 @@ export const RAYEN_PATIENT_CLINICAL_BUNDLE_RESULT_TYPE = 'HHR_RAYEN_PATIENT_CLIN
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-/** Normalizadores de cada sección — la MISMA forma que los canales individuales. */
-export const mapDeviceReportPayload = (data: Record<string, unknown>): RayenDeviceReportResult => ({
-  entries: Array.isArray(data.entries) ? (data.entries as RayenInvasiveDeviceEntry[]) : undefined,
-  base64: typeof data.base64 === 'string' ? data.base64 : '',
-  source: data.source === 'json' || data.source === 'pdf' ? data.source : undefined,
-  ...decodeClinicalReadFailure(
+/** Every channel checks each collection once, before exposing a verified empty list. */
+const rows = (value: unknown) => (validClinicalRows(value) ? value : undefined);
+
+export const mapDeviceReportPayload = (data: Record<string, unknown>): RayenDeviceReportResult => {
+  const entries = rows(data.entries) as RayenInvasiveDeviceEntry[] | undefined;
+  const base64 = typeof data.base64 === 'string' ? data.base64 : '';
+  const source = data.source === 'json' || data.source === 'pdf' ? data.source : undefined;
+  const valid =
+    source === 'json'
+      ? !!entries
+      : source === 'pdf'
+        ? !!base64.trim()
+        : !!entries || !!base64.trim();
+  const failure = decodeClinicalReadFailure(
     data,
-    Array.isArray(data.entries) ||
-      (typeof data.base64 === 'string' && data.base64.trim().length > 0)
-      ? undefined
-      : 'La extensión no entregó evidencia válida de dispositivos.'
-  ),
-});
+    valid ? undefined : 'La extensión no entregó evidencia válida de dispositivos.'
+  );
+  if (failure.error) return { base64: '', ...failure };
+  return { entries: source === 'pdf' ? undefined : entries, base64, source };
+};
 
 export const mapHistoryScalesPayload = (
   data: Record<string, unknown>
-): RayenHistoryScalesResult => ({
-  events: Array.isArray(data.events) ? (data.events as RayenHistoryScaleEvent[]) : [],
-  nursingActivity: Array.isArray(data.nursingActivity)
-    ? (data.nursingActivity as RayenNursingActivity[])
-    : [],
-  ...(Array.isArray(data.vitalEvents)
-    ? { vitalEvents: data.vitalEvents as RayenHistoryVitalEvent[] }
-    : {}),
-  effectiveLookbackDays: Number.isFinite(Number(data.effectiveLookbackDays))
-    ? Number(data.effectiveLookbackDays)
-    : undefined,
-  coverageWindowStartIsoDay: optionalString(data.coverageWindowStartIsoDay),
-  coverageWindowEndIsoDay: optionalString(data.coverageWindowEndIsoDay),
-  ...decodeClinicalReadFailure(
+): RayenHistoryScalesResult => {
+  const events = rows(data.events) as RayenHistoryScaleEvent[] | undefined;
+  const nursingActivity = rows(data.nursingActivity) as RayenNursingActivity[] | undefined;
+  const vitalEvents = rows(data.vitalEvents) as RayenHistoryVitalEvent[] | undefined;
+  const valid =
+    events &&
+    (data.nursingActivity === undefined || nursingActivity) &&
+    (data.vitalEvents === undefined || vitalEvents);
+  const failure = decodeClinicalReadFailure(
     data,
-    Array.isArray(data.events) &&
-      (data.nursingActivity === undefined || Array.isArray(data.nursingActivity)) &&
-      (data.vitalEvents === undefined || Array.isArray(data.vitalEvents))
-      ? undefined
-      : 'La extensión no entregó un historial clínico válido.'
-  ),
-});
+    valid ? undefined : 'La extensión no entregó un historial clínico válido.'
+  );
+  if (failure.error) {
+    const partial =
+      failure.errorCode === 'invalid_response' ? optionalString(data.intactSeries) : undefined;
+    return {
+      ...failure,
+      nursingActivity: [],
+      events: partial === 'events' && events ? events : [],
+      ...(partial && { vitalEvents: partial === 'vitalEvents' && vitalEvents ? vitalEvents : [] }),
+    };
+  }
+  return {
+    events: events ?? [],
+    nursingActivity: nursingActivity ?? [],
+    ...(vitalEvents && { vitalEvents }),
+    effectiveLookbackDays: Number.isFinite(Number(data.effectiveLookbackDays))
+      ? Number(data.effectiveLookbackDays)
+      : undefined,
+    coverageWindowStartIsoDay: optionalString(data.coverageWindowStartIsoDay),
+    coverageWindowEndIsoDay: optionalString(data.coverageWindowEndIsoDay),
+  };
+};
 
-export const mapScalesFormsPayload = (data: Record<string, unknown>): RayenScalesFormsResult => ({
-  forms: Array.isArray(data.forms) ? (data.forms as unknown[]) : [],
-  ...decodeClinicalReadFailure(
-    data,
-    Array.isArray(data.forms) ? undefined : 'La extensión no entregó formularios clínicos válidos.'
-  ),
-});
+export const mapScalesFormsPayload = (data: Record<string, unknown>): RayenScalesFormsResult => {
+  const forms = rows(data.forms);
+  return {
+    forms: forms ?? [],
+    ...decodeClinicalReadFailure(
+      data,
+      forms ? undefined : 'La extensión no entregó formularios clínicos válidos.'
+    ),
+  };
+};
 
 export const mapClinicalAlertsPayload = (
   data: Record<string, unknown>
-): RayenClinicalAlertsResult => ({
-  alerts: Array.isArray(data.alerts) ? data.alerts : [],
-  ...(data.skipped === true ? { skipped: true } : {}),
-  ...decodeClinicalReadFailure(
-    data,
-    data.skipped === true ||
-      ((data.skipped === undefined || data.skipped === false) && Array.isArray(data.alerts))
-      ? undefined
-      : 'La extensión no entregó alertas válidas.'
-  ),
-});
+): RayenClinicalAlertsResult => {
+  const alerts = rows(data.alerts);
+  const skipped = data.skipped === true;
+  const valid = skipped || ((data.skipped === undefined || data.skipped === false) && alerts);
+  return {
+    alerts: skipped ? [] : (alerts ?? []),
+    ...(skipped && { skipped: true }),
+    ...decodeClinicalReadFailure(
+      data,
+      valid ? undefined : 'La extensión no entregó alertas válidas.'
+    ),
+  };
+};
 
-export const mapFluidBalancePayload = (data: Record<string, unknown>) => ({
-  entries: Array.isArray(data.entries) ? data.entries : [],
-  censusDate: typeof data.censusDate === 'string' ? data.censusDate : '',
-  ...decodeClinicalReadFailure(
-    data,
-    Array.isArray(data.entries) && typeof data.censusDate === 'string'
-      ? undefined
-      : 'La extensión no entregó un balance verificable.'
-  ),
-});
-
-const section = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
+export const mapFluidBalancePayload = (data: Record<string, unknown>) => {
+  const entries = rows(data.entries);
+  const censusDate = typeof data.censusDate === 'string' ? data.censusDate : '';
+  return {
+    entries: entries ?? [],
+    censusDate,
+    ...decodeClinicalReadFailure(
+      data,
+      entries && censusDate ? undefined : 'La extensión no entregó un balance verificable.'
+    ),
+  };
+};
 
 const allSectionsFailed = (
   error: string,
@@ -122,6 +143,11 @@ export const requestPatientClinicalBundle = (
   signal?: AbortSignal
 ): Promise<RayenPatientClinicalBundle | null> => {
   if (typeof window === 'undefined' || !encId || !fecha) return Promise.resolve(null);
+  if (options.censusDate !== undefined && options.censusDate !== fecha) {
+    return Promise.resolve(
+      allSectionsFailed('La fecha del censo no coincide con la solicitud.', 'invalid_request')
+    );
+  }
   return requestViaBridgeChannel<RayenPatientClinicalBundle>({
     prefix: 'clinical-bundle',
     requestType: RAYEN_PATIENT_CLINICAL_BUNDLE_REQUEST_TYPE,
@@ -135,6 +161,8 @@ export const requestPatientClinicalBundle = (
     },
     timeoutMs,
     signal,
+    onDispatchError: () =>
+      allSectionsFailed('No se pudo consultar la extensión.', 'source_unavailable'),
     onTimeout: () =>
       allSectionsFailed(
         'Tiempo de espera agotado leyendo el paquete clínico del paciente.',
@@ -142,17 +170,19 @@ export const requestPatientClinicalBundle = (
       ),
     mapResult: data => {
       // Only section errors are independent. A failed envelope cannot vouch for any payload.
-      const failure = decodeClinicalReadFailure(data);
+      const failure = decodeClinicalReadFailure(verifyClinicalResponse(data, encId, fecha));
+      const section = (key: keyof RayenPatientClinicalBundle) =>
+        verifyClinicalResponse(data[key], encId, fecha, key);
       if (failure.error) return allSectionsFailed(failure.error, failure.errorCode ?? 'unexpected');
       return {
-        devices: mapDeviceReportPayload(section(data.devices)),
-        history: mapHistoryScalesPayload(section(data.history)),
-        forms: mapScalesFormsPayload(section(data.forms)),
+        devices: mapDeviceReportPayload(section('devices')),
+        history: mapHistoryScalesPayload(section('history')),
+        forms: mapScalesFormsPayload(section('forms')),
         ...(data.fluidBalance !== undefined
-          ? { fluidBalance: mapFluidBalancePayload(section(data.fluidBalance)) }
+          ? { fluidBalance: mapFluidBalancePayload(section('fluidBalance')) }
           : {}),
         ...(data.alerts !== undefined
-          ? { alerts: mapClinicalAlertsPayload(section(data.alerts)) }
+          ? { alerts: mapClinicalAlertsPayload(section('alerts')) }
           : {}),
       };
     },
