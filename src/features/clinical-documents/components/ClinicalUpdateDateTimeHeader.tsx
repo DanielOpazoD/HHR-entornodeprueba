@@ -6,6 +6,7 @@
  * editable date/time inputs.
  */
 
+import { formatClinicalUpdateStamp } from '@/features/clinical-documents/domain/clinicalDocumentPresentation';
 import React, { useState } from 'react';
 import { Time24Input } from '@/components/ui/Time24Input';
 
@@ -17,14 +18,6 @@ interface ClinicalUpdateDateTimeHeaderProps {
   onPatchDate?: (sectionId: string, date: string) => void;
   onPatchTime?: (sectionId: string, time: string) => void;
 }
-
-/** Formats YYYY-MM-DD to DD/MM/YYYY for display. */
-const formatDisplayDate = (iso: string | undefined): string => {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-};
 
 export const ClinicalUpdateDateTimeHeader: React.FC<ClinicalUpdateDateTimeHeaderProps> = ({
   sectionId,
@@ -65,19 +58,16 @@ export const ClinicalUpdateDateTimeHeader: React.FC<ClinicalUpdateDateTimeHeader
     );
   }
 
+  const stamp = formatClinicalUpdateStamp(date, time);
   return (
     <DisplayTag
       type={canEdit ? 'button' : undefined}
-      aria-label={
-        canEdit ? `Editar fecha y hora: ${formatDisplayDate(date)} ${time || ''}` : undefined
-      }
+      aria-label={canEdit ? `Editar fecha y hora: ${stamp}` : undefined}
       className={`ml-3 text-[13px] font-normal text-slate-500 whitespace-nowrap shrink-0 ${canEdit ? 'bg-transparent border-none p-0 text-left cursor-pointer hover:text-slate-700' : ''}`}
       onClick={canEdit ? () => setIsEditing(true) : undefined}
       title={canEdit ? 'Click para editar fecha y hora' : undefined}
     >
-      {formatDisplayDate(date)}
-      {date && time ? ', ' : ''}
-      {time || ''}
+      {stamp}
     </DisplayTag>
   );
 };

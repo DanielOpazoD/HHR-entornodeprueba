@@ -46,9 +46,15 @@ describe('clinical time zone', () => {
     expect(isFutureDate('2026-09-09')).toBe(false);
   });
 
-  it('advances the calendar date exactly at Rapa Nui midnight', () => {
-    expect(getClinicalCalendarDateISO(new Date('2026-09-10T04:59:59.000Z'))).toBe('2026-09-09');
-    expect(getClinicalCalendarDateISO(new Date('2026-09-10T05:00:00.000Z'))).toBe('2026-09-10');
+  it.each([
+    ['2026-07-01T05:59:59Z', '2026-06-30'],
+    ['2026-07-01T06:00:00Z', '2026-07-01'],
+    ['2026-09-10T04:59:59Z', '2026-09-09'],
+    ['2026-09-10T05:00:00Z', '2026-09-10'],
+  ])('cambia de día a medianoche en Rapa Nui durante ambos horarios (%s)', (instant, day) => {
+    const now = new Date(instant);
+    expect(getClinicalCalendarDateISO(now)).toBe(day);
+    expect(getTodayISO(now)).toBe(day);
   });
 
   it('is independent of the process time zone', () => {

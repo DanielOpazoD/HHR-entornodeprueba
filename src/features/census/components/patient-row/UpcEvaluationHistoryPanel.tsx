@@ -15,7 +15,6 @@ import type { UpcClassification } from '@/domain/upc/upcClassification';
 import { resolveUpcBadgeColor } from './upcClassificationTone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
-const dateLabel = (date: string) => formatDateDDMMYYYY(date);
 const PAGE_SIZE = 4;
 
 /** Same tone as the census UPC cell: UCI red, UTI amber, no criteria neutral. */
@@ -79,7 +78,7 @@ export const UpcEvaluationHistoryPanel = ({
         <div>
           <p className="font-semibold text-slate-800">{patient.patientName}</p>
           <p className="text-[10px] text-slate-500">
-            Hospitalización · hasta el censo del {dateLabel(date)}
+            Hospitalización · hasta el censo del {formatDateDDMMYYYY(date)}
           </p>
         </div>
         <button
@@ -138,7 +137,7 @@ export const UpcEvaluationHistoryPanel = ({
               <p className="text-[10px] text-slate-500">
                 Censo:{' '}
                 {entry.evaluatedForDate
-                  ? dateLabel(entry.evaluatedForDate)
+                  ? formatDateDDMMYYYY(entry.evaluatedForDate)
                   : 'sin fecha registrada'}{' '}
                 · Cama: {entry.evaluatedBedId || 'no registrada'}
               </p>

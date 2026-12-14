@@ -1,10 +1,10 @@
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import React, { useMemo } from 'react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { HandoffCudyrPrintHeader } from './HandoffCudyrPrintHeader';
 import { HandoffCudyrPrintTable } from './HandoffCudyrPrintTable';
 import {
   buildCudyrPrintMetrics,
-  formatCudyrPrintDate,
   resolveResponsibleNightNurses,
   resolveVisibleCudyrBeds,
 } from './handoffCudyrPrintSupport';
@@ -18,8 +18,8 @@ export const HandoffCudyrPrint: React.FC = () => {
 
   if (!record) return null;
 
-  const printDate = formatCudyrPrintDate(record.date);
-  const applicationDate = formatCudyrPrintDate(resolveCudyrNightApplicationDate(record.date));
+  const printDate = formatDateDDMMYYYY(record.date);
+  const applicationDate = formatDateDDMMYYYY(resolveCudyrNightApplicationDate(record.date));
   const responsibleNurses = resolveResponsibleNightNurses(record);
   const hasCompletionAttribution = Boolean(
     record.cudyrCompletedAt &&

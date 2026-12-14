@@ -46,11 +46,6 @@ export const buildCudyrPrintMetrics = (record: DailyRecord | null) => {
   return { occupied, categorized, index };
 };
 
-export const formatCudyrPrintDate = (date: string) => {
-  const [year, month, day] = date.split('-');
-  return `${day}-${month}-${year}`;
-};
-
 export const resolveResponsibleNightNurses = (record: DailyRecord) =>
   resolveNightShiftNurses(record).filter(nurse => nurse && nurse.trim() !== '');
 

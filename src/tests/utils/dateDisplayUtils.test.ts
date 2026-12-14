@@ -2,10 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatCalendarDate,
+  formatDateDDMMYYYY,
   formatDateForDisplay,
   formatDateTimeCL,
   readClinicalTimestamp,
 } from '@/utils/dateDisplayUtils';
+
+it.each([
+  ['2025-03-05', '05-03-2025'],
+  ['2024-12-25', '25-12-2024'],
+  ['2024-02-29', '29-02-2024'],
+  [undefined, '-'],
+  ['', '-'],
+  ['invalid', 'invalid'],
+] as const)('formatDateDDMMYYYY presenta %s sin desplazar el día', (date, expected) => {
+  expect(formatDateDDMMYYYY(date)).toBe(expected);
+});
 
 // Tests run on a mainland clock (TZ=America/Santiago), two hours ahead of the hospital, so every
 // instant below would read differently on the device clock.

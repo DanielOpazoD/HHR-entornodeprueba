@@ -110,6 +110,21 @@ describe('clinicalDocumentPdfService', () => {
     expect(pdfTextCalls.some(text => text.includes('Alta'))).toBe(true);
   });
 
+  it('conserva la fecha y hora de actualización del editor en el PDF de respaldo', async () => {
+    generatePrintStyledPdfBlobMock.mockResolvedValueOnce(null);
+    const record = buildRecord();
+    record.sections = [
+      {
+        ...record.sections[0],
+        kind: 'clinical-update',
+        updateDate: '2026-04-17',
+        updateTime: '08:30',
+      },
+    ];
+    await generateClinicalDocumentPdfBlob(record);
+    expect(pdfTextCalls).toContain('Resumen  17/04/2026, 08:30');
+  });
+
   it('renders only the annex header and content for annex-only structured PDFs', async () => {
     generatePrintStyledPdfBlobMock.mockResolvedValueOnce(null);
     const record = buildRecord();

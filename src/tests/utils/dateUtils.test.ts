@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getTodayISO, isFutureDate } from '@/utils/dateCoreUtils';
-import { formatDateDDMMYYYY, formatDateForDisplay } from '@/utils/dateDisplayUtils';
+import { isFutureDate } from '@/utils/dateCoreUtils';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import {
   isBusinessDay,
@@ -16,43 +15,6 @@ import {
 } from '@/utils/clinicalDayUtils';
 
 describe('dateUtils', () => {
-  describe('formatDateDDMMYYYY', () => {
-    it('should format YYYY-MM-DD to DD-MM-YYYY', () => {
-      expect(formatDateDDMMYYYY('2024-12-25')).toBe('25-12-2024');
-    });
-
-    it('should return "-" if no date is provided', () => {
-      expect(formatDateDDMMYYYY()).toBe('-');
-    });
-
-    it('should return original string if it does not have 3 parts', () => {
-      expect(formatDateDDMMYYYY('invalid')).toBe('invalid');
-    });
-  });
-
-  describe('getTodayISO', () => {
-    it('should return today date in YYYY-MM-DD format', () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2024-12-26T15:00:00.000Z')); // Dec 26, 10:00 in Rapa Nui
-      expect(getTodayISO()).toBe('2024-12-26');
-      vi.useRealTimers();
-    });
-
-    it('follows the hospital calendar, not the mainland device clock', () => {
-      vi.useFakeTimers();
-      // Santiago midnight of Dec 26 is still Dec 25 22:00 in Rapa Nui.
-      vi.setSystemTime(new Date('2024-12-26T03:00:00.000Z'));
-      expect(getTodayISO()).toBe('2024-12-25');
-      vi.useRealTimers();
-    });
-  });
-
-  describe('formatDateForDisplay', () => {
-    it('should format a calendar day for Spanish display', () => {
-      expect(formatDateForDisplay('2024-12-25')).toBe('miércoles, 25 de diciembre de 2024');
-    });
-  });
-
   describe('getTimeRoundedToStep', () => {
     it('should round time to default 5 minute step', () => {
       const date = new Date('2024-12-25T15:12:00Z'); // 10:12

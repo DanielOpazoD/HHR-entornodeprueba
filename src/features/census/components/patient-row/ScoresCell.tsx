@@ -7,6 +7,7 @@
  * Ficha Médico is the source of truth (ownership `remoteCanonical`).
  */
 
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import React, { lazy, useState } from 'react';
 import { Bandage, ClipboardList, Footprints } from 'lucide-react';
 import type { BaseCellProps } from './inputCellTypes';
@@ -34,7 +35,7 @@ const latestApplicationDetail = (
   const differs =
     application.recordedDate !== entry.recordedDate || application.recordedAt !== entry.recordedAt;
   if (!differs && !application.archived) return '';
-  const date = application.recordedDate.split('-').reverse().join('-');
+  const date = formatDateDDMMYYYY(application.recordedDate);
   return `${differs ? `Última aplicación registrada el ${date}` : 'Aplicación'}${
     application.archived ? ' · oculta del resumen rápido; disponible en Historial' : ''
   }`;
@@ -165,7 +166,7 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
                     recordedAt: model.cudyr.entry.recordedAt,
                     author: model.cudyr.entry.author,
                     authorRole: model.cudyr.entry.authorRole,
-                    detail: `Turno noche: ${model.cudyr.entry.recordedDate.split('-').reverse().join('-')}`,
+                    detail: `Turno noche: ${formatDateDDMMYYYY(model.cudyr.entry.recordedDate)}`,
                   }}
                 />
               )}
