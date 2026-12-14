@@ -28,7 +28,7 @@ interface SummaryCardProps {
   newAdmissions?: number;
 }
 
-const Stat = ({
+const Stat = React.memo(function Stat({
   label,
   value,
   tone = 'text-slate-700',
@@ -38,14 +38,16 @@ const Stat = ({
   value: number;
   tone?: string;
   className?: string;
-}) => (
-  <span
-    className={`inline-flex items-baseline justify-between gap-1 @max-[324px]:gap-0.5 whitespace-nowrap ${className}`}
-  >
-    <span>{label}</span>
-    <strong className={`font-semibold ${tone}`}>{value}</strong>
-  </span>
-);
+}) {
+  return (
+    <span
+      className={`inline-flex items-baseline justify-between gap-1 @max-[324px]:gap-0.5 whitespace-nowrap ${className}`}
+    >
+      <span>{label}</span>
+      <strong className={`font-semibold ${tone}`}>{value}</strong>
+    </span>
+  );
+});
 
 export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
   stats,

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
+import { StaffSelector } from '@/features/census/components/StaffSelector';
 import { CensusStaffHeader } from '@/features/census/components/CensusStaffHeader';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { BedDefinition } from '@/types/domain/beds';
@@ -55,23 +56,25 @@ vi.mock('@/context/StaffContext', () => ({
 }));
 
 vi.mock('@/features/census/components/StaffSelector', () => ({
-  StaffSelector: (props: {
-    role: 'nurse' | 'tens';
-    dayShift: string[];
-    nightShift: string[];
-    className?: string;
-    onOpenDetailedStaffing?: () => void;
-  }) => (
-    <div data-testid={`${props.role}-selector`}>
-      {props.onOpenDetailedStaffing && (
-        <button onClick={props.onOpenDetailedStaffing}>
-          {props.role === 'nurse' ? 'Detalle enfermería' : 'Detalle TENS'}
-        </button>
-      )}
-      <span data-testid={`${props.role}-day`}>{JSON.stringify(props.dayShift)}</span>
-      <span data-testid={`${props.role}-night`}>{JSON.stringify(props.nightShift)}</span>
-      <span data-testid={`${props.role}-class`}>{props.className}</span>
-    </div>
+  StaffSelector: vi.fn(
+    (props: {
+      role: 'nurse' | 'tens';
+      dayShift: string[];
+      nightShift: string[];
+      className?: string;
+      onOpenDetailedStaffing?: () => void;
+    }) => (
+      <div data-testid={`${props.role}-selector`}>
+        {props.onOpenDetailedStaffing && (
+          <button onClick={props.onOpenDetailedStaffing}>
+            {props.role === 'nurse' ? 'Detalle enfermería' : 'Detalle TENS'}
+          </button>
+        )}
+        <span data-testid={`${props.role}-day`}>{JSON.stringify(props.dayShift)}</span>
+        <span data-testid={`${props.role}-night`}>{JSON.stringify(props.nightShift)}</span>
+        <span data-testid={`${props.role}-class`}>{props.className}</span>
+      </div>
+    )
   ),
 }));
 
@@ -175,6 +178,15 @@ describe('CensusStaffHeader', () => {
     expect(screen.getByRole('menu', { name: 'Accesos a Eloísa' })).toBe(shortcuts);
     fireEvent.keyDown(shortcuts, { key: 'Escape' });
     expect(logo).toHaveFocus();
+  });
+
+  it('updates movement totals without rebuilding unchanged staffing selectors', () => {
+    const { rerender } = render(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
+    vi.mocked(StaffSelector).mockClear();
+    mockedUseDailyRecordMovements.mockReturnValue({ transfers: [] });
+    rerender(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
+    expect(screen.getByTestId('summary-transfers')).toHaveTextContent('0');
+    expect(StaffSelector).not.toHaveBeenCalled();
   });
 
   it('loads detail only on request, allows pending cancellation and binds it to the census date', async () => {
