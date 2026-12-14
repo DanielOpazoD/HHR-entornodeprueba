@@ -17,40 +17,7 @@ import {
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import type { RowActionRuntimeActions } from '@/features/census/types/censusRowActionRuntimeTypes';
 import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
-
-interface BuildRowActionRuntimeActionsParams {
-  clearPatient: RowActionRuntimeActions['clearPatient'];
-  addCMA: RowActionRuntimeActions['addCMA'];
-  markInvalidEpisode: RowActionRuntimeActions['markInvalidEpisode'];
-  cleanInvalidEpisodePreviousDay: RowActionRuntimeActions['cleanInvalidEpisodePreviousDay'];
-  setActionState: Dispatch<SetStateAction<ActionState>>;
-  setDischargeState: Dispatch<SetStateAction<DischargeState>>;
-  setTransferState: Dispatch<SetStateAction<TransferState>>;
-}
-
-export const buildRowActionRuntimeActions = ({
-  clearPatient,
-  addCMA,
-  markInvalidEpisode,
-  cleanInvalidEpisodePreviousDay,
-  setActionState,
-  setDischargeState,
-  setTransferState,
-}: BuildRowActionRuntimeActionsParams): RowActionRuntimeActions => ({
-  clearPatient,
-  addCMA,
-  markInvalidEpisode,
-  cleanInvalidEpisodePreviousDay,
-  setMovement: setActionState,
-  openDischarge: dischargePatch => {
-    setDischargeState(previousState => applyDischargePatch(previousState, dischargePatch));
-  },
-  openTransfer: transferPatch => {
-    setTransferState(previousState => applyTransferPatch(previousState, transferPatch));
-  },
-});
 
 interface UseCensusRowActionCommandParams extends Pick<
   CensusActionRuntimeRefs,
@@ -82,7 +49,7 @@ export const useCensusRowActionCommand = ({
           bedId,
           patient,
           stabilityRules: stabilityRulesRef.current,
-          actions: buildRowActionRuntimeActions({
+          actions: {
             clearPatient: clearPatientRef.current,
             addCMA: addCmaRef.current,
             markInvalidEpisode: async mark => {
@@ -105,11 +72,13 @@ export const useCensusRowActionCommand = ({
                 return PREVIOUS_DAY_UNCHECKED_MESSAGE;
               }
             },
-            setActionState,
-            setDischargeState,
-            setTransferState,
-          }),
-          confirmRuntime: { confirm: confirmRef.current },
+            setMovement: setActionState,
+            openDischarge: patch =>
+              setDischargeState(previous => applyDischargePatch(previous, patch)),
+            openTransfer: patch =>
+              setTransferState(previous => applyTransferPatch(previous, patch)),
+          },
+          confirm: confirmRef.current,
           confirmedLastUpdated,
         });
 

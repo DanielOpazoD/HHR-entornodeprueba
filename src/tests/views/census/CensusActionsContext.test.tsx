@@ -8,6 +8,11 @@ import {
   useCensusActionState,
   useCensusActions,
 } from '@/features/census/components/CensusActionsContext';
+import {
+  DEFAULT_EVACUATION_METHOD,
+  DEFAULT_RECEIVING_CENTER,
+  DEFAULT_TRANSFER_ESCORT,
+} from '@/constants/clinicalMovementConstants';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
@@ -254,6 +259,52 @@ describe('CensusActionsContext', () => {
       expect(copyPatientToDate).toHaveBeenCalledTimes(2);
     });
   });
+
+  it.each(['move', 'copy', 'discharge', 'transfer'] as const)(
+    'opens %s directly for the selected bed',
+    async action => {
+      const { result } = renderActions();
+      const confirm = mockedUseConfirmDialog().confirm;
+      const patient = DataFactory.createMockPatient('R1', { patientName: 'Caso sintético' });
+      await act(async () => {
+        await result.current.commands.handleRowAction(action, 'R1', patient);
+      });
+      const { actionState, dischargeState, transferState } = result.current.state;
+      expect(confirm).not.toHaveBeenCalled();
+      expect(dischargeState.isOpen).toBe(action === 'discharge');
+      expect(transferState.isOpen).toBe(action === 'transfer');
+      if (action === 'discharge')
+        expect(dischargeState).toMatchObject({ bedId: 'R1', status: 'Vivo' });
+      else if (action === 'transfer')
+        expect(transferState).toMatchObject({
+          bedId: 'R1',
+          evacuationMethod: DEFAULT_EVACUATION_METHOD,
+          receivingCenter: DEFAULT_RECEIVING_CENTER,
+          transferEscort: DEFAULT_TRANSFER_ESCORT,
+        });
+      else expect(actionState).toEqual({ type: action, sourceBedId: 'R1', targetBedId: null });
+    }
+  );
+
+  it.each(['clear', 'invalid', 'cma'] as const)(
+    'leaves the record untouched when %s is cancelled',
+    async action => {
+      const confirm = vi.fn().mockResolvedValue(false);
+      mockedUseConfirmDialog.mockReturnValue({ confirm });
+      const { result } = renderActions();
+      const patient = DataFactory.createMockPatient('R1', {
+        patientName: 'Caso sintético',
+        clinicalEpisodeId: '900200',
+      });
+      await act(async () => {
+        await result.current.commands.handleRowAction(action, 'R1', patient);
+      });
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(mockedUseDailyRecordBedActions().clearPatient).not.toHaveBeenCalled();
+      expect(mockedUseDailyRecordMovementActions().addCMA).not.toHaveBeenCalled();
+      expect(mockNotifyError).not.toHaveBeenCalled();
+    }
+  );
 
   it('shows fallback notification when a row action throws unexpectedly', async () => {
     mockedUseDailyRecordBedActions.mockReturnValue({

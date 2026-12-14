@@ -48,7 +48,7 @@ interface CensusActionDependencies {
   updateTransfer: TransferRuntimeActions['updateTransfer'];
   addCMA: RowActionRuntimeActions['addCMA'];
   copyPatientToDate: MoveOrCopyRuntimeActions['copyPatientToDate'];
-  confirm: RowActionRuntimeConfirm['confirm'];
+  confirm: RowActionRuntimeConfirm;
   notifyError: (title: string, message?: string) => void;
 }
 

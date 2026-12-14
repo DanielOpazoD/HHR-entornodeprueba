@@ -3,11 +3,14 @@ import type { PatientData } from '@/types/domain/patient';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import {
-  type RowActionError,
   type RowActionErrorCode,
   resolveRowActionCommand,
 } from '@/features/census/controllers/censusRowActionController';
-import { type ControllerResult, ok } from '@/features/census/controllers/controllerResult';
+import {
+  type ControllerResult,
+  failWithCode,
+  ok,
+} from '@/features/census/controllers/controllerResult';
 import type {
   RowActionRuntimeActions,
   RowActionRuntimeConfirm,
@@ -17,23 +20,13 @@ import {
   buildConfirmedBedOccupantIdentity,
 } from '@/hooks/controllers/intentionalBedClearController';
 
-export interface RowActionRuntimeSuccess {
-  applied: boolean;
-}
-
-export type RowActionRuntimeResult = ControllerResult<
-  RowActionRuntimeSuccess,
-  RowActionErrorCode,
-  RowActionError
->;
-
 interface ExecuteRowActionParams {
   action: PatientRowAction;
   bedId: string;
   patient: PatientData;
   stabilityRules: StabilityRules;
   actions: RowActionRuntimeActions;
-  confirmRuntime: RowActionRuntimeConfirm;
+  confirm: RowActionRuntimeConfirm;
   confirmedLastUpdated?: string;
 }
 
@@ -43,33 +36,29 @@ export const executeRowActionController = async ({
   patient,
   stabilityRules,
   actions,
-  confirmRuntime,
+  confirm,
   confirmedLastUpdated,
-}: ExecuteRowActionParams): Promise<RowActionRuntimeResult> => {
+}: ExecuteRowActionParams): Promise<ControllerResult<{ applied: boolean }, RowActionErrorCode>> => {
   const resolution = resolveRowActionCommand({ action, bedId, patient, stabilityRules });
   if (!resolution.ok) {
     return resolution;
   }
 
   const command = resolution.value;
+  if ('confirm' in command && !(await confirm(command.confirm))) {
+    return ok({ applied: false });
+  }
+
   switch (command.kind) {
     case 'confirmClear': {
-      const isConfirmed = await confirmRuntime.confirm(command.confirm);
-      if (!isConfirmed) {
-        return ok({ applied: false });
-      }
       const confirmedAssociatedCrib = patient.clinicalCrib
         ? buildConfirmedAssociatedCribIdentity(patient.clinicalCrib)
         : null;
       if (confirmedAssociatedCrib?.presenceOnly && !confirmedLastUpdated) {
-        return {
-          ok: false,
-          error: {
-            code: 'PERSISTENCE_FAILED',
-            message:
-              'No fue posible confirmar la versión de la cuna asociada. Recargue el censo antes de limpiar la cama.',
-          },
-        };
+        return failWithCode(
+          'PERSISTENCE_FAILED',
+          'No fue posible confirmar la versión de la cuna asociada. Recargue el censo antes de limpiar la cama.'
+        );
       }
       const persisted = await actions.clearPatient(
         command.bedId,
@@ -78,21 +67,14 @@ export const executeRowActionController = async ({
         confirmedAssociatedCrib
       );
       if (!persisted) {
-        return {
-          ok: false,
-          error: {
-            code: 'PERSISTENCE_FAILED',
-            message:
-              'No fue posible confirmar la limpieza de la cama. Los datos vigentes se conservaron.',
-          },
-        };
+        return failWithCode(
+          'PERSISTENCE_FAILED',
+          'No fue posible confirmar la limpieza de la cama. Los datos vigentes se conservaron.'
+        );
       }
       return ok({ applied: true });
     }
     case 'confirmInvalid': {
-      if (!(await confirmRuntime.confirm(command.confirm))) {
-        return ok({ applied: false });
-      }
       // Mark first: once the bed is empty, only the mark keeps the sync from admitting it again.
       try {
         await actions.markInvalidEpisode({
@@ -100,14 +82,10 @@ export const executeRowActionController = async ({
           bedId: command.bedId,
         });
       } catch {
-        return {
-          ok: false,
-          error: {
-            code: 'PERSISTENCE_FAILED',
-            message:
-              'No se pudo registrar al paciente como no válido. No se eliminó nada; revisa la conexión y reintenta.',
-          },
-        };
+        return failWithCode(
+          'PERSISTENCE_FAILED',
+          'No se pudo registrar al paciente como no válido. No se eliminó nada; revisa la conexión y reintenta.'
+        );
       }
       const cleared = await actions.clearPatient(
         command.bedId,
@@ -116,18 +94,14 @@ export const executeRowActionController = async ({
         null
       );
       if (!cleared) {
-        return {
-          ok: false,
-          error: {
-            code: 'PERSISTENCE_FAILED',
-            message:
-              'El paciente quedó marcado como no válido, pero no se pudo limpiar la cama. Usa «Limpiar» para terminar.',
-          },
-        };
+        return failWithCode(
+          'PERSISTENCE_FAILED',
+          'El paciente quedó marcado como no válido, pero no se pudo limpiar la cama. Usa «Limpiar» para terminar.'
+        );
       }
       const previousDay = await actions.cleanInvalidEpisodePreviousDay(command.clinicalEpisodeId);
       if (previousDay) {
-        return { ok: false, error: { code: 'PREVIOUS_DAY_PENDING', message: previousDay } };
+        return failWithCode('PREVIOUS_DAY_PENDING', previousDay);
       }
       return ok({ applied: true });
     }
@@ -140,13 +114,8 @@ export const executeRowActionController = async ({
     case 'openTransfer':
       actions.openTransfer(command.transferPatch);
       return ok({ applied: true });
-    case 'confirmCma': {
-      const isConfirmed = await confirmRuntime.confirm(command.confirm);
-      if (!isConfirmed) {
-        return ok({ applied: false });
-      }
+    case 'confirmCma':
       actions.addCMA(command.cmaData);
       return ok({ applied: true });
-    }
   }
 };

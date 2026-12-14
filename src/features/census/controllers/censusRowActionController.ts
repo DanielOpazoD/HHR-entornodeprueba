@@ -8,19 +8,9 @@ import {
 
 import { StabilityRules } from '@/hooks/useStabilityRules';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import {
-  ControllerError,
-  ControllerResult,
-  failWithCode,
-  ok,
-} from '@/features/census/controllers/controllerResult';
+import { ControllerResult, failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type { RowActionCommand } from '@/features/census/types/censusRowActionCommandTypes';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-export type {
-  RowActionCommand,
-  RowActionConfirmDescriptor,
-} from '@/features/census/types/censusRowActionCommandTypes';
-
 export type RowActionErrorCode =
   | 'ACTIONS_LOCKED'
   | 'PATIENT_NAME_REQUIRED'
@@ -28,14 +18,6 @@ export type RowActionErrorCode =
   | 'EPISODE_REQUIRED'
   | 'CLINICAL_CRIB_ATTACHED'
   | 'PREVIOUS_DAY_PENDING';
-
-export type RowActionError = ControllerError<RowActionErrorCode>;
-
-export type RowActionResult = ControllerResult<
-  RowActionCommand,
-  RowActionErrorCode,
-  RowActionError
->;
 
 interface ResolveRowActionParams {
   action: PatientRowAction;
@@ -49,7 +31,7 @@ export const resolveRowActionCommand = ({
   bedId,
   patient,
   stabilityRules,
-}: ResolveRowActionParams): RowActionResult => {
+}: ResolveRowActionParams): ControllerResult<RowActionCommand, RowActionErrorCode> => {
   if (!stabilityRules.canPerformActions) {
     return failWithCode(
       'ACTIONS_LOCKED',
