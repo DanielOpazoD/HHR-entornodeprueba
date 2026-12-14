@@ -33,6 +33,7 @@ interface ClinicalPatientReadInput {
   lookbackDays: number | undefined;
   deps: ReaderDeps;
   pendingReads?: ClinicalReadSelection;
+  clinicallyClosed?: boolean;
   performance: {
     trackRequest: <T>(operation: () => Promise<T>) => Promise<T>;
     recordTimeout: (value: unknown) => void;
@@ -73,6 +74,7 @@ const readPatientSources = async ({
   performance,
   slots,
   pendingReads,
+  clinicallyClosed,
 }: ClinicalPatientReadInput) => {
   const countRetry = () => {
     deps.signal?.throwIfAborted();
@@ -107,7 +109,7 @@ const readPatientSources = async ({
     slots.forms(() => performance.trackRequest(() => deps.fetchScalesForms(encId)));
 
   const needs = (source: 'devices' | 'history' | 'forms') =>
-    needsClinicalRead(pendingReads, encId, source);
+    !(clinicallyClosed && source === 'forms') && needsClinicalRead(pendingReads, encId, source);
   deps.signal?.throwIfAborted();
   let bundle: RayenPatientClinicalBundle | null = null;
   if (needs('devices') && needs('history') && needs('forms') && deps.fetchPatientClinicalBundle) {

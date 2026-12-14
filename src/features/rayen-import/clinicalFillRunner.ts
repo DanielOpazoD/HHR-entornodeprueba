@@ -183,12 +183,20 @@ export const runClinicalFill = async (
       fecha,
       deps.now()
     );
+    // La cama sigue ocupada hasta el egreso administrativo. La dotación y CUDYR
+    // siguen siendo del día, pero los signos y escalas del episodio ya están cerrados.
+    const closure = patient.dischargeVerification;
+    const clinicallyClosed =
+      closure?.encounterId === encId &&
+      closure.medicalEpicrisis === 'confirmed' &&
+      closure.nursingEpicrisis === 'confirmed';
     const [deviceResult, historyResult, formsResult, alertsRead, fluidBalanceRead] =
       await readClinicalPatientSources({
         encId,
         fecha,
         lookbackDays: historyReadPolicy.lookbackDays,
         pendingReads: deps.pendingReads,
+        clinicallyClosed,
         deps,
         performance,
         slots: {
@@ -254,16 +262,16 @@ export const runClinicalFill = async (
           : undefined;
     if (historyResult.status === 'fulfilled') performance.recordTimeout(historyResult.value.error);
     if (historyReadError) {
-      reportPatientError('scales', historyReadError);
+      if (!clinicallyClosed) reportPatientError('scales', historyReadError);
       reportPatientError('staffing', historyReadError);
-      reportPatientError('vitals', historyReadError);
+      if (!clinicallyClosed) reportPatientError('vitals', historyReadError);
     }
-    const historyAuthoritative = historyResult.status === 'fulfilled' && !historyReadError;
+    const historyAvailable = historyResult.status === 'fulfilled' && !historyReadError;
+    const historyAuthoritative = historyAvailable && !clinicallyClosed;
     const formsAuthoritative = formsResult.status === 'fulfilled' && !formsReadError;
-    const historyAuthoritativeWindow =
-      historyAuthoritative && historyResult.status === 'fulfilled'
-        ? confirmAuthoritativeHistoryResponse(historyReadPolicy, historyResult.value)
-        : undefined;
+    const historyAuthoritativeWindow = historyAvailable
+      ? confirmAuthoritativeHistoryResponse(historyReadPolicy, historyResult.value)
+      : undefined;
     // A successful HTTP response is not a full validation unless the extension certifies the exact
     // coverage boundaries. This remains false when a request crosses a Rapa Nui calendar boundary.
     const historyFullValidationAt = historyAuthoritativeWindow
@@ -271,7 +279,7 @@ export const runClinicalFill = async (
       : undefined;
     const scalesFullValidationAt = formsAuthoritative ? historyFullValidationAt : undefined;
     const scalesAuthoritativeWindow = formsAuthoritative ? historyAuthoritativeWindow : undefined;
-    if (historyAuthoritative) {
+    if (historyAvailable) {
       for (const activity of historyResult.value.nursingActivity ?? []) {
         nursingObservations.push({ ...activity, encounterId: encId });
       }
@@ -291,10 +299,9 @@ export const runClinicalFill = async (
 
     try {
       // Union BOTH scale sources — neither is complete on its own.
-      const historyScales =
-        historyResult.status === 'fulfilled' && !historyReadError
-          ? parseHistoryScales(historyResult.value.events)
-          : [];
+      const historyScales = historyAuthoritative
+        ? parseHistoryScales(historyResult.value.events)
+        : [];
       const summaryScales = parseEvaluationScales(forms);
       const scales = mergeScaleSources(historyScales, summaryScales);
       // Always canonicalize, even without new scales: older versions persisted one Rayen
@@ -331,10 +338,9 @@ export const runClinicalFill = async (
     }
 
     try {
-      const historyVitals =
-        historyResult.status === 'fulfilled' && !historyReadError
-          ? parseHistoryVitalSigns(historyResult.value.vitalEvents)
-          : [];
+      const historyVitals = historyAuthoritative
+        ? parseHistoryVitalSigns(historyResult.value.vitalEvents)
+        : [];
       const formVitals = formsAuthoritative ? parseVitalSigns(forms) : [];
       const vitals = mergeVitalSources(formVitals, historyVitals);
       if (formsAuthoritative || (historyAuthoritative && historyVitals.length > 0)) {
