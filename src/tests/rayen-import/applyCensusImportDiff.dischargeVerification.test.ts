@@ -124,7 +124,7 @@ describe('applyCensusImportDiff · cierres clínicos verificados en Eloísa', ()
     expect(result.record.beds.H1C2.patientName).toBe(patient.patientName);
   });
 
-  it('persists the nursing discharge even when the medical one is still missing', () => {
+  it('infers prior medical discharge from nursing without inventing a date or releasing the bed', () => {
     const patient = seedPatient();
     const record = makeRecord({ H1C2: patient });
 
@@ -139,10 +139,28 @@ describe('applyCensusImportDiff · cierres clínicos verificados en Eloísa', ()
     );
 
     expect(result.record.beds.H1C2.dischargeVerification).toEqual({
-      medicalEpicrisis: 'not-detected',
+      medicalEpicrisis: 'confirmed',
       nursingEpicrisis: 'confirmed',
       encounterId: '8801',
     });
+    expect(result.record.discharges).toEqual([]);
+    expect(result.record.beds.H1C2.clinicalEpisodeId).toBe('8801');
+  });
+
+  it('does not carry nursing closure or a medical date into a readmission', () => {
+    const patient = seedPatient();
+    patient.dischargeVerification = {
+      encounterId: 'previous',
+      medicalEpicrisis: 'confirmed',
+      nursingEpicrisis: 'confirmed',
+      registeredAt: '2026-09-10T10:00:00-03:00',
+    };
+    const result = applyCensusImportDiff(
+      makeRecord({ H1C2: patient }),
+      makeDiff({ pendingAdministrativeDischarges: [pendingClosure(patient, 'H1C2', 'unknown')] }),
+      makeCtx()
+    );
+    expect(result.record.beds.H1C2.dischargeVerification).toBeUndefined();
   });
 
   it('does not write a verification while Eloísa has not registered the medical discharge', () => {

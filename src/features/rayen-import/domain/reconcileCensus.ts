@@ -173,7 +173,9 @@ export const reconcileCensus = (
       signal: 'clinical-closure',
       encounterId: encounter.encounterId,
       verification: {
-        medicalEpicrisis: stateFromBoolean(encounter.hasMedicalDischarge),
+        medicalEpicrisis: stateFromBoolean(
+          encounter.hasNurseDischarge || encounter.hasMedicalDischarge
+        ),
         nursingEpicrisis: stateFromBoolean(encounter.hasNurseDischarge),
         hospitalDischarge: 'unknown',
       },

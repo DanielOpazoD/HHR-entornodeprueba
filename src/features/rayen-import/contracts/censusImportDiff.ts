@@ -25,7 +25,7 @@ export interface ClinicalCribDischargeRepair {
 
 export type DischargeVerificationState = 'confirmed' | 'not-detected' | 'unknown';
 
-// Gestión de Camas confirms both clinical closures for this episode. Neither implies the converse.
+// Alta médica → egreso de enfermería → confirmación en Gestión de Camas. Cada paso implica los anteriores.
 export const CONFIRMED_HOSPITAL_DISCHARGE = Object.freeze({
   hospitalDischarge: 'confirmed',
   medicalEpicrisis: 'confirmed',
