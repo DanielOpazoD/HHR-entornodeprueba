@@ -13,6 +13,7 @@ const patient = DataFactory.createMockPatient('R1', {
   clinicalEpisodeId: 'synthetic-episode',
   specialty: 'Med Interna',
 });
+const blocksUnload = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 const props = { data: patient, currentDateString: '2026-01-03' };
 
 describe('clinical editor confirmed saves', () => {
@@ -20,12 +21,15 @@ describe('clinical editor confirmed saves', () => {
     const update = vi.fn();
     render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
     fireEvent.click(screen.getByTitle('Editar diagnóstico'));
+    expect(blocksUnload()).toBe(false);
     fireEvent.change(screen.getByLabelText('Diagnóstico'), { target: { value: 'Borrador' } });
+    expect(blocksUnload()).toBe(true);
     fireEvent.mouseDown(document.body);
     fireEvent.click(document.body);
     fireEvent.scroll(window);
     expect(screen.getByLabelText('Diagnóstico')).toHaveValue('Borrador');
     fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(blocksUnload()).toBe(false);
     expect(update).not.toHaveBeenCalled();
     expect(flushPendingCensusEdits()).toBeNull();
   });
@@ -50,7 +54,9 @@ describe('clinical editor confirmed saves', () => {
     expect(update).not.toHaveBeenCalled();
     expect(await decide('Guardar y sincronizar')).toBe(false);
     expect(screen.getByLabelText('Especialidad')).toHaveValue('Cirugía');
+    expect(blocksUnload()).toBe(true);
     expect(await decide('Guardar y sincronizar')).toBe(true);
+    expect(blocksUnload()).toBe(false);
     expect(update).toHaveBeenCalledTimes(2);
     expect(flushPendingCensusEdits()).toBeNull();
   });

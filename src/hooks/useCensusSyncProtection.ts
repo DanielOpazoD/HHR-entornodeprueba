@@ -1,3 +1,4 @@
+import { guardUnsavedChanges } from '@/shared/runtime/guardUnsavedChanges';
 import { useSyncExternalStore } from 'react';
 
 export const SYNC_READ_ONLY_MESSAGE =
@@ -6,9 +7,11 @@ export const SYNC_READ_ONLY_MESSAGE =
 type Flush = () => boolean | void | Promise<boolean | void>;
 const edits = new Set<Flush>();
 export const registerPendingCensusEdit = (flush: Flush) => {
+  const release = guardUnsavedChanges();
   edits.add(flush);
   return () => {
     edits.delete(flush);
+    release?.();
   };
 };
 // Register the original promise so preflight never submits a second mutation.

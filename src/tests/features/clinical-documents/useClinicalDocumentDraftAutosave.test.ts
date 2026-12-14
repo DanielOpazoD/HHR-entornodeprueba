@@ -177,55 +177,71 @@ describe('useClinicalDocumentDraftAutosave', () => {
     });
   });
 
-  it('flushes a pending autosave immediately when the workspace becomes inactive', async () => {
-    const draft = buildDraft('<p style="margin-left: 24px;">Texto con sangría</p>');
-    const dispatch = vi.fn();
-    const draftRef = { current: draft };
-    const lastPersistedSnapshotRef = { current: '' };
+  it.each(['inactive', 'hidden', 'pagehide', 'unmount'])(
+    'flushes a scheduled draft once on %s',
+    async exit => {
+      const draft = buildDraft('<p style="margin-left: 24px;">Texto con sangría</p>');
+      const dispatch = vi.fn();
+      const draftRef = { current: draft };
+      const lastPersistedSnapshotRef = { current: '' };
 
-    executePersistClinicalDocumentEditorDraft.mockResolvedValue({
-      status: 'success',
-      data: draft,
-      issues: [],
-    });
+      executePersistClinicalDocumentEditorDraft.mockResolvedValue({
+        status: 'success',
+        data: draft,
+        issues: [],
+      });
 
-    const { rerender } = renderHook(
-      ({ isActive }) =>
-        useClinicalDocumentDraftAutosave({
-          draft,
-          pendingSnapshot: serializeClinicalDocument(draft),
-          canEdit: true,
-          isActive,
-          hospitalId: 'hhr',
-          role: 'doctor_urgency',
-          persistReason: 'autosave',
-          user: {
-            uid: 'u1',
-            email: 'doctor@test.com',
-            displayName: 'Doctor Test',
-          },
-          dispatch,
-          draftRef,
-          lastPersistedSnapshotRef,
-        }),
-      { initialProps: { isActive: true } }
-    );
+      const { rerender, unmount } = renderHook(
+        ({ isActive }) =>
+          useClinicalDocumentDraftAutosave({
+            draft,
+            pendingSnapshot: serializeClinicalDocument(draft),
+            canEdit: true,
+            isActive,
+            hospitalId: 'hhr',
+            role: 'doctor_urgency',
+            persistReason: 'autosave',
+            user: {
+              uid: 'u1',
+              email: 'doctor@test.com',
+              displayName: 'Doctor Test',
+            },
+            dispatch,
+            draftRef,
+            lastPersistedSnapshotRef,
+          }),
+        { initialProps: { isActive: true } }
+      );
 
-    expect(executePersistClinicalDocumentEditorDraft).not.toHaveBeenCalled();
+      expect(executePersistClinicalDocumentEditorDraft).not.toHaveBeenCalled();
 
-    await act(async () => {
-      rerender({ isActive: false });
-      await Promise.resolve();
-    });
+      const blocksUnload = () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      expect(blocksUnload()).toBe(true);
+      if (exit === 'inactive') rerender({ isActive: false });
+      await act(async () => {
+        if (exit === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+        if (exit === 'hidden') {
+          const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+          document.dispatchEvent(new Event('visibilitychange'));
+          hidden.mockRestore();
+        }
+        if (exit !== 'unmount')
+          expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledOnce();
+        unmount();
+        await vi.advanceTimersByTimeAsync(1200);
+      });
 
-    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
-    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        record: draft,
-        reason: 'autosave',
-      })
-    );
-  });
+      expect(blocksUnload()).toBe(false);
+      expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
+      expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          record: draft,
+          reason: 'autosave',
+        })
+      );
+    }
+  );
 
   it('logs successful autosaves through the audit context when the save is not an admin fix', async () => {
     const draft = buildDraft('<p>Texto clínico actualizado</p>');
@@ -369,52 +385,6 @@ describe('useClinicalDocumentDraftAutosave', () => {
     );
   });
 
-  it('flushes a pending autosave when the workspace unmounts before the debounce fires', async () => {
-    const draft = buildDraft('<p>Edición antes de salir del módulo</p>');
-    const dispatch = vi.fn();
-    const draftRef = { current: draft };
-    const lastPersistedSnapshotRef = { current: '' };
-
-    executePersistClinicalDocumentEditorDraft.mockResolvedValue({
-      status: 'success',
-      data: draft,
-      issues: [],
-    });
-
-    const { unmount } = renderHook(() =>
-      useClinicalDocumentDraftAutosave({
-        draft,
-        pendingSnapshot: serializeClinicalDocument(draft),
-        canEdit: true,
-        isActive: true,
-        hospitalId: 'hhr',
-        role: 'doctor_urgency',
-        persistReason: 'autosave',
-        user: {
-          uid: 'u1',
-          email: 'doctor@test.com',
-          displayName: 'Doctor Test',
-        },
-        dispatch,
-        draftRef,
-        lastPersistedSnapshotRef,
-      })
-    );
-
-    await act(async () => {
-      unmount();
-      await Promise.resolve();
-    });
-
-    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
-    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledWith(
-      expect.objectContaining({
-        record: draft,
-        reason: 'autosave',
-      })
-    );
-  });
-
   it.each(['remote', 'locked', 'readonly', 'late-failure'])(
     'does not flush a stale draft on close after %s',
     async reason => {
@@ -451,6 +421,7 @@ describe('useClinicalDocumentDraftAutosave', () => {
         await act(async () => {
           failed.reject(new Error('network_down'));
         });
+      window.dispatchEvent(new Event('pagehide'));
       view.unmount();
       expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(inFlight ? 1 : 0);
     }
@@ -497,6 +468,9 @@ describe('useClinicalDocumentDraftAutosave', () => {
       type: 'AUTOSAVE_FAILED',
       message: 'network_down',
     });
+
+    window.dispatchEvent(new Event('pagehide'));
+    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       window.dispatchEvent(new Event('online'));

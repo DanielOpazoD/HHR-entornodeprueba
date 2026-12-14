@@ -1,3 +1,4 @@
+import { guardUnsavedChanges } from '@/shared/runtime/guardUnsavedChanges';
 import { useEffect } from 'react';
 
 /**
@@ -9,13 +10,5 @@ export const useToolDirtyGuard = (dirty: boolean, onDirtyChange?: (dirty: boolea
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const preventUnload = (event: BeforeUnloadEvent): void => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', preventUnload);
-    return () => window.removeEventListener('beforeunload', preventUnload);
-  }, [dirty]);
+  useEffect(() => (dirty ? guardUnsavedChanges() : undefined), [dirty]);
 };

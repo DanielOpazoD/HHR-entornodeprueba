@@ -1,3 +1,4 @@
+import { guardUnsavedChanges } from '@/shared/runtime/guardUnsavedChanges';
 import { useCallback, useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject } from 'react';
 
@@ -50,6 +51,8 @@ export const useClinicalDocumentDraftAutosave = ({
   const autosaveTimerRef = useRef<number | null>(null);
   const latestAutosaveRequestIdRef = useRef(0);
   const canSave = canEdit && !!user && !draft?.isLocked && !hasPendingRemoteUpdate;
+  const unsaved = Boolean(isActive && canEdit && user && draft && pendingSnapshot !== null);
+  useEffect(() => (unsaved ? guardUnsavedChanges() : undefined), [unsaved]);
   const retrySnapshotRef = useLatestRef(canSave ? pendingSnapshot : null);
   const pendingAutosaveRef = useRef<{
     draft: ClinicalDocumentRecord;
@@ -191,7 +194,7 @@ export const useClinicalDocumentDraftAutosave = ({
     ]
   );
   const flushPendingAutosave = useCallback(() => {
-    if (autosaveTimerRef.current) {
+    if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
@@ -232,7 +235,7 @@ export const useClinicalDocumentDraftAutosave = ({
     autosaveTimerRef.current = window.setTimeout(flushPendingAutosave, AUTOSAVE_DELAY_MS);
 
     return () => {
-      if (autosaveTimerRef.current) {
+      if (autosaveTimerRef.current !== null) {
         window.clearTimeout(autosaveTimerRef.current);
         autosaveTimerRef.current = null;
       }
@@ -252,13 +255,21 @@ export const useClinicalDocumentDraftAutosave = ({
     if (!isActive || !canSave || typeof window === 'undefined') {
       return;
     }
-    const handleOnline = () => {
-      if (pendingAutosaveRef.current) {
-        flushPendingAutosave();
-      }
+    // Flush a scheduled edit once. Failed writes remain queued for online or explicit retry.
+    const flushScheduled = () => {
+      if (autosaveTimerRef.current !== null) flushPendingAutosave();
     };
-    window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushScheduled();
+    };
+    window.addEventListener('online', flushPendingAutosave);
+    window.addEventListener('pagehide', flushScheduled);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('online', flushPendingAutosave);
+      window.removeEventListener('pagehide', flushScheduled);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [canSave, flushPendingAutosave, isActive]);
 
   useEffect(() => {

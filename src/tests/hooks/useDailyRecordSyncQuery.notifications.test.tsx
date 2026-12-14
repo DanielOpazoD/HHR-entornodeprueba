@@ -169,8 +169,10 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
         ...mockRecord,
         lastUpdated: '2026-01-01T00:00:02.000Z',
       });
+      expect(!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
       await expect(flushPendingCensusEdits()).resolves.toBe(true);
       await saving;
+      expect(!window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
       expect(flushPendingCensusEdits()).toBeNull();
     });
 
