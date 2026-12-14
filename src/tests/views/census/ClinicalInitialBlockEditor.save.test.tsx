@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ClinicalInitialBlockEditor } from '@/features/census/components/patient-row/ClinicalInitialBlockEditor';
+import { flushPendingCensusEdits } from '@/hooks/useCensusSyncProtection';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 vi.mock('@/context/StaffContext', () => ({
@@ -15,6 +16,72 @@ const patient = DataFactory.createMockPatient('R1', {
 const props = { data: patient, currentDateString: '2026-01-03' };
 
 describe('clinical editor confirmed saves', () => {
+  it('protects an edited diagnosis from outside clicks and scroll until explicitly discarded', () => {
+    const update = vi.fn();
+    render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
+    fireEvent.click(screen.getByTitle('Editar diagnóstico'));
+    fireEvent.change(screen.getByLabelText('Diagnóstico'), { target: { value: 'Borrador' } });
+    fireEvent.mouseDown(document.body);
+    fireEvent.click(document.body);
+    fireEvent.scroll(window);
+    expect(screen.getByLabelText('Diagnóstico')).toHaveValue('Borrador');
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(update).not.toHaveBeenCalled();
+    expect(flushPendingCensusEdits()).toBeNull();
+  });
+
+  it('requires a decision before sync and keeps a rejected draft for retry', async () => {
+    const update = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
+    fireEvent.click(screen.getByTitle('Editar diagnóstico'));
+    expect(flushPendingCensusEdits()).toBeNull();
+    fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Cirugía' } });
+    const decide = async (choice: string) => {
+      let pending: ReturnType<typeof flushPendingCensusEdits> = null;
+      act(() => {
+        pending = flushPendingCensusEdits();
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: choice }));
+      });
+      return pending;
+    };
+    expect(await decide('Volver a editar')).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+    expect(await decide('Guardar y sincronizar')).toBe(false);
+    expect(screen.getByLabelText('Especialidad')).toHaveValue('Cirugía');
+    expect(await decide('Guardar y sincronizar')).toBe(true);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(flushPendingCensusEdits()).toBeNull();
+  });
+
+  it('aborts sync on episode replacement, but allows explicitly discarding a draft', async () => {
+    const update = vi.fn();
+    const view = render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
+    const start = () => {
+      fireEvent.click(screen.getByTitle('Editar diagnóstico'));
+      fireEvent.change(screen.getByLabelText('Diagnóstico'), { target: { value: 'Borrador' } });
+      let pending: ReturnType<typeof flushPendingCensusEdits> = null;
+      act(() => {
+        pending = flushPendingCensusEdits();
+      });
+      return pending;
+    };
+    const first = start();
+    view.rerender(
+      <ClinicalInitialBlockEditor
+        {...props}
+        data={{ ...patient, clinicalEpisodeId: 'nuevo' }}
+        onMultipleUpdate={update}
+      />
+    );
+    await expect(first).resolves.toBe(false);
+    const second = start();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar y sincronizar' }));
+    await expect(second).resolves.toBe(true);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('waits for confirmation without converting an untouched specialty into a manual decision', async () => {
     let confirm!: (saved: boolean) => void;
     const onMultipleUpdate = vi.fn(
