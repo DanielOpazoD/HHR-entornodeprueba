@@ -75,9 +75,7 @@ const PatientRowComponent: React.FC<PatientRowProps> = ({
   // EARLY RETURN ONLY AFTER ALL HOOKS
   if (!data) return null;
 
-  const shouldRenderModals = resolvePatientRowModalMountState(
-    bindings.modalsProps
-  ).shouldRenderAnyModal;
+  const openModals = resolvePatientRowModalMountState(bindings.modalsProps);
 
   return (
     <>
@@ -95,7 +93,7 @@ const PatientRowComponent: React.FC<PatientRowProps> = ({
         />
       )}
 
-      {shouldRenderModals ? (
+      {openModals ? (
         <Suspense fallback={null}>
           <LazyPatientRowModals {...bindings.modalsProps} />
         </Suspense>

@@ -20,10 +20,8 @@ import {
   shouldShowBedTypeToggle,
 } from '@/features/census/controllers/patientRowMainViewController';
 import {
-  buildPatientRowModalRenderModel,
   resolvePatientRowDemographicsBinding,
   resolvePatientRowModalMountState,
-  resolvePatientRowModalVisibilityState,
 } from '@/features/census/controllers/patientRowModalRenderController';
 import { derivePatientRowState } from '@/features/census/controllers/patientRowStateController';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -321,175 +319,79 @@ describe('patientRowMainViewController', () => {
 });
 
 describe('patientRowModalRenderController', () => {
-  describe('patientRowModalRenderController', () => {
-    it('builds demographics and visibility state from modal props', () => {
-      const onSaveDemographics = vi.fn();
-      const onSaveCribDemographics = vi.fn();
-
-      const result = buildPatientRowModalRenderModel({
-        bedId: 'R1',
-        data: DataFactory.createMockPatient('R1', {
-          patientName: 'RN principal',
-          rut: '',
-          bedMode: 'Cuna',
-        }),
-        isSubRow: false,
-        showDemographics: true,
-        showClinicalDocuments: false,
-        canOpenClinicalDocuments: false,
-        showExamRequest: false,
-        canOpenExamRequest: true,
-        showImagingRequest: false,
-        canOpenImagingRequest: true,
-        showHistory: false,
-        canOpenHistory: true,
-        onSaveDemographics,
-        onSaveCribDemographics,
-      });
-
-      expect(result.visibilityState.shouldRenderDemographics).toBe(true);
-      expect(result.demographicsBinding.targetBedId).toBe('R1');
-      expect(result.demographicsBinding.isRnIdentityContext).toBe(true);
-      expect(result.historyPatientRut).toBe('');
-      expect(result.historyPatientName).toBe('RN principal');
-      expect(result.demographicsKey).toContain('demographics-R1-open');
-      expect(result.shouldRenderAnyModal).toBe(true);
-    });
-
-    it('keeps the demographics modal key stable across transient identity changes in the same bed', () => {
-      const onSaveDemographics = vi.fn();
-      const onSaveCribDemographics = vi.fn();
-
-      const baseInput = {
-        bedId: 'R1',
-        isSubRow: false,
-        showDemographics: true,
-        showClinicalDocuments: false,
-        canOpenClinicalDocuments: false,
-        showExamRequest: false,
-        canOpenExamRequest: true,
-        showImagingRequest: false,
-        canOpenImagingRequest: true,
-        showHistory: false,
-        canOpenHistory: true,
-        onSaveDemographics,
-        onSaveCribDemographics,
-      } as const;
-
-      const first = buildPatientRowModalRenderModel({
-        ...baseInput,
-        data: DataFactory.createMockPatient('R1', {
-          patientName: ' ',
-          rut: '',
-          identityStatus: 'official',
-        }),
-      });
-
-      const second = buildPatientRowModalRenderModel({
-        ...baseInput,
-        data: DataFactory.createMockPatient('R1', {
-          patientName: '',
-          rut: '',
-          identityStatus: 'official',
-        }),
-      });
-
-      expect(first.demographicsKey).toBe(second.demographicsKey);
-    });
-
-    it('derives a mount state that stays false when every modal is unavailable', () => {
-      const result = resolvePatientRowModalMountState({
-        showDemographics: false,
+  const flags = {
+    showDemographics: false,
+    showClinicalDocuments: false,
+    canOpenClinicalDocuments: false,
+    showExamRequest: false,
+    canOpenExamRequest: false,
+    showImagingRequest: false,
+    canOpenImagingRequest: false,
+    showHistory: false,
+    canOpenHistory: false,
+  };
+  it('does not mount a closed row or unauthorized requests', () => {
+    expect(resolvePatientRowModalMountState(flags)).toBeNull();
+    expect(
+      resolvePatientRowModalMountState({
+        ...flags,
         showClinicalDocuments: true,
-        canOpenClinicalDocuments: false,
         showExamRequest: true,
-        canOpenExamRequest: false,
         showImagingRequest: true,
-        canOpenImagingRequest: false,
         showHistory: true,
-        canOpenHistory: false,
-      });
+      })
+    ).toBeNull();
+  });
 
-      expect(result.visibilityState).toEqual({
-        shouldRenderDemographics: false,
-        shouldRenderClinicalDocuments: false,
-        shouldRenderExamRequest: false,
-        shouldRenderImagingRequest: false,
-        shouldRenderHistory: false,
-      });
-      expect(result.shouldRenderAnyModal).toBe(false);
-    });
-
-    it('targets main vs crib demographics bindings according to row context', () => {
-      const onSaveDemographics = vi.fn();
-      const onSaveCribDemographics = vi.fn();
-      const patient = DataFactory.createMockPatient('R1', { bedMode: 'Cama' });
-
-      const parent = resolvePatientRowDemographicsBinding({
-        bedId: 'R1',
-        isSubRow: false,
-        data: patient,
-        onSaveDemographics,
-        onSaveCribDemographics,
-      });
-      expect(parent.targetBedId).toBe('R1');
-      expect(parent.isRnIdentityContext).toBe(false);
-      expect(parent.onSave).toBe(onSaveDemographics);
-
-      const crib = resolvePatientRowDemographicsBinding({
-        bedId: 'R1',
-        isSubRow: true,
-        data: patient,
-        onSaveDemographics,
-        onSaveCribDemographics,
-      });
-      expect(crib.targetBedId).toBe('R1-cuna');
-      expect(crib.isRnIdentityContext).toBe(true);
-      expect(crib.onSave).toBe(onSaveCribDemographics);
-    });
-
-    it('gates each clinical modal on both request flag and authorization capability', () => {
-      expect(
-        resolvePatientRowModalVisibilityState({
-          showDemographics: true,
-          showClinicalDocuments: true,
-          canOpenClinicalDocuments: true,
-          showExamRequest: true,
-          canOpenExamRequest: true,
-          showImagingRequest: true,
-          canOpenImagingRequest: true,
-          showHistory: true,
-          canOpenHistory: true,
-        })
-      ).toEqual({
-        shouldRenderDemographics: true,
-        shouldRenderClinicalDocuments: true,
-        shouldRenderExamRequest: true,
-        shouldRenderImagingRequest: true,
-        shouldRenderHistory: true,
-      });
-
-      expect(
-        resolvePatientRowModalVisibilityState({
-          showDemographics: false,
-          showClinicalDocuments: false,
-          canOpenClinicalDocuments: true,
-          showExamRequest: false,
-          canOpenExamRequest: true,
-          showImagingRequest: false,
-          canOpenImagingRequest: true,
-          showHistory: false,
-          canOpenHistory: true,
-        })
-      ).toEqual({
-        shouldRenderDemographics: false,
-        shouldRenderClinicalDocuments: false,
-        shouldRenderExamRequest: false,
-        shouldRenderImagingRequest: false,
-        shouldRenderHistory: false,
-      });
+  it.each([
+    ['showClinicalDocuments', 'canOpenClinicalDocuments', 'documents'],
+    ['showExamRequest', 'canOpenExamRequest', 'exams'],
+    ['showImagingRequest', 'canOpenImagingRequest', 'imaging'],
+    ['showHistory', 'canOpenHistory', 'history'],
+  ] as const)('requires both request and permission for %s', (request, permission, key) => {
+    expect(resolvePatientRowModalMountState({ ...flags, [permission]: true })).toBeNull();
+    expect(resolvePatientRowModalMountState({ ...flags, [request]: true })).toBeNull();
+    expect(
+      resolvePatientRowModalMountState({ ...flags, [request]: true, [permission]: true })
+    ).toEqual({
+      demographics: false,
+      documents: false,
+      exams: false,
+      imaging: false,
+      history: false,
+      [key]: true,
     });
   });
+
+  it.each([
+    [false, 'Cama', 'R1', false],
+    [false, 'Cuna', 'R1', true],
+    [true, 'Cama', 'R1-cuna', true],
+  ] as const)(
+    'keeps the correct save handler and key during identity edits (subrow %s, %s)',
+    (isSubRow, bedMode, targetBedId, isRnIdentityContext) => {
+      const input = {
+        bedId: 'R1',
+        isSubRow,
+        onSaveDemographics: vi.fn(),
+        onSaveCribDemographics: vi.fn(),
+      };
+      const data = DataFactory.createMockPatient('R1', { bedMode, patientName: ' ', rut: '' });
+      const binding = resolvePatientRowDemographicsBinding({ ...input, data });
+      expect(binding).toMatchObject({
+        targetBedId,
+        isRnIdentityContext,
+        onSave: isSubRow ? input.onSaveCribDemographics : input.onSaveDemographics,
+      });
+      expect(binding.key).toContain('demographics-' + targetBedId + '-open');
+      expect(
+        resolvePatientRowDemographicsBinding({
+          ...input,
+          data: { ...data, patientName: 'Caso', rut: '1-9' },
+        }).key
+      ).toBe(binding.key);
+    }
+  );
 });
 
 describe('patientRowStateController', () => {
