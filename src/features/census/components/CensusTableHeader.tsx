@@ -7,7 +7,7 @@ import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickAc
 import { ResizableHeader } from '@/features/census/components/ResizableHeader';
 import { CensusActionHeaderCell } from '@/features/census/components/CensusActionHeaderCell';
 import { resolveResetDayMenuEntryState } from '@/features/census/controllers/censusResetDayController';
-import { buildCensusHeaderCellModels } from '@/features/census/controllers/censusTableHeaderController';
+import { getCensusHeaderColumns } from '@/features/census/controllers/censusTableColumnProfileController';
 import type { CensusTableHeaderProps } from '@/features/census/types/censusTableComponentContracts';
 import { useUpcClassificationWindowOpener } from './patient-row/UpcClassificationWindowContext';
 import { useNursingScalesVisible } from '@/features/census/hooks/useNursingScalesVisible';
@@ -95,7 +95,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
 }) => {
   const headerClassName =
     'sticky top-0 z-20 bg-slate-50/95 py-1 px-1.5 border-r border-slate-200/80 text-center text-slate-700 text-[11px] xl:text-xs leading-none font-semibold';
-  const headerCells = buildCensusHeaderCellModels(undefined, accessProfile);
+  const headerCells = getCensusHeaderColumns(accessProfile);
   const visibleWidth =
     columns.actions + headerCells.reduce((sum, cell) => sum + columns[cell.key], 0);
   const responsiveShare = (width: number): string => `${(width / visibleWidth) * 100}%`;
@@ -159,7 +159,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
                     ? 'Accesos'
                     : undefined
               }
-              minWidth={cell.key === 'status' ? 32 : undefined}
+              minWidth={cell.key === 'status' ? cell.minWidth : undefined}
             >
               {cell.key === 'scores' && canSwitchView ? (
                 <span className="@container block">
