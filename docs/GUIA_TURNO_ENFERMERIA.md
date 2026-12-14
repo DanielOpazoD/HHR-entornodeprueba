@@ -6,8 +6,8 @@ su propia cuenta.
 ## Primer ingreso
 
 1. En **hhr-hospitalizados.app**, usa tu RUT sin puntos ni guion. Incluye el dígito verificador en **Usuario** y omítelo en **Contraseña**. Pulsa **Ingresar**.
-2. Muestra la referencia al administrador para que apruebe tu solicitud. Tienes diez minutos para terminar.
-3. Elige y repite tu clave personal, registra tu correo de recuperación y pulsa **Establecer clave e ingresar**. En adelante usa tu RUT y tu clave personal.
+2. Elige y repite tu clave personal, escribe tu correo de recuperación y pulsa **Guardar y solicitar aprobación**.
+3. Avisa al administrador en persona. Puedes cerrar la página mientras esperas. La solicitud no vence. Cuando te confirme la aprobación, ingresa con tu RUT y tu clave personal.
 
 ## Al empezar tu turno
 

@@ -29,8 +29,17 @@ const setup = async () => {
     ...(await admin.manageAccount({ uid: created.uid, action: 'invite' }, f.context)),
   };
   const ref = `hhr_account_access/${invitation.uid}`;
-  const activate = () =>
-    credentials.activateAccount(
+  const approve = () =>
+    admin.manageAccount(
+      {
+        uid: invitation.uid,
+        action: 'approve_setup',
+        approvalVersion: f.documents.get(ref)?.version,
+      },
+      f.context
+    );
+  const activate = async () => {
+    const result = await credentials.activateAccount(
       {
         rut: person.rut,
         recoveryEmail: 'nurse@example.invalid',
@@ -39,6 +48,10 @@ const setup = async () => {
       },
       f.context
     );
+    expect(result).toEqual({ awaitingApproval: true });
+    expect(f.users.get(invitation.uid)?.disabled).toBe(true);
+    return approve();
+  };
   const session = () => ({
     auth: {
       uid: invitation.uid,
@@ -49,7 +62,7 @@ const setup = async () => {
       },
     },
   });
-  return { ...f, admin, credentials, invitation, ref, activate, session };
+  return { ...f, admin, credentials, invitation, ref, activate, approve, session };
 };
 
 describe('private nursing account lifecycle', () => {
@@ -84,7 +97,7 @@ describe('private nursing account lifecycle', () => {
         f.context
       )
     ).rejects.toThrow();
-    await expect(f.activate()).resolves.toHaveProperty('credentialEmail');
+    await expect(f.activate()).resolves.toMatchObject({ success: true });
     expect(hasCurrentAccountSession(f.documents.get(f.ref), f.session(), f.now())).toBe(true);
     expect(f.users.get(f.invitation.uid)?.password).toBe(password);
     await expect(f.activate()).rejects.toThrow();
@@ -95,7 +108,9 @@ describe('private nursing account lifecycle', () => {
     const before = f.auth.updateUser.mock.calls.length;
     const results = await Promise.allSettled([f.activate(), f.activate()]);
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect(f.auth.updateUser.mock.calls.slice(before)).toHaveLength(1);
+    expect(
+      f.auth.updateUser.mock.calls.slice(before).filter(([, data]) => data.password)
+    ).toHaveLength(1);
   });
 
   it('expired invitations and RUT-derived passwords do not grant access', async () => {
@@ -327,6 +342,7 @@ describe('private nursing account lifecycle', () => {
       },
       f.context
     );
+    await f.approve();
     expect(f.documents.get(f.ref)?.status).toBe('active');
   });
 

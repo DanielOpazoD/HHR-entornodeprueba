@@ -22,7 +22,7 @@ interface Props {
   onBusyChange?: (busy: boolean) => void;
   onPreloadPostLoginRoute?: () => void;
 }
-type Mode = 'login' | 'activation' | 'setup' | 'request' | 'reset';
+type Mode = 'login' | 'waiting' | 'setup' | 'request' | 'reset';
 
 const HELP_ACTION_CLASS =
   'text-teal-800 underline decoration-teal-800/35 underline-offset-4 transition hover:text-teal-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700';
@@ -60,8 +60,8 @@ export default function NursingAccessForm({
   const [busy, setBusy] = useState(false);
   const [showFirstLoginHelp, setShowFirstLoginHelp] = useState(false);
   const firstLoginHelpId = useId();
-  const choosingPassword = ['activation', 'setup', 'reset'].includes(mode);
-  const registering = mode === 'activation' || mode === 'setup';
+  const choosingPassword = mode === 'setup' || mode === 'reset';
+  const registering = mode === 'setup';
   const changeMode = (next: Mode) => {
     setMode(next);
     setError('');
@@ -107,7 +107,7 @@ export default function NursingAccessForm({
           password,
           ...(registering
             ? {
-                activationToken: mode === 'setup' ? activationToken : code.trim(),
+                activationToken,
                 recoveryEmail: email.trim(),
               }
             : {}),
@@ -121,7 +121,12 @@ export default function NursingAccessForm({
       setPassword('');
       setConfirmation('');
       setCode('');
-      if (result?.requiresSetup) {
+      if (result && 'awaitingApproval' in result) {
+        setRut('');
+        changeMode('waiting');
+        return;
+      }
+      if (result && 'requiresSetup' in result) {
         setActivationToken(result.activationToken);
         setMode('setup');
         return;
@@ -141,6 +146,21 @@ export default function NursingAccessForm({
   };
   const locked = busy || disabled;
   const input = LOGIN_INPUT_CLASS;
+  if (mode === 'waiting')
+    return (
+      <div className="space-y-4 text-sm text-slate-800">
+        <div role="status" className="space-y-2 rounded-xl bg-teal-50 p-4 text-teal-950">
+          <p className="font-semibold">Registro guardado. Pendiente de aprobación.</p>
+          <p>
+            Avisa en persona al administrador. Puedes cerrar esta página. Tu solicitud no vence.
+          </p>
+          <p>Cuando te confirme la aprobación, ingresa con tu RUT y tu clave personal.</p>
+        </div>
+        <button type="button" className={LOGIN_SUBMIT_CLASS} onClick={() => changeMode('login')}>
+          Volver al ingreso
+        </button>
+      </div>
+    );
   return (
     <div className="grid">
       <form
@@ -152,26 +172,13 @@ export default function NursingAccessForm({
       >
         {mode !== 'login' && (
           <p className="rounded-xl border border-teal-100 bg-teal-50 px-3.5 py-3 font-semibold text-teal-950">
-            {mode === 'setup'
-              ? 'Primer ingreso: cambia tu clave'
-              : mode === 'request' || mode === 'reset'
-                ? 'Recuperar mi contraseña'
-                : mode === 'activation'
-                  ? 'Activa tu acceso privado'
-                  : 'Acceso individual'}
+            {mode === 'setup' ? 'Primer ingreso: cambia tu clave' : 'Recuperar mi contraseña'}
           </p>
         )}
         {mode === 'setup' && (
-          <p role="status" className="text-sm leading-5 text-teal-900">
-            Muestra la referencia{' '}
-            <strong className="tracking-wider">{activationToken.slice(0, 8).toUpperCase()}</strong>{' '}
-            al administrador. Espera su aprobación antes de guardar. Tienes 10 minutos para
-            completar el ingreso.
-          </p>
-        )}
-        {mode === 'activation' && (
-          <p className="text-xs leading-5 text-stone-600">
-            Si administración te entregó un código de activación, ingrésalo aquí.
+          <p className="text-sm leading-5 text-teal-900">
+            Guarda tu clave y correo. El administrador deberá aprobar tu cuenta antes de que puedas
+            ingresar.
           </p>
         )}
         <label className={LABEL_CLASS}>
@@ -196,19 +203,19 @@ export default function NursingAccessForm({
         <p id={usernameHintId} className="mt-1! text-xs leading-5 text-stone-600">
           RUT con dígito verificador, sin puntos ni guion.
         </p>
-        {(mode === 'activation' || mode === 'reset') && (
+        {mode === 'reset' && (
           <label className={LABEL_CLASS}>
-            {mode === 'reset' ? 'Código de recuperación' : 'Código privado de activación'}
+            Código de recuperación
             <input
               id="nursing-access-code"
               name="accessCode"
               className={input}
               value={code}
               onChange={e => setCode(e.target.value)}
-              autoComplete={mode === 'reset' ? 'one-time-code' : 'off'}
+              autoComplete="one-time-code"
               spellCheck={false}
-              maxLength={mode === 'reset' ? 8 : 80}
-              inputMode={mode === 'reset' ? 'numeric' : undefined}
+              maxLength={8}
+              inputMode="numeric"
               required
               disabled={locked}
             />
@@ -286,9 +293,11 @@ export default function NursingAccessForm({
             ? 'Validando…'
             : mode === 'request'
               ? 'Enviar código de recuperación'
-              : choosingPassword
-                ? 'Establecer clave e ingresar'
-                : 'Ingresar'}
+              : registering
+                ? 'Guardar y solicitar aprobación'
+                : choosingPassword
+                  ? 'Establecer clave e ingresar'
+                  : 'Ingresar'}
         </button>
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 text-xs text-stone-600">
           {mode === 'login' ? (
@@ -340,16 +349,9 @@ export default function NursingAccessForm({
           >
             <p>
               Usa tu RUT completo como usuario y el RUT sin dígito verificador como contraseña.
-              Muestra la referencia al administrador para que apruebe tu ingreso.
+              Luego crea tu clave personal y avisa en persona al administrador para que apruebe tu
+              cuenta.
             </p>
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => changeMode('activation')}
-              className={`mt-2 font-semibold ${HELP_ACTION_CLASS}`}
-            >
-              Tengo un código de activación
-            </button>
           </div>
         )}
       </form>

@@ -23,7 +23,7 @@ const {
  * @typedef {{
  *   uid?: unknown;
  *   action?: unknown;
- *   requestId?: unknown;
+ *   approvalVersion?: unknown;
  *   name?: unknown;
  *   role?: unknown;
  * }} ManageAccountInput
@@ -52,12 +52,17 @@ const accountProfile = data => {
 /**
  * @param {import('./accountPolicy').AccountAccessDoc} account
  * @param {import('./accountPolicy').AccountAuthUserRecord | null | undefined} user
- * @returns {'active' | 'pending' | null}
+ * @returns {'active' | 'pending' | 'awaiting_approval' | null}
  */
 const resumableStatus = (account, user) => {
-  if (account.suspendedFrom === 'active' || account.suspendedFrom === 'pending') {
+  if (
+    account.suspendedFrom === 'active' ||
+    account.suspendedFrom === 'pending' ||
+    account.suspendedFrom === 'awaiting_approval'
+  ) {
     return account.suspendedFrom;
   }
+  if (account.suspendedFrom) return null;
   const claimVersion = user?.customClaims?.hhrAccountVersion;
   return user?.disabled === true &&
     typeof claimVersion === 'number' &&
@@ -108,22 +113,21 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
           ['provisioning', 'setting_password'].includes(current.status)))
     )
       throw genericFailure();
-    if (action === 'enable' && current.status !== 'suspended') throw genericFailure();
     const version = current.version + 1;
     const reset = action === 'reset' || action === 'repair_reset';
-    /** @type {import('./accountPolicy').AccountStatus} */
-    const status =
-      action === 'delete'
-        ? 'retired'
-        : reset
-          ? 'pending'
-          : action === 'enable'
-            ? resumableStatus(current, existingAuth) === 'pending'
-              ? 'pending'
-              : 'active'
-            : current.status;
-    // An interrupted provisioning operation must be reset; enabling never invents a password.
-    if (action === 'enable' && !resumableStatus(current, existingAuth)) throw genericFailure();
+    let status = current.status;
+    if (action === 'approve_setup') {
+      if (current.status !== 'awaiting_approval' || data.approvalVersion !== current.version)
+        throw new HttpsError('failed-precondition', 'La cuenta cambió. Actualiza la lista.', {
+          reason: 'setup-stale',
+        });
+      status = 'active';
+    } else if (action === 'enable') {
+      const previous = resumableStatus(current, existingAuth);
+      if (current.status !== 'suspended' || !previous) throw genericFailure();
+      status = previous;
+    } else if (reset) status = 'pending';
+    else if (action === 'delete') status = 'retired';
     tx.update(ref, {
       ...(profile || {}),
       status,
@@ -166,7 +170,9 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
   await auth.updateUser(uid, {
     ...(profile ? { displayName: profile.name } : {}),
     ...(transition.reset ? { disabled: true, password: newSecret() } : {}),
-    ...(action === 'enable' ? { disabled: transition.status !== 'active' } : {}),
+    ...(action === 'enable' || action === 'approve_setup'
+      ? { disabled: transition.status !== 'active' }
+      : {}),
   });
   await auth.setCustomUserClaims(uid, {
     hhrAccountVersion: transition.version,

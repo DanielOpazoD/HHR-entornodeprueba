@@ -165,16 +165,20 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     });
     const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const googleToken = `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: 'synthetic-admin', email: 'daniel.opazo@hospitalhangaroa.cl', email_verified: true, iss: 'https://accounts.google.com', aud: 'synthetic-client', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.`;
-    await page.goto('/');
-    await expect(page.getByTestId('login-google-button')).toBeVisible();
-    await page.evaluate(async idToken => {
-      const path = '/src/services/auth/authGoogleFlow.ts';
-      const { signInWithGoogle } = await import(path);
-      await signInWithGoogle({ googleCredential: { idToken, isCurrent: () => true } });
-    }, googleToken);
-    await expect(page.getByTestId('authenticated-user-menu-button')).toBeVisible();
-    await page.goto('/role-management');
-    await expect(page.getByRole('heading', { name: 'Usuarios del equipo' })).toBeVisible();
+    const openAdmin = async () => {
+      await page.goto('/');
+      await expect(page.getByTestId('login-google-button')).toBeVisible();
+      await page.evaluate(async idToken => {
+        const path = '/src/services/auth/authGoogleFlow.ts';
+        const { signInWithGoogle } = await import(path);
+        await signInWithGoogle({ googleCredential: { idToken, isCurrent: () => true } });
+      }, googleToken);
+      await expect(page.getByTestId('authenticated-user-menu-button')).toBeVisible();
+      await page.goto('/role-management');
+      await expect(page.getByRole('heading', { name: 'Usuarios del equipo' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Nuevo usuario' })).toBeEnabled();
+    };
+    await openAdmin();
     await page.getByRole('button', { name: 'Nuevo usuario' }).click();
     await page.getByLabel('Nombre completo', { exact: true }).fill('Enfermera Navegador Sintética');
     await page.getByLabel('RUT con dígito verificador', { exact: true }).fill('222222222');
@@ -188,21 +192,34 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await page.getByRole('searchbox', { name: 'Buscar funcionario' }).fill('22.222.222-2');
     const row = page.getByRole('row').filter({ hasText: 'Enfermera Navegador Sintética' });
     await expect(row.getByText('Primer ingreso pendiente')).toBeVisible();
-    await expect(row.getByText('Sin solicitud')).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Aprobar' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Pendientes/ }).click();
     await expect(row.getByRole('button', { name: 'Reiniciar primer ingreso' })).toBeVisible();
     await page.getByRole('button', { name: 'Ocultar', exact: true }).click();
 
+    await page.getByTestId('authenticated-user-menu-button').click();
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect(page.getByTestId('login-google-button')).toBeVisible();
+    await page.getByLabel('Usuario', { exact: true }).fill('222222222');
+    await page.getByLabel('Contraseña', { exact: true }).fill('22222222');
+    await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
+    await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+    await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
+    await expect(page.getByText('Primer ingreso: cambia tu clave')).toBeVisible();
+    await expect(page.getByTestId('authenticated-user-menu-button')).not.toBeVisible();
+    await page.getByLabel('Correo de recuperación').fill('nurse@example.invalid');
+    await page.getByLabel('Elige tu clave personal').fill('Private browser phrase 854!');
+    await page.getByLabel('Repite tu nueva clave').fill('Private browser phrase 854!');
+    await page.getByRole('button', { name: 'Guardar y solicitar aprobación' }).click();
+    await expect(page.getByText('Registro guardado. Pendiente de aprobación.')).toBeVisible();
+    await expect(page.getByTestId('authenticated-user-menu-button')).toHaveCount(0);
+    expect((await auth.getUser(createdNurseUid)).disabled).toBe(true);
+    await openAdmin();
+    await page.getByRole('button', { name: /^Por aprobar/ }).click();
+    await expect(row.getByText('nurse@example.invalid')).toBeVisible();
     const table = page.getByRole('region', { name: 'Lista de funcionarios' });
-    // Refresh an unapproved request on a second device. The user can restart it later.
-    const pending = await api.signInWithRutSantiago.run({
-      data: { rut: '222222222', password: '22222222' },
-      rawRequest: { ip: '127.0.0.1' },
-    });
-    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
-    const approve = row.getByRole('button', {
-      name: 'Aprobar ' + pending.activationToken.slice(0, 8).toUpperCase(),
-    });
+    const approve = row.getByRole('button', { name: 'Aprobar', exact: true });
     await expect(approve).toBeEnabled();
     const desktop = page.viewportSize()!;
     for (const width of [desktop.width, 800, 390, 320]) {
@@ -221,29 +238,16 @@ test('initial RUT access, password visibility, mandatory setup and email recover
       );
     }
     await page.setViewportSize(desktop);
+    await approve.click();
+    await page.getByRole('button', { name: 'Aprobar cuenta', exact: true }).click();
+    await expect(page.getByText(/Cuenta aprobada. Ya puede ingresar/)).toBeVisible();
     await page.getByTestId('authenticated-user-menu-button').click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByTestId('login-google-button')).toBeVisible();
     await page.getByLabel('Usuario', { exact: true }).fill('222222222');
-    await page.getByLabel('Contraseña', { exact: true }).fill('22222222');
-    await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
-    await expect(page.getByLabel('Contraseña', { exact: true })).toHaveAttribute('type', 'text');
-    await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+    await page.getByLabel('Contraseña', { exact: true }).fill('Private browser phrase 854!');
     await page.getByRole('button', { name: 'Ingresar', exact: true }).click();
-    await expect(page.getByText('Primer ingreso: cambia tu clave')).toBeVisible();
-    await expect(page.getByTestId('authenticated-user-menu-button')).not.toBeVisible();
-    const list = await api.listNursingAccountsSantiago.run({ data: {}, auth: adminContext });
-    const requestId = list.accounts.find((row: { uid: string }) => row.uid === createdNurseUid)
-      .setupRequest.id;
-    await expect(page.getByText(requestId.slice(0, 8).toUpperCase())).toBeVisible();
-    await api.manageNursingAccountSantiago.run({
-      data: { uid: createdNurseUid, action: 'approve_setup', requestId },
-      auth: adminContext,
-    });
-    await page.getByLabel('Correo de recuperación').fill('nurse@example.invalid');
-    await page.getByLabel('Elige tu clave personal').fill('Private browser phrase 854!');
-    await page.getByLabel('Repite tu nueva clave').fill('Private browser phrase 854!');
-    await page.getByRole('button', { name: 'Establecer clave e ingresar' }).click();
+
     const menu = page.getByTestId('authenticated-user-menu-button');
     await expect(menu).toBeVisible();
     await expect(menu).toHaveAttribute('title', 'Enfermera Navegador Sintética');

@@ -17,10 +17,10 @@ import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 
 const actionCopy: Record<AccountAction, { title: string; message: string; done: string }> = {
   approve_setup: {
-    title: 'Aprobar primer ingreso',
+    title: 'Aprobar cuenta',
     message:
-      'Comprueba la identidad del funcionario y compara la referencia con la que aparece en su pantalla. Aprueba solo si coinciden.',
-    done: 'Primer ingreso aprobado. El funcionario ya puede guardar su clave personal y su correo.',
+      'Confirma en persona que el funcionario realizó el registro y reconoce el correo indicado. Al aprobar podrá ingresar con su clave personal.',
+    done: 'Cuenta aprobada. Ya puede ingresar con su RUT y clave personal.',
   },
   reset: {
     title: 'Restablecer acceso',
@@ -43,7 +43,7 @@ const actionCopy: Record<AccountAction, { title: string; message: string; done: 
   enable: {
     title: 'Habilitar usuario',
     message:
-      'Podrá volver a ingresar con su contraseña actual. Si no completó el primer ingreso, deberá completarlo.',
+      'Se recuperará el estado anterior a la suspensión. Si la cuenta estaba por aprobar, seguirá pendiente de aprobación.',
     done: 'Usuario habilitado.',
   },
   delete: {
@@ -144,7 +144,7 @@ export default function NursingAccountsPanel({
     void run(async () => {
       const result = await callAccount<{ username: string }>('createNursingAccount', data);
       setMessage(
-        `Cuenta creada. Usuario: ${result.username}. Clave inicial: RUT sin dígito verificador. Cuando el funcionario ingrese, actualiza la lista y aprueba su referencia.`
+        `Cuenta creada. Usuario: ${result.username}. Clave inicial: RUT sin dígito verificador. Cuando te avise en persona, pulsa Actualizar y revisa «Por aprobar».`
       );
       setShowCreate(false);
     });
@@ -157,7 +157,7 @@ export default function NursingAccountsPanel({
         title: `${copy.title} · ${account.name} · ${account.rut}`,
         message:
           action === 'approve_setup'
-            ? `Referencia ${account.setupRequest?.id.slice(0, 8).toUpperCase()}. ${copy.message}`
+            ? `Correo de recuperación: ${account.recoveryEmail}. ${copy.message}`
             : action === 'enable' && account.requiresInitialPasswordOnEnable
               ? 'La cuenta volverá a primer ingreso pendiente. Deberás aprobar su solicitud.'
               : action === 'reset' && account.status === 'suspended'
@@ -173,7 +173,7 @@ export default function NursingAccountsPanel({
       await callAccount('manageNursingAccount', {
         uid: account.uid,
         action,
-        ...(action === 'approve_setup' ? { requestId: account.setupRequest?.id } : {}),
+        ...(action === 'approve_setup' ? { approvalVersion: account.approvalVersion } : {}),
       });
       setEditing(null);
       setMessage(copy.done);
@@ -191,9 +191,11 @@ export default function NursingAccountsPanel({
       });
       setEditing(null);
       setMessage(
-        editing.status === 'pending'
-          ? 'Cambios guardados. Pide al funcionario que vuelva a ingresar con su RUT.'
-          : 'Nombre y rol actualizados. El usuario deberá volver a ingresar.'
+        editing.status === 'awaiting_approval'
+          ? 'Cambios guardados. La cuenta sigue por aprobar.'
+          : editing.status === 'pending'
+            ? 'Cambios guardados. Pide al funcionario que vuelva a ingresar con su RUT.'
+            : 'Nombre y rol actualizados. El usuario deberá volver a ingresar.'
       );
     });
   };
@@ -353,9 +355,11 @@ export default function NursingAccountsPanel({
             </button>
           </div>
           <p className="col-span-full text-xs text-slate-500">
-            {editing.status === 'pending'
-              ? 'Al guardar se cancela cualquier solicitud pendiente. El funcionario deberá iniciar el ingreso otra vez.'
-              : 'Deberá volver a ingresar para aplicar los cambios.'}
+            {editing.status === 'awaiting_approval'
+              ? 'La cuenta seguirá pendiente de aprobación.'
+              : editing.status === 'pending'
+                ? 'Al guardar se cancela cualquier solicitud pendiente. El funcionario deberá iniciar el ingreso otra vez.'
+                : 'Deberá volver a ingresar para aplicar los cambios.'}
           </p>
         </form>
       )}
