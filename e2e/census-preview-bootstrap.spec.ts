@@ -1001,10 +1001,14 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await paperwork.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
   await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
 
-  const paperworkButton = page.getByRole('button', {
-    name: `Formularios de traslado de ${patientName}`,
-  });
-  await paperworkButton.click();
+  const openSavedPaperwork = async () => {
+    const row = page.getByRole('row').filter({ hasText: patientName });
+    await expect(row.getByRole('button', { name: /epicrisis/i })).toBeVisible();
+    await expect(row.getByRole('button', { name: /formularios/i })).toHaveCount(0);
+    await row.getByTitle('Abrir menú de acciones').click();
+    await page.getByRole('menuitem', { name: 'Formularios de traslado' }).click();
+  };
+  await openSavedPaperwork();
   await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
   await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
   await paperwork.getByRole('tab', { name: /Contactos/ }).click();
@@ -1020,7 +1024,7 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
   await expect(paperwork.getByText(/Borrador guardado/)).toBeVisible();
   await page.reload();
-  await paperworkButton.click();
+  await openSavedPaperwork();
   await selectCovid();
   await expect(dotOption('Tos', 'Sí')).toHaveAttribute('aria-checked', 'true');
   await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');

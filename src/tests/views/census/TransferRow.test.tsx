@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { TransferRow } from '@/features/census/components/TransferRow';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -24,6 +24,10 @@ vi.mock('@/features/rayen-import/census-status', () => ({
 }));
 
 describe('TransferRow', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -65,6 +69,7 @@ describe('TransferRow', () => {
   );
 
   it('renders transfer center/escort and dispatches actions', () => {
+    vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'false');
     const item = DataFactory.createMockTransfer({
       id: 't1',
       patientName: 'Paciente Traslado',
@@ -98,6 +103,7 @@ describe('TransferRow', () => {
     expect(screen.queryByTitle('Deshacer (Restaurar a Cama)')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    expect(screen.queryByRole('menuitem', { name: /formularios/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Deshacer (Restaurar a Cama)' }));
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
@@ -192,7 +198,8 @@ describe('TransferRow', () => {
     expect(item).toEqual(original);
   });
 
-  it('opens the Eloísa epicrisis search from the visible transfer action', async () => {
+  it('keeps epicrisis visible and paperwork in the actions menu when enabled', async () => {
+    vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'true');
     const item = DataFactory.createMockTransfer({
       patientName: 'Paciente Traslado',
       clinicalEpisodeId: '141337',
@@ -210,6 +217,10 @@ describe('TransferRow', () => {
         </tbody>
       </table>
     );
+    expect(screen.queryByRole('button', { name: /formularios/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    expect(screen.getByRole('menuitem', { name: 'Formularios de traslado' })).toBeVisible();
+    fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Ver epicrisis de Paciente Traslado' }));
     expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent('141337');
   });
