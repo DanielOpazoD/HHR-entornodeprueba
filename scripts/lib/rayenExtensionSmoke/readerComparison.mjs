@@ -112,7 +112,7 @@ export const verifyTwoDayHistory = async (worker, hhr, day) => {
         const common = { PUBLISH_DATE: publishDatetime, HCP_NAME: 'Demo', HCPR_ROLE: 'Test' };
         return {
           publishDatetime,
-          evaluationInstrumentsResume: [{ FORM_NAME, LABEL: 'Total', VALUE: index ? '0' : '17' }],
+          evaluationInstrumentsResume: [{ FORM_NAME, LABEL: 'Puntaje', VALUE: index ? '0' : '17' }],
           vitalSignObsResume: [
             { ...common, LABEL: 'FC', VALUE: '72' },
             { ...common, LABEL: '', VALUE: 'Texto auxiliar', DATA_NRO: 3, ORDER: 1 },
@@ -122,23 +122,23 @@ export const verifyTwoDayHistory = async (worker, hhr, day) => {
       }),
     };
   });
-  const result = await hhr.evaluate(
-    fecha => ClinicalReads.requestHistoryScales('141121', fecha, { lookbackDays: 2 }, 12000),
-    day
-  );
+  const { result, scales } = await hhr.evaluate(async fecha => {
+    const result = await ClinicalReads.requestHistoryScales(
+      '141121',
+      fecha,
+      { lookbackDays: 2 },
+      12000
+    );
+    return { result, scales: ClinicalReads.parseHistoryScales(result.events) };
+  }, day);
   assert.equal(result.error, undefined);
   assert.equal(result.effectiveLookbackDays, 2);
   assert.equal(result.coverageWindowStartIsoDay, undefined);
   assert.equal(result.coverageWindowEndIsoDay, undefined);
-  assert.deepEqual(
-    result.events.flatMap(event =>
-      event.evaluationInstrumentsResume.map(i => [i.FORM_NAME, i.VALUE])
-    ),
-    [
-      ['Braden', '17'],
-      ['Downton', '0'],
-    ]
-  );
+  assert.deepEqual(scales.map(scale => [scale.code, scale.total, scale.recordedDate]).sort(), [
+    ['BRADEN', 17, '2026-01-15'],
+    ['DOWNTON', 0, '2026-01-16'],
+  ]);
   assert.equal(result.vitalEvents.length, 2);
   for (const event of result.vitalEvents) {
     assert.deepEqual(

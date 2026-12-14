@@ -90,6 +90,7 @@ const browserReaders = await build({
         import { SESSION_OWNER_KEY } from './src/services/session/sessionOwnerKey';
         import { setSessionGeneration } from './src/services/session/sessionStorageTransition';
         export { createEloisaReaderPrototype } from './src/tests/support/clinicalSyncSimulator/eloisaReaderPrototype';
+        export { parseHistoryScales } from './src/features/rayen-import/mapping/parseHistoryScales';
         export { requestDeviceReport, requestHistoryScales, requestScalesReport } from './src/features/rayen-import/bridge/rayenImportBridge';
         localStorage.setItem(SESSION_OWNER_KEY, 'demo');
         setSessionGeneration('simulation', 'demo');
