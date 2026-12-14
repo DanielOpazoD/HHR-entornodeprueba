@@ -103,12 +103,43 @@ describe('clinicalPayloadEvidence', () => {
       response = { base64: 'JVBERg==' };
       expect((await requestDeviceReport('synthetic', '2026-09-28')).error).toBeUndefined();
     });
+    it.each([
+      [{ errorCode: 'permission_denied' }, 'permission_denied'],
+      [{ errorCode: 'future_code' }, 'unexpected'],
+      [{ error: { reason: 'unrecognized' } }, 'unexpected'],
+    ])(
+      'rejects an unsuccessful envelope even if it contains empty arrays, case %#',
+      async (failure, code) => {
+        response = {
+          ...failure,
+          devices: { entries: [] },
+          history: { events: [] },
+          forms: { forms: [] },
+          alerts: { alerts: [] },
+        };
+        const bundle = await requestPatientClinicalBundle('synthetic', '2026-09-28');
+        expect(bundle).toMatchObject({
+          devices: { errorCode: code },
+          history: { errorCode: code },
+          forms: { errorCode: code },
+        });
+        expect(bundle?.alerts).toBeUndefined();
+      }
+    );
     it('marks malformed bundle sections independently while preserving successful siblings', async () => {
-      response = { devices: {}, history: { events: [] }, forms: [] };
+      response = {
+        devices: {},
+        history: { events: [] },
+        forms: [],
+        alerts: { skipped: 'yes', alerts: [] },
+        fluidBalance: 42,
+      };
       const bundle = await requestPatientClinicalBundle('synthetic', '2026-09-28');
       expect(bundle?.devices.error).toBeTruthy();
       expect(bundle?.history.error).toBeUndefined();
-      expect(bundle?.forms.error).toBeTruthy();
+      expect(bundle?.forms.errorCode).toBe('invalid_response');
+      expect(bundle?.alerts?.errorCode).toBe('invalid_response');
+      expect(bundle?.fluidBalance?.errorCode).toBe('invalid_response');
     });
   });
 });

@@ -21,6 +21,9 @@ export const decodeClinicalReadFailure = (
       errorCode: code ?? 'unexpected',
     };
   }
+  if (data.error != null && typeof data.error !== 'string') {
+    return { error: 'La fuente clínica entregó un error no reconocido.', errorCode: 'unexpected' };
+  }
   if (!message) return {};
   if (!data.error && fallback) return { error: message, errorCode: 'invalid_response' };
   const code: ClinicalReadErrorCode =

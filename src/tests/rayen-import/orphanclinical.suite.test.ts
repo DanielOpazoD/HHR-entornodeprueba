@@ -441,15 +441,25 @@ describe('parseClinicalAlerts', () => {
       ['deleted with a date', { deletedDateTime: '2026-10-01T10:00:00-05:00' }],
       ['ended', { endDateTime: '2026-10-01T10:00:00-05:00' }],
       ['an unsigned draft', { isSigned: false }],
-      ['without text', { observation: '   ' }],
-      ['without an offset on its time', { startDateTime: '2026-09-30T12:16:00' }],
     ])('leaves out a note that is %s', (_case, overrides) => {
       expect(parseClinicalAlerts([active(overrides)])).toEqual([]);
     });
 
+    it.each([
+      null,
+      'x',
+      {},
+      active({ observation: '   ' }),
+      active({ startDateTime: '2026-09-30T12:16:00' }),
+      active({ startDateTime: '2026-02-30T12:16:00Z' }),
+      active({ deleted: 'false' }),
+    ])('cannot verify a list containing an unreadable note, case %#', invalid => {
+      expect(parseClinicalAlerts([active(), invalid])).toBeNull();
+    });
+
     it('keeps one copy of a repeated note and falls back to the numeric id', () => {
-      const parsed = parseClinicalAlerts([active({ guid: '' }), active({ guid: '' }), null, 'x']);
-      expect(parsed.map(alert => alert.id)).toEqual(['11']);
+      const parsed = parseClinicalAlerts([active({ guid: '' }), active({ guid: '' })]);
+      expect(parsed?.map(alert => alert.id)).toEqual(['11']);
     });
   });
 });

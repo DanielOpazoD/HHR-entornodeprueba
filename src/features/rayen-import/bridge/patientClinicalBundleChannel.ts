@@ -75,7 +75,8 @@ export const mapClinicalAlertsPayload = (
   ...(data.skipped === true ? { skipped: true } : {}),
   ...decodeClinicalReadFailure(
     data,
-    Array.isArray(data.alerts) || data.skipped === true
+    data.skipped === true ||
+      ((data.skipped === undefined || data.skipped === false) && Array.isArray(data.alerts))
       ? undefined
       : 'La extensión no entregó alertas válidas.'
   ),
@@ -92,10 +93,10 @@ export const mapFluidBalancePayload = (data: Record<string, unknown>) => ({
   ),
 });
 
-const section = (value: unknown, fallbackError: string): Record<string, unknown> =>
-  value && typeof value === 'object'
+const section = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : { error: fallbackError };
+    : {};
 
 const allSectionsFailed = (
   error: string,
@@ -140,23 +141,18 @@ export const requestPatientClinicalBundle = (
         'source_timeout'
       ),
     mapResult: data => {
-      const relayError = optionalString(data.error);
-      if (relayError && !data.devices && !data.history && !data.forms) {
-        return allSectionsFailed(
-          relayError,
-          decodeClinicalReadFailure(data).errorCode ?? 'unexpected'
-        );
-      }
-      const fallback = relayError ?? 'La extensión no entregó esta fuente.';
+      // Only section errors are independent. A failed envelope cannot vouch for any payload.
+      const failure = decodeClinicalReadFailure(data);
+      if (failure.error) return allSectionsFailed(failure.error, failure.errorCode ?? 'unexpected');
       return {
-        devices: mapDeviceReportPayload(section(data.devices, fallback)),
-        history: mapHistoryScalesPayload(section(data.history, fallback)),
-        forms: mapScalesFormsPayload(section(data.forms, fallback)),
-        ...(data.fluidBalance && typeof data.fluidBalance === 'object'
-          ? { fluidBalance: mapFluidBalancePayload(data.fluidBalance as Record<string, unknown>) }
+        devices: mapDeviceReportPayload(section(data.devices)),
+        history: mapHistoryScalesPayload(section(data.history)),
+        forms: mapScalesFormsPayload(section(data.forms)),
+        ...(data.fluidBalance !== undefined
+          ? { fluidBalance: mapFluidBalancePayload(section(data.fluidBalance)) }
           : {}),
-        ...(data.alerts && typeof data.alerts === 'object'
-          ? { alerts: mapClinicalAlertsPayload(data.alerts as Record<string, unknown>) }
+        ...(data.alerts !== undefined
+          ? { alerts: mapClinicalAlertsPayload(section(data.alerts)) }
           : {}),
       };
     },
