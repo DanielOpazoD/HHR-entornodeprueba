@@ -2,14 +2,11 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { MANAGED_ASSIGNABLE_ROLES } = require('../auth/authConfig');
 const {
   ACCESS,
-  INITIAL_PASSWORD_MS,
   CLEAR_INITIAL_PASSWORD_STATE,
-  buildInitialPasswordState,
   genericFailure,
   isAuthUserNotFound,
   randomUUID,
   newSecret,
-  newInitialPassword,
 } = require('./accountPolicy');
 const {
   credentialLock,
@@ -26,6 +23,7 @@ const {
  * @typedef {{
  *   uid?: unknown;
  *   action?: unknown;
+ *   requestId?: unknown;
  *   name?: unknown;
  *   role?: unknown;
  * }} ManageAccountInput
@@ -132,7 +130,7 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
       version,
       updatedAt: at,
       operationId,
-      // A temporary code is bound to the previous version and cannot survive a profile edit.
+      // Approval is bound to this version and cannot survive a profile edit.
       ...CLEAR_INITIAL_PASSWORD_STATE,
       ...(action === 'delete' ? { deletedAt: at } : {}),
       ...credentialLock(operationId, at),
@@ -174,9 +172,6 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
     hhrAccountVersion: transition.version,
     role: transition.role,
   });
-  const initialPassword = transition.reset ? newInitialPassword() : null;
-  const completedAt = now();
-  const initialPasswordExpiresAt = transition.reset ? completedAt + INITIAL_PASSWORD_MS : null;
   const valid = await firestore.runTransaction(async tx => {
     const current = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
       (await tx.get(ref)).data()
@@ -185,9 +180,6 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
     if (current.version !== transition.version || current.status !== transition.status)
       return false;
     tx.update(ref, {
-      ...(transition.reset && initialPassword
-        ? buildInitialPasswordState(uid, transition.version, initialPassword, completedAt)
-        : {}),
       credentialOperation: null,
       credentialStartedAt: null,
     });
@@ -198,8 +190,6 @@ const manageAccountProfile = async ({ auth, firestore, now }, data, context) => 
     await completeCredentialOperation(firestore, uid, operationId);
     throw genericFailure();
   }
-  return transition.reset && initialPassword
-    ? { success: true, initialPassword, initialPasswordExpiresAt }
-    : { success: true };
+  return { success: true };
 };
 module.exports = { accountProfile, manageAccountProfile, resumableStatus };

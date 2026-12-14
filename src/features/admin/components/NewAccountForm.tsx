@@ -118,8 +118,9 @@ export default function NewAccountForm({
           Confirmé la identidad, el RUT y que trabaja en el hospital.
         </label>
         <p className="text-xs text-slate-500 sm:col-span-2">
-          Al crear el usuario se generará una clave inicial temporal de un solo uso (válida por 24
-          horas). El funcionario elegirá una clave nueva y registrará su correo al ingresar.
+          El funcionario ingresará con el RUT completo y como clave el RUT sin dígito verificador.
+          Compara la referencia de su pantalla y aprueba su solicitud antes de que guarde su clave
+          personal y correo.
         </p>
         {error && (
           <p role="alert" className="text-sm text-red-800 sm:col-span-2">

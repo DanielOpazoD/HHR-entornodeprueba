@@ -118,16 +118,28 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
     const helpers = createAuthHelpers({ auth, firestore });
     const administration = createAccountAdministration({ auth, firestore, helpers });
     const credentials = createAccountCredentials({ auth, firestore });
-    const { uid, initialPassword } = await administration.createAccount(
+    const { uid } = await administration.createAccount(
       { name: 'Synthetic viewer', role: 'viewer', rut: '333333333', identityVerified: true },
       adminContext
     );
     await expect(
-      credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {})
+      credentials.signInWithRut({ rut: '333333333', password: '33333330' }, {})
     ).rejects.toThrow();
-    const initial = await credentials.signInWithRut(
-      { rut: '333333333', password: initialPassword },
-      {}
+    const initial = await credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {});
+    await expect(
+      credentials.activateAccount(
+        {
+          rut: '333333333',
+          password,
+          recoveryEmail: 'viewer@example.invalid',
+          activationToken: initial.activationToken,
+        },
+        {}
+      )
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await administration.manageAccount(
+      { uid, action: 'approve_setup', requestId: initial.activationToken.split('.')[0] },
+      adminContext
     );
     await credentials.activateAccount(
       {
@@ -177,15 +189,15 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
     await manage('enable');
     expect((await auth.getUser(uid)).disabled).toBe(false);
     await credentials.signInWithRut({ rut: '333333333', password, apiKey: 'synthetic-key' }, {});
-    const reset = await manage('reset');
+    await manage('reset');
     await expect(
       credentials.signInWithRut({ rut: '333333333', password, apiKey: 'synthetic-key' }, {})
     ).rejects.toThrow();
     await expect(
-      credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {})
+      credentials.signInWithRut({ rut: '333333333', password: '33333330' }, {})
     ).rejects.toThrow();
     expect(
-      (await credentials.signInWithRut({ rut: '333333333', password: reset.initialPassword }, {}))
+      (await credentials.signInWithRut({ rut: '333333333', password: '33333333' }, {}))
         .requiresSetup
     ).toBe(true);
     await manage('delete');
@@ -291,13 +303,18 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
     );
     const invitation = {
       ...createdAccount,
-      ...(await credentials.signInWithRut(
-        { rut: '111111111', password: createdAccount.initialPassword },
-        {}
-      )),
+      ...(await credentials.signInWithRut({ rut: '111111111', password: '11111111' }, {})),
     };
     expect(invitation.requiresSetup).toBe(true);
     expect((await auth.getUser(invitation.uid)).disabled).toBe(true);
+    await administration.manageAccount(
+      {
+        uid: invitation.uid,
+        action: 'approve_setup',
+        requestId: invitation.activationToken.split('.')[0],
+      },
+      adminContext
+    );
     const activation = await credentials.activateAccount(
       {
         rut: '11111111-1',

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { rutUsername } from '@/services/auth/nursingPasswordPolicy';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import './individualAccounts.css';
 import { Search, KeyRound, Pencil, RotateCcw, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react';
 import type { NursingAccount } from '@/services/auth/nursingAccountService';
@@ -8,7 +7,8 @@ import { resolveRoleAccess } from '@/shared/access/roleAccessMatrix';
 const accountIconButtonClass =
   'inline-flex size-8 shrink-0 items-center justify-center rounded-md transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-40';
 
-export type AccountAction = 'reset' | 'repair_reset' | 'suspend' | 'enable' | 'delete';
+export type AccountAction =
+  'approve_setup' | 'reset' | 'repair_reset' | 'suspend' | 'enable' | 'delete';
 const statuses: Record<NursingAccount['status'], string> = {
   provisioning: 'Preparando',
   pending: 'Primer ingreso pendiente',
@@ -19,23 +19,6 @@ const statuses: Record<NursingAccount['status'], string> = {
 };
 function isDeleted(account: NursingAccount) {
   return account.status === 'retired' && !!account.deletedAt && !account.recoveryRequired;
-}
-
-function pendingLabel(account: NursingAccount) {
-  const expiry = account.initialPasswordExpiresAt;
-  if (!expiry) return 'Sin clave inicial';
-  if (expiry <= Date.now()) return 'Clave vencida';
-  return (
-    'Clave válida hasta ' +
-    new Date(expiry).toLocaleString('es-CL', {
-      timeZone: CLINICAL_TIME_ZONE,
-      hourCycle: 'h23',
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  );
 }
 
 const filters = [
@@ -108,6 +91,12 @@ export default function IndividualAccountsTable({
           />
         </label>
       </div>
+      {group('pending').length > 0 && (
+        <p className="text-xs text-slate-600">
+          Primer ingreso con RUT sin dígito verificador. Pulsa Actualizar y compara la referencia
+          con la pantalla del funcionario antes de aprobar.
+        </p>
+      )}
       <div
         className="account-registry rounded-lg border border-slate-200"
         role="region"
@@ -158,7 +147,22 @@ export default function IndividualAccountsTable({
                         : statuses[account.status]}
                   </span>
                   {account.status === 'pending' && !account.recoveryRequired && (
-                    <p className="mt-0.5 text-xs text-slate-500">{pendingLabel(account)}</p>
+                    <div className="mt-1 text-xs text-slate-600">
+                      {!account.setupRequest ? (
+                        'Sin solicitud'
+                      ) : account.setupRequest.approved ? (
+                        'Solicitud aprobada'
+                      ) : (
+                        <button
+                          type="button"
+                          className="rounded bg-teal-700 px-2 py-1.5 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                          disabled={busy || currentUid === account.uid}
+                          onClick={() => onAction(account, 'approve_setup')}
+                        >
+                          Aprobar {account.setupRequest.id.slice(0, 8).toUpperCase()}
+                        </button>
+                      )}
+                    </div>
                   )}
                   {account.recoveryRequired && (
                     <p className="mt-2 text-xs text-amber-800">Operación interrumpida</p>
@@ -201,11 +205,11 @@ export default function IndividualAccountsTable({
                             }
                             type="button"
                             aria-label={
-                              account.status === 'pending' ? 'Generar clave inicial' : 'Resetear'
+                              account.status === 'pending' ? 'Reiniciar primer ingreso' : 'Resetear'
                             }
                             title={
                               account.status === 'pending'
-                                ? 'Generar clave inicial'
+                                ? 'Reiniciar primer ingreso'
                                 : 'Restablecer contraseña'
                             }
                           >

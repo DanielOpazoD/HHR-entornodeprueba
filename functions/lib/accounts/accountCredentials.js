@@ -1,3 +1,4 @@
+const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCurrentIndividualAccountRole } = require('./accountAccess');
 const { timingSafeEqual } = require('node:crypto');
 const logger = require('firebase-functions/logger');
@@ -151,7 +152,7 @@ const createAccountCredentials = ({
       );
       if (
         !invite ||
-        invite.status !== 'issued' ||
+        !['issued', 'requested'].includes(invite.status) ||
         invite.expiresAt <= now() ||
         typeof invite.secretHash !== 'string' ||
         invite.secretHash.length !== 64 ||
@@ -162,6 +163,12 @@ const createAccountCredentials = ({
       const account = /** @type {import('./accountPolicy').AccountAccessDoc | undefined} */ (
         (await tx.get(accessRef)).data()
       );
+      if (invite.status === 'requested' && account?.setupRequest?.id !== id) throw genericFailure();
+      if (invite.status === 'requested') {
+        throw new HttpsError('failed-precondition', 'Falta la aprobación del administrador.', {
+          reason: 'setup-approval',
+        });
+      }
       const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
         (await tx.get(firestore.collection(PRIVATE).doc(invite.uid))).data()
       );
@@ -220,6 +227,7 @@ const createAccountCredentials = ({
     const initial = await beginInitialPassword({
       firestore,
       uid,
+      rut,
       password: data?.password,
       now,
     });
