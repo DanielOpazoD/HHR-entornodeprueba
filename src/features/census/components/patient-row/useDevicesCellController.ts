@@ -2,7 +2,7 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { useCallback, useMemo, useState } from 'react';
 import type { DeviceDetails, DeviceInstance } from '@/types/domain/devices';
-import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
+import type { PatientDeviceCallbacks } from '@/features/census/components/patient-row/patientRowContracts';
 import {
   buildDeviceBundleChangeResult,
   buildDetailsChangeResult,
@@ -13,12 +13,8 @@ import {
 } from '@/features/census/controllers/devicesCellController';
 import { resolveDeviceHistoryOwner } from '@/features/census/controllers/deviceHistoryController';
 
-interface UseDevicesCellControllerParams {
+interface UseDevicesCellControllerParams extends PatientDeviceCallbacks {
   data: PatientData;
-  onDevicesChange: (devices: string[]) => void;
-  onDeviceDetailsChange: (details: DeviceDetails) => void;
-  onDeviceHistoryChange: (history: DeviceInstance[]) => void;
-  onDeviceBundleChange?: (fields: PatientRowPatientPatch) => void;
   dateProvider?: DateProvider;
 }
 
@@ -43,10 +39,7 @@ export const useDevicesCellController = ({
       }),
     [data.clinicalEpisodeId, data.patientName, data.rut]
   );
-  const history = useMemo(
-    () => (data.deviceInstanceHistory || []) as DeviceInstance[],
-    [data.deviceInstanceHistory]
-  );
+  const history = useMemo(() => data.deviceInstanceHistory || [], [data.deviceInstanceHistory]);
 
   const openHistory = useCallback(() => setIsHistoryOpen(true), []);
   const closeHistory = useCallback(() => setIsHistoryOpen(false), []);
@@ -122,43 +115,6 @@ export const useDevicesCellController = ({
     ]
   );
 
-  const handleDeviceRetireChange = useCallback(
-    (nextDevices: string[], nextDetails: DeviceDetails) => {
-      const bundleResult = buildDeviceBundleChangeResult({
-        previousDevices: devices,
-        nextDevices,
-        nextDetails,
-        previousHistory: history,
-        owner,
-        dateProvider,
-      });
-
-      if (onDeviceBundleChange) {
-        const fields: PatientRowPatientPatch = {
-          devices: bundleResult.nextDevices,
-          deviceDetails: bundleResult.nextDetails,
-          deviceInstanceHistory: bundleResult.nextHistory,
-        };
-        onDeviceBundleChange(fields);
-        return;
-      }
-
-      onDeviceDetailsChange(bundleResult.nextDetails);
-      onDevicesChange(bundleResult.nextDevices);
-      onDeviceHistoryChange(bundleResult.nextHistory);
-    },
-    [
-      dateProvider,
-      devices,
-      history,
-      owner,
-      onDeviceBundleChange,
-      onDeviceDetailsChange,
-      onDeviceHistoryChange,
-      onDevicesChange,
-    ]
-  );
-
   const handleDeviceConfigChange = useCallback(
     (
       nextDevices: string[] | null,
@@ -227,7 +183,6 @@ export const useDevicesCellController = ({
     handleDevicesChange,
     handleDeviceDetailsChange,
     handleDeviceConfigChange,
-    handleDeviceRetireChange,
     handleHistoryModalSave,
   };
 };

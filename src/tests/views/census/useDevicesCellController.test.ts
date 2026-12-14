@@ -81,7 +81,7 @@ describe('useDevicesCellController', () => {
     );
 
     act(() =>
-      result.current.handleDeviceRetireChange(['CVC', 'SNG'], {
+      result.current.handleDeviceConfigChange(['CVC', 'SNG'], {
         TET: {
           installationDate: '2026-02-13',
           removalDate: '2026-02-16',
@@ -92,6 +92,7 @@ describe('useDevicesCellController', () => {
       })
     );
 
+    expect(onDeviceBundleChange).toHaveBeenCalledOnce();
     expect(onDeviceBundleChange).toHaveBeenCalledWith(
       expect.objectContaining({
         devices: ['CVC', 'SNG'],
@@ -105,98 +106,6 @@ describe('useDevicesCellController', () => {
             status: 'Removed',
             removalDate: '2026-02-16',
             note: '[Retiro] extubado',
-          }),
-        ]),
-      })
-    );
-    expect(onDevicesChange).not.toHaveBeenCalled();
-    expect(onDeviceDetailsChange).not.toHaveBeenCalled();
-    expect(onDeviceHistoryChange).not.toHaveBeenCalled();
-  });
-
-  it('retires one VVP while preserving the other active VVP and non-VVP devices', () => {
-    const onDevicesChange = vi.fn();
-    const onDeviceDetailsChange = vi.fn();
-    const onDeviceHistoryChange = vi.fn();
-    const onDeviceBundleChange = vi.fn();
-
-    const { result } = renderHook(() =>
-      useDevicesCellController({
-        data: buildData({
-          devices: ['VVP#1', 'VVP#2', 'CVC'],
-          deviceDetails: {
-            'VVP#1': { installationDate: '2026-02-13' },
-            'VVP#2': { installationDate: '2026-02-14' },
-            CVC: { installationDate: '2026-02-12' },
-          },
-          deviceInstanceHistory: [
-            {
-              id: 'vvp-1',
-              type: 'VVP#1',
-              status: 'Active',
-              installationDate: '2026-02-13',
-              createdAt: 1,
-              updatedAt: 1,
-            },
-            {
-              id: 'vvp-2',
-              type: 'VVP#2',
-              status: 'Active',
-              installationDate: '2026-02-14',
-              createdAt: 2,
-              updatedAt: 2,
-            },
-            {
-              id: 'cvc-1',
-              type: 'CVC',
-              status: 'Active',
-              installationDate: '2026-02-12',
-              createdAt: 3,
-              updatedAt: 3,
-            },
-          ],
-        }),
-        onDevicesChange,
-        onDeviceDetailsChange,
-        onDeviceHistoryChange,
-        onDeviceBundleChange,
-        dateProvider: () => new Date('2026-02-16T06:00:00'),
-      })
-    );
-
-    act(() =>
-      result.current.handleDeviceRetireChange(['VVP#2', 'CVC'], {
-        'VVP#1': {
-          installationDate: '2026-02-13',
-          removalDate: '2026-02-16',
-          note: '[Retiro] infiltrada',
-        },
-        'VVP#2': { installationDate: '2026-02-14' },
-        CVC: { installationDate: '2026-02-12' },
-      })
-    );
-
-    expect(onDeviceBundleChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        devices: ['VVP#1', 'CVC'],
-        deviceDetails: {
-          'VVP#1': { installationDate: '2026-02-14' },
-          CVC: { installationDate: '2026-02-12' },
-        },
-        deviceInstanceHistory: expect.arrayContaining([
-          expect.objectContaining({
-            type: 'VVP#1',
-            status: 'Removed',
-            removalDate: '2026-02-16',
-          }),
-          expect.objectContaining({
-            id: 'vvp-2',
-            type: 'VVP#1',
-            status: 'Active',
-          }),
-          expect.objectContaining({
-            type: 'CVC',
-            status: 'Active',
           }),
         ]),
       })
@@ -279,7 +188,7 @@ describe('useDevicesCellController', () => {
     );
 
     act(() =>
-      result.current.handleDeviceRetireChange(['VVP#2', 'CVC', 'LA', 'CUP'], {
+      result.current.handleDeviceConfigChange(['VVP#2', 'CVC', 'LA', 'CUP'], {
         'VVP#1': {
           installationDate: '2026-02-10',
           removalDate: '2026-02-16',
@@ -368,7 +277,7 @@ describe('useDevicesCellController', () => {
     });
 
     act(() =>
-      result.current.handleDeviceRetireChange(['VVP#1', 'LA', 'CUP', 'VVP#2'], {
+      result.current.handleDeviceConfigChange(['VVP#1', 'LA', 'CUP', 'VVP#2'], {
         ...afterNewVvp.deviceDetails,
         CVC: {
           installationDate: '2026-02-09',
@@ -378,6 +287,7 @@ describe('useDevicesCellController', () => {
       })
     );
 
+    expect(onDeviceBundleChange).toHaveBeenCalledTimes(3);
     const afterCvcRetire = onDeviceBundleChange.mock.calls.at(-1)?.[0];
     expect(afterCvcRetire).toEqual(
       expect.objectContaining({

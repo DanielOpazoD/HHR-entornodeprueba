@@ -12,34 +12,29 @@ export type DateProvider = () => Date;
 
 export const systemDateProvider: DateProvider = () => new Date();
 
-interface BuildSelectionChangeResultParams {
-  previousDevices: string[];
-  nextDevices: string[];
+interface DeviceChangeContext {
   previousHistory: DeviceInstance[];
-  deviceDetails: DeviceDetails;
   owner?: DeviceHistoryOwner;
   dateProvider?: DateProvider;
   createId?: () => string;
 }
 
-interface BuildDetailsChangeResultParams {
+interface BuildSelectionChangeResultParams extends DeviceChangeContext {
+  previousDevices: string[];
+  nextDevices: string[];
+  deviceDetails: DeviceDetails;
+}
+
+interface BuildDetailsChangeResultParams extends DeviceChangeContext {
   activeDevices: string[];
   nextDetails: DeviceDetails;
-  previousHistory: DeviceInstance[];
-  owner?: DeviceHistoryOwner;
-  dateProvider?: DateProvider;
-  createId?: () => string;
 }
 
-interface BuildDeviceBundleChangeResultParams {
+interface BuildDeviceBundleChangeResultParams extends DeviceChangeContext {
   previousDevices: string[];
   nextDevices: string[];
   nextDetails: DeviceDetails;
-  previousHistory: DeviceInstance[];
-  owner?: DeviceHistoryOwner;
   renamedDevice?: { from: string; to: string } | null;
-  dateProvider?: DateProvider;
-  createId?: () => string;
 }
 
 interface DevicesCellChangeResult {
@@ -103,40 +98,6 @@ const resolveCanonicalActiveDetails = ({
   });
 
   return canonicalDetails;
-};
-
-const applyRetirementDetailsToHistory = ({
-  previousDevices,
-  nextDevices,
-  nextDetails,
-  history,
-}: {
-  previousDevices: string[];
-  nextDevices: string[];
-  nextDetails: DeviceDetails;
-  history: DeviceInstance[];
-}): DeviceInstance[] => {
-  const removedDevices = previousDevices.filter(device => !nextDevices.includes(device));
-  if (!removedDevices.length) {
-    return history;
-  }
-
-  return history.map(item => {
-    if (item.status !== 'Removed' || !removedDevices.includes(item.type)) {
-      return item;
-    }
-
-    const details = nextDetails[item.type];
-    if (!details) {
-      return item;
-    }
-
-    return {
-      ...item,
-      removalDate: details.removalDate || item.removalDate,
-      note: details.note || item.note,
-    };
-  });
 };
 
 const resolveCanonicalHistory = ({
@@ -248,33 +209,26 @@ export const buildDeviceBundleChangeResult = ({
   const previousDevicesForSelection = renamedDevice
     ? previousDevices.map(device => (device === renamedDevice.from ? renamedDevice.to : device))
     : previousDevices;
-  const selectionResult = buildSelectionChangeResult({
+  const timestamp = buildDeviceHistoryTimestamp({ now: dateProvider() });
+  const selection = syncDeviceHistoryForSelection({
     previousDevices: previousDevicesForSelection,
     nextDevices,
     previousHistory: renamedHistory,
     deviceDetails: nextDetails,
+    applyRetirementDetails: true,
     owner,
-    dateProvider,
+    timestamp,
     createId,
   });
-
-  const historyAfterSelection = applyRetirementDetailsToHistory({
-    previousDevices: previousDevicesForSelection,
-    nextDevices,
-    nextDetails,
-    history: selectionResult.nextHistory ?? renamedHistory,
-  });
-
-  const detailsResult = buildDetailsChangeResult({
+  const details = syncDeviceHistoryForDetails({
     activeDevices: nextDevices,
     nextDetails,
-    previousHistory: historyAfterSelection,
+    previousHistory: selection.history,
     owner,
-    dateProvider,
+    timestamp,
     createId,
   });
 
-  const historyAfterDetails = detailsResult.nextHistory ?? historyAfterSelection;
   const vvpSlotMap = buildVvpSlotMap(nextDevices);
   const canonicalDevices = resolveCanonicalActiveDevices(nextDevices, vvpSlotMap);
   const canonicalDetails = resolveCanonicalActiveDetails({
@@ -287,7 +241,7 @@ export const buildDeviceBundleChangeResult = ({
     nextDevices: canonicalDevices,
     nextDetails: canonicalDetails,
     nextHistory: resolveCanonicalHistory({
-      history: historyAfterDetails,
+      history: details.history,
       vvpSlotMap,
     }),
   };

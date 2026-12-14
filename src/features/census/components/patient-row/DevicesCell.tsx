@@ -36,7 +36,6 @@ export const DevicesCell: React.FC<DevicesCellProps> = ({
     handleDevicesChange,
     handleDeviceDetailsChange,
     handleDeviceConfigChange,
-    handleDeviceRetireChange,
     handleHistoryModalSave,
   } = useDevicesCellController({
     data,
@@ -58,7 +57,7 @@ export const DevicesCell: React.FC<DevicesCellProps> = ({
         onChange={handleDevicesChange}
         onDetailsChange={handleDeviceDetailsChange}
         onConfigChange={handleDeviceConfigChange}
-        onRetireChange={handleDeviceRetireChange}
+        onRetireChange={handleDeviceConfigChange}
         currentDate={currentDateString}
         disabled={readOnly || false}
       />
