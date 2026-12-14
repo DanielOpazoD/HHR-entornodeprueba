@@ -27,7 +27,7 @@ export interface UseCensusActionRuntimeRefsParams {
   updateTransfer: TransferRuntimeActions['updateTransfer'];
   addCma: RowActionRuntimeActions['addCMA'];
   copyPatientToDate: MoveOrCopyRuntimeActions['copyPatientToDate'];
-  confirm: RowActionRuntimeConfirm['confirm'];
+  confirm: RowActionRuntimeConfirm;
   notifyError: (title: string, message?: string) => void;
 }
 
@@ -45,7 +45,7 @@ export interface CensusActionRuntimeRefs {
   updateTransferRef: MutableRefObject<TransferRuntimeActions['updateTransfer']>;
   addCmaRef: MutableRefObject<RowActionRuntimeActions['addCMA']>;
   copyPatientToDateRef: MutableRefObject<MoveOrCopyRuntimeActions['copyPatientToDate']>;
-  confirmRef: MutableRefObject<RowActionRuntimeConfirm['confirm']>;
+  confirmRef: MutableRefObject<RowActionRuntimeConfirm>;
   notifyErrorRef: MutableRefObject<(title: string, message?: string) => void>;
 }
 

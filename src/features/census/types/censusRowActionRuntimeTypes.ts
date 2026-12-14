@@ -26,6 +26,4 @@ export interface RowActionRuntimeActions {
   openTransfer: (transferPatch: Partial<TransferState>) => void;
 }
 
-export interface RowActionRuntimeConfirm {
-  confirm: (descriptor: RowActionConfirmDescriptor) => Promise<boolean>;
-}
+export type RowActionRuntimeConfirm = (descriptor: RowActionConfirmDescriptor) => Promise<boolean>;

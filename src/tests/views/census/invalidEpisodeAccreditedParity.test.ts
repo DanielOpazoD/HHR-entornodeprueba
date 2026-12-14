@@ -97,7 +97,7 @@ const runBedAction = async (
     bedId: selected.bedId,
     patient: selected,
     stabilityRules: { canPerformActions: true } as never,
-    confirmRuntime: { confirm: async () => true },
+    confirm: async () => true,
     confirmedLastUpdated: '2026-11-05T16:00:00.000Z',
     actions: {
       clearPatient: async () => {
