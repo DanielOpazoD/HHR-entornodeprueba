@@ -129,7 +129,7 @@ describe('runClinicalFill', () => {
     const day = record({ R3: { encId: 'E1' } });
     day.beds.R3.dischargeVerification = {
       encounterId: 'E1',
-      medicalEpicrisis: 'confirmed',
+      medicalEpicrisis: 'not-detected',
       nursingEpicrisis: 'confirmed',
     };
     day.beds.R3.clinicalCrib = record({ R3: { encId: 'E2', name: 'RN' } }).beds.R3;
@@ -149,7 +149,7 @@ describe('runClinicalFill', () => {
 
   it.each([
     ['E1', 'confirmed', 'unknown'],
-    ['E1', 'not-detected', 'confirmed'],
+    ['E1', 'not-detected', 'not-detected'],
     ['previous', 'confirmed', 'confirmed'],
     [undefined, 'confirmed', 'confirmed'],
   ] as const)(

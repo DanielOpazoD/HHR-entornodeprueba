@@ -348,21 +348,29 @@ describe('reconcileCensus', () => {
     ]);
   });
 
-  it('does not record an egreso even when both clinical closures are complete', () => {
-    const [bedId, patient] = seedBed(makeEncounter());
-    const diff = reconcileCensus(
-      makeRecord({ [bedId]: patient }),
-      snapshotOf([makeEncounter({ hasMedicalDischarge: true, hasNurseDischarge: true })]),
-      { reference: REFERENCE }
-    );
-    expect(diff.pendingAdministrativeDischarges).toHaveLength(1);
-    expect(diff.pendingAdministrativeDischarges[0]).toMatchObject({
-      bedId,
-      signal: 'clinical-closure',
-    });
-    expect(diff.discharges).toHaveLength(0);
-    expect(requiresReview(diff)).toBe(true);
-  });
+  it.each([true, false, undefined])(
+    'shows both clinical steps after nursing with medical flag %s, pending administration',
+    hasMedicalDischarge => {
+      const [bedId, patient] = seedBed(makeEncounter());
+      const diff = reconcileCensus(
+        makeRecord({ [bedId]: patient }),
+        snapshotOf([makeEncounter({ hasMedicalDischarge, hasNurseDischarge: true })]),
+        { reference: REFERENCE }
+      );
+      expect(diff.pendingAdministrativeDischarges).toHaveLength(1);
+      expect(diff.pendingAdministrativeDischarges[0]).toMatchObject({
+        bedId,
+        verification: {
+          medicalEpicrisis: 'confirmed',
+          nursingEpicrisis: 'confirmed',
+          hospitalDischarge: 'unknown',
+        },
+        signal: 'clinical-closure',
+      });
+      expect(diff.discharges).toHaveLength(0);
+      expect(requiresReview(diff)).toBe(true);
+    }
+  );
 
   it('restores a deceased clinical encounter when no administrative egreso exists yet', () => {
     const enc = makeEncounter({ room: 'Recuperacion 2', bed: 'R2', isDead: true });

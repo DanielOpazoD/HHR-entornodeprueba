@@ -187,9 +187,7 @@ export const runClinicalFill = async (
     // siguen siendo del día, pero los signos y escalas del episodio ya están cerrados.
     const closure = patient.dischargeVerification;
     const clinicallyClosed =
-      closure?.encounterId === encId &&
-      closure.medicalEpicrisis === 'confirmed' &&
-      closure.nursingEpicrisis === 'confirmed';
+      closure?.encounterId === encId && closure.nursingEpicrisis === 'confirmed';
     const [deviceResult, historyResult, formsResult, alertsRead, fluidBalanceRead] =
       await readClinicalPatientSources({
         encId,

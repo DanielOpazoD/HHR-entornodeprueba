@@ -63,15 +63,8 @@ const clearVerification = (
   beds[bedId] = patientWithoutVerification as PatientData;
 };
 
-/**
- * Per bed each discharge is resolved on its own, so a nursing confirmation is not lost when the
- * medical one arrives separately. Anything inconclusive — no observation at all, an `unknown`
- * state or a closure belonging to a previous occupant — preserves the stored verification: a stale
- * badge is visible and reviewable, erasing a valid one is not.
- *
- * Writes over the working copy of `beds` that the caller owns, matching the in-place steps of
- * `applyCensusImportDiff`.
- */
+// Solo se modifica la copia de trabajo del censo. La confirmación administrativa
+// se procesa por separado y nunca se deduce de las epicrisis.
 export const applyRayenDischargeVerification = (
   beds: Record<string, PatientData>,
   pendingAdministrativeDischarges: PendingAdministrativeDischargeEntry[]
@@ -90,19 +83,24 @@ export const applyRayenDischargeVerification = (
     const ownEntries = bedEntries.filter(entry => matchesOccupant(entry, patient));
     if (ownEntries.length === 0) continue;
 
-    const previous = patient.dischargeVerification;
-    const medicalEpicrisis = resolveClosureState(
-      ownEntries,
-      entry => entry.verification.medicalEpicrisis,
-      previous?.medicalEpicrisis
-    );
+    const stored = patient.dischargeVerification;
+    const previous = stored?.encounterId === patient.clinicalEpisodeId ? stored : undefined;
     const nursingEpicrisis = resolveClosureState(
       ownEntries,
       entry => entry.verification.nursingEpicrisis,
       previous?.nursingEpicrisis
     );
 
-    if (medicalEpicrisis !== 'confirmed' && nursingEpicrisis !== 'confirmed') {
+    // En este episodio el egreso de enfermería exige el alta médica previa.
+    const medicalEpicrisis =
+      nursingEpicrisis === 'confirmed'
+        ? 'confirmed'
+        : resolveClosureState(
+            ownEntries,
+            entry => entry.verification.medicalEpicrisis,
+            previous?.medicalEpicrisis
+          );
+    if (medicalEpicrisis !== 'confirmed') {
       clearVerification(beds, bedId, patient);
       continue;
     }
@@ -110,7 +108,7 @@ export const applyRayenDischargeVerification = (
     const medicalEntry = ownEntries.find(
       entry => entry.verification.medicalEpicrisis === 'confirmed'
     );
-    const encounterId = (medicalEntry ?? ownEntries[0])?.encounterId ?? previous?.encounterId;
+    const encounterId = patient.clinicalEpisodeId;
     // La fecha que informa Eloísa corresponde al alta médica, no al cierre de enfermería.
     const registeredAt =
       medicalEntry?.source?.dischargeDatetime ?? previous?.registeredAt ?? undefined;
@@ -119,7 +117,7 @@ export const applyRayenDischargeVerification = (
       medicalEpicrisis,
       nursingEpicrisis,
       ...(encounterId ? { encounterId } : {}),
-      ...(medicalEpicrisis === 'confirmed' && registeredAt ? { registeredAt } : {}),
+      ...(registeredAt ? { registeredAt } : {}),
     };
 
     beds[bedId] = { ...patient, dischargeVerification };
