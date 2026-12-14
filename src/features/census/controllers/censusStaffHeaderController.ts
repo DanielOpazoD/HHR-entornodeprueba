@@ -1,11 +1,11 @@
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import { classifyPatientMovementForRecord } from '@/domain/clinical-episode/clinicalEpisode';
 import {
+  type DailyRecordDetailedStaffingShape,
   resolveDetailedStaffingState,
   resolveShiftRoleStaffingMeta,
 } from '@/services/staff/dailyRecordDetailedStaffing';
 import { resolveDetailedStaffingStandardNames } from '@/services/staff/dailyRecordStaffingStandardNames';
-import type { DailyRecordStaffingDetailsV1 } from '@/types/domain/dailyRecordStaffingDetails';
 import {
   getActiveDischarges,
   getActiveTransfers,
@@ -20,23 +20,6 @@ export interface CensusHeaderPatientContract {
   clinicalCrib?: CensusHeaderPatientContract;
 }
 
-export interface StaffSelectorsState {
-  nursesDayShift: string[];
-  nursesNightShift: string[];
-  tensDayShift: string[];
-  tensNightShift: string[];
-}
-
-export interface ShiftIndicatorState {
-  extraCount: number;
-  hasSpecialSchedule: boolean;
-}
-
-export interface StaffIndicatorsState {
-  nurseIndicators: Record<'day' | 'night', ShiftIndicatorState>;
-  tensIndicators: Record<'day' | 'night', ShiftIndicatorState>;
-}
-
 export interface MovementSummaryState {
   discharges: DischargeData[];
   transfers: TransferData[];
@@ -44,16 +27,7 @@ export interface MovementSummaryState {
   admissionsCount: number;
 }
 
-interface StaffInput {
-  date?: string;
-  nursesDayShift?: string[] | null;
-  nursesNightShift?: string[] | null;
-  tensDayShift?: string[] | null;
-  tensNightShift?: string[] | null;
-  staffingDetailsV1?: DailyRecordStaffingDetailsV1;
-}
-
-interface MovementsInput {
+export interface MovementsInput {
   discharges?: DischargeData[] | null;
   transfers?: TransferData[] | null;
   cma?: Array<{ id: string }> | null;
@@ -68,60 +42,31 @@ interface AdmissionsInput {
 const ensureStringArray = (value?: string[] | null): string[] =>
   Array.isArray(value) ? value : [];
 
-export const resolveStaffSelectorsState = (input?: StaffInput | null): StaffSelectorsState => {
-  if (input?.date) {
-    return resolveDetailedStaffingStandardNames(resolveDetailedStaffingState(input, input.date));
-  }
-
+export const resolveHeaderStaff = (input?: DailyRecordDetailedStaffingShape | null) => {
+  const detail = input?.date ? resolveDetailedStaffingState(input) : null;
+  const indicators = (role: 'nurse' | 'tens') => ({
+    day: detail
+      ? resolveShiftRoleStaffingMeta(detail, 'day', role)
+      : { extraCount: 0, hasSpecialSchedule: false },
+    night: detail
+      ? resolveShiftRoleStaffingMeta(detail, 'night', role)
+      : { extraCount: 0, hasSpecialSchedule: false },
+  });
   return {
-    nursesDayShift: ensureStringArray(input?.nursesDayShift),
-    nursesNightShift: ensureStringArray(input?.nursesNightShift),
-    tensDayShift: ensureStringArray(input?.tensDayShift),
-    tensNightShift: ensureStringArray(input?.tensNightShift),
-  };
-};
-
-const EMPTY_SHIFT_INDICATOR: ShiftIndicatorState = {
-  extraCount: 0,
-  hasSpecialSchedule: false,
-};
-
-export const resolveStaffIndicatorsState = (input?: StaffInput | null): StaffIndicatorsState => {
-  if (!input?.date) {
-    return {
-      nurseIndicators: {
-        day: EMPTY_SHIFT_INDICATOR,
-        night: EMPTY_SHIFT_INDICATOR,
-      },
-      tensIndicators: {
-        day: EMPTY_SHIFT_INDICATOR,
-        night: EMPTY_SHIFT_INDICATOR,
-      },
-    };
-  }
-
-  const detail = resolveDetailedStaffingState(input, input.date);
-
-  return {
-    nurseIndicators: {
-      day: resolveShiftRoleStaffingMeta(detail, 'day', 'nurse'),
-      night: resolveShiftRoleStaffingMeta(detail, 'night', 'nurse'),
-    },
-    tensIndicators: {
-      day: resolveShiftRoleStaffingMeta(detail, 'day', 'tens'),
-      night: resolveShiftRoleStaffingMeta(detail, 'night', 'tens'),
+    staffDetailsState: detail,
+    staffSelectorsState: detail
+      ? resolveDetailedStaffingStandardNames(detail)
+      : {
+          nursesDayShift: ensureStringArray(input?.nursesDayShift),
+          nursesNightShift: ensureStringArray(input?.nursesNightShift),
+          tensDayShift: ensureStringArray(input?.tensDayShift),
+          tensNightShift: ensureStringArray(input?.tensNightShift),
+        },
+    staffIndicatorsState: {
+      nurseIndicators: indicators('nurse'),
+      tensIndicators: indicators('tens'),
     },
   };
-};
-
-export const resolveStaffDetailsState = (
-  input?: StaffInput | null
-): DailyRecordStaffingDetailsV1 | null => {
-  if (!input?.date) {
-    return null;
-  }
-
-  return resolveDetailedStaffingState(input, input.date);
 };
 
 export const resolveMovementSummaryState = (
@@ -133,33 +78,16 @@ export const resolveMovementSummaryState = (
   admissionsCount: Math.max(0, input?.admissionsCount || 0),
 });
 
-const collectHospitalizedPatients = (
-  beds?: Record<string, CensusHeaderPatientContract | undefined> | null
-): CensusHeaderPatientContract[] => {
-  if (!beds) return [];
-
-  const patients: CensusHeaderPatientContract[] = [];
-  Object.values(beds).forEach(patient => {
-    if (patient?.patientName?.trim() && !patient?.isBlocked) {
-      patients.push(patient);
-    }
-
-    if (patient?.clinicalCrib?.patientName?.trim() && !patient.clinicalCrib?.isBlocked) {
-      patients.push(patient.clinicalCrib);
-    }
-  });
-
-  return patients;
-};
-
 export const resolveAdmissionsCountForRecord = ({ beds, recordDate }: AdmissionsInput): number => {
-  if (!recordDate) return 0;
-
-  const patients = collectHospitalizedPatients(beds);
-  return patients.filter(
-    patient => classifyPatientMovementForRecord(recordDate, patient).isNewAdmission
-  ).length;
+  if (!recordDate || !beds) return 0;
+  const isAdmission = (patient?: CensusHeaderPatientContract) =>
+    patient?.patientName?.trim() &&
+    !patient.isBlocked &&
+    classifyPatientMovementForRecord(recordDate, patient).isNewAdmission;
+  let count = 0;
+  for (const patient of Object.values(beds)) {
+    if (isAdmission(patient)) count++;
+    if (isAdmission(patient?.clinicalCrib)) count++;
+  }
+  return count;
 };
-
-export const resolveStaffSelectorsClassName = (readOnly: boolean): string =>
-  readOnly ? 'pointer-events-none opacity-80' : '';

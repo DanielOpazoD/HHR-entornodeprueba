@@ -8,7 +8,7 @@ import {
 import { resolvePresentedDayShiftNurses } from '@/services/staff/dailyRecordStaffingPresentation';
 import { validateAndSalvageRecord } from '@/services/repositories/helpers/validationHelper';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
-import { resolveStaffSelectorsState } from '@/features/census/controllers/censusStaffHeaderController';
+import { resolveHeaderStaff } from '@/features/census/controllers/censusStaffHeaderController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const DATE = '2026-11-16';
@@ -40,7 +40,10 @@ describe('a nurse saved in the second slot', () => {
   ])('stays in slot 2 of the census grid and the Excel %s', (_, read) => {
     const record = read(dayWithAnaInSlotTwo());
 
-    expect(resolveStaffSelectorsState(record).nursesDayShift).toEqual(['', 'Ana Pérez']);
+    expect(resolveHeaderStaff(record).staffSelectorsState.nursesDayShift).toEqual([
+      '',
+      'Ana Pérez',
+    ]);
     expect(resolvePresentedDayShiftNurses(record)).toEqual(['Vacante', 'Ana Pérez']);
   });
 
@@ -71,7 +74,7 @@ describe('a nurse saved in the second slot', () => {
     });
     delete (legacy as Partial<DailyRecord>).staffingDetailsV1;
 
-    const grid = resolveStaffSelectorsState(fromFirestore(legacy));
+    const grid = resolveHeaderStaff(fromFirestore(legacy)).staffSelectorsState;
     expect(grid.nursesDayShift).toEqual(['', 'Ana Pérez']);
     expect(grid.nursesNightShift).toEqual(['', 'Ñusta Tuki']);
   });
@@ -94,7 +97,7 @@ describe('a day read from Firestore whose staff list carries an item that is not
       DATE
     );
 
-    const grid = resolveStaffSelectorsState(record);
+    const grid = resolveHeaderStaff(record).staffSelectorsState;
     expect(grid.nursesDayShift).toEqual(['', 'Ana Pérez']);
     expect(grid.nursesNightShift).toEqual(['Ñusta Tuki', '']);
     expect(grid.tensDayShift).toEqual(['', 'Rosa', 'María José']);

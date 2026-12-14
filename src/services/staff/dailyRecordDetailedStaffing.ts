@@ -13,7 +13,7 @@ const STANDARD_SLOT_COUNT = {
   tens: 3,
 } as const;
 
-type DailyRecordDetailedStaffingShape = {
+export type DailyRecordDetailedStaffingShape = {
   date?: string;
   nursesDayShift?: string[] | null;
   nursesNightShift?: string[] | null;

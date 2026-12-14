@@ -1,3 +1,4 @@
+import { buildCensusStaffHeaderReadModel } from '@/features/census/controllers/censusStaffHeaderReadModel';
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import {
   executeResetDayController,
@@ -7,8 +8,7 @@ import {
 import {
   resolveAdmissionsCountForRecord,
   resolveMovementSummaryState,
-  resolveStaffSelectorsClassName,
-  resolveStaffSelectorsState,
+  resolveHeaderStaff,
 } from '@/features/census/controllers/censusStaffHeaderController';
 import {
   resolveDetailedStaffingState,
@@ -314,7 +314,7 @@ describe('censusResetDayController', () => {
 describe('censusStaffHeaderController', () => {
   describe('censusStaffHeaderController', () => {
     it('normalizes nullable staff arrays to safe arrays', () => {
-      expect(resolveStaffSelectorsState(null)).toEqual({
+      expect(resolveHeaderStaff(null).staffSelectorsState).toEqual({
         nursesDayShift: [],
         nursesNightShift: [],
         tensDayShift: [],
@@ -322,12 +322,12 @@ describe('censusStaffHeaderController', () => {
       });
 
       expect(
-        resolveStaffSelectorsState({
+        resolveHeaderStaff({
           nursesDayShift: ['A'],
           nursesNightShift: undefined,
           tensDayShift: ['T1', 'T2'],
           tensNightShift: null,
-        })
+        }).staffSelectorsState
       ).toEqual({
         nursesDayShift: ['A'],
         nursesNightShift: [],
@@ -350,12 +350,9 @@ describe('censusStaffHeaderController', () => {
       detail = updateDetailedStaffingStandardSlot(detail, 'day', 'tens', 1, 'TENS Día 2');
       detail = updateDetailedStaffingStandardSlot(detail, 'day', 'tens', 2, 'TENS Día 3');
 
-      expect(
-        resolveStaffSelectorsState({
-          ...input,
-          staffingDetailsV1: detail,
-        })
-      ).toEqual({
+      const header = resolveHeaderStaff({ ...input, staffingDetailsV1: detail });
+      expect(header.staffDetailsState).toEqual(detail);
+      expect(header.staffSelectorsState).toEqual({
         nursesDayShift: ['Enfermera Día', ''],
         nursesNightShift: ['Enfermera Noche 1', 'Enfermera Noche 2'],
         tensDayShift: ['TENS Día 1', 'TENS Día 2', 'TENS Día 3'],
@@ -381,84 +378,31 @@ describe('censusStaffHeaderController', () => {
       });
     });
 
-    it('resolves admissions count using clinical day rules', () => {
-      const beds = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'P1',
-          admissionDate: '2026-03-05',
-          admissionTime: '12:00',
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          patientName: 'P2',
-          admissionDate: '2026-03-06',
-          admissionTime: '07:30',
-        }),
-        R3: DataFactory.createMockPatient('R3', {
-          patientName: 'P3',
-          admissionDate: '2026-03-06',
-          admissionTime: '08:30',
-        }),
-      };
-
-      expect(
-        resolveAdmissionsCountForRecord({
-          beds,
-          recordDate: '2026-03-05',
-        })
-      ).toBe(2);
-    });
-
-    it('counts admissions consistently for main beds and clinical crib patients', () => {
-      const beds = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Main',
-          admissionDate: '2026-03-05',
-          admissionTime: '10:00',
-          clinicalCrib: DataFactory.createMockPatient('R1-crib', {
-            patientName: 'Baby',
-            admissionDate: '2026-03-06',
-            admissionTime: '07:45',
-          }),
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          patientName: 'Late entry',
-          admissionDate: '2026-03-06',
-          admissionTime: '08:15',
-        }),
-      };
-
-      expect(
-        resolveAdmissionsCountForRecord({
-          beds,
-          recordDate: '2026-03-05',
-        })
-      ).toBe(2);
-    });
-
-    it('matches the same clinical-day admission semantics used by the row indicator', () => {
-      const beds = {
-        R1: DataFactory.createMockPatient('R1', {
-          patientName: 'Ingreso madrugada',
-          admissionDate: '2026-03-06',
-          admissionTime: '07:59',
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          patientName: 'Fuera de ventana',
-          admissionDate: '2026-03-06',
-          admissionTime: '08:15',
-        }),
-      };
-
-      const admissionsCount = resolveAdmissionsCountForRecord({
-        beds,
-        recordDate: '2026-03-05',
+    it('counts beds and cribs independently using the same cutoff as the row indicator', () => {
+      const recordDate = '2026-03-05';
+      const entry = (admissionTime: string) => ({
+        patientName: 'Caso',
+        admissionDate: '2026-03-06',
+        admissionTime,
       });
-      const indicatorCount = Object.values(beds).filter(patient =>
-        isNewAdmissionForClinicalDay('2026-03-05', patient.admissionDate, patient.admissionTime)
-      ).length;
-
-      expect(admissionsCount).toBe(indicatorCount);
-      expect(admissionsCount).toBe(1);
+      const beds = {
+        R1: { ...entry('12:00'), admissionDate: recordDate, clinicalCrib: entry('07:45') },
+        R2: entry('08:15'),
+        R3: { ...entry('07:30'), isBlocked: true, clinicalCrib: entry('07:59') },
+        R4: {
+          ...entry('07:30'),
+          patientName: ' ',
+          clinicalCrib: { ...entry('07:30'), isBlocked: true },
+        },
+      };
+      const visible = [beds.R1, beds.R1.clinicalCrib, beds.R2, beds.R3.clinicalCrib];
+      const count = resolveAdmissionsCountForRecord({ beds, recordDate });
+      expect(count).toBe(3);
+      expect(count).toBe(
+        visible.filter(patient =>
+          isNewAdmissionForClinicalDay(recordDate, patient.admissionDate, patient.admissionTime)
+        ).length
+      );
     });
 
     it('counts madrugada admissions under the owning night shift even when firstSeenDate was anchored on the next calendar day', () => {
@@ -486,9 +430,18 @@ describe('censusStaffHeaderController', () => {
       ).toBe(0);
     });
 
-    it('returns read-only class name only when readOnly is true', () => {
-      expect(resolveStaffSelectorsClassName(true)).toBe('pointer-events-none opacity-80');
-      expect(resolveStaffSelectorsClassName(false)).toBe('');
+    it.each([true, false])('reflects read-only access (%s) in the staff controls', readOnly => {
+      const header = buildCensusStaffHeaderReadModel({
+        readOnly,
+        stats: null,
+        accessProfile: 'default',
+      });
+      expect(header.selectorsClassName).toBe(readOnly ? 'pointer-events-none opacity-80' : '');
+      expect(header.staffDetailsState).toBeNull();
+      expect(header.staffIndicatorsState.nurseIndicators.day).toEqual({
+        extraCount: 0,
+        hasSpecialSchedule: false,
+      });
     });
   });
 });
