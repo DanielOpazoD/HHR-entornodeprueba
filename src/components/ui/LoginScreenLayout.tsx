@@ -1,5 +1,6 @@
 import React from 'react';
-import { LockKeyhole, MoonStar, SunMedium } from 'lucide-react';
+import { LoginIslandPulse } from './LoginIslandPulse';
+import { MoonStar, SunMedium } from 'lucide-react';
 import {
   type LoginBackgroundMode,
   resolveLoginBackgroundImage,
@@ -16,6 +17,7 @@ interface LoginScreenLayoutProps {
   onToggleMode?: () => void;
   testId: string;
   authState?: string;
+  scenery?: React.ReactNode;
 }
 
 /** Shared, auth-free presentation: startup and the ready form keep the same geometry. */
@@ -25,6 +27,7 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
   onToggleMode,
   testId,
   authState,
+  scenery,
 }) => {
   const image = resolveLoginBackgroundImage(mode);
   const backdropClass = mode === 'day' ? 'bg-[#10282c]' : 'bg-[#09171c]';
@@ -37,16 +40,6 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
       data-background-image={image}
       className="relative min-h-dvh overflow-x-clip bg-[#f3efe6]"
     >
-      <div
-        data-testid="login-background-image"
-        className={`absolute inset-x-0 top-0 h-36 ${backdropClass} bg-cover bg-[58%_center] bg-no-repeat lg:hidden`}
-        style={{ backgroundImage: `url('${image}')` }}
-        aria-hidden="true"
-      />
-      <div
-        className="absolute inset-x-0 top-0 h-36 bg-[linear-gradient(180deg,rgba(6,24,27,0.45)_0%,rgba(6,24,27,0.12)_46%,rgba(243,239,230,0.98)_100%)] lg:hidden"
-        aria-hidden="true"
-      />
       <button
         type="button"
         onClick={onToggleMode}
@@ -60,6 +53,26 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
       </button>
 
       <div className="relative z-10 grid min-h-dvh lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
+        <aside
+          className={`absolute inset-x-0 top-0 h-36 overflow-hidden ${backdropClass} lg:relative lg:order-last lg:h-auto lg:min-h-dvh`}
+          aria-label="Hospital Hanga Roa"
+        >
+          <div
+            data-testid="login-background-image"
+            className="absolute inset-0 bg-cover bg-[58%_center] bg-no-repeat lg:bg-center"
+            style={{ backgroundImage: `url('${image}')` }}
+            aria-hidden="true"
+          />
+          {scenery}
+          <div
+            className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,27,0.45)_0%,rgba(6,24,27,0.12)_46%,rgba(243,239,230,0.98)_100%)] lg:hidden"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 hidden lg:block bg-[linear-gradient(180deg,rgba(4,20,24,0.08)_0%,rgba(4,20,24,0.12)_56%,rgba(4,20,24,0.72)_100%)]"
+            aria-hidden="true"
+          />
+        </aside>
         <section className="relative flex min-h-dvh flex-col px-5 pb-4 pt-24 max-lg:[@media(max-height:600px)]:pt-16 sm:px-8 lg:bg-[#f3efe6] lg:px-8 lg:py-6">
           <header className="absolute left-5 right-20 top-4 z-20 flex items-center justify-between sm:left-8 lg:static lg:right-auto lg:top-auto lg:z-auto lg:justify-start">
             <div className="hidden items-center gap-3 lg:flex">
@@ -123,21 +136,6 @@ export const LoginScreenLayout: React.FC<LoginScreenLayoutProps> = ({
             </p>
           </footer>
         </section>
-
-        <aside
-          className={`relative hidden min-h-dvh overflow-hidden ${backdropClass} lg:block`}
-          aria-label="Hospital Hanga Roa"
-        >
-          <div
-            className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-            style={{ backgroundImage: `url('${image}')` }}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,20,24,0.08)_0%,rgba(4,20,24,0.12)_56%,rgba(4,20,24,0.72)_100%)]"
-            aria-hidden="true"
-          />
-        </aside>
       </div>
     </div>
   );
@@ -162,24 +160,12 @@ export const LoginAccessPending = ({
     role="status"
     aria-atomic="true"
     data-testid={testId}
-    className="flex h-full items-center rounded-xl border border-stone-300/80 bg-[#fffcf7] px-5 py-4 shadow-[0_8px_24px_-18px_rgba(23,62,58,0.35)]"
+    className="flex h-full flex-col items-center justify-center gap-3 py-3 text-center"
   >
-    <div className="mx-auto w-full max-w-64">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-teal-800/10 bg-teal-800/10 text-teal-800">
-          <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold leading-5 text-slate-950">{title}</p>
-          <p className="mt-1 text-xs leading-5 text-stone-600">{hint}</p>
-        </div>
-      </div>
-      <div aria-hidden="true" className="mt-4 h-0.5 overflow-hidden rounded-full bg-stone-200">
-        <div
-          data-testid="login-access-progress"
-          className="h-full w-1/3 rounded-full bg-teal-700/60 motion-safe:animate-login-access"
-        />
-      </div>
+    <LoginIslandPulse />
+    <div>
+      <p className="text-base font-semibold tracking-tight text-[#173e3a]">{title}</p>
+      <p className="mx-auto mt-1 max-w-64 text-balance text-xs leading-5 text-stone-600">{hint}</p>
     </div>
   </div>
 );
