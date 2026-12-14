@@ -1,7 +1,10 @@
 import { LazyExamRequestModal } from '../exam-request/LazyExamRequestModal';
 import React, { Suspense, useContext, useEffect, useRef } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { buildPatientRowModalRenderModel } from '@/features/census/controllers/patientRowModalRenderController';
+import {
+  resolvePatientRowDemographicsBinding,
+  resolvePatientRowModalMountState,
+} from '@/features/census/controllers/patientRowModalRenderController';
 import type { PatientRowModalsProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { hasMeaningfulDemographicSubset } from '@/features/census/components/demographics/utils';
 import { resolveExamRequestPatientIdentity } from '@/features/census/components/exam-request/examRequestPatientIdentity';
@@ -69,53 +72,20 @@ const RowExamRequestModal: React.FC<{
   );
 };
 
-export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
-  bedId,
-  data,
-  currentDateString,
-  isSubRow,
-  showDemographics,
-  showClinicalDocuments,
-  canOpenClinicalDocuments,
-  showExamRequest,
-  canOpenExamRequest,
-  showImagingRequest,
-  canOpenImagingRequest,
-  showHistory,
-  canOpenHistory,
-  onCloseDemographics,
-  onCloseClinicalDocuments,
-  onCloseExamRequest,
-  onCloseImagingRequest,
-  onCloseHistory,
-  onSaveDemographics,
-  onSaveCribDemographics,
-  onRevertEmptyDemographics,
-  canUseArbitraryAdmissionDate = false,
-}) => {
+export const PatientRowModals: React.FC<PatientRowModalsProps> = props => {
   const {
-    demographicsBinding,
-    visibilityState,
-    demographicsKey,
-    historyPatientRut,
-    historyPatientName,
-  } = buildPatientRowModalRenderModel({
     bedId,
     data,
+    currentDateString,
     isSubRow,
-    showDemographics,
-    showClinicalDocuments,
-    canOpenClinicalDocuments,
-    showExamRequest,
-    canOpenExamRequest,
-    showImagingRequest,
-    canOpenImagingRequest,
-    showHistory,
-    canOpenHistory,
-    onSaveDemographics,
-    onSaveCribDemographics,
-  });
-
+    onCloseDemographics,
+    onCloseClinicalDocuments,
+    onCloseExamRequest,
+    onCloseImagingRequest,
+    onCloseHistory,
+    onRevertEmptyDemographics,
+    canUseArbitraryAdmissionDate = false,
+  } = props;
   const maybeRevertEmptyDemographics = React.useCallback(() => {
     if (isSubRow || hasMeaningfulDemographicSubset(data)) {
       return;
@@ -124,13 +94,16 @@ export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
     onRevertEmptyDemographics();
   }, [data, isSubRow, onRevertEmptyDemographics]);
 
+  const open = resolvePatientRowModalMountState(props);
+  if (!open) return null;
+  const demographicsBinding = resolvePatientRowDemographicsBinding(props);
   return (
     <>
-      {visibilityState.shouldRenderDemographics ? (
+      {open.demographics ? (
         <Suspense fallback={null}>
           <LazyDemographicsModal
-            key={demographicsKey}
-            isOpen={showDemographics}
+            key={demographicsBinding.key}
+            isOpen
             onClose={onCloseDemographics}
             onCancel={maybeRevertEmptyDemographics}
             onEmptySave={maybeRevertEmptyDemographics}
@@ -145,30 +118,26 @@ export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
         </Suspense>
       ) : null}
 
-      {visibilityState.shouldRenderExamRequest && (
+      {open.exams && (
         <RowExamRequestModal
-          key={`exam-request-${bedId}-${showExamRequest}`}
-          isOpen={showExamRequest}
+          key={bedId}
+          isOpen
           onClose={onCloseExamRequest}
           patient={data}
           recordDate={currentDateString}
         />
       )}
 
-      {visibilityState.shouldRenderImagingRequest ? (
+      {open.imaging ? (
         <Suspense fallback={null}>
-          <LazyImagingRequestDialog
-            isOpen={showImagingRequest}
-            onClose={onCloseImagingRequest}
-            patient={data}
-          />
+          <LazyImagingRequestDialog isOpen onClose={onCloseImagingRequest} patient={data} />
         </Suspense>
       ) : null}
 
-      {visibilityState.shouldRenderClinicalDocuments ? (
+      {open.documents ? (
         <Suspense fallback={null}>
           <LazyClinicalDocumentsModal
-            isOpen={showClinicalDocuments}
+            isOpen
             onClose={onCloseClinicalDocuments}
             patient={data}
             currentDateString={currentDateString}
@@ -177,14 +146,14 @@ export const PatientRowModals: React.FC<PatientRowModalsProps> = ({
         </Suspense>
       ) : null}
 
-      {visibilityState.shouldRenderHistory ? (
+      {open.history ? (
         <Suspense fallback={null}>
           <LazyPatientHistoryModal
-            isOpen={showHistory}
+            isOpen
             onClose={onCloseHistory}
-            patientRut={historyPatientRut}
+            patientRut={data.rut || ''}
             documentType={data.documentType}
-            patientName={historyPatientName}
+            patientName={data.patientName}
             admissionDate={data.admissionDate}
             throughDate={currentDateString}
           />
