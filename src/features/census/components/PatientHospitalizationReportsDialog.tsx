@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Download, ExternalLink, FileClock, Loader2, RefreshCw } from 'lucide-react';
 
+import {
+  loadRayenHospitalizationBridge,
+  type RayenHospitalizationReportResult,
+} from '@/features/rayen-import/census-status';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
-import { usePatientHospitalizationReports } from '@/features/census/components/usePatientHospitalizationReports';
+import { useHospitalizationReportDownload } from '@/features/census/components/useHospitalizationReportDownload';
 
 interface PatientHospitalizationReportsDialogProps {
   isOpen: boolean;
@@ -31,8 +35,8 @@ export const PatientHospitalizationReportsDialog: React.FC<
   admissionDate,
   censusDate,
 }) => {
-  const reports = usePatientHospitalizationReports();
-  const { load, download, isLoading, error, episodes, downloadingKey } = reports;
+  const { download, downloadingKey } = useHospitalizationReportDownload();
+  const [attempt, setAttempt] = useState(0);
   const context = useMemo(
     () => ({
       patientName,
@@ -45,10 +49,34 @@ export const PatientHospitalizationReportsDialog: React.FC<
     [admissionDate, censusDate, currentEpisodeId, patientDocumentType, patientName, patientRun]
   );
 
+  const [response, setResponse] = useState<{
+    context: typeof context;
+    result: RayenHospitalizationReportResult;
+  }>();
+  const list = response?.context === context ? response.result : undefined;
   useEffect(() => {
-    if (isOpen) void load(context);
-    // `load` is stable; context primitives intentionally trigger a new patient lookup.
-  }, [context, isOpen, load]);
+    if (!isOpen) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const bridge = await loadRayenHospitalizationBridge();
+        if (!active) return;
+        const result = await bridge.requestRayenHospitalizationEpisodes(context);
+        if (active) setResponse({ context, result });
+      } catch {
+        if (active) setResponse({ context, result: { ok: false } });
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [context, isOpen, attempt]);
+
+  const isLoading = !list;
+  const error =
+    list && !list.ok && (list.error || 'Eloísa no entregó la lista de hospitalizaciones.');
+  const episodes = list?.episodes ?? [];
 
   return (
     <BaseModal
@@ -96,7 +124,10 @@ export const PatientHospitalizationReportsDialog: React.FC<
             <p>{error}</p>
             <button
               type="button"
-              onClick={() => void load(context)}
+              onClick={() => {
+                setResponse(undefined);
+                setAttempt(value => value + 1);
+              }}
               className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-amber-100"
             >
               <RefreshCw size={13} /> Reintentar

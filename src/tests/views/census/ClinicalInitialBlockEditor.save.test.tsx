@@ -29,7 +29,7 @@ describe('clinical editor confirmed saves', () => {
       target: { value: 'Diagnóstico sintético' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    expect(onMultipleUpdate.mock.calls[0][0]).not.toHaveProperty('specialty');
+    expect(onMultipleUpdate.mock.calls[0][0]).toStrictEqual({ pathology: 'Diagnóstico sintético' });
     expect(screen.getByRole('status')).toHaveTextContent('Guardando cambios');
     expect(screen.getByLabelText('Especialidad')).toBeDisabled();
     expect(screen.getByLabelText('Diagnóstico')).toBeDisabled();
@@ -55,6 +55,36 @@ describe('clinical editor confirmed saves', () => {
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
   });
 
+  it('closes without writing when a diagnosis edit is undone', () => {
+    const onMultipleUpdate = vi.fn();
+    render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
+    const field = screen.getByLabelText('Diagnóstico');
+    fireEvent.change(field, { target: { value: 'Borrador' } });
+    fireEvent.change(field, { target: { value: patient.pathology || '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(onMultipleUpdate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('clinical-block-editor-R1')).toBeNull();
+  });
+
+  it('does not overwrite concurrent diagnosis or physician updates when saving specialty', () => {
+    const onMultipleUpdate = vi.fn();
+    const view = render(
+      <ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
+    fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Cirugía' } });
+    view.rerender(
+      <ClinicalInitialBlockEditor
+        {...props}
+        data={{ ...patient, pathology: 'Cambio remoto', treatingPhysicianName: 'Médico nuevo' }}
+        onMultipleUpdate={onMultipleUpdate}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(onMultipleUpdate.mock.calls[0][0]).toStrictEqual({ specialty: 'Cirugía' });
+  });
+
   it('closes an old draft and ignores a late result when the same bed changes episode', async () => {
     let reject!: (error: Error) => void;
     const onMultipleUpdate = vi.fn(
@@ -67,6 +97,9 @@ describe('clinical editor confirmed saves', () => {
       <ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />
     );
     fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
+    fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+      target: { value: 'Borrador anterior' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     view.rerender(
       <ClinicalInitialBlockEditor

@@ -33,7 +33,7 @@ const scheduleHarmonizeIfSaved = (
   result: PatientRowSaveResult,
   params: Parameters<typeof runHarmonizeEpisodeDemographicsHistory>[0]
 ): void => {
-  if (result === false) return;
+  if (result === false || isClinicalSubmission(params.updatedFields)) return;
   if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
     void Promise.resolve(result)
       .then(saved => {
@@ -48,9 +48,6 @@ const scheduleHarmonizeIfSaved = (
 };
 
 const CLINICAL_INITIAL_BLOCK_COALESCE_MS = 400;
-const CLINICAL_INITIAL_BLOCK_FIELDS = new Set<PatientRowPatientField>(['pathology']);
-const isClinicalInitialBlockField = (field: PatientRowPatientField): boolean =>
-  CLINICAL_INITIAL_BLOCK_FIELDS.has(field);
 const hasPatientRowPatchFields = (fields: PatientRowPatientPatch): boolean =>
   Object.keys(fields).length > 0;
 const CLINICAL_SUBMISSION_FIELDS = new Set([
@@ -69,6 +66,9 @@ const CLINICAL_SUBMISSION_FIELDS = new Set([
   'deliveryDate',
   'deliveryCesareanLabor',
 ]);
+
+const isClinicalSubmission = (fields: PatientRowPatientPatch) =>
+  Object.keys(fields).every(field => CLINICAL_SUBMISSION_FIELDS.has(field));
 
 interface UsePatientRowMainInputHandlersParams {
   bedId: string;
@@ -113,66 +113,45 @@ const usePatientRowUpdateAdapter = ({
   useLayoutEffect(() => {
     currentScopeRef.current = scopeKey;
   }, [scopeKey]);
-  const pendingClinicalFieldsRef = useRef<PatientRowPatientPatch>({});
-  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const updateManyRef = useRef(updateMany);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     updateManyRef.current = updateMany;
   }, [updateMany]);
 
-  const flushPendingClinicalFields = useCallback(() => {
-    if (pendingTimerRef.current) {
-      clearTimeout(pendingTimerRef.current);
-      pendingTimerRef.current = null;
-    }
-
-    const pendingFields = pendingClinicalFieldsRef.current;
-    pendingClinicalFieldsRef.current = {};
-    if (currentScopeRef.current === scopeKey && hasPatientRowPatchFields(pendingFields)) {
-      updateManyRef.current(bedId, pendingFields);
-    }
-  }, [bedId, scopeKey]);
-
-  const queueClinicalFields = useCallback(
-    (fields: PatientRowPatientPatch) => {
-      pendingClinicalFieldsRef.current = {
-        ...pendingClinicalFieldsRef.current,
-        ...fields,
-      };
-
-      if (pendingTimerRef.current) {
-        clearTimeout(pendingTimerRef.current);
-      }
-
-      pendingTimerRef.current = setTimeout(
-        flushPendingClinicalFields,
-        CLINICAL_INITIAL_BLOCK_COALESCE_MS
-      );
-    },
-    [flushPendingClinicalFields]
-  );
-
-  useEffect(() => flushPendingClinicalFields, [flushPendingClinicalFields]);
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') {
-      return undefined;
-    }
-    const handlePageHide = () => {
-      flushPendingClinicalFields();
+  // Only the main row's inline diagnosis waits for typing to stop.
+  const diagnosis = useMemo(() => {
+    if (!coalesceClinicalInitialBlock) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let draft: PatientRowPatientPatch | undefined;
+    const cancel = () => {
+      if (timer === undefined) return;
+      clearTimeout(timer);
+      timer = undefined;
+      draft = undefined;
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushPendingClinicalFields();
-      }
+    const flush = () => {
+      if (!draft) return;
+      const fields = draft;
+      cancel();
+      if (currentScopeRef.current === scopeKey) updateManyRef.current(bedId, fields);
     };
-    window.addEventListener('pagehide', handlePageHide);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
     };
-  }, [flushPendingClinicalFields]);
+    const queue = (fields: PatientRowPatientPatch) => {
+      draft = fields;
+      if (timer === undefined) {
+        window.addEventListener('pagehide', flush);
+        document.addEventListener('visibilitychange', onVisibility);
+      } else clearTimeout(timer);
+      timer = setTimeout(flush, CLINICAL_INITIAL_BLOCK_COALESCE_MS);
+    };
+    return { queue, flush, cancel };
+  }, [bedId, scopeKey, coalesceClinicalInitialBlock]);
+
+  useEffect(() => diagnosis?.flush, [diagnosis]);
   useEffect(() => {
     currentScopeRef.current = scopeKey;
     return () => {
@@ -187,36 +166,24 @@ const usePatientRowUpdateAdapter = ({
         void updateMany(bedId, { specialty: value as PatientData['specialty'] });
         return;
       }
-      if (!coalesceClinicalInitialBlock || !isClinicalInitialBlockField(field)) {
+      if (!diagnosis || field !== 'pathology') {
         updateSingle(bedId, field, value);
         return;
       }
-      queueClinicalFields({ [field]: value });
+      diagnosis.queue({ pathology: value as PatientData['pathology'] });
     };
-  }, [
-    bedId,
-    scopeKey,
-    coalesceClinicalInitialBlock,
-    queueClinicalFields,
-    updateMany,
-    updateSingle,
-  ]);
+  }, [bedId, scopeKey, diagnosis, updateMany, updateSingle]);
 
   const updateMultiple = useMemo(() => {
     return (fields: PatientRowPatientPatch): PatientRowSaveResult => {
       if (currentScopeRef.current !== scopeKey) return false;
       // A submitted diagnosis supersedes any older inline draft still waiting for its timer.
       if (Object.prototype.hasOwnProperty.call(fields, 'pathology')) {
-        delete pendingClinicalFieldsRef.current.pathology;
-        if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
-        pendingTimerRef.current = null;
+        diagnosis?.cancel();
       }
       // Identity/admission forms retain their atomic command and existing replacement guards.
       // Only the clinical editor may separate an explicit specialty from its clinical companions.
-      if (
-        typeof fields.specialty !== 'string' ||
-        Object.keys(fields).some(field => !CLINICAL_SUBMISSION_FIELDS.has(field))
-      ) {
+      if (typeof fields.specialty !== 'string' || !isClinicalSubmission(fields)) {
         return updateMany(bedId, fields);
       }
       const { specialty, ...remainingFields } = fields;
@@ -237,7 +204,7 @@ const usePatientRowUpdateAdapter = ({
         return (await updateMany(bedId, remainingFields)) === true;
       })();
     };
-  }, [bedId, scopeKey, updateMany]);
+  }, [bedId, scopeKey, diagnosis, updateMany]);
 
   return {
     updateField,

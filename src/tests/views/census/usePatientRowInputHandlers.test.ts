@@ -15,6 +15,7 @@ vi.mock('@/features/census/controllers/patientDemographicsEpisodeSyncController'
 
 describe('usePatientRowInputHandlers', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     vi.mocked(harmonizeEpisodeDemographicsHistorySafely).mockClear();
   });
@@ -156,6 +157,23 @@ describe('usePatientRowInputHandlers', () => {
     });
   });
 
+  it('saves specialty alone once without starting demographic history work', async () => {
+    const updatePatientMultiple = vi.fn().mockResolvedValue(true);
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        updatePatient: vi.fn(),
+        updatePatientMultiple,
+      })
+    );
+    expect(await result.current.handleDemographicsSave({ specialty: 'Pediatría' })).toBe(true);
+    await vi.dynamicImportSettled();
+    expect(updatePatientMultiple).toHaveBeenCalledExactlyOnceWith('R1', { specialty: 'Pediatría' });
+    expect(harmonizeEpisodeDemographicsHistorySafely).not.toHaveBeenCalled();
+  });
+
   it('flushes pending initial clinical fields when the row unmounts', () => {
     vi.useFakeTimers();
     const updatePatient = vi.fn();
@@ -189,6 +207,9 @@ describe('usePatientRowInputHandlers', () => {
 
   it('flushes pending inline pathology draft on pagehide and tab hidden visibilitychange', () => {
     vi.useFakeTimers();
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const pageHideCount = () => add.mock.calls.filter(([type]) => type === 'pagehide').length;
     const updatePatient = vi.fn();
     const updatePatientMultiple = vi.fn();
 
@@ -203,16 +224,23 @@ describe('usePatientRowInputHandlers', () => {
       })
     );
 
+    expect(pageHideCount()).toBe(0);
     act(() => {
+      result.current.handleTextValueChange('pathology')('Inicial');
       result.current.handleTextChange('pathology')({
         target: { value: 'Neumonia adquirida' },
       } as ChangeEvent<HTMLInputElement>);
     });
+    expect(pageHideCount()).toBe(1);
     expect(updatePatientMultiple).not.toHaveBeenCalled();
 
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
+    expect(remove).toHaveBeenCalledWith(
+      'pagehide',
+      add.mock.calls.find(([type]) => type === 'pagehide')?.[1]
+    );
     expect(updatePatientMultiple).toHaveBeenCalledTimes(1);
     expect(updatePatientMultiple).toHaveBeenLastCalledWith('R1', {
       pathology: 'Neumonia adquirida',

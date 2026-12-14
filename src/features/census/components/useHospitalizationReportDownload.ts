@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useNotification } from '@/context/UIContext';
 import {
@@ -16,43 +16,9 @@ interface PatientReportContext {
   censusDate?: string;
 }
 
-interface PatientHospitalizationReportsController {
-  episodes: RayenHospitalizationEpisode[];
-  isLoading: boolean;
-  downloadingKey: string | null;
-  error: string | null;
-  load: (context: PatientReportContext) => Promise<void>;
-  download: (
-    context: PatientReportContext,
-    episode: RayenHospitalizationEpisode,
-    documentType: RayenHospitalizationDocumentType
-  ) => Promise<void>;
-}
-
-export const usePatientHospitalizationReports = (): PatientHospitalizationReportsController => {
-  const [episodes, setEpisodes] = useState<RayenHospitalizationEpisode[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+export const useHospitalizationReportDownload = () => {
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const requestGenerationRef = useRef(0);
   const { success, error: notifyError } = useNotification();
-
-  const load = useCallback(async (context: PatientReportContext): Promise<void> => {
-    const generation = ++requestGenerationRef.current;
-    setIsLoading(true);
-    setLoadError(null);
-    const result = await loadRayenHospitalizationBridge()
-      .then(bridge => bridge.requestRayenHospitalizationEpisodes(context))
-      .catch(() => null);
-    if (generation !== requestGenerationRef.current) return;
-    setIsLoading(false);
-    if (!result?.ok) {
-      setEpisodes([]);
-      setLoadError(result?.error || 'Eloísa no entregó la lista de hospitalizaciones.');
-      return;
-    }
-    setEpisodes(result.episodes || []);
-  }, []);
 
   const download = useCallback(
     async (
@@ -103,5 +69,5 @@ export const usePatientHospitalizationReports = (): PatientHospitalizationReport
     [downloadingKey, notifyError, success]
   );
 
-  return { episodes, isLoading, downloadingKey, error: loadError, load, download };
+  return { downloadingKey, download };
 };
