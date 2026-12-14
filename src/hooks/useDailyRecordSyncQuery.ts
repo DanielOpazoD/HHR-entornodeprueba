@@ -1,4 +1,8 @@
-import { isCensusSyncProtected, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
+import {
+  trackCensusWrite,
+  isCensusSyncProtected,
+  SYNC_READ_ONLY_MESSAGE,
+} from '@/hooks/useCensusSyncProtection';
 import {
   captureAuthoringSession,
   type AuthoringSession,
@@ -351,6 +355,16 @@ export const useDailyRecordSyncQuery = (
       });
   }, [currentDateString, notifyError, runRemoteSync, success, warning]);
 
+  const writes = useMemo(
+    () => ({
+      saveAndUpdate: (...args: Parameters<typeof saveAndUpdate>) =>
+        trackCensusWrite(saveAndUpdate(...args)),
+      patchRecord: (...args: Parameters<typeof patchRecord>) =>
+        trackCensusWrite(patchRecord(...args)),
+    }),
+    [saveAndUpdate, patchRecord]
+  );
+
   return {
     record: record ?? null,
     setRecord,
@@ -358,8 +372,7 @@ export const useDailyRecordSyncQuery = (
     hasSaveException: currentMutations.some(mutation => mutation.isError),
     lastSyncTime,
     bootstrapPhase,
-    saveAndUpdate,
-    patchRecord,
+    ...writes,
     refresh,
   };
 };
