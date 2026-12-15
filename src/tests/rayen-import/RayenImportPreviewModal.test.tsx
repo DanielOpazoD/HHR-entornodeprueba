@@ -332,7 +332,7 @@ describe('Rayen synchronization decisions and pulse', () => {
       { executionStage: { type: 'partial', retry: 'clinical_only' } }
     );
 
-    expect(screen.getByText('Información clínica pendiente de completar')).toBeVisible();
+    expect(screen.getByText('Lectura parcial')).toBeVisible();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
@@ -349,7 +349,7 @@ describe('Rayen synchronization decisions and pulse', () => {
       }),
       { executionStage: { type: 'partial', retry: 'clinical_only' } }
     );
-    expect(screen.getByText('Información clínica pendiente de completar')).toBeVisible();
+    expect(screen.getByText('Lectura parcial')).toBeVisible();
     expect(screen.queryByText('0 con observación')).not.toBeInTheDocument();
   });
 

@@ -35,7 +35,13 @@ describe('RayenSyncHistoryModal.cudyrRecovery', () => {
 
   const showEvent = (event: ReturnType<typeof eventWith>) => {
     render(
-      <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[event]} targetDate="2026-10-27" />
+      <RayenSyncHistoryModal
+        isAdmin
+        isOpen
+        onClose={vi.fn()}
+        history={[event]}
+        targetDate="2026-10-27"
+      />
     );
     fireEvent.click(screen.getByText('Qué quedó pendiente en la información clínica'));
   };
@@ -121,6 +127,7 @@ describe('RayenSyncHistoryModal.recovery', () => {
   it('shows actionable missing information before expandable technical metrics', async () => {
     render(
       <RayenSyncHistoryModal
+        isAdmin
         isOpen
         onClose={vi.fn()}
         history={[
@@ -176,6 +183,7 @@ describe('RayenSyncHistoryModal.staffing', () => {
     it('keeps staffing activity out of census history while retaining clinical coverage', () => {
       render(
         <RayenSyncHistoryModal
+          isAdmin
           isOpen
           onClose={vi.fn()}
           history={[
@@ -237,6 +245,7 @@ describe('RayenSyncHistoryModal.staffing', () => {
       };
       render(
         <RayenSyncHistoryModal
+          isAdmin
           isOpen
           onClose={vi.fn()}
           history={[

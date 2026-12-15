@@ -29,12 +29,17 @@ import type {
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 import { rayenSyncExecutionDate } from '../hooks/rayenSyncExecutionState';
 import { buildRayenSyncBarViewModel } from './rayenSyncBarViewModel';
+import { recoveryCases } from '../domain/rayenRecoveryCases';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
 // The sync history is an on-demand panel that only matters while Eloísa is connected, so its
 // sections and technical metrics stay out of the census view and the PWA precache.
 const RayenSyncQueueDetails = lazyWithRetry(() =>
   import('./RayenSyncQueueDetails').then(module => ({ default: module.RayenSyncQueueDetails }))
+);
+
+const RayenRecoveryModal = lazyWithRetry(() =>
+  import('./RayenRecoveryModal').then(module => ({ default: module.RayenRecoveryModal }))
 );
 
 const SYNC_QUEUE_PAGE_SIZE = 12;
@@ -51,6 +56,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   autoStartRequestId,
   onAutoStartHandled,
 }) => {
+  const [reviewDay, setReviewDay] = React.useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
   const [operationLimit, setOperationLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
@@ -122,14 +128,19 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     !isPreviewOpen &&
     !isStaffingProposalBusy &&
     !fill.running;
+  const settledReview =
+    !isPreviewOpen &&
+    execution?.stage?.type === 'needs_review' &&
+    execution.stage.scope === 'post_commit' &&
+    recordForSelectedDate?.rayenSync?.status === 'partial';
   const flowStatus = {
     canSync,
     diff,
     fill,
-    error,
+    error: settledReview ? null : error,
     hasPersistedSync: Boolean(lastSync),
     persistedSync: recordForSelectedDate?.rayenSync,
-    executionStage: execution?.stage,
+    executionStage: settledReview ? null : execution?.stage,
     targetDate,
   };
   const viewModel = buildRayenSyncBarViewModel(flowStatus);
@@ -147,6 +158,14 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     [recordForSelectedDate?.rayenSyncHistory]
   );
 
+  const cases = React.useMemo(() => recoveryCases(recordForSelectedDate), [recordForSelectedDate]);
+  const offerReview =
+    cases.length > 0 &&
+    !working &&
+    !isPreviewOpen &&
+    !staffingReviewOpen &&
+    targetDate === historyTargetDate &&
+    execution?.stage?.type !== 'failed';
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
       if (!policyReady || preflightRef.current) return 'blocked';
@@ -268,12 +287,31 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
               pending={working ? null : attention}
               onOpen={() => setConnectionMonitorOpen(true)}
             >
-              <RayenImportFlowStatus
-                {...flowStatus}
-                viewModel={viewModel}
-                technicalDetail={errorTechnicalDetail}
-                compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
-              />
+              {offerReview ? (
+                <button
+                  type="button"
+                  onClick={() => startTransition(() => setReviewDay(historyTargetDate))}
+                  className="flex h-4 w-full items-center justify-between gap-1 rounded text-[10px] font-medium text-slate-600 hover:bg-teal-50"
+                  data-testid="rayen-resolve"
+                >
+                  {cases.length === 1 ? '1 situación' : cases.length + ' situaciones'}{' '}
+                  <span className="font-bold text-teal-800 underline underline-offset-2">
+                    Resolver
+                  </span>
+                </button>
+              ) : (
+                <RayenImportFlowStatus
+                  {...flowStatus}
+                  viewModel={viewModel}
+                  quietPartial={
+                    !!recordForSelectedDate?.rayenSync?.coverage?.issues?.length ||
+                    !!history.find(e => e.id === recordForSelectedDate?.rayenSync?.runId)
+                      ?.structuralReview?.issues?.length
+                  }
+                  technicalDetail={isAdmin ? errorTechnicalDetail : null}
+                  compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
+                />
+              )}
             </RayenSyncStatusLine>
           }
           open={connectionMonitorOpen}
@@ -375,7 +413,13 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         </div>
       </div>
 
+      {reviewDay && reviewDay === historyTargetDate && !isPreviewOpen && (
+        <React.Suspense fallback={null}>
+          <RayenRecoveryModal day={reviewDay} onClose={() => setReviewDay(null)} />
+        </React.Suspense>
+      )}
       <RayenImportToolbarModals
+        isAdmin={isAdmin}
         isPreviewOpen={isPreviewOpen}
         diff={diff}
         stage={execution?.stage}

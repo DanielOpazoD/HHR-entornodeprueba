@@ -32,7 +32,7 @@ describe('RayenImportButton history and progress', () => {
     expect(pulse).toHaveClass('h-4');
     expect(pulse).toHaveAttribute(
       'data-phase',
-      progress.running ? 'clinical' : progress.outcome === 'partial' ? 'action' : progress.outcome
+      progress.running ? 'clinical' : progress.outcome === 'partial' ? 'idle' : progress.outcome
     );
     expect(screen.getByTestId('rayen-connection-monitor-trigger').parentElement).toContainElement(
       pulse
@@ -44,6 +44,7 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('keeps complete clinical coverage separate from a partial Camas source', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     mocks.useDailyRecordRecord.mockReturnValue({
       rayenSyncHistory: [
         {
@@ -74,6 +75,7 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('shows what was structurally omitted instead of a generic partial message', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     mocks.useDailyRecordRecord.mockReturnValue({
       rayenSyncHistory: [
         {
@@ -114,6 +116,7 @@ describe('RayenImportButton history and progress', () => {
   });
 
   it('keeps an unverified prior-shift backfill out of the current-day warning state', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     const coverage = {
       total: 10,
       completed: 10,

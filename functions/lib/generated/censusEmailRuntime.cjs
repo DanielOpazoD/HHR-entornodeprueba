@@ -6016,6 +6016,7 @@ var RayenSyncStructuralReviewSchema = object({
         // must still survive the daily-record read as a nullable, privacy-safe issue.
         bedId: prefault(nullable(StringSchema), null),
         diagnostic: RayenSyncDiagnosticContextSchema,
+        occupancyKey: optional(StringSchema),
         caseContext: nullableOptional(
           _catch(
             optional(

@@ -1,3 +1,4 @@
+import { occupancyKey } from './rayenRecoveryCases';
 import { needsClinicalRead } from '../contracts/clinicalReadSelection';
 import type { ClinicalFillSummary } from '../contracts/clinicalFillContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -120,6 +121,11 @@ export const buildStructuralReviewEvidence = (
     .slice(0, MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES)
     .map(conflict => ({
       bedId: conflict.bedId,
+      ...(conflict.bedId &&
+      handoff.record.beds[conflict.bedId]?.clinicalEpisodeId &&
+      !conflict.caseContext?.isClinicalCrib
+        ? { occupancyKey: occupancyKey(handoff.record.beds[conflict.bedId]!) }
+        : {}),
       reason: conflict.code ?? ('unclassified' as const),
       ...(conflict.diagnostic
         ? {

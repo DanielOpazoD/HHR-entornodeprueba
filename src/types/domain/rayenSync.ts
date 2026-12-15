@@ -151,6 +151,8 @@ export interface RayenSyncDiagnosticContext {
 
 /** Structured diagnostic; optional clinical context is separate from the technical code. */
 export interface RayenSyncStructuralIssue {
+  /** Identifies the local occupancy at capture, distinct from the incoming episode. */
+  occupancyKey?: string;
   diagnostic?: RayenSyncDiagnosticContext;
   bedId: string | null;
   reason: RayenSyncStructuralIssueReason;
@@ -430,3 +432,14 @@ export interface RayenBedCollisionResolutionReceipt {
   otherDisposition:
     { kind: 'move'; targetBedId: string } | { kind: 'discharge' | 'transfer' | 'remove' };
 }
+
+/** A user's verification of this day's evidence, separate from the import result. */
+export type RayenManualReview = {
+  episode: string;
+  day: string;
+  at: string;
+  by: string;
+  actorId: string;
+  evidence: string;
+  runId: string;
+};

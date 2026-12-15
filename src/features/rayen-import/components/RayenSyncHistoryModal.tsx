@@ -1,4 +1,5 @@
 import React from 'react';
+import { syncIncidenceCounts } from '../domain/rayenRecoveryCases';
 import { CheckCircle2, Clock3, History } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
@@ -15,6 +16,7 @@ import { rayenSyncTechnicalCode } from './rayenSyncIssueSupport';
 import { SYNC_TONE, SYNC_TONE_ICON, SYNC_TONE_INFO_VARIANT } from './syncTone';
 
 interface RayenSyncHistoryModalProps {
+  isAdmin?: boolean;
   isOpen: boolean;
   onClose: () => void;
   history: RayenSyncEvent[];
@@ -92,14 +94,16 @@ const groupHistory = (history: RayenSyncEvent[]): HistoryGroup[] => {
 };
 
 const HistoryEvent: React.FC<{
+  isAdmin: boolean;
   events: HistoryGroup;
   targetDate?: string | null;
-}> = ({ events, targetDate }) => {
+}> = ({ events, targetDate, isAdmin }) => {
   const event = events[0];
   const oldest = events.at(-1) ?? event;
   const grouped = events.length > 1;
   const outcome = presentRayenSyncOutcome(event);
-  const { Icon, className } = statusStyles[outcome.tone];
+  const partial = !isAdmin && event.status === 'partial';
+  const { Icon, className } = statusStyles[partial ? 'info' : outcome.tone];
   const duration = !grouped && formatRayenSyncDuration(event.startedAt, event.completedAt);
   const summary = grouped
     ? `${events.length} comprobaciones sin cambios`
@@ -127,38 +131,44 @@ const HistoryEvent: React.FC<{
           className={`ml-auto inline-flex shrink-0 items-center gap-1 font-semibold ${className}`}
         >
           <Icon size={14} aria-hidden="true" />
-          {outcome.label}
+          {partial ? 'Lectura parcial' : outcome.label}
         </span>
       </div>
-      <RayenSyncClinicalSection event={event} targetDate={targetDate} summary={summary}>
-        {(event.status === 'partial' || (event.status === 'applied' && event.coverage)) &&
-          outcome.detail && (
-            <p className={`w-full text-xs font-medium ${SYNC_TONE.review.text}`}>
-              {outcome.detail}
-            </p>
-          )}
-        {(event.status === 'failed' ||
-          (event.status === 'partial' &&
-            !event.coverage?.issues?.length &&
-            !event.structuralReview?.issues?.length)) && (
-          <RayenSyncIssueActions
-            code={rayenSyncTechnicalCode(
-              'run',
-              event.status === 'failed' ? (event.failureReason ?? 'unspecified') : 'partial'
+      {!isAdmin ? (
+        <p>{summary}</p>
+      ) : (
+        <RayenSyncClinicalSection event={event} targetDate={targetDate} summary={summary}>
+          {(event.status === 'partial' || (event.status === 'applied' && event.coverage)) &&
+            outcome.detail && (
+              <p className={`w-full text-xs font-medium ${SYNC_TONE.review.text}`}>
+                {outcome.detail}
+              </p>
             )}
-          />
-        )}
-      </RayenSyncClinicalSection>
+          {(event.status === 'failed' ||
+            (event.status === 'partial' &&
+              !event.coverage?.issues?.length &&
+              !event.structuralReview?.issues?.length)) && (
+            <RayenSyncIssueActions
+              code={rayenSyncTechnicalCode(
+                'run',
+                event.status === 'failed' ? (event.failureReason ?? 'unspecified') : 'partial'
+              )}
+            />
+          )}
+        </RayenSyncClinicalSection>
+      )}
     </li>
   );
 };
 
 export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
+  isAdmin = false,
   isOpen,
   onClose,
   history,
   targetDate,
 }) => {
+  const counts = isAdmin ? syncIncidenceCounts(history) : [];
   const items = React.useMemo(() => groupHistory(history), [history]);
   const formattedTargetDate = formatRayenSyncTargetDate(targetDate);
   return (
@@ -186,15 +196,49 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
         <p className="py-8 text-center text-sm text-slate-500">Sin sincronizaciones registradas</p>
       ) : (
         <>
+          {counts.length > 0 && (
+            <details className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+              <summary className="cursor-pointer font-semibold">
+                Diagnóstico de sincronización · Administración
+              </summary>
+              <p className="my-2">
+                Intentos del día conservados en el historial. Cada causa se cuenta una vez por
+                intento.
+              </p>
+              <table className="w-full text-left">
+                <thead>
+                  <tr>
+                    <th>Causa</th>
+                    <th>Intentos</th>
+                    <th>Última vez</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {counts.map(row => (
+                    <tr key={row.cause}>
+                      <td className="break-all pr-2">{row.cause}</td>
+                      <td>{row.count}</td>
+                      <td>{formatRayenSyncIslandTime(row.last)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
           <ol
             className="divide-y divide-slate-100"
             aria-label={`Sincronizaciones del censo ${formattedTargetDate}`}
           >
             {items.map(events => (
-              <HistoryEvent key={events[0].id} events={events} targetDate={targetDate} />
+              <HistoryEvent
+                isAdmin={isAdmin}
+                key={events[0].id}
+                events={events}
+                targetDate={targetDate}
+              />
             ))}
           </ol>
-          <RayenSyncSessionReportButton history={history} />
+          {isAdmin && <RayenSyncSessionReportButton history={history} />}
         </>
       )}
     </BaseModal>

@@ -326,9 +326,7 @@ describe('RayenImportFlowStatus.staffing', () => {
       expect(screen.getByText('Todo al día').parentElement).toHaveClass('sr-only');
       expect(screen.getAllByRole('status')).toHaveLength(1);
       expect(screen.getByRole('status')).not.toHaveTextContent('Enfermería/TENS');
-      expect(
-        screen.queryByText('Revisar datos de la última sincronización')
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Lectura parcial')).not.toBeInTheDocument();
     });
 
     it('keeps a completed sync green when staffing only has handoff-boundary traceability', () => {
@@ -349,9 +347,7 @@ describe('RayenImportFlowStatus.staffing', () => {
 
       expect(screen.getByText('Todo al día').parentElement).toHaveClass('sr-only');
       expect(screen.getAllByRole('status')).toHaveLength(1);
-      expect(
-        screen.queryByText('Revisar datos de la última sincronización')
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Lectura parcial')).not.toBeInTheDocument();
     });
   });
 
@@ -440,7 +436,7 @@ describe('RayenImportFlowStatus.staffing', () => {
           executionStage={{ type: 'partial', retry: 'clinical_only' }}
         />
       );
-      expect(screen.getByRole('status')).toHaveTextContent('Datos clínicos por completar');
+      expect(screen.getByRole('status')).toHaveTextContent('Lectura parcial');
       expect(screen.getByText('Ver detalle')).toBeInTheDocument();
       expect(screen.getByText('Una fuente no respondió')).toBeInTheDocument();
     });

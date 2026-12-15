@@ -15,6 +15,7 @@ it('loads metrics on expansion and offers explicit recovery while preserving the
   const confirmReload = vi.spyOn(window, 'confirm').mockReturnValue(false);
   render(
     <RayenSyncHistoryModal
+      isAdmin
       isOpen
       onClose={vi.fn()}
       history={[

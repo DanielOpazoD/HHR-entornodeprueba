@@ -1,3 +1,4 @@
+import type { RayenManualReview } from './rayenSync';
 import type { PatientClinicalAlert } from './clinicalAlerts';
 import type { NeonatalPlacementDecision } from './neonatalPlacementDecision';
 import type { Specialty, PatientStatus } from './patientClassification';
@@ -203,6 +204,9 @@ export interface PatientData {
 
   /** Latest vital signs (PA, FC, SatO₂, T°, FR, EVA) synced from Ficha Médico. */
   vitalSigns?: PatientVitalSigns;
+  deviceReview?: RayenManualReview;
+  bedReview?: RayenManualReview;
+  dischargeReview?: RayenManualReview;
 
   /**
    * Vital-signs history synced from Ficha Médico (most-recent-first, on or before the census day),

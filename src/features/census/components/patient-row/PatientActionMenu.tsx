@@ -130,6 +130,7 @@ export const PatientActionMenu: React.FC<PatientActionMenuProps> = ({
       )}
       {binding.availability.showMenuTrigger && (
         <Button
+          data-recovery-editor="movement"
           onClick={toggle}
           variant="ghost"
           size="xs"

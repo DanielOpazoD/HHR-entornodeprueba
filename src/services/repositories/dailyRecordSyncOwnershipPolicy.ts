@@ -93,6 +93,9 @@ const PATIENT_FIELD_OWNERSHIP = {
   medicalHandoffEntries: 'mergeById',
   clinicalSyncCheckpoint: 'mergeById',
   clinicalCarryover: 'remoteCanonical',
+  bedReview: 'remoteCanonical',
+  dischargeReview: 'remoteCanonical',
+  deviceReview: 'remoteCanonical',
   clinicalAlerts: 'remoteCanonical',
   fluidBalance: 'remoteCanonical',
 } as const satisfies Record<keyof PatientData, DailyRecordSyncOwnership>;

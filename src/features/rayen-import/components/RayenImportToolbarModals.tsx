@@ -21,6 +21,7 @@ const RayenNursingShiftProposalModal = lazyWithRetry(() =>
 );
 
 export interface RayenImportToolbarModalsProps {
+  isAdmin?: boolean;
   isPreviewOpen: boolean;
   diff: RayenImportPreviewModalProps['diff'];
   stage: RayenImportPreviewModalProps['stage'];
@@ -42,6 +43,7 @@ export interface RayenImportToolbarModalsProps {
 }
 
 export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> = ({
+  isAdmin,
   isPreviewOpen,
   diff,
   stage,
@@ -79,6 +81,7 @@ export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> =
     <Suspense fallback={null}>
       {historyOpen ? (
         <LazyRayenSyncHistoryModal
+          isAdmin={isAdmin}
           isOpen={historyOpen}
           onClose={onCloseHistory}
           history={history}

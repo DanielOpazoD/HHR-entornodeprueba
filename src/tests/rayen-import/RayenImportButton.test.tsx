@@ -21,6 +21,7 @@ describe('RayenImportButton', () => {
   });
 
   it('keeps provenance in history while the operational source stays compact', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     mocks.useDailyRecordRecord.mockReturnValue({
       rayenSync: {
         at: '2026-07-13T18:32:00.000Z',
@@ -188,7 +189,7 @@ describe('RayenImportButton', () => {
 
     expect(screen.getByText('Conectada')).toBeInTheDocument();
     expect(screen.getByRole('status')).not.toHaveClass('sr-only');
-    expect(screen.getByRole('status')).toHaveTextContent('Datos clínicos por confirmar');
+    expect(screen.getByRole('status')).toHaveTextContent('Lectura sin confirmar');
     expect(
       screen.queryByRole('progressbar', { name: 'Progreso de sincronización con Eloísa' })
     ).not.toBeInTheDocument();
@@ -356,6 +357,7 @@ describe('RayenImportButton', () => {
   });
 
   it('explains a partial result and retries through the existing reviewed flow', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     mocks.useDailyRecordRecord.mockReturnValue({
       rayenSync: {
         at: '2026-07-14T10:00:00.000Z',
@@ -398,9 +400,7 @@ describe('RayenImportButton', () => {
 
     render(<RayenImportButton />);
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Revisar datos de la última sincronización'
-    );
+    expect(screen.getByRole('status')).toHaveTextContent('Lectura parcial');
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument();
     const historyButton = screen.getByRole('button', {
       name: 'Abrir historial de sincronización del día, 1 eventos',
