@@ -40,7 +40,7 @@ export const resolveCudyrRecordCompletion = (
     eligibleCount += 1;
     if (
       isCudyrScoreComplete(patient.cudyr) ||
-      Boolean(resolveValidImportedCudyrCategory(patient.evaluationScores?.cudyr, record.date))
+      Boolean(resolveValidImportedCudyrCategory(patient, record.date))
     ) {
       completedCount += 1;
     }

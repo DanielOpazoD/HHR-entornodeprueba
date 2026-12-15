@@ -1,10 +1,10 @@
+import { resolvePatientCudyrCategory } from '@/services/cudyr/cudyrSummary';
 import { UPC_UCI_CRITERIA, UPC_UTI_CRITERIA } from '@/domain/upc/upcCriteria';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
   isLegacyUpcAssumedUti,
   isUpcEligibleAnalyticsBed,
   resolveAnalyticsUpcClassification,
-  resolveAnalyticsCudyrCategory,
 } from '@/features/analytics/controllers/cudyrUpcAnalysisController';
 import { hasAnalyticsPatientIdentity } from '@/features/analytics/controllers/analyticsPatientIdentity';
 import { roundAnalyticsPercent as roundPercent } from '@/features/analytics/controllers/analyticsPercentageController';
@@ -115,7 +115,7 @@ export const buildUpcClinicalAnalytics = (records: DailyRecord[]): UpcClinicalAn
 
         const checklist = patient.upcChecklist;
         const criterionIds = [...(checklist?.uciCriteria ?? []), ...(checklist?.utiCriteria ?? [])];
-        const categorization = resolveAnalyticsCudyrCategory(patient, record.date);
+        const categorization = resolvePatientCudyrCategory(patient, record.date);
 
         details.push({
           id: `${record.date}-${bedId}-${patientKey}`,

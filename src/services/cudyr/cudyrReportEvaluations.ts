@@ -2,7 +2,7 @@ import type { CudyrHistoryObservation, CudyrSourceEvaluation } from '@/types/dom
 import type { CudyrReportEvaluation } from '@/types/domain/cudyrReport';
 import type { PatientData } from '@/types/domain/patient';
 import {
-  importedCudyrBelongsToCensus,
+  importedCudyrBelongsToPatient,
   isAdministrativeCudyrAdjustment,
 } from '@/domain/evaluationScales/importedCudyr';
 import { EMPTY_CUDYR_SCORE, getCategorization } from './CudyrScoreUtils';
@@ -84,7 +84,10 @@ const commonReferenceAt = (values: string[]): string | undefined => {
 export const selectCudyrReportEvaluation = (
   date: string,
   episode: string,
-  patients: Pick<Partial<PatientData>, 'evaluationScores' | 'cudyr'>[],
+  patients: Pick<
+    Partial<PatientData>,
+    'evaluationScores' | 'cudyr' | 'clinicalEpisodeId' | 'rut' | 'patientName'
+  >[],
   observations: CudyrHistoryObservation[]
 ): {
   evaluation: CudyrReportEvaluation | null;
@@ -95,8 +98,8 @@ export const selectCudyrReportEvaluation = (
 } => {
   const warnings: string[] = [];
   const snapshots = patients
-    .map(patient => patient.evaluationScores?.cudyr)
-    .filter(item => item && importedCudyrBelongsToCensus(item, date));
+    .filter(patient => importedCudyrBelongsToPatient(patient, date))
+    .map(patient => patient.evaluationScores?.cudyr);
   const adjustments = snapshots.filter(isAdministrativeCudyrAdjustment);
   const fromSnapshot = (item: NonNullable<(typeof snapshots)[number]>): CudyrReportEvaluation => ({
     category: item.category,
@@ -209,7 +212,7 @@ export const selectCudyrReportEvaluation = (
       conflict: snapshotSignatures.size > 1,
       warnings: ['Resultado de instantánea diaria anterior al archivo permanente.'],
     };
-  const scores = patients
+  const scored = patients
     .map(patient => patient.cudyr)
     .filter(
       score =>
@@ -219,15 +222,14 @@ export const selectCudyrReportEvaluation = (
             Number.isInteger(score[key as keyof typeof score]) &&
             score[key as keyof typeof score] >= 0 &&
             score[key as keyof typeof score] <= 3
-        ) &&
-        getCategorization(score).isCategorized
-    );
-  const categories = scores
-    .map(score => getCategorization(score))
-    .filter(item => item.isCategorized);
+        )
+    )
+    .map(score => ({ score, category: getCategorization(score) }))
+    .filter(item => item.category.isCategorized);
+
   if (
     new Set(
-      scores.map(score =>
+      scored.map(({ score }) =>
         JSON.stringify(
           Object.keys(EMPTY_CUDYR_SCORE).map(
             key => score![key as keyof typeof CUDYR_REPORT_ITEM_LABELS]
@@ -242,7 +244,8 @@ export const selectCudyrReportEvaluation = (
       conflict: true,
       warnings: ['Puntajes HHR contradictorios en el día.'],
     };
-  const legacy = categories[0];
+  const legacy = scored[0]?.category;
+  const score = scored[0]?.score;
   return {
     evaluation: legacy
       ? {
@@ -255,11 +258,11 @@ export const selectCudyrReportEvaluation = (
           authorRole: '',
           dependencyScore: legacy.depScore,
           riskScore: legacy.riskScore,
-          items: scores[0]
+          items: score
             ? Object.entries(CUDYR_REPORT_ITEM_LABELS).map(([fieldId, label]) => ({
                 fieldId,
                 label,
-                value: String(scores[0]![fieldId as keyof typeof CUDYR_REPORT_ITEM_LABELS]),
+                value: String(score[fieldId as keyof typeof CUDYR_REPORT_ITEM_LABELS]),
               }))
             : [],
           metadataWarning:

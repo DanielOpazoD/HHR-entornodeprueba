@@ -4,7 +4,10 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import { resolveNightShiftNurses } from '@/services/staff/dailyRecordStaffing';
 import { isCudyrBedPatientEligible } from '@/domain/cudyr/cudyrEligibility';
-import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
+import {
+  type CudyrPatient,
+  resolveValidImportedCudyrCategory,
+} from '@/domain/evaluationScales/importedCudyr';
 
 export const CUDYR_DEPENDENCY_COLUMNS = [
   'Cuidados Cambio Ropa',
@@ -48,42 +51,27 @@ export const renderCudyrScore = (value?: number) => {
   return value;
 };
 
-export const resolveCategorizationDisplay = (cudyr: Partial<CudyrScore>) =>
-  getCategorization(cudyr as CudyrScore);
-
 export const resolveHandoffCudyrPrintDisplay = (
   recordDate: string,
-  patient?: {
-    bedId?: string;
-    bedMode?: string;
-    location?: string;
-    patientName?: string;
-    admissionDate?: string;
-    admissionTime?: string;
-    isBlocked?: boolean;
-    cudyr?: Partial<CudyrScore>;
-    evaluationScores?: {
-      cudyr?: {
-        category?: string;
-        recordedDate?: string;
-        recordedAt?: string;
-        dependencyScore?: number | null;
-        riskScore?: number | null;
-      };
-    };
-  } | null,
+  patient?:
+    | (CudyrPatient & {
+        bedId?: string;
+        bedMode?: string;
+        location?: string;
+        patientName?: string;
+        admissionDate?: string;
+        admissionTime?: string;
+        isBlocked?: boolean;
+        cudyr?: Partial<CudyrScore>;
+      })
+    | null,
   options?: { bedId?: string; isClinicalCrib?: boolean }
 ) => {
   const isEligible = isCudyrBedPatientEligible(recordDate, patient, options);
-  const importedCategory = resolveValidImportedCudyrCategory(
-    patient?.evaluationScores?.cudyr,
-    recordDate
-  );
+  const importedCategory = resolveValidImportedCudyrCategory(patient, recordDate);
   const hasValidImportedCudyr = Boolean(importedCategory);
   const visibleScores = isEligible && !hasValidImportedCudyr ? patient?.cudyr : undefined;
-  const manualCategorization = resolveCategorizationDisplay(
-    (visibleScores || {}) as Partial<CudyrScore>
-  );
+  const manualCategorization = getCategorization(visibleScores as CudyrScore | undefined);
   const categorization = importedCategory
     ? {
         ...manualCategorization,

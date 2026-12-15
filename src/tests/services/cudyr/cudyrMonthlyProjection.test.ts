@@ -253,6 +253,31 @@ describe('official monthly CUDYR projection', () => {
     expect(row.warnings.some(w => w.includes('conserva'))).toBe(true);
   });
 
+  it.each(['same', 'changed', 'duplicate', 'ambiguous episode', 'blank'] as const)(
+    'checks an already verified application against a later file (%s)',
+    kind => {
+      const { source, data } = make();
+      const later = structuredClone(source);
+      later.id = 'second-report';
+      later.importedAt = '2026-11-02T19:00:00Z';
+      later.capture!.observedAt = '2026-11-02T18:00:00Z';
+      const patient = later.report.patients[0];
+      patient.sourceRow += 2;
+      if (kind === 'changed') patient.days[2].category = 'B2';
+      if (kind === 'blank')
+        Object.assign(patient.days[2], { category: null, state: 'blank', originalValue: '' });
+      const confirmed = applyCudyrMonthlySources(data, [source]);
+      if (kind === 'duplicate') later.report.patients.push({ ...patient, sourceRow: 98 });
+      if (kind === 'ambiguous episode')
+        confirmed.rows.push({ ...confirmed.rows[0], key: 'other', clinicalEpisodeId: 'other' });
+      const initial = structuredClone(confirmed);
+      const result = verifyCudyrMonthlySources(confirmed, [later]);
+      expect(confirmed).toEqual(initial);
+      expect(result.unresolved).toBe(kind === 'same' ? 0 : kind === 'duplicate' ? 2 : 1);
+      if (kind === 'same') expect(result.checks[0].needsReview).toBe(false);
+    }
+  );
+
   it('uses the newest positive without duplicating recovered rows across report versions', () => {
     const { data, source } = make();
     data.rows = [];

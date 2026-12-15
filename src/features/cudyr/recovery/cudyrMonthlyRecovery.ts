@@ -6,6 +6,7 @@ import {
 import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
+import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';
 import {
   loadCudyrCensusSources,
@@ -133,14 +134,8 @@ export const recoverCudyrMonthlyReports = async (
     initial.sources?.supplements ?? (await ports.load(period.from, period.next, signal));
   check();
   const lastPending = plan.dates.at(-1)!;
-  const usableReport = (report: ArchivedCudyrSupplement, month: string, through: number) =>
-    report.month === month &&
-    report.capture?.source === 'extension_monthly_report' &&
-    [report.capture.observedAt, report.importedAt].every(
-      t =>
-        Date.parse(t) <= through &&
-        resolveCudyrPendingStatus(lastPending, new Date(t)).phase === 'overdue'
-    );
+  const usableReport = (report: ArchivedCudyrSupplement, month: string, through: Date) =>
+    report.month === month && monthlySourceIsFinal(report, lastPending, through);
   const failed = (reportMonth: string, error: unknown) => {
     check();
     if (!(error instanceof Error)) throw error;
@@ -192,7 +187,7 @@ export const recoverCudyrMonthlyReports = async (
   for (const reportMonth of plan.reportMonths) {
     if (result.extensionTimeout) break;
     check();
-    const existing = archived.some(r => usableReport(r, reportMonth, now.getTime()));
+    const existing = archived.some(r => usableReport(r, reportMonth, now));
     if (existing) {
       result.reused++;
       onProgress({ reportMonth, status: 'reused' });
@@ -222,7 +217,7 @@ export const recoverCudyrMonthlyReports = async (
       final.sources?.supplements ??
       (sourcesMayHaveChanged ? await ports.load(period.from, period.next, signal) : archived);
     check();
-    const completedAt = now.getTime() + Math.max(0, Date.now() - startedAt);
+    const completedAt = new Date(now.getTime() + Math.max(0, Date.now() - startedAt));
     result.reports = plan.reportMonths.flatMap(reportMonth =>
       reports
         .filter(r => usableReport(r, reportMonth, completedAt))
@@ -244,7 +239,7 @@ export const recoverCudyrMonthlyReports = async (
     else
       result.remainingDays = census.officialSnapshot
         ? []
-        : cudyrArchiveCoverage(census, new Date(completedAt))
+        : cudyrArchiveCoverage(census, completedAt)
             .filter(day => day.state === 'pending')
             .map(day => day.date);
     remember(census);

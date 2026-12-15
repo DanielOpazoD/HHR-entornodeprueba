@@ -1,7 +1,5 @@
 import { resolveCudyrEligibility } from '@/domain/cudyr/cudyrEligibility';
 import { resolveUpcClassification, type UpcClassification } from '@/domain/upc/upcClassification';
-import { cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
-import { getNextDay } from '@/utils/clinicalDayUtils';
 import { resolvePatientCudyrCategory } from '@/services/cudyr/cudyrSummary';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
@@ -51,22 +49,6 @@ export const isLegacyUpcAssumedUti = (
 ): boolean => classification === 'UPC_LEGACY' && date < LEGACY_UPC_UTI_CUTOFF_DATE;
 
 type AnalyticsPatient = DailyRecord['beds'][string];
-
-// A documentary row belongs to a person, episode and night, never to a bed alone.
-export const resolveAnalyticsCudyrCategory = (patient: AnalyticsPatient, date: string) => {
-  const evidence = patient.evaluationScores?.cudyr?.documentaryEvidence;
-  if (
-    evidence &&
-    (!evidence.reportId ||
-      !patient.clinicalEpisodeId ||
-      evidence.clinicalEpisodeId !== patient.clinicalEpisodeId ||
-      evidence.sourceDate !== getNextDay(date) ||
-      cudyrIdentity(evidence.document, evidence.patientName) !==
-        cudyrIdentity(patient.rut, patient.patientName))
-  )
-    return { category: '', isCategorized: false };
-  return resolvePatientCudyrCategory(patient, date);
-};
 
 const isCudyrAnalyticsEligible = (recordDate: string, patient: AnalyticsPatient): boolean =>
   !patient.isBlocked &&
@@ -258,7 +240,7 @@ export const buildCudyrUpcAnalysis = (records: DailyRecord[]): CudyrUpcAnalysis 
         }
       }
 
-      const categorization = resolveAnalyticsCudyrCategory(patient, record.date);
+      const categorization = resolvePatientCudyrCategory(patient, record.date);
 
       if (classification !== null) {
         const distributionKey =

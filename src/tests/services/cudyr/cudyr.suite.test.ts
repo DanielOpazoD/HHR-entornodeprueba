@@ -46,6 +46,21 @@ describe('cudyrArchiveCoverage', () => {
       })
     );
   describe('archival coverage independently of compliance', () => {
+    it.each([
+      ['2026-04-04', '2026-04-05T18:00:00Z'],
+      ['2026-09-05', '2026-09-06T17:00:00Z'],
+    ])('respects local noon across the Rapa Nui clock change on %s', (date, noon) => {
+      const data = fixture();
+      data.from = data.to = data.coverage[0].date = data.rows[0].date = date;
+      const receipt = data.captures[0];
+      receipt.censusDate = date;
+      receipt.capture.observedAt = receipt.receivedAt = noon;
+      const before = new Date(Date.parse(noon) - 1);
+      expect(cudyrArchiveCoverage(data, before)[0].state).toBe('open');
+      expect(cudyrArchiveCoverage(data, new Date(noon))[0].state).toBe('complete');
+      receipt.capture.observedAt = before.toISOString();
+      expect(cudyrArchiveCoverage(data, new Date(noon))[0].state).toBe('pending');
+    });
     it('requires all parts, complete metadata and a post-close persisted capture', () => {
       const data = fixture();
       expect(cudyrArchiveCoverage(data, now)[0].state).toBe('complete');
