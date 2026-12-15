@@ -6,7 +6,7 @@ import React from 'react';
 import { buildClinicalDocumentJsonExport } from '@/features/clinical-documents/use-cases/clinicalDocumentJsonUseCases';
 import * as clinicalDocumentUseCases from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { createClinicalDocumentDraft } from '@/features/clinical-documents/domain/factories';
-import { useClinicalDocumentWorkspaceImportActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceImportActions';
+import { useClinicalDocumentWorkspaceDocumentActions } from '@/features/clinical-documents/hooks/useClinicalDocumentWorkspaceDocumentActions';
 import * as clinicalDocumentAiFileTextService from '@/features/clinical-documents/services/clinicalDocumentAiFileTextService';
 import * as clinicalDocumentAiImportService from '@/features/clinical-documents/services/clinicalDocumentAiImportService';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
@@ -89,7 +89,7 @@ const patient = {
   admissionDate: '2026-03-06',
 };
 
-describe('useClinicalDocumentWorkspaceImportActions', () => {
+describe('useClinicalDocumentWorkspaceDocumentActions', () => {
   const notify = {
     success: vi.fn(),
     warning: vi.fn(),
@@ -103,13 +103,17 @@ describe('useClinicalDocumentWorkspaceImportActions', () => {
 
   const renderImportActions = (selectedDocument = buildRecord()) =>
     renderHook(() =>
-      useClinicalDocumentWorkspaceImportActions({
+      useClinicalDocumentWorkspaceDocumentActions({
         patient: patient as never,
         role: 'doctor_urgency',
         user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
         hospitalId: 'hhr',
         episode: selectedDocument,
         canEdit: true,
+        selectedTemplateId: 'epicrisis',
+        templates: [],
+        selectedDocumentId: null,
+        canDelete: false,
         notify,
         setSelectedDocumentId,
         setDraft,
@@ -161,6 +165,7 @@ describe('useClinicalDocumentWorkspaceImportActions', () => {
       'Documento importado',
       `${selectedDocument.title} (importado) quedó guardado como un nuevo borrador.`
     );
+    expect(auditContextMocks.logClinicalDocumentCreated).toHaveBeenCalledOnce();
     expect(auditContextMocks.logClinicalDocumentCreated).toHaveBeenCalledWith(
       'imported-document-id',
       selectedDocument.templateId,
@@ -197,13 +202,17 @@ describe('useClinicalDocumentWorkspaceImportActions', () => {
     );
 
     const { result } = renderHook(() =>
-      useClinicalDocumentWorkspaceImportActions({
+      useClinicalDocumentWorkspaceDocumentActions({
         patient: { ...patient, rut: 'C6XXXVHG5', patientName: 'Van Ackern Ulrich' } as never,
         role: 'doctor_urgency',
         user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
         hospitalId: 'hhr',
         episode: activeEpisode,
         canEdit: true,
+        selectedTemplateId: 'epicrisis',
+        templates: [],
+        selectedDocumentId: null,
+        canDelete: false,
         notify,
         setSelectedDocumentId,
         setDraft,
@@ -313,6 +322,7 @@ describe('useClinicalDocumentWorkspaceImportActions', () => {
         }),
       })
     );
+    expect(auditContextMocks.logClinicalDocumentCreated).toHaveBeenCalledOnce();
     expect(auditContextMocks.logClinicalDocumentCreated).toHaveBeenCalledWith(
       'ai-imported-document-id',
       'epicrisis_traslado',

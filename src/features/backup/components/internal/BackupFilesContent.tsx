@@ -3,8 +3,7 @@ import clsx from 'clsx';
 import { AlertTriangle, Folder, RefreshCw } from 'lucide-react';
 
 import { FolderCard } from './BackupDriveItems';
-import { HandoffCalendarView } from './HandoffCalendarView';
-import { DailyBackupCalendarView } from './DailyBackupCalendarView';
+import { BackupCalendar } from './BackupCalendar';
 import type { BackupFolder, BackupItem, BackupType } from '@/shared/contracts/backupFileBrowser';
 import { formatFileSize, type BaseStoredFile, type StoredPdfFile } from '@/types/backupArtifacts';
 
@@ -92,34 +91,17 @@ export const BackupFilesContent: React.FC<BackupFilesContentProps> = ({
 
   const [yearSegment, monthSegment] = path;
   if (path.length === 2 && yearSegment !== undefined && monthSegment !== undefined) {
-    const currentYear = Number.parseInt(yearSegment, 10);
-    const currentMonthName = monthSegment;
     const files = items
       .filter(item => item.type === 'file')
-      .map(item => item.data as BaseStoredFile | StoredPdfFile);
-
-    if (selectedBackupType === 'handoff') {
-      return (
-        <HandoffCalendarView
-          files={files as StoredPdfFile[]}
-          year={currentYear}
-          monthName={currentMonthName}
-          onView={file => onPreviewFile(file)}
-          onDownload={file => onDownloadFile(file)}
-          onDelete={onDeleteFile}
-          canDelete={canDelete}
-          formatSize={formatFileSize}
-        />
-      );
-    }
-
+      .map(item => item.data as BaseStoredFile);
     return (
-      <DailyBackupCalendarView
+      <BackupCalendar
+        handoff={selectedBackupType === 'handoff'}
         files={files}
-        year={currentYear}
-        monthName={currentMonthName}
-        onView={file => onPreviewFile(file)}
-        onDownload={file => onDownloadFile(file)}
+        year={Number.parseInt(yearSegment, 10)}
+        monthName={monthSegment}
+        onView={onPreviewFile}
+        onDownload={onDownloadFile}
         onDelete={onDeleteFile}
         canDelete={canDelete}
         formatSize={formatFileSize}

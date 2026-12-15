@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { DailyBackupCalendarView } from '@/features/backup/components/internal/DailyBackupCalendarView';
+import { BackupCalendar } from '@/features/backup/components/internal/BackupCalendar';
 import type { BaseStoredFile } from '@/types/backupArtifacts';
 
 vi.mock('@/utils/dateRangeUtils', () => ({
@@ -27,7 +27,8 @@ const file: BaseStoredFile = {
 describe('DailyBackupCalendarView', () => {
   it('labels the second column as daily backup, not generic file', () => {
     render(
-      <DailyBackupCalendarView
+      <BackupCalendar
+        handoff={false}
         files={[file]}
         year={2026}
         monthName="Marzo"

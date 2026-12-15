@@ -1,3 +1,4 @@
+import { cudyrDocumentKey } from '@/domain/cudyr/cudyrSourceIdentity';
 import { createCudyrRecoveredRow } from './cudyrRecoveredRow';
 import { createCudyrCaptureCheck, groupBy } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
@@ -272,6 +273,7 @@ export const applyCudyrMonthlySources = (
     input,
     now,
     rows,
+    byDocument: groupBy(input.rows, row => cudyrDocumentKey(row.rut)),
     byCensusDay: groupBy(rows, row => row.date),
     byApplicationDay: groupBy(
       rows,
@@ -287,9 +289,13 @@ export const applyCudyrMonthlySources = (
     (a, b) => Date.parse(a.importedAt) - Date.parse(b.importedAt) || a.id.localeCompare(b.id)
   );
   for (const archive of verified) {
-    const repeatedLinks = resolveRepeatedMonthlyEpisodes(input, archive.report, identity);
+    const { links: repeatedLinks, groups } = resolveRepeatedMonthlyEpisodes(
+      input,
+      archive.report,
+      identity
+    );
     for (const patient of archive.report.patients) {
-      const who = monthlyPatientIdentity(pass, archive, patient);
+      const who = monthlyPatientIdentity(pass, groups, patient);
       for (const cell of patient.days) {
         const at: MonthlyCell = { archive, repeatedLinks, patient, who, cell };
         if (!cell.category && !isCurrentMonthlyCell(pass, at)) continue;

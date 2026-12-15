@@ -1,5 +1,13 @@
+import type { ConfirmOptions } from '@/context/uiContracts';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
+
+export interface NotificationPort {
+  success: (title: string, message?: string) => void;
+  warning: (title: string, message?: string) => void;
+  error: (title: string, message?: string) => void;
+  confirm: (options: ConfirmOptions) => Promise<boolean>;
+}
 
 export const resolveClinicalDocumentOutcomeError = <T>(
   outcome: ApplicationOutcome<T>,

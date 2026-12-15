@@ -1,3 +1,4 @@
+import { groupBy } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { composeRayenGivenNames, normalizeOptionalPersonName } from '@/utils/eloisaPersonName';
@@ -105,12 +106,10 @@ export const createCudyrIdentityResolver = (
   reports: CudyrSupplementReport[]
 ): typeof cudyrOrderedIdentity => {
   const aliases = new Map<string, string>();
-  const rowsByDocument = new Map<string, CudyrReportRow[]>();
-  for (const row of data.rows) {
-    const document = cudyrDocumentKey(row.rut);
-    if (!document || row.contextSource === 'eloisa_monthly_report') continue;
-    rowsByDocument.set(document, [...(rowsByDocument.get(document) || []), row]);
-  }
+  const rowsByDocument = groupBy(
+    data.rows.filter(row => row.contextSource !== 'eloisa_monthly_report'),
+    row => cudyrDocumentKey(row.rut)
+  );
   const sourcesByDocument = new Map<string, string[]>();
   // Two spellings inside one report version are two source rows (e.g. mother and newborn);
   // a spelling that changes only between versions is Eloísa rewriting the same person.
@@ -120,10 +119,9 @@ export const createCudyrIdentityResolver = (
     for (const patient of report.patients) {
       const document = cudyrDocumentKey(patient.document);
       if (!document) continue;
-      sourcesByDocument.set(document, [
-        ...(sourcesByDocument.get(document) || []),
-        patient.patientName,
-      ]);
+      const names = sourcesByDocument.get(document);
+      if (names) names.push(patient.patientName);
+      else sourcesByDocument.set(document, [patient.patientName]);
       const identity = cudyrOrderedIdentity(document, patient.patientName);
       if ((inReport.get(document) ?? identity) !== identity) sharedInOneReport.add(document);
       inReport.set(document, identity);

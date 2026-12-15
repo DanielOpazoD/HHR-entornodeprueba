@@ -2,8 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { buildInitialBackupBrowserPath } from '@/features/backup/hooks/backupFileBrowserController';
-import { DailyBackupCalendarView } from '@/features/backup/components/internal/DailyBackupCalendarView';
-import { HandoffCalendarView } from '@/features/backup/components/internal/HandoffCalendarView';
+import { BackupCalendar } from '@/features/backup/components/internal/BackupCalendar';
 
 // Exercise the real calendar range and hospital clock, with no date mocks.
 afterEach(() => {
@@ -31,8 +30,15 @@ describe('backup calendars use the hospital day', () => {
     expect(buildInitialBackupBrowserPath(new Date(instant))).toEqual([year, month]);
   });
 
-  for (const Calendar of [DailyBackupCalendarView, HandoffCalendarView]) {
-    describe(Calendar.name, () => {
+  for (const handoff of [false, true]) {
+    describe(handoff ? 'entrega' : 'diario', () => {
+      it('does not create dates for an invalid month', () => {
+        const { container } = render(
+          <BackupCalendar handoff={handoff} {...props} year={2026} monthName="mes inválido" />
+        );
+        expect(container).toBeEmptyDOMElement();
+      });
+
       it.each([
         ['2026-11-01T03:30:00Z', 2026, 'Octubre', 31],
         ['2026-11-01T03:30:00Z', 2026, 'Noviembre', 30],
@@ -43,7 +49,7 @@ describe('backup calendars use the hospital day', () => {
       ])('renders the expected days at %s for %s %s', (instant, year, monthName, days) => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(instant));
-        render(<Calendar {...props} year={year} monthName={monthName} />);
+        render(<BackupCalendar handoff={handoff} {...props} year={year} monthName={monthName} />);
         expect(screen.getAllByRole('row')).toHaveLength(days + 1);
       });
     });

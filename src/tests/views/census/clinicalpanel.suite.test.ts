@@ -548,7 +548,7 @@ describe('useCensusActionRuntimeRefs', () => {
           updateDischarge,
           addTransfer,
           updateTransfer,
-          addCma,
+          addCMA: addCma,
           copyPatientToDate,
           confirm,
           notifyError,
@@ -578,7 +578,7 @@ describe('useCensusActionRuntimeRefs', () => {
         updateDischarge,
         addTransfer,
         updateTransfer,
-        addCma,
+        addCMA: addCma,
         copyPatientToDate,
         confirm,
         notifyError: nextNotifyError,
@@ -604,6 +604,14 @@ describe('useCensusActionRuntimeRefs', () => {
         transferEscort: 'TENS',
       });
       expect(result.current.clearPatientRef.current).toBe(nextClearPatient);
+      expect(result.current.moveOrCopyPatientRef.current).toBe(moveOrCopyPatient);
+      expect(result.current.addDischargeRef.current).toBe(addDischarge);
+      expect(result.current.updateDischargeRef.current).toBe(updateDischarge);
+      expect(result.current.addTransferRef.current).toBe(addTransfer);
+      expect(result.current.updateTransferRef.current).toBe(updateTransfer);
+      expect(result.current.addCmaRef.current).toBe(addCma);
+      expect(result.current.copyPatientToDateRef.current).toBe(copyPatientToDate);
+      expect(result.current.confirmRef.current).toBe(confirm);
       expect(result.current.notifyErrorRef.current).toBe(nextNotifyError);
     });
   });

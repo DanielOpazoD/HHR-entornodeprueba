@@ -1,4 +1,3 @@
-import type { MutableRefObject } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { useLatestRef } from '@/hooks/useLatestRef';
@@ -13,7 +12,7 @@ import type {
 } from '@/features/census/types/censusRowActionRuntimeTypes';
 import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
 
-export interface UseCensusActionRuntimeRefsParams {
+interface UseCensusActionRuntimeRefsParams {
   actionState: ActionState;
   dischargeState: DischargeState;
   transferState: TransferState;
@@ -25,60 +24,28 @@ export interface UseCensusActionRuntimeRefsParams {
   updateDischarge: DischargeRuntimeActions['updateDischarge'];
   addTransfer: TransferRuntimeActions['addTransfer'];
   updateTransfer: TransferRuntimeActions['updateTransfer'];
-  addCma: RowActionRuntimeActions['addCMA'];
+  addCMA: RowActionRuntimeActions['addCMA'];
   copyPatientToDate: MoveOrCopyRuntimeActions['copyPatientToDate'];
   confirm: RowActionRuntimeConfirm;
   notifyError: (title: string, message?: string) => void;
 }
 
-export interface CensusActionRuntimeRefs {
-  actionStateRef: MutableRefObject<ActionState>;
-  dischargeStateRef: MutableRefObject<DischargeState>;
-  transferStateRef: MutableRefObject<TransferState>;
-  recordRef: MutableRefObject<DailyRecord | null>;
-  stabilityRulesRef: MutableRefObject<StabilityRules>;
-  clearPatientRef: MutableRefObject<RowActionRuntimeActions['clearPatient']>;
-  moveOrCopyPatientRef: MutableRefObject<MoveOrCopyRuntimeActions['moveOrCopyPatient']>;
-  addDischargeRef: MutableRefObject<DischargeRuntimeActions['addDischarge']>;
-  updateDischargeRef: MutableRefObject<DischargeRuntimeActions['updateDischarge']>;
-  addTransferRef: MutableRefObject<TransferRuntimeActions['addTransfer']>;
-  updateTransferRef: MutableRefObject<TransferRuntimeActions['updateTransfer']>;
-  addCmaRef: MutableRefObject<RowActionRuntimeActions['addCMA']>;
-  copyPatientToDateRef: MutableRefObject<MoveOrCopyRuntimeActions['copyPatientToDate']>;
-  confirmRef: MutableRefObject<RowActionRuntimeConfirm>;
-  notifyErrorRef: MutableRefObject<(title: string, message?: string) => void>;
-}
+export type CensusActionRuntimeRefs = ReturnType<typeof useCensusActionRuntimeRefs>;
 
-export const useCensusActionRuntimeRefs = ({
-  actionState,
-  dischargeState,
-  transferState,
-  record,
-  stabilityRules,
-  clearPatient,
-  moveOrCopyPatient,
-  addDischarge,
-  updateDischarge,
-  addTransfer,
-  updateTransfer,
-  addCma,
-  copyPatientToDate,
-  confirm,
-  notifyError,
-}: UseCensusActionRuntimeRefsParams): CensusActionRuntimeRefs => ({
-  actionStateRef: useLatestRef(actionState),
-  dischargeStateRef: useLatestRef(dischargeState),
-  transferStateRef: useLatestRef(transferState),
-  recordRef: useLatestRef(record),
-  stabilityRulesRef: useLatestRef(stabilityRules),
-  clearPatientRef: useLatestRef(clearPatient),
-  moveOrCopyPatientRef: useLatestRef(moveOrCopyPatient),
-  addDischargeRef: useLatestRef(addDischarge),
-  updateDischargeRef: useLatestRef(updateDischarge),
-  addTransferRef: useLatestRef(addTransfer),
-  updateTransferRef: useLatestRef(updateTransfer),
-  addCmaRef: useLatestRef(addCma),
-  copyPatientToDateRef: useLatestRef(copyPatientToDate),
-  confirmRef: useLatestRef(confirm),
-  notifyErrorRef: useLatestRef(notifyError),
+export const useCensusActionRuntimeRefs = (params: UseCensusActionRuntimeRefsParams) => ({
+  actionStateRef: useLatestRef(params.actionState),
+  dischargeStateRef: useLatestRef(params.dischargeState),
+  transferStateRef: useLatestRef(params.transferState),
+  recordRef: useLatestRef(params.record),
+  stabilityRulesRef: useLatestRef(params.stabilityRules),
+  clearPatientRef: useLatestRef(params.clearPatient),
+  moveOrCopyPatientRef: useLatestRef(params.moveOrCopyPatient),
+  addDischargeRef: useLatestRef(params.addDischarge),
+  updateDischargeRef: useLatestRef(params.updateDischarge),
+  addTransferRef: useLatestRef(params.addTransfer),
+  updateTransferRef: useLatestRef(params.updateTransfer),
+  addCmaRef: useLatestRef(params.addCMA),
+  copyPatientToDateRef: useLatestRef(params.copyPatientToDate),
+  confirmRef: useLatestRef(params.confirm),
+  notifyErrorRef: useLatestRef(params.notifyError),
 });

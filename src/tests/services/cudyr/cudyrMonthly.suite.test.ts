@@ -500,7 +500,7 @@ describe('cudyrMonthlyEpisodeLink', () => {
     it('links separate stays without duplicating patient-days or changing eligibility', () => {
       const { data, report, source } = fixture();
       const before = JSON.stringify(data);
-      expect([...resolveRepeatedMonthlyEpisodes(data, report)]).toEqual([
+      expect([...resolveRepeatedMonthlyEpisodes(data, report).links]).toEqual([
         [10, 'episode-a'],
         [11, 'episode-b'],
       ]);
@@ -552,19 +552,19 @@ describe('cudyrMonthlyEpisodeLink', () => {
             r.admissionDate = '2026-10-01';
             r.resolvedSystemDeparture = false;
           });
-        expect(resolveRepeatedMonthlyEpisodes(data, report).size).toBe(0);
+        expect(resolveRepeatedMonthlyEpisodes(data, report).links.size).toBe(0);
       }
     );
     it('does not link a source row whose positive dates cross two episodes', () => {
       const { data, report } = fixture();
       report.patients[0].days[12].category = 'C2';
       report.patients[1].days[12].category = null;
-      expect(resolveRepeatedMonthlyEpisodes(data, report).has(10)).toBe(false);
+      expect(resolveRepeatedMonthlyEpisodes(data, report).links.has(10)).toBe(false);
     });
     it('does not use category agreement as episode evidence', () => {
       const { data, report } = fixture();
       data.rows.push({ ...data.rows[0], key: 'competing', clinicalEpisodeId: 'competing' });
-      expect(resolveRepeatedMonthlyEpisodes(data, report).has(10)).toBe(false);
+      expect(resolveRepeatedMonthlyEpisodes(data, report).links.has(10)).toBe(false);
     });
     it('does not assert absent cells for repeated stays after resolving their positives', () => {
       const { data, source } = fixture();
