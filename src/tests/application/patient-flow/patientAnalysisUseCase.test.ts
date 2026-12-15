@@ -88,7 +88,10 @@ describe('patientAnalysisUseCase', () => {
       expect.objectContaining({
         rut: '11.111.111-1',
         options: ['John Doe', 'Jon Doe'],
-        records: [{ date: '2026-03-06', bedId: 'R1', name: 'Jon Doe' }],
+        records: [
+          { date: '2026-03-05', bedId: 'R1', name: 'John Doe' },
+          { date: '2026-03-06', bedId: 'R1', name: 'Jon Doe' },
+        ],
       }),
     ]);
     expect(outcome.data?.validPatients[0]).toEqual(
@@ -330,7 +333,54 @@ describe('patientAnalysisUseCase', () => {
     expect(repository.updatePartial.mock.calls.map(([day]) => day)).toEqual(days);
   });
 
-  it('migrates valid patients through repository port', async () => {
+  it.each([
+    ['Alfa', ['2026-03-06']],
+    ['Beta', ['2026-03-05', '2026-03-07']],
+  ] as const)(
+    'corrects all and only differing days when choosing %s',
+    async (correctName, expected) => {
+      const dates = ['2026-03-05', '2026-03-06', '2026-03-07'];
+      const days = new Map(
+        dates.map(date => {
+          const day = historicalDay(date);
+          day.beds.R1.patientName = date === dates[1] ? 'Beta' : 'Alfa';
+          return [date, day];
+        })
+      );
+      const read = vi.fn().mockImplementation(async date => days.get(date));
+      const updatePartial = vi.fn().mockImplementation(async (date, patch) => {
+        days.get(date)!.beds.R1.patientName = patch['beds.R1.patientName'];
+        return confirmed(date);
+      });
+      const dailyRecordRepository = {
+        getAvailableDates: vi.fn().mockResolvedValue(dates),
+        getForDate: read,
+        getAuthoritativeForDate: read,
+        updatePartial,
+      };
+      const writeEvent = vi.fn().mockResolvedValue(undefined);
+      const { data: analysis } = await executeAnalyzePatients({ dailyRecordRepository });
+      const outcome = await executeResolvePatientConflict({
+        analysis,
+        rut: '11.111.111-1',
+        correctName,
+        harmonizeHistory: true,
+        dailyRecordRepository,
+        auditPort: { writeEvent },
+        currentUserEmail: 'test@example.org',
+      });
+      expect(outcome.status).toBe('success');
+      expect(updatePartial.mock.calls.map(([date]) => date)).toEqual(expected);
+      expect(writeEvent).toHaveBeenCalledTimes(expected.length);
+      expect((await executeAnalyzePatients({ dailyRecordRepository })).data?.conflicts).toEqual([]);
+    }
+  );
+
+  it.each([
+    [1, 0, 'success'],
+    [1, 1, 'partial'],
+    [0, 1, 'failed'],
+  ] as const)('reports %i synced and %i errors as %s', async (successes, errors, status) => {
     const outcome = await executeMigratePatients({
       analysis: {
         totalRecords: 1,
@@ -348,11 +398,11 @@ describe('patientAnalysisUseCase', () => {
         conflicts: [],
       },
       patientMasterRepository: {
-        bulkUpsertPatients: vi.fn().mockResolvedValue({ successes: 1, errors: 0 }),
+        bulkUpsertPatients: vi.fn().mockResolvedValue({ successes, errors }),
       },
     });
 
-    expect(outcome.status).toBe('success');
-    expect(outcome.data).toEqual({ successes: 1, errors: 0 });
+    expect(outcome.status).toBe(status);
+    expect(outcome.data).toEqual({ successes, errors });
   });
 });

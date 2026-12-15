@@ -17,8 +17,14 @@ export const PatientDatabaseManager: React.FC = () => (
   <PatientDatabaseSession key={useSessionEpoch()} />
 );
 
+const tabs = [
+  { id: 'EXPLORER', label: 'Explorar', Icon: Search },
+  { id: 'SYNC', label: 'Sincronización', Icon: UploadCloud },
+  { id: 'CONFLICTS', label: 'Conflictos', Icon: AlertTriangle },
+] as const;
+
 const PatientDatabaseSession = () => {
-  const [activeTab, setActiveTab] = useState<'EXPLORER' | 'SYNC' | 'CONFLICTS'>('EXPLORER');
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]['id']>('EXPLORER');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<MasterPatient | null>(null);
   const [masterIndex, setMasterIndex] = useState<MasterPatient[]>([]);
@@ -67,6 +73,7 @@ const PatientDatabaseSession = () => {
     }
   }, []);
 
+  const conflicts = analysis?.conflicts.length;
   const term = searchTerm.trim();
   const retireRead = useCallback(() => {
     requestId.current++;
@@ -93,48 +100,27 @@ const PatientDatabaseSession = () => {
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
       <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-center">
-          <button
-            onClick={() => setActiveTab('EXPLORER')}
-            className={clsx(
-              'px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2',
-              activeTab === 'EXPLORER'
-                ? 'bg-white text-blue-600 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
-            )}
-          >
-            <Search size={14} /> Explorar
-          </button>
-          <button
-            onClick={() => setActiveTab('SYNC')}
-            className={clsx(
-              'px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2',
-              activeTab === 'SYNC'
-                ? 'bg-white text-blue-600 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
-            )}
-          >
-            <UploadCloud size={14} /> Sincronización
-          </button>
-          <button
-            onClick={() => setActiveTab('CONFLICTS')}
-            className={clsx(
-              'px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2',
-              activeTab === 'CONFLICTS'
-                ? 'bg-white text-blue-600 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700'
-            )}
-          >
-            <AlertTriangle
-              size={14}
-              className={
-                analysis?.conflicts && analysis.conflicts.length > 0 ? 'text-amber-500' : ''
-              }
-            />
-            Conflictos{' '}
-            {analysis?.conflicts && analysis.conflicts.length > 0
-              ? `(${analysis.conflicts.length})`
-              : ''}
-          </button>
+          {tabs.map(({ id, label, Icon }) => {
+            const isConflictTab = id === 'CONFLICTS';
+            const count = isConflictTab ? conflicts : 0;
+            return (
+              <button
+                key={id}
+                disabled={isConflictTab && (!analysis || isMigrating)}
+                onClick={() => setActiveTab(id)}
+                className={clsx(
+                  'px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 disabled:opacity-50',
+                  activeTab === id
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                )}
+              >
+                <Icon size={14} className={count ? 'text-amber-500' : ''} />
+                {label}
+                {count ? ` (${count})` : ''}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -178,9 +164,9 @@ const PatientDatabaseSession = () => {
           />
         )}
 
-        {activeTab === 'CONFLICTS' && !isStale && !historyError && !isMigrating && (
+        {activeTab === 'CONFLICTS' && analysis && !isStale && !historyError && !isMigrating && (
           <ConflictPanel
-            conflicts={analysis?.conflicts || []}
+            conflicts={analysis.conflicts}
             onResolve={resolveConflict}
             isHarmonizing={isHarmonizing}
           />

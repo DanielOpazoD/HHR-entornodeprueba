@@ -82,7 +82,9 @@ export const buildPatientAnalysis = async (
     totalRecords: dates.length,
     uniquePatients: accumulator.patientsMap.size,
     validPatients: Array.from(accumulator.patientsMap.values()),
-    conflicts: Array.from(accumulator.conflicts.values()),
+    conflicts: Array.from(accumulator.namesByRut.values()).filter(
+      history => history.options.length > 1
+    ),
   };
 };
 

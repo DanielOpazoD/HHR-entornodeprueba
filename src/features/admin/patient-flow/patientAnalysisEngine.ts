@@ -28,7 +28,7 @@ interface ActivePatientEvent {
 
 interface AnalysisAccumulator {
   patientsMap: Map<string, MasterPatient>;
-  conflicts: Map<string, Conflict>;
+  namesByRut: Map<string, Conflict>;
   activeEvents: Map<string, ActivePatientEvent>;
 }
 
@@ -55,7 +55,7 @@ export const isPatientAnalysisOccupiedBedEntry = (
 
 export const createAnalysisAccumulator = (): AnalysisAccumulator => ({
   patientsMap: new Map<string, MasterPatient>(),
-  conflicts: new Map(),
+  namesByRut: new Map(),
   activeEvents: new Map<string, ActivePatientEvent>(),
 });
 
@@ -106,20 +106,21 @@ export const registerAdmissionPresence = ({
     createMasterPatient(accumulator, normalizedRut, patient, date, now);
 
   const name = patient.patientName;
-  if (master.fullName.trim().toLowerCase() !== name.trim().toLowerCase()) {
-    let conflict = accumulator.conflicts.get(normalizedRut);
-    if (!conflict) {
-      conflict = {
-        rut: normalizedRut,
-        description: 'Diferencia de nombres detectada',
-        options: [master.fullName],
-        records: [],
-      };
-      accumulator.conflicts.set(normalizedRut, conflict);
-    }
-    if (!conflict.options.includes(name)) conflict.options.push(name);
-    conflict.records.push({ date, bedId, name, episode: patient.clinicalEpisodeId });
+  // The first name can also be the one that needs correction.
+  let history = accumulator.namesByRut.get(normalizedRut);
+  if (!history) {
+    history = {
+      rut: normalizedRut,
+      description: 'Diferencia de nombres detectada',
+      options: [master.fullName],
+      records: [],
+    };
+    accumulator.namesByRut.set(normalizedRut, history);
   }
+  const key = name.trim().toLowerCase();
+  if (!history.options.some(option => option.trim().toLowerCase() === key))
+    history.options.push(name);
+  history.records.push({ date, bedId, name, episode: patient.clinicalEpisodeId });
 
   const active = accumulator.activeEvents.get(normalizedRut);
   if (!active) {

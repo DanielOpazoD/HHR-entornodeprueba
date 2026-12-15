@@ -27,14 +27,9 @@ export const PatientExplorer: React.FC<PatientExplorerProps> = ({
   hasMore,
   onLoadMore,
 }) => {
-  // Note: Filtering is handled server-side now, but we keep a local safety filter
-  const filteredPatients = patients.filter(
-    p =>
-      queryFailed ||
-      !searchTerm ||
-      p.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.rut.includes(searchTerm)
-  );
+  const term = searchTerm.trim();
+  const tooShort = term.length > 0 && term.length < 3;
+  const rows = tooShort || (term && isLoading) ? [] : patients;
 
   return (
     <div className="space-y-4">
@@ -70,7 +65,7 @@ export const PatientExplorer: React.FC<PatientExplorerProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filteredPatients.map((p: MasterPatient) => (
+            {rows.map((p: MasterPatient) => (
               <tr
                 key={p.rut}
                 className="hover:bg-blue-50/40 transition-colors border-b border-slate-50 last:border-0 group"
@@ -128,6 +123,7 @@ export const PatientExplorer: React.FC<PatientExplorerProps> = ({
         {queryFailed && (
           <div role="alert" className="p-8 text-center bg-slate-50/50 text-slate-500">
             <p className="text-sm font-medium">No se pudo consultar el índice de pacientes.</p>
+            {rows.length > 0 && <p className="text-xs">Se muestran los resultados anteriores.</p>}
             <button
               type="button"
               onClick={onRetry}
@@ -138,15 +134,21 @@ export const PatientExplorer: React.FC<PatientExplorerProps> = ({
             </button>
           </div>
         )}
-        {patients.length === 0 && !isLoading && !queryFailed && (
+        {rows.length === 0 && !isLoading && !queryFailed && (
           <div className="p-8 text-center bg-slate-50/50">
             <Users size={32} className="mx-auto text-slate-300 mb-2" />
             <p className="text-sm text-slate-500 font-medium">
-              No hay pacientes sincronizados en la base maestra.
+              {tooShort
+                ? 'Escribe al menos 3 caracteres.'
+                : term
+                  ? 'No se encontraron pacientes.'
+                  : 'No hay pacientes sincronizados en la base maestra.'}
             </p>
-            <p className="text-xs text-slate-400">
-              Ve a la pestaña de Sincronización para analizar el historial.
-            </p>
+            {!term && (
+              <p className="text-xs text-slate-400">
+                Ve a la pestaña de Sincronización para analizar el historial.
+              </p>
+            )}
           </div>
         )}
       </div>

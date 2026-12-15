@@ -1,13 +1,16 @@
 import React from 'react';
-import { RefreshCw, Activity, UploadCloud, CheckCircle } from 'lucide-react';
-import { AnalysisResult } from '@/features/admin/hooks/usePatientAnalysis';
+import { RefreshCw, Activity, UploadCloud } from 'lucide-react';
+import type {
+  AnalysisResult,
+  MigrationResult,
+} from '@/features/admin/patient-flow/patientAnalysisUseCase';
 
 interface SyncPanelProps {
   analysis: AnalysisResult | null;
   isAnalyzing: boolean;
   isMigrating: boolean;
   blocked?: boolean;
-  migrationResult: { successes: number; errors: number } | null;
+  migrationResult: MigrationResult | null;
   onRunAnalysis: () => void;
   onRunMigration: () => void;
 }
@@ -21,6 +24,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   onRunAnalysis,
   onRunMigration,
 }) => {
+  const counts = migrationResult?.data;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col">
@@ -44,11 +48,10 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             disabled={isAnalyzing || isMigrating}
             className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-all flex items-center justify-center disabled:opacity-50 shadow-sm"
           >
-            {isAnalyzing ? (
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin text-blue-500" />
-            ) : (
-              <RefreshCw className="mr-2 h-4 w-4" />
-            )}
+            <RefreshCw
+              size={16}
+              className={isAnalyzing ? 'mr-2 animate-spin text-blue-500' : 'mr-2'}
+            />
             {isAnalyzing ? 'Analizando...' : 'Iniciar Análisis Retroactivo'}
           </button>
         ) : (
@@ -89,7 +92,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
           <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-white">
             <UploadCloud size={20} />
           </div>
-          <h3 className="font-bold tracking-tight text-base">Persistencia en Cloud</h3>
+          <h3 className="font-bold tracking-tight text-base">Base maestra de pacientes</h3>
         </div>
 
         <p className="text-xs text-blue-100 mb-6 leading-relaxed relative z-10">
@@ -99,12 +102,14 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
 
         <button
           onClick={onRunMigration}
-          disabled={blocked || !analysis || isMigrating || analysis.uniquePatients === 0}
+          disabled={
+            blocked || isAnalyzing || !analysis || isMigrating || analysis.uniquePatients === 0
+          }
           className="w-full py-4 bg-white text-blue-600 font-black rounded-xl shadow-lg border-b-4 border-blue-100 hover:bg-blue-50 hover:translate-y-[-2px] active:translate-y-[1px] transition-all disabled:opacity-50 disabled:translate-y-0 relative z-10"
         >
           {isMigrating ? (
             <span className="flex items-center justify-center gap-2">
-              <RefreshCw className="animate-spin" size={20} /> Actualizando persistencia...
+              <RefreshCw className="animate-spin" size={20} /> Sincronizando...
             </span>
           ) : (
             <span className="flex items-center justify-center gap-2 uppercase tracking-tight">
@@ -114,14 +119,24 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
         </button>
 
         {migrationResult && (
-          <div className="mt-4 p-3 bg-blue-500/30 backdrop-blur rounded-xl border border-white/10 text-xs animate-in slide-in-from-bottom-2">
-            <div className="flex items-center gap-2 font-bold mb-1">
-              <CheckCircle size={14} /> Sincronización Exitosa
-            </div>
-            <p className="text-blue-50 text-[10px]">
-              {migrationResult.successes} pacientes actualizados.
-              {migrationResult.errors > 0 && ` Detectados ${migrationResult.errors} errores.`}
-            </p>
+          <div
+            role={migrationResult.status === 'success' ? 'status' : 'alert'}
+            className="mt-4 rounded-xl bg-white p-3 text-sm text-slate-800"
+          >
+            <strong>
+              {!counts
+                ? 'No se pudo confirmar la sincronización'
+                : migrationResult.status === 'success'
+                  ? 'Sincronización completa'
+                  : migrationResult.status === 'partial'
+                    ? 'Sincronización parcial'
+                    : 'Sincronización fallida'}
+            </strong>
+            {counts && (
+              <p>
+                Actualizados: {counts.successes} · Con error: {counts.errors}
+              </p>
+            )}
           </div>
         )}
       </div>

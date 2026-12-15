@@ -5,6 +5,7 @@ import {
   executeMigratePatients,
   executeResolvePatientConflict,
   type AnalysisResult,
+  type MigrationResult,
 } from '@/features/admin/patient-flow/patientAnalysisUseCase';
 import {
   defaultDailyRecordAnalysisPort,
@@ -51,10 +52,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
   const [isHarmonizing, setIsHarmonizing] = useState(false);
   const [isStale, setIsStale] = useState(false);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
-  const [migrationResult, setMigrationResult] = useState<{
-    successes: number;
-    errors: number;
-  } | null>(null);
+  const [migrationResult, setMigrationResult] = useState<MigrationResult | null>(null);
   const analysisRef = useRef<AnalysisResult | null>(null);
   const isAnalyzingRef = useRef(false);
   const invalidated = useRef(false);
@@ -91,6 +89,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
     async (rut: string, correctName: string, harmonizeHistory: boolean = false) => {
       if (invalidated.current || isHarmonizing || isAnalyzing || isMigrating || historyError)
         return;
+      setMigrationResult(null);
       setIsHarmonizing(harmonizeHistory);
       const repository = resolvedDependencies.dailyRecordRepository;
       const dailyRecordRepository: DailyRecordAnalysisPort = {
@@ -170,6 +169,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
     )
       return;
 
+    setMigrationResult(null);
     setIsMigrating(true);
     try {
       const outcome = await executeMigratePatients({
@@ -182,9 +182,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
           new Error(resolveApplicationOutcomeMessage(outcome, 'Migration failed'))
         );
       }
-      if (!invalidated.current && outcome.data) {
-        setMigrationResult(outcome.data);
-      }
+      if (!invalidated.current) setMigrationResult(outcome);
     } finally {
       setIsMigrating(false);
     }

@@ -1,11 +1,15 @@
 import type { DailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 import {
   createApplicationFailed,
+  createApplicationPartial,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import type { PatientMasterWritePort } from '@/features/admin/patient-flow/patientMasterPort';
+import type {
+  MigrationCounts,
+  PatientMasterWritePort,
+} from '@/features/admin/patient-flow/patientMasterPort';
 import type { AuditPort } from '@/application/ports/auditPort';
 import {
   buildPatientAnalysis,
@@ -89,14 +93,11 @@ export const executeResolvePatientConflict = async (
   );
 };
 
+export type MigrationResult = ApplicationOutcome<MigrationCounts | null>;
+
 export const executeMigratePatients = async (
   input: MigratePatientsInput
-): Promise<
-  ApplicationOutcome<{
-    successes: number;
-    errors: number;
-  } | null>
-> => {
+): Promise<MigrationResult> => {
   if (!input.analysis || input.analysis.validPatients.length === 0) {
     return createApplicationSuccess(null);
   }
@@ -105,7 +106,11 @@ export const executeMigratePatients = async (
     const result = await input.patientMasterRepository.bulkUpsertPatients(
       input.analysis.validPatients
     );
-    return createApplicationSuccess(result);
+    if (!result.errors) return createApplicationSuccess(result);
+    const outcome = result.successes ? createApplicationPartial : createApplicationFailed;
+    return outcome(result, [
+      { kind: 'unknown', message: 'No se pudieron sincronizar todos los pacientes.' },
+    ]);
   } catch (error) {
     return createUnknownFailure(error, 'No se pudo migrar la base de pacientes.');
   }
