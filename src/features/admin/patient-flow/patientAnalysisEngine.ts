@@ -1,26 +1,17 @@
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import type { MasterPatient } from '@/types/domain/patientMaster';
-import { formatRut, isValidRut } from '@/utils/rutUtils';
-
-export interface PatientAnalysisPatientContract {
-  clinicalEpisodeId?: string;
-  rut?: string;
-  patientName?: string;
-  admissionDate?: string;
-  birthDate?: string;
-  insurance?: string;
-  biologicalSex?: string;
-  pathology?: string;
-}
+import type { PatientData } from '@/types/domain/patient';
+import { normalizeMasterPatientRut } from '@/services/repositories/contracts/patientMasterContracts';
 
 export interface Conflict {
   rut: string;
   description: string;
   options: string[];
-  records: { date: string; bedId: string; name: string; episode?: string }[];
+  records: { date: string; bedId: string; crib?: boolean; name: string; episode?: string }[];
 }
 
 interface ActivePatientEvent {
+  episode?: string;
   lastSeen: string;
   bedId: string;
   diagnosis: string;
@@ -32,41 +23,22 @@ interface AnalysisAccumulator {
   activeEvents: Map<string, ActivePatientEvent>;
 }
 
-/** A present patient with required rut and name (narrowed from optional contract). */
-type PatientAnalysisPresentPatient = PatientAnalysisPatientContract & {
-  rut: string;
-  patientName: string;
-};
-
-export type PatientAnalysisOccupiedBedEntry = [string, PatientAnalysisPresentPatient];
-
-/* ------------------------------------------------------------------ */
-/*  Pure utilities                                                     */
-/* ------------------------------------------------------------------ */
-
-export const normalizeAnalysisRut = (rut: string): string => formatRut(rut).toUpperCase();
-
-export const isPatientAnalysisOccupiedBedEntry = (
-  entry: [string, PatientAnalysisPatientContract | undefined]
-): entry is PatientAnalysisOccupiedBedEntry => {
-  const patient = entry[1];
-  return Boolean(patient?.rut && isValidRut(patient.rut) && patient.patientName?.trim());
-};
-
 export const createAnalysisAccumulator = (): AnalysisAccumulator => ({
   patientsMap: new Map<string, MasterPatient>(),
   namesByRut: new Map(),
   activeEvents: new Map<string, ActivePatientEvent>(),
 });
 
-/* ------------------------------------------------------------------ */
-/*  Processing functions                                               */
-/* ------------------------------------------------------------------ */
-
 const createMasterPatient = (
   accumulator: AnalysisAccumulator,
   normalizedRut: string,
-  patient: PatientAnalysisPresentPatient,
+  patient: {
+    patientName: string;
+    birthDate?: string;
+    insurance?: string;
+    biologicalSex?: string;
+    admissionDate?: string;
+  },
   date: string,
   now: number
 ): MasterPatient => {
@@ -91,16 +63,20 @@ export const registerAdmissionPresence = ({
   accumulator,
   date,
   bedId,
+  crib,
   patient,
   now,
 }: {
   accumulator: AnalysisAccumulator;
   date: string;
   bedId: string;
-  patient: PatientAnalysisPresentPatient;
+  crib: boolean;
+  patient: PatientData;
   now: number;
 }) => {
-  const normalizedRut = normalizeAnalysisRut(patient.rut);
+  const normalizedRut = normalizeMasterPatientRut(patient.rut);
+  if (!normalizedRut || !patient.patientName?.trim()) return null;
+  const bedName = crib ? bedId + ' (cuna)' : bedId;
   const master =
     accumulator.patientsMap.get(normalizedRut) ??
     createMasterPatient(accumulator, normalizedRut, patient, date, now);
@@ -120,13 +96,23 @@ export const registerAdmissionPresence = ({
   const key = name.trim().toLowerCase();
   if (!history.options.some(option => option.trim().toLowerCase() === key))
     history.options.push(name);
-  history.records.push({ date, bedId, name, episode: patient.clinicalEpisodeId });
+  history.records.push({
+    date,
+    bedId,
+    ...(crib && { crib }),
+    name,
+    episode: patient.clinicalEpisodeId,
+  });
 
   const active = accumulator.activeEvents.get(normalizedRut);
-  if (!active) {
+  const episode = patient.clinicalEpisodeId?.trim();
+  // A late ID enriches the current stay. Only two distinct known IDs prove a change.
+  if (episode) master.lastClinicalEpisodeId = episode;
+  if (!active || (episode && active.episode && active.episode !== episode)) {
     accumulator.activeEvents.set(normalizedRut, {
+      episode,
       lastSeen: date,
-      bedId,
+      bedId: bedName,
       diagnosis: patient.pathology || 'Ingreso detected by presence',
     });
     master.hospitalizations?.push({
@@ -134,12 +120,14 @@ export const registerAdmissionPresence = ({
       type: 'Ingreso',
       date: patient.admissionDate || date,
       diagnosis: patient.pathology || 'Ingreso detectado',
-      bedName: bedId,
+      bedName,
     });
     master.lastAdmission = patient.admissionDate || date;
     return normalizedRut;
   }
 
+  if (episode) active.episode = episode;
+  active.bedId = bedName;
   active.lastSeen = date;
   return normalizedRut;
 };
@@ -153,8 +141,8 @@ export const registerExitEvent = (
   }: { kind: 'egreso'; item: DischargeData } | { kind: 'traslado'; item: TransferData },
   now: number
 ) => {
-  if (!item.rut || !isValidRut(item.rut)) return;
-  const rut = normalizeAnalysisRut(item.rut);
+  const rut = normalizeMasterPatientRut(item.rut ?? '');
+  if (!rut) return;
   let master = accumulator.patientsMap.get(rut);
 
   // A same-day exit can be the only record of an admission.
@@ -164,7 +152,6 @@ export const registerExitEvent = (
       accumulator,
       rut,
       {
-        rut: item.rut,
         patientName: item.patientName,
         admissionDate,
         insurance: kind === 'egreso' ? item.insurance : undefined,

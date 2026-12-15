@@ -88,3 +88,57 @@ export function mergeMasterEntry(entries: Map<string, MasterSyncEntry>, entry: M
   if (entry.events?.length) current.events?.push(...entry.events);
   entries.set(rut, current);
 }
+
+// Reconstruction fills gaps; an analyzed name alone cannot replace a confirmed identity.
+export function reconstructionPatch(
+  patient: MasterPatient,
+  saved: MasterPatient | undefined,
+  nameConfirmed: boolean
+) {
+  const patch: Partial<MasterPatient> = {};
+  for (const field of [
+    'fullName',
+    'birthDate',
+    'gender',
+    'forecast',
+    'commune',
+    'address',
+    'phone',
+    'lastClinicalEpisodeId',
+  ] as const) {
+    const value = patient[field]?.trim();
+    if (value && !saved?.[field]?.trim()) patch[field] = value;
+  }
+  if (nameConfirmed && patient.fullName.trim() && saved?.fullName !== patient.fullName)
+    patch.fullName = patient.fullName;
+  for (const field of ['lastAdmission', 'lastDischarge'] as const) {
+    const date = patient[field];
+    if (date && date > (saved?.[field] ?? '')) patch[field] = date;
+  }
+  if (
+    patient.vitalStatus &&
+    (!saved?.vitalStatus ||
+      (patient.vitalStatus === 'Fallecido' && saved.vitalStatus !== 'Fallecido'))
+  )
+    patch.vitalStatus = patient.vitalStatus;
+  const previous = saved?.hospitalizations ?? [];
+  const additions = patient.hospitalizations?.filter(
+    event =>
+      !previous.some(
+        old => old.id === event.id || (old.type === event.type && old.date === event.date)
+      )
+  );
+  if (additions?.length)
+    patch.hospitalizations = previous.concat(
+      additions.map(event => {
+        const copy = { ...event };
+        if (copy.bedName === undefined) delete copy.bedName;
+        if (copy.receivingCenter === undefined) delete copy.receivingCenter;
+        if (copy.isEvacuation === undefined) delete copy.isEvacuation;
+        return copy;
+      })
+    );
+  if (saved?.createdAt == null) patch.createdAt = patient.createdAt;
+  if (!Object.keys(patch).length) return null;
+  return { ...patch, rut: patient.rut, updatedAt: Date.now() };
+}

@@ -25,6 +25,8 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   onRunMigration,
 }) => {
   const counts = migrationResult?.data;
+  const pending = analysis?.conflicts.length ?? 0;
+  const ready = (analysis?.uniquePatients ?? 0) - pending;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col">
@@ -96,15 +98,14 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
         </div>
 
         <p className="text-xs text-blue-100 mb-6 leading-relaxed relative z-10">
-          Sincroniza los resultados del análisis con la base maestra global. Esto habilitará el
-          autocompletado inteligente.
+          {pending
+            ? `Quedan fuera de la sincronización por identidad pendiente: ${pending}. Revisa la pestaña Conflictos.`
+            : 'Actualiza los pacientes disponibles para el autocompletado.'}
         </p>
 
         <button
           onClick={onRunMigration}
-          disabled={
-            blocked || isAnalyzing || !analysis || isMigrating || analysis.uniquePatients === 0
-          }
+          disabled={blocked || isAnalyzing || !analysis || isMigrating || ready <= 0}
           className="w-full py-4 bg-white text-blue-600 font-black rounded-xl shadow-lg border-b-4 border-blue-100 hover:bg-blue-50 hover:translate-y-[-2px] active:translate-y-[1px] transition-all disabled:opacity-50 disabled:translate-y-0 relative z-10"
         >
           {isMigrating ? (
@@ -113,7 +114,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             </span>
           ) : (
             <span className="flex items-center justify-center gap-2 uppercase tracking-tight">
-              Sincronizar Maestro {analysis?.uniquePatients ? `(${analysis.uniquePatients})` : ''}
+              Sincronizar Maestro {analysis ? `(${ready})` : ''}
             </span>
           )}
         </button>
@@ -134,7 +135,8 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
             </strong>
             {counts && (
               <p>
-                Actualizados: {counts.successes} · Con error: {counts.errors}
+                Actualizados: {counts.successes} · Sin cambios: {counts.unchanged ?? 0} · Con error:{' '}
+                {counts.errors}
               </p>
             )}
           </div>

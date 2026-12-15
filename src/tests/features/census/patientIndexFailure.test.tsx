@@ -94,6 +94,20 @@ describe('patient index reads at the SDK boundary', () => {
     expect(screen.queryByText(failureMessage)).not.toBeInTheDocument();
   });
 
+  it.each([1, 2])('offers only patients without identity conflicts out of %i', uniquePatients => {
+    analysisMock.mockReturnValue({
+      analysis: { uniquePatients, totalRecords: 2, conflicts: [{}] },
+    });
+    getDocs.mockResolvedValue(page);
+    render(<PatientDatabaseManager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sincronización' }));
+    const button = screen.getByRole('button', {
+      name: 'Sincronizar Maestro (' + (uniquePatients - 1) + ')',
+    });
+    expect(button.hasAttribute('disabled')).toBe(uniquePatients === 1);
+    expect(screen.getByText(/Revisa la pestaña Conflictos/)).toBeVisible();
+  });
+
   it('offers another analysis while a stale result cannot be synchronized', async () => {
     const runAnalysis = vi.fn();
     analysisMock.mockReturnValue({
