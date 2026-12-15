@@ -80,6 +80,7 @@ describe('patientAnalysisUseCase', () => {
     ['episode-a', 'episode-b', 2],
     ['episode-a', 'episode-a', 1],
     [undefined, 'episode-b', 1],
+    ['legacy_ep_synthetic', 'episode-b', 1],
   ] as const)('compares consecutive episodes %s and %s', async (first, second, count) => {
     const { analysis } = await analyze([
       { A: { ...adult, clinicalEpisodeId: first, admissionDate: '2026-03-01' } },
@@ -89,6 +90,14 @@ describe('patientAnalysisUseCase', () => {
       analysis.validPatients[0].hospitalizations?.filter(event => event.type === 'Ingreso')
     ).toHaveLength(count);
     expect(analysis.validPatients[0].lastClinicalEpisodeId).toBe(second);
+  });
+  it('does not carry an earlier ID into an admission with no reliable ID', async () => {
+    const { analysis } = await analyze([
+      { A: { ...adult, clinicalEpisodeId: 'episode-a' } },
+      {},
+      { B: { ...adult, clinicalEpisodeId: 'legacy_ep_hash' } },
+    ]);
+    expect(analysis.validPatients[0].lastClinicalEpisodeId).toBeUndefined();
   });
   it('builds analysis from repository records', async () => {
     const repository = {

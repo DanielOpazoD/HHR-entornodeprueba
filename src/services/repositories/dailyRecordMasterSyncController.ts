@@ -1,3 +1,4 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
@@ -34,7 +35,6 @@ export const buildConsolidatedMasterSyncEntries = (record: DailyRecord): MasterS
       birthDate,
       insurance,
       biologicalSex,
-      clinicalEpisodeId,
       admissionDate,
       pathology,
       bedId,
@@ -45,7 +45,7 @@ export const buildConsolidatedMasterSyncEntries = (record: DailyRecord): MasterS
       birthDate,
       forecast: insurance,
       gender: biologicalSex,
-      lastClinicalEpisodeId: clinicalEpisodeId,
+      lastClinicalEpisodeId: resolveAccreditedClinicalEpisodeId(patient),
       lastAdmission: admissionDate,
       events: admissionDate ? [event('Ingreso', admissionDate, pathology, bedId)] : [],
     });

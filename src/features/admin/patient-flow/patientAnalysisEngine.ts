@@ -1,3 +1,4 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import type { PatientData } from '@/types/domain/patient';
@@ -105,9 +106,9 @@ export const registerAdmissionPresence = ({
   });
 
   const active = accumulator.activeEvents.get(normalizedRut);
-  const episode = patient.clinicalEpisodeId?.trim();
+  const episode = resolveAccreditedClinicalEpisodeId(patient);
   // A late ID enriches the current stay. Only two distinct known IDs prove a change.
-  if (episode) master.lastClinicalEpisodeId = episode;
+  if (!active || episode) master.lastClinicalEpisodeId = episode;
   if (!active || (episode && active.episode && active.episode !== episode)) {
     accumulator.activeEvents.set(normalizedRut, {
       episode,

@@ -156,6 +156,18 @@ describe('patient master with real Firestore', () => {
     ).toEqual({ successes: 0, unchanged: 1, errors: 0 });
     expect(await stored()).toEqual(first);
   });
+  it('keeps dates paired with their actual episodes', async () => {
+    const first = { ...target, lastAdmission: '2026-01-01' };
+    const next = { ...target, lastAdmission: '2026-02-01' };
+    await seed([first]);
+    const { lastClinicalEpisodeId: _id, ...withoutId } = next;
+    expect(await repository.bulkUpsertPatients([withoutId])).toMatchObject({ unchanged: 1 });
+    expect(await stored()).toEqual([first]);
+    await repository.bulkUpsertPatients([{ ...next, lastClinicalEpisodeId: 'episode-b' }]);
+    expect(await stored()).toMatchObject([
+      { lastAdmission: next.lastAdmission, lastClinicalEpisodeId: 'episode-b' },
+    ]);
+  });
   it('creates a missing master without optional fields and skips a second identical reconstruction', async () => {
     const entry = {
       ...target,

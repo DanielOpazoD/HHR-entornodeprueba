@@ -104,17 +104,25 @@ export function reconstructionPatch(
     'commune',
     'address',
     'phone',
-    'lastClinicalEpisodeId',
   ] as const) {
     const value = patient[field]?.trim();
     if (value && !saved?.[field]?.trim()) patch[field] = value;
   }
   if (nameConfirmed && patient.fullName.trim() && saved?.fullName !== patient.fullName)
     patch.fullName = patient.fullName;
-  for (const field of ['lastAdmission', 'lastDischarge'] as const) {
-    const date = patient[field];
-    if (date && date > (saved?.[field] ?? '')) patch[field] = date;
-  }
+  // The timeline links the most recent admission date and episode ID as a pair.
+  const { lastAdmission, lastClinicalEpisodeId, lastDischarge } = patient;
+  const newer = lastAdmission && lastAdmission > (saved?.lastAdmission ?? '');
+  if (newer && (!saved?.lastClinicalEpisodeId || lastClinicalEpisodeId))
+    patch.lastAdmission = lastAdmission;
+  if (
+    lastClinicalEpisodeId &&
+    lastClinicalEpisodeId !== saved?.lastClinicalEpisodeId &&
+    (newer || (!saved?.lastClinicalEpisodeId && lastAdmission === saved?.lastAdmission))
+  )
+    patch.lastClinicalEpisodeId = lastClinicalEpisodeId;
+  if (lastDischarge && lastDischarge > (saved?.lastDischarge ?? ''))
+    patch.lastDischarge = lastDischarge;
   if (
     patient.vitalStatus &&
     (!saved?.vitalStatus ||
