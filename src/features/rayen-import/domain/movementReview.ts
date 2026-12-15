@@ -10,7 +10,7 @@ import { signReview, ownerKey } from './reviewReceipt';
 import { uniqueOwner } from './identityReview';
 import { recoveryCases, type RecoveryCase, type ReviewExit } from './rayenRecoveryCases';
 
-export function movementOptions(record: DailyRecord, item: RecoveryCase) {
+export function movementExits(record: DailyRecord, item: RecoveryCase) {
   const patient = record.beds[item.bed];
   if (
     (item.kind !== 'bed' && item.kind !== 'discharge') ||
@@ -26,6 +26,13 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
   const days = calculateOperationalHospitalizedDays(patient.admissionDate, record.date);
   const exits: Parameters<ReviewExit>[0][] = ['discharge', 'transfer'];
   if (days === null || days <= 1) exits.push('cma');
+  return exits;
+}
+
+export function movementOptions(record: DailyRecord, item: RecoveryCase, cases?: RecoveryCase[]) {
+  const exits = movementExits(record, item);
+  if (!exits) return null;
+  const patient = record.beds[item.bed]!;
   const beds = REGULAR_BEDS.filter(({ id }) => {
     const target = record.beds[id];
     return (
@@ -43,7 +50,7 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
       ).isValid
     );
   });
-  const pending = recoveryCases(record);
+  const pending = cases ?? recoveryCases(record);
   const disputed = new Set(pending.filter(c => c.kind === 'identity').map(c => c.bed));
   const swaps =
     REGULAR_BEDS.some(b => b.id === item.bed) &&

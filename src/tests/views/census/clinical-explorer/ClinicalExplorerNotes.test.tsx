@@ -50,6 +50,17 @@ describe('ClinicalExplorerNotes', () => {
     expect(screen.queryByText('Nota sintética 41')).toBeNull();
     expect(mocks.reload).not.toHaveBeenCalled();
   });
+  it('keeps unclassified notes in the full history without assigning a profession', () => {
+    const panel = makePanel(2);
+    delete panel.evolutions[0]!.profession;
+    mocks.panel = panel;
+    render(<ClinicalExplorerNotes {...props} />);
+    expect(screen.getByRole('button', { name: 'Todas (2)' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Otros (0)' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Enfermería (1)' }));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('Nota sintética 2')).toBeVisible();
+  });
   it('resets the batch when changing profession or episode', () => {
     const view = render(<ClinicalExplorerNotes {...props} />);
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar 20 más' }));

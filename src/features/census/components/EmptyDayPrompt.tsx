@@ -1,3 +1,4 @@
+import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
 import type { CensusCopySource } from '../hooks/censusPromptController';
 import React, { useEffect, useState, lazy, Suspense } from 'react';
 import {
@@ -60,21 +61,7 @@ export const EmptyDayPrompt: React.FC<EmptyDayPromptProps> = ({
 }) => {
   // Calendar midnight and the morning clinical handoff can both change eligibility.
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const onInterval = () => {
-      if (document.visibilityState !== 'hidden') refresh();
-    };
-    const interval = window.setInterval(onInterval, 60_000);
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
+  useEffect(() => subscribeVisibleMinute(() => setNow(new Date())), []);
   const diagnosticSource = emptyStateDiagnostic?.source;
   const diagnosticMessage = emptyStateDiagnostic?.message;
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RecoveryCase, ReviewExit } from '../domain/rayenRecoveryCases';
 import { ownerKey } from '../domain/reviewReceipt';
-import { movementOptions } from '../domain/movementReview';
+import type { movementOptions } from '../domain/movementReview';
 
 type Exit = Parameters<ReviewExit>[0];
 const labels = { discharge: 'Alta', transfer: 'Traslado a otro centro', cma: 'Egreso CMA' };
@@ -12,6 +12,7 @@ const choice =
 export function RayenMovementReview({
   record,
   item,
+  options,
   disabled,
   onCancel,
   onConfirm,
@@ -19,6 +20,7 @@ export function RayenMovementReview({
 }: {
   record: DailyRecord;
   item: RecoveryCase;
+  options: ReturnType<typeof movementOptions>;
   disabled: boolean;
   onCancel: () => void;
   onConfirm: (target: string, swapKey?: string) => void;
@@ -26,7 +28,6 @@ export function RayenMovementReview({
 }) {
   const [answer, setAnswer] = useState<'stay' | 'move' | 'exit' | 'swap'>();
   const [target, setTarget] = useState('');
-  const options = movementOptions(record, item);
   const [swapKey, setSwapKey] = useState<string>();
   const peer = record.beds[target];
   const destination =

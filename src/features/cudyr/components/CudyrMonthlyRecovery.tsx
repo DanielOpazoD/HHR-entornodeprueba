@@ -1,3 +1,4 @@
+import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
 import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
 import { useEffect, useRef, useState } from 'react';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -44,17 +45,10 @@ export const CudyrMonthlyRecovery = ({
       return next;
     };
     if (update()) return;
-    const timer = setInterval(() => {
-      if (update()) clearInterval(timer);
-    }, 60_000);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && update()) clearInterval(timer);
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    const stop = subscribeVisibleMinute(() => {
+      if (update()) stop();
+    });
+    return stop;
   }, [month]);
   const start = async () => {
     if (active.current || !closed || disabled) return;
