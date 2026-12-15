@@ -10,9 +10,8 @@ import { SyncPanel } from './SyncPanel';
 import { ConflictPanel } from './ConflictPanel';
 import { PatientDetailModal } from './PatientDetailModal';
 import clsx from 'clsx';
-import { createScopedLogger } from '@/services/utils/loggerScope';
 
-const patientDatabaseManagerLogger = createScopedLogger('PatientDatabaseManager');
+type Cursor = QueryDocumentSnapshot<DocumentData> | null;
 
 export const PatientDatabaseManager: React.FC = () => (
   <PatientDatabaseSession key={useSessionEpoch()} />
@@ -23,14 +22,10 @@ const PatientDatabaseSession = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<MasterPatient | null>(null);
   const [masterIndex, setMasterIndex] = useState<MasterPatient[]>([]);
-  const [isLoadingIndex, setIsLoadingIndex] = useState(false);
-  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
-  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingIndex, setIsLoadingIndex] = useState(true);
+  const [lastDoc, setLastDoc] = useState<Cursor>(null);
   const [indexFailed, setIndexFailed] = useState(false);
-  // The last index read, so «Reintentar» repeats exactly that read.
-  const lastIndexRead = useRef<
-    { term: string } | { reset: boolean; after?: QueryDocumentSnapshot<DocumentData> | null } | null
-  >(null);
+  const retryCursor = useRef<Cursor>(null);
   const requestId = useRef(0);
 
   const {
@@ -38,6 +33,7 @@ const PatientDatabaseSession = () => {
     isMigrating,
     isHarmonizing,
     historyError,
+    isStale,
     analysis,
     migrationResult,
     runAnalysis,
@@ -45,86 +41,53 @@ const PatientDatabaseSession = () => {
     resolveConflict,
   } = usePatientAnalysis();
 
-  const fetchMasterIndex = useCallback(
-    async (reset = false, docToStartAfter?: QueryDocumentSnapshot<DocumentData> | null) => {
-      const currentId = ++requestId.current;
-      lastIndexRead.current = { reset, after: docToStartAfter };
-      setIsLoadingIndex(true);
-      try {
-        const { patients, lastDoc: nextDoc } = await PatientMasterRepository.getPatientsPaginated(
-          30,
-          docToStartAfter || undefined
-        );
-
-        if (currentId !== requestId.current) return;
-        setIndexFailed(false);
-        if (reset) {
-          setMasterIndex(patients);
-        } else {
-          setMasterIndex(prev => {
-            const existingRuts = new Set(prev.map(p => p.rut));
-            const news = patients.filter(p => !existingRuts.has(p.rut));
-            return [...prev, ...news];
-          });
-        }
-
-        setLastDoc(nextDoc);
-        setHasMore(!!nextDoc);
-      } catch (error) {
-        patientDatabaseManagerLogger.error('Failed to fetch master index', error);
-        if (currentId === requestId.current) setIndexFailed(true);
-      } finally {
-        if (currentId === requestId.current) setIsLoadingIndex(false);
+  const readIndex = useCallback(async (term: string, after: Cursor = null) => {
+    const id = ++requestId.current;
+    retryCursor.current = after;
+    setIsLoadingIndex(true);
+    setIndexFailed(false);
+    try {
+      if (term) {
+        const results = await PatientMasterRepository.searchPatients(term);
+        if (id === requestId.current) setMasterIndex(results);
+        return;
       }
-    },
-    []
-  );
-
-  const handleSearch = useCallback(
-    async (term: string) => {
-      setSearchTerm(term);
-      if (term.length > 2) {
-        const currentId = ++requestId.current;
-        lastIndexRead.current = { term };
-        setIsLoadingIndex(true);
-        try {
-          const results = await PatientMasterRepository.searchPatients(term);
-          if (currentId !== requestId.current) return;
-          setMasterIndex(results);
-          setHasMore(false);
-          setIndexFailed(false);
-        } catch {
-          if (currentId === requestId.current) setIndexFailed(true);
-        } finally {
-          if (currentId === requestId.current) setIsLoadingIndex(false);
-        }
-      } else if (term.length === 0) {
-        void fetchMasterIndex(true, null);
-      } else {
-        requestId.current++;
-        setIsLoadingIndex(false);
-        setIndexFailed(false);
-      }
-    },
-    [fetchMasterIndex]
-  );
-
-  const retryIndexRead = () => {
-    const read = lastIndexRead.current;
-    if (!read) return;
-    if ('term' in read) void handleSearch(read.term);
-    else void fetchMasterIndex(read.reset, read.after);
-  };
-
-  const invalidateIndex = useCallback(() => {
-    requestId.current++;
+      const page = await PatientMasterRepository.getPatientsPaginated(30, after ?? undefined);
+      if (id !== requestId.current) return;
+      setLastDoc(page.lastDoc);
+      setMasterIndex(previous => {
+        if (!after) return page.patients;
+        const known = new Set(previous.map(p => p.rut));
+        return [...previous, ...page.patients.filter(p => !known.has(p.rut))];
+      });
+    } catch {
+      if (id === requestId.current) setIndexFailed(true);
+    } finally {
+      if (id === requestId.current) setIsLoadingIndex(false);
+    }
   }, []);
 
+  const term = searchTerm.trim();
+  const retireRead = useCallback(() => {
+    requestId.current++;
+  }, []);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first page uses the same paging routine as «Cargar más» and «Reintentar»
-    void fetchMasterIndex(true, null);
-    return invalidateIndex;
-  }, [fetchMasterIndex, invalidateIndex]);
+    if (term && term.length < 3) return;
+    const timer = window.setTimeout(() => void readIndex(term), term ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      retireRead();
+    };
+  }, [readIndex, retireRead, term]);
+
+  const handleSearch = (value: string) => {
+    setSearchTerm(value);
+    const next = value.trim();
+    if (next === term) return;
+    retireRead();
+    setIndexFailed(false);
+    setIsLoadingIndex(!next || next.length >= 3);
+  };
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
@@ -180,35 +143,42 @@ const PatientDatabaseSession = () => {
           <PatientExplorer
             patients={masterIndex}
             queryFailed={indexFailed}
-            onRetry={retryIndexRead}
+            onRetry={() => readIndex(term, retryCursor.current)}
             searchTerm={searchTerm}
             setSearchTerm={handleSearch}
             isLoading={isLoadingIndex}
             onSelectPatient={setSelectedPatient}
-            hasMore={hasMore && !searchTerm}
-            onLoadMore={() => fetchMasterIndex(false, lastDoc)}
+            hasMore={!!lastDoc && !term}
+            onLoadMore={() => readIndex('', lastDoc)}
           />
         )}
 
+        {activeTab !== 'EXPLORER' && (historyError || isStale) && (
+          <p role="alert" className="mb-3 text-sm text-amber-800">
+            {historyError
+              ? 'No se pudo confirmar todo el historial. Revisa la conexión.'
+              : 'El censo cambió desde el inicio del análisis.'}{' '}
+            Vuelve a analizar el historial antes de sincronizar.
+            {activeTab === 'CONFLICTS' && (
+              <button className="ml-2 underline" onClick={() => setActiveTab('SYNC')}>
+                Ir al análisis
+              </button>
+            )}
+          </p>
+        )}
         {activeTab === 'SYNC' && (
           <SyncPanel
             analysis={analysis}
             isAnalyzing={isAnalyzing}
             isMigrating={isMigrating}
-            blocked={isHarmonizing || historyError}
+            blocked={isHarmonizing || historyError || isStale}
             migrationResult={migrationResult}
             onRunAnalysis={runAnalysis}
             onRunMigration={runMigration}
           />
         )}
 
-        {activeTab === 'CONFLICTS' && historyError && (
-          <p role="alert" className="text-sm text-amber-800">
-            Quedaron fechas sin confirmar. Revisa la conexión y vuelve a analizar el historial antes
-            de reintentar.
-          </p>
-        )}
-        {activeTab === 'CONFLICTS' && (
+        {activeTab === 'CONFLICTS' && !isStale && !historyError && !isMigrating && (
           <ConflictPanel
             conflicts={analysis?.conflicts || []}
             onResolve={resolveConflict}

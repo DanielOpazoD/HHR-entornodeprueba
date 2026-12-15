@@ -51,7 +51,7 @@ describe('usePatientAnalysis — detection & event tracking', () => {
   const dailyRecordReadPort = vi.mocked(defaultDailyRecordReadPort);
   // referenced so the mock handle is created even if this file doesn't assert on it
   void vi.mocked(defaultDailyRecordWritePort);
-  void vi.mocked(defaultPatientMasterWritePort);
+  const write = vi.mocked(defaultPatientMasterWritePort.bulkUpsertPatients);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -59,6 +59,29 @@ describe('usePatientAnalysis — detection & event tracking', () => {
       dailyRecordReadPort.getAvailableDates
     );
     dailyRecordAnalysisPort.getForDate.mockImplementation(dailyRecordReadPort.getForDate);
+  });
+
+  it('rejects a missing indexed day and permits migration only after a complete retry', async () => {
+    const dates = ['2025-01-01', '2025-01-02', '2025-01-03'];
+    dailyRecordReadPort.getAvailableDates.mockResolvedValue(dates);
+    const day = (date: string) =>
+      asRepoRecord({ date, beds: { B1: { rut: '11.111.111-1', patientName: 'Simulado' } } });
+    dailyRecordReadPort.getForDate
+      .mockResolvedValueOnce(day(dates[0]!))
+      .mockResolvedValueOnce(null)
+      .mockImplementation(async date => day(date));
+    write.mockResolvedValue({ successes: 1, errors: 0 });
+    const { result } = renderHook(() => usePatientAnalysis());
+    await act(() => result.current.runAnalysis());
+    await act(() => result.current.runMigration());
+    expect(write).not.toHaveBeenCalled();
+    expect(result.current.analysis).toBeNull();
+    expect(result.current.historyError).toBe(true);
+    await act(() => result.current.runAnalysis());
+    expect(result.current.historyError).toBe(false);
+    expect(result.current.analysis?.totalRecords).toBe(3);
+    await act(() => result.current.runMigration());
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it('should run analysis and detect patients', async () => {
@@ -121,6 +144,8 @@ describe('usePatientAnalysis — detection & event tracking', () => {
 
     expect(result.current.analysis).not.toBeNull();
     expect(result.current.isStale).toBe(true);
+    await act(() => result.current.runMigration());
+    expect(write).not.toHaveBeenCalled();
   });
 
   it('clears the stale flag after analysis is rerun successfully', async () => {
@@ -213,6 +238,8 @@ describe('usePatientAnalysis — detection & event tracking', () => {
 
     expect(result.current.analysis).not.toBeNull();
     expect(result.current.isStale).toBe(true);
+    await act(() => result.current.runMigration());
+    expect(write).not.toHaveBeenCalled();
   });
 
   it('marks analysis stale when the store changes during an in-flight analysis rerun', async () => {

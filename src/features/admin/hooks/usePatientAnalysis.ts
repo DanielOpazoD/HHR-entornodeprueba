@@ -57,13 +57,9 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
   } | null>(null);
   const analysisRef = useRef<AnalysisResult | null>(null);
   const isAnalyzingRef = useRef(false);
-  const storeChangedDuringAnalysisRef = useRef(false);
+  const invalidated = useRef(false);
   const ownSave = useRef<string | undefined>(undefined);
   const [historyError, setHistoryError] = useState(false);
-
-  useEffect(() => {
-    analysisRef.current = analysis;
-  }, [analysis]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -81,14 +77,10 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
         ownSave.current = undefined;
         return;
       }
-      if (isAnalyzingRef.current) {
-        storeChangedDuringAnalysisRef.current = true;
-        return;
-      }
-
-      if (analysisRef.current) {
-        setIsStale(true);
-      }
+      if (!isAnalyzingRef.current && !analysisRef.current) return;
+      invalidated.current = true;
+      setIsStale(true);
+      setMigrationResult(null);
     };
 
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, handleStoreChanged);
@@ -97,8 +89,8 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
 
   const resolveConflict = useCallback(
     async (rut: string, correctName: string, harmonizeHistory: boolean = false) => {
-      if (isHarmonizing || isAnalyzing || isMigrating) return;
-      setHistoryError(false);
+      if (invalidated.current || isHarmonizing || isAnalyzing || isMigrating || historyError)
+        return;
       setIsHarmonizing(harmonizeHistory);
       const repository = resolvedDependencies.dailyRecordRepository;
       const dailyRecordRepository: DailyRecordAnalysisPort = {
@@ -132,7 +124,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
         setIsHarmonizing(false);
       }
     },
-    [analysis, resolvedDependencies, isHarmonizing, isAnalyzing, isMigrating]
+    [analysis, resolvedDependencies, isHarmonizing, isAnalyzing, isMigrating, historyError]
   );
 
   const runAnalysis = useCallback(async () => {
@@ -140,7 +132,8 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
     setHistoryError(false);
     setIsAnalyzing(true);
     isAnalyzingRef.current = true;
-    storeChangedDuringAnalysisRef.current = false;
+    invalidated.current = false;
+    setIsStale(false);
     setAnalysis(null);
     analysisRef.current = null;
     setMigrationResult(null);
@@ -150,12 +143,11 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
         dailyRecordRepository: resolvedDependencies.dailyRecordRepository,
       });
       if (outcome.status === 'failed') {
+        setHistoryError(true);
         patientAnalysisLogger.error(
           'Analysis failed',
           new Error(resolveApplicationOutcomeMessage(outcome, 'Analysis failed'))
         );
-      } else {
-        setIsStale(storeChangedDuringAnalysisRef.current);
       }
       setAnalysis(outcome.data);
       analysisRef.current = outcome.data;
@@ -167,6 +159,9 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
 
   const runMigration = useCallback(async () => {
     if (
+      invalidated.current ||
+      isAnalyzingRef.current ||
+      analysisRef.current !== analysis ||
       historyError ||
       isHarmonizing ||
       isMigrating ||
@@ -187,7 +182,7 @@ export const usePatientAnalysis = (dependencies?: Partial<PatientAnalysisDepende
           new Error(resolveApplicationOutcomeMessage(outcome, 'Migration failed'))
         );
       }
-      if (outcome.data) {
+      if (!invalidated.current && outcome.data) {
         setMigrationResult(outcome.data);
       }
     } finally {

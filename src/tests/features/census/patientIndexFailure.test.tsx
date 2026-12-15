@@ -30,8 +30,9 @@ vi.mock('@/features/census/components/global-search/usePatientSelection', () => 
     resetSelection: vi.fn(),
   }),
 }));
-vi.mock('@/features/admin/hooks/usePatientAnalysis', () => ({ usePatientAnalysis: () => ({}) }));
-vi.mock('@/features/admin/components/internal/SyncPanel', () => ({ SyncPanel: () => null }));
+const analysisMock = vi.hoisted(() => vi.fn(() => ({})));
+vi.mock('@/features/admin/hooks/usePatientAnalysis', () => ({ usePatientAnalysis: analysisMock }));
+
 vi.mock('@/features/admin/components/internal/ConflictPanel', () => ({
   ConflictPanel: () => null,
 }));
@@ -45,6 +46,7 @@ const failureMessage = 'No se pudo consultar el índice de pacientes.';
 const failure = new Error('synthetic unavailable');
 
 beforeEach(() => {
+  analysisMock.mockReturnValue({});
   getDocs.mockReset();
   startAfter.mockClear();
 });
@@ -91,6 +93,22 @@ describe('patient index reads at the SDK boundary', () => {
     expect(screen.queryByText(failureMessage)).not.toBeInTheDocument();
   });
 
+  it('offers another analysis while a stale result cannot be synchronized', async () => {
+    const runAnalysis = vi.fn();
+    analysisMock.mockReturnValue({
+      analysis: { uniquePatients: 1, totalRecords: 2, conflicts: [] },
+      isStale: true,
+      runAnalysis,
+    });
+    getDocs.mockResolvedValue(page);
+    render(<PatientDatabaseManager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sincronización' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('El censo cambió');
+    expect(screen.getByRole('button', { name: /Sincronizar Maestro/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir Análisis' }));
+    expect(runAnalysis).toHaveBeenCalledOnce();
+  });
+
   it('explorer shows an initial failure instead of suggesting synchronization and retries', async () => {
     getDocs.mockRejectedValue(failure);
     render(<PatientDatabaseManager />);
@@ -134,6 +152,20 @@ describe('patient index reads at the SDK boundary', () => {
     getDocs.mockResolvedValue({ docs: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     await screen.findByText(/No hay pacientes sincronizados/);
+  });
+
+  it('queries once for a burst and cancels the last search on unmount', async () => {
+    getDocs.mockResolvedValueOnce({ docs: [] }).mockResolvedValue(page);
+    const view = render(<PatientDatabaseManager />);
+    await screen.findByText(/No hay pacientes sincronizados/);
+    const input = screen.getByPlaceholderText('Buscar por Nombre o RUT...');
+    for (const value of ['alf', 'alfa', 'alfa s', 'alfa si'])
+      fireEvent.change(input, { target: { value } });
+    await screen.findByText(patient.fullName);
+    expect(getDocs).toHaveBeenCalledTimes(2);
+    fireEvent.change(input, { target: { value: 'otro' } });
+    view.unmount();
+    expect(getDocs).toHaveBeenCalledTimes(2);
   });
 
   it('explorer keeps its confirmed empty text', async () => {

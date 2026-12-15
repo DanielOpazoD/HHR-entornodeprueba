@@ -41,7 +41,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
         {!analysis ? (
           <button
             onClick={onRunAnalysis}
-            disabled={isAnalyzing}
+            disabled={isAnalyzing || isMigrating}
             className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-all flex items-center justify-center disabled:opacity-50 shadow-sm"
           >
             {isAnalyzing ? (
@@ -72,6 +72,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               </span>
             </div>
             <button
+              disabled={isMigrating}
               onClick={onRunAnalysis}
               className="w-full text-xs text-slate-400 hover:text-blue-500 font-bold underline transition-colors"
             >

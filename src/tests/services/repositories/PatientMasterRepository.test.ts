@@ -54,6 +54,15 @@ describe('PatientMasterRepository transport failures', () => {
     await expect(repository.getPatientByRut(target.rut)).rejects.toBe(failure);
   });
 
+  it('looks up complete RUTs without scanning names on an exact hit or a confirmed miss', async () => {
+    vi.mocked(firestore.getDoc)
+      .mockResolvedValueOnce({ exists: () => true, data: () => target } as never)
+      .mockResolvedValueOnce({ exists: () => false } as never);
+    expect(await repository.searchPatients('12345678-5')).toEqual([target]);
+    expect(await repository.searchPatients('11.111.111-1')).toEqual([]);
+    expect(firestore.getDocs).not.toHaveBeenCalled();
+  });
+
   it('searchPatients still finds a patient by RUT when the direct index read fails', async () => {
     vi.mocked(firestore.getDoc).mockImplementation(async ref => {
       if ((ref as unknown as { __id: string }).__id === target.rut) throw failure;
