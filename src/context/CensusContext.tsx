@@ -3,13 +3,7 @@ import { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { UseFileOperationsReturn } from '@/hooks/useFileOperations';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
 
-/** What the census email flow gives the app shell and the layout; built by the census feature. */
-export interface UseCensusEmailReturn {
-  // Config modal state
-  showEmailConfig: boolean;
-  setShowEmailConfig: (show: boolean, localOnly?: boolean) => void;
-
-  // Recipients
+export interface CensusEmailRecipients {
   recipients: string[];
   setRecipients: (recipients: string[]) => void;
   recipientLists: GlobalEmailRecipientList[];
@@ -22,6 +16,13 @@ export interface UseCensusEmailReturn {
   isRecipientsSyncing: boolean;
   recipientsSyncError: string | null;
   recipientReview?: import('@/features/census/email/controllers/censusEmailRecipientRuntimeController').RecipientReview;
+}
+
+/** What the census email flow gives the app shell and the layout; built by the census feature. */
+export interface UseCensusEmailReturn extends CensusEmailRecipients {
+  // Config modal state
+  showEmailConfig: boolean;
+  setShowEmailConfig: (show: boolean, localOnly?: boolean) => void;
 
   // Message
   message: string;

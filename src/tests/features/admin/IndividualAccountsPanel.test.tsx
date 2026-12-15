@@ -237,3 +237,23 @@ describe('individual account administration UI', () => {
     expect(callAccount).toHaveBeenCalledTimes(1);
   });
 });
+
+it('hides legacy permissions if the account policy cannot be refreshed', async () => {
+  const { default: RoleManagementPanel } =
+    await import('@/features/admin/components/RoleManagementPanel');
+  render(<RoleManagementPanel />);
+  const legacy = 'Accesos Google y permisos anteriores';
+  expect(await screen.findByText(legacy)).toBeInTheDocument();
+  vi.mocked(callAccount).mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+  expect(await screen.findByText('Error de prueba')).toBeVisible();
+  expect(screen.queryByText(legacy)).toBeNull();
+  vi.mocked(callAccount).mockResolvedValueOnce({
+    accounts: [account],
+    individualOnly: true,
+    recentAudit: [],
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText(account.recoveryEmail)).toBeVisible();
+  expect(screen.queryByText(legacy)).toBeNull();
+});

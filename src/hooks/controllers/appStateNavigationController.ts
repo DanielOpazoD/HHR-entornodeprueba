@@ -1,34 +1,12 @@
 import { readConnectionFragment } from '@/shared/handoff/eloisaConnection';
 import type { ModuleType } from '@/constants/navigationConfig';
 
-// MEDICAL_HANDOFF is only the permission behind the census Excel button: it has no screen, so no
-// path or `?module=` opens it.
-const MODULES_FROM_URL: readonly ModuleType[] = [
-  'CENSUS',
-  'ANALYTICS',
-  'CUDYR',
-  'NURSING_HANDOFF',
-  'AUDIT',
-  'BACKUP_FILES',
-  'PATIENT_MASTER_INDEX',
-  'DATA_MAINTENANCE',
-  'DIAGNOSTICS',
-  'FUNCTIONS_TELEMETRY',
-  'CONFIGURATION',
-  'DATA',
-  'COMMUNICATIONS',
-  'ROLE_MANAGEMENT',
-  'REMINDERS',
-  'AUDIT_DOCUMENTS',
-  'ADMISSION_AUDIT',
-] as const;
-
 export const MODULE_PATH_SEGMENTS: Record<ModuleType, string> = {
   CENSUS: 'census',
   ANALYTICS: 'statistics',
   CUDYR: 'cudyr',
   NURSING_HANDOFF: 'nursing-handoff',
-  MEDICAL_HANDOFF: 'census', // no screen: see MODULES_FROM_URL
+  MEDICAL_HANDOFF: 'census',
   AUDIT: 'audit',
   BACKUP_FILES: 'backup-files',
   PATIENT_MASTER_INDEX: 'patient-master-index',
@@ -44,9 +22,19 @@ export const MODULE_PATH_SEGMENTS: Record<ModuleType, string> = {
   ADMISSION_AUDIT: 'admission-audit',
 };
 
-const MODULE_FROM_PATH_SEGMENT = Object.fromEntries(
-  MODULES_FROM_URL.map(module => [MODULE_PATH_SEGMENTS[module], module])
-) as Record<string, ModuleType>;
+// MEDICAL_HANDOFF grants Excel access but has no screen of its own.
+export const resolveScreenModule = (value: unknown): ModuleType | null =>
+  typeof value === 'string' &&
+  value !== 'MEDICAL_HANDOFF' &&
+  Object.hasOwn(MODULE_PATH_SEGMENTS, value)
+    ? (value as ModuleType)
+    : null;
+
+const MODULE_FROM_PATH_SEGMENT = new Map<string, ModuleType>();
+for (const [name, path] of Object.entries(MODULE_PATH_SEGMENTS)) {
+  const screen = resolveScreenModule(name);
+  if (screen) MODULE_FROM_PATH_SEGMENT.set(path, screen);
+}
 
 export const resolveModuleFromPathname = (pathname: string | undefined): ModuleType | null => {
   const pathSegment = (pathname ?? '/').replace(/^\/+|\/+$/g, '');
@@ -54,11 +42,7 @@ export const resolveModuleFromPathname = (pathname: string | undefined): ModuleT
     return 'CENSUS';
   }
 
-  if (pathSegment && MODULE_FROM_PATH_SEGMENT[pathSegment]) {
-    return MODULE_FROM_PATH_SEGMENT[pathSegment];
-  }
-
-  return null;
+  return MODULE_FROM_PATH_SEGMENT.get(pathSegment) ?? null;
 };
 
 export const resolveInitialModuleFromLocation = ({
@@ -78,12 +62,7 @@ export const resolveInitialModuleFromLocation = ({
   }
 
   const params = new URLSearchParams(search ?? '');
-  const rawModule = params.get('module');
-  if (rawModule && MODULES_FROM_URL.includes(rawModule as ModuleType)) {
-    return rawModule as ModuleType;
-  }
-
-  return 'CENSUS';
+  return resolveScreenModule(params.get('module')) ?? 'CENSUS';
 };
 
 const DATE_SCOPED_MODULES: readonly ModuleType[] = ['CENSUS', 'NURSING_HANDOFF', 'CUDYR'];

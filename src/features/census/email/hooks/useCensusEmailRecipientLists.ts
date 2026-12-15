@@ -1,3 +1,4 @@
+import type { CensusEmailRecipients } from '@/context/CensusContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
@@ -39,20 +40,8 @@ export interface UseCensusEmailRecipientListsParams {
   user: { uid?: string; email?: string | null } | null;
 }
 
-export interface UseCensusEmailRecipientListsReturn {
-  recipientReview?: RecipientReview;
+export interface UseCensusEmailRecipientListsReturn extends CensusEmailRecipients {
   flushRecipients: () => Promise<boolean> | undefined;
-  recipients: string[];
-  setRecipients: (recipients: string[]) => void;
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientListId: string;
-  setActiveRecipientListId: (listId: string) => void;
-  createRecipientList: (name: string) => Promise<void>;
-  renameActiveRecipientList: (name: string) => Promise<void>;
-  deleteRecipientList: (listId: string) => Promise<void>;
-  recipientsSource: 'firebase' | 'local' | 'default';
-  isRecipientsSyncing: boolean;
-  recipientsSyncError: string | null;
 }
 
 const initialSelection = (): RecipientRuntimeState & {

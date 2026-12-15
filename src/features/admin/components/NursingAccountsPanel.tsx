@@ -54,11 +54,7 @@ const actionCopy: Record<AccountAction, { title: string; message: string; done: 
   },
 };
 
-export default function NursingAccountsPanel({
-  onPolicyChange,
-}: {
-  onPolicyChange?: (enabled: boolean) => void;
-}) {
+export default function NursingAccountsPanel({ children }: React.PropsWithChildren) {
   const { role, currentUser } = useAuth();
   const { confirm } = useConfirmDialog();
   const [list, setList] = useState<NursingAccountList>();
@@ -70,15 +66,11 @@ export default function NursingAccountsPanel({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const feedback = React.useRef<HTMLDivElement>(null);
-  const showList = useCallback(
-    (result: NursingAccountList) => {
-      setList(result);
-      setListError('');
-      setNeedsAuth(!!result.writeUntil && result.writeUntil <= Date.now());
-      onPolicyChange?.(result.individualOnly);
-    },
-    [onPolicyChange]
-  );
+  const showList = useCallback((result: NursingAccountList) => {
+    setList(result);
+    setListError('');
+    setNeedsAuth(!!result.writeUntil && result.writeUntil <= Date.now());
+  }, []);
 
   useEffect(() => {
     if (!isAdminAppRole(role)) return;
@@ -397,6 +389,7 @@ export default function NursingAccountsPanel({
               )}
             </div>
           </details>
+          {list.individualOnly === false && children}
         </>
       )}
     </section>

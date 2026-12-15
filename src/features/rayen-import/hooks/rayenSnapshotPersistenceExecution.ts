@@ -1,20 +1,15 @@
+import type { RayenPersistenceContext } from './rayenSnapshotPreviewContracts';
 import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
-import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
-import type { RayenApplyFailureReason, RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
-import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';
 import { classifyRayenApplyFailureReason } from '../observability/rayenSyncDiagnostics';
 import { applyConfirmedRayenImport, isRayenStructuralPlanChangedError } from './confirmRayenImport';
-import { getRayenImportErrorMessage, type RayenImportState } from './rayenImportState';
+import { getRayenImportErrorMessage } from './rayenImportState';
 import {
   matchesRayenStructuralReplan,
   startRayenStructuralReviewTiming,
-  type RayenStructuralReplan,
 } from './rayenStructuralConvergence';
 import {
   executeRayenStructuralPersistence,
@@ -23,16 +18,10 @@ import {
 import {
   isRayenSyncExecutionCurrent,
   rayenSyncExecutionKey,
-  type RayenSyncExecutionAction,
   type RayenSyncExecutionIdentity,
-  type RayenSyncExecutionState,
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
-import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
-import type {
-  ApplyRayenCensusDiff,
-  ConfirmedRayenCensusApplyResult,
-} from './useRayenCensusDiffApplication';
+import type { ConfirmedRayenCensusApplyResult } from './useRayenCensusDiffApplication';
 
 export type CommittedRayenStructuralPersistenceOutcome = Exclude<
   RayenStructuralPersistenceOutcome,
@@ -128,7 +117,7 @@ export type RayenStructuralWritePlan = Pick<
   | 'finalizeHistoricalDischarges'
 >;
 
-interface PersistRayenStructureThenClinicalInput {
+interface PersistRayenStructureThenClinicalInput extends RayenPersistenceContext {
   identity: RayenSyncExecutionIdentity;
   /**
    * The session that began this run. If it changes (another person, or a new generation), the run
@@ -144,23 +133,6 @@ interface PersistRayenStructureThenClinicalInput {
   applyPreviousDays: boolean;
   /** Returns the plan to write, or null when this execution may no longer write it. */
   preparePlan: () => RayenStructuralWritePlan | null;
-  executionRef: RefObject<RayenSyncExecutionState>;
-  dispatchExecution: Dispatch<RayenSyncExecutionAction>;
-  setState: Dispatch<SetStateAction<RayenImportState>>;
-  selectedDateRef?: RefObject<string | undefined>;
-  preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
-  structuralReplanRef: RefObject<RayenStructuralReplan | null>;
-  structuralPersistenceExecutionKeysRef: RefObject<Set<string>>;
-  runSerializedPersistence: <T>(operation: () => Promise<T>) => Promise<T>;
-  dailyRecord: DailyRecordRepositoryPort;
-  isAdmin: boolean;
-  ensureRun: ConfirmedRayenImportInput['ensureRun'];
-  applyDiff: ApplyRayenCensusDiff;
-  loadAuthoritativeStructuralRecord: (date: string) => Promise<DailyRecord>;
-  recordRunPerformance: (delta: RayenSyncPerformanceDelta, runId?: string) => void;
-  failRun: (reason: RayenApplyFailureReason, runId?: string, applyError?: unknown) => Promise<void>;
-  runClinicalStage: (source: ClinicalFillRequest) => Promise<ClinicalStageResult>;
-  monotonicNow?: () => number;
 }
 
 /**
