@@ -14,7 +14,7 @@ const isFieldConflict = (error: ClinicalFillError): boolean =>
   error.source === 'patch' && error.cause === 'batch_field_changed';
 
 /** Episodes the batch left out because a clinical field changed after the run read its base. */
-export const collectBatchFieldConflictEpisodeIds = (summary: ClinicalFillSummary): string[] => [
+const collectBatchFieldConflictEpisodeIds = (summary: ClinicalFillSummary): string[] => [
   ...new Set(
     summary.errors.flatMap(error =>
       isFieldConflict(error) && error.clinicalEpisodeId ? [error.clinicalEpisodeId] : []
@@ -30,7 +30,7 @@ const clinicalFillErrorKey = (error: ClinicalFillError): string =>
  * resolves only their field conflict: it replaces those errors with its own, and every other issue
  * of the attempt, and its staffing inference, stay as they were.
  */
-export const mergeClinicalConflictRetrySummary = (
+const mergeClinicalConflictRetrySummary = (
   attempt: ClinicalFillSummary,
   retry: ClinicalFillSummary,
   retriedEpisodeIds: ReadonlySet<string>

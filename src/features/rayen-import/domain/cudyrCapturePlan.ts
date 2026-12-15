@@ -1,3 +1,6 @@
+import type { ClinicalFillDeps } from '../contracts/clinicalFillContracts';
+import { needsClinicalRead } from '../contracts/clinicalReadSelection';
+import type { ClinicalFillCandidate } from './clinicalFillCandidates';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
 import type {
@@ -21,6 +24,56 @@ export const collectCudyrCaptureEpisodes = (record: DailyRecord): string[] => {
   }
   return [...new Set(episodes.filter((id): id is string => Boolean(id)))];
 };
+
+export function planCudyrReads(
+  record: DailyRecord,
+  eligible: readonly ClinicalFillCandidate[],
+  deps: Pick<
+    ClinicalFillDeps,
+    | 'pendingReads'
+    | 'archiveCudyrCapture'
+    | 'historicalCudyrEpisodeIds'
+    | 'allowedClinicalEpisodeIds'
+  >
+) {
+  const archiveEpisodes = deps.archiveCudyrCapture
+    ? collectCudyrCaptureEpisodes(record)
+    : undefined;
+  const requested = (id: string) => needsClinicalRead(deps.pendingReads, id, 'cudyr');
+  const cudyrEpisodeIds = eligible.flatMap(({ patient }) =>
+    patient.clinicalEpisodeId && requested(patient.clinicalEpisodeId)
+      ? [patient.clinicalEpisodeId]
+      : []
+  );
+  const eligibleEpisodeIds = new Set(eligible.map(({ patient }) => patient.clinicalEpisodeId));
+  const bedEpisodeIds = new Set(
+    Object.values(record.beds).flatMap(patient => [
+      patient.clinicalEpisodeId,
+      patient.clinicalCrib?.clinicalEpisodeId,
+    ])
+  );
+  const historicalCudyrEpisodeIds = (
+    deps.historicalCudyrEpisodeIds ??
+    (deps.allowedClinicalEpisodeIds
+      ? cudyrEpisodeIds
+      : (archiveEpisodes ?? collectCudyrCaptureEpisodes(record)))
+  ).filter(id => requested(id) && (eligibleEpisodeIds.has(id) || !bedEpisodeIds.has(id)));
+  // Only an explicit retry within the same run can prove CUDYR is already complete.
+  // A full run still archives the entire census, including active discharges and cribs.
+  const needsCudyr = cudyrEpisodeIds.length > 0 || historicalCudyrEpisodeIds.length > 0;
+  const captureEpisodes =
+    deps.pendingReads && eligible.length > 0 && !needsCudyr ? [] : (archiveEpisodes ?? []);
+  const historicalOnlyCount = new Set(
+    historicalCudyrEpisodeIds.filter(id => !eligibleEpisodeIds.has(id))
+  ).size;
+  return {
+    captureEpisodes,
+    cudyrEpisodeIds,
+    historicalCudyrEpisodeIds,
+    historicalOnlyCount,
+    needsRead: needsCudyr || captureEpisodes.length > 0,
+  };
+}
 
 export const buildCudyrCaptureParts = ({
   authorityDate,

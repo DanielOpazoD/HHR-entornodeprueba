@@ -1,6 +1,5 @@
 import { canReviewCase, reviewHistory } from '../domain/reviewHistory';
 import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
-import { signReview, deviceSummary } from '../domain/reviewReceipt';
 import { identityPatch } from '../domain/identityReview';
 import { RayenIdentityReview } from './RayenIdentityReview';
 import { useReviewedBedMove } from '../hooks/useReviewedBedMove';
@@ -29,15 +28,9 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import { canEditAppModule, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { flushPendingCensusEdits, useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
-import {
-  deviceEvidence,
-  recoveryCases,
-  recoveryCaseKey,
-  reviewField,
-  type RecoveryCase,
-} from '../domain/rayenRecoveryCases';
+import { recoveryCases, recoveryCaseKey, type RecoveryCase } from '../domain/rayenRecoveryCases';
 import { RayenDeviceReview } from './RayenDeviceReview';
-import { reviewDevices, type DeviceDecision } from '../domain/deviceReview';
+import { deviceReviewPatch, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
 
 const actions = {
@@ -142,10 +135,8 @@ export function RayenRecoveryModal({
         onReviewExit(exit, item.bed, base.beds[item.bed]!, allowed);
         return;
       }
-      const prefix = 'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.');
-      const path = prefix + reviewField[item.kind];
       const at = new Date().toISOString();
-      const patch: DailyRecordPatch = {};
+      let patch: DailyRecordPatch | undefined;
       let moved;
       const receipt = {
         episode: item.episode,
@@ -158,42 +149,17 @@ export function RayenRecoveryModal({
       };
       if (item.kind === 'identity') {
         if (!document || !stability?.canEditField?.('rut')) throw new Error();
-        Object.assign(patch, identityPatch(base, item, document, receipt));
+        patch = identityPatch(base, item, document, receipt);
       } else if (item.kind === 'devices') {
         if (!decision) throw new Error();
-        const patient = item.crib ? base.beds[item.bed]?.clinicalCrib : base.beds[item.bed];
-        if (!patient) throw new Error();
-        const { next, active, changes } = reviewDevices(
-          patient,
-          decision,
-          day,
-          at,
-          currentUser.uid
-        );
-        if (next !== patient) {
-          patch[prefix + 'devices'] = next.devices;
-          patch[prefix + 'deviceDetails'] = next.deviceDetails;
-          patch[prefix + 'deviceInstanceHistory'] = next.deviceInstanceHistory;
-        }
-        patch[path] = {
-          ...signReview(
-            next,
-            receipt,
-            patient.deviceReview,
-            [deviceSummary({ ...receipt, active }), ...changes].join(' · '),
-            deviceSummary(patient.deviceReview)
-          ),
-          evidence: deviceEvidence(next),
-          active,
-          sourceEvidence: item.sourceEvidence ?? '',
-        };
+        patch = deviceReviewPatch(base, item, decision, receipt);
       } else if (target && target !== item.bed) {
         moved = await moveBed(base, item, target, receipt, session, swapKey);
       } else {
         if (!target) throw new Error();
-        Object.assign(patch, movementPatch(base, item, target, receipt));
+        patch = movementPatch(base, item, target, receipt);
       }
-      if (Object.keys(patch).length)
+      if (patch)
         await patchRecord(patch, {
           consistency: 'remote_confirmed',
           requireAtomicCas: true,
@@ -215,38 +181,31 @@ export function RayenRecoveryModal({
           : undefined
       );
       if (target && target !== item.bed) {
-        const other = base.beds[target];
-        if (swapKey && other)
+        const auditMove = (sourceBed: string, targetBed: string) => {
+          const patient = base.beds[sourceBed];
+          if (!patient) return;
           auditPatientMovement(
-            item.bed,
+            targetBed,
             buildBedMovementAuditDetails({
               movementKind: 'move',
-              sourceBed: target,
-              targetBed: item.bed,
-              patientName: other.patientName,
-              diagnosis: other.pathology,
-              previousLocation: other.location,
-              newLocation: item.patient.location,
+              sourceBed,
+              targetBed,
+              patientName: patient.patientName,
+              diagnosis: patient.pathology,
+              previousLocation: patient.location,
+              newLocation: base.beds[targetBed]?.location,
             }),
-            other.rut
+            patient.rut
           );
-        auditPatientMovement(
-          target,
-          buildBedMovementAuditDetails({
-            movementKind: 'move',
-            sourceBed: item.bed,
-            targetBed: target,
-            patientName: item.patient.patientName,
-            diagnosis: item.patient.pathology,
-            previousLocation: item.patient.location,
-            newLocation: base.beds[target]?.location,
-          }),
-          item.patient.rut
-        );
+        };
+        if (swapKey) auditMove(target, item.bed);
+        auditMove(item.bed, target);
       }
       // Only navigate after confirmation. The key must still match a live case;
       // never keep a patient snapshot or auto-confirm the following question.
-      const remaining = item.correctingAt ? [] : recoveryCases(moved ?? applyPatches(base, patch));
+      const remaining = item.correctingAt
+        ? []
+        : recoveryCases(patch ? applyPatches(base, patch) : moved);
       const next = remaining.find(c => c.episode === item.episode) ?? remaining[0];
       setEditing(next ? recoveryCaseKey(next) : '');
       setMessage(

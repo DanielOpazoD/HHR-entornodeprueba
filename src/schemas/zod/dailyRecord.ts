@@ -22,6 +22,7 @@ import {
   CLINICAL_READ_ERROR_CODES,
   RAYEN_SYNC_ISSUE_REASONS,
   RAYEN_SYNC_ISSUE_SOURCES,
+  RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS,
 } from '@/types/domain/rayenSync';
 
 export const HandoffSharedChecklistSchema = z.object({
@@ -254,25 +255,7 @@ const RayenSyncStructuralReviewSchema = z.object({
               undefined
             )
           ),
-          reason: z.catch(
-            z.enum([
-              'unconfirmed-principal-bed',
-              'principal-bed-collision',
-              'cma-physical-bed-collision',
-              'occupied-local-bed',
-              'historical-reconstruction',
-              'previous-census-continuity',
-              'historical-admission-evidence',
-              'unverified-report-row',
-              'episode-less-report-row',
-              'report-predates-admission',
-              'crib-conflict-blocks-discharge',
-              'admission-date-policy',
-              'structural-write-rejected',
-              'unclassified',
-            ]),
-            'unclassified'
-          ),
+          reason: z.catch(z.enum(RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS), 'unclassified'),
         })
       )
       .check(z.maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))

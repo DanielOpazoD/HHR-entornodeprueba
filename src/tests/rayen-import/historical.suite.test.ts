@@ -7,11 +7,7 @@ import {
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import {
-  classifyCensusSyncTargetDay,
-  isSupportedCensusSyncDay,
-  resolveCensusSyncTarget,
-} from '@/features/rayen-import/domain/historicalCensusSync';
+import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import {
   computePreviousDayEdits,
@@ -310,8 +306,7 @@ describe('historicalCensusSync', () => {
         clinicalDay: '2026-09-14',
         lookbackDays: 0,
       });
-      expect(isSupportedCensusSyncDay('2026-09-15', beforeWeekdayHandoff)).toBe(true);
-      expect(isSupportedCensusSyncDay('2026-09-16', beforeWeekdayHandoff)).toBe(false);
+      expect(kindOf('2026-09-16', beforeWeekdayHandoff)).toBe('unsupported');
     });
 
     it.each([
@@ -341,15 +336,12 @@ describe('historicalCensusSync', () => {
 
     it('supports current and past days while rejecting future and malformed dates', () => {
       const now = new Date('2026-07-16T18:00:00.000Z');
-      expect(isSupportedCensusSyncDay('2026-07-16', now)).toBe(true);
+      expect(kindOf('2026-07-16', now)).toBe('current');
       expect(lookbackOf('2026-07-15', now)).toBe(1);
-      expect(isSupportedCensusSyncDay('2026-07-15', now)).toBe(true);
-      expect(kindOf('2026-07-09', now)).toBe('historical');
-      expect(isSupportedCensusSyncDay('2026-07-09', now)).toBe(true);
-      expect(isSupportedCensusSyncDay('2026-07-08', now)).toBe(true);
-      expect(isSupportedCensusSyncDay('2026-07-17', now)).toBe(false);
-      expect(isSupportedCensusSyncDay('2026-02-31', now)).toBe(false);
-      expect(classifyCensusSyncTargetDay('2026-07-09', now)).toBe('historical');
+      expect(kindOf('2026-07-15', now)).toBe('historical');
+      expect(kindOf('2026-07-08', now)).toBe('historical');
+      expect(kindOf('2026-07-17', now)).toBe('unsupported');
+      expect(kindOf('2026-02-31', now)).toBe('unsupported');
       expect(resolveCensusSyncTarget('2026-07-09', now)).toMatchObject({
         clinicalDay: '2026-07-16',
         kind: 'historical',

@@ -68,14 +68,6 @@ export const resolveCensusSyncTarget = (
   return { kind, calendarDay, clinicalDay, lookbackDays };
 };
 
-export const classifyCensusSyncTargetDay = (
-  censusIsoDay: string,
-  now: Date = new Date()
-): CensusSyncTargetKind => resolveCensusSyncTarget(censusIsoDay, now).kind;
-
-export const isSupportedCensusSyncDay = (censusIsoDay: string, now: Date = new Date()): boolean =>
-  classifyCensusSyncTargetDay(censusIsoDay, now) !== 'unsupported';
-
 const occupiedPatientCount = (record: DailyRecord): number =>
   Object.values(record.beds).reduce((count, bed) => {
     const primary = bed.patientName?.trim() ? 1 : 0;

@@ -1,3 +1,8 @@
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import type { RayenManualReview } from '@/types/domain/rayenSync';
+import { deviceEvidence, type RecoveryCase } from './rayenRecoveryCases';
+import { signReview, deviceSummary } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
 import type { DeviceInstance } from '@/types/domain/devices';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
@@ -183,4 +188,53 @@ export function reviewDevices(
       ? { ...patient, devices: [...devices], deviceDetails, deviceInstanceHistory: history }
       : patient;
   return { next, active, changes };
+}
+
+/** Confirming the current set signs a receipt without rewriting unchanged installations. */
+export function deviceReviewPatch(
+  base: DailyRecord,
+  item: RecoveryCase,
+  decision: DeviceDecision,
+  receipt: RayenManualReview
+): DailyRecordPatch {
+  const prefix = 'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.');
+  const patch: DailyRecordPatch = {};
+  const patient = item.crib ? base.beds[item.bed]?.clinicalCrib : base.beds[item.bed];
+  if (
+    item.kind !== 'devices' ||
+    !patient ||
+    patient.clinicalEpisodeId !== item.episode ||
+    receipt.episode !== item.episode ||
+    receipt.day !== base.date ||
+    receipt.runId !== item.runId ||
+    receipt.evidence !== item.evidence ||
+    deviceEvidence(patient) !== item.evidence
+  )
+    throw new Error('Cambió la revisión de dispositivos.');
+  const { next, active, changes } = reviewDevices(
+    patient,
+    decision,
+    receipt.day,
+    receipt.at,
+    receipt.actorId
+  );
+  if (next !== patient) {
+    patch[prefix + 'devices'] = next.devices;
+    patch[prefix + 'deviceDetails'] = next.deviceDetails;
+    patch[prefix + 'deviceInstanceHistory'] = next.deviceInstanceHistory;
+  }
+  patch[prefix + 'deviceReview'] = {
+    ...signReview(
+      next,
+      receipt,
+      patient.deviceReview,
+      [deviceSummary({ ...receipt, active }), ...changes].join(' · '),
+      deviceSummary(patient.deviceReview)
+    ),
+    evidence: deviceEvidence(next),
+    active,
+    sourceEvidence: item.sourceEvidence ?? '',
+  };
+
+  return patch;
 }

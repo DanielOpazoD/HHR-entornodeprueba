@@ -23,7 +23,7 @@ import {
 import { DailyRecordSchema, RayenSyncEventSchema } from '@/schemas/zod/dailyRecord';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
-import type { RayenSyncEvent } from '@/types/domain/rayenSync';
+import { RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS, type RayenSyncEvent } from '@/types/domain/rayenSync';
 import { describe, expect, it } from 'vitest';
 
 describe('rayenSyncDiagnosticReport', () => {
@@ -57,6 +57,17 @@ describe('rayenSyncDiagnosticReport', () => {
     },
   };
 
+  it('conserva cada motivo estructural y admite motivos de versiones futuras', () => {
+    for (const reason of [...RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS, 'future-reason']) {
+      const stored = RayenSyncEventSchema.parse({
+        ...event,
+        structuralReview: { ...event.structuralReview, issues: [{ bedId: 'R1', reason }] },
+      });
+      expect(stored.structuralReview?.issues?.[0]?.reason).toBe(
+        reason === 'future-reason' ? 'unclassified' : reason
+      );
+    }
+  });
   describe('explicit clinical diagnostic export', () => {
     it('persists and exports network failure independently of initial readiness', () => {
       const parsed = RayenSyncEventSchema.parse({

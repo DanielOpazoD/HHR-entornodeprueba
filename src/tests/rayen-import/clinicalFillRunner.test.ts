@@ -100,6 +100,48 @@ const patientError = (
 });
 
 describe('runClinicalFill', () => {
+  it.each(['devices', 'history', 'cudyr', 'unknown', 'full'] as const)(
+    'limita el archivo CUDYR según la evidencia del reintento (%s)',
+    async kind => {
+      const day = record({ R1: { encId: 'E1' }, R2: { encId: 'E2' } });
+      const archive = vi.fn().mockResolvedValue('persisted');
+      const recover = vi.fn().mockResolvedValue({ current: new Map(), previous: [], errors: [] });
+      const deps = okDeps({
+        allowedClinicalEpisodeIds: ['E1'],
+        historicalCudyrEpisodeIds: ['E1'],
+        pendingReads:
+          kind === 'full' ? undefined : kind === 'unknown' ? { E2: ['devices'] } : { E1: [kind] },
+        archiveCudyrCapture: archive,
+        recoverMissingCudyr: recover,
+      });
+      await runClinicalFill(day, day.date, deps);
+      const skip = kind === 'devices' || kind === 'history';
+      expect(deps.fetchCudyrCategories).toHaveBeenCalledTimes(skip ? 0 : 1);
+      expect(archive).toHaveBeenCalledTimes(skip ? 0 : 2);
+      expect(recover).toHaveBeenCalledTimes(skip ? 0 : 1);
+      if (kind === 'devices') expect(deps.fetchDeviceReport).toHaveBeenCalledOnce();
+      if (kind === 'history') expect(deps.fetchHistoryScales).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('conserva la consulta histórica de un egreso aunque la cama solo reintente dispositivos', async () => {
+    const day = record({ R1: { encId: 'E1' } });
+    day.discharges = [{ clinicalEpisodeId: 'previous' }] as DailyRecord['discharges'];
+    const archive = vi.fn().mockResolvedValue('persisted');
+    const recover = vi.fn().mockResolvedValue({ current: new Map(), previous: [], errors: [] });
+    const deps = okDeps({
+      allowedClinicalEpisodeIds: ['E1'],
+      historicalCudyrEpisodeIds: ['E1', 'previous'],
+      pendingReads: { E1: ['devices'] },
+      archiveCudyrCapture: archive,
+      recoverMissingCudyr: recover,
+    });
+    await runClinicalFill(day, day.date, deps);
+    expect(deps.fetchCudyrCategories).toHaveBeenCalledOnce();
+    expect(recover).toHaveBeenCalledExactlyOnceWith(day, ['previous'], expect.anything());
+    expect(archive).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps a clinically closed bed pending administration without requiring forms or importing history scores', async () => {
     const day = record({ R3: { encId: 'E1' } });
     day.beds.R3.dischargeVerification = {

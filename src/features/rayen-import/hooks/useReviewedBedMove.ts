@@ -30,17 +30,16 @@ export function useReviewedBedMove() {
       day,
       async dailyRecordWriteLease => {
         session.check();
-        const [remote, local] = await Promise.all([
-          dailyRecord.getAuthoritativeForDate(day),
-          dailyRecord.getLocalForDateWithMeta(day),
-        ]);
+        const local = await dailyRecord.getLocalForDateWithMeta(day);
+        session.check();
+        if (local.hasPendingWritesForDate || local.writeState !== 'none')
+          throw new Error('Revisa los cambios locales antes de mover al paciente.');
+        const remote = await dailyRecord.getAuthoritativeForDate(day);
         session.check();
         if (
           !remote?.lastUpdated ||
           remote.date !== day ||
           remote.lastUpdated !== base.lastUpdated ||
-          local.hasPendingWritesForDate ||
-          local.writeState !== 'none' ||
           !remote.beds[target] ||
           !base.beds[target] ||
           ownerKey(base.beds[target]) !== ownerKey(remote.beds[target]) ||
