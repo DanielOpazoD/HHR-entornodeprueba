@@ -164,6 +164,25 @@ describe('HandoffView Component', () => {
     expect(screen.queryByRole('button', { name: /^CUDYR$/i })).not.toBeInTheDocument();
   });
 
+  it('includes the active extra bed in the night annex synchronously at print time', () => {
+    const record = createMockRecord('2024-12-11');
+    record.activeExtraBeds = ['E1'];
+    record.beds.E1 = createMockPatient({ bedId: 'E1', patientName: 'Cama adicional visible' });
+    record.beds.E2 = createMockPatient({ bedId: 'E2', patientName: 'Cama adicional oculta' });
+    const { container } = render(
+      <HandoffView ui={createMockUIState({ selectedShift: 'night' })} />,
+      { contextValue: createMockDailyRecordContext(record) }
+    );
+
+    const annex = () => container.querySelector('.handoff-cudyr-print');
+    expect(annex()).toBeNull();
+    fireEvent(window, new Event('beforeprint'));
+    expect(annex()).toHaveTextContent('Cama adicional visible');
+    expect(annex()).not.toHaveTextContent('Cama adicional oculta');
+    fireEvent(window, new Event('afterprint'));
+    expect(annex()).toBeNull();
+  });
+
   it('displays patients based on shift boundaries', () => {
     const record = createMockRecord('2024-12-11');
     record.beds = {};

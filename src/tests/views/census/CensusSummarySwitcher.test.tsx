@@ -5,7 +5,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { CensusSummarySwitcher } from '@/features/census/components/CensusSummarySwitcher';
 
 const reads = vi.hoisted(() => vi.fn());
-vi.mock('@/features/cudyr', () => ({
+vi.mock('@/features/cudyr/public', () => ({
   CudyrMonthlyIndicator: ({ date }: { date: string }) => {
     reads(date);
     return <section aria-label="Cumplimiento CUDYR mensual">83% · {date}</section>;

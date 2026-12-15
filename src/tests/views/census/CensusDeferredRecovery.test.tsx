@@ -37,7 +37,7 @@ vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
 }));
-vi.mock('@/features/cudyr', () => ({
+vi.mock('@/features/cudyr/public', () => ({
   CudyrMonthlyIndicator: ({ date }: { date: string }) => (
     <section aria-label="CUDYR recuperado">{date}</section>
   ),

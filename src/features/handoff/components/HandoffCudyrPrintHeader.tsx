@@ -1,6 +1,6 @@
 import React from 'react';
 import { ClipboardList } from 'lucide-react';
-import { CUDYR_NIGHT_REFERENCE_TIME_LABEL } from '@/features/cudyr';
+import { CUDYR_NIGHT_REFERENCE_TIME_LABEL } from '@/domain/cudyr/cudyrEligibility';
 import { formatDateTimeCL } from '@/utils/dateDisplayUtils';
 
 export const HandoffCudyrPrintHeader: React.FC<{

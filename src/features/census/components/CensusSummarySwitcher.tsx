@@ -6,7 +6,7 @@ import type { ComponentProps } from 'react';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 
 const MonthlyCudyr = lazyWithRetry(() =>
-  import('@/features/cudyr').then(module => ({
+  import('@/features/cudyr/public').then(module => ({
     default: module.CudyrMonthlyIndicator,
   }))
 );

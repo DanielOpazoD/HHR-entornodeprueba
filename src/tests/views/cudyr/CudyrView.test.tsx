@@ -2,7 +2,7 @@
 import { confirmedReportInput } from '@/tests/services/cudyr/reportFixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
-import { CudyrView } from '@/features/cudyr/components/CudyrView';
+import { CudyrView } from '@/features/cudyr';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput, reportPatient, reportRecord } from '@/tests/services/cudyr/reportFixtures';
 const mocks = vi.hoisted(() => ({

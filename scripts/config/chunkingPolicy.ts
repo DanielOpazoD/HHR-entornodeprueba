@@ -323,6 +323,9 @@ export const chunkForModule = (
   ) {
     return 'replanRayenStructure';
   }
+  // The offline handoff needs both calculations, independently of the CUDYR screens.
+  if (has('/src/services/cudyr/CudyrScoreUtils.ts') || has('/src/services/cudyr/cudyrSummary.ts'))
+    return 'cudyrSummary';
   if (has('/src/features/audit-documents/')) return 'audit-documents';
   // Keep the menu controls shared by both shells independent of the login bundle.
   if (
