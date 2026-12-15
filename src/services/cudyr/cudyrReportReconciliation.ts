@@ -76,10 +76,12 @@ export const cudyrCaptureState = (
 };
 
 /** Source egreso, its later entry timestamp, epicrisis and verified physical departure are distinct facts. */
-export const reconcileCudyrDischarge = (row: CudyrReportRow): CudyrReportRow => {
+export const reconcileCudyrDischarge = (
+  row: CudyrReportRow,
+  cutoffInstant = cudyrReferenceInstant(row.date)
+): CudyrReportRow => {
   // CUD-04: discharge eligibility uses the fixed 01:00 D+1 cutoff, never a deferred morning entry
   // time (08:00-11:59) or an early evening application time.
-  const cutoffInstant = cudyrReferenceInstant(row.date);
   const cutoff = cutoffInstant
     ? readClinicalTimestamp(cutoffInstant)
     : row.referenceAt
@@ -117,8 +119,10 @@ export const reconcileCudyrDischarge = (row: CudyrReportRow): CudyrReportRow => 
   // independently resolves the case too, it remains hidden from the daily list.
   const resolvedSystemDeparture =
     !actual ||
-    reconcileCudyrDischarge({ ...row, correction: undefined, resolvedSystemDeparture: false })
-      .resolvedSystemDeparture === true;
+    reconcileCudyrDischarge(
+      { ...row, correction: undefined, resolvedSystemDeparture: false },
+      cutoffInstant
+    ).resolvedSystemDeparture === true;
   // The census night excludes all effective departures on/before its calendar day,
   // even if an evaluation was recorded earlier that day. Later days stay independent.
   if (departure.date <= row.date)

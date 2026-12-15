@@ -1,3 +1,4 @@
+import { groupBy } from './cudyrArchiveCoverage';
 import type { CudyrHistoryObservation, CudyrSourceEvaluation } from '@/types/domain/cudyrHistory';
 import type { CudyrReportEvaluation } from '@/types/domain/cudyrReport';
 import type { PatientData } from '@/types/domain/patient';
@@ -83,7 +84,6 @@ const commonReferenceAt = (values: string[]): string | undefined => {
 /** Observations are versions, not independent daily applications. Opaque version tokens never order them. */
 export const selectCudyrReportEvaluation = (
   date: string,
-  episode: string,
   patients: Pick<
     Partial<PatientData>,
     'evaluationScores' | 'cudyr' | 'clinicalEpisodeId' | 'rut' | 'patientName'
@@ -117,15 +117,7 @@ export const selectCudyrReportEvaluation = (
     items: item.items,
     metadataWarning: 'Instantánea diaria; no tiene identificador de observación archivada.',
   });
-  const events = new Map<string, CudyrHistoryObservation[]>();
-  observations
-    .filter(
-      item =>
-        Boolean(episode) &&
-        item.censusDate === date &&
-        item.evaluation.clinicalEpisodeId === episode
-    )
-    .forEach(item => events.set(item.eventKey, [...(events.get(item.eventKey) || []), item]));
+  const events = groupBy(observations, item => item.eventKey);
   if (adjustments.length) {
     const signatures = new Set(adjustments.map(item => JSON.stringify(item)));
     const selected = adjustments[0]!;

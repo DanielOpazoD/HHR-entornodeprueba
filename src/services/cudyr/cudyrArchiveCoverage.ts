@@ -3,7 +3,7 @@ import { getNextDay } from '@/utils/clinicalDayUtils';
 import type { CudyrCaptureReceipt } from '@/types/domain/cudyrCapture';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 
-function groupBy<T>(values: T[], key: (value: T) => string) {
+export function groupBy<T>(values: T[], key: (value: T) => string) {
   const groups = new Map<string, T[]>();
   for (const value of values) {
     const id = key(value);
