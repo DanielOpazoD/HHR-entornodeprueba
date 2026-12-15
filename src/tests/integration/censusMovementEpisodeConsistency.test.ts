@@ -66,6 +66,49 @@ const createRecord = (
 };
 
 describe('movement episode isolation through persistence preparation', () => {
+  it('keeps a newly confirmed discharge in the local record and the outgoing patch', () => {
+    const discharged = createRecord('discharge', 'ep-current');
+    const current = DataFactory.createMockDailyRecord(date);
+    current.beds.R1 = discharged.beds.R1;
+
+    const { record, mergedPatches } = preparePatchedRecordPersistence(current, date, {
+      discharges: discharged.discharges,
+    });
+
+    expect(record.beds.R1.patientName).toBe('');
+    expect(mergedPatches['beds.R1']).toMatchObject({ patientName: '' });
+    expect(current.beds.R1.patientName).toBe('Paciente Sintetico');
+  });
+
+  it('repairs mother and crib identifiers while keeping the original census unchanged', () => {
+    const current = DataFactory.createMockDailyRecord(date);
+    const crib = { ...createPatient(' ep-crib '), bedId: 'R2' };
+    current.beds.R1 = {
+      ...createPatient('ep-mother'),
+      bedId: 'R2',
+      clinicalCrib: crib,
+      hasCompanionCrib: true,
+    };
+
+    const { record, mergedPatches } = preparePatchedRecordPersistence(current, date, {
+      'beds.R1.clinicalCrib.pathology': 'Actualizado',
+    });
+
+    expect(record.beds.R1).toMatchObject({
+      bedId: 'R1',
+      clinicalEpisodeId: 'ep-mother',
+      clinicalCrib: { bedId: 'R1', clinicalEpisodeId: 'ep-crib', pathology: 'Actualizado' },
+    });
+    expect(mergedPatches).toMatchObject({
+      'beds.R1.bedId': 'R1',
+      'beds.R1.clinicalCrib.bedId': 'R1',
+      'beds.R1.clinicalCrib.clinicalEpisodeId': 'ep-crib',
+      'beds.R1.clinicalCrib.pathology': 'Actualizado',
+    });
+    expect(current.beds.R1.bedId).toBe('R2');
+    expect(crib).toMatchObject({ bedId: 'R2', clinicalEpisodeId: ' ep-crib ' });
+  });
+
   it.each(['discharge', 'transfer', 'cma'] as const)(
     'preserves an undocumented readmission when a prior %s has the same name and date',
     kind => {

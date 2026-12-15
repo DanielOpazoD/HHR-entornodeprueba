@@ -6572,9 +6572,9 @@ var parseDailyRecordWithDefaultsReport = (data, docId) => {
 };
 
 // src/utils/recordInvariants.ts
+var extraBedIds = new Set(EXTRA_BEDS.map((bed) => bed.id));
 var normalizeDailyRecordInvariants = (record2) => {
   const patches = {};
-  const extraBedIds = new Set(EXTRA_BEDS.map((bed) => bed.id));
   const updatedBeds = record2.beds ? { ...record2.beds } : {};
   let bedsModified = !record2.beds;
   BEDS.forEach((bed) => {
@@ -6587,27 +6587,17 @@ var normalizeDailyRecordInvariants = (record2) => {
   });
   Object.entries(updatedBeds).forEach(([bedId, patient]) => {
     if (!patient) return;
-    let patientModified = false;
-    const updatedPatient = { ...patient };
-    if (updatedPatient.bedId !== bedId) {
-      updatedPatient.bedId = bedId;
-      patches[`beds.${bedId}.bedId`] = bedId;
-      patientModified = true;
+    const crib = patient.clinicalCrib;
+    const fixCrib = crib && crib.bedId !== bedId;
+    if (patient.bedId === bedId && !fixCrib) return;
+    const updatedPatient = { ...patient, bedId };
+    if (patient.bedId !== bedId) patches[`beds.${bedId}.bedId`] = bedId;
+    if (fixCrib) {
+      updatedPatient.clinicalCrib = { ...crib, bedId };
+      patches[`beds.${bedId}.clinicalCrib.bedId`] = bedId;
     }
-    if (updatedPatient.clinicalCrib) {
-      if (updatedPatient.clinicalCrib.bedId !== bedId) {
-        updatedPatient.clinicalCrib = {
-          ...updatedPatient.clinicalCrib,
-          bedId
-        };
-        patches[`beds.${bedId}.clinicalCrib.bedId`] = bedId;
-        patientModified = true;
-      }
-    }
-    if (patientModified) {
-      updatedBeds[bedId] = updatedPatient;
-      bedsModified = true;
-    }
+    updatedBeds[bedId] = updatedPatient;
+    bedsModified = true;
   });
   let updatedActiveExtraBeds = record2.activeExtraBeds;
   let extraBedsModified = false;

@@ -3,17 +3,17 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { BEDS, EXTRA_BEDS } from '@/constants/beds';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
+const extraBedIds = new Set(EXTRA_BEDS.map(bed => bed.id));
+
 export const normalizeDailyRecordInvariants = <T extends DailyRecordBedLayoutState>(
   record: T
 ): { record: T; patches: DailyRecordPatch } => {
-  // 1. Create a shallow copy of the record and its beds to ensure purity
   const patches: DailyRecordPatch = {};
-  const extraBedIds = new Set(EXTRA_BEDS.map(bed => bed.id));
 
   const updatedBeds = record.beds ? { ...record.beds } : {};
   let bedsModified = !record.beds;
 
-  // 2. Ensure all standard beds exist
+  // Ensure all standard beds exist
   BEDS.forEach(bed => {
     if (!updatedBeds[bed.id]) {
       const empty = createEmptyPatient(bed.id);
@@ -23,37 +23,25 @@ export const normalizeDailyRecordInvariants = <T extends DailyRecordBedLayoutSta
     }
   });
 
-  // 3. Check and repair patient invariants (bedId consistency)
+  // Copy only patients whose bed or crib needs a correction.
   Object.entries(updatedBeds).forEach(([bedId, patient]) => {
     if (!patient) return;
 
-    let patientModified = false;
-    const updatedPatient = { ...patient };
+    const crib = patient.clinicalCrib;
+    const fixCrib = crib && crib.bedId !== bedId;
+    if (patient.bedId === bedId && !fixCrib) return;
 
-    if (updatedPatient.bedId !== bedId) {
-      updatedPatient.bedId = bedId;
-      patches[`beds.${bedId}.bedId`] = bedId;
-      patientModified = true;
+    const updatedPatient = { ...patient, bedId };
+    if (patient.bedId !== bedId) patches[`beds.${bedId}.bedId`] = bedId;
+    if (fixCrib) {
+      updatedPatient.clinicalCrib = { ...crib, bedId };
+      patches[`beds.${bedId}.clinicalCrib.bedId`] = bedId;
     }
-
-    if (updatedPatient.clinicalCrib) {
-      if (updatedPatient.clinicalCrib.bedId !== bedId) {
-        updatedPatient.clinicalCrib = {
-          ...updatedPatient.clinicalCrib,
-          bedId: bedId,
-        };
-        patches[`beds.${bedId}.clinicalCrib.bedId`] = bedId;
-        patientModified = true;
-      }
-    }
-
-    if (patientModified) {
-      updatedBeds[bedId] = updatedPatient;
-      bedsModified = true;
-    }
+    updatedBeds[bedId] = updatedPatient;
+    bedsModified = true;
   });
 
-  // 4. Validate extra beds
+  // Validate extra beds
   let updatedActiveExtraBeds = record.activeExtraBeds;
   let extraBedsModified = false;
 
@@ -70,7 +58,6 @@ export const normalizeDailyRecordInvariants = <T extends DailyRecordBedLayoutSta
     extraBedsModified = true;
   }
 
-  // 5. Construct final record only if modifications occurred
   if (!bedsModified && !extraBedsModified) {
     return { record, patches };
   }
