@@ -222,26 +222,50 @@ describe('RayenImportButton', () => {
     );
   });
 
-  it('abandons a pending preflight when the selected day changes during a write', async () => {
-    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-01-03' });
+  it.each([false, true])(
+    'abandons pending writes on date change, including return to original day (%s)',
+    async returnToDay => {
+      mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-01-03' });
+      let finish!: () => void;
+      const write = trackCensusWrite(
+        new Promise<void>(resolve => {
+          finish = resolve;
+        })
+      );
+      const view = render(<RayenImportButton selectedDate="2026-01-03" />);
+      fireEvent.click(screen.getByTestId('rayen-import-button'));
+      expect(mocks.refreshHealth).not.toHaveBeenCalled();
+      view.rerender(<RayenImportButton selectedDate="2026-01-04" />);
+      if (returnToDay) view.rerender(<RayenImportButton selectedDate="2026-01-03" />);
+      await act(async () => {
+        finish();
+        await write;
+      });
+      expect(mocks.triggerImport).not.toHaveBeenCalled();
+      expect(mocks.refreshHealth).not.toHaveBeenCalled();
+      expect(warmClinicalBatch).not.toHaveBeenCalled();
+      expect(isCensusSyncProtected()).toBe(false);
+    }
+  );
+
+  it('ignora la respuesta tardía de la extensión tras cambiar de día y volver', async () => {
     let finish!: () => void;
-    const write = trackCensusWrite(
-      new Promise<void>(resolve => {
-        finish = resolve;
-      })
+    mocks.refreshHealth.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = () => resolve(mocks.useRayenExtensionHealth());
+        })
     );
     const view = render(<RayenImportButton selectedDate="2026-01-03" />);
     fireEvent.click(screen.getByTestId('rayen-import-button'));
-    expect(mocks.refreshHealth).not.toHaveBeenCalled();
+    expect(isCensusSyncProtected()).toBe(true);
     view.rerender(<RayenImportButton selectedDate="2026-01-04" />);
-    await act(async () => {
-      finish();
-      await write;
-    });
-    expect(mocks.triggerImport).not.toHaveBeenCalled();
-    expect(mocks.refreshHealth).not.toHaveBeenCalled();
-    expect(warmClinicalBatch).not.toHaveBeenCalled();
+    view.rerender(<RayenImportButton selectedDate="2026-01-03" />);
+    await act(async () => finish());
     expect(isCensusSyncProtected()).toBe(false);
+    expect(mocks.triggerImport).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('rayen-import-button'));
+    await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledOnce());
   });
 
   it.each(['blocked', 'already_running'])(

@@ -69,17 +69,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const { attention, hasDetails } = getLocalSyncStatus(queue.stats);
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
-  const preflightRef = React.useRef(false);
-  const currentDate = React.useRef(selectedDate);
-  React.useLayoutEffect(() => {
-    currentDate.current = selectedDate;
-  }, [selectedDate]);
-  React.useEffect(
-    () => () => {
-      preflightRef.current = false;
-    },
-    []
-  );
   const {
     policyStatus,
     policyBlockReason,
@@ -177,13 +166,21 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   React.useEffect(() => {
     if (offerReview) void loadRecovery().catch(() => undefined);
   }, [offerReview]);
+  // Leaving the day invalidates this attempt even if the user returns before Eloísa responds.
+  const preflightRef = React.useRef<symbol | null>(null);
+  React.useLayoutEffect(
+    () => () => {
+      preflightRef.current = null;
+    },
+    [historyTargetDate]
+  );
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
       if (!policyReady || preflightRef.current) return 'blocked';
-      preflightRef.current = true;
+      const attempt = Symbol();
+      preflightRef.current = attempt;
       const author = guardAuthoringSession();
-      const stillCurrent = () =>
-        preflightRef.current && currentDate.current === selectedDate && author.isCurrent();
+      const stillCurrent = () => preflightRef.current === attempt && author.isCurrent();
       let release: (() => void) | undefined;
       try {
         const pending = flushPendingCensusEdits();
@@ -224,10 +221,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         return outcome;
       } finally {
         release?.();
-        preflightRef.current = false;
+        if (preflightRef.current === attempt) preflightRef.current = null;
       }
     },
-    [policyReady, refreshExtension, selectedDate, triggerImport]
+    [policyReady, refreshExtension, triggerImport]
   );
 
   useRayenAutoStartSync({
@@ -247,6 +244,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         ? 'Revisar conflictos'
         : rayenPrimaryActionLabel(extension.connection, mainWorking);
 
+  if (reviewDay && reviewDay !== historyTargetDate) setReviewDay(null);
   if (useChangedOnRender([staffingProposal]) && !staffingProposal) setStaffingReviewOpen(false);
 
   const handleConfirmStaffingProposal = async (): Promise<void> => {
@@ -440,7 +438,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       </div>
 
       <React.Suspense fallback={null}>
-        {reviewDay && reviewDay === historyTargetDate && !isPreviewOpen && (
+        {reviewDay && !isPreviewOpen && (
           <RayenRecoveryModal
             onReviewExit={onReviewExit}
             day={reviewDay}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -580,4 +581,20 @@ it('requires an explicit match and re-entry before correcting an episode documen
     'beds.R1.documentManualOverride': true,
     'beds.R1.identityReview': { actorId: 'A', episode: 'one' },
   });
+});
+
+it('omite el historial oculto al responder y lo reconstruye si desaparece el pendiente', () => {
+  const history = vi.spyOn(historyModule, 'reviewHistory');
+  try {
+    const view = render(modal());
+    verify();
+    view.rerender(modal());
+    expect(history).toHaveBeenCalledTimes(1);
+    current = record = makeRecord([]);
+    view.rerender(modal());
+    expect(history).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Revisar dispositivos')).toBeNull();
+  } finally {
+    history.mockRestore();
+  }
 });
