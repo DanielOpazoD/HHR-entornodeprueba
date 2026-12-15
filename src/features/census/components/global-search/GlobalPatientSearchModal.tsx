@@ -14,12 +14,11 @@ import { useGlobalPatientSearch } from '@/features/census/components/global-sear
 import { PatientSearchResultItem } from '@/features/census/components/global-search/PatientSearchResultItem';
 import { PatientEpisodeTimeline } from '@/features/census/components/global-search/PatientEpisodeTimeline';
 import { SearchResultsSkeleton } from '@/features/census/components/global-search/SearchResultsSkeleton';
-import type { ClinicalDocSummary } from '@/features/census/components/global-search/globalSearchContracts';
+import type {
+  ClinicalDocSummary,
+  GroupedEpisode,
+} from '@/features/census/components/global-search/globalSearchContracts';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents';
-import {
-  buildClinicalEpisodeKey,
-  resolveAdmissionDateFromClinicalEpisodeKey,
-} from '@/domain/clinical-episode/clinicalEpisode';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
@@ -72,24 +71,11 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
     [handleClose, onNavigateToDate]
   );
   const handleOpenClinicalDocument = useCallback(
-    (doc: ClinicalDocSummary) => {
+    (doc: ClinicalDocSummary, episode: GroupedEpisode) => {
       const patient = search.selectedPatient?.master;
       if (!patient) return;
-
-      const parsedAdmissionDate = resolveAdmissionDateFromClinicalEpisodeKey(doc.episodeKey);
-      const matchedEpisode = search.selectedPatient?.timelineState.groupedEpisodes.find(
-        episode =>
-          episode.clinicalEpisodeId === doc.episodeKey ||
-          buildClinicalEpisodeKey(patient.rut, episode.admission.date) === doc.episodeKey ||
-          (parsedAdmissionDate && episode.admission.date === parsedAdmissionDate)
-      );
-
-      const admissionDate =
-        matchedEpisode?.admission.date ||
-        parsedAdmissionDate ||
-        patient.lastAdmission ||
-        search.selectedPatient?.history?.firstSeen;
-      const closureEvent = matchedEpisode?.discharge;
+      const admissionDate = episode.admission.date;
+      const closureEvent = episode.discharge;
       const closureKind = closureEvent
         ? closureEvent.type === 'Traslado'
           ? ('transfer' as const)

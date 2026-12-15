@@ -9,7 +9,6 @@ import { describe, it, expect } from 'vitest';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
 import {
   groupEpisodesAsBlocks,
-  reconcileGroupedEpisodesWithHistory,
   resolveEpisodeCensusTargetDate,
 } from '@/features/census/components/global-search/episodeGroupingController';
 import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
@@ -204,9 +203,9 @@ describe('groupEpisodesAsBlocks', () => {
   });
 
   it('closes a stale open episode when history already shows a discharge', () => {
-    const episodes = groupEpisodesAsBlocks([
+    const index = [
       createEvent({ type: 'Ingreso', date: '2026-04-07', diagnosis: 'ICC', bedName: 'H1C1' }),
-    ]);
+    ];
     const history: PatientHistoryResult = {
       patientName: 'Isut',
       rut: '1.000.122-6',
@@ -232,7 +231,7 @@ describe('groupEpisodesAsBlocks', () => {
       ],
     };
 
-    const reconciled = reconcileGroupedEpisodesWithHistory(episodes, history);
+    const reconciled = groupEpisodesAsBlocks(index, history);
 
     expect(reconciled).toHaveLength(1);
     expect(reconciled[0].discharge?.type).toBe('Egreso');
@@ -241,9 +240,9 @@ describe('groupEpisodesAsBlocks', () => {
   });
 
   it('closes a stale open episode as transfer when history already shows a transfer', () => {
-    const episodes = groupEpisodesAsBlocks([
+    const index = [
       createEvent({ type: 'Ingreso', date: '2026-04-07', diagnosis: 'ICC', bedName: 'H1C1' }),
-    ]);
+    ];
     const history: PatientHistoryResult = {
       patientName: 'Isut',
       rut: '1.000.122-6',
@@ -269,7 +268,7 @@ describe('groupEpisodesAsBlocks', () => {
       ],
     };
 
-    const reconciled = reconcileGroupedEpisodesWithHistory(episodes, history);
+    const reconciled = groupEpisodesAsBlocks(index, history);
 
     expect(reconciled[0].discharge?.type).toBe('Traslado');
     expect(reconciled[0].discharge?.date).toBe('2026-04-10');
@@ -277,9 +276,9 @@ describe('groupEpisodesAsBlocks', () => {
   });
 
   it('closes a stale open episode as death when history marks fallecimiento', () => {
-    const episodes = groupEpisodesAsBlocks([
+    const index = [
       createEvent({ type: 'Ingreso', date: '2026-04-07', diagnosis: 'Sepsis', bedName: 'H1C1' }),
-    ]);
+    ];
     const history: PatientHistoryResult = {
       patientName: 'Isut',
       rut: '1.000.122-6',
@@ -305,7 +304,7 @@ describe('groupEpisodesAsBlocks', () => {
       ],
     };
 
-    const reconciled = reconcileGroupedEpisodesWithHistory(episodes, history);
+    const reconciled = groupEpisodesAsBlocks(index, history);
 
     expect(reconciled[0].discharge?.type).toBe('Fallecimiento');
     expect(reconciled[0].discharge?.date).toBe('2026-04-12');
@@ -313,9 +312,9 @@ describe('groupEpisodesAsBlocks', () => {
   });
 
   it('keeps an episode open when history still has no closing movement', () => {
-    const episodes = groupEpisodesAsBlocks([
+    const index = [
       createEvent({ type: 'Ingreso', date: '2026-04-07', diagnosis: 'ICC', bedName: 'H1C1' }),
-    ]);
+    ];
     const history: PatientHistoryResult = {
       patientName: 'Isut',
       rut: '1.000.122-6',
@@ -340,8 +339,29 @@ describe('groupEpisodesAsBlocks', () => {
       ],
     };
 
-    const reconciled = reconcileGroupedEpisodesWithHistory(episodes, history);
+    const reconciled = groupEpisodesAsBlocks(index, history);
 
     expect(reconciled[0].discharge).toBeNull();
+  });
+
+  it('orders reversed same-day events and keeps a single specific closing event', () => {
+    const date = '2026-04-07';
+    const episodes = groupEpisodesAsBlocks([
+      createEvent({ date, type: 'Egreso' }),
+      createEvent({ date, type: 'Fallecimiento' }),
+      createEvent({ date, type: 'Ingreso' }),
+    ]);
+    expect(episodes).toHaveLength(1);
+    expect(episodes[0].discharge?.type).toBe('Fallecimiento');
+  });
+
+  it('keeps the return open when an indexed stay ends on the next admission day', () => {
+    const [recent, prior] = groupEpisodesAsBlocks([
+      createEvent({ type: 'Ingreso', date: '2026-04-08' }),
+      createEvent({ type: 'Traslado', date: '2026-04-08' }),
+      createEvent({ type: 'Ingreso', date: '2026-04-07' }),
+    ]);
+    expect(recent.discharge).toBeNull();
+    expect(prior.discharge?.type).toBe('Traslado');
   });
 });

@@ -1,3 +1,4 @@
+import { resolveEpisodeCensusTargetDate } from '@/features/census/components/global-search/episodeGroupingController';
 import { describe, expect, it } from 'vitest';
 import { buildPatientEpisodeTimelineState } from '@/features/census/components/global-search/patientEpisodeTimelineController';
 import type { MasterPatient } from '@/types/domain/patientMaster';
@@ -187,5 +188,70 @@ describe('buildPatientEpisodeTimelineState', () => {
       '2026-04-24',
       '2026-04-06',
     ]);
+  });
+
+  const bed = { bedId: 'R1', bedName: 'R1', bedType: 'MEDIA' };
+  const history: PatientHistoryResult = {
+    rut: basePatient.rut,
+    patientName: basePatient.fullName,
+    totalDays: 1,
+    firstSeen: '2026-04-07',
+    lastSeen: '2026-04-09',
+    movements: [
+      { ...bed, date: '2026-04-07', type: 'admission', clinicalEpisodeId: 'ep_A' },
+      { ...bed, date: '2026-04-08', type: 'admission', clinicalEpisodeId: 'ep_B' },
+      { ...bed, date: '2026-04-09', type: 'discharge', clinicalEpisodeId: 'ep_B' },
+    ],
+  };
+  it('never borrows another admission’s discharge, ID or last census', () => {
+    const [recent, older] = buildPatientEpisodeTimelineState(basePatient, history).groupedEpisodes;
+    expect(recent.discharge?.date).toBe(history.lastSeen);
+    expect(older).toMatchObject({ discharge: null, clinicalEpisodeId: 'ep_A', daysOfStay: null });
+    expect(resolveEpisodeCensusTargetDate(older, history.lastSeen)).toBe(history.firstSeen);
+  });
+  it('pairs a same-day transfer with its own stay even when the new bed is recorded first', () => {
+    const [recent, older] = buildPatientEpisodeTimelineState(basePatient, {
+      ...history,
+      movements: [
+        ...history.movements.slice(0, 2),
+        { ...bed, date: '2026-04-08', type: 'transfer', clinicalEpisodeId: 'ep_A' },
+      ],
+    }).groupedEpisodes;
+    expect(recent).toMatchObject({ clinicalEpisodeId: 'ep_B', discharge: null });
+    expect(older.discharge?.type).toBe('Traslado');
+  });
+  it('does not promote a legacy key from the master', () => {
+    expect(
+      buildPatientEpisodeTimelineState(
+        { ...basePatient, lastClinicalEpisodeId: 'legacy_ep_a' },
+        null
+      ).groupedEpisodes[0].clinicalEpisodeId
+    ).toBeUndefined();
+  });
+
+  it('does not copy an earlier stay ID from an outdated master onto a new admission', () => {
+    const latest = { ...basePatient, lastAdmission: '2026-04-08', lastClinicalEpisodeId: 'ep_A' };
+    const state = buildPatientEpisodeTimelineState(latest, {
+      ...history,
+      movements: [
+        { ...bed, type: 'admission', date: '2026-04-07', clinicalEpisodeId: 'ep_A' },
+        { ...bed, type: 'admission', date: '2026-04-08' },
+      ],
+    });
+    expect(state.groupedEpisodes[0].clinicalEpisodeId).toBeUndefined();
+  });
+  it('avoids date-only document lookup when an unmatched exit belongs to a different stay that day', () => {
+    const date = '2026-04-07';
+    const state = buildPatientEpisodeTimelineState(basePatient, {
+      ...history,
+      movements: [
+        { ...bed, type: 'admission', date, clinicalEpisodeId: 'ep_B' },
+        { ...bed, type: 'discharge', date, clinicalEpisodeId: 'ep_A', admissionDate: date },
+      ],
+    });
+    expect(state.groupedEpisodes.find(e => e.clinicalEpisodeId === 'ep_B')).toMatchObject({
+      discharge: null,
+      sharedAdmissionDate: true,
+    });
   });
 });

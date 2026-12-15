@@ -35,14 +35,15 @@ const formatDocType = (type: string): string => {
 };
 
 export const DocRow: React.FC<DocRowProps> = ({ doc, onDownloadPdf, onOpenDocument }) => {
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [pdf, setPdf] = useState<'idle' | 'loading' | 'failed'>('idle');
 
   const handleDownload = useCallback(async () => {
-    setIsDownloading(true);
+    setPdf('loading');
     try {
       await onDownloadPdf(doc.id, doc.documentType);
-    } finally {
-      setIsDownloading(false);
+      setPdf('idle');
+    } catch {
+      setPdf('failed');
     }
   }, [doc.id, doc.documentType, onDownloadPdf]);
 
@@ -74,11 +75,13 @@ export const DocRow: React.FC<DocRowProps> = ({ doc, onDownloadPdf, onOpenDocume
       <button
         type="button"
         onClick={handleDownload}
-        disabled={isDownloading}
+        disabled={pdf === 'loading'}
         className="shrink-0 p-1.5 rounded-md text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition-colors disabled:opacity-50"
         title="Ver PDF"
       >
-        {isDownloading ? (
+        {pdf === 'failed' ? (
+          <span className="text-xs underline">Reintentar PDF</span>
+        ) : pdf === 'loading' ? (
           <Loader2 size={16} className="animate-spin" />
         ) : (
           <ExternalLink size={16} />

@@ -3,6 +3,7 @@ import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import type { PatientData } from '@/types/domain/patient';
 import {
   resolveMovementDocumentType,
+  resolveMovementHistoricalAdmissionDate,
   type DischargeData,
   type TransferData,
 } from '@/types/domain/movements';
@@ -17,6 +18,7 @@ import {
 } from '@/services/storage/firestore';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { documentIdentityKey } from '@/utils/rutUtils';
 
@@ -35,24 +37,28 @@ type HistoryPatient = Pick<
   PatientData,
   'patientName' | 'admissionDate' | 'admissionOrigin' | 'admissionTime' | 'clinicalEpisodeId'
 >;
-type HistoryCrib = Pick<
-  NonNullable<PatientData['clinicalCrib']>,
-  'patientName' | 'admissionDate' | 'clinicalEpisodeId'
->;
 type MatchesDocument = (rut: string | undefined, type?: PatientData['documentType']) => boolean;
 
 export interface PatientHistoryRecord {
   date: string;
-  beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryCrib | null }[];
+  beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryPatient | null }[];
   discharges: Pick<
     DischargeData,
-    'bedId' | 'bedName' | 'bedType' | 'time' | 'status' | 'dischargeType' | 'clinicalEpisodeId'
+    | 'bedId'
+    | 'bedName'
+    | 'admissionDate'
+    | 'bedType'
+    | 'time'
+    | 'status'
+    | 'dischargeType'
+    | 'clinicalEpisodeId'
   >[];
   transfers: Pick<
     TransferData,
     | 'bedId'
     | 'bedName'
     | 'bedType'
+    | 'admissionDate'
     | 'time'
     | 'evacuationMethod'
     | 'receivingCenter'
@@ -65,31 +71,37 @@ const projectPatientHistoryRecord = (
   matchesDocument: MatchesDocument
 ): PatientHistoryRecord => {
   const beds: PatientHistoryRecord['beds'] = [];
-  for (const [bedId, patient] of Object.entries(record.beds)) {
-    const { clinicalCrib } = patient;
-    const matchedPatient = matchesDocument(patient.rut, patient.documentType)
-      ? {
-          patientName: patient.patientName,
-          admissionDate: patient.admissionDate,
-          admissionOrigin: patient.admissionOrigin,
-          admissionTime: patient.admissionTime,
-          ...(patient.clinicalEpisodeId ? { clinicalEpisodeId: patient.clinicalEpisodeId } : {}),
-        }
-      : null;
-    const matchedCrib =
-      clinicalCrib && matchesDocument(clinicalCrib.rut, clinicalCrib.documentType)
-        ? {
-            patientName: clinicalCrib.patientName,
-            admissionDate: clinicalCrib.admissionDate,
-            ...(clinicalCrib.clinicalEpisodeId
-              ? { clinicalEpisodeId: clinicalCrib.clinicalEpisodeId }
-              : {}),
-          }
-        : null;
-    if (matchedPatient || matchedCrib)
-      beds.push({ bedId, patient: matchedPatient, crib: matchedCrib });
+  const occupant = (value?: PatientData): HistoryPatient | null => {
+    if (!value || !matchesDocument(value.rut, value.documentType)) return null;
+    const { patientName, admissionDate, admissionOrigin, admissionTime, clinicalEpisodeId } = value;
+    return { patientName, admissionDate, admissionOrigin, admissionTime, clinicalEpisodeId };
+  };
+  for (const [bedId, value] of Object.entries(record.beds)) {
+    const patient = occupant(value);
+    const crib = occupant(value.clinicalCrib);
+    if (patient || crib) beds.push({ bedId, patient, crib });
   }
 
+  const departure = (movement: DischargeData | TransferData) => {
+    const { bedId, bedName, bedType, time, originalData } = movement;
+    const snapshot =
+      originalData && matchesDocument(originalData.rut, originalData.documentType)
+        ? originalData
+        : undefined;
+    return {
+      bedId,
+      bedName,
+      bedType,
+      time,
+      clinicalEpisodeId:
+        resolveAccreditedClinicalEpisodeId(movement) ??
+        resolveAccreditedClinicalEpisodeId(snapshot),
+      admissionDate: resolveMovementHistoricalAdmissionDate({
+        admissionDate: movement.admissionDate,
+        originalData: snapshot,
+      }),
+    };
+  };
   const matchesMovement = (movement: DischargeData | TransferData) =>
     !isMovementDeleted(movement) &&
     matchesDocument(movement.rut, resolveMovementDocumentType(movement));
@@ -99,82 +111,28 @@ const projectPatientHistoryRecord = (
     beds,
     discharges: (record.discharges ?? [])
       .filter(matchesMovement)
-      .map(({ bedId, bedName, bedType, time, status, dischargeType, clinicalEpisodeId }) => ({
-        bedId,
-        bedName,
-        bedType,
-        time,
-        status,
-        dischargeType,
-        ...(clinicalEpisodeId ? { clinicalEpisodeId } : {}),
-      })),
-    transfers: (record.transfers ?? [])
-      .filter(matchesMovement)
-      .map(
-        ({
-          bedId,
-          bedName,
-          bedType,
-          time,
-          evacuationMethod,
-          receivingCenter,
-          clinicalEpisodeId,
-        }) => ({
-          bedId,
-          bedName,
-          bedType,
-          time,
-          evacuationMethod,
-          receivingCenter,
-          ...(clinicalEpisodeId ? { clinicalEpisodeId } : {}),
-        })
-      ),
+      .map(m => ({ ...departure(m), status: m.status, dischargeType: m.dischargeType })),
+    transfers: (record.transfers ?? []).filter(matchesMovement).map(m => ({
+      ...departure(m),
+      evacuationMethod: m.evacuationMethod,
+      receivingCenter: m.receivingCenter,
+    })),
   };
 };
 
-const resolveLatestAdmissionDateHint = (options?: PatientHistoryLoadOptions): string | null => {
-  const admissionHint = (options?.hospitalizationHints ?? [])
-    .filter(event => event.type === 'Ingreso')
-    .map(event => event.date)
-    .sort()
-    .at(-1);
-
-  return admissionHint || options?.lastAdmission || null;
-};
-
-const resolveLatestCloseDateHint = (options?: PatientHistoryLoadOptions): string | null => {
-  const closeHint = (options?.hospitalizationHints ?? [])
-    .filter(
-      event =>
-        event.type === 'Egreso' || event.type === 'Traslado' || event.type === 'Fallecimiento'
-    )
-    .map(event => event.date)
-    .sort()
-    .at(-1);
-
-  return closeHint || options?.lastDischarge || null;
-};
-
-const resolveRemoteHistoryRange = (
-  options?: PatientHistoryLoadOptions
-): { startDate: string; endDate: string } | null => {
-  const startDate = resolveLatestAdmissionDateHint(options);
-  if (!startDate) {
-    return null;
+const resolveRemoteHistoryRange = (options?: PatientHistoryLoadOptions) => {
+  let admission = '',
+    close = '';
+  for (const { type, date } of options?.hospitalizationHints ?? []) {
+    if (type === 'Ingreso') {
+      if (date > admission) admission = date;
+    } else if (date > close) close = date;
   }
-
-  const latestKnownCloseDate = [resolveLatestCloseDateHint(options)]
-    .filter((value): value is string => Boolean(value))
-    .sort()
-    .at(-1);
-  const today = getTodayISO();
-  const endDate =
-    latestKnownCloseDate && latestKnownCloseDate >= startDate ? latestKnownCloseDate : today;
-
-  return {
-    startDate,
-    endDate: endDate >= startDate ? endDate : startDate,
-  };
+  const startDate = admission || options?.lastAdmission;
+  if (!startDate) return null;
+  close ||= options?.lastDischarge || '';
+  const endDate = close >= startDate ? close : getTodayISO();
+  return { startDate, endDate: endDate >= startDate ? endDate : startDate };
 };
 
 // The history tolerates leading zeros in legacy RUTs. Passport keys carry their own prefix.

@@ -130,7 +130,7 @@ describe('global patient search timeline integration', () => {
         patientWithPartialMasterIndex.rut,
         expect.objectContaining({
           forceFullRemoteHydration: true,
-          hospitalizationHints: patientWithPartialMasterIndex.hospitalizations,
+          documentType: 'RUT',
         })
       )
     );

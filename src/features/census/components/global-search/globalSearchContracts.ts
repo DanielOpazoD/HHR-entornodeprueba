@@ -59,6 +59,8 @@ export interface GroupedEpisode {
   bedName: string;
   daysOfStay: number | null;
   clinicalEpisodeId?: string;
+  lastSeenDate?: string;
+  sharedAdmissionDate?: boolean;
 }
 
 export interface PatientEpisodeTimelineState {
