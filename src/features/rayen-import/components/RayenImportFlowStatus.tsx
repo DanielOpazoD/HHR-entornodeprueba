@@ -13,6 +13,7 @@ interface RayenImportFlowStatusProps extends RayenSyncBarViewModelInput {
   viewModel?: RayenSyncBarViewModel;
   compactFallback?: string;
   /** Texto técnico de la fuente; solo llega para el administrador. */
+  quietPartial?: boolean;
   technicalDetail?: string | null;
 }
 
@@ -26,7 +27,7 @@ const toneClass: Record<RayenSyncBarTone, string> = {
 const reviewIconClass = SYNC_TONE.review.icon;
 
 const compactLabel = (
-  { executionStage, fill, persistedSync, targetDate }: RayenImportFlowStatusProps,
+  { executionStage, fill, persistedSync, targetDate, quietPartial }: RayenImportFlowStatusProps,
   { phase, progress, label }: RayenSyncBarViewModel
 ): string => {
   if (phase === 'clinical') {
@@ -49,7 +50,14 @@ const compactLabel = (
       .filter(Boolean)
       .join(' · ');
   }
-  return executionStage?.type === 'partial' ? 'Datos clínicos por completar' : label;
+  if (label.startsWith('Lectura parcial')) {
+    const at = executionStage?.type === 'partial' ? fill.lastCompletedAt : persistedSync?.at;
+    const text = quietPartial ? 'Última lectura' : 'Lectura parcial';
+    return at && Number.isFinite(Date.parse(at))
+      ? text + ' · ' + formatRayenSyncIslandTime(at)
+      : text;
+  }
+  return label;
 };
 
 export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props => {
@@ -58,7 +66,10 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
   const label = compact ? compactLabel(props, viewModel) : viewModel.label;
   const visuallyHidden = viewModel.visuallyHidden && !(compact && viewModel.phase === 'complete');
   const detail =
-    viewModel.detail ?? (compact && viewModel.tone === 'warning' ? viewModel.label : undefined);
+    props.quietPartial && props.executionStage?.type === 'partial'
+      ? undefined
+      : (viewModel.detail ??
+        (compact && viewModel.tone === 'warning' ? viewModel.label : undefined));
   const progressPercent =
     viewModel.progress?.kind === 'determinate'
       ? Math.round((viewModel.progress.done / viewModel.progress.total) * 100)
@@ -112,7 +123,7 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
         </p>
         {detail && (
           <details
-            className={`group ml-auto shrink-0 text-[11px] ${SYNC_TONE.review.text}`}
+            className={`group ml-auto shrink-0 text-[11px] ${toneClass[viewModel.tone]}`}
             data-testid="rayen-import-error"
           >
             <summary

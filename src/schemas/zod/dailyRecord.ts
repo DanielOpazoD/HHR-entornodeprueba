@@ -228,6 +228,7 @@ const RayenSyncStructuralReviewSchema = z.object({
           // must still survive the daily-record read as a nullable, privacy-safe issue.
           bedId: z.prefault(z.nullable(StringSchema), null),
           diagnostic: RayenSyncDiagnosticContextSchema,
+          occupancyKey: z.optional(StringSchema),
           caseContext: nullableOptional(
             z.catch(
               z.optional(

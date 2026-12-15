@@ -26,6 +26,7 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
       className={`${isPendingClear ? 'bg-amber-50/70 opacity-75' : 'bg-white hover:bg-white'} transition-colors border-b border-slate-200 text-[13px] leading-tight`}
       style={style}
       data-testid="patient-row"
+      data-crib-bed={parentBedId}
       data-clear-pending={isPendingClear || undefined}
       aria-busy={isPendingClear}
     >

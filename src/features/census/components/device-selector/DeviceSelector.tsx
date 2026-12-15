@@ -322,6 +322,7 @@ export const DeviceSelector: React.FC<DeviceSelectorProps> = ({
         <button
           type="button"
           aria-haspopup="dialog"
+          data-recovery-editor="devices"
           aria-expanded={showMenu}
           aria-labelledby={[
             labelId,

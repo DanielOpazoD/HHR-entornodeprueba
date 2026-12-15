@@ -276,9 +276,9 @@ describe('buildRayenSyncBarViewModel', () => {
     );
 
     expect(model).toMatchObject({
-      phase: 'action',
-      tone: 'warning',
-      label: 'Información clínica pendiente de completar',
+      phase: 'idle',
+      tone: 'neutral',
+      label: 'Lectura parcial',
       visuallyHidden: false,
     });
   });
@@ -313,7 +313,7 @@ describe('buildRayenSyncBarViewModel', () => {
       })
     );
 
-    expect(model.label).toBe('Revisar datos de la última sincronización');
+    expect(model.label).toBe('Lectura parcial');
     expect(model.label).not.toContain('Enfermería/TENS');
   });
 

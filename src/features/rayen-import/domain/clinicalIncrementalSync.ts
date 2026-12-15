@@ -40,7 +40,7 @@ export const clinicalValuesEqual = (left: unknown, right: unknown): boolean =>
   canonicalizeClinicalValue(left) === canonicalizeClinicalValue(right);
 
 /** Compact deterministic hash. It is an identity key, not a security primitive. */
-const fingerprint = (value: unknown): string => {
+export const fingerprint = (value: unknown): string => {
   const input = canonicalizeClinicalValue(value);
   let hash = 0x811c9dc5;
   for (let index = 0; index < input.length; index += 1) {

@@ -74,7 +74,7 @@ describe('Rayen synchronization omissions in the pulse bar', () => {
     );
 
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument();
-    expect(screen.getByText('Revisar datos de la última sincronización')).toBeVisible();
+    expect(screen.getByText('Lectura parcial')).toBeVisible();
     expect(screen.getByRole('status')).not.toHaveTextContent('Enfermería/TENS');
   });
 
@@ -89,7 +89,7 @@ describe('Rayen synchronization omissions in the pulse bar', () => {
     renderSettledPulse('resolved', { type: 'partial', retry: 'clinical_only' });
 
     expect(screen.queryByText('Todo al día')).not.toBeInTheDocument();
-    expect(screen.getByText('Información clínica pendiente de completar')).toBeVisible();
+    expect(screen.getByText('Lectura parcial')).toBeVisible();
   });
 
   it('keeps unresolved conflicts visible after the decision modal closes', () => {

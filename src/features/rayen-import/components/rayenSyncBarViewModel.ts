@@ -170,12 +170,10 @@ const canonicalExecutionViewModel = (
     case 'complete':
       return settled('complete', 'success', withTargetDate('Todo al día', targetDate));
     case 'partial':
-      return settled(
-        'action',
-        'warning',
-        withTargetDate('Información clínica pendiente de completar', targetDate),
-        { detail: input.error ?? undefined, visuallyHidden: false }
-      );
+      return settled('idle', 'neutral', withTargetDate('Lectura parcial', targetDate), {
+        detail: input.error ?? undefined,
+        visuallyHidden: false,
+      });
     case 'failed':
       return settled(
         'action',
@@ -217,12 +215,12 @@ export const buildRayenSyncBarViewModel = (
     const clinicalIssues = persistedClinicalSyncHasIssues(input.persistedSync);
     if (clinicalIssues) {
       if (input.persistedSync?.status === 'applied') {
-        return settled('action', 'warning', 'Sincronización pendiente de completar');
+        return settled('idle', 'neutral', 'Censo recibido · Sin confirmar');
       }
       if (!input.persistedSync?.coverage) {
-        return settled('action', 'warning', 'Datos clínicos por confirmar');
+        return settled('idle', 'neutral', 'Lectura sin confirmar');
       }
-      return settled('action', 'warning', 'Revisar datos de la última sincronización');
+      return settled('idle', 'neutral', 'Lectura parcial');
     }
   }
 

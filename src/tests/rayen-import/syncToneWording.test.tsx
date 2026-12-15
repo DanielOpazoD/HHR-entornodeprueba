@@ -224,7 +224,7 @@ describe('sync dialogs rendered calm tone', () => {
       },
     };
     const view = render(
-      <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[partialEvent]} />
+      <RayenSyncHistoryModal isAdmin isOpen onClose={vi.fn()} history={[partialEvent]} />
     );
     fireEvent.click(screen.getByText('Qué quedó pendiente en la información clínica'));
     const dialog = screen.getByRole('dialog');

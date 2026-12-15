@@ -26,7 +26,13 @@ const event: RayenSyncEvent = {
 };
 const show = (entry: RayenSyncEvent, targetDate?: string, expand = true) => {
   const view = render(
-    <RayenSyncHistoryModal isOpen onClose={vi.fn()} history={[entry]} targetDate={targetDate} />
+    <RayenSyncHistoryModal
+      isAdmin
+      isOpen
+      onClose={vi.fn()}
+      history={[entry]}
+      targetDate={targetDate}
+    />
   );
   if (expand) {
     view.baseElement.querySelectorAll('details').forEach(detail => {

@@ -316,6 +316,7 @@ describe('RayenImportButton feedback', () => {
   });
 
   it('groups adjacent successful checks without changes in the daily history', async () => {
+    mocks.useRayenImport.mockReturnValue({ ...mocks.useRayenImport(), isAdmin: true });
     const quietEvent = (id: string, startedAt: string) => ({
       id,
       startedAt,
@@ -372,7 +373,7 @@ describe('RayenImportButton feedback', () => {
 
     render(<RayenImportButton />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Sincronización pendiente de completar');
+    expect(screen.getByRole('status')).toHaveTextContent('Censo recibido · Sin confirmar');
     await clickLazyControl(screen.getByTestId('rayen-sync-history-button'));
     await screen.findByTestId('rayen-sync-history-modal');
     expect(screen.getAllByText('Censo aplicado')).toHaveLength(2);
