@@ -437,7 +437,19 @@ export interface RayenBedCollisionResolutionReceipt {
 }
 
 /** A user's verification of this day's evidence, separate from the import result. */
+export type RayenReviewAnswer = {
+  day: string;
+  at: string;
+  by: string;
+  actorId: string;
+  summary: string;
+};
+
 export type RayenManualReview = {
+  validThrough?: string;
+  ownerKey?: string;
+  summary?: string;
+  previous?: RayenReviewAnswer[];
   episode: string;
   day: string;
   at: string;

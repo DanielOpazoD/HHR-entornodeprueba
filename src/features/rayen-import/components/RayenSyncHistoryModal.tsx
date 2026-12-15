@@ -1,4 +1,5 @@
 import React from 'react';
+import { RayenRecurringIssues } from './RayenRecurringIssues';
 import { syncIncidenceCounts } from '../domain/rayenRecoveryCases';
 import { CheckCircle2, Clock3, History } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -16,6 +17,7 @@ import { rayenSyncTechnicalCode } from './rayenSyncIssueSupport';
 import { SYNC_TONE, SYNC_TONE_ICON, SYNC_TONE_INFO_VARIANT } from './syncTone';
 
 interface RayenSyncHistoryModalProps {
+  onOpenDecisions?: () => void;
   isAdmin?: boolean;
   isOpen: boolean;
   onClose: () => void;
@@ -162,6 +164,7 @@ const HistoryEvent: React.FC<{
 };
 
 export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
+  onOpenDecisions,
   isAdmin = false,
   isOpen,
   onClose,
@@ -192,6 +195,18 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
       dataModule="rayen-import"
       dataTestId="rayen-sync-history-modal"
     >
+      {onOpenDecisions && (
+        <button
+          type="button"
+          className="my-2 text-sm font-semibold text-teal-800 underline"
+          onClick={onOpenDecisions}
+        >
+          Ver decisiones y rectificar
+        </button>
+      )}
+      {isAdmin && targetDate && isOpen && (
+        <RayenRecurringIssues key={targetDate} day={targetDate} history={history} />
+      )}
       {items.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">Sin sincronizaciones registradas</p>
       ) : (

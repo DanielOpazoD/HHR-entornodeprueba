@@ -436,6 +436,14 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         onCancelPreview={cancel}
         historyOpen={historyOpen}
         onCloseHistory={closeHistory}
+        onOpenDecisions={
+          recordForSelectedDate && !working
+            ? () => {
+                closeHistory();
+                setReviewDay(historyTargetDate);
+              }
+            : undefined
+        }
         history={history}
         historyTargetDate={historyTargetDate}
         staffingReviewOpen={staffingReviewOpen}

@@ -1,3 +1,5 @@
+import { identityConflict } from './identityReview';
+import { reviewApplies } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
 
 import { planReviewedNeonatalSourceChanges } from './reviewedNeonatalSourcePlacement';
@@ -110,9 +112,25 @@ export const reconcileCensus = (
     findCurrent,
     options.invalidEpisodeIds
   );
-  const active = activeScope.activeEncounters;
-  const discharged = activeScope.dischargedEncounters;
   const { snapshotEpisodeIds, activeBedByEpisode } = activeScope;
+  const verified = (encounter: RayenEncounter) => {
+    const match = findCurrent(encounter);
+    if (!match) return true;
+    const conflict = identityConflict(match.patient, encounter, current.date);
+    if (!conflict) return true;
+    consumedBedIds.add(match.bedId);
+    activeBedByEpisode.delete(encounter.encounterId);
+    diff.conflicts.push({
+      ...conflict,
+      code: 'unconfirmed-principal-bed',
+      bedId: match.bedId,
+      source: encounter,
+      clinicalEpisodeId: encounter.encounterId,
+    });
+    return false;
+  };
+  const active = activeScope.activeEncounters.filter(verified);
+  const discharged = activeScope.dischargedEncounters.filter(verified);
   diff.activeClinicalEpisodeIds = activeScope.activeClinicalEpisodeIds;
   activeScope.ignoredLocalBedIds.forEach(bedId => consumedBedIds.add(bedId));
   const activeMapped = prepareActiveClinicalPlacements(
@@ -145,7 +163,8 @@ export const reconcileCensus = (
       reportedBedId === bedId ||
       !episode ||
       !review ||
-      review.day !== current.date ||
+      !patient ||
+      !reviewApplies(patient, review, current.date) ||
       review.confirmedBedId !== bedId ||
       review.episode !== episode ||
       patient?.clinicalEpisodeId !== episode

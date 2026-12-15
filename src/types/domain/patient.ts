@@ -209,6 +209,11 @@ export interface PatientData {
     active?: { type: string; installationDate: string; installationTime?: string }[];
     sourceEvidence?: string;
   };
+  identityReview?: RayenManualReview & {
+    localDocument: string;
+    sourceDocument: string;
+    sourceName: string;
+  };
   bedReview?: RayenManualReview & { confirmedBedId?: string; fromBedId?: string };
   dischargeReview?: RayenManualReview & { answer?: 'hospitalized' };
 

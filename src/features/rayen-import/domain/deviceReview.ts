@@ -16,6 +16,7 @@ export type Installation = Pick<
 >;
 export type ReviewRow = Installation & { index: number };
 export type DeviceDecision = {
+  correctedWithdrawals?: { index: number; date: string }[];
   withdrawals: { index: number; date: string }[];
   additions: Installation[];
 };
@@ -45,6 +46,18 @@ export const installedDevices = (patient: PatientData): ReviewRow[] => {
   return rows;
 };
 
+export function manualWithdrawals(patient: PatientData) {
+  return (patient.deviceInstanceHistory ?? []).flatMap((row, index) =>
+    row.status === 'Removed' &&
+    row.removalSource === 'manual' &&
+    !!patient.clinicalEpisodeId &&
+    row.clinicalEpisodeId === patient.clinicalEpisodeId &&
+    deviceInstanceBelongsToEpisode(row, patient)
+      ? [{ ...row, index }]
+      : []
+  );
+}
+
 export function reviewDevices(
   patient: PatientData,
   decision: DeviceDecision,
@@ -71,6 +84,38 @@ export function reviewDevices(
     recordedBy: actorId,
   });
   const changed = new Set<string>();
+  const changes: string[] = [];
+  for (const { index, date } of decision.correctedWithdrawals ?? []) {
+    const original = history[index];
+    if (
+      !original ||
+      !manualWithdrawals(patient).some(row => row.index === index) ||
+      (date !== 'unknown' &&
+        (!isCalendarDate(date) || date > max || date < original.installationDate))
+    )
+      throw new Error('Fecha de retiro inválida');
+    const corrected = { ...original, updatedAt: now, removedBy: actorId };
+    delete corrected.removalTime;
+    delete corrected.removalDate;
+    if (date !== 'unknown') corrected.removalDate = date;
+    history[index] = corrected;
+    const detail = deviceDetails[original.type];
+    if (
+      !devices.has(original.type) &&
+      detail &&
+      detail.installationDate === original.installationDate &&
+      detail.removalDate === original.removalDate
+    )
+      deviceDetails[original.type] = { ...detail, removalDate: corrected.removalDate ?? '' };
+    changes.push(
+      'Retiro rectificado de ' +
+        original.type +
+        ' (' +
+        original.installationDate +
+        ') · ' +
+        (corrected.removalDate || 'Fecha desconocida')
+    );
+  }
   const remaining = new Map(rows.map(row => [row.index, row]));
   for (const { index, date } of decision.withdrawals) {
     const row = remaining.get(index);
@@ -91,6 +136,7 @@ export function reviewDevices(
     delete removed.removalTime;
     delete removed.removalDate;
     if (date !== 'unknown') removed.removalDate = date;
+    changes.push('Retiro de ' + row.type + ' · ' + (removed.removalDate || 'Fecha desconocida'));
     if (index < 0) history.push(removed);
     else history[index] = removed;
     const detail = { ...deviceDetails[row.type] };
@@ -132,8 +178,9 @@ export function reviewDevices(
     ...(installationTime && { installationTime }),
   }));
   for (const row of active) devices.add(row.type);
-  const next = changed.size
-    ? { ...patient, devices: [...devices], deviceDetails, deviceInstanceHistory: history }
-    : patient;
-  return { next, active };
+  const next =
+    changed.size || changes.length
+      ? { ...patient, devices: [...devices], deviceDetails, deviceInstanceHistory: history }
+      : patient;
+  return { next, active, changes };
 }

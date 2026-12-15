@@ -1,3 +1,8 @@
+import { editableReviews, reviewHistory } from '../domain/reviewHistory';
+import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
+import { signReview, deviceSummary } from '../domain/reviewReceipt';
+import { identityPatch } from '../domain/identityReview';
+import { RayenIdentityReview } from './RayenIdentityReview';
 import { useReviewedBedMove } from '../hooks/useReviewedBedMove';
 import { useBedAudit } from '@/hooks/useBedAudit';
 import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
@@ -30,6 +35,7 @@ import { reviewDevices, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
 
 const actions = {
+  identity: ['Identidad', 'Verificar identidad'],
   devices: ['Dispositivos invasivos', 'Revisar dispositivos'],
   bed: ['Ubicación', 'Revisar ubicación'],
   discharge: ['Egreso', 'Revisar egreso'],
@@ -59,7 +65,11 @@ export function RayenRecoveryModal({
   const working = useRef(false);
   const [message, setMessage] = useState('');
   const cases = record?.date === day ? recoveryCases(record) : [];
-  const selected = cases.find(c => recoveryCaseKey(c) === editing);
+  const decisions = record?.date === day ? reviewHistory(record, cases) : [];
+  const selected = [
+    ...cases,
+    ...decisions.flatMap(row => (row.correction ? [row.correction] : [])),
+  ].find(c => recoveryCaseKey(c) === editing);
   const canWrite = () =>
     !!actor &&
     actor === currentUser?.uid &&
@@ -74,15 +84,25 @@ export function RayenRecoveryModal({
     return base &&
       base.date === day &&
       canWrite() &&
-      recoveryCases(base).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
+      editableReviews(base).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
       ? base
       : null;
   }
   async function confirm(
     item: RecoveryCase,
-    decision?: DeviceDecision,
-    target?: string,
-    exit?: Parameters<ReviewExit>[0]
+    {
+      decision,
+      target,
+      exit,
+      swapKey,
+      document,
+    }: {
+      decision?: DeviceDecision;
+      target?: string;
+      exit?: Parameters<ReviewExit>[0];
+      swapKey?: string;
+      document?: string;
+    }
   ) {
     if (!record || !currentUser || working.current || !canWrite()) return;
     let saved = false;
@@ -118,24 +138,39 @@ export function RayenRecoveryModal({
         evidence: item.evidence,
         runId: item.runId,
       };
-      if (item.kind === 'devices') {
+      if (item.kind === 'identity') {
+        if (!document || !stability?.canEditField?.('rut')) throw new Error();
+        Object.assign(patch, identityPatch(base, item, document, receipt));
+      } else if (item.kind === 'devices') {
         if (!decision) throw new Error();
         const patient = item.crib ? base.beds[item.bed]?.clinicalCrib : base.beds[item.bed];
         if (!patient) throw new Error();
-        const { next, active } = reviewDevices(patient, decision, day, at, currentUser.uid);
+        const { next, active, changes } = reviewDevices(
+          patient,
+          decision,
+          day,
+          at,
+          currentUser.uid
+        );
         if (next !== patient) {
           patch[prefix + 'devices'] = next.devices;
           patch[prefix + 'deviceDetails'] = next.deviceDetails;
           patch[prefix + 'deviceInstanceHistory'] = next.deviceInstanceHistory;
         }
         patch[path] = {
-          ...receipt,
+          ...signReview(
+            next,
+            receipt,
+            patient.deviceReview,
+            [deviceSummary({ ...receipt, active }), ...changes].join(' · '),
+            deviceSummary(patient.deviceReview)
+          ),
           evidence: deviceEvidence(next),
           active,
           sourceEvidence: item.sourceEvidence ?? '',
         };
       } else if (target && target !== item.bed) {
-        await moveBed(base, item, target, receipt, session);
+        await moveBed(base, item, target, receipt, session, swapKey);
       } else {
         if (!target) throw new Error();
         Object.assign(patch, movementPatch(base, item, target, receipt));
@@ -149,6 +184,21 @@ export function RayenRecoveryModal({
       session.check();
       saved = true;
       if (target && target !== item.bed) {
+        const other = base.beds[target];
+        if (swapKey && other)
+          auditPatientMovement(
+            item.bed,
+            buildBedMovementAuditDetails({
+              movementKind: 'move',
+              sourceBed: target,
+              targetBed: item.bed,
+              patientName: other.patientName,
+              diagnosis: other.pathology,
+              previousLocation: other.location,
+              newLocation: item.patient.location,
+            }),
+            other.rut
+          );
         auditPatientMovement(
           target,
           buildBedMovementAuditDetails({
@@ -193,6 +243,48 @@ export function RayenRecoveryModal({
       <div className="space-y-3 text-sm text-slate-700">
         {message && <p role="status">{message}</p>}
         {!cases.length && !busy && <p>Sin acciones pendientes en este censo.</p>}
+        {!selected && decisions.length > 0 && (
+          <details className="rounded-lg bg-slate-50 p-3" open={!cases.length}>
+            <summary className="cursor-pointer font-semibold text-teal-800">
+              Historial de decisiones · {decisions.length}
+            </summary>
+            <ol className="divide-y divide-slate-200">
+              {decisions.map((row, i) => (
+                <li
+                  key={i}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                >
+                  <div>
+                    <strong>{row.title}</strong>
+                    <p>
+                      {row.summary}
+                      {row.superseded ? ' · Rectificada' : ''}
+                    </p>
+                    <p className="text-slate-600">
+                      {row.by} · {formatClinicalDayMonthYearClock(new Date(row.at), ' · ')} h
+                    </p>
+                    {row.closed && (
+                      <p>Para corregir un egreso, usa las acciones del movimiento en el censo.</p>
+                    )}
+                  </div>
+                  {row.correction && (
+                    <button
+                      type="button"
+                      className="font-semibold text-teal-800 underline disabled:opacity-50"
+                      disabled={busy || !canWrite()}
+                      onClick={() => {
+                        setMessage('');
+                        setEditing(recoveryCaseKey(row.correction!));
+                      }}
+                    >
+                      Rectificar
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         {(selected ? [selected] : cases).map(item => {
           const [title, edit] = actions[item.kind];
           const disabled =
@@ -204,32 +296,38 @@ export function RayenRecoveryModal({
               </h3>
               <p className="mt-2">
                 HHR · {item.patient.patientName}
+                {item.kind === 'identity' && ' · ' + item.patient.rut}
                 {item.kind === 'devices'
                   ? ' · ' + (item.patient.devices?.join(' · ') || 'Sin dispositivos registrados')
                   : ''}
               </p>
               {item.incoming && <p>Eloísa · {item.incoming}</p>}
               <p className="my-2 text-xs text-slate-600">{item.guide}</p>
-              {selected && record && item.kind !== 'devices' ? (
+              {selected && record && item.kind === 'identity' ? (
+                <RayenIdentityReview
+                  record={record}
+                  item={item}
+                  disabled={disabled || !stability?.canEditField?.('rut')}
+                  onCancel={() => setEditing('')}
+                  onConfirm={doc => void confirm(item, { document: doc })}
+                />
+              ) : selected && record && item.kind !== 'devices' ? (
                 <RayenMovementReview
                   record={record}
                   item={item}
                   disabled={disabled}
                   onCancel={() => setEditing('')}
-                  onConfirm={target => void confirm(item, undefined, target)}
-                  onExit={
-                    onReviewExit
-                      ? exit => void confirm(item, undefined, undefined, exit)
-                      : undefined
-                  }
+                  onConfirm={(target, key) => void confirm(item, { target, swapKey: key })}
+                  onExit={onReviewExit ? exit => void confirm(item, { exit }) : undefined}
                 />
               ) : selected ? (
                 <RayenDeviceReview
+                  correcting={!!item.correctingAt}
                   patient={item.patient}
                   day={day}
                   disabled={disabled}
                   onCancel={() => setEditing('')}
-                  onConfirm={decision => void confirm(item, decision)}
+                  onConfirm={decision => void confirm(item, { decision })}
                 />
               ) : (
                 <div className="flex flex-wrap gap-2 text-xs font-semibold">

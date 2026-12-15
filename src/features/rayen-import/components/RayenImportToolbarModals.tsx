@@ -30,6 +30,7 @@ export interface RayenImportToolbarModalsProps {
   targetDate: string | null;
   onConfirmPreview: RayenImportPreviewModalProps['onConfirm'];
   onCancelPreview: () => void;
+  onOpenDecisions?: () => void;
   historyOpen: boolean;
   onCloseHistory: () => void;
   history: RayenSyncEvent[];
@@ -52,6 +53,7 @@ export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> =
   targetDate,
   onConfirmPreview,
   onCancelPreview,
+  onOpenDecisions,
   historyOpen,
   onCloseHistory,
   history,
@@ -82,6 +84,7 @@ export const RayenImportToolbarModals: React.FC<RayenImportToolbarModalsProps> =
       {historyOpen ? (
         <LazyRayenSyncHistoryModal
           isAdmin={isAdmin}
+          onOpenDecisions={onOpenDecisions}
           isOpen={historyOpen}
           onClose={onCloseHistory}
           history={history}

@@ -17,6 +17,22 @@ export const seedClinicalCarryover = (
   if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate))
     return destination;
   const result = deepClone(destination);
+  let carriedReview = false;
+  // Extend only explicit answers in an uninterrupted chain. Keep the original signature.
+  for (const field of ['bedReview', 'dischargeReview', 'deviceReview', 'identityReview'] as const) {
+    const review = source[field];
+    if (
+      review?.ownerKey &&
+      review.episode === source.clinicalEpisodeId &&
+      (review.validThrough ?? review.day) === sourceDate &&
+      source.bedMode === destination.bedMode &&
+      source.clinicalCrib?.clinicalEpisodeId === destination.clinicalCrib?.clinicalEpisodeId &&
+      result[field]?.day !== destinationDate
+    ) {
+      carriedReview = true;
+      Object.assign(result, { [field]: { ...deepClone(review), validThrough: destinationDate } });
+    }
+  }
   const history = (source.deviceInstanceHistory ?? []).filter(
     item =>
       (!item.clinicalEpisodeId || item.clinicalEpisodeId === source.clinicalEpisodeId) &&
@@ -98,7 +114,7 @@ export const seedClinicalCarryover = (
   // Rebuild checkpoints on first verification. Never inherit scales/staffing coverage for data reset
   // on copy, or let a stale validation marker suppress the authoritative read after midnight.
   delete result.clinicalSyncCheckpoint;
-  if (result.vitalSignsHistory.length || result.devices.length || history.length) {
+  if (carriedReview || result.vitalSignsHistory.length || result.devices.length || history.length) {
     result.clinicalCarryover = {
       sourceDate,
       clinicalEpisodeId: source.clinicalEpisodeId!,
