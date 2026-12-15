@@ -1,14 +1,24 @@
-import { Suspense, useState } from 'react';
+import { createElement, Suspense, useState } from 'react';
+import { createComponentLoader } from '@/components/ui/createComponentLoader';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { Bed, ChartNoAxesCombined } from 'lucide-react';
 import { CombinedSummaryCard } from '@/features/census/components/SummaryCard';
 import type { ComponentProps } from 'react';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 
-const MonthlyCudyr = lazyWithRetry(() =>
-  import('@/features/cudyr/public').then(module => ({
-    default: module.CudyrMonthlyIndicator,
-  }))
+// Render immediately when ready. Only a failed import needs the retry boundary.
+const { useLoaded: useMonthlyCudyr, load } = createComponentLoader(() =>
+  import('@/features/cudyr/public').then(module => module.CudyrMonthlyIndicator)
+);
+const RecoverMonthlyCudyr = lazyWithRetry(load);
+
+const loading = (
+  <div
+    role="status"
+    className="census-toolbar-card min-h-[76px] rounded-lg border bg-white p-2.5 text-xs text-slate-500"
+  >
+    Leyendo CUDYR…
+  </div>
 );
 
 export const CensusSummarySwitcher = ({
@@ -17,6 +27,7 @@ export const CensusSummarySwitcher = ({
 }: ComponentProps<typeof CombinedSummaryCard> & { date: string }) => {
   const [monthly, setMonthly] = useState(false);
   const [opened, setOpened] = useState(false);
+  const MonthlyCudyr = useMonthlyCudyr(opened);
   return (
     <div
       className="relative min-w-0 w-[340px] max-w-full self-stretch"
@@ -45,17 +56,10 @@ export const CensusSummarySwitcher = ({
       {opened && (
         <div hidden={!monthly} className="h-full">
           <SectionErrorBoundary sectionName="Cumplimiento CUDYR" fallbackHeight="76px">
-            <Suspense
-              fallback={
-                <div
-                  role="status"
-                  className="census-toolbar-card min-h-[76px] rounded-lg border bg-white p-2.5 text-xs text-slate-500"
-                >
-                  Leyendo CUDYR…
-                </div>
-              }
-            >
-              <MonthlyCudyr date={date} />
+            <Suspense fallback={loading}>
+              {MonthlyCudyr === undefined
+                ? loading
+                : createElement(MonthlyCudyr ?? RecoverMonthlyCudyr, { date })}
             </Suspense>
           </SectionErrorBoundary>
         </div>

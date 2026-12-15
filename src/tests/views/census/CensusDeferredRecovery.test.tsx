@@ -10,6 +10,18 @@ const fault = vi.hoisted(() => ({
   confirm: vi.fn(),
   reload: vi.fn(),
 }));
+// Fail the direct load first so the monthly indicator exercises the same recovery as sync.
+vi.mock('@/components/ui/createComponentLoader', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/ui/createComponentLoader')>();
+  return {
+    createComponentLoader: <T,>(resolve: () => Promise<T>) =>
+      actual.createComponentLoader(
+        vi
+          .fn(resolve)
+          .mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module'))
+      ),
+  };
+});
 // Inject a transport failure at the existing lazy-loader port, keeping its real recovery policy.
 vi.mock('@/components/ui/lazyWithRetry', async importOriginal => {
   const actual = await importOriginal<typeof import('@/components/ui/lazyWithRetry')>();
