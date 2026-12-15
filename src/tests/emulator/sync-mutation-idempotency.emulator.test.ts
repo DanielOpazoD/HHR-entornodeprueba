@@ -37,7 +37,7 @@ import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { saveRecord } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { clearAllRecordsForTests } from '@/tests/support/indexedDbTestReset';
 import {
-  getSyncQueueStats,
+  getSyncQueueTelemetry,
   processSyncQueue,
   queueDailyRecordSyncTaskWithLocalRecord,
 } from '@/services/storage/sync';
@@ -194,7 +194,8 @@ describe('Firestore emulator mutation idempotency', () => {
     await processSyncQueue();
 
     expect(mockAuthorityCallable).not.toHaveBeenCalled();
-    await expect(getSyncQueueStats()).resolves.toMatchObject({
+    await expect(getSyncQueueTelemetry()).resolves.toMatchObject({
+      readState: 'ok',
       pending: 0,
       failed: 0,
       conflict: 0,
@@ -396,7 +397,8 @@ describe('Firestore emulator mutation idempotency', () => {
       { authoringSession: captureAuthoringSession(), deferProcessing: true }
     );
 
-    await expect(getSyncQueueStats()).resolves.toMatchObject({
+    await expect(getSyncQueueTelemetry()).resolves.toMatchObject({
+      readState: 'ok',
       pending: 1,
       failed: 0,
       conflict: 0,
@@ -431,7 +433,8 @@ describe('Firestore emulator mutation idempotency', () => {
     expect(authorityPayload.record.beds.R10?.patientName).toBe('Paciente Movimiento Local');
     expect(authorityPayload.record.beds.R1?.patientName).toBe('');
     expect(authorityPayload.record.beds.R5?.patientName).toBe('');
-    await expect(getSyncQueueStats()).resolves.toMatchObject({
+    await expect(getSyncQueueTelemetry()).resolves.toMatchObject({
+      readState: 'ok',
       pending: 0,
       failed: 0,
       conflict: 0,

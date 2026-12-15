@@ -75,12 +75,6 @@ export const rayenSyncExecutionIdentity = (
 export const rayenSyncExecutionKey = (identity: RayenSyncExecutionIdentity): string =>
   [identity.runId, identity.requestId ?? '', identity.selectedDate ?? ''].join(':');
 
-/** An obsolete completion must never release a lock already claimed by a newer execution. */
-export const releaseRayenSyncExecutionLock = (
-  activeKey: string | null,
-  completedKey: string
-): string | null => (activeKey === completedKey ? null : activeKey);
-
 export const INITIAL_RAYEN_SYNC_EXECUTION_STATE: RayenSyncExecutionState = Object.freeze({
   context: null,
   pending: null,

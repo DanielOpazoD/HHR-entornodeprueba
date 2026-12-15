@@ -292,3 +292,19 @@ it('discards visible operations and late reads from the previous session', async
   expect(view.result.current.stats.pending).toBe(2);
   expect(view.result.current.operations).toEqual([]);
 });
+
+it('reuses one follow-up read after a burst while the shared read is pending', async () => {
+  const first = Promise.withResolvers<typeof telemetry>();
+  mocks.telemetry.mockReturnValueOnce(first.promise).mockResolvedValue(telemetry);
+  mocks.alerts.mockResolvedValue({ failed: 0, conflict: 0 });
+  renderHook(() => useSyncQueueAlertCounts());
+  renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
+  await act(async () => vi.dynamicImportSettled());
+  for (let i = 0; i < 3; i++) window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+  await act(async () => {
+    first.resolve(telemetry);
+    await vi.dynamicImportSettled();
+  });
+  expect(mocks.telemetry).toHaveBeenCalledTimes(2);
+  expect(mocks.alerts).not.toHaveBeenCalled();
+});

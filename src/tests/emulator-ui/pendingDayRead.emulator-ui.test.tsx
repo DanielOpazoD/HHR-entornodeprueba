@@ -1,4 +1,5 @@
 /* @flake-safe: Synthetic census on the current clinical day, which the real rules let nurses write. */
+import { buildVisibleBeds } from '@/tests/support/visibleBeds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { ReactNode } from 'react';
@@ -41,7 +42,6 @@ import type { DailyRecordQueryResult } from '@/services/repositories/contracts/d
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { syncRecordsRange } from '@/services/records/recordQueryService';
-import { buildVisibleBeds } from '@/features/census/controllers/censusTableViewController';
 import { useDevicesCellController } from '@/features/census/components/patient-row/useDevicesCellController';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';

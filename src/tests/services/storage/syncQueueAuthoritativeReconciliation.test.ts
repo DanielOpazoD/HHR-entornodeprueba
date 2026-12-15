@@ -7,7 +7,7 @@ import { adoptAuthoritativeRecord } from '@/services/repositories/dailyRecordRep
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import {
   queueDailyRecordSyncTaskWithLocalRecord,
-  getSyncQueueStats,
+  getSyncQueueTelemetry,
 } from '@/services/storage/sync';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -81,7 +81,12 @@ describe('authoritative reconciliation of quarantined daily writes', () => {
 
       // Fresh storage reads model reloading the projection and its pending indicator.
       expect(await readOwnedSyncTasks(null)).toEqual([]);
-      expect(await getSyncQueueStats()).toEqual({ pending: 0, failed: 0, conflict: 0 });
+      expect(await getSyncQueueTelemetry()).toMatchObject({
+        readState: 'ok',
+        pending: 0,
+        failed: 0,
+        conflict: 0,
+      });
       const persisted = await hospitalDB.dailyRecords.get(DATE);
       expect(persisted?.beds.R1).toEqual(local.beds.R1);
       expect(persisted?.lastUpdated).toBe(REMOTE_REVISION);

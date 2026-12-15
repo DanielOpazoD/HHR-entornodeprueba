@@ -7,7 +7,6 @@ import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   getSyncQueueAlertCounts,
-  getSyncQueueStats,
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
 } from '@/services/storage/sync';
@@ -105,9 +104,17 @@ describe('sync queue reads across session changes', () => {
   );
 
   it('does not publish previous-owner stats after a switch during the read', async () => {
-    const stats = await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueStats);
-    expect(stats).toEqual({ pending: 0, failed: 0, conflict: 0 });
-    expect(await getSyncQueueStats()).toEqual({ pending: 1, failed: 0, conflict: 0 });
+    const stats = await duringRead(
+      () => enter(OWNER_B, 'synthetic-session-b'),
+      getSyncQueueTelemetry
+    );
+    expect(stats).toMatchObject({ readState: 'unavailable', pending: 0, failed: 0, conflict: 0 });
+    expect(await getSyncQueueTelemetry()).toMatchObject({
+      readState: 'ok',
+      pending: 1,
+      failed: 0,
+      conflict: 0,
+    });
   });
 
   it('discards an indexed alert count when a new person takes over before it resolves', async () => {
@@ -121,8 +128,6 @@ describe('sync queue reads across session changes', () => {
   it('does not emit failed operational telemetry alerts when any sync queue read sees a session change', async () => {
     const telemetrySpy = vi.spyOn(telemetryRecorder, 'recordOperationalTelemetry');
 
-    await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueStats);
-    enter(OWNER_A, 'synthetic-session-a');
     await duringRead(() => enter(OWNER_B, 'synthetic-session-b'), getSyncQueueTelemetry);
     enter(OWNER_A, 'synthetic-session-a');
     await expect(

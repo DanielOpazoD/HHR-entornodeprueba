@@ -13,7 +13,6 @@ import {
   matchesRayenSyncExecution,
   rayenSyncExecutionKey,
   rayenSyncExecutionReducer,
-  releaseRayenSyncExecutionLock,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
 import type { RayenSyncExecutionContext } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
 import {
@@ -501,7 +500,7 @@ describe('rayenSyncExecutionState', () => {
       expect(unresolved.outcome).toEqual({ structuralConflicts: 1, skippedItems: 2 });
     });
 
-    it('keeps a newer execution lock when an obsolete apply settles', () => {
+    it('distinguishes executions for different days and requests', () => {
       const oldKey = rayenSyncExecutionKey({
         runId: 'run-old',
         requestId: 'request-old',
@@ -514,8 +513,6 @@ describe('rayenSyncExecutionState', () => {
       });
 
       expect(oldKey).not.toBe(newKey);
-      expect(releaseRayenSyncExecutionLock(newKey, oldKey)).toBe(newKey);
-      expect(releaseRayenSyncExecutionLock(newKey, newKey)).toBeNull();
     });
 
     it('keeps error content visible during failed', () => {

@@ -1,3 +1,4 @@
+import { buildVisibleBeds } from '@/tests/support/visibleBeds';
 import {
   firstBottomMenuIndex,
   injectPendingClinicalCribCreateRows,
@@ -10,7 +11,6 @@ import {
 import { DEFAULT_COLUMN_WIDTHS } from '@/services/storage/tableConfigDefaults';
 import {
   buildCensusBedRows,
-  buildVisibleBeds,
   resolveVisibleBedTypes,
 } from '@/features/census/controllers/censusTableViewController';
 import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';

@@ -63,7 +63,7 @@ describe('rayenSnapshotPersistenceExecution', () => {
 
   describe('runRayenStructuralPersistenceLifecycle', () => {
     it('owns one applied persistence lifecycle and releases its execution key', async () => {
-      const input = createInput();
+      const input = createInput({ activeExecutionKeys: new Set(['newer-run']) });
 
       const result = await runRayenStructuralPersistenceLifecycle(input);
 
@@ -74,7 +74,7 @@ describe('rayenSnapshotPersistenceExecution', () => {
         expect.objectContaining({ kind: 'applied' })
       );
       expect(input.finishFailedPersistence).not.toHaveBeenCalled();
-      expect(input.activeExecutionKeys).toEqual(new Set());
+      expect(input.activeExecutionKeys).toEqual(new Set(['newer-run']));
     });
 
     it('does not start a stale or duplicate execution', async () => {
