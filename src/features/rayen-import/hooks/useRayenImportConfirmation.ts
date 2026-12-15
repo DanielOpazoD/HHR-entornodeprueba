@@ -21,11 +21,11 @@ import { persistRayenStructureThenClinical } from './rayenSnapshotPersistenceExe
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
 
-interface UseRayenImportConfirmationInput extends RayenPersistenceContext {
+interface UseRayenImportConfirmationInput {
+  persistence: RayenPersistenceContext & { selectedDateRef: RefObject<string | undefined> };
   currentRecord: DailyRecord | null | undefined;
   currentRecordRef: RefObject<DailyRecord | null | undefined>;
   state: RayenImportState;
-  selectedDateRef: RefObject<string | undefined>;
   queryClient: QueryClient;
 }
 
@@ -33,24 +33,8 @@ export const useRayenImportConfirmation = ({
   currentRecord,
   currentRecordRef,
   state,
-  setState,
-  executionRef,
-  dispatchExecution,
-  preparedSyncContextRef,
-  structuralReplanRef,
-  structuralPersistenceExecutionKeysRef,
-  selectedDateRef,
-  dailyRecord,
-  isAdmin,
+  persistence,
   queryClient,
-  ensureRun,
-  failRun,
-  recordRunPerformance,
-  applyDiff,
-  runClinicalStage,
-  loadAuthoritativeStructuralRecord,
-  runSerializedPersistence,
-  monotonicNow = defaultMonotonicNow,
 }: UseRayenImportConfirmationInput) => {
   return useCallback(
     async (
@@ -60,6 +44,16 @@ export const useRayenImportConfirmation = ({
       neonatalResolutions: NeonatalPlacementResolution[] = [],
       neonatalSourceAcknowledgements: string[] = []
     ) => {
+      const {
+        executionRef,
+        setState,
+        preparedSyncContextRef,
+        structuralReplanRef,
+        dailyRecord,
+        ensureRun,
+        recordRunPerformance,
+        monotonicNow = defaultMonotonicNow,
+      } = persistence;
       // The confirmation belongs to the session that pressed it; a later change stops it.
       const session = guardAuthoringSession();
       const base =
@@ -106,6 +100,7 @@ export const useRayenImportConfirmation = ({
         return;
       }
       await persistRayenStructureThenClinical({
+        ...persistence,
         identity: executionIdentity,
         session,
         afterReview: true,
@@ -155,47 +150,8 @@ export const useRayenImportConfirmation = ({
             clinicalDay: structuralReplan.clinicalDay,
           };
         },
-        executionRef,
-        dispatchExecution,
-        setState,
-        selectedDateRef,
-        preparedSyncContextRef,
-        structuralReplanRef,
-        structuralPersistenceExecutionKeysRef,
-        runSerializedPersistence,
-        dailyRecord,
-        isAdmin,
-        ensureRun,
-        applyDiff,
-        loadAuthoritativeStructuralRecord,
-        recordRunPerformance,
-        failRun,
-        runClinicalStage,
-        monotonicNow,
       });
     },
-    [
-      currentRecord,
-      currentRecordRef,
-      state.diff,
-      applyDiff,
-      runClinicalStage,
-      dailyRecord,
-      queryClient,
-      isAdmin,
-      ensureRun,
-      executionRef,
-      dispatchExecution,
-      failRun,
-      recordRunPerformance,
-      loadAuthoritativeStructuralRecord,
-      runSerializedPersistence,
-      monotonicNow,
-      setState,
-      preparedSyncContextRef,
-      structuralReplanRef,
-      structuralPersistenceExecutionKeysRef,
-      selectedDateRef,
-    ]
+    [currentRecord, currentRecordRef, state.diff, persistence, queryClient]
   );
 };

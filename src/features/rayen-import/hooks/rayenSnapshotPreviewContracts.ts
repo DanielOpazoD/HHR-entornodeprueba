@@ -33,11 +33,8 @@ export interface RayenPersistenceContext {
   monotonicNow?: () => number;
 }
 
-export interface UseRayenSnapshotPreviewInput extends Omit<
-  RayenPersistenceContext,
-  'dispatchExecution'
-> {
-  dispatchExecution?: Dispatch<RayenSyncExecutionAction>;
+export interface UseRayenSnapshotPreviewInput {
+  persistence: RayenPersistenceContext;
   clearSyncTimeout: () => void;
   getRun: (runId: string) => RayenSyncRun | undefined;
   /** Server read of the episodes marked «paciente no válido»; the run stops if it fails. */

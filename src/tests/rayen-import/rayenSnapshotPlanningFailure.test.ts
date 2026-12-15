@@ -139,25 +139,27 @@ const renderPreview = (dailyRecord: Partial<DailyRecordRepositoryPort>) => {
   };
   const hook = renderHook(() =>
     useRayenSnapshotPreview({
-      dailyRecord: dailyRecord as DailyRecordRepositoryPort,
-      isAdmin: false,
-      setState,
-      dispatchExecution,
-      executionRef: executionRef as never,
-      selectedDateRef: { current: record.date },
       clearSyncTimeout: vi.fn(),
-      applyDiff: applyDiff as never,
-      runClinicalStage,
-      failRun,
-      ensureRun: vi.fn().mockReturnValue(run),
       getRun: vi.fn().mockReturnValue(run),
-      recordRunPerformance: vi.fn(),
-      preparedSyncContextRef: preparedSyncContextRef as never,
-      structuralReplanRef: { current: null },
-      structuralPersistenceExecutionKeysRef: { current: new Set<string>() },
-      runSerializedPersistence: operation => operation(),
-      loadAuthoritativeStructuralRecord: vi.fn(),
       loadInvalidEpisodeIds: vi.fn().mockResolvedValue(new Set<string>()),
+      persistence: {
+        dailyRecord: dailyRecord as DailyRecordRepositoryPort,
+        isAdmin: false,
+        setState,
+        dispatchExecution,
+        executionRef: executionRef as never,
+        selectedDateRef: { current: record.date },
+        applyDiff: applyDiff as never,
+        runClinicalStage,
+        failRun,
+        ensureRun: vi.fn().mockReturnValue(run),
+        recordRunPerformance: vi.fn(),
+        preparedSyncContextRef: preparedSyncContextRef as never,
+        structuralReplanRef: { current: null },
+        structuralPersistenceExecutionKeysRef: { current: new Set<string>() },
+        runSerializedPersistence: operation => operation(),
+        loadAuthoritativeStructuralRecord: vi.fn(),
+      },
     })
   );
   const visibleState = (): RayenImportState =>
