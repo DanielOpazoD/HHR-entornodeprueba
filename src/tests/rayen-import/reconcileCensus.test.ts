@@ -493,3 +493,40 @@ describe('requiresReview (auto-mode safety gate)', () => {
     expect(requiresReview(diff)).toBe(true);
   });
 });
+
+it('respects a reviewed bed for the same episode and day in both sources and keeps its origin unavailable', () => {
+  const encounter = makeEncounter();
+  const [, patient] = seedBed(encounter);
+  const current = makeRecord({
+    R1: {
+      ...patient,
+      bedId: 'R1',
+      bedReview: {
+        day: '2026-07-08',
+        episode: 'E1',
+        by: 'Demo',
+        actorId: 'A',
+        at: REFERENCE.toISOString(),
+        runId: 'test',
+        evidence: 'x',
+        confirmedBedId: 'R1',
+      },
+    },
+  });
+  const options = { reference: REFERENCE };
+  const second = makeEncounter({ encounterId: 'E2', run: '200000001', room: 'R1', bed: 'R1' });
+  for (const snapshot of [
+    snapshotOf([encounter, second], true),
+    { ...snapshotOf([], true), activeBedAssignments: [{ encounterId: 'E1', bedId: 'H1C2' }] },
+  ]) {
+    const diff = reconcileCensus(current, snapshot, options);
+    expect(diff.moves).toEqual([]);
+    expect(diff.admissions).toEqual([]);
+    expect(diff.pendingAdministrativeDischarges).toEqual([]);
+    expect(diff.reviewedBedDifferences).toEqual([
+      { bedId: 'R1', encounterId: 'E1', reportedBedId: 'H1C2' },
+    ]);
+  }
+  current.beds.R1!.bedReview!.day = '2026-07-07';
+  expect(reconcileCensus(current, snapshotOf([encounter], true), options).moves).toHaveLength(1);
+});

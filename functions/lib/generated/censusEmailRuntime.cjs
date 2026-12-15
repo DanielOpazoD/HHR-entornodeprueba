@@ -6007,6 +6007,15 @@ var RayenSyncStructuralReviewSchema = object({
   historicalCorrectionsPending: boolean2(),
   historicalCorrectionsRequireFreshCapture: boolean2(),
   isolatedConflicts: NonNegativeIntegerSchema2,
+  movementChecks: nullableOptional(
+    array(
+      object({
+        bedId: StringSchema,
+        occupancyKey: StringSchema,
+        reportedBedId: nullableOptional(StringSchema)
+      })
+    ).check(_maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))
+  ),
   deferredHistoricalAdmissionBedIds: nullableOptional(
     array(StringSchema.check(_minLength(1), _maxLength(32))).check(_maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))
   ),

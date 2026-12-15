@@ -25,7 +25,12 @@ export interface CensusActionCommandsContextType {
   handleEditDischarge: (d: DischargeData) => void;
   executeTransfer: (data?: TransferExecutionInput) => void;
   handleEditTransfer: (t: TransferData) => void;
-  handleRowAction: (action: PatientRowAction, bedId: string, patient: PatientData) => void;
+  handleRowAction: (
+    action: PatientRowAction,
+    bedId: string,
+    patient: PatientData,
+    reviewGuard?: () => boolean
+  ) => void;
 }
 
 export interface CensusActionsProviderProps {

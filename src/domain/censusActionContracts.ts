@@ -18,6 +18,8 @@ export interface ActionState {
 }
 
 export interface MovementFields {
+  /** UI only. Revalidate the reviewed episode after the movement form has been filled. */
+  reviewGuard?: () => boolean;
   time?: string;
   movementDate?: string;
   diagnosis?: string;

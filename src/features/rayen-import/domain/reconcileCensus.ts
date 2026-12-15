@@ -35,6 +35,7 @@ import {
 } from './gestionCamasActiveBedPolicy';
 import { createEmptyCensusImportDiff } from './censusImportDiffFactory';
 import { preparePavilionRecoverySyncScope } from './pavilionRecoverySyncPolicy';
+import { mapRayenBed } from '../mapping/bedMapping';
 import { prepareEquivalentBedSourceCollisions } from './bedOccupancyCollisionPolicy';
 import {
   appendMissingFichaSignals,
@@ -130,20 +131,65 @@ export const reconcileCensus = (
       Boolean(findCurrent(encounter)) ||
       (!admittedAfterCensusDay(encounter, censusDay) && !wasDischargedInHhr(encounter))
   );
+  // Remove a disputed move before computing chains. Its origin cannot be
+  // promised to another patient until the team has confirmed the new location.
+  const retainReviewedBed = (
+    bedId: string,
+    episode: string | undefined,
+    reportedBedId: string | null | undefined
+  ) => {
+    const patient = current.beds[bedId];
+    const review = patient?.bedReview;
+    if (
+      !reportedBedId ||
+      reportedBedId === bedId ||
+      !episode ||
+      !review ||
+      review.day !== current.date ||
+      review.confirmedBedId !== bedId ||
+      review.episode !== episode ||
+      patient?.clinicalEpisodeId !== episode
+    )
+      return false;
+    (diff.reviewedBedDifferences ??= []).push({ bedId, encounterId: episode, reportedBedId });
+    return true;
+  };
+  for (const [bedId, patient] of Object.entries(current.beds)) {
+    const episode = patient.clinicalEpisodeId;
+    if (!episode || !patient.bedReview || snapshotEpisodeIds.has(episode)) continue;
+    const assigned = activeBedByEpisode.get(episode);
+    if (assigned && retainReviewedBed(bedId, episode, mapRayenBed({ bed: assigned }).bedId)) {
+      consumedBedIds.add(bedId);
+      activeBedByEpisode.delete(episode);
+    }
+  }
   const principalPlacements = prepareEquivalentBedSourceCollisions({
     current,
     placements: eligibleActivePrincipals,
     findCurrent,
     diff,
+  }).filter(({ encounter, mapped }) => {
+    const match = findCurrent(encounter);
+    if (!match || !retainReviewedBed(match.bedId, encounter.encounterId, mapped.bedId)) return true;
+    consumedBedIds.add(match.bedId);
+    return false;
   });
   const principalPlacementIntents = activePrincipalBedPlacementIntents(
     principalPlacements,
     findCurrent
   );
+  const retainedClosures = new Set<string>();
   for (const encounter of discharged) {
     const match = findCurrent(encounter);
     if (!match) continue;
     const mapped = rayenToPatientData(encounter, reference);
+    if (
+      encounter.verifiedBedPlacement &&
+      retainReviewedBed(match.bedId, encounter.encounterId, mapped.bedId)
+    ) {
+      retainedClosures.add(match.bedId);
+      continue;
+    }
     principalPlacementIntents.push({
       sourceBedId: match.bedId,
       targetBedId: encounter.verifiedBedPlacement && mapped.bedId ? mapped.bedId : match.bedId,
@@ -327,7 +373,8 @@ export const reconcileCensus = (
     if (match) {
       if (consumedBedIds.has(match.bedId)) continue;
       consumedBedIds.add(match.bedId);
-      const verifiedTargetBedId = encounter.verifiedBedPlacement ? mapped.bedId : null;
+      const verifiedTargetBedId =
+        encounter.verifiedBedPlacement && !retainedClosures.has(match.bedId) ? mapped.bedId : null;
       const targetClaimed =
         !!verifiedTargetBedId && verifiedTargetBedId !== match.bedId
           ? claimTarget(verifiedTargetBedId, match.patient.patientName, encounter)

@@ -41,7 +41,12 @@ export const useCensusRowActionCommand = ({
   notifyError,
 }: UseCensusRowActionCommandParams) =>
   useCallback(
-    async (action: PatientRowAction, bedId: string, patient: PatientData) => {
+    async (
+      action: PatientRowAction,
+      bedId: string,
+      patient: PatientData,
+      reviewGuard?: () => boolean
+    ) => {
       try {
         const confirmedLastUpdated = recordRef.current?.lastUpdated;
         const result = await executeRowActionController({
@@ -51,7 +56,15 @@ export const useCensusRowActionCommand = ({
           stabilityRules: stabilityRulesRef.current,
           actions: {
             clearPatient: clearPatientRef.current,
-            addCMA: addCmaRef.current,
+            addCMA: data => {
+              if (reviewGuard && (!reviewGuard() || !stabilityRulesRef.current.canPerformActions))
+                return notifyError({
+                  title: 'El censo cambió',
+                  message:
+                    'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
+                });
+              addCmaRef.current(data);
+            },
             markInvalidEpisode: async mark => {
               const { markClinicalEpisodeInvalid } =
                 await import('@/services/census/invalidClinicalEpisodeService');
@@ -74,9 +87,11 @@ export const useCensusRowActionCommand = ({
             },
             setMovement: setActionState,
             openDischarge: patch =>
-              setDischargeState(previous => applyDischargePatch(previous, patch)),
+              setDischargeState(previous =>
+                applyDischargePatch(previous, { ...patch, reviewGuard })
+              ),
             openTransfer: patch =>
-              setTransferState(previous => applyTransferPatch(previous, patch)),
+              setTransferState(previous => applyTransferPatch(previous, { ...patch, reviewGuard })),
           },
           confirm: confirmRef.current,
           confirmedLastUpdated,
