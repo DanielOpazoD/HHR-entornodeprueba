@@ -16,7 +16,7 @@ import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import type { cudyrOrderedIdentity } from './cudyrNameReconciliation';
 import { collectCudyrArchiveFacts, cudyrTypedIdentity } from './cudyrReportFacts';
 
-export const MONTHLY_REPORT_SOURCE = 'Eloísa · informe mensual';
+export { CUDYR_DOCUMENTARY_SOURCE as MONTHLY_REPORT_SOURCE } from '@/domain/evaluationScales/importedCudyr';
 
 export type CudyrIdentity = typeof cudyrOrderedIdentity;
 export type MonthlyEvidence = NonNullable<CudyrReportRow['monthlyEvidence']>;

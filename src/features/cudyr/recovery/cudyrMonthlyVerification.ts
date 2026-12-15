@@ -1,4 +1,8 @@
-import { cudyrApplicationSourceDate } from '@/services/cudyr/cudyrMonthlyProjection';
+import { cudyrDocumentKey } from '@/domain/cudyr/cudyrSourceIdentity';
+import {
+  cudyrApplicationSourceDate,
+  monthlySourceIsFinal,
+} from '@/services/cudyr/cudyrMonthlyProjection';
 import { createCudyrIdentityResolver } from '@/services/cudyr/cudyrNameReconciliation';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
@@ -25,13 +29,28 @@ export const verifyCudyrMonthlySources = (
   );
   const nextDay = getNextDay(data.to);
   const checks: CudyrMonthlyCheck[] = [];
+  const now = new Date(data.generatedAt);
   for (const archive of sources) {
     const report = archive.report;
-    const comparison = compareCudyrMonth(data, report, undefined, identity);
+    const finalDays = new Map<string, boolean>();
+    const isFinal = (date: string) => {
+      if (!finalDays.has(date)) finalDays.set(date, monthlySourceIsFinal(archive, date, now));
+      return finalDays.get(date);
+    };
+    const comparison = new Map(
+      compareCudyrMonth(data, report, undefined, identity).map(c => [c.key, c.status])
+    );
     for (const patient of report.patients) {
+      const id = identity(patient.document, patient.patientName);
+      const doc = cudyrDocumentKey(patient.document);
+      const shared = data.rows.some(
+        r => cudyrDocumentKey(r.rut) === doc && identity(r.rut, r.patientName) !== id
+      );
+      const duplicated =
+        report.patients.filter(p => identity(p.document, p.patientName) === id).length > 1;
       const own = data.rows.filter(
         r =>
-          identity(r.rut, r.patientName) === identity(patient.document, patient.patientName) ||
+          identity(r.rut, r.patientName) === id ||
           Boolean(
             (r.verifiedContext ||
               r.monthlyEvidence?.identityMatch === 'episode_document_correction') &&
@@ -46,8 +65,14 @@ export const verifyCudyrMonthlySources = (
           !own.some(r => cudyrApplicationSourceDate(r.evaluation?.recordedAt) === day.sourceDate)
         )
           continue;
-        const match = comparison.find(
-          c => c.key === `category:${patient.sourceRow}:${day.sourceDay}`
+        const match = comparison.get(`category:${patient.sourceRow}:${day.sourceDay}`);
+        // The workbook and row number may change when another night is filled.
+        // Only compare an existing, uniquely attributed application. Never assign an episode here.
+        const previous = own.filter(
+          r =>
+            r.monthlyEvidence?.state === 'found' &&
+            r.monthlyEvidence.sourceDate === day.sourceDate &&
+            r.monthlyEvidence.reportId !== archive.id
         );
         const linked = own.find(
           r =>
@@ -59,17 +84,33 @@ export const verifyCudyrMonthlySources = (
             r.clinicalEpisodeId
         );
         if (day.category) {
+          const prior = previous.length === 1 ? previous[0] : undefined;
+          const repeated =
+            prior &&
+            doc &&
+            !shared &&
+            !duplicated &&
+            prior.clinicalEpisodeId &&
+            prior.evaluation?.category === day.category &&
+            !own.some(
+              other =>
+                other !== prior &&
+                (other.date === prior.date || other.monthlyEvidence?.sourceDate === day.sourceDate)
+            ) &&
+            isFinal(prior.date);
+          const confirmed = Boolean(
+            linked || repeated || (!previous.length && match === 'compatible')
+          );
           checks.push({
             key: `${archive.id}:${patient.sourceRow}:${day.sourceDay}`,
             patientName: patient.patientName,
             date: day.sourceDate,
             result: day.category,
             state: 'found',
-            needsReview: !linked && match?.status !== 'compatible',
-            detail:
-              linked || match?.status === 'compatible'
-                ? 'Coincidencia con HHR; se conserva su turno.'
-                : 'Categoría recuperada del informe; episodio o turno por cotejar.',
+            needsReview: !confirmed,
+            detail: confirmed
+              ? 'Coincidencia con HHR; se conserva su turno.'
+              : 'Categoría recuperada del informe; episodio o turno por cotejar.',
           });
           continue;
         }
@@ -81,19 +122,7 @@ export const verifyCudyrMonthlySources = (
               r.monthlyEvidence.sourceDate === day.sourceDate &&
               r.monthlyEvidence.sourceRow === patient.sourceRow)
         );
-        if (!context.length) continue;
-        const shared = data.rows.some(
-          r =>
-            r.rut.replace(/[.\s-]/g, '').toUpperCase() ===
-              patient.document.replace(/[.\s-]/g, '').toUpperCase() &&
-            identity(r.rut, r.patientName) !== identity(patient.document, patient.patientName)
-        );
-        const duplicated =
-          report.patients.filter(
-            p =>
-              identity(p.document, p.patientName) ===
-              identity(patient.document, patient.patientName)
-          ).length > 1;
+        if (!context.length && !previous.length) continue;
         const singleContext = context.length === 1 ? context[0] : undefined;
         const reviewedLink =
           Boolean(singleContext) &&
@@ -101,13 +130,14 @@ export const verifyCudyrMonthlySources = (
             singleContext?.monthlyEvidence?.linkMethod === 'episode_timeline') &&
           singleContext?.monthlyEvidence?.state === 'absent';
         const ambiguous =
-          !reviewedLink &&
-          (context.some(r => r.monthlyEvidence?.state === 'conflict') ||
-            !patient.document ||
-            new Set(context.map(r => r.clinicalEpisodeId).filter(Boolean)).size !== 1 ||
-            context.some(r => !r.clinicalEpisodeId) ||
-            shared ||
-            duplicated);
+          previous.length > 0 ||
+          (!reviewedLink &&
+            (context.some(r => r.monthlyEvidence?.state === 'conflict') ||
+              !patient.document ||
+              new Set(context.map(r => r.clinicalEpisodeId).filter(Boolean)).size !== 1 ||
+              context.some(r => !r.clinicalEpisodeId) ||
+              shared ||
+              duplicated));
         checks.push({
           key: `${archive.id}:${patient.sourceRow}:${day.sourceDay}`,
           patientName: patient.patientName,
@@ -115,9 +145,11 @@ export const verifyCudyrMonthlySources = (
           result: day.originalValue || '—',
           state: ambiguous ? 'incomplete' : 'empty',
           needsReview: ambiguous,
-          detail: ambiguous
-            ? 'Identidad o episodio sin resolver.'
-            : 'No registrado para esta celda consultada; la elegibilidad determina si cuenta en el cumplimiento.',
+          detail: previous.length
+            ? 'El informe posterior está vacío. Se conserva la aplicación verificada en HHR.'
+            : ambiguous
+              ? 'Identidad o episodio sin resolver.'
+              : 'No registrado para esta celda consultada; la elegibilidad determina si cuenta en el cumplimiento.',
         });
       }
     }

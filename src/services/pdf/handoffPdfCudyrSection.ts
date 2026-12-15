@@ -108,13 +108,12 @@ export const addCudyrTable = (
       });
       const score = isEligible ? rowPatient.cudyr : undefined;
       const calculated = getCategorization(score);
-      const candidateImported = isEligible ? rowPatient.evaluationScores?.cudyr : undefined;
       const normalizedImportedCategory = resolveValidImportedCudyrCategory(
-        candidateImported,
+        isEligible ? rowPatient : undefined,
         record.date
       );
       const imported = normalizedImportedCategory
-        ? { ...candidateImported, category: normalizedImportedCategory }
+        ? { ...rowPatient.evaluationScores?.cudyr, category: normalizedImportedCategory }
         : undefined;
       const displayedScore = imported ? undefined : score;
       const depScore = imported ? (imported.dependencyScore ?? '-') : calculated.depScore;

@@ -1,3 +1,6 @@
+import { resolveHandoffCudyrPrintDisplay } from '@/features/handoff/components/handoffCudyrPrintSupport';
+import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
+import { resolveCudyrRecordCompletion } from '@/domain/cudyr/cudyrCompletion';
 import { describe, it, expect, vi } from 'vitest';
 import { addCudyrTable } from '@/services/pdf/handoffPdfCudyrSection';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
@@ -18,6 +21,60 @@ const createDocMock = () =>
   }) as unknown as Parameters<typeof addCudyrTable>[0];
 
 describe('handoffPdfCudyrSection', () => {
+  it.each([
+    ['same episode', {}, true],
+    ['readmission', { clinicalEpisodeId: 'another' }, false],
+    ['different document', { document: 'other' }, false],
+    ['different patient', { patientName: 'Otra persona' }, false],
+    ['different source date', { sourceDate: '2027-01-02' }, false],
+    ['unconfirmed file', { reportId: '' }, false],
+  ] as const)(
+    'uses the same documentary evidence for summary, completion, print and PDF (%s)',
+    (_case, patch, valid) => {
+      const date = '2026-12-31';
+      const patient = {
+        ...createEmptyPatient('R1'),
+        patientName: 'Paciente Sintético',
+        rut: 'synthetic',
+        clinicalEpisodeId: 'episode',
+        admissionDate: '2026-12-30',
+        admissionTime: '09:00',
+        cudyr: undefined,
+        evaluationScores: {
+          cudyr: {
+            category: 'C2',
+            source: 'Eloísa · informe mensual',
+            recordedDate: date,
+            documentaryEvidence: {
+              documentType: 'RUT' as const,
+              document: 'synthetic',
+              patientName: 'Paciente Sintético',
+              clinicalEpisodeId: 'episode',
+              reportId: 'confirmed',
+              sourceRow: 2,
+              sourceDate: '2027-01-01',
+              ...patch,
+            },
+          },
+        },
+      };
+      const record = DataFactory.createMockDailyRecord(date, { beds: { R1: patient } });
+      const table = vi.fn();
+      addCudyrTable(createDocMock(), record, 10, table as never);
+      expect({
+        summary: buildDailyCudyrSummary(record).categorizedCount,
+        completion: resolveCudyrRecordCompletion(record).completedCount,
+        print: resolveHandoffCudyrPrintDisplay(date, patient).categorization.finalCat,
+        pdf: table.mock.calls[0][1].body[0][19],
+      }).toEqual({
+        summary: Number(valid),
+        completion: Number(valid),
+        print: valid ? 'C2' : '',
+        pdf: valid ? 'C2' : '-',
+      });
+    }
+  );
+
   it('renders canonical night-shift nurses in the CUDYR header', () => {
     const doc = createDocMock();
     const autoTable = vi.fn();

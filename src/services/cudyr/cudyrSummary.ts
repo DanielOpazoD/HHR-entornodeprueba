@@ -68,10 +68,7 @@ export const resolvePatientCudyrCategory = (
   patient: PatientData,
   censusDate: string
 ): { category: CudyrCategory; isCategorized: boolean } => {
-  const importedCategory = resolveValidImportedCudyrCategory(
-    patient.evaluationScores?.cudyr,
-    censusDate
-  );
+  const importedCategory = resolveValidImportedCudyrCategory(patient, censusDate);
   if (importedCategory) {
     return { category: importedCategory as CudyrCategory, isCategorized: true };
   }

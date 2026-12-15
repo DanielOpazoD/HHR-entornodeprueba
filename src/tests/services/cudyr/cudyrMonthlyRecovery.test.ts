@@ -25,6 +25,7 @@ const stored = (month: string, observedAt = '2026-09-02T18:00:00Z') =>
     month,
     report: { month, patients: [] },
     importedAt: observedAt,
+    bytesVerified: true,
     capture: { source: 'extension_monthly_report', observedAt },
   }) as unknown as ArchivedCudyrSupplement;
 const setup = () => ({
@@ -281,6 +282,17 @@ describe('monthly documentary recovery', () => {
     expect(ports.load).toHaveBeenCalledTimes(2);
     expect(ports.readCensus.mock.calls.filter(([from]) => from === '2026-08-01')).toHaveLength(2);
   });
+  it('never treats an unverified workbook as a recovery checkpoint', async () => {
+    const ports = setup();
+    ports.load.mockResolvedValue([
+      { ...stored('2026-08'), bytesVerified: false },
+      stored('2026-09'),
+    ]);
+    const result = await run(ports);
+    expect(ports.fetchReport).toHaveBeenCalledExactlyOnceWith('2026-08', expect.any(AbortSignal));
+    expect(result.reports.map(r => r.month)).toEqual(['2026-09']);
+  });
+
   it('does not reuse manual imports or pre-noon captures as a final source receipt', async () => {
     const ports = setup();
     ports.load.mockResolvedValue([

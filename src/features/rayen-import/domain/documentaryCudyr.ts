@@ -1,3 +1,4 @@
+import { CUDYR_DOCUMENTARY_SOURCE } from '@/domain/evaluationScales/importedCudyr';
 import { cudyrDocumentKey, cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
@@ -5,7 +6,7 @@ import type { ImportedCudyr } from '@/types/domain/evaluationScores';
 import { isValidRut } from '@/utils/rutUtils';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 
-export const CUDYR_DOCUMENTARY_SOURCE = 'Eloísa · informe mensual';
+export { CUDYR_DOCUMENTARY_SOURCE };
 export type DocumentaryCudyr = ImportedCudyr & {
   source: typeof CUDYR_DOCUMENTARY_SOURCE;
   documentaryEvidence: NonNullable<ImportedCudyr['documentaryEvidence']>;

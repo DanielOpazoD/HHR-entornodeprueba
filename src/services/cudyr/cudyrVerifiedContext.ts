@@ -1,3 +1,4 @@
+import { CUDYR_DOCUMENTARY_SOURCE } from '@/domain/evaluationScales/importedCudyr';
 import { createCudyrRecoveredRow } from './cudyrRecoveredRow';
 import { cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
@@ -116,7 +117,7 @@ const evaluationRichness = (r: CudyrReportRow) =>
 /** CUD-06/CUD-08: the monthly-report category, without inventing an author or a time. */
 const monthlyReportEvaluation = (category: string): CudyrReportRow['evaluation'] => ({
   category,
-  source: 'Eloísa · informe mensual',
+  source: CUDYR_DOCUMENTARY_SOURCE,
   recordedAt: '',
   sourceEvaluationId: '',
   author: '',

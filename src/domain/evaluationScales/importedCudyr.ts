@@ -8,6 +8,8 @@
  * and blanks yield null.
  */
 
+import { cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
+import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';
 import { getClinicalCalendarDateISO, readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
@@ -40,16 +42,46 @@ export const importedCudyrBelongsToCensus = (
   return (cudyr.recordedDate ?? null) === censusIsoDay;
 };
 
+export const CUDYR_DOCUMENTARY_SOURCE = 'Eloísa · informe mensual';
 const CUDYR_CATEGORY_PATTERN = /^[A-D][1-3]$/;
 
-/** Returns the normalized category (`A1`–`D3`) when an imported CUDYR belongs to `censusIsoDay`. */
+export type CudyrPatient = {
+  clinicalEpisodeId?: string;
+  rut?: string;
+  patientName?: string;
+  evaluationScores?: { cudyr?: Partial<ImportedCudyr> };
+};
+
+/** An imported workbook cell belongs to one patient, episode and night, never to a bed. */
+export const importedCudyrBelongsToPatient = (
+  patient: CudyrPatient | null | undefined,
+  censusIsoDay: string
+): boolean => {
+  const cudyr = patient?.evaluationScores?.cudyr;
+  if (!cudyr || !importedCudyrBelongsToCensus(cudyr, censusIsoDay)) return false;
+  const evidence = cudyr.documentaryEvidence;
+  if (!evidence) return cudyr.source !== CUDYR_DOCUMENTARY_SOURCE;
+  return Boolean(
+    evidence.reportId &&
+    patient?.clinicalEpisodeId &&
+    patient.rut &&
+    patient.patientName &&
+    evidence.document &&
+    evidence.patientName &&
+    evidence.clinicalEpisodeId === patient.clinicalEpisodeId &&
+    evidence.sourceDate === addCalendarDays(censusIsoDay, 1) &&
+    cudyrIdentity(evidence.document, evidence.patientName) ===
+      cudyrIdentity(patient.rut, patient.patientName)
+  );
+};
+
+/** An administrative removal belongs to its episode even though it has no category. */
 export const resolveValidImportedCudyrCategory = (
-  cudyr:
-    Partial<Pick<ImportedCudyr, 'category' | 'recordedDate' | 'recordedAt'>> | null | undefined,
+  patient: CudyrPatient | null | undefined,
   censusIsoDay: string
 ): string | null => {
-  if (!importedCudyrBelongsToCensus(cudyr, censusIsoDay)) return null;
-  const normalized = String(cudyr?.category || '')
+  if (!importedCudyrBelongsToPatient(patient, censusIsoDay)) return null;
+  const normalized = String(patient?.evaluationScores?.cudyr?.category || '')
     .trim()
     .toUpperCase();
   return CUDYR_CATEGORY_PATTERN.test(normalized) ? normalized : null;
