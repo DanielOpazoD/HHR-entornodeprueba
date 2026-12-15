@@ -78,12 +78,14 @@ describe('patient master with real Firestore', () => {
     expect(await repository.getPatientByRut(target.rut)).toBeNull();
   });
   it('skips invalid identifiers without writing', async () => {
-    await repository.upsertPatient({ rut: 'invalid', fullName: 'Paciente sintético' });
+    await repository.batchSyncMasterEntries([{ rut: 'invalid', fullName: 'Paciente sintético' }]);
     expect(await stored()).toEqual([]);
   });
   // ID-01: these digits form a valid RUT once the letter is dropped; a passport is never one.
-  it('rejects passport identifiers on single upsert', async () => {
-    await repository.upsertPatient({ rut: 'P123456785', fullName: 'Pasaporte Sintético' });
+  it('rejects passport identifiers on background sync', async () => {
+    await repository.batchSyncMasterEntries([
+      { rut: 'P123456785', fullName: 'Pasaporte Sintético' },
+    ]);
     expect(await stored()).toEqual([]);
   });
   it('rejects passport identifiers on bulk upsert', async () => {
@@ -96,7 +98,9 @@ describe('patient master with real Firestore', () => {
   it('persists normalized updates and preserves demographics and episode through merge', async () => {
     await seed([target]);
     const before = Date.now();
-    await repository.upsertPatient({ rut: '12345678-5', fullName: 'Nombre Sintético Nuevo' });
+    await repository.batchSyncMasterEntries([
+      { rut: '12345678-5', fullName: 'Nombre Sintético Nuevo' },
+    ]);
     const rows = await stored();
     expect(rows).toEqual([
       { ...target, fullName: 'Nombre Sintético Nuevo', updatedAt: expect.any(Number) },

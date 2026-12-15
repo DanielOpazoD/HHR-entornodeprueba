@@ -19,7 +19,7 @@ vi.mock('@/services/storage/sync', async original => {
 });
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: { upsertPatient: vi.fn() },
+  PatientMasterRepository: { batchSyncMasterEntries: vi.fn() },
 }));
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';

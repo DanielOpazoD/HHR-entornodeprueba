@@ -1,8 +1,7 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   doc,
   getDoc,
-  setDoc,
-  updateDoc,
   writeBatch,
   collection,
   query,
@@ -19,7 +18,8 @@ import type { MasterPatient } from '@/types/domain/patientMaster';
 import { getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
 import {
   createBulkUpsertPatientsCommand,
-  createUpsertPatientCommand,
+  mergeMasterEntry,
+  type MasterSyncEntry,
   normalizeMasterPatientRut,
   normalizePatientSearchTerm,
   patientMatchesSearchTokens,
@@ -32,13 +32,9 @@ import {
 } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { patientMasterRepositoryLogger } from '@/services/repositories/repositoryLoggers';
 
+const BATCH_SIZE = 400;
 const COLLECTION_NAME = HOSPITAL_COLLECTIONS.PATIENTS;
 
-/**
- * Normalizes RUT for use as Document ID
- * Ensures consistent format (12.345.678-9) or clean format (12345678-9)
- * We chose formatted RUT for readability in Console
- */
 const getCollectionPath = (): string => {
   const hospitalId = getActiveHospitalId();
   return `hospitals/${hospitalId}/${COLLECTION_NAME}`;
@@ -79,48 +75,24 @@ export const createPatientMasterRepository = (
     return null;
   };
 
-  const upsertPatient = async (
-    patient: Partial<MasterPatient> & { rut: string }
-  ): Promise<void> => {
-    const command = createUpsertPatientCommand(patient);
-    if (!command) {
-      patientMasterRepositoryLogger.warn('Invalid RUT for patient master upsert');
-      return;
-    }
-
-    const path = getCollectionPath();
-    const docRef = doc(await resolveDb(), path, command.rut);
-
-    const dataToSave: Partial<MasterPatient> & { updatedAt: number } = {
-      ...command,
-      rut: command.rut,
-      updatedAt: Date.now(),
-    };
-
-    try {
-      await setDoc(docRef, dataToSave, { merge: true });
-    } catch (err) {
-      patientMasterRepositoryLogger.error('Error upserting patient master record', err);
-    }
-  };
-
   const bulkUpsertPatients = async (
     patients: MasterPatient[]
   ): Promise<{ successes: number; errors: number }> => {
+    const author = guardAuthoringSession();
     const normalizedPatients = createBulkUpsertPatientsCommand(patients);
     const path = getCollectionPath();
-    const batchSize = 400;
     let successes = 0;
     let errors = patients.length - normalizedPatients.length;
 
     const db = await resolveDb();
-    for (let i = 0; i < normalizedPatients.length; i += batchSize) {
-      const chunk = normalizedPatients.slice(i, i + batchSize);
+    for (let i = 0; i < normalizedPatients.length; i += BATCH_SIZE) {
+      const chunk = normalizedPatients.slice(i, i + BATCH_SIZE);
+      author.check();
       const batch = writeBatch(db);
 
       chunk.forEach(patient => {
         const docRef = doc(db, path, patient.rut);
-        batch.set(docRef, { ...patient, rut: patient.rut }, { merge: true });
+        batch.set(docRef, patient, { merge: true });
       });
 
       try {
@@ -133,30 +105,6 @@ export const createPatientMasterRepository = (
     }
 
     return { successes, errors };
-  };
-
-  const getAllPatients = async (): Promise<MasterPatient[]> => {
-    const collected: MasterPatient[] = [];
-    const pageSize = 250;
-    let lastDoc: QueryDocumentSnapshot<DocumentData> | null = null;
-
-    try {
-      while (true) {
-        const page = await getPatientsPaginated(pageSize, lastDoc ?? undefined);
-        collected.push(...page.patients);
-
-        if (!page.lastDoc || page.patients.length < pageSize) {
-          break;
-        }
-
-        lastDoc = page.lastDoc;
-      }
-
-      return collected;
-    } catch (err) {
-      patientMasterRepositoryLogger.error('Error fetching all patients', err);
-      throw err;
-    }
   };
 
   const getPatientsPaginated = async (
@@ -219,7 +167,7 @@ export const createPatientMasterRepository = (
         searchTokens.length === 1
           ? normalizedTerm
           : normalizePatientSearchTerm(searchTokens[0] ?? normalizedTerm);
-      const prefixLimit = Math.max(safeLimit, 100);
+      const prefixLimit = searchTokens.length === 1 ? safeLimit : Math.max(safeLimit, 100);
       if (prefixTerm) {
         const q = query(
           collection(await resolveDb(), path),
@@ -230,6 +178,8 @@ export const createPatientMasterRepository = (
         );
 
         const snap = await getDocs(q);
+        if (snap.metadata?.fromCache)
+          throw new Error('No se pudo confirmar la búsqueda en el servidor.');
         const prefixMatches = snap.docs
           .map(snapshot => snapshot.data() as MasterPatient)
           .filter(patientEntry => patientMatchesSearchTokens(patientEntry, searchTokens));
@@ -239,161 +189,47 @@ export const createPatientMasterRepository = (
         }
       }
 
-      const allPatients = await getAllPatients();
-      return allPatients
-        .filter(patientEntry => patientMatchesSearchTokens(patientEntry, searchTokens))
-        .sort((left, right) =>
-          left.fullName.localeCompare(right.fullName, 'es', { sensitivity: 'base' })
-        )
-        .slice(0, safeLimit);
+      // A surname can be on the final page. Keep only the best results between pages.
+      const matches: MasterPatient[] = [];
+      let cursor: QueryDocumentSnapshot<DocumentData> | undefined;
+      const pageSize = 250;
+      while (true) {
+        const page = await getPatientsPaginated(pageSize, cursor);
+        for (const patient of page.patients)
+          if (patientMatchesSearchTokens(patient, searchTokens)) matches.push(patient);
+        matches.sort((a, b) => a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' }));
+        if (matches.length > safeLimit) matches.length = safeLimit;
+        if (!page.lastDoc || page.patients.length < pageSize) return matches;
+        cursor = page.lastDoc;
+      }
     } catch (err) {
       patientMasterRepositoryLogger.error('Error searching patient index', err);
       throw err;
     }
   };
 
-  /**
-   * Appends a hospitalization event to a patient's `hospitalizations` array
-   * using Firestore `arrayUnion` (no duplicates, no overwrite).
-   *
-   * Also upserts basic patient data if the document doesn't exist yet,
-   * so patients appearing only in discharges/transfers are indexed.
-   */
-  const appendHospitalizationEvent = async (
-    patient: {
-      rut: string;
-      fullName: string;
-      birthDate?: string;
-      forecast?: string;
-      gender?: string;
-    },
-    event: import('@/types/domain/patientMaster').HospitalizationEvent,
-    extra?: {
-      lastAdmission?: string;
-      lastDischarge?: string;
-      vitalStatus?: 'Vivo' | 'Fallecido';
-    }
-  ): Promise<void> => {
-    const command = createUpsertPatientCommand({ rut: patient.rut, fullName: patient.fullName });
-    if (!command) return;
-
-    const path = getCollectionPath();
-    const docRef = doc(await resolveDb(), path, command.rut);
-
-    try {
-      // Ensure the document exists with basic data first
-      await setDoc(
-        docRef,
-        {
-          rut: command.rut,
-          fullName: command.fullName,
-          ...(patient.birthDate ? { birthDate: patient.birthDate } : {}),
-          ...(patient.forecast ? { forecast: patient.forecast } : {}),
-          ...(patient.gender ? { gender: patient.gender } : {}),
-          ...(extra?.lastAdmission ? { lastAdmission: extra.lastAdmission } : {}),
-          ...(extra?.lastDischarge ? { lastDischarge: extra.lastDischarge } : {}),
-          ...(extra?.vitalStatus ? { vitalStatus: extra.vitalStatus } : {}),
-          updatedAt: Date.now(),
-        },
-        { merge: true }
-      );
-
-      // Append the event atomically (arrayUnion prevents duplicates)
-      await updateDoc(docRef, {
-        hospitalizations: arrayUnion(event),
-      });
-    } catch (err) {
-      patientMasterRepositoryLogger.error(
-        'Error appending hospitalization event to patient master record',
-        err
-      );
-    }
-  };
-
-  const batchSyncMasterEntries = async (
-    entries: Array<{
-      rut: string;
-      fullName: string;
-      birthDate?: string;
-      forecast?: string;
-      gender?: string;
-      lastClinicalEpisodeId?: string;
-      lastAdmission?: string;
-      lastDischarge?: string;
-      vitalStatus?: 'Vivo' | 'Fallecido';
-      events?: import('@/types/domain/patientMaster').HospitalizationEvent[];
-    }>
-  ): Promise<void> => {
-    if (entries.length === 0) return;
-
-    type MergedMasterEntry = {
-      rut: string;
-      fullName: string;
-      birthDate?: string;
-      forecast?: string;
-      gender?: string;
-      lastClinicalEpisodeId?: string;
-      lastAdmission?: string;
-      lastDischarge?: string;
-      vitalStatus?: 'Vivo' | 'Fallecido';
-      events: Map<string, import('@/types/domain/patientMaster').HospitalizationEvent>;
-    };
-    const mergedByRut = new Map<string, MergedMasterEntry>();
-
-    for (const entry of entries) {
-      const command = createUpsertPatientCommand({ rut: entry.rut, fullName: entry.fullName });
-      if (!command) continue;
-
-      const existing: MergedMasterEntry = mergedByRut.get(command.rut) ?? {
-        rut: command.rut,
-        fullName: command.fullName || '',
-        events: new Map<string, import('@/types/domain/patientMaster').HospitalizationEvent>(),
-      };
-
-      existing.fullName = command.fullName || existing.fullName;
-      if (entry.birthDate) existing.birthDate = entry.birthDate;
-      if (entry.forecast) existing.forecast = entry.forecast;
-      if (entry.gender) existing.gender = entry.gender;
-      if (entry.lastClinicalEpisodeId) existing.lastClinicalEpisodeId = entry.lastClinicalEpisodeId;
-      if (entry.lastAdmission) existing.lastAdmission = entry.lastAdmission;
-      if (entry.lastDischarge) existing.lastDischarge = entry.lastDischarge;
-      if (entry.vitalStatus) existing.vitalStatus = entry.vitalStatus;
-      for (const event of entry.events ?? []) {
-        existing.events.set(JSON.stringify(event), event);
-      }
-
-      mergedByRut.set(command.rut, existing);
-    }
-
-    const consolidated = Array.from(mergedByRut.values());
-    if (consolidated.length === 0) return;
-
+  const batchSyncMasterEntries = async (entries: MasterSyncEntry[]): Promise<void> => {
+    const author = guardAuthoringSession();
+    const merged = new Map<string, MasterSyncEntry>();
+    for (const entry of entries) mergeMasterEntry(merged, entry);
+    if (!merged.size) return;
+    const consolidated = Array.from(merged.values());
     const path = getCollectionPath();
     const db = await resolveDb();
-    const batchSize = 400;
     const now = Date.now();
 
-    for (let i = 0; i < consolidated.length; i += batchSize) {
-      const chunk = consolidated.slice(i, i + batchSize);
+    for (let i = 0; i < consolidated.length; i += BATCH_SIZE) {
+      const chunk = consolidated.slice(i, i + BATCH_SIZE);
+      author.check();
       const batch = writeBatch(db);
 
       for (const item of chunk) {
         const docRef = doc(db, path, item.rut);
-        const events = Array.from(item.events.values());
+        const { events = [], ...fields } = item;
         batch.set(
           docRef,
           {
-            rut: item.rut,
-            fullName: item.fullName,
-            ...(item.birthDate ? { birthDate: item.birthDate } : {}),
-            ...(item.forecast ? { forecast: item.forecast } : {}),
-            ...(item.gender ? { gender: item.gender } : {}),
-            ...(item.lastClinicalEpisodeId
-              ? { lastClinicalEpisodeId: item.lastClinicalEpisodeId }
-              : {}),
-            ...(item.lastAdmission ? { lastAdmission: item.lastAdmission } : {}),
-            ...(item.lastDischarge ? { lastDischarge: item.lastDischarge } : {}),
-            ...(item.vitalStatus ? { vitalStatus: item.vitalStatus } : {}),
+            ...fields,
             ...(events.length > 0 ? { hospitalizations: arrayUnion(...events) } : {}),
             updatedAt: now,
           },
@@ -405,17 +241,15 @@ export const createPatientMasterRepository = (
         await batch.commit();
       } catch (err) {
         patientMasterRepositoryLogger.error('Patient master background batch sync failed', err);
+        throw err;
       }
     }
   };
 
   return {
     getPatientByRut,
-    upsertPatient,
-    appendHospitalizationEvent,
     batchSyncMasterEntries,
     bulkUpsertPatients,
-    getAllPatients,
     getPatientsPaginated,
     searchPatients,
   };
@@ -424,11 +258,8 @@ export const createPatientMasterRepository = (
 export const PatientMasterRepository = createPatientMasterRepository();
 export const {
   getPatientByRut,
-  upsertPatient,
-  appendHospitalizationEvent,
   batchSyncMasterEntries,
   bulkUpsertPatients,
-  getAllPatients,
   getPatientsPaginated,
   searchPatients,
 } = PatientMasterRepository;

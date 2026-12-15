@@ -1,4 +1,4 @@
-import type { MasterPatient } from '@/types/domain/patientMaster';
+import type { MasterPatient, HospitalizationEvent } from '@/types/domain/patientMaster';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
 import { removeAccents } from '@/utils/stringUtils';
 
@@ -47,28 +47,44 @@ export const patientMatchesSearchTokens = (
   return tokens.every(token => haystack.includes(token));
 };
 
-export const createUpsertPatientCommand = (
-  patient: Partial<MasterPatient> & { rut: string }
-): (Partial<MasterPatient> & { rut: string }) | null => {
-  const normalizedRut = normalizeMasterPatientRut(patient.rut);
-  if (!normalizedRut) return null;
-
-  return {
-    ...patient,
-    rut: normalizedRut,
-  };
+export const createUpsertPatientCommand = <T extends { rut: string }>(patient: T) => {
+  const rut = normalizeMasterPatientRut(patient.rut);
+  return rut ? { ...patient, rut } : null;
 };
 
-export const createBulkUpsertPatientsCommand = (
-  patients: MasterPatient[]
-): Array<MasterPatient & { rut: string }> =>
-  patients
-    .map(patient => {
-      const normalizedRut = normalizeMasterPatientRut(patient.rut);
-      if (!normalizedRut) return null;
-      return {
-        ...patient,
-        rut: normalizedRut,
-      };
-    })
-    .filter((item): item is MasterPatient & { rut: string } => item !== null);
+export const createBulkUpsertPatientsCommand = (patients: MasterPatient[]) =>
+  patients.map(createUpsertPatientCommand).filter(patient => patient !== null);
+
+export type MasterSyncEntry = Pick<
+  MasterPatient,
+  | 'rut'
+  | 'fullName'
+  | 'birthDate'
+  | 'forecast'
+  | 'gender'
+  | 'lastClinicalEpisodeId'
+  | 'lastAdmission'
+  | 'lastDischarge'
+  | 'vitalStatus'
+> & { events?: HospitalizationEvent[] };
+
+// Only known, nonempty fields may update the index. A discharge stub must not erase the episode.
+export function mergeMasterEntry(entries: Map<string, MasterSyncEntry>, entry: MasterSyncEntry) {
+  const rut = normalizeMasterPatientRut(entry.rut);
+  if (!rut) return;
+  const current: MasterSyncEntry = entries.get(rut) ?? {
+    rut,
+    fullName: entry.fullName,
+    events: [],
+  };
+  if (entry.fullName) current.fullName = entry.fullName;
+  if (entry.birthDate) current.birthDate = entry.birthDate;
+  if (entry.forecast) current.forecast = entry.forecast;
+  if (entry.gender) current.gender = entry.gender;
+  if (entry.lastClinicalEpisodeId) current.lastClinicalEpisodeId = entry.lastClinicalEpisodeId;
+  if (entry.lastAdmission) current.lastAdmission = entry.lastAdmission;
+  if (entry.lastDischarge) current.lastDischarge = entry.lastDischarge;
+  if (entry.vitalStatus) current.vitalStatus = entry.vitalStatus;
+  if (entry.events?.length) current.events?.push(...entry.events);
+  entries.set(rut, current);
+}
