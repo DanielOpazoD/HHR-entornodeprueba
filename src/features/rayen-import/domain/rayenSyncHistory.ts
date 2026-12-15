@@ -199,6 +199,9 @@ export const buildRayenSyncCoverage = (
       bedId: error.bedId,
       source: error.source,
       reason: error.reason,
+      ...(error.source === 'devices' && error.deviceConflict
+        ? { deviceConflict: error.deviceConflict }
+        : {}),
       ...(cause ? { cause } : {}),
       ...(error.source === 'cudyr' && error.cudyrRecovery
         ? { cudyrRecovery: error.cudyrRecovery }

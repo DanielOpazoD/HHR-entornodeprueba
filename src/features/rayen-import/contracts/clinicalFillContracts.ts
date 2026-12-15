@@ -180,6 +180,7 @@ export interface HistoricalCudyrBatchExecutionResult {
 }
 
 export interface ClinicalFillError {
+  deviceConflict?: import('@/types/domain/rayenSync').RayenSyncCoverageIssue['deviceConflict'];
   cudyrRecovery?: CudyrRecoveryDetail;
   bedId: string;
   clinicalEpisodeId?: string;

@@ -13,15 +13,18 @@ import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import { canEditAppModule, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { flushPendingCensusEdits, useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import {
+  deviceEvidence,
   recoveryCases,
   recoveryCaseKey,
   reviewField,
   type RecoveryCase,
 } from '../domain/rayenRecoveryCases';
+import { RayenDeviceReview } from './RayenDeviceReview';
+import { reviewDevices, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
 
 const actions = {
-  devices: ['Dispositivos invasivos', 'Editar dispositivos', 'Verifiqué los dispositivos actuales'],
+  devices: ['Dispositivos invasivos', 'Revisar dispositivos', ''],
   bed: ['Ubicación', 'Abrir acciones de cama', 'Confirmo la ubicación en HHR'],
   discharge: ['Egreso', 'Abrir acciones de egreso', 'Confirmo que sigue hospitalizado'],
 } as const;
@@ -35,10 +38,12 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
   const [session] = useState(() => guardAuthoringSession());
   const [actor] = useState(currentUser?.uid);
   const locked = useCensusSyncProtection();
+  const [editing, setEditing] = useState('');
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [message, setMessage] = useState('');
   const cases = record?.date === day ? recoveryCases(record) : [];
+  const selected = cases.find(c => recoveryCaseKey(c) === editing);
   const canWrite = () =>
     !!actor &&
     actor === currentUser?.uid &&
@@ -59,7 +64,12 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
   }
   function openEditor(item: RecoveryCase) {
     if (!current(item) || working.current) return;
-    const target = item.kind === 'devices' ? 'devices' : 'movement';
+    if (item.kind === 'devices') {
+      setMessage('');
+      setEditing(recoveryCaseKey(item));
+      return;
+    }
+    const target = 'movement';
     const row = Array.from(
       document.querySelectorAll<HTMLTableRowElement>(
         item.crib ? 'tr[data-crib-bed]' : 'tr[data-bed-id]'
@@ -92,7 +102,7 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
       );
     });
   }
-  async function confirm(item: RecoveryCase) {
+  async function confirm(item: RecoveryCase, decision?: DeviceDecision) {
     if (!record || !currentUser || working.current || !canWrite()) return;
     working.current = true;
     setBusy(true);
@@ -102,24 +112,43 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
       if (pending && !(await pending)) throw new Error();
       const base = current(item);
       if (!base || base.lastUpdated !== record.lastUpdated) throw new Error();
-      const path =
-        'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.') + reviewField[item.kind];
+      const prefix = 'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.');
+      const path = prefix + reviewField[item.kind];
+      const at = new Date().toISOString();
       const patch: DailyRecordPatch = {};
-      patch[path] = {
+      const receipt = {
         episode: item.episode,
         day,
-        at: new Date().toISOString(),
+        at,
         actorId: currentUser.uid,
         by: currentUser.displayName || currentUser.email || currentUser.uid,
         evidence: item.evidence,
         runId: item.runId,
       };
+      if (item.kind === 'devices') {
+        if (!decision) throw new Error();
+        const patient = item.crib ? base.beds[item.bed]?.clinicalCrib : base.beds[item.bed];
+        if (!patient) throw new Error();
+        const { next, active } = reviewDevices(patient, decision, day, at, currentUser.uid);
+        if (next !== patient) {
+          patch[prefix + 'devices'] = next.devices;
+          patch[prefix + 'deviceDetails'] = next.deviceDetails;
+          patch[prefix + 'deviceInstanceHistory'] = next.deviceInstanceHistory;
+        }
+        patch[path] = {
+          ...receipt,
+          evidence: deviceEvidence(next),
+          active,
+          sourceEvidence: item.sourceEvidence ?? '',
+        };
+      } else patch[path] = receipt;
       await patchRecord(patch, {
         consistency: 'remote_confirmed',
         requireAtomicCas: true,
         baseRecord: base,
       });
       session.check();
+      setEditing('');
       setMessage('Revisión guardada en HHR. Se conserva el resultado original de Eloísa.');
     } catch {
       setMessage(
@@ -142,7 +171,7 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
       <div className="space-y-3 text-sm text-slate-700">
         {message && <p role="status">{message}</p>}
         {!cases.length && !busy && <p>Sin acciones pendientes en este censo.</p>}
-        {cases.map(item => {
+        {(selected ? [selected] : cases).map(item => {
           const [title, edit, keep] = actions[item.kind];
           return (
             <section key={recoveryCaseKey(item)} className="rounded-lg border border-slate-200 p-3">
@@ -157,24 +186,36 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
               </p>
               {item.incoming && <p>Eloísa · {item.incoming}</p>}
               <p className="my-2 text-xs text-slate-600">{item.guide}</p>
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                <button
-                  type="button"
-                  className="rounded-md bg-teal-700 px-3 py-2 text-white disabled:opacity-50"
+              {editing === recoveryCaseKey(item) ? (
+                <RayenDeviceReview
+                  patient={item.patient}
+                  day={day}
                   disabled={busy || !canWrite()}
-                  onClick={() => openEditor(item)}
-                >
-                  {edit}
-                </button>
-                <button
-                  type="button"
-                  className="rounded-md border border-teal-700 px-3 py-2 text-teal-800 disabled:opacity-50"
-                  disabled={busy || !canWrite()}
-                  onClick={() => void confirm(item)}
-                >
-                  {keep}
-                </button>
-              </div>
+                  onCancel={() => setEditing('')}
+                  onConfirm={decision => void confirm(item, decision)}
+                />
+              ) : (
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  <button
+                    type="button"
+                    className="rounded-md bg-teal-700 px-3 py-2 text-white disabled:opacity-50"
+                    disabled={busy || !canWrite()}
+                    onClick={() => openEditor(item)}
+                  >
+                    {edit}
+                  </button>
+                  {keep && (
+                    <button
+                      type="button"
+                      className="rounded-md border border-teal-700 px-3 py-2 text-teal-800 disabled:opacity-50"
+                      disabled={busy || !canWrite()}
+                      onClick={() => void confirm(item)}
+                    >
+                      {keep}
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
           );
         })}

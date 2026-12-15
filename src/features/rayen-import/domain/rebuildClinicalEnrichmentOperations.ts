@@ -168,7 +168,10 @@ export const rebuildClinicalEnrichmentOperations = ({
       const baseValue = fieldValue(base.patient, field);
       const currentValue = fieldValue(current.patient, field);
       if (clinicalFieldValuesEqual(field, currentValue, desiredValue)) continue;
-      if (!sameStoredValue(field, currentValue, baseValue)) {
+      const reviewChanged =
+        (field === 'devices' || field === 'deviceDetails' || field === 'deviceInstanceHistory') &&
+        !clinicalValuesEqual(base.patient.deviceReview, current.patient.deviceReview);
+      if (reviewChanged || !sameStoredValue(field, currentValue, baseValue)) {
         const error = new Error('Un campo clínico cambió mientras se preparaba el lote.');
         if (!onFieldConflict) throw error;
         conflicts.push({ operation, error });

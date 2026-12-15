@@ -5,6 +5,7 @@ export type DeviceHistoryLike = Array<
   | {
       type?: unknown;
       status?: unknown;
+      removedBy?: unknown;
       removalDate?: unknown;
     }
   | undefined
@@ -28,7 +29,8 @@ const resolveLocallyRetiredDevices = (
     const historyForDevice = (localDeviceHistory || []).filter(item => item?.type === device);
     const hasActiveHistory = historyForDevice.some(item => item?.status === 'Active');
     const hasRemovedHistory = historyForDevice.some(
-      item => item?.status === 'Removed' && String(item?.removalDate || '').trim()
+      item =>
+        item?.status === 'Removed' && (item.removedBy || String(item.removalDate || '').trim())
     );
     if (hasRemovedHistory && !hasActiveHistory) {
       retired.add(device);

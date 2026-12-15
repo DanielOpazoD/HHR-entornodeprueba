@@ -161,6 +161,7 @@ export interface RayenSyncStructuralIssue {
 
 /** Sanitized patient-scoped diagnostic. Raw Eloísa/Firestore errors are never persisted. */
 export interface RayenSyncCoverageIssue {
+  deviceConflict?: { evidence: string; summary: string };
   cudyrRecovery?: CudyrRecoveryDetail;
   diagnostic?: RayenSyncDiagnosticContext;
   bedId: string;

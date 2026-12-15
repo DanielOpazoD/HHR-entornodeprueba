@@ -242,7 +242,23 @@ export const runClinicalFill = async (
       reportPatientError('devices', rejectedFailure(deviceResult.reason));
     } else if (deviceResult.status === 'fulfilled') {
       try {
-        merged = mergeClinicalDeviceRead(merged, deviceResult.value, fecha, deps, carryover);
+        merged = mergeClinicalDeviceRead(
+          merged,
+          deviceResult.value,
+          fecha,
+          deps,
+          carryover,
+          deviceConflict => {
+            summary.errors.push({
+              source: 'devices',
+              reason: 'structural_conflict',
+              bedId,
+              clinicalEpisodeId: encId,
+              deviceConflict,
+              message: 'Los dispositivos difieren de la confirmación de enfermería.',
+            });
+          }
+        );
       } catch (error) {
         reportPatientError('devices', message(error));
       }

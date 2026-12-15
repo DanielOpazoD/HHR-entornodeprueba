@@ -5924,6 +5924,7 @@ var RayenSyncCoverageSchema = object({
       object({
         bedId: StringSchema,
         diagnostic: RayenSyncDiagnosticContextSchema,
+        deviceConflict: optional(object({ evidence: StringSchema, summary: StringSchema })),
         source: _enum(RAYEN_SYNC_ISSUE_SOURCES),
         reason: _enum(RAYEN_SYNC_ISSUE_REASONS),
         cause: _catch(optional(_enum(CLINICAL_READ_ERROR_CODES)), void 0),
