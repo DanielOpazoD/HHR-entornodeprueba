@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
 import { ChartNoAxesCombined } from 'lucide-react';
 import { cudyrMonthlyIndicatorRange } from '@/features/cudyr/indicator/cudyrMonthlyIndicator';
@@ -28,22 +29,9 @@ export const CudyrMonthlyIndicator = ({ date }: { date: string }) => {
           ? previous
           : current;
       });
-    const onInterval = () => {
-      if (document.visibilityState !== 'hidden') refresh();
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    const timer = window.setInterval(onInterval, 60_000);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    return subscribeVisibleMinute(refresh);
   }, []);
-  const months = cudyrIndicatorMonths(now);
+  const months = useMemo(() => cudyrIndicatorMonths(now), [now]);
   const initial = months.includes(date.slice(0, 7)) ? date.slice(0, 7) : months.at(-1);
   const sessionEpoch = useSessionEpoch();
   return (
@@ -86,19 +74,23 @@ const History = ({ initial, months, now }: { initial: string; months: string[]; 
   const onRead = useCallback((key: string, read: CudyrIndicatorRead) => {
     setReads(current => ({ ...current, [key]: read }));
   }, []);
-  const closedMonths = months.filter(value => cudyrMonthlyIndicatorRange(value + '-01', now));
-  const annualMonths = closedMonths.filter(
-    value => value.slice(0, 4) === month.slice(0, 4) && value <= month
-  );
+  const through = useMemo(() => {
+    const dates: Record<string, string> = {};
+    for (const value of months) {
+      const range = cudyrMonthlyIndicatorRange(value + '-01', now);
+      if (range) dates[value] = range.to;
+    }
+    return dates;
+  }, [months, now]);
+  const annual = cudyrIndicatorAnnual(Object.keys(through), month, reads);
   // Selected month first; at most one additional background reader, kept mounted for reuse.
-  const background = annualMonths.find(
+  const background = annual.included.find(
     value => value !== month && (!reads[value] || reads[value].busy)
   );
   const settled = Object.keys(reads).filter(value => !reads[value]?.busy);
   const reading = new Set([...settled, month, ...(background ? [background] : [])]);
   const current = reads[month];
   const summary = current?.summary;
-  const annual = cudyrIndicatorAnnual(closedMonths, month, reads);
   const index = months.indexOf(month);
   return (
     <>
@@ -173,7 +165,7 @@ const History = ({ initial, months, now }: { initial: string; months: string[]; 
         <p role="status" className="mt-2 text-xs text-slate-500">
           {current?.error
             ? 'No se pudo leer CUDYR'
-            : cudyrMonthlyIndicatorRange(month + '-01', now)
+            : through[month]
               ? 'Leyendo CUDYR…'
               : 'Sin días cerrados'}
         </p>
@@ -205,9 +197,9 @@ const History = ({ initial, months, now }: { initial: string; months: string[]; 
         </p>
       </div>
       {[...reading].map(value => {
-        const range = cudyrMonthlyIndicatorRange(value + '-01', now);
-        return range ? (
-          <Reader key={value} month={value} through={range.to} now={now} onRead={onRead} />
+        const end = through[value];
+        return end ? (
+          <Reader key={value} month={value} through={end} now={now} onRead={onRead} />
         ) : null;
       })}
     </>

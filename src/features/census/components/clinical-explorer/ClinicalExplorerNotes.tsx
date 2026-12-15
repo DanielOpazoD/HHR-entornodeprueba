@@ -1,5 +1,6 @@
+import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { BookOpenText, ChevronRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
@@ -114,37 +115,28 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
     setHistoryPage({ episodeId, count: EVOLUTION_BATCH });
   }
   const panel = state.phase === 'ready' ? state.panel : null;
-  const evolutions = panel
-    ? panel.evolutions.filter(entry => profession === 'all' || entry.profession === profession)
-    : [];
-  const countFor = (key: ProfessionFilter): number =>
-    panel ? panel.evolutions.filter(e => key === 'all' || e.profession === key).length : 0;
+  const byProfession = useMemo(() => {
+    const all = panel?.evolutions ?? [];
+    const groups: Record<EvolutionProfession, ClinicalPanelEntry[]> = {
+      medical: [],
+      nursing: [],
+      other: [],
+    };
+    for (const entry of all) {
+      const key = entry.profession;
+      if (key && Object.hasOwn(groups, key)) groups[key].push(entry);
+    }
+    return { ...groups, all };
+  }, [panel?.evolutions]);
+  const evolutions = byProfession[profession];
   const compact = tab === 'all';
-  const shownLimit = compact
-    ? COMPACT_EVOLUTIONS
-    : historyPage.episodeId === episodeId
-      ? historyPage.count
-      : EVOLUTION_BATCH;
+  const shownLimit = compact ? COMPACT_EVOLUTIONS : historyPage.count;
   const shownEvolutions = evolutions.slice(0, shownLimit);
   const [today, setToday] = useState(() => getClinicalCalendarDateISO());
   const indicationDate = selectedDate ?? today;
   const indicationDay = panel?.indicationDays.find(day => day.day === indicationDate);
 
-  useEffect(() => {
-    const refresh = (): void => setToday(getClinicalCalendarDateISO());
-    const onInterval = (): void => {
-      if (document.visibilityState !== 'hidden') refresh();
-    };
-    const onVisible = (): void => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    const interval = window.setInterval(onInterval, 60_000);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
+  useEffect(() => subscribeVisibleMinute(() => setToday(getClinicalCalendarDateISO())), []);
 
   const reloadButton = (
     <button
@@ -201,7 +193,7 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
                         : 'text-slate-500 hover:bg-slate-50'
                     )}
                   >
-                    {item.label} ({countFor(item.key)})
+                    {item.label} ({byProfession[item.key].length})
                   </button>
                 ))}
               </div>

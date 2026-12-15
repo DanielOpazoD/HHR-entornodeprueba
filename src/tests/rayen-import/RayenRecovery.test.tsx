@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
+import * as movementModule from '@/features/rayen-import/domain/movementReview';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -421,6 +422,24 @@ it('records hospitalization only on confirmation and reopens a new report for th
   ];
   expect(recoveryCases(record).map(c => c.kind)).toEqual(['discharge']);
 });
+it('computes bed choices once while selecting, then rechecks before saving', async () => {
+  movementRecord('R2');
+  const options = vi.spyOn(movementModule, 'movementOptions');
+  try {
+    render(modal());
+    click('Revisar ubicación');
+    click('Está en otra cama');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+    expect(options).toHaveBeenCalledTimes(1);
+    current = { ...record, beds: { ...record.beds, R2: patient('other') } };
+    click('Confirmar cambio de R1 a R2');
+    await screen.findByText(/No se confirmó el cambio de cama/);
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    options.mockRestore();
+  }
+});
+
 it('moves only to an empty regular bed in one confirmed structural save, including the answer', async () => {
   movementRecord('R2');
   record.beds.R3 = { ...createEmptyPatient('R3'), isBlocked: true };

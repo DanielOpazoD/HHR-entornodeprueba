@@ -16,8 +16,34 @@ describe('useClinicalToday', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     resolveCurrentClinicalDay.mockReset();
+  });
+
+  it('shares one minute timer and releases it after the last consumer leaves', () => {
+    const n = vi.getTimerCount();
+    const a = renderHook(() => useClinicalToday());
+    const b = renderHook(() => useClinicalToday());
+    expect(vi.getTimerCount()).toBe(n + 1);
+    a.unmount();
+    expect(vi.getTimerCount()).toBe(n + 1);
+    b.unmount();
+    expect(vi.getTimerCount()).toBe(n);
+  });
+  it('skips hidden ticks and catches up on focus', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { result } = renderHook(() => useClinicalToday());
+    resolveCurrentClinicalDay.mockReturnValue('2026-06-29');
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(result.current).toBe('2026-06-28');
+    visibility.mockReturnValue('visible');
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(result.current).toBe('2026-06-29');
   });
 
   it('returns the initial clinical day', () => {

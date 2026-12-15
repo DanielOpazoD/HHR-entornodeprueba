@@ -14,7 +14,7 @@ export interface CudyrIndicatorRead {
 export const cudyrIndicatorMonths = (now: Date) => {
   const last = getClinicalCalendarDateISO(now).slice(0, 7);
   const months: string[] = [];
-  for (let month = CUDYR_INDICATOR_START; month <= last; ) {
+  for (let month = CUDYR_INDICATOR_START; month <= last;) {
     months.push(month);
     const next = calendarDayAtUtcNoon(`${month}-01`);
     next.setUTCMonth(next.getUTCMonth() + 1);
@@ -37,6 +37,7 @@ export const cudyrIndicatorAnnual = (
   const categorized = results.reduce((sum, read) => sum + (read?.summary?.categorized || 0), 0);
   const missing = results.some(read => !read?.summary);
   return {
+    included,
     from: included[0],
     eligible,
     categorized,

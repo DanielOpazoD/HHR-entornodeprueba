@@ -78,6 +78,7 @@ export const useCensusEmailRecipientRuntimeState = (owner = '') => {
   const setActiveRecipientListId = useCallback((listId: string, canRead = true) => {
     if (!canRead) return;
     setState(current => {
+      if (current.conflict !== undefined) return current;
       // Before bootstrap the only available selection is the local preference.
       if (!current.recipientsReady) return { ...current, activeRecipientListId: listId };
       // A list can disappear while the previous selection finishes saving.
@@ -270,16 +271,19 @@ export const useCensusEmailRecipientPersistenceEffect = ({
   }, [activeRecipientListId, recipients, recipientsReady]);
 };
 
-interface UseCensusEmailRecipientDeferredSyncEffectParams {
-  autoSave?: boolean;
-  enabled: boolean;
+interface RecipientSelection {
   canManageGlobalRecipientLists: boolean;
-  recipientsReady: boolean;
   recipients: string[];
-  lastRemoteRecipients: string[] | null;
   recipientLists: GlobalEmailRecipientList[];
   activeRecipientListId: string;
   user: { uid?: string; email?: string | null } | null;
+}
+
+interface UseCensusEmailRecipientDeferredSyncEffectParams extends RecipientSelection {
+  autoSave?: boolean;
+  enabled: boolean;
+  recipientsReady: boolean;
+  lastRemoteRecipients: string[] | null;
   onSyncStart: () => void;
   onSyncState: (nextState: ReturnType<typeof resolveRecipientSyncState>) => void;
   onSyncComplete: () => void;
@@ -364,12 +368,7 @@ export const useCensusEmailRecipientDeferredSyncEffect = ({
   return useCallback(() => pending.current?.(), []);
 };
 
-interface UseCensusEmailRecipientMutationActionsParams {
-  canManageGlobalRecipientLists: boolean;
-  recipients: string[];
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientListId: string;
-  user: { uid?: string; email?: string | null } | null;
+interface UseCensusEmailRecipientMutationActionsParams extends RecipientSelection {
   runRecipientRuntimeMutation: <TData>(spec: RecipientRuntimeMutationSpec<TData>) => Promise<void>;
 }
 
@@ -495,36 +494,36 @@ export const useCensusEmailRecipientLists = ({
     recipients,
   });
 
-  const flushRecipients = useCensusEmailRecipientDeferredSyncEffect({
-    enabled: enabled && !recipientReview,
+  const selection = {
     canManageGlobalRecipientLists,
-    recipientsReady,
     recipients,
-    lastRemoteRecipients,
     recipientLists,
     activeRecipientListId,
     user,
+  };
+  const flushRecipients = useCensusEmailRecipientDeferredSyncEffect({
+    ...selection,
+    enabled: enabled && !recipientReview,
+    recipientsReady,
+    lastRemoteRecipients,
     autoSave: !recipientsSyncError,
     ...deferredSyncHandlers,
   });
 
   const selectActiveRecipientList = useCallback(
     async (listId: string) => {
+      const session = guardAuthoringSession();
       const saving = flushRecipients();
-      if (!saving || (await saving)) setActiveRecipientListId(listId, canLoadGlobalLists);
+      if (saving && !(await saving)) return;
+      if (session.isCurrent()) setActiveRecipientListId(listId, canLoadGlobalLists);
     },
     [flushRecipients, canLoadGlobalLists, setActiveRecipientListId]
   );
 
-  const { createRecipientList, renameActiveRecipientList, deleteRecipientList } =
-    useCensusEmailRecipientMutationActions({
-      canManageGlobalRecipientLists,
-      recipients,
-      recipientLists,
-      activeRecipientListId,
-      user,
-      runRecipientRuntimeMutation,
-    });
+  const actions = useCensusEmailRecipientMutationActions({
+    ...selection,
+    runRecipientRuntimeMutation,
+  });
 
   return {
     flushRecipients,
@@ -534,9 +533,7 @@ export const useCensusEmailRecipientLists = ({
     recipientLists,
     activeRecipientListId,
     setActiveRecipientListId: selectActiveRecipientList,
-    createRecipientList,
-    renameActiveRecipientList,
-    deleteRecipientList,
+    ...actions,
     recipientsSource,
     isRecipientsSyncing,
     recipientsSyncError,

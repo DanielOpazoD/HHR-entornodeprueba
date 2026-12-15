@@ -8,6 +8,7 @@ import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEven
 import { RayenMovementReview } from './RayenMovementReview';
 import {
   movementOptions,
+  movementExits,
   movementPatch,
   reversibleMove,
   type RecentMove,
@@ -130,7 +131,7 @@ export function RayenRecoveryModal({
       if (exit) {
         const allowed = () => {
           const latest = current(item);
-          return !!latest && !!movementOptions(latest, item)?.exits.includes(exit);
+          return !!latest && !!movementExits(latest, item)?.includes(exit);
         };
         if (!onReviewExit || !allowed()) throw new Error();
         onClose();
@@ -391,6 +392,7 @@ export function RayenRecoveryModal({
                 />
               ) : selected && record && item.kind !== 'devices' ? (
                 <RayenMovementReview
+                  options={movementOptions(record, item, cases)}
                   record={record}
                   item={item}
                   disabled={disabled}

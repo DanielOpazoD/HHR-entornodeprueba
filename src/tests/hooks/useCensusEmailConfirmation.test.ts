@@ -220,6 +220,25 @@ it('preserves the draft and requires explicit review before applying only the lo
   expect(result.current.recipientReview).toBeUndefined();
 });
 
+it('keeps the active list and its draft when a selection is attempted during conflict review', async () => {
+  const result = await edit();
+  storage.save.mockResolvedValueOnce({
+    status: 'failed',
+    data: { saved: false, conflict: { id: 'a', name: 'A', recipients: other } },
+    issues: [{ kind: 'conflict', message: 'Lista modificada' }],
+  });
+  await tick(350);
+  expect(result.current.recipientReview).toBeDefined();
+  act(() => {
+    result.current.setActiveRecipientListId('b');
+  });
+  await tick(500);
+  expect(result.current.activeRecipientListId).toBe('a');
+  expect(result.current.recipients).toEqual(edited);
+  expect(result.current.recipientReview).toBeDefined();
+  expect(storage.save).toHaveBeenCalledOnce();
+});
+
 it('keeps a deleted list closed to writes and identifies the replacement before switching', async () => {
   const result = await edit();
   storage.save.mockResolvedValueOnce({
