@@ -122,7 +122,7 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
                   Fechas detectadas:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {c.records.map(r => (
+                  {c.records.map(({ date: r }) => (
                     <span
                       key={r}
                       className="text-[9px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 border border-slate-100 rounded-md"

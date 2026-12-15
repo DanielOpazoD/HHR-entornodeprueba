@@ -19,6 +19,7 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
     updatePartial: vi.fn(),
   },
   defaultDailyRecordAnalysisPort: {
+    getAuthoritativeForDate: vi.fn(),
     getAvailableDates: vi.fn(),
     getForDate: vi.fn(),
     updatePartial: vi.fn(),
@@ -50,6 +51,13 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
       dailyRecordReadPort.getAvailableDates
     );
     dailyRecordAnalysisPort.getForDate.mockImplementation(dailyRecordReadPort.getForDate);
+    dailyRecordAnalysisPort.getAuthoritativeForDate.mockImplementation(async date =>
+      asRepoRecord({
+        date,
+        lastUpdated: date + 'T12:00:00Z',
+        beds: { B1: { rut: '11.111.111-1', patientName: 'John New' } },
+      })
+    );
     dailyRecordAnalysisPort.updatePartial.mockImplementation(dailyRecordWritePort.updatePartial);
   });
 
@@ -83,9 +91,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
         })
       );
 
-      return undefined as unknown as Awaited<
-        ReturnType<typeof defaultDailyRecordWritePort.updatePartial>
-      >;
+      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
     });
 
     await act(async () => {
@@ -132,9 +138,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
         })
       );
 
-      return undefined as unknown as Awaited<
-        ReturnType<typeof defaultDailyRecordWritePort.updatePartial>
-      >;
+      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
     });
 
     await act(async () => {
@@ -180,9 +184,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
         })
       );
 
-      return undefined as unknown as Awaited<
-        ReturnType<typeof defaultDailyRecordWritePort.updatePartial>
-      >;
+      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
     });
 
     await act(async () => {
@@ -335,6 +337,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
 
   it('uses injected dependencies instead of default ports', async () => {
     const customDailyRecordRepository = {
+      getAuthoritativeForDate: vi.fn(),
       getAvailableDates: vi.fn().mockResolvedValue(['2025-01-01']),
       getForDate: vi.fn().mockResolvedValue(
         asRepoRecord({

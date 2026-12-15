@@ -6,6 +6,12 @@ import {
 } from '@/features/census/controllers/patientDemographicsEpisodeSyncController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
+const confirmed = async (date: string) => ({
+  state: 'confirmed',
+  date,
+  localCopy: 'current',
+  savedHere: true,
+});
 describe('patientDemographicsEpisodeSyncController', () => {
   it('propagates demographic changes to previous episode days matched by rut', async () => {
     const sourcePatient = DataFactory.createMockPatient('R2', {
@@ -46,7 +52,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
           },
         })
       );
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
+    const updatePartial = vi.fn().mockImplementation(confirmed);
 
     await harmonizeEpisodeDemographicsHistory({
       currentDate: '2026-04-11',
@@ -60,14 +66,27 @@ describe('patientDemographicsEpisodeSyncController', () => {
     });
 
     expect(updatePartial).toHaveBeenCalledTimes(2);
-    expect(updatePartial).toHaveBeenNthCalledWith(1, '2026-04-09', {
-      'beds.R5.patientName': 'Nombre Corregido',
-      'beds.R5.age': '45',
-    });
-    expect(updatePartial).toHaveBeenNthCalledWith(2, '2026-04-10', {
-      'beds.R3.patientName': 'Nombre Corregido',
-      'beds.R3.age': '45',
-    });
+    expect(updatePartial).toHaveBeenNthCalledWith(
+      1,
+      '2026-04-09',
+      {
+        'beds.R5.patientName': 'Nombre Corregido',
+        'beds.R5.age': '45',
+      },
+      expect.objectContaining({
+        requireAtomicCas: true,
+        baseRecord: expect.objectContaining({ date: '2026-04-09' }),
+      })
+    );
+    expect(updatePartial).toHaveBeenNthCalledWith(
+      2,
+      '2026-04-10',
+      {
+        'beds.R3.patientName': 'Nombre Corregido',
+        'beds.R3.age': '45',
+      },
+      expect.any(Object)
+    );
   });
 
   const harmonizeOnDay = async (
@@ -76,7 +95,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
     isClinicalCribPatient: boolean,
     updatedFields: Partial<PatientData> = { age: '2d' }
   ) => {
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
+    const updatePartial = vi.fn().mockImplementation(confirmed);
     await harmonizeEpisodeDemographicsHistory({
       currentDate: '2026-04-10',
       sourcePatient,
@@ -118,7 +137,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
         true
       );
       expect(updatePartial.mock.calls).toEqual([
-        ['2026-04-09', { [`beds.${ownBed}.clinicalCrib.age`]: '2d' }],
+        ['2026-04-09', { [`beds.${ownBed}.clinicalCrib.age`]: '2d' }, expect.any(Object)],
       ]);
     }
   );
@@ -142,7 +161,11 @@ describe('patientDemographicsEpisodeSyncController', () => {
     });
     const legacyDay = { ...adult, clinicalEpisodeId: undefined };
     const updatePartial = await harmonizeOnDay(adult, { R3: legacyDay }, false);
-    expect(updatePartial).toHaveBeenCalledWith('2026-04-09', { 'beds.R3.age': '2d' });
+    expect(updatePartial).toHaveBeenCalledWith(
+      '2026-04-09',
+      { 'beds.R3.age': '2d' },
+      expect.any(Object)
+    );
   });
 
   it('updates an adult whose earlier day only carries an id derived from a legacy record', async () => {
@@ -155,7 +178,11 @@ describe('patientDemographicsEpisodeSyncController', () => {
     });
     const legacyDay = { ...adult, clinicalEpisodeId: 'legacy_ep_derived' };
     const updatePartial = await harmonizeOnDay(adult, { R3: legacyDay }, false);
-    expect(updatePartial).toHaveBeenCalledWith('2026-04-09', { 'beds.R3.age': '2d' });
+    expect(updatePartial).toHaveBeenCalledWith(
+      '2026-04-09',
+      { 'beds.R3.age': '2d' },
+      expect.any(Object)
+    );
   });
 
   it('does not accredit a newborn by an id derived from a legacy record', async () => {
@@ -301,7 +328,11 @@ describe('patientDemographicsEpisodeSyncController', () => {
         { R4: adultWith('R4', 'RUT', priorRut) },
         false
       );
-      expect(updatePartial).toHaveBeenCalledExactlyOnceWith('2026-04-09', { 'beds.R4.age': '2d' });
+      expect(updatePartial).toHaveBeenCalledExactlyOnceWith(
+        '2026-04-09',
+        { 'beds.R4.age': '2d' },
+        expect.any(Object)
+      );
     }
   );
 
@@ -312,7 +343,11 @@ describe('patientDemographicsEpisodeSyncController', () => {
       { R4: { ...adultWith('R4', 'RUT', '123456785'), clinicalEpisodeId: 'ep_A' } },
       false
     );
-    expect(updatePartial).toHaveBeenCalledExactlyOnceWith('2026-04-09', { 'beds.R4.age': '2d' });
+    expect(updatePartial).toHaveBeenCalledExactlyOnceWith(
+      '2026-04-09',
+      { 'beds.R4.age': '2d' },
+      expect.any(Object)
+    );
   });
 
   it.each([
@@ -341,10 +376,14 @@ describe('patientDemographicsEpisodeSyncController', () => {
       false,
       { patientName: 'Paciente corregido', secondLastName: undefined, pathology: 'Solo hoy' }
     );
-    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
-      'beds.R4.patientName': 'Paciente corregido',
-      'beds.R4.secondLastName': undefined,
-    });
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      '2026-04-09',
+      {
+        'beds.R4.patientName': 'Paciente corregido',
+        'beds.R4.secondLastName': undefined,
+      },
+      expect.any(Object)
+    );
     expect(Object.hasOwn(write.mock.calls[0][1], 'beds.R4.secondLastName')).toBe(true);
   });
 
@@ -353,9 +392,13 @@ describe('patientDemographicsEpisodeSyncController', () => {
     const write = await harmonizeOnDay(child, { R1: motherWith('R1', child) }, true, {
       patientName: 'RN Corregido',
     });
-    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
-      'beds.R1.clinicalCrib.patientName': 'RN Corregido',
-    });
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      '2026-04-09',
+      {
+        'beds.R1.clinicalCrib.patientName': 'RN Corregido',
+      },
+      expect.any(Object)
+    );
   });
 
   it('marks manual passport edits across earlier days of the same accredited episode', async () => {
@@ -366,11 +409,15 @@ describe('patientDemographicsEpisodeSyncController', () => {
       false,
       { documentType: 'Pasaporte', rut: 'US556677884' }
     );
-    expect(write).toHaveBeenCalledExactlyOnceWith('2026-04-09', {
-      'beds.R1.rut': 'US556677884',
-      'beds.R1.documentType': 'Pasaporte',
-      'beds.R1.documentManualOverride': true,
-    });
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      '2026-04-09',
+      {
+        'beds.R1.rut': 'US556677884',
+        'beds.R1.documentType': 'Pasaporte',
+        'beds.R1.documentManualOverride': true,
+      },
+      expect.any(Object)
+    );
   });
 
   it('does not correct the same RUT in an earlier day of another accredited episode', async () => {
@@ -419,7 +466,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
       // A day without a census reads as missing and is simply skipped.
       date === '2026-04-10' ? null : dayWith(date, '2026-04-09')
     );
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
+    const updatePartial = vi.fn().mockImplementation(confirmed);
 
     await harmonizeEpisodeDemographicsHistory({
       currentDate: '2026-04-12',
@@ -474,7 +521,7 @@ describe('patientDemographicsEpisodeSyncController', () => {
   });
 
   it('skips history propagation when there is no firstSeenDate anchor', async () => {
-    const updatePartial = vi.fn().mockResolvedValue(undefined);
+    const updatePartial = vi.fn().mockImplementation(confirmed);
 
     await harmonizeEpisodeDemographicsHistory({
       currentDate: '2026-04-10',

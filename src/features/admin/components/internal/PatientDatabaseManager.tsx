@@ -1,3 +1,4 @@
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { Search, UploadCloud, AlertTriangle } from 'lucide-react';
@@ -13,7 +14,11 @@ import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const patientDatabaseManagerLogger = createScopedLogger('PatientDatabaseManager');
 
-export const PatientDatabaseManager: React.FC = () => {
+export const PatientDatabaseManager: React.FC = () => (
+  <PatientDatabaseSession key={useSessionEpoch()} />
+);
+
+const PatientDatabaseSession = () => {
   const [activeTab, setActiveTab] = useState<'EXPLORER' | 'SYNC' | 'CONFLICTS'>('EXPLORER');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<MasterPatient | null>(null);
@@ -32,6 +37,7 @@ export const PatientDatabaseManager: React.FC = () => {
     isAnalyzing,
     isMigrating,
     isHarmonizing,
+    historyError,
     analysis,
     migrationResult,
     runAnalysis,
@@ -189,12 +195,19 @@ export const PatientDatabaseManager: React.FC = () => {
             analysis={analysis}
             isAnalyzing={isAnalyzing}
             isMigrating={isMigrating}
+            blocked={isHarmonizing || historyError}
             migrationResult={migrationResult}
             onRunAnalysis={runAnalysis}
             onRunMigration={runMigration}
           />
         )}
 
+        {activeTab === 'CONFLICTS' && historyError && (
+          <p role="alert" className="text-sm text-amber-800">
+            Quedaron fechas sin confirmar. Revisa la conexión y vuelve a analizar el historial antes
+            de reintentar.
+          </p>
+        )}
         {activeTab === 'CONFLICTS' && (
           <ConflictPanel
             conflicts={analysis?.conflicts || []}

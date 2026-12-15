@@ -6,6 +6,7 @@ interface SyncPanelProps {
   analysis: AnalysisResult | null;
   isAnalyzing: boolean;
   isMigrating: boolean;
+  blocked?: boolean;
   migrationResult: { successes: number; errors: number } | null;
   onRunAnalysis: () => void;
   onRunMigration: () => void;
@@ -15,6 +16,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   analysis,
   isAnalyzing,
   isMigrating,
+  blocked,
   migrationResult,
   onRunAnalysis,
   onRunMigration,
@@ -96,7 +98,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
 
         <button
           onClick={onRunMigration}
-          disabled={!analysis || isMigrating || analysis.uniquePatients === 0}
+          disabled={blocked || !analysis || isMigrating || analysis.uniquePatients === 0}
           className="w-full py-4 bg-white text-blue-600 font-black rounded-xl shadow-lg border-b-4 border-blue-100 hover:bg-blue-50 hover:translate-y-[-2px] active:translate-y-[1px] transition-all disabled:opacity-50 disabled:translate-y-0 relative z-10"
         >
           {isMigrating ? (

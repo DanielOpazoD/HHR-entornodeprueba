@@ -1,3 +1,4 @@
+import type { DailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 import {
   createApplicationFailed,
   createApplicationSuccess,
@@ -11,8 +12,6 @@ import {
   harmonizePatientConflictHistory,
   resolveUpdatedAnalysisAfterConflict,
   type AnalysisResult,
-  type Conflict,
-  type PatientAnalysisDailyRecordRepository,
 } from '@/features/admin/patient-flow/patientAnalysisSupport';
 
 export type {
@@ -21,7 +20,7 @@ export type {
 } from '@/features/admin/patient-flow/patientAnalysisSupport';
 
 interface AnalyzePatientsInput {
-  dailyRecordRepository: PatientAnalysisDailyRecordRepository;
+  dailyRecordRepository: Pick<DailyRecordAnalysisPort, 'getAvailableDates' | 'getForDate'>;
 }
 
 interface ResolvePatientConflictInput {
@@ -29,7 +28,7 @@ interface ResolvePatientConflictInput {
   rut: string;
   correctName: string;
   harmonizeHistory: boolean;
-  dailyRecordRepository: PatientAnalysisDailyRecordRepository;
+  dailyRecordRepository: DailyRecordAnalysisPort;
   auditPort: Pick<AuditPort, 'writeEvent'>;
   currentUserEmail: string;
 }
@@ -50,9 +49,6 @@ const createUnknownFailure = <T>(
     },
   ]);
 
-const resolveConflict = (analysis: AnalysisResult | null, rut: string): Conflict | undefined =>
-  analysis?.conflicts.find(item => item.rut === rut);
-
 export const executeAnalyzePatients = async (
   input: AnalyzePatientsInput
 ): Promise<ApplicationOutcome<AnalysisResult | null>> => {
@@ -71,20 +67,17 @@ export const executeResolvePatientConflict = async (
     return createApplicationSuccess(null);
   }
 
-  const conflict = resolveConflict(input.analysis, input.rut);
+  const conflict = input.analysis.conflicts.find(item => item.rut === input.rut);
   if (!conflict) {
     return createApplicationSuccess(input.analysis);
   }
 
   if (input.harmonizeHistory) {
-    await harmonizePatientConflictHistory({
-      conflict,
-      dailyRecordRepository: input.dailyRecordRepository,
-      auditPort: input.auditPort,
-      currentUserEmail: input.currentUserEmail,
-      rut: input.rut,
-      correctName: input.correctName,
-    });
+    try {
+      await harmonizePatientConflictHistory({ ...input, conflict });
+    } catch (error) {
+      return createUnknownFailure(error, 'No se pudo confirmar el historial.');
+    }
   }
 
   return createApplicationSuccess(

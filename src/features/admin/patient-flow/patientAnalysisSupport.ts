@@ -1,13 +1,12 @@
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import type {
-  DailyRecordReadPort,
-  DailyRecordWritePort,
-} from '@/application/ports/dailyRecordPort';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
+import type { DailyRecordAnalysisPort } from '@/application/ports/dailyRecordPort';
 import type { AuditPort } from '@/application/ports/auditPort';
-import type { PatientAnalysisRecordContract } from './patientAnalysisEngine';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import {
   type Conflict,
+  normalizeAnalysisRut,
   isPatientAnalysisOccupiedBedEntry,
   createAnalysisAccumulator,
   registerAdmissionPresence,
@@ -27,41 +26,29 @@ export interface AnalysisResult {
   conflicts: Conflict[];
 }
 
-export type PatientAnalysisDailyRecordRepository = Pick<DailyRecordReadPort, 'getAvailableDates'> &
-  Pick<DailyRecordWritePort, 'updatePartial'> & {
-    getForDate: (date: string) => Promise<PatientAnalysisRecordContract | null>;
-  };
-
 interface HarmonizeConflictHistoryInput {
   conflict: Conflict;
-  dailyRecordRepository: PatientAnalysisDailyRecordRepository;
+  dailyRecordRepository: DailyRecordAnalysisPort;
   auditPort: Pick<AuditPort, 'writeEvent'>;
   currentUserEmail: string;
   rut: string;
   correctName: string;
 }
 
-// Internal types re-exported from engine for backward compatibility
-export type {
-  ActivePatientEvent,
-  AnalysisAccumulator,
-  Conflict,
-  PatientAnalysisOccupiedBedEntry,
-} from './patientAnalysisEngine';
+export type { Conflict } from './patientAnalysisEngine';
 
 export const buildPatientAnalysis = async (
-  dailyRecordRepository: Pick<
-    PatientAnalysisDailyRecordRepository,
-    'getAvailableDates' | 'getForDate'
-  >,
+  dailyRecordRepository: Pick<DailyRecordAnalysisPort, 'getAvailableDates' | 'getForDate'>,
   now: () => number = Date.now
 ): Promise<AnalysisResult> => {
+  const author = guardAuthoringSession();
   const dates = await dailyRecordRepository.getAvailableDates();
-  const sortedDates = [...dates].sort();
+  author.check();
   const accumulator = createAnalysisAccumulator();
 
-  for (const date of sortedDates) {
+  for (const date of [...dates].sort()) {
     const record = await dailyRecordRepository.getForDate(date);
+    author.check();
     if (!record) {
       continue;
     }
@@ -110,17 +97,29 @@ export const harmonizePatientConflictHistory = async ({
   rut,
   correctName,
 }: HarmonizeConflictHistoryInput): Promise<void> => {
-  for (const date of conflict.records) {
-    const bedId = conflict.bedMap[date];
-    if (!bedId) {
-      continue;
-    }
+  const author = guardAuthoringSession();
+  for (const { date, bedId, name, episode } of conflict.records) {
+    author.check();
+    const record = await dailyRecordRepository.getAuthoritativeForDate(date);
+    author.check();
+    const patient = record?.beds[bedId];
+    if (
+      !record?.lastUpdated ||
+      record.date !== date ||
+      !patient ||
+      !patient.rut ||
+      patient.clinicalEpisodeId !== episode ||
+      normalizeAnalysisRut(patient.rut) !== rut ||
+      Object.values(record.beds).some(
+        other => other !== patient && other?.rut && normalizeAnalysisRut(other.rut) === rut
+      )
+    )
+      throw new Error('La ocupación cambió. Vuelve a analizar el censo.');
+    if (patient.patientName === correctName) continue;
+    if (patient.patientName !== name)
+      throw new Error('El nombre cambió. Vuelve a analizar el censo.');
 
-    // Audit BEFORE mutating patient identity so the trail precedes the change. PATIENT_HARMONIZED
-    // is declared best-effort-observable in CLINICAL_MUTATION_AUDIT_POLICY
-    // (src/tests/build/clinicalMutationAuditPolicyScript.test.ts): auditCore
-    // reports a refused or failed write itself, and the batch goes on so no day is left half done
-    // (true fail-closed would route this batch through executeWriteAuditEvent; follow-up).
+    // Audit the attempt before writing. A refused audit is reported by auditCore.
     await auditPort
       .writeEvent(
         currentUserEmail,
@@ -130,7 +129,7 @@ export const harmonizePatientConflictHistory = async ({
         {
           rut,
           correctName,
-          previousName: conflict.options.filter(option => option !== correctName).join(', '),
+          previousName: patient.patientName,
           bedId,
           automated: true,
         },
@@ -139,9 +138,15 @@ export const harmonizePatientConflictHistory = async ({
       )
       .catch(() => undefined);
 
-    await dailyRecordRepository.updatePartial(date, {
-      [`beds.${bedId}.patientName`]: correctName,
-    } as DailyRecordPatch);
+    await updateHistoricalPatient(
+      dailyRecordRepository,
+      author,
+      record,
+      {
+        [`beds.${bedId}.patientName`]: correctName,
+      } as DailyRecordPatch,
+      'resolve'
+    );
   }
 };
 
