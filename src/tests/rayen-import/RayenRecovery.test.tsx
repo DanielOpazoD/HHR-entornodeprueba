@@ -60,6 +60,27 @@ const makeRecord = (issues = [issue()]) => {
 };
 let record: DailyRecord, current: DailyRecord | null, user: string, role: string;
 const patchRecord = vi.fn();
+const save = vi.fn();
+const localState = vi.fn();
+vi.mock('@/context/RepositoryContext', () => ({
+  useRepositories: () => ({
+    dailyRecord: {
+      getAuthoritativeForDate: async () => current,
+      getLocalForDateWithMeta: localState,
+      save,
+    },
+  }),
+}));
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useQueryClient: () => ({}),
+}));
+vi.mock('@/hooks/controllers/dailyRecordConfirmedCacheController', () => ({
+  setAcknowledgedDailyRecordQueryData: vi.fn(),
+}));
+vi.mock('@/hooks/controllers/dailyRecordFreshnessGateController', () => ({
+  markDailyRecordRemoteConfirmed: vi.fn(),
+}));
 vi.mock('@/hooks/useBedAudit', () => ({ useBedAudit: () => ({ auditPatientMovement: vi.fn() }) }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ currentUser: { uid: user, displayName: 'Demo' }, role }),
@@ -79,6 +100,10 @@ const verify = () => {
 const modal = () => <RayenRecoveryModal day={day} onClose={vi.fn()} />;
 beforeEach(() => {
   patchRecord.mockReset();
+  localState.mockReset().mockResolvedValue({ writeState: 'none' });
+  save
+    .mockReset()
+    .mockImplementation(async (day: DailyRecord) => ({ state: 'confirmed', confirmedRecord: day }));
   user = 'A';
   role = 'nurse_hospital';
   current = record = makeRecord();
@@ -366,7 +391,7 @@ it('records hospitalization only on confirmation and reopens a new report for th
   ];
   expect(recoveryCases(record).map(c => c.kind)).toEqual(['discharge']);
 });
-it('moves only to an empty regular bed in one confirmed patch, including the answer', async () => {
+it('moves only to an empty regular bed in one confirmed structural save, including the answer', async () => {
   movementRecord('R2');
   record.beds.R3 = { ...createEmptyPatient('R3'), isBlocked: true };
   record.beds.R4 = patient('other');
@@ -379,20 +404,48 @@ it('moves only to an empty regular bed in one confirmed patch, including the ans
   ]);
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
   click('Confirmar cambio de R1 a R2');
-  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
-  expect(patchRecord).toHaveBeenCalledWith(
+  await screen.findByText(/Revisión guardada/);
+  expect(patchRecord).not.toHaveBeenCalled();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
-      'beds.R1': expect.objectContaining({ patientName: '' }),
-      'beds.R2': expect.objectContaining({
-        bedId: 'R2',
-        clinicalEpisodeId: 'one',
-        devices: ['VVP'],
-        bedReview: expect.objectContaining({ fromBedId: 'R1', confirmedBedId: 'R2', actorId: 'A' }),
+      beds: expect.objectContaining({
+        R1: expect.objectContaining({ patientName: '' }),
+        R2: expect.objectContaining({
+          bedId: 'R2',
+          clinicalEpisodeId: 'one',
+          devices: ['VVP'],
+          bedReview: expect.objectContaining({
+            fromBedId: 'R1',
+            confirmedBedId: 'R2',
+            actorId: 'A',
+          }),
+        }),
       }),
     }),
-    { requireAtomicCas: true, consistency: 'remote_confirmed', baseRecord: record }
+    record.lastUpdated,
+    expect.objectContaining({
+      baseRecord: record,
+      requireConfirmedRecord: true,
+      rayenStructuralWriteGuard: true,
+    })
   );
 });
+it.each(['active', 'conflict', 'failed'])(
+  'leaves a %s local change intact before moving',
+  async writeState => {
+    movementRecord('R2');
+    localState.mockResolvedValue({ writeState });
+    render(modal());
+    click('Revisar ubicación');
+    click('Está en otra cama');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+    click('Confirmar cambio de R1 a R2');
+    await screen.findByText(/No se confirmó el cambio de cama/);
+    expect(save).not.toHaveBeenCalled();
+    expect(patchRecord).not.toHaveBeenCalled();
+  }
+);
 it('rejects a target that became occupied during review', async () => {
   movementRecord('R2');
   render(modal());
@@ -402,6 +455,7 @@ it('rejects a target that became occupied during review', async () => {
   current = { ...record, beds: { ...record.beds, R2: patient('two') } };
   click('Confirmar cambio de R1 a R2');
   await screen.findByRole('status');
+  expect(save).not.toHaveBeenCalled();
   expect(patchRecord).not.toHaveBeenCalled();
 });
 it.each([
