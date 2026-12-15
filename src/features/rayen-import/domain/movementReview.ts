@@ -13,6 +13,7 @@ import { recoveryCases, type RecoveryCase, type ReviewExit } from './rayenRecove
 export function movementOptions(record: DailyRecord, item: RecoveryCase) {
   const patient = record.beds[item.bed];
   if (
+    (item.kind !== 'bed' && item.kind !== 'discharge') ||
     !patient ||
     patient.clinicalEpisodeId !== item.episode ||
     patient.isBlocked ||
@@ -42,11 +43,8 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
       ).isValid
     );
   });
-  const disputed = new Set(
-    recoveryCases(record)
-      .filter(c => c.kind === 'identity')
-      .map(c => c.bed)
-  );
+  const pending = recoveryCases(record);
+  const disputed = new Set(pending.filter(c => c.kind === 'identity').map(c => c.bed));
   const swaps =
     REGULAR_BEDS.some(b => b.id === item.bed) &&
     uniqueOwner(record, patient) &&
@@ -64,7 +62,7 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
           );
         })
       : [];
-  return { beds, exits, swaps };
+  return { beds, exits, swaps, pending };
 }
 
 export type RecentMove = {
@@ -131,44 +129,48 @@ export function movementPatch(
       : target !== item.bed && !options.beds.some(b => b.id === target))
   )
     throw new Error('Cama no disponible');
-  // Keep the original capture bed if a second answer corrects the same move.
-  // The audit event still names the actual source of each individual move.
-  const previous = record.beds[item.bed]?.bedReview;
-  const fromBedId =
-    previous?.runId === receipt.runId &&
-    previous.day === receipt.day &&
-    previous.episode === receipt.episode &&
-    previous.confirmedBedId === item.bed
-      ? (previous.fromBedId ?? item.bed)
-      : item.bed;
+  // Both sides keep their original capture bed when the same move is corrected.
+  // The signed answer still describes the actual route of each movement.
+  const bedAnswer = (
+    occupant: PatientData,
+    from: string,
+    to: string,
+    answer: RayenManualReview
+  ) => {
+    const prior = occupant.bedReview;
+    const sameRun =
+      prior?.runId === answer.runId &&
+      prior.day === answer.day &&
+      prior.episode === answer.episode &&
+      prior.confirmedBedId === from;
+    const route =
+      from === to
+        ? 'Permanece en ' + from
+        : (swapKey ? 'Intercambio · ' : 'Cambio · ') + from + ' → ' + to;
+    return {
+      ...signReview(occupant, answer, prior, route, 'Cama ' + prior?.confirmedBedId),
+      fromBedId: sameRun ? (prior.fromBedId ?? from) : from,
+      confirmedBedId: to,
+    };
+  };
   const patient = record.beds[item.bed]!;
-  const route = (a: string, b: string) =>
-    a === b ? 'Permanece en ' + a : (swapKey ? 'Intercambio · ' : 'Cambio · ') + a + ' → ' + b;
-  const bedReview = {
-    ...signReview(
-      patient,
-      receipt,
-      previous,
-      route(item.bed, target),
-      'Cama ' + previous?.confirmedBedId
-    ),
-    fromBedId,
-    confirmedBedId: target,
-  };
-  const dischargeReview = {
-    ...signReview(
-      patient,
-      receipt,
-      patient.dischargeReview,
-      'Continúa hospitalizado en ' + target,
-      'Continúa hospitalizado'
-    ),
-    answer: 'hospitalized' as const,
-  };
+  const dischargeReview =
+    item.kind === 'discharge'
+      ? {
+          ...signReview(
+            patient,
+            receipt,
+            patient.dischargeReview,
+            'Continúa hospitalizado en ' + target,
+            'Continúa hospitalizado'
+          ),
+          answer: 'hospitalized' as const,
+        }
+      : undefined;
   if (target === item.bed) {
     const patch: DailyRecordPatch = {};
-    if (item.kind === 'bed') patch['beds.' + item.bed + '.bedReview'] = bedReview;
-    else patch['beds.' + item.bed + '.dischargeReview'] = dischargeReview;
+    if (dischargeReview) patch['beds.' + item.bed + '.dischargeReview'] = dischargeReview;
+    else patch['beds.' + item.bed + '.bedReview'] = bedAnswer(patient, item.bed, target, receipt);
     return patch;
   }
   const patch = buildMovePatientPatches(record, item.bed, target);
@@ -176,27 +178,16 @@ export function movementPatch(
     const reverse = 'beds.' + item.bed;
     const other = buildMovePatientPatches(record, target, item.bed)[reverse] as PatientData;
     const evidence =
-      recoveryCases(record).find(c => c.kind === 'bed' && c.bed === target)?.evidence ??
+      options.pending.find(c => c.kind === 'bed' && c.bed === target)?.evidence ??
       'swap:' + receipt.at;
-    const prior = peer.bedReview;
-    const origin =
-      prior?.day === receipt.day &&
-      prior.runId === receipt.runId &&
-      prior.episode === peer.clinicalEpisodeId &&
-      prior.confirmedBedId === target
-        ? prior.fromBedId
-        : undefined;
-    const signed = signReview(
-      peer,
-      { ...receipt, episode: peer.clinicalEpisodeId, evidence },
-      prior,
-      route(target, item.bed),
-      'Cama ' + prior?.confirmedBedId
-    );
     patch[reverse] = {
       ...other,
       bedId: item.bed,
-      bedReview: { ...signed, fromBedId: origin ?? target, confirmedBedId: item.bed },
+      bedReview: bedAnswer(peer, target, item.bed, {
+        ...receipt,
+        episode: peer.clinicalEpisodeId,
+        evidence,
+      }),
     };
   }
   const path = 'beds.' + target;
@@ -205,8 +196,8 @@ export function movementPatch(
   patch[path] = {
     ...moved,
     bedId: target,
-    bedReview,
-    ...(item.kind === 'discharge' ? { dischargeReview } : {}),
+    bedReview: bedAnswer(patient, item.bed, target, receipt),
+    ...(dischargeReview && { dischargeReview }),
   };
   return patch;
 }

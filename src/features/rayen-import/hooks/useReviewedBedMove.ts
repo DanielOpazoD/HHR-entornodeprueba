@@ -7,9 +7,9 @@ import type { AuthoringSessionGuard } from '@/services/session/authoringSession'
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
-import { editableReviews } from '../domain/reviewHistory';
+import { canReviewCase } from '../domain/reviewHistory';
 import { ownerKey } from '../domain/reviewReceipt';
-import { recoveryCaseKey, type RecoveryCase } from '../domain/rayenRecoveryCases';
+import type { RecoveryCase } from '../domain/rayenRecoveryCases';
 import { movementPatch } from '../domain/movementReview';
 
 // A partial update flattens bed objects and can leave the old episode behind.
@@ -44,7 +44,7 @@ export function useReviewedBedMove() {
           !remote.beds[target] ||
           !base.beds[target] ||
           ownerKey(base.beds[target]) !== ownerKey(remote.beds[target]) ||
-          !editableReviews(remote).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
+          !canReviewCase(remote, item)
         )
           throw new Error('Revisa el censo actualizado.');
         const patch = movementPatch(remote, item, target, receipt, swapKey);

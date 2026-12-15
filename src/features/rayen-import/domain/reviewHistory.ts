@@ -5,6 +5,7 @@ import { collectClinicalFillCandidates, uniqueClinicalEpisodes } from './clinica
 import {
   deviceEvidence,
   recoveryCases,
+  recoveryCaseKey,
   reviewField,
   type RecoveryCase,
 } from './rayenRecoveryCases';
@@ -99,10 +100,12 @@ export function reviewHistory(record: DailyRecord, pending = recoveryCases(recor
   }
   return rows.sort((a, b) => b.at.localeCompare(a.at));
 }
-export function editableReviews(record: DailyRecord) {
+// Always check the latest record. Only a correction needs to rebuild the signed history.
+export function canReviewCase(record: DailyRecord, item: RecoveryCase) {
+  const key = recoveryCaseKey(item);
   const pending = recoveryCases(record);
-  return [
-    ...pending,
-    ...reviewHistory(record, pending).flatMap(row => (row.correction ? [row.correction] : [])),
-  ];
+  if (item.correctingAt === undefined) return pending.some(c => recoveryCaseKey(c) === key);
+  return reviewHistory(record, pending).some(
+    row => row.correction && recoveryCaseKey(row.correction) === key
+  );
 }

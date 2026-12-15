@@ -228,6 +228,12 @@ describe('Decisiones por episodio', () => {
       ['A', false],
     ]);
   });
+  it('impide usar una revisión de dispositivos para mover al paciente', () => {
+    const r = make();
+    const item = recoveryCases(r).find(i => i.kind === 'devices')!;
+    expect(movementOptions(r, item)).toBeNull();
+    expect(() => movementPatch(r, item, 'R2', sign(item), ownerKey(r.beds.R2!))).toThrow();
+  });
   it('exige intercambio explícito, protege a ambos y descarta una segunda ocupación distinta', () => {
     const r = make(),
       item = recoveryCases(r).find(row => row.kind === 'bed')!,
@@ -311,6 +317,24 @@ describe('Decisiones por episodio', () => {
     const undo = { at, from: 'R1', to: 'R2', episode: item.episode, runId: item.runId, peerKey };
     expect(reversibleMove(saved, undo, correction, 'A')).toBe(true);
     expect(reversibleMove(saved, undo, correction, 'B')).toBe(false);
+    const restored = applyPatches(
+      saved,
+      movementPatch(
+        saved,
+        correction,
+        'R1',
+        { ...sign(correction), at: day + 'T17:00:00Z' },
+        peerKey
+      )
+    );
+    for (const bed of ['R1', 'R2']) {
+      expect(restored.beds[bed]?.clinicalEpisodeId).toBe(r.beds[bed]?.clinicalEpisodeId);
+      expect(restored.beds[bed]?.bedReview).toMatchObject({
+        fromBedId: bed,
+        confirmedBedId: bed,
+        previous: [{ at, actorId: 'A' }],
+      });
+    }
     const peer = saved.beds.R1!;
     for (const change of [
       { isBlocked: true },

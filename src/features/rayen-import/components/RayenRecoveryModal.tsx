@@ -1,4 +1,4 @@
-import { editableReviews, reviewHistory } from '../domain/reviewHistory';
+import { canReviewCase, reviewHistory } from '../domain/reviewHistory';
 import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
 import { signReview, deviceSummary } from '../domain/reviewReceipt';
 import { identityPatch } from '../domain/identityReview';
@@ -72,13 +72,17 @@ export function RayenRecoveryModal({
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [message, setMessage] = useState('');
-  const cases = record?.date === day ? recoveryCases(record) : [];
-  const decisions = record?.date === day ? reviewHistory(record, cases) : [];
+  const reviewRecord = record?.date === day ? record : null;
+  const cases = recoveryCases(reviewRecord);
+  const pending = editing && cases.find(item => recoveryCaseKey(item) === editing);
+  // An open pending question hides the history. Undo and corrections still need it.
+  const decisions =
+    reviewRecord && (!pending || lastMove) ? reviewHistory(reviewRecord, cases) : [];
   const selected =
-    editing &&
-    [...cases, ...decisions.flatMap(row => (row.correction ? [row.correction] : []))].find(
-      c => recoveryCaseKey(c) === editing
-    );
+    pending ||
+    (editing &&
+      decisions.find(row => row.correction && recoveryCaseKey(row.correction) === editing)
+        ?.correction);
   const undoItem =
     lastMove && record && actor
       ? decisions.find(
@@ -96,13 +100,7 @@ export function RayenRecoveryModal({
 
   function current(item: RecoveryCase) {
     const base = readRecord ? readRecord() : record;
-    const key = recoveryCaseKey(item);
-    return base &&
-      base.date === day &&
-      canWrite() &&
-      editableReviews(base).some(c => recoveryCaseKey(c) === key)
-      ? base
-      : null;
+    return base && base.date === day && canWrite() && canReviewCase(base, item) ? base : null;
   }
   async function confirm(
     item: RecoveryCase,

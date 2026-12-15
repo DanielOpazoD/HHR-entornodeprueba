@@ -41,6 +41,10 @@ describe('RayenImportButton history and progress', () => {
     expect(recovery.render).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('rayen-resolve'));
     await waitFor(() => expect(recovery.render).toHaveBeenCalled());
+    recovery.render.mockClear();
+    view.rerender(<RayenImportButton selectedDate="2026-12-15" />);
+    view.rerender(<RayenImportButton selectedDate={date} />);
+    expect(recovery.render).not.toHaveBeenCalled();
     expect(mocks.triggerImport).not.toHaveBeenCalled();
     expect(mocks.confirm).not.toHaveBeenCalled();
   });
