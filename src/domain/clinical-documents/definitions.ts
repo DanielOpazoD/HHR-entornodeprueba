@@ -48,154 +48,109 @@ const createBaseClinicalDocumentDefinition = (
   printOptions: CLINICAL_DOCUMENT_DEFAULT_PRINT_OPTIONS,
 });
 
-const normalizeEpicrisisSections = (
-  sections: ClinicalDocumentRecord['sections']
-): ClinicalDocumentRecord['sections'] => {
-  const templateDefaults: Record<
-    string,
-    Pick<ClinicalDocumentRecord['sections'][number], 'title' | 'required' | 'visible'> & {
-      order: number;
-    }
-  > = {
-    antecedentes: { title: 'Antecedentes', order: 0, required: true, visible: true },
-    'historia-evolucion': {
-      title: 'Historia y evolución clínica',
-      order: 1,
-      required: true,
-      visible: true,
-    },
-    'examenes-complementarios': {
-      title: 'Exámenes complementarios',
-      order: 2,
-      required: false,
-      visible: false,
-    },
-    diagnosticos: { title: 'Diagnósticos de egreso', order: 3, required: false, visible: true },
-    plan: { title: 'Indicaciones al alta', order: 4, required: true, visible: true },
-  };
-
-  const seen = new Set<string>();
-  const normalizedSections = sections.map(section => {
-    seen.add(section.id);
-    const defaults = templateDefaults[section.id];
-    if (!defaults) {
-      return { ...section, order: section.order ?? Number.MAX_SAFE_INTEGER };
-    }
-    const normalizedTitle =
-      section.id === 'diagnosticos' && (!section.title || section.title === 'Diagnósticos')
-        ? defaults.title
-        : section.id === 'plan' && (!section.title || section.title === 'Plan')
-          ? defaults.title
-          : section.title || defaults.title;
-    return {
-      ...section,
-      title: normalizedTitle,
-      required: section.required ?? defaults.required,
-      visible: section.visible ?? defaults.visible,
-      order: section.order ?? defaults.order,
-    };
-  });
-
-  Object.entries(templateDefaults).forEach(([sectionId, defaults]) => {
-    if (seen.has(sectionId)) return;
-    normalizedSections.push({
-      id: sectionId,
-      title: defaults.title,
-      content: '',
-      order: defaults.order,
-      required: defaults.required,
-      visible: defaults.visible,
-    });
-  });
-
-  return normalizedSections
-    .sort((left, right) => {
-      if (left.order !== right.order) return left.order - right.order;
-      return (
-        (templateDefaults[left.id]?.order ?? Number.MAX_SAFE_INTEGER) -
-        (templateDefaults[right.id]?.order ?? Number.MAX_SAFE_INTEGER)
-      );
-    })
-    .map((section, index) => ({ ...section, order: index }));
+type SectionDefaults = Pick<
+  ClinicalDocumentRecord['sections'][number],
+  'title' | 'required' | 'visible'
+> & {
+  order: number;
+  previousTitles?: string[];
 };
 
-const normalizeEvolutionSections = (
-  sections: ClinicalDocumentRecord['sections']
-): ClinicalDocumentRecord['sections'] => {
-  const templateDefaults: Record<
-    string,
-    Pick<ClinicalDocumentRecord['sections'][number], 'title' | 'required' | 'visible'> & {
-      order: number;
-    }
-  > = {
-    antecedentes: { title: 'Antecedentes', order: 0, required: false, visible: true },
-    'historia-evolucion': {
-      title: 'Historia y evolución clínica',
-      order: 1,
-      required: true,
-      visible: true,
-    },
-    diagnosticos: {
-      title: 'Diagnósticos actuales',
-      order: 2,
-      required: false,
-      visible: true,
-    },
-    plan: {
-      title: 'Plan',
-      order: 3,
-      required: true,
-      visible: true,
-    },
+const normalizeSections =
+  (templateDefaults: Record<string, SectionDefaults>) =>
+  (sections: ClinicalDocumentRecord['sections']): ClinicalDocumentRecord['sections'] => {
+    const seen = new Set<string>();
+    const normalizedSections = sections.map(section => {
+      seen.add(section.id);
+      const defaults = templateDefaults[section.id];
+      if (!defaults) {
+        return { ...section, order: section.order ?? Number.MAX_SAFE_INTEGER };
+      }
+      const useDefaultTitle = !section.title || defaults.previousTitles?.includes(section.title);
+      return {
+        ...section,
+        title: useDefaultTitle ? defaults.title : section.title,
+        required: section.required ?? defaults.required,
+        visible: section.visible ?? defaults.visible,
+        order: section.order ?? defaults.order,
+      };
+    });
+
+    Object.entries(templateDefaults).forEach(([sectionId, defaults]) => {
+      if (seen.has(sectionId)) return;
+      normalizedSections.push({
+        id: sectionId,
+        title: defaults.title,
+        content: '',
+        order: defaults.order,
+        required: defaults.required,
+        visible: defaults.visible,
+      });
+    });
+
+    return normalizedSections
+      .sort((left, right) => {
+        if (left.order !== right.order) return left.order - right.order;
+        return (
+          (templateDefaults[left.id]?.order ?? Number.MAX_SAFE_INTEGER) -
+          (templateDefaults[right.id]?.order ?? Number.MAX_SAFE_INTEGER)
+        );
+      })
+      .map((section, index) => ({ ...section, order: index }));
   };
 
-  const seen = new Set<string>();
-  const normalizedSections = sections.map(section => {
-    seen.add(section.id);
-    const defaults = templateDefaults[section.id];
-    if (!defaults) {
-      return { ...section, order: section.order ?? Number.MAX_SAFE_INTEGER };
-    }
+const normalizeEpicrisisSections = normalizeSections({
+  antecedentes: { title: 'Antecedentes', order: 0, required: true, visible: true },
+  'historia-evolucion': {
+    title: 'Historia y evolución clínica',
+    order: 1,
+    required: true,
+    visible: true,
+  },
+  'examenes-complementarios': {
+    title: 'Exámenes complementarios',
+    order: 2,
+    required: false,
+    visible: false,
+  },
+  diagnosticos: {
+    title: 'Diagnósticos de egreso',
+    previousTitles: ['Diagnósticos'],
+    order: 3,
+    required: false,
+    visible: true,
+  },
+  plan: {
+    title: 'Indicaciones al alta',
+    previousTitles: ['Plan'],
+    order: 4,
+    required: true,
+    visible: true,
+  },
+});
 
-    const normalizedTitle =
-      section.id === 'diagnosticos' &&
-      (!section.title ||
-        section.title === 'Diagnósticos' ||
-        section.title === 'Diagnósticos de egreso')
-        ? defaults.title
-        : section.title || defaults.title;
-
-    return {
-      ...section,
-      title: normalizedTitle,
-      required: section.required ?? defaults.required,
-      visible: section.visible ?? defaults.visible,
-      order: section.order ?? defaults.order,
-    };
-  });
-
-  Object.entries(templateDefaults).forEach(([sectionId, defaults]) => {
-    if (seen.has(sectionId)) return;
-    normalizedSections.push({
-      id: sectionId,
-      title: defaults.title,
-      content: '',
-      order: defaults.order,
-      required: defaults.required,
-      visible: defaults.visible,
-    });
-  });
-
-  return normalizedSections
-    .sort((left, right) => {
-      if (left.order !== right.order) return left.order - right.order;
-      return (
-        (templateDefaults[left.id]?.order ?? Number.MAX_SAFE_INTEGER) -
-        (templateDefaults[right.id]?.order ?? Number.MAX_SAFE_INTEGER)
-      );
-    })
-    .map((section, index) => ({ ...section, order: index }));
-};
+const normalizeEvolutionSections = normalizeSections({
+  antecedentes: { title: 'Antecedentes', order: 0, required: false, visible: true },
+  'historia-evolucion': {
+    title: 'Historia y evolución clínica',
+    order: 1,
+    required: true,
+    visible: true,
+  },
+  diagnosticos: {
+    title: 'Diagnósticos actuales',
+    previousTitles: ['Diagnósticos', 'Diagnósticos de egreso'],
+    order: 2,
+    required: false,
+    visible: true,
+  },
+  plan: {
+    title: 'Plan',
+    order: 3,
+    required: true,
+    visible: true,
+  },
+});
 
 export const CLINICAL_DOCUMENT_DEFINITION_REGISTRY: Record<
   ClinicalDocumentType,

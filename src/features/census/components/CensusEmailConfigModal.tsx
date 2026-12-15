@@ -5,28 +5,17 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { CensusEmailRecipientsSection } from '@/features/census/components/email-config/CensusEmailRecipientsSection';
 import { CensusEmailMessageSection } from '@/features/census/components/email-config/CensusEmailMessageSection';
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
-import {
-  areGlobalEmailRecipientsEqual,
-  type GlobalEmailRecipientList,
-} from '@/services/email/emailRecipientListSupport';
+import { areGlobalEmailRecipientsEqual } from '@/services/email/emailRecipientListSupport';
 
 import type { RecipientReview } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 
-interface Props {
+interface Props extends Omit<
+  React.ComponentProps<typeof CensusEmailRecipientsSection>,
+  'canManageGlobalRecipientLists'
+> {
   isOpen: boolean;
   onClose: () => void;
   onKeepLocal?: () => void;
-  recipients: string[];
-  onRecipientsChange: (recipients: string[]) => void;
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientListId: string;
-  onActiveRecipientListChange: (listId: string) => void;
-  onCreateRecipientList: (name: string) => Promise<void>;
-  onRenameRecipientList: (name: string) => Promise<void>;
-  onDeleteRecipientList: (listId: string) => Promise<void>;
-  recipientsSource: 'firebase' | 'local' | 'default';
-  isRecipientsSyncing: boolean;
-  recipientsSyncError: string | null;
   recipientReview?: RecipientReview;
   message: string;
   onMessageChange: (message: string) => void;
@@ -44,17 +33,6 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   isOpen,
   onClose,
   onKeepLocal,
-  recipients,
-  onRecipientsChange,
-  recipientLists,
-  activeRecipientListId,
-  onActiveRecipientListChange,
-  onCreateRecipientList,
-  onRenameRecipientList,
-  onDeleteRecipientList,
-  recipientsSource,
-  isRecipientsSyncing,
-  recipientsSyncError,
   recipientReview,
   message,
   onMessageChange,
@@ -66,7 +44,15 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   onTestModeChange,
   testRecipient,
   onTestRecipientChange,
+  ...recipientProps
 }) => {
+  const {
+    recipients,
+    recipientLists,
+    activeRecipientListId,
+    isRecipientsSyncing,
+    recipientsSyncError,
+  } = recipientProps;
   const defaultMessage = useMemo(
     () => buildCensusEmailBody(date, nursesSignature),
     [date, nursesSignature]
@@ -156,18 +142,9 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
               className="min-w-0 space-y-3"
             >
               <CensusEmailRecipientsSection
+                {...recipientProps}
                 canManageGlobalRecipientLists={isAdminUser}
                 key={`${activeRecipientListId}:${recipientReview ? 'review' : 'edit'}`}
-                recipients={recipients}
-                onRecipientsChange={onRecipientsChange}
-                recipientLists={recipientLists}
-                activeRecipientListId={activeRecipientListId}
-                onActiveRecipientListChange={onActiveRecipientListChange}
-                onCreateRecipientList={onCreateRecipientList}
-                onRenameRecipientList={onRenameRecipientList}
-                onDeleteRecipientList={onDeleteRecipientList}
-                recipientsSource={recipientsSource}
-                isRecipientsSyncing={isRecipientsSyncing}
                 recipientsSyncError={recipientReview ? 'Borrador sin guardar' : recipientsSyncError}
               />
 

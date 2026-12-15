@@ -1,27 +1,17 @@
+import type { RayenPersistenceContext } from './rayenSnapshotPreviewContracts';
 import { assertNeonatalSourceChangesReviewed } from '../domain/reviewedNeonatalSourcePlacement';
 import { resolveNeonatalPlacements } from '../domain/neonatalPlacementReview';
 import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacementReview';
 import { useCallback, type RefObject } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { finalizeRayenHistoricalDischarges } from './finalizeRayenHistoricalDischarges';
-import type { useRepositories } from '@/context/RepositoryContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getRayenImportErrorMessage, type RayenImportState } from './rayenImportState';
-import {
-  isRayenSyncExecutionCurrent,
-  rayenSyncExecutionIdentity,
-  type RayenSyncExecutionAction,
-} from './rayenSyncExecutionState';
-import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
+import { isRayenSyncExecutionCurrent, rayenSyncExecutionIdentity } from './rayenSyncExecutionState';
 import {
   consumeRayenStructuralReviewTiming,
   matchesRayenStructuralReplan,
-  type RayenStructuralReplan,
 } from './rayenStructuralConvergence';
-import type { useRayenCensusDiffApplication } from './useRayenCensusDiffApplication';
-import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';
-import type { useRayenSyncAudit } from './useRayenSyncAudit';
-import type { useRayenSyncExecutionController } from './useRayenSyncExecutionController';
 import type {
   BedOccupancyCollisionResolution,
   CmaAdmissionResolution,
@@ -31,31 +21,12 @@ import { persistRayenStructureThenClinical } from './rayenSnapshotPersistenceExe
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
 
-type ExecutionController = ReturnType<typeof useRayenSyncExecutionController>;
-type SyncAudit = ReturnType<typeof useRayenSyncAudit>;
-
-interface UseRayenImportConfirmationInput {
+interface UseRayenImportConfirmationInput extends RayenPersistenceContext {
   currentRecord: DailyRecord | null | undefined;
   currentRecordRef: RefObject<DailyRecord | null | undefined>;
   state: RayenImportState;
-  setState: ExecutionController['setImportStateCurrent'];
-  executionRef: ExecutionController['executionRef'];
-  dispatchExecution: (action: RayenSyncExecutionAction) => void;
-  preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
-  structuralReplanRef: RefObject<RayenStructuralReplan | null>;
-  structuralPersistenceExecutionKeysRef: RefObject<Set<string>>;
   selectedDateRef: RefObject<string | undefined>;
-  dailyRecord: ReturnType<typeof useRepositories>['dailyRecord'];
-  isAdmin: boolean;
   queryClient: QueryClient;
-  ensureRun: SyncAudit['ensureRun'];
-  failRun: SyncAudit['failRun'];
-  recordRunPerformance: SyncAudit['recordRunPerformance'];
-  applyDiff: ReturnType<typeof useRayenCensusDiffApplication>;
-  runClinicalStage: (source: ClinicalFillRequest) => Promise<ClinicalStageResult>;
-  loadAuthoritativeStructuralRecord: (date: string) => Promise<DailyRecord>;
-  runSerializedPersistence: <T>(operation: () => Promise<T>) => Promise<T>;
-  monotonicNow?: () => number;
 }
 
 export const useRayenImportConfirmation = ({

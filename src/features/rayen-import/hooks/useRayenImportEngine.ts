@@ -244,25 +244,28 @@ export const useRayenImportEngine = ({
     },
     [executionRef, fillClinicalData, finishClinicalSync]
   );
-  const previewSnapshot = useRayenSnapshotPreview({
+  const persistence = {
     dailyRecord,
     isAdmin,
     setState,
     dispatchExecution,
     executionRef,
     selectedDateRef,
-    clearSyncTimeout,
     applyDiff,
     runClinicalStage,
     failRun: failRunSerialized,
     ensureRun,
-    getRun,
     recordRunPerformance,
     preparedSyncContextRef,
     structuralReplanRef,
     structuralPersistenceExecutionKeysRef,
     runSerializedPersistence,
     loadAuthoritativeStructuralRecord,
+  };
+  const previewSnapshot = useRayenSnapshotPreview({
+    ...persistence,
+    clearSyncTimeout,
+    getRun,
     loadInvalidEpisodeIds,
   });
   const triggerImport = useRayenImportCapture({
@@ -298,26 +301,11 @@ export const useRayenImportEngine = ({
       queryClient,
     });
   const confirm = useRayenImportConfirmation({
+    ...persistence,
     currentRecord,
     currentRecordRef,
     state,
-    setState,
-    executionRef,
-    dispatchExecution,
-    preparedSyncContextRef,
-    structuralReplanRef,
-    structuralPersistenceExecutionKeysRef,
-    selectedDateRef,
-    dailyRecord,
     queryClient,
-    isAdmin,
-    ensureRun,
-    failRun: failRunSerialized,
-    recordRunPerformance,
-    applyDiff,
-    runClinicalStage,
-    loadAuthoritativeStructuralRecord,
-    runSerializedPersistence,
   });
   const cancel = useCallback(() => {
     const stage = executionRef.current.stage;

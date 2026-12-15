@@ -1,36 +1,9 @@
+import type { CensusEmailConfigModal } from '@/features/census/public-components';
 import React from 'react';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { useReminderCenter } from '@/context/reminderCenterContextContract';
-
-interface CensusEmailOverlayModalProps {
-  isOpen: true;
-  onClose: () => void;
-  onKeepLocal: () => void;
-  recipients: AppContentRuntime['censusEmail']['recipients'];
-  onRecipientsChange: AppContentRuntime['censusEmail']['setRecipients'];
-  recipientLists: AppContentRuntime['censusEmail']['recipientLists'];
-  activeRecipientListId: AppContentRuntime['censusEmail']['activeRecipientListId'];
-  onActiveRecipientListChange: AppContentRuntime['censusEmail']['setActiveRecipientListId'];
-  onCreateRecipientList: AppContentRuntime['censusEmail']['createRecipientList'];
-  onRenameRecipientList: AppContentRuntime['censusEmail']['renameActiveRecipientList'];
-  onDeleteRecipientList: AppContentRuntime['censusEmail']['deleteRecipientList'];
-  recipientsSource: AppContentRuntime['censusEmail']['recipientsSource'];
-  isRecipientsSyncing: AppContentRuntime['censusEmail']['isRecipientsSyncing'];
-  recipientReview?: AppContentRuntime['censusEmail']['recipientReview'];
-  recipientsSyncError: AppContentRuntime['censusEmail']['recipientsSyncError'];
-  message: AppContentRuntime['censusEmail']['message'];
-  onMessageChange: AppContentRuntime['censusEmail']['onMessageChange'];
-  onResetMessage: AppContentRuntime['censusEmail']['onResetMessage'];
-  date: string;
-  nursesSignature: string;
-  isAdminUser: AppContentRuntime['censusEmail']['isAdminUser'];
-  testModeEnabled: AppContentRuntime['censusEmail']['testModeEnabled'];
-  onTestModeChange: AppContentRuntime['censusEmail']['setTestModeEnabled'];
-  testRecipient: AppContentRuntime['censusEmail']['testRecipient'];
-  onTestRecipientChange: AppContentRuntime['censusEmail']['setTestRecipient'];
-}
 
 interface PatientSearchOverlayModalProps {
   isOpen: boolean;
@@ -39,7 +12,7 @@ interface PatientSearchOverlayModalProps {
 }
 
 export interface AppContentOverlayViews {
-  CensusEmailConfigModal: React.ComponentType<CensusEmailOverlayModalProps>;
+  CensusEmailConfigModal: typeof CensusEmailConfigModal;
   GlobalPatientSearchModal: React.ComponentType<PatientSearchOverlayModalProps>;
   ReminderModal?: React.ComponentType;
 }

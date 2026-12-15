@@ -41,6 +41,7 @@ describe('appStateNavigationController', () => {
 
       it('returns null for unknown paths', () => {
         expect(resolveModuleFromPathname('/censo')).toBeNull();
+        expect(resolveModuleFromPathname('/constructor')).toBeNull();
       });
     });
 

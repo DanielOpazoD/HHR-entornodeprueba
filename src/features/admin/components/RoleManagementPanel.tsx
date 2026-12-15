@@ -1,3 +1,4 @@
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import React, { lazy, Suspense, useState } from 'react';
 const NursingAccountsPanel = lazy(() => import('./NursingAccountsPanel'));
 import { X, CheckCircle2, AlertCircle, RefreshCw, ShieldAlert } from 'lucide-react';
@@ -12,9 +13,7 @@ import { mayBeAdminRole } from '@/shared/access/operationalAccessPolicy';
 
 const RoleManagementPanel: React.FC = () => {
   const { role: authRole, currentUser } = useAuth();
-  const [individualOnly, setIndividualOnly] = useState<boolean>();
-  const [showLegacy, setShowLegacy] = useState(false);
-  // If authRole is definitively NOT admin (and not undefined/loading), show blocked
+  const epoch = useSessionEpoch();
   if (!mayBeAdminRole(authRole)) {
     return <AccessRestricted />;
   }
@@ -23,23 +22,28 @@ const RoleManagementPanel: React.FC = () => {
     <div className="mx-auto w-full min-w-0 max-w-[1200px] p-2 sm:p-3">
       <h1 className="sr-only">Usuarios y permisos</h1>
       <Suspense fallback={<p>Cargando usuarios…</p>}>
-        <NursingAccountsPanel key={currentUser?.uid} onPolicyChange={setIndividualOnly} />
+        <NursingAccountsPanel key={epoch + ':' + currentUser?.uid}>
+          <LegacyAccess />
+        </NursingAccountsPanel>
       </Suspense>
-
-      {individualOnly === false && (
-        <details
-          onToggle={event => setShowLegacy(event.currentTarget.open)}
-          className="rounded-lg border border-slate-200 bg-white p-3"
-        >
-          <summary className="cursor-pointer text-sm font-semibold text-slate-600">
-            Accesos Google y permisos anteriores
-          </summary>
-          {showLegacy && <LegacyPermissions />}
-        </details>
-      )}
     </div>
   );
 };
+
+function LegacyAccess() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      onToggle={event => setOpen(event.currentTarget.open)}
+      className="rounded-lg border border-slate-200 bg-white p-3"
+    >
+      <summary className="cursor-pointer text-sm font-semibold text-slate-600">
+        Accesos Google y permisos anteriores
+      </summary>
+      {open && <LegacyPermissions />}
+    </details>
+  );
+}
 
 function LegacyPermissions() {
   const {
