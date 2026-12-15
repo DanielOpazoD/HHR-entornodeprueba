@@ -1,3 +1,9 @@
+// @vitest-environment jsdom
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import {
+  CudyrExtensionTimeout,
+  fetchCudyrMonthlyReport,
+} from '@/services/cudyr/cudyrMonthlyReportCapture';
 import { describe, it, expect, vi } from 'vitest';
 import {
   monthlyRecoveryPeriod,
@@ -41,6 +47,74 @@ const setup = () => ({
 const run = (ports: ReturnType<typeof setup>, signal = new AbortController().signal) =>
   recoverCudyrMonthlyReports('2026-08', signal, vi.fn(), ports as never, now);
 describe('monthly documentary recovery', () => {
+  it('stops after one unanswered extension request without reloading an unchanged archive', async () => {
+    vi.useFakeTimers();
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    try {
+      const ports = setup();
+      const census = { load: vi.fn().mockResolvedValue([]), readFile: vi.fn(), save: vi.fn() };
+      const fetchReport = vi.fn(fetchCudyrMonthlyReport);
+      const task = recoverCudyrMonthlyReports(
+        '2026-08',
+        new AbortController().signal,
+        vi.fn(),
+        { ...ports, census, fetchReport } as never,
+        now
+      );
+      await vi.runAllTimersAsync();
+      const result = await task;
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(ports.load).toHaveBeenCalledOnce();
+      expect(result.extensionTimeout).toBe(true);
+      expect(result.failures).toEqual(['2026-08-01']);
+      expect(ports.save).not.toHaveBeenCalled();
+      expect(census.save).not.toHaveBeenCalled();
+    } finally {
+      post.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the first report on timeout and only retries the missing next month', async () => {
+    const ports = setup();
+    ports.fetchReport
+      .mockResolvedValueOnce(source('2026-08'))
+      .mockRejectedValueOnce(new CudyrExtensionTimeout());
+    ports.load.mockResolvedValueOnce([]).mockResolvedValue([stored('2026-08')]);
+    expect(await run(ports)).toMatchObject({
+      extensionTimeout: true,
+      recovered: 1,
+      failures: ['2026-09'],
+    });
+    ports.fetchReport.mockClear();
+    expect(await run(ports)).toMatchObject({ reused: 1, recovered: 1, failures: [] });
+    expect(ports.fetchReport).toHaveBeenCalledExactlyOnceWith('2026-09', expect.any(AbortSignal));
+  });
+
+  it('does not save a response received after another session starts', async () => {
+    const ports = setup();
+    ports.fetchReport.mockImplementationOnce(async () => {
+      setSessionGeneration('other-session', 'other-owner');
+      return source('2026-08');
+    });
+    try {
+      await expect(run(ports)).rejects.toThrow(/sesión cambió/);
+      expect(ports.fetchReport).toHaveBeenCalledOnce();
+      expect(ports.save).not.toHaveBeenCalled();
+    } finally {
+      setSessionGeneration(null);
+    }
+  });
+
+  it('keeps confirmed counts when final archived reports cannot be read', async () => {
+    const ports = setup();
+    ports.load.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('incomplete'));
+    const result = await run(ports);
+    expect(result.recovered).toBe(2);
+    expect(result.verificationError).toContain('lectura final de HHR');
+    expect(result.remainingDays).toBeUndefined();
+  });
+
   it.each([
     { issues: [], reads: 1 },
     { issues: ['Documentary issue'], reads: 2 },
@@ -104,7 +178,7 @@ describe('monthly documentary recovery', () => {
       expect(ports.save).not.toHaveBeenCalled();
       expect(census.save).not.toHaveBeenCalled();
       expect(ports.readCensus.mock.calls).toEqual(
-        Array.from({ length: reads }, () => [from, last, signal])
+        Array.from({ length: reads }, () => [from, last, signal, undefined, expect.any(Function)])
       );
       expect(ports.load).toHaveBeenCalledExactlyOnceWith(from, '2026-11-29', signal);
     }

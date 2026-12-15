@@ -74,6 +74,20 @@ describe('record query local/remote boundary', () => {
     );
   });
 
+  it('does not pass cached or pending snapshots off as a manual server refresh', async () => {
+    const service = await import('@/services/records/recordQueryService');
+    const { UnconfirmedDailyRecordRangeError } =
+      await import('@/services/storage/firestore/firestoreRecordQueries');
+    mocks.range.mockRejectedValue(new UnconfirmedDailyRecordRangeError('unconfirmed'));
+    mocks.localRange.mockResolvedValue([day('2026-04-02')]);
+    await expect(
+      service.syncRecordsRange('2026-04-01', '2026-04-30', { requireServer: true })
+    ).rejects.toThrow('unconfirmed');
+    expect(mocks.range).toHaveBeenCalledWith('2026-04-01', '2026-04-30', { requireServer: true });
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.localRange).not.toHaveBeenCalled();
+  });
+
   it('does not persist an empty or failed remote response', async () => {
     const service = await import('@/services/records/recordQueryService');
     mocks.range.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('network unavailable'));

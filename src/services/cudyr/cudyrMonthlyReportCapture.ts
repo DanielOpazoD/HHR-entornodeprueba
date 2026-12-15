@@ -3,6 +3,8 @@ import { CudyrReportUnreadableError, readCudyrSupplementFile } from './cudyrSupp
 import { importCudyrSupplement } from './cudyrSupplementService';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
 
+export class CudyrExtensionTimeout extends Error {}
+
 type SourceReport = { month: string; base64: string; capturedAt: string };
 export const fetchCudyrMonthlyReport = (month: string, signal: AbortSignal, censusDate?: string) =>
   requestViaBridgeChannel<SourceReport>({
@@ -13,7 +15,7 @@ export const fetchCudyrMonthlyReport = (month: string, signal: AbortSignal, cens
     signal,
     timeoutMs: 40000,
     onTimeout: () => {
-      throw new Error('La extensión no respondió. Actualícela o conecte Gestión de Camas.');
+      throw new CudyrExtensionTimeout('La extensión no respondió.');
     },
     mapResult: data => {
       if (

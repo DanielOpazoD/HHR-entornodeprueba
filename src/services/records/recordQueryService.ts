@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
@@ -41,16 +42,26 @@ export const fetchRecordsRangeSorted = async (
   return rangeRecords.sort((a, b) => b.date.localeCompare(a.date));
 };
 
-export const syncRecordsRange = async (start: string, end: string): Promise<DailyRecord[]> => {
+export const syncRecordsRange = async (
+  start: string,
+  end: string,
+  options: { requireServer?: boolean } = {}
+): Promise<DailyRecord[]> => {
+  const { check } = guardAuthoringSession();
   // Local month/history reads must not initialize remote storage or write services.
   const { getRecordsRangeFromFirestore, UnconfirmedDailyRecordRangeError } =
     await import('@/services/storage/firestore/firestoreRecordQueries');
+  check();
   let remoteRecords: DailyRecord[];
   try {
-    remoteRecords = await getRecordsRangeFromFirestore(start, end);
+    remoteRecords = options.requireServer
+      ? await getRecordsRangeFromFirestore(start, end, { requireServer: true })
+      : await getRecordsRangeFromFirestore(start, end);
+    check();
   } catch (error) {
-    if (error instanceof UnconfirmedDailyRecordRangeError) {
+    if (!options.requireServer && error instanceof UnconfirmedDailyRecordRangeError) {
       const localRecords = await getRecordsRange(start, end);
+      check();
       if (localRecords.length > 0) return localRecords;
     }
     throw error;
@@ -63,5 +74,6 @@ export const syncRecordsRange = async (start: string, end: string): Promise<Dail
   const results = await admitRemoteDailyRecords(
     remoteRecords.map(record => ({ record, remoteRecord: record }))
   );
+  check();
   return results.flatMap(result => (result.record ? [result.record] : []));
 };

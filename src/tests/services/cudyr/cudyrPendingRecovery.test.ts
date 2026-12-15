@@ -63,7 +63,9 @@ describe('explicit refresh of pending closed nights', () => {
     expect(ports.readCensus).toHaveBeenCalledWith(
       '2026-10-01',
       '2026-10-16',
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      undefined,
+      expect.any(Function)
     );
     expect(ports.fetchReport).toHaveBeenCalledExactlyOnceWith('2026-10', expect.any(AbortSignal));
     expect(ports.save).toHaveBeenCalledOnce();
