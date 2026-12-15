@@ -1,3 +1,4 @@
+import { useReviewedBedMove } from '../hooks/useReviewedBedMove';
 import { useBedAudit } from '@/hooks/useBedAudit';
 import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
 import { RayenMovementReview } from './RayenMovementReview';
@@ -47,6 +48,7 @@ export function RayenRecoveryModal({
   const { auditPatientMovement } = useBedAudit(record);
   const readRecord = useDailyRecordRecordReader();
   const stability = useDailyRecordStability();
+  const moveBed = useReviewedBedMove();
   const { patchRecord } = useDailyRecordPersistenceActions();
   const { currentUser, role } = useAuth();
   const [session] = useState(() => guardAuthoringSession());
@@ -132,15 +134,18 @@ export function RayenRecoveryModal({
           active,
           sourceEvidence: item.sourceEvidence ?? '',
         };
+      } else if (target && target !== item.bed) {
+        await moveBed(base, item, target, receipt, session);
       } else {
         if (!target) throw new Error();
         Object.assign(patch, movementPatch(base, item, target, receipt));
       }
-      await patchRecord(patch, {
-        consistency: 'remote_confirmed',
-        requireAtomicCas: true,
-        baseRecord: base,
-      });
+      if (Object.keys(patch).length)
+        await patchRecord(patch, {
+          consistency: 'remote_confirmed',
+          requireAtomicCas: true,
+          baseRecord: base,
+        });
       session.check();
       saved = true;
       if (target && target !== item.bed) {
@@ -167,7 +172,9 @@ export function RayenRecoveryModal({
         return;
       }
       setMessage(
-        'No se confirmó el guardado. Comprueba la conexión y vuelve a abrir la revisión del censo.'
+        target && target !== item.bed
+          ? 'No se confirmó el cambio de cama. Espera a que se guarden las ediciones y vuelve a comprobar ambas camas en el censo.'
+          : 'No se confirmó el guardado. Comprueba la conexión y vuelve a abrir la revisión del censo.'
       );
     } finally {
       working.current = false;

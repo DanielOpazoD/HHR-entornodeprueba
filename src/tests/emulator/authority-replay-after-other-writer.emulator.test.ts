@@ -1,3 +1,4 @@
+import { flattenPlainObject } from '@/utils/objectFlatten';
 import { createRequire } from 'node:module';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
@@ -108,6 +109,70 @@ describe('a replay of a committed edit after another computer saved', () => {
   afterAll(async () => {
     await db?.terminate();
     if (app) await deleteApp(app);
+  });
+
+  it('keeps only the winning review when two nurses confirm a different location for one episode', async () => {
+    const review = (actorId: string) => ({
+      actorId,
+      by: actorId,
+      at: new Date().toISOString(),
+      day: date,
+      episode: 'synthetic-episode-R1',
+      evidence: 'same-facts',
+      runId: 'same-run',
+      fromBedId: 'R1',
+    });
+    await dayRef().update({ 'beds.R3': { bedId: 'R3', patientName: '', isBlocked: false } });
+    const first = 'nurse-one',
+      second = 'nurse-two';
+    const current = await stored();
+    const occupant = current.beds.R1;
+    const keep = await request(
+      first,
+      'keep-bed',
+      flattenPlainObject({ 'beds.R1.bedReview': { ...review(first), confirmedBedId: 'R1' } })
+    );
+    const { meta, ...base } = current;
+    const move = {
+      date,
+      record: {
+        ...base,
+        beds: {
+          ...current.beds,
+          R1: { ...current.beds.R3, bedId: 'R1' },
+          R3: { ...occupant, bedId: 'R3', bedReview: { ...review(second), confirmedBedId: 'R3' } },
+        },
+      },
+      expectedLastUpdated: versionOf(current),
+      mode: 'enforced',
+      syncContract: {
+        mutationId: 'move-bed',
+        clientId: second,
+        baseRevision: meta.revision,
+        changedPaths: ['*'],
+      },
+    };
+    const results = await Promise.allSettled([
+      patchOn(first, keep),
+      api.saveDailyRecordWithClinicalAuthoritySantiago.run({ ...context(second), data: move }),
+    ]);
+    for (const result of results)
+      if (result.status === 'rejected' && result.reason.code !== 'aborted') throw result.reason;
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(r => r.status === 'rejected')).toMatchObject({
+      reason: { code: 'aborted' },
+    });
+    const after = await stored();
+    const destination = results[0]?.status === 'fulfilled' ? 'R1' : 'R3';
+    expect(after.meta.revision).toBe(2);
+    expect(
+      Object.values(after.beds).filter(b => b.clinicalEpisodeId === occupant.clinicalEpisodeId)
+    ).toHaveLength(1);
+    expect(after.beds[destination]).toMatchObject({
+      clinicalEpisodeId: occupant.clinicalEpisodeId,
+      bedReview: { confirmedBedId: destination, actorId: destination === 'R1' ? first : second },
+    });
+    expect(after.beds.R2).toEqual(current.beds.R2);
   });
 
   it('confirms the patch without a second write when the other computer saved another bed', async () => {

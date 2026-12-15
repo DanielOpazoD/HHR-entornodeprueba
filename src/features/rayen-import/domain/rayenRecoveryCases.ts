@@ -87,6 +87,34 @@ export const isReviewableDeviceIssue = (issue: RayenSyncCoverageIssue) =>
   (!issue.cause ||
     ['source_timeout', 'source_unavailable', 'invalid_response'].includes(issue.cause));
 
+// A bed correction resolves only location. Other questions can follow the
+// episode when this exact synchronization has a confirmed source and destination.
+const reviewedMove = (record: DailyRecord, from: string, to: string) => {
+  const patient = record.beds[to];
+  const review = patient?.bedReview;
+  return (
+    from !== to &&
+    !!review &&
+    !!patient?.clinicalEpisodeId &&
+    review.day === record.date &&
+    review.runId === record.rayenSync?.runId &&
+    review.episode === patient.clinicalEpisodeId &&
+    review.fromBedId === from &&
+    review.confirmedBedId === to &&
+    !patient.clinicalCrib &&
+    patient.bedMode !== 'Cuna'
+  );
+};
+
+const dischargeBed = (record: DailyRecord, from: string, key?: string, episode?: string) => {
+  const candidates = Object.entries(record.beds).filter(
+    ([bed, patient]) =>
+      (bed === from || reviewedMove(record, from, bed)) &&
+      (key ? occupancyKey(patient) === key : !!episode && patient.clinicalEpisodeId === episode)
+  );
+  return candidates.length === 1 ? candidates[0]?.[0] : undefined;
+};
+
 const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
   if (!isReviewableDeviceIssue(issue)) return;
   const context = issue.diagnostic;
@@ -100,7 +128,9 @@ const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
   if (
     matches.length !== 1 ||
     !match ||
-    (key !== match.bedId && !(match.clinicalCrib && key === 'C-' + match.bedId))
+    (key !== match.bedId &&
+      !(match.clinicalCrib && key === 'C-' + match.bedId) &&
+      (match.clinicalCrib || !reviewedMove(record, key, match.bedId)))
   )
     return;
   return match;
@@ -187,7 +217,18 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
   );
   for (const issue of issues) {
     const guide = movements[issue.reason];
-    const bed = issue.bedId;
+    const kind = [
+      'unverified-report-row',
+      'episode-less-report-row',
+      'report-predates-admission',
+      'crib-conflict-blocks-discharge',
+    ].includes(issue.reason)
+      ? 'discharge'
+      : 'bed';
+    const bed =
+      kind === 'discharge' && issue.bedId
+        ? dischargeBed(record, issue.bedId, issue.occupancyKey, issue.diagnostic?.clinicalEpisodeId)
+        : issue.bedId;
     if (
       !guide ||
       !bed ||
@@ -208,14 +249,6 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
         : issue.diagnostic?.clinicalEpisodeId !== episode
     )
       continue;
-    const kind = [
-      'unverified-report-row',
-      'episode-less-report-row',
-      'report-predates-admission',
-      'crib-conflict-blocks-discharge',
-    ].includes(issue.reason)
-      ? 'discharge'
-      : 'bed';
     const incoming = [
       issue.diagnostic?.patientName,
       issue.diagnostic?.sourceClinicalDay,
@@ -236,7 +269,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       incoming,
       evidence: fingerprint([
         key,
-        bed,
+        issue.bedId,
         issue.reason,
         issue.diagnostic?.clinicalEpisodeId,
         incoming,
@@ -246,7 +279,9 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
     });
   }
   for (const check of event?.structuralReview?.movementChecks ?? []) {
-    const { bedId: bed, reportedBedId } = check;
+    const { bedId, reportedBedId } = check;
+    const bed = reportedBedId ? bedId : dischargeBed(record, bedId, check.occupancyKey);
+    if (!bed) continue;
     const patient = record.beds[bed];
     const episode = patient?.clinicalEpisodeId;
     if (

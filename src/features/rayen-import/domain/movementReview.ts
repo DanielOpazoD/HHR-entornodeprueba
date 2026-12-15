@@ -52,7 +52,17 @@ export function movementPatch(
   const options = movementOptions(record, item);
   if (!options || (target !== item.bed && !options.beds.some(b => b.id === target)))
     throw new Error('Cama no disponible');
-  const bedReview = { ...receipt, fromBedId: item.bed, confirmedBedId: target };
+  // Keep the original capture bed if a second answer corrects the same move.
+  // The audit event still names the actual source of each individual move.
+  const previous = record.beds[item.bed]?.bedReview;
+  const fromBedId =
+    previous?.runId === receipt.runId &&
+    previous.day === receipt.day &&
+    previous.episode === receipt.episode &&
+    previous.confirmedBedId === item.bed
+      ? (previous.fromBedId ?? item.bed)
+      : item.bed;
+  const bedReview = { ...receipt, fromBedId, confirmedBedId: target };
   const dischargeReview = { ...receipt, answer: 'hospitalized' as const };
   if (target === item.bed) {
     const patch: DailyRecordPatch = {};
