@@ -1,7 +1,7 @@
 import {
   CensusEmailRequestPayloadSchema,
   type CensusEmailSendPayload,
-} from '@/shared/contracts/serverless';
+} from '@/shared/contracts/censusEmail';
 
 // Explicitly allow only email fields, even when a caller passes a larger object.
 export const buildCensusEmailRequestBody = (input: CensusEmailSendPayload): string =>

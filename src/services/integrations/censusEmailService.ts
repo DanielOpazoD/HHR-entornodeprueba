@@ -1,5 +1,5 @@
 import { CENSUS_DEFAULT_RECIPIENTS } from '@/constants/email';
-import type { CensusEmailSendPayload, CensusEmailResponse } from '@/shared/contracts/serverless';
+import type { CensusEmailSendPayload, CensusEmailResponse } from '@/shared/contracts/censusEmail';
 import {
   getDevelopmentSendDisabledMessage,
   resolveCensusEmailRuntimePolicy,

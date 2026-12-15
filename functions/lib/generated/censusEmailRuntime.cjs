@@ -7059,69 +7059,7 @@ var MAX_CENSUS_EMAIL_RECIPIENTS = 25;
 var CENSUS_EMAIL_ADDRESS_REGEX = /^[^\s<>@,;\r\n]+@[^\s<>@,;\r\n]+\.[^\s<>@,;\r\n]+$/;
 var isValidEmail = (value) => value.length <= 254 && CENSUS_EMAIL_ADDRESS_REGEX.test(value);
 
-// src/shared/contracts/serverless.ts
-var ServerlessErrorResponseSchema = object({
-  error: string2()
-});
-var Cie10SearchResultSchema = object({
-  code: string2(),
-  description: string2(),
-  category: optional(string2())
-});
-var Cie10SearchRequestSchema = object({
-  query: string2(),
-  /** Optional server-owned prompt catalog selector (defaults to 'cie10'). */
-  catalog: optional(_enum(["cie10", "fonasa_interventions", "fonasa_procedures"]))
-});
-var Cie10SearchResponseSchema = object({
-  available: boolean2(),
-  results: optional(array(Cie10SearchResultSchema)),
-  message: optional(string2()),
-  error: optional(string2())
-});
-var ClinicalDocumentAiImportPayloadSchema = object({
-  antecedentes: string2(),
-  historiaEvolucionClinica: string2(),
-  examenesComplementarios: string2(),
-  diagnosticosEgreso: string2(),
-  planEgreso: string2()
-});
-var ClinicalDocumentAiImportRequestSchema = object({
-  sourceText: string2()
-});
-var ClinicalDocumentAiImportResponseSchema = object({
-  available: boolean2(),
-  provider: optional(string2()),
-  model: optional(string2()),
-  document: optional(ClinicalDocumentAiImportPayloadSchema),
-  message: optional(string2())
-});
-var ClinicalAttachmentNameSuggestionRequestSchema = object({
-  attachment: object({
-    originalFileName: string2(),
-    displayName: string2(),
-    fileKind: string2(),
-    contentType: optional(string2()),
-    documentType: optional(string2()),
-    admissionDate: optional(string2()),
-    sourceDailyRecordDate: optional(string2())
-  }),
-  document: optional(
-    object({
-      id: optional(string2()),
-      documentType: optional(string2()),
-      admissionDate: optional(string2()),
-      sourceDailyRecordDate: optional(string2())
-    })
-  )
-});
-var ClinicalAttachmentNameSuggestionResponseSchema = object({
-  available: boolean2(),
-  provider: optional(string2()),
-  model: optional(string2()),
-  suggestedName: optional(string2()),
-  message: optional(string2())
-});
+// src/shared/contracts/censusEmail.ts
 var CensusWorkbookSheetDescriptorSchema = custom();
 var CensusExportRecordArraySchema = custom(
   (value) => Array.isArray(value) && value.every(
