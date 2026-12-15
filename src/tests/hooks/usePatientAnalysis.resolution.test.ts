@@ -55,144 +55,47 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
       asRepoRecord({
         date,
         lastUpdated: date + 'T12:00:00Z',
-        beds: { B1: { rut: '11.111.111-1', patientName: 'John New' } },
+        beds: {
+          B1: { rut: '11.111.111-1', patientName: date === '2025-01-01' ? 'John Old' : 'John New' },
+        },
       })
     );
     dailyRecordAnalysisPort.updatePartial.mockImplementation(dailyRecordWritePort.updatePartial);
   });
 
-  it('should resolve conflicts and harmonize history', async () => {
-    const mockDates = ['2025-01-01', '2025-01-02'];
-    const record1 = {
-      date: '2025-01-01',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John Old' } },
-    };
-    const record2 = {
-      date: '2025-01-02',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John New' } },
-    };
-    dailyRecordReadPort.getAvailableDates.mockResolvedValue(mockDates);
-    dailyRecordReadPort.getForDate
-      .mockResolvedValueOnce(asRepoRecord(record1))
-      .mockResolvedValueOnce(asRepoRecord(record2));
-
+  it.each(['none', 'same day', 'different day'])('harmonizes with extra save: %s', async extra => {
+    const days = ['2025-01-01', '2025-01-02'];
+    dailyRecordReadPort.getAvailableDates.mockResolvedValue(days);
+    dailyRecordReadPort.getForDate.mockImplementation(async date =>
+      asRepoRecord({
+        date,
+        beds: {
+          B1: { rut: '11.111.111-1', patientName: date === days[0] ? 'John Old' : 'John New' },
+        },
+      })
+    );
     const { result } = renderHook(() => usePatientAnalysis());
-
     await act(async () => {
       await result.current.runAnalysis();
     });
-
-    dailyRecordWritePort.updatePartial.mockImplementation(async date => {
-      await Promise.resolve();
-
+    const notifySave = (date: string) =>
       window.dispatchEvent(
         new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
           detail: { operation: 'save', dates: [date] },
         })
       );
-
+    dailyRecordWritePort.updatePartial.mockImplementation(async date => {
+      await Promise.resolve();
+      notifySave(date);
+      if (extra !== 'none') notifySave(extra === 'same day' ? date : '2025-01-03');
       return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
     });
-
     await act(async () => {
       await result.current.resolveConflict('11.111.111-1', 'John Doe', true);
     });
-
-    expect(dailyRecordWritePort.updatePartial).toHaveBeenCalled();
+    expect(dailyRecordWritePort.updatePartial).toHaveBeenCalledTimes(2);
     expect(result.current.analysis?.conflicts).toHaveLength(0);
-    expect(result.current.isStale).toBe(false);
-  });
-
-  it('marks analysis stale when an unrelated store change happens during harmonization', async () => {
-    const mockDates = ['2025-01-01', '2025-01-02'];
-    const record1 = {
-      date: '2025-01-01',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John Old' } },
-    };
-    const record2 = {
-      date: '2025-01-02',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John New' } },
-    };
-    dailyRecordReadPort.getAvailableDates.mockResolvedValue(mockDates);
-    dailyRecordReadPort.getForDate
-      .mockResolvedValueOnce(asRepoRecord(record1))
-      .mockResolvedValueOnce(asRepoRecord(record2));
-
-    const { result } = renderHook(() => usePatientAnalysis());
-
-    await act(async () => {
-      await result.current.runAnalysis();
-    });
-
-    dailyRecordWritePort.updatePartial.mockImplementation(async date => {
-      await Promise.resolve();
-
-      window.dispatchEvent(
-        new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
-          detail: { operation: 'save', dates: [date] },
-        })
-      );
-      window.dispatchEvent(
-        new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
-          detail: { operation: 'save', dates: ['2025-01-03'] },
-        })
-      );
-
-      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
-    });
-
-    await act(async () => {
-      await result.current.resolveConflict('11.111.111-1', 'John Doe', true);
-    });
-
-    expect(result.current.analysis?.conflicts).toHaveLength(0);
-    expect(result.current.isStale).toBe(true);
-  });
-
-  it('marks analysis stale when an extra same-date save happens during harmonization', async () => {
-    const mockDates = ['2025-01-01', '2025-01-02'];
-    const record1 = {
-      date: '2025-01-01',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John Old' } },
-    };
-    const record2 = {
-      date: '2025-01-02',
-      beds: { B1: { rut: '11.111.111-1', patientName: 'John New' } },
-    };
-    dailyRecordReadPort.getAvailableDates.mockResolvedValue(mockDates);
-    dailyRecordReadPort.getForDate
-      .mockResolvedValueOnce(asRepoRecord(record1))
-      .mockResolvedValueOnce(asRepoRecord(record2));
-
-    const { result } = renderHook(() => usePatientAnalysis());
-
-    await act(async () => {
-      await result.current.runAnalysis();
-    });
-
-    dailyRecordWritePort.updatePartial.mockImplementation(async date => {
-      await Promise.resolve();
-
-      window.dispatchEvent(
-        new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
-          detail: { operation: 'save', dates: [date] },
-        })
-      );
-      window.dispatchEvent(
-        new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
-          detail: { operation: 'save', dates: [date] },
-        })
-      );
-
-      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
-    });
-
-    await act(async () => {
-      await result.current.resolveConflict('11.111.111-1', 'John Doe', true);
-    });
-
-    expect(result.current.analysis?.conflicts).toHaveLength(0);
-    expect(result.current.isStale).toBe(true);
+    expect(result.current.isStale).toBe(extra !== 'none');
   });
 
   it('should resolve conflict without harmonization', async () => {
@@ -250,7 +153,14 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
       await result.current.runMigration();
     });
 
-    expect(result.current.migrationResult?.successes).toBe(1);
+    expect(result.current.migrationResult?.data?.successes).toBe(1);
+    patientMasterWritePort.bulkUpsertPatients.mockResolvedValueOnce({ successes: 0, errors: 1 });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => {
+      await result.current.runMigration();
+    });
+    log.mockRestore();
+    expect(result.current.migrationResult?.status).toBe('failed');
   });
 
   it('should handle migration failure', async () => {
@@ -272,6 +182,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
       await result.current.runMigration();
     });
 
+    expect(result.current.migrationResult).toMatchObject({ status: 'failed', data: null });
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining('[usePatientAnalysis] Migration failed'),
       expect.any(Error)

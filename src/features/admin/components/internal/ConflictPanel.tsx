@@ -77,9 +77,9 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
               Inconsistencias de Identidad detectadas
             </span>
           </div>
-          {conflicts.map((c, i) => (
+          {conflicts.map(c => (
             <div
-              key={i}
+              key={c.rut}
               className="p-4 bg-white border border-slate-200 rounded-xl hover:border-amber-300 transition-colors shadow-sm"
             >
               <div className="flex justify-between items-start mb-3">
@@ -122,9 +122,9 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
                   Fechas detectadas:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {c.records.map(({ date: r }) => (
+                  {c.records.map(({ date: r, bedId }) => (
                     <span
-                      key={r}
+                      key={r + bedId}
                       className="text-[9px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 border border-slate-100 rounded-md"
                     >
                       {formatDateDDMMYYYY(r)}

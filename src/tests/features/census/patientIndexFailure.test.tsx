@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getDoc } from 'firebase/firestore';
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalPatientSearchModal } from '@/features/census/components/global-search/GlobalPatientSearchModal';
@@ -151,7 +152,39 @@ describe('patient index reads at the SDK boundary', () => {
     expect(screen.getByText(patient.fullName)).toBeInTheDocument();
     getDocs.mockResolvedValue({ docs: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await screen.findByText(/No se encontraron pacientes/);
+    expect(screen.queryByText(/No hay pacientes sincronizados/)).not.toBeInTheDocument();
+  });
+
+  it.each(['111111111', 'maria prueba'])('keeps index matches for %s', async value => {
+    const entry = { ...patient, fullName: 'María Ejemplo Prueba' };
+    getDocs
+      .mockResolvedValueOnce({ docs: [] })
+      .mockResolvedValue({ docs: [{ data: () => entry }] });
+    if (value === '111111111')
+      vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => entry } as never);
+    render(<PatientDatabaseManager />);
     await screen.findByText(/No hay pacientes sincronizados/);
+    fireEvent.change(screen.getByPlaceholderText('Buscar por Nombre o RUT...'), {
+      target: { value },
+    });
+    await screen.findByText(entry.fullName);
+  });
+
+  it.each([
+    ['success', { successes: 2, errors: 0 }, 'Sincronización completa'],
+    ['partial', { successes: 1, errors: 1 }, 'Sincronización parcial'],
+    ['failed', { successes: 0, errors: 2 }, 'Sincronización fallida'],
+    ['failed', null, 'No se pudo confirmar la sincronización'],
+  ] as const)('shows the migration result for %s with %j', async (status, data, label) => {
+    analysisMock.mockReturnValue({
+      analysis: { uniquePatients: 2, totalRecords: 2, conflicts: [] },
+      migrationResult: { status, data },
+    });
+    getDocs.mockResolvedValue(page);
+    render(<PatientDatabaseManager />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sincronización' }));
+    expect(screen.getByRole(status === 'success' ? 'status' : 'alert')).toHaveTextContent(label);
   });
 
   it('queries once for a burst and cancels the last search on unmount', async () => {
@@ -171,6 +204,7 @@ describe('patient index reads at the SDK boundary', () => {
   it('explorer keeps its confirmed empty text', async () => {
     getDocs.mockResolvedValue({ docs: [] });
     render(<PatientDatabaseManager />);
+    expect(screen.getByRole('button', { name: 'Conflictos' })).toBeDisabled();
     await screen.findByText(/No hay pacientes sincronizados/);
     expect(screen.queryByText(failureMessage)).not.toBeInTheDocument();
   });

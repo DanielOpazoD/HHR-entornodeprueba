@@ -548,6 +548,6 @@ describe('usePatientAnalysis — detection & event tracking', () => {
     });
 
     expect(result.current.analysis?.conflicts[0].options).toHaveLength(3);
-    expect(result.current.analysis?.conflicts[0].records).toHaveLength(2); // First record is base, next 2 are conflicts
+    expect(result.current.analysis?.conflicts[0].records).toHaveLength(3);
   });
 });
