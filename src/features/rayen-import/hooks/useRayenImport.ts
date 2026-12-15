@@ -8,11 +8,13 @@ import { INITIAL_RAYEN_IMPORT_STATE, visibleErrorTechnicalDetail } from './rayen
 import { INITIAL_RAYEN_SYNC_EXECUTION_STATE } from './rayenSyncExecutionState';
 import type { RayenImportEngineValue } from './useRayenImportEngine';
 
-const LazyRayenImportEngineHost = lazyWithRetry(() =>
+const loadEngine = () =>
   import('./RayenImportEngineHost').then(module => ({
     default: module.RayenImportEngineHost,
-  }))
-);
+  }));
+const LazyRayenImportEngineHost = lazyWithRetry(loadEngine);
+// Only fetch the module. Mounting it and reading patient data require an explicit action.
+const preloadEngine = () => void loadEngine().catch(() => undefined);
 
 class EngineHostErrorBoundary extends React.Component<
   { onError: (error: unknown) => void; children?: React.ReactNode },
@@ -40,13 +42,13 @@ type EngineWaiter = {
 
 export type UseRayenImportReturn = RayenImportEngineValue & {
   engineHost?: React.ReactNode;
+  preloadEngine?: () => void;
 };
 
 /**
  * Lightweight toolbar coordinator for Rayen import.
- * Subscribes to global import policy and auth role on mount without pulling the
- * heavy capture/diff/clinicalFill engine until the first interactive sync, staffing
- * review, recovery retry, or day-bootstrap auto-start occurs.
+ * Pointer or keyboard intent can preload code. Only sync, staffing review,
+ * recovery or day bootstrap activates the engine.
  */
 export const useRayenImport = (selectedCensusDate?: string): UseRayenImportReturn => {
   const { policy, mode, status: policyStatus } = useRayenImportMode();
@@ -190,6 +192,7 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
       : INITIAL_RAYEN_IMPORT_STATE;
     return {
       mode,
+      preloadEngine,
       policyStatus,
       policyBlockReason: resolveRayenPolicyBlockMessage(policyStatus),
       execution: INITIAL_RAYEN_SYNC_EXECUTION_STATE,

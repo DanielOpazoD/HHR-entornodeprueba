@@ -12,7 +12,6 @@ import {
   mapScalesFormsPayload,
 } from './patientClinicalBundleChannel';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
-import { isEgresoReportRows, type EgresoReportRow } from '../contracts/egresoReport';
 import type { RayenCudyrCategoriesResponse, RayenCudyrCategory } from '../contracts/rayenCudyr';
 
 export type {
@@ -24,8 +23,6 @@ export type {
 
 export const RAYEN_EGRESO_LOOKUP_REQUEST_TYPE = 'HHR_RAYEN_EGRESO_LOOKUP_REQUEST';
 export const RAYEN_EGRESO_LOOKUP_RESULT_TYPE = 'HHR_RAYEN_EGRESO_LOOKUP_RESULT';
-export const RAYEN_EGRESO_REPORT_REQUEST_TYPE = 'HHR_RAYEN_EGRESO_REPORT_REQUEST';
-export const RAYEN_EGRESO_REPORT_RESULT_TYPE = 'HHR_RAYEN_EGRESO_REPORT_RESULT';
 export const RAYEN_DEVICE_REPORT_REQUEST_TYPE = 'HHR_RAYEN_DEVICE_REPORT_REQUEST';
 export const RAYEN_DEVICE_REPORT_RESULT_TYPE = 'HHR_RAYEN_DEVICE_REPORT_RESULT';
 export const RAYEN_SCALES_REPORT_REQUEST_TYPE = 'HHR_RAYEN_SCALES_REPORT_REQUEST';
@@ -68,38 +65,6 @@ export const requestEgresoLookup = (
     onTimeout: () => [],
     signal,
     mapResult: data => (Array.isArray(data.results) ? (data.results as EgresoLookupResult[]) : []),
-  });
-};
-
-/**
- * Ask the extension to download + parse the bulk "Alta Administrativa" egreso report for a date
- * range (ISO YYYY-MM-DD) in gestión de camas. A successful empty report is deliberately distinct
- * from an unavailable/timed-out report: callers must not treat failed authority lookup as proof
- * that there were no administrative discharges.
- */
-export type EgresoReportRequestResult =
-  | { ok: true; rows: EgresoReportRow[] }
-  | { ok: false; reason: 'invalid-request' | 'unavailable' | 'timeout' };
-
-export const requestEgresoReport = (
-  dateStart: string,
-  dateEnd: string,
-  timeoutMs = 40000
-): Promise<EgresoReportRequestResult> => {
-  if (typeof window === 'undefined' || !dateStart || !dateEnd) {
-    return Promise.resolve({ ok: false, reason: 'invalid-request' });
-  }
-  return requestViaBridgeChannel<EgresoReportRequestResult>({
-    prefix: 'egreso-report',
-    requestType: RAYEN_EGRESO_REPORT_REQUEST_TYPE,
-    resultType: RAYEN_EGRESO_REPORT_RESULT_TYPE,
-    payload: { dateStart, dateEnd },
-    timeoutMs,
-    onTimeout: () => ({ ok: false, reason: 'timeout' }),
-    mapResult: data =>
-      data.ok === true && isEgresoReportRows(data.rows)
-        ? { ok: true, rows: data.rows }
-        : { ok: false, reason: 'unavailable' },
   });
 };
 

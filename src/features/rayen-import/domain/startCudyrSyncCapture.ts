@@ -34,6 +34,7 @@ export const startCudyrSyncCapture = (input: {
     deps.archiveCudyrCapture && input.captureEpisodes.length
       ? preflight.then(({ source }) => {
           const observedAt = deps.now().toISOString();
+          let dailyFacts: ReturnType<typeof collectCudyrDailyFacts> | undefined;
           return measure('cudyrArchive', () =>
             persistCudyrSyncCapture({
               censusDate: input.censusDate,
@@ -51,9 +52,8 @@ export const startCudyrSyncCapture = (input: {
               ...(deps.recoverCudyrPlacements
                 ? {
                     recoverPlacements: (episode: string) => {
-                      const facts = collectCudyrDailyFacts(record).filter(
-                        f => f.patient.clinicalEpisodeId === episode
-                      );
+                      dailyFacts ??= collectCudyrDailyFacts(record);
+                      const facts = dailyFacts.filter(f => f.patient.clinicalEpisodeId === episode);
                       const maternalFor = (fact: (typeof facts)[number]) => {
                         const parent = record.beds[fact.placement.bedId ?? ''];
                         const decision = fact.patient.neonatalPlacementDecision;

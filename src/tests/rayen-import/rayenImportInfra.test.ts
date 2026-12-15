@@ -8,9 +8,7 @@ import {
 } from '@/features/rayen-import/bridge/rayenSnapshotBridge';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
 import {
-  RAYEN_EGRESO_REPORT_RESULT_TYPE,
   RAYEN_EGRESO_LOOKUP_RESULT_TYPE,
-  requestEgresoReport,
   requestEgresoLookup,
   requestHistoryScales,
 } from '@/features/rayen-import/bridge/rayenImportBridge';
@@ -155,6 +153,8 @@ describe('Rayen synchronized source bundle bridge', () => {
       );
     send({ bundle }, null);
     send({});
+    send({ bundle: { ...bundle, egresoRows: undefined } });
+    send({ bundle: { ...bundle, egresoRows: [{ run: '1' }] } });
     send({ bundle, snapshot: { ...snapshot, isComplete: false } });
     send({ bundle: { ...bundle, dateStart: '2026-07-23' } });
     send({ bundle: { ...bundle, dateEnd: '2026-07-26' } });
@@ -342,43 +342,6 @@ describe('bounded clinical-history bridge', () => {
       error: undefined,
     });
     postMessage.mockRestore();
-  });
-});
-
-describe('administrative-discharge report bridge', () => {
-  it.each([
-    ['confirmed empty', { ok: true, rows: [] }, { ok: true, rows: [] }],
-    ['unconfirmed', { rows: [] }, { ok: false, reason: 'unavailable' }],
-    ['malformed', { ok: true, rows: [{ run: '1' }] }, { ok: false, reason: 'unavailable' }],
-  ])('distinguishes a %s discharge report', async (_case, payload, expected) => {
-    const postMessage = vi.spyOn(window, 'postMessage');
-    const pending = requestEgresoReport('2026-07-14', '2026-07-15', 1000);
-    const request = postMessage.mock.calls[0]?.[0] as { reqId: string };
-
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: window,
-        data: {
-          type: RAYEN_EGRESO_REPORT_RESULT_TYPE,
-          reqId: request.reqId,
-          ...payload,
-        },
-      })
-    );
-
-    await expect(pending).resolves.toEqual(expected);
-    postMessage.mockRestore();
-  });
-
-  it('returns an explicit timeout instead of an authoritative empty report', async () => {
-    vi.useFakeTimers();
-    const pending = requestEgresoReport('2026-07-14', '2026-07-15', 25);
-
-    await vi.advanceTimersByTimeAsync(25);
-
-    await expect(pending).resolves.toEqual({ ok: false, reason: 'timeout' });
-    vi.useRealTimers();
   });
 });
 

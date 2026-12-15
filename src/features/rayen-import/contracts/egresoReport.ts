@@ -8,7 +8,7 @@
  * carries the discharge DESTINATION (domicilio / traslado) explicitly, which the JSON lacked.
  */
 
-import type { DischargeKind } from '../mapping/dischargeMapping';
+export type DischargeKind = 'alta' | 'traslado' | 'cma';
 
 /** One egreso row as parsed from the report .xls by the extension. All fields are raw text. */
 export interface EgresoReportRow {

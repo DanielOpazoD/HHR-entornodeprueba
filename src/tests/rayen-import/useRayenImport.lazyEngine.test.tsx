@@ -115,6 +115,9 @@ describe('useRayenImport lazy engine activation', () => {
       setSessionGeneration('other');
       setSessionGeneration(null);
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     await expect(started).resolves.toBe('blocked');
     expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
   });
@@ -128,6 +131,8 @@ describe('useRayenImport lazy engine activation', () => {
     };
 
     render(<Harness />);
+    latest!.preloadEngine!();
+    await vi.dynamicImportSettled();
     expect(mocks.engineHostMountCount).toBe(0);
 
     let disconnectedOutcome: string | undefined;
