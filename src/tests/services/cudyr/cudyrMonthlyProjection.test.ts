@@ -451,6 +451,22 @@ describe('official monthly CUDYR projection', () => {
     expect(row.monthlyEvidence).toMatchObject({ sourceDate: '2026-10-02', state: 'found' });
     expect(row.evaluation?.author).toBe('Profesional sintético');
   });
+  it('stops matching an obsolete application time after an unconfirmed score is replaced', () => {
+    const { data, source } = make();
+    data.captures = [];
+    data.rows[0].evaluation = {
+      category: 'A1',
+      source: 'Eloísa',
+      recordedAt: '2026-10-04T17:30:00Z',
+      author: '',
+      authorId: '',
+      authorRole: '',
+      sourceEvaluationId: 'synthetic',
+    };
+    const row = applyCudyrMonthlySources(data, [source]).rows[0];
+    expect(row.monthlyEvidence).toMatchObject({ sourceDate: '2026-10-03', state: 'found' });
+    expect(row.evaluation).toMatchObject({ category: 'C2', recordedAt: '' });
+  });
   it('requires server verification of the workbook bytes', () => {
     const { data, source } = make();
     source.bytesVerified = false;

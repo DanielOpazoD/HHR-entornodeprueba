@@ -10,8 +10,7 @@ import {
   isPatientAnalysisOccupiedBedEntry,
   createAnalysisAccumulator,
   registerAdmissionPresence,
-  registerDischargeEvent,
-  registerTransferEvent,
+  registerExitEvent,
   closePatientsMissingFromCensus,
 } from './patientAnalysisEngine';
 import {
@@ -71,11 +70,11 @@ export const buildPatientAnalysis = async (
 
     const currentNow = now();
     for (const discharge of getActiveDischarges(record.discharges)) {
-      registerDischargeEvent(accumulator, date, discharge, currentNow);
+      registerExitEvent(accumulator, date, { kind: 'egreso', item: discharge }, currentNow);
     }
 
     for (const transfer of getActiveTransfers(record.transfers)) {
-      registerTransferEvent(accumulator, date, transfer, currentNow);
+      registerExitEvent(accumulator, date, { kind: 'traslado', item: transfer }, currentNow);
     }
 
     closePatientsMissingFromCensus(accumulator, rutsInCensusToday);
@@ -85,7 +84,7 @@ export const buildPatientAnalysis = async (
     totalRecords: dates.length,
     uniquePatients: accumulator.patientsMap.size,
     validPatients: Array.from(accumulator.patientsMap.values()),
-    conflicts: accumulator.conflicts,
+    conflicts: Array.from(accumulator.conflicts.values()),
   };
 };
 

@@ -9,8 +9,7 @@ import {
   isReminderVisible,
   filterVisibleReminders,
   sortRemindersByPriority,
-  getReminderUnreadCount,
-  hasUrgentVisibleReminders,
+  summarizeUnreadReminders,
 } from '@/features/reminders/domain/reminderVisibility';
 import {
   formatReminderDateRange,
@@ -284,31 +283,41 @@ describe('sortRemindersByPriority', () => {
   });
 });
 
-describe('getReminderUnreadCount', () => {
+describe('summarizeUnreadReminders', () => {
+  const summary = (items: Reminder[]) =>
+    summarizeUnreadReminders(filterVisibleReminders(items, buildContext()), []);
+  it('excludes read urgent messages from the list, count and urgent flag', () => {
+    expect(summarizeUnreadReminders([buildReminder({ id: 'r1', type: 'urgent' })], ['r1'])).toEqual(
+      {
+        unreadReminders: [],
+        unreadCount: 0,
+        hasUrgentUnread: false,
+      }
+    );
+  });
+
   it('counts only visible reminders', () => {
     const reminders = [buildReminder({ id: 'r1' }), buildReminder({ id: 'r2', isActive: false })];
-    expect(getReminderUnreadCount(reminders, buildContext())).toBe(1);
+    expect(summary(reminders).unreadCount).toBe(1);
   });
 
   it('returns 0 for empty array', () => {
-    expect(getReminderUnreadCount([], buildContext())).toBe(0);
+    expect(summary([]).unreadCount).toBe(0);
   });
-});
 
-describe('hasUrgentVisibleReminders', () => {
   it('returns true when there is a visible urgent reminder', () => {
     const reminders = [buildReminder({ type: 'urgent' })];
-    expect(hasUrgentVisibleReminders(reminders, buildContext())).toBe(true);
+    expect(summary(reminders).hasUrgentUnread).toBe(true);
   });
 
   it('returns false when no urgent reminders are visible', () => {
     const reminders = [buildReminder({ type: 'info' })];
-    expect(hasUrgentVisibleReminders(reminders, buildContext())).toBe(false);
+    expect(summary(reminders).hasUrgentUnread).toBe(false);
   });
 
   it('returns false when urgent reminder is inactive', () => {
     const reminders = [buildReminder({ type: 'urgent', isActive: false })];
-    expect(hasUrgentVisibleReminders(reminders, buildContext())).toBe(false);
+    expect(summary(reminders).hasUrgentUnread).toBe(false);
   });
 });
 

@@ -400,6 +400,45 @@ describe('usePatientAnalysis — detection & event tracking', () => {
     expect(traslados?.[0].receivingCenter).toBe('Other Clinic');
   });
 
+  it('reconstructs admissions seen only in exits and preserves transfer and discharge details', async () => {
+    const date = '2025-01-02';
+    dailyRecordReadPort.getAvailableDates.mockResolvedValue([date]);
+    dailyRecordReadPort.getForDate.mockResolvedValue(
+      asRepoRecord({
+        date,
+        beds: {},
+        discharges: [
+          {
+            rut: '11.111.111-1',
+            patientName: 'Uno',
+            bedName: 'B1',
+            status: 'Alta',
+            insurance: 'A',
+            admissionDate: '2025-01-01',
+          },
+        ],
+        transfers: [
+          { rut: '12.345.678-5', patientName: 'Dos', bedName: 'B2', receivingCenter: 'Centro' },
+        ],
+      })
+    );
+    const { result } = renderHook(() => usePatientAnalysis());
+    await act(async () => {
+      await result.current.runAnalysis();
+    });
+    const [discharged, transferred] = result.current.analysis!.validPatients;
+    expect(discharged).toMatchObject({
+      lastDischarge: date,
+      forecast: 'A',
+      hospitalizations: [{ id: '2025-01-01-ingreso-auto', type: 'Ingreso' }, { type: 'Egreso' }],
+    });
+    expect(transferred.lastDischarge).toBeUndefined();
+    expect(transferred.hospitalizations).toMatchObject([
+      { date, type: 'Ingreso' },
+      { type: 'Traslado', receivingCenter: 'Centro' },
+    ]);
+  });
+
   it('should track death events', async () => {
     const mockDates = ['2025-01-01'];
     const record = {

@@ -184,6 +184,8 @@ describe('individual account administration UI', () => {
     expect(screen.getByRole('button', { name: 'Reiniciar primer ingreso' })).toBeEnabled();
     expect(screen.queryByText('Cuenta en espera')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Todos 3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Por aprobar 1' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Eliminados 1' }));
     expect(screen.getByText('Cuenta eliminada')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Eliminar' })).toBeNull();

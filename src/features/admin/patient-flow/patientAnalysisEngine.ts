@@ -1,13 +1,3 @@
-/**
- * @module patientAnalysisEngine
- * @description Internal processing functions for the patient analysis pipeline.
- * Handles admission tracking, discharge processing, transfer events,
- * conflict detection, and census reconciliation.
- *
- * These are pure functions (no side effects) that operate on the AnalysisAccumulator.
- * Extracted from patientAnalysisSupport.ts for readability and testability.
- */
-
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
@@ -30,16 +20,15 @@ export interface Conflict {
   records: { date: string; bedId: string; name: string; episode?: string }[];
 }
 
-export interface ActivePatientEvent {
-  startDate: string;
+interface ActivePatientEvent {
   lastSeen: string;
   bedId: string;
   diagnosis: string;
 }
 
-export interface AnalysisAccumulator {
+interface AnalysisAccumulator {
   patientsMap: Map<string, MasterPatient>;
-  conflicts: Conflict[];
+  conflicts: Map<string, Conflict>;
   activeEvents: Map<string, ActivePatientEvent>;
 }
 
@@ -66,7 +55,7 @@ export const isPatientAnalysisOccupiedBedEntry = (
 
 export const createAnalysisAccumulator = (): AnalysisAccumulator => ({
   patientsMap: new Map<string, MasterPatient>(),
-  conflicts: [],
+  conflicts: new Map(),
   activeEvents: new Map<string, ActivePatientEvent>(),
 });
 
@@ -74,17 +63,13 @@ export const createAnalysisAccumulator = (): AnalysisAccumulator => ({
 /*  Processing functions                                               */
 /* ------------------------------------------------------------------ */
 
-/** Create or retrieve a master patient record in the accumulator. */
-export const ensureMasterPatient = (
+const createMasterPatient = (
   accumulator: AnalysisAccumulator,
   normalizedRut: string,
   patient: PatientAnalysisPresentPatient,
   date: string,
   now: number
 ): MasterPatient => {
-  const existing = accumulator.patientsMap.get(normalizedRut);
-  if (existing) return existing;
-
   const created: MasterPatient = {
     rut: normalizedRut,
     fullName: patient.patientName,
@@ -101,7 +86,6 @@ export const ensureMasterPatient = (
   return created;
 };
 
-/** Detect and record name discrepancies for the same RUT. */
 /** Process a patient admission presence in a census bed. */
 export const registerAdmissionPresence = ({
   accumulator,
@@ -117,11 +101,13 @@ export const registerAdmissionPresence = ({
   now: number;
 }) => {
   const normalizedRut = normalizeAnalysisRut(patient.rut);
-  const master = ensureMasterPatient(accumulator, normalizedRut, patient, date, now);
+  const master =
+    accumulator.patientsMap.get(normalizedRut) ??
+    createMasterPatient(accumulator, normalizedRut, patient, date, now);
 
   const name = patient.patientName;
   if (master.fullName.trim().toLowerCase() !== name.trim().toLowerCase()) {
-    let conflict = accumulator.conflicts.find(c => c.rut === normalizedRut);
+    let conflict = accumulator.conflicts.get(normalizedRut);
     if (!conflict) {
       conflict = {
         rut: normalizedRut,
@@ -129,7 +115,7 @@ export const registerAdmissionPresence = ({
         options: [master.fullName],
         records: [],
       };
-      accumulator.conflicts.push(conflict);
+      accumulator.conflicts.set(normalizedRut, conflict);
     }
     if (!conflict.options.includes(name)) conflict.options.push(name);
     conflict.records.push({ date, bedId, name, episode: patient.clinicalEpisodeId });
@@ -138,7 +124,6 @@ export const registerAdmissionPresence = ({
   const active = accumulator.activeEvents.get(normalizedRut);
   if (!active) {
     accumulator.activeEvents.set(normalizedRut, {
-      startDate: patient.admissionDate || date,
       lastSeen: date,
       bedId,
       diagnosis: patient.pathology || 'Ingreso detected by presence',
@@ -158,115 +143,63 @@ export const registerAdmissionPresence = ({
   return normalizedRut;
 };
 
-/** Process a patient discharge event. */
-export const registerDischargeEvent = (
+export const registerExitEvent = (
   accumulator: AnalysisAccumulator,
   date: string,
-  discharge: DischargeData,
-  now: number = Date.now()
+  {
+    kind,
+    item,
+  }: { kind: 'egreso'; item: DischargeData } | { kind: 'traslado'; item: TransferData },
+  now: number
 ) => {
-  if (!discharge.rut || !isValidRut(discharge.rut)) return;
+  if (!item.rut || !isValidRut(item.rut)) return;
+  const rut = normalizeAnalysisRut(item.rut);
+  let master = accumulator.patientsMap.get(rut);
 
-  const normalizedRut = normalizeAnalysisRut(discharge.rut);
-  let master = accumulator.patientsMap.get(normalizedRut);
-
-  // Create patient + admission if not yet indexed (same-day discharge edge case)
+  // A same-day exit can be the only record of an admission.
   if (!master) {
-    master = ensureMasterPatient(
+    const admissionDate = item.admissionDate || date;
+    master = createMasterPatient(
       accumulator,
-      normalizedRut,
+      rut,
       {
-        rut: discharge.rut,
-        patientName: discharge.patientName,
-        admissionDate: discharge.admissionDate || date,
-        birthDate: undefined,
-        insurance: discharge.insurance,
-        biologicalSex: undefined,
-        pathology: discharge.diagnosis,
+        rut: item.rut,
+        patientName: item.patientName,
+        admissionDate,
+        insurance: kind === 'egreso' ? item.insurance : undefined,
       },
       date,
       now
     );
     master.hospitalizations?.push({
-      id: `${discharge.admissionDate || date}-ingreso-auto`,
+      id: `${admissionDate}-ingreso-auto`,
       type: 'Ingreso',
-      date: discharge.admissionDate || date,
-      diagnosis: discharge.diagnosis || 'Ingreso detectado desde egreso',
-      bedName: discharge.bedName,
+      date: admissionDate,
+      diagnosis: item.diagnosis || `Ingreso detectado desde ${kind}`,
+      bedName: item.bedName,
     });
-    master.lastAdmission = discharge.admissionDate || date;
   }
-
   master.hospitalizations?.push({
-    id: `${date}-egreso`,
-    type: 'Egreso',
+    id: `${date}-${kind}`,
+    type: kind === 'egreso' ? 'Egreso' : 'Traslado',
     date,
-    diagnosis: discharge.diagnosis || 'S/D',
-    bedName: discharge.bedName,
+    diagnosis: item.diagnosis || 'S/D',
+    bedName: item.bedName,
+    ...(kind === 'traslado' ? { receivingCenter: item.receivingCenter } : {}),
   });
-  master.lastDischarge = date;
-
-  if (discharge.status === 'Fallecido') {
-    master.vitalStatus = 'Fallecido';
-    master.hospitalizations?.push({
-      id: `${date}-defuncion`,
-      type: 'Fallecimiento',
-      date,
-      diagnosis: discharge.diagnosis,
-    });
+  if (kind === 'egreso') {
+    master.lastDischarge = date;
+    if (item.status === 'Fallecido') {
+      master.vitalStatus = 'Fallecido';
+      master.hospitalizations?.push({
+        id: `${date}-defuncion`,
+        type: 'Fallecimiento',
+        date,
+        diagnosis: item.diagnosis,
+      });
+    }
   }
-
-  accumulator.activeEvents.delete(normalizedRut);
-};
-
-/** Process a patient transfer event. */
-export const registerTransferEvent = (
-  accumulator: AnalysisAccumulator,
-  date: string,
-  transfer: TransferData,
-  now: number = Date.now()
-) => {
-  if (!transfer.rut || !isValidRut(transfer.rut)) return;
-
-  const normalizedRut = normalizeAnalysisRut(transfer.rut);
-  let master = accumulator.patientsMap.get(normalizedRut);
-
-  // Create patient + admission if not yet indexed (same-day transfer edge case)
-  if (!master) {
-    master = ensureMasterPatient(
-      accumulator,
-      normalizedRut,
-      {
-        rut: transfer.rut,
-        patientName: transfer.patientName,
-        admissionDate: transfer.admissionDate || date,
-        birthDate: undefined,
-        insurance: undefined,
-        biologicalSex: undefined,
-        pathology: transfer.diagnosis,
-      },
-      date,
-      now
-    );
-    master.hospitalizations?.push({
-      id: `${transfer.admissionDate || date}-ingreso-auto`,
-      type: 'Ingreso',
-      date: transfer.admissionDate || date,
-      diagnosis: transfer.diagnosis || 'Ingreso detectado desde traslado',
-      bedName: transfer.bedName,
-    });
-    master.lastAdmission = transfer.admissionDate || date;
-  }
-
-  master.hospitalizations?.push({
-    id: `${date}-traslado`,
-    type: 'Traslado',
-    date,
-    diagnosis: transfer.diagnosis || 'S/D',
-    bedName: transfer.bedName,
-    receivingCenter: transfer.receivingCenter,
-  });
-  accumulator.activeEvents.delete(normalizedRut);
+  accumulator.activeEvents.delete(rut);
 };
 
 /** Auto-discharge patients not found in today's census. */
@@ -274,7 +207,7 @@ export const closePatientsMissingFromCensus = (
   accumulator: AnalysisAccumulator,
   rutsInCensusToday: Set<string>
 ) => {
-  for (const [rut, active] of Array.from(accumulator.activeEvents.entries())) {
+  for (const [rut, active] of accumulator.activeEvents) {
     if (rutsInCensusToday.has(rut)) continue;
 
     const master = accumulator.patientsMap.get(rut);

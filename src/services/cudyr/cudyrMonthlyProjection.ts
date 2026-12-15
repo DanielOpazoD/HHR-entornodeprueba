@@ -1,4 +1,5 @@
-import { createCudyrCaptureCheck } from './cudyrArchiveCoverage';
+import { createCudyrRecoveredRow } from './cudyrRecoveredRow';
+import { createCudyrCaptureCheck, groupBy } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementDay } from '@/types/domain/cudyrSupplement';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
@@ -45,53 +46,21 @@ const monthlyRecoveredRow = (
   date: string,
   ambiguous: boolean
 ): CudyrReportRow => ({
+  ...createCudyrRecoveredRow(date, patient.patientName, patient.document),
   key: `monthly:${archive.id}:${patient.sourceRow}:${date}`,
-  date,
-  clinicalEpisodeId: '',
-  authorityDate: date,
-  patientName: patient.patientName,
-  firstName: '',
-  lastName: '',
-  secondLastName: '',
-  rut: patient.document,
-  documentType: '',
   diagnosis: patient.diagnosis,
-  diagnosisCode: '',
   identitySource: MONTHLY_REPORT_SOURCE,
   identitySourceDate: cell.sourceDate,
-  admissionDate: '',
-  admissionTime: '',
-  bedId: '',
-  bedName: '',
   service: patient.service,
-  specialty: '',
-  group: 'sin_grupo',
-  modality: 'desconocida',
-  eligibility: 'por_revisar',
   eligibilityReason:
     'Paciente recuperado de Eloísa: falta su contexto censal y de cama de este día.',
   contextSource: 'eloisa_monthly_report',
-  referenceAt: '',
   cudyrStatus: 'registrado',
-  evaluation: null,
-  evaluationCount: 0,
-  lastCaptureAt: '',
-  lastPersistedAt: '',
-  captureActor: '',
-  captureId: '',
-  sourceRunId: '',
-  dailyCudyrSavedAt: '',
-  dailyCudyrSavedBy: '',
-  medicalEpicrisisStatus: '',
-  nursingEpicrisisStatus: '',
-  epicrisisRegisteredAt: '',
-  movements: [],
   warnings: [
     ambiguous
       ? 'Categoría oficial sin asociación clínica: identidad o turno ambiguo.'
       : 'Falta en el censo HHR de este día. No se presume cama ni elegibilidad.',
   ],
-  applicationPending: false,
 });
 
 /**
@@ -103,15 +72,16 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
   const matches = (row: CudyrReportRow) =>
     pass.identity(row.rut, row.patientName) === who.id || matchesCorrectedEpisode(pass, at, row);
   // CUD-06/CUD-10: an original application time wins over the date-only night-shift rule.
-  const matching = pass.rows.filter(
-    row =>
-      matches(row) && cudyrApplicationSourceDate(row.evaluation?.recordedAt) === cell.sourceDate
+  // An earlier cell may have replaced an unverified evaluation and cleared its time.
+  const matching = (pass.byApplicationDay.get(cell.sourceDate) ?? []).filter(
+    row => row.evaluation?.recordedAt && matches(row)
   );
   const match = matching.length === 1 ? matching[0] : undefined;
   const date = match?.date ?? previousCensusIsoDay(cell.sourceDate);
   const { from, to } = pass.input;
   if (date < from || date > to || !monthlySourceIsFinal(archive, date, pass.now)) return undefined;
-  const candidates = pass.rows.filter(row => row.date === date && matches(row));
+  const dailyRows = pass.byCensusDay.get(date) ?? [];
+  const candidates = dailyRows.filter(matches);
   if (!cell.category && who.duplicated && blankBelongsToOtherStay(at, candidates)) return undefined;
   const resolvedRepeat = isResolvedRepeat(at, candidates);
   const ambiguous =
@@ -137,6 +107,8 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
   if (!row && !cell.category) return undefined;
   if (!row) {
     row = monthlyRecoveredRow(at, date, ambiguous);
+    dailyRows.push(row);
+    pass.byCensusDay.set(date, dailyRows);
     pass.rows.push(row);
   }
   return { row, resolvedRepeat, documentCorrection: matchesCorrectedEpisode(pass, at, row) };
@@ -282,6 +254,15 @@ export const applyCudyrMonthlySources = (
   // Eloísa results and justified administrative exceptions contribute. Unreviewed legacy scores do not.
   dropUnreviewedLegacyScores(rows);
   const { verified, latest } = selectVerifiedArchives(archives, now);
+  const finish = (): CudyrReportDataset => ({
+    ...input,
+    rows: rows.sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)
+    ),
+  });
+  if (!verified.length) return finish();
+
   const identity = createCudyrIdentityResolver(
     input,
     verified.map(a => a.report)
@@ -291,6 +272,11 @@ export const applyCudyrMonthlySources = (
     input,
     now,
     rows,
+    byCensusDay: groupBy(rows, row => row.date),
+    byApplicationDay: groupBy(
+      rows,
+      row => cudyrApplicationSourceDate(row.evaluation?.recordedAt) ?? ''
+    ),
     identity,
     latest,
     archivedIdentities: archivedIdentitiesForCorrections(input),
@@ -319,11 +305,5 @@ export const applyCudyrMonthlySources = (
       }
     }
   }
-  return {
-    ...input,
-    rows: rows.sort(
-      (a, b) =>
-        a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)
-    ),
-  };
+  return finish();
 };

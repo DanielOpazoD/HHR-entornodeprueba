@@ -1,4 +1,5 @@
 import React from 'react';
+import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
 import { useAuth } from '@/context/AuthContext';
 import { createReminderUseCases } from '@/features/reminders/application/reminderUseCases';
 import {
@@ -8,8 +9,7 @@ import {
 } from '@/context/reminderCenterContextContract';
 import {
   filterVisibleReminders,
-  getReminderUnreadCount,
-  hasUrgentVisibleReminders,
+  summarizeUnreadReminders,
   sortRemindersByPriority,
 } from '@/features/reminders/domain/reminderVisibility';
 import { getCurrentShift } from '@/utils/clinicalDayUtils';
@@ -55,19 +55,7 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
           : { currentDate: nextDate, currentShift: nextShift }
       );
     };
-    const onInterval = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      refreshWindow();
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') refreshWindow();
-    };
-    const timeoutId = window.setInterval(onInterval, 60000);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.clearInterval(timeoutId);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    return subscribeVisibleMinute(refreshWindow);
   }, []);
 
   // The reminder window and its read receipts follow the hospital day, like the shift (TIME-02).
@@ -75,26 +63,13 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
   const visibleReminders = React.useMemo(
     () =>
       sortRemindersByPriority(
-        reminders.filter(
-          reminder =>
-            filterVisibleReminders([reminder], {
-              role,
-              shift: currentShift,
-              currentDate,
-            }).length > 0
-        )
+        filterVisibleReminders(reminders, { role, shift: currentShift, currentDate })
       ),
     [currentDate, currentShift, reminders, role]
   );
-  const unreadReminders = React.useMemo(
-    () =>
-      filterVisibleReminders(visibleReminders, {
-        role,
-        shift: currentShift,
-        currentDate,
-        readReminderIds,
-      }),
-    [currentDate, currentShift, readReminderIds, role, visibleReminders]
+  const unread = React.useMemo(
+    () => summarizeUnreadReminders(visibleReminders, readReminderIds),
+    [readReminderIds, visibleReminders]
   );
 
   if (useChangedOnRender([isAuthenticated, remoteSyncStatus])) {
@@ -226,19 +201,7 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
   const value = React.useMemo<ReminderCenterContextValue>(
     () => ({
       reminders: visibleReminders,
-      unreadReminders,
-      unreadCount: getReminderUnreadCount(visibleReminders, {
-        role,
-        shift: currentShift,
-        currentDate,
-        readReminderIds,
-      }),
-      hasUrgentUnread: hasUrgentVisibleReminders(visibleReminders, {
-        role,
-        shift: currentShift,
-        currentDate,
-        readReminderIds,
-      }),
+      ...unread,
       currentShift,
       currentDate,
       isOpen,
@@ -255,9 +218,7 @@ export const ReminderCenterProvider: React.FC<{ children: React.ReactNode }> = (
       isOpen,
       loading,
       markReminderAsRead,
-      readReminderIds,
-      role,
-      unreadReminders,
+      unread,
       visibleReminders,
     ]
   );
