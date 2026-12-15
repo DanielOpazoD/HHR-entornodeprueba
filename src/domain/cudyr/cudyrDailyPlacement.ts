@@ -53,8 +53,10 @@ const sourceContext = (evidence: ObservedCudyrPlacement): CudyrPlacement => ({
 });
 
 /** Daily facts stay attached to their own day; a current bed never reclassifies the whole stay. */
-export const resolveCudyrDailyPlacement = (input: CudyrDailyPlacementInput) => {
-  const cutoffAt = cudyrReferenceInstant(input.date);
+export const resolveCudyrDailyPlacement = (
+  input: CudyrDailyPlacementInput,
+  cutoffAt = cudyrReferenceInstant(input.date)
+) => {
   const initialReferenceAt = input.evaluationAt || cutoffAt;
   const initialSource = resolveCudyrPlacementAt(
     input.clinicalEpisodeId ?? '',

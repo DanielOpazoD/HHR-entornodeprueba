@@ -20,12 +20,15 @@ import {
 } from '@/domain/cudyr/cudyrDailyPlacement';
 import {
   collectCudyrDailyFacts,
+  indexCudyrMovements,
+  episodeKey,
   collectCudyrArchiveFacts,
   reconcileCudyrLegacyCensusFacts,
   cudyrEpisodelessDischargeId,
   cudyrFactEpicrisis,
   type CudyrReportFact,
 } from './cudyrReportFacts';
+import { groupBy } from './cudyrArchiveCoverage';
 import { selectCudyrReportEvaluation } from './cudyrReportEvaluations';
 import { cudyrCaptureState, reconcileCudyrDischarge } from './cudyrReportReconciliation';
 
@@ -40,11 +43,12 @@ type CaptureState = ReturnType<typeof cudyrCaptureState>;
 type CudyrObservation = CudyrReportInput['observations'][number];
 type CudyrPlacementResult = ReturnType<typeof resolveCudyrDailyPlacement>;
 
-/** What every row of one report reads: input, all facts, and placements per episode. */
+/** Indexes are local to this report and never reused across sessions or source versions. */
 interface CudyrRowSources {
   input: CudyrReportInput;
-  facts: CudyrReportFact[];
-  archived: CudyrReportFact[];
+  observations: Map<string, CudyrObservation[]>;
+  captures: Map<string, CudyrReportInput['captures']>;
+  movements: ReturnType<typeof indexCudyrMovements>;
   placementsByEpisode: Map<string, ObservedCudyrPlacement[]>;
   cutoffs: Map<string, string | null>;
 }
@@ -88,23 +92,16 @@ const primaryContext = (entries: [CudyrReportFact, ...CudyrReportFact[]]) => {
  * existence even if another capture part failed; legacy local scores do not provide that evidence.
  */
 const rowCaptureState = (
-  input: CudyrReportInput,
+  captures: CudyrReportInput['captures'],
+  observations: CudyrObservation[],
   date: string,
-  episode: string,
   selected: SelectedEvaluation,
   observation: CudyrObservation | undefined
 ) => {
-  const relatedIds = new Set(
-    input.observations
-      .filter(item => item.censusDate === date && item.evaluation.clinicalEpisodeId === episode)
-      .map(item => item.id)
-  );
+  const relatedIds = new Set(observations.map(item => item.id));
   const capture = cudyrCaptureState(
-    input.captures.filter(
-      item =>
-        Boolean(episode) &&
-        item.capture.clinicalEpisodeId === episode &&
-        (item.censusDate === date || item.observationIds.some(id => relatedIds.has(id)))
+    captures.filter(
+      item => item.censusDate === date || item.observationIds.some(id => relatedIds.has(id))
     )
   );
   const captureInconclusive =
@@ -174,20 +171,6 @@ const rowWarnings = (
   return warnings;
 };
 
-/** ID-02: movements of this episode, or of this legacy row when it has no episode. */
-const rowMovements = (sources: CudyrRowSources, episode: string, key: string) => {
-  const movementFacts = [...sources.facts, ...sources.archived].filter(item =>
-    episode ? item.patient.clinicalEpisodeId === episode : item.key === key
-  );
-  return [
-    ...new Map(
-      movementFacts
-        .filter(item => item.movement)
-        .map(item => [JSON.stringify(item.movement), item.movement!])
-    ).values(),
-  ];
-};
-
 /** CUD-07: a conflict or pending save comes first; an inconclusive query never reads as absent. */
 const rowCudyrStatus = (
   conflict: boolean,
@@ -243,9 +226,10 @@ const epicrisisFields = (p: ReportPatient, first: CudyrReportFact) => {
 const withDailyExclusion = (
   input: CudyrReportInput,
   row: CudyrReportRow,
-  episode: string
+  cutoff: string | null | undefined
 ): CudyrReportRow => {
-  const reconciled = reconcileCudyrDischarge(row);
+  const episode = row.clinicalEpisodeId;
+  const reconciled = reconcileCudyrDischarge(row, cutoff);
   const dischargeId = cudyrEpisodelessDischargeId(row);
   const exclusion = input.exclusions?.find(
     item =>
@@ -279,35 +263,39 @@ const buildCudyrReportRow = (
   const episode = p.clinicalEpisodeId || '';
   const placements = (episode && sources.placementsByEpisode.get(episode)) || [];
   const record = input.records.find(item => item.date === first.date);
+  const observations = episode ? (sources.observations.get(key) ?? []) : [];
   const selected = selectCudyrReportEvaluation(
     first.date,
-    episode,
     contexts.map(item => officialSourcePatient(item.patient, input.sourcePolicy)),
-    input.observations
+    observations
   );
-  const observation = input.observations.find(
-    item => item.id === selected.evaluation?.observationId
+  const observation = observations.find(item => item.id === selected.evaluation?.observationId);
+  const captureState = rowCaptureState(
+    episode ? (sources.captures.get(episode) ?? []) : [],
+    observations,
+    first.date,
+    selected,
+    observation
   );
-  const captureState = rowCaptureState(input, first.date, episode, selected, observation);
   const { capture } = captureState;
   const { patientIdentityConflict, identityConflict } = contextConflicts(contexts);
   const trustCensusAdmission = first.contextIsDaily && !identityConflict;
-  const placement = resolveCudyrDailyPlacement({
-    date: first.date,
-    patientName: p.patientName,
-    admissionDate: p.admissionDate,
-    admissionTime: p.admissionTime,
-    useCensusAdmission: trustCensusAdmission,
-    isBlocked: contexts.some(item => item.patient.isBlocked),
-    clinicalEpisodeId: episode,
-    sourcePlacements: placements,
-    placements: daily.map(item => item.placement),
-    evaluationAt:
-      selected.referenceAt ||
-      selected.evaluation?.recordedAt ||
-      sources.cutoffs.get(first.date) ||
-      undefined,
-  });
+  const cutoff = sources.cutoffs.get(first.date);
+  const placement = resolveCudyrDailyPlacement(
+    {
+      date: first.date,
+      patientName: p.patientName,
+      admissionDate: p.admissionDate,
+      admissionTime: p.admissionTime,
+      useCensusAdmission: trustCensusAdmission,
+      isBlocked: contexts.some(item => item.patient.isBlocked),
+      clinicalEpisodeId: episode,
+      sourcePlacements: placements,
+      placements: daily.map(item => item.placement),
+      evaluationAt: selected.referenceAt || selected.evaluation?.recordedAt || cutoff || undefined,
+    },
+    cutoff
+  );
   const hospitalAdmission = rowHospitalAdmission(
     episode,
     placements,
@@ -361,14 +349,14 @@ const buildCudyrReportRow = (
     evaluationCount: selected.count,
     ...captureFields(capture.latest, observation, record),
     ...epicrisisFields(p, first),
-    movements: rowMovements(sources, episode, key),
+    movements: sources.movements(episode, key),
     bedHistory: buildCudyrBedHistory(episode, placements),
     correction: input.corrections.find(
       item => Boolean(episode) && item.clinicalEpisodeId === episode
     ),
     warnings: rowWarnings(selected, capture, episode, identityConflict, first.contextIsDaily),
   };
-  return withDailyExclusion(input, row, episode);
+  return withDailyExclusion(input, row, cutoff);
 };
 
 export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset => {
@@ -404,7 +392,16 @@ export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset =>
   const cutoffs = new Map(
     [...new Set(facts.map(fact => fact.date))].map(date => [date, cudyrReferenceInstant(date)])
   );
-  const sources: CudyrRowSources = { input, facts, archived, placementsByEpisode, cutoffs };
+  const sources: CudyrRowSources = {
+    input,
+    observations: groupBy(input.observations, item =>
+      episodeKey(item.censusDate, item.evaluation.clinicalEpisodeId, '')
+    ),
+    captures: groupBy(input.captures, item => item.capture.clinicalEpisodeId),
+    movements: indexCudyrMovements([...facts, ...archived]),
+    placementsByEpisode,
+    cutoffs,
+  };
   const rows = [...groups.entries()]
     .map(([key, entries]) => ({
       ...buildCudyrReportRow(sources, key, entries),

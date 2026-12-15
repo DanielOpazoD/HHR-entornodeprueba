@@ -35,7 +35,7 @@ export interface CudyrReportFact {
     'medicalEpicrisisStatus' | 'nursingEpicrisisStatus' | 'epicrisisRegisteredAt'
   >;
 }
-const episodeKey = (date: string, episode: string | undefined, fallback: string) =>
+export const episodeKey = (date: string, episode: string | undefined, fallback: string) =>
   `${date}:${episode ? 'episode:' + episode : 'legacy:' + fallback}`;
 
 export const cudyrTypedIdentity = (
@@ -295,3 +295,19 @@ export const collectCudyrArchiveFacts = (
 };
 
 export const cudyrFactEpicrisis = epicrisis;
+
+// Across days only an episode can link movements. Legacy rows stay on their original key.
+export function indexCudyrMovements(facts: CudyrReportFact[]) {
+  const groups = new Map<string, Map<string, CudyrReportMovement>>();
+  const group = (episode: string | undefined, key: string) =>
+    episode ? 'episode:' + episode : key;
+  for (const { patient, key, movement } of facts) {
+    if (!movement) continue;
+    const id = group(patient.clinicalEpisodeId, key);
+    const own = groups.get(id) ?? new Map<string, CudyrReportMovement>();
+    own.set(JSON.stringify(movement), movement);
+    groups.set(id, own);
+  }
+  return (episode: string, key: string) =>
+    Array.from(groups.get(group(episode, key))?.values() ?? []);
+}

@@ -664,3 +664,41 @@ describe('CUDYR canonical report', () => {
     expect(cudyrReportTotals([row])).toMatchObject({ eligible: 0, categorized: 0, excluded: 1 });
   });
 });
+
+it('scopes archived observations by day and episode and retains next-day capture links', () => {
+  let reads = 0;
+  const days = Array.from({ length: 20 }, (_, i) => '2026-10-' + String(i + 1).padStart(2, '0'));
+  const observations = days.map(date => ({
+    ...reportObservation({ id: date, captureContexts: [] }),
+    get censusDate() {
+      reads++;
+      return date;
+    },
+  }));
+  const receipt = reportCapture({
+    censusDate: '2026-10-21',
+    observationIds: ['2026-10-02'],
+    captureContexts: [],
+  });
+  const data = buildCudyrReport(
+    reportInput({
+      from: days[0]!,
+      to: days[19]!,
+      observations,
+      captures: [receipt],
+      records: days.map(date =>
+        reportRecord(date, {
+          R1: reportPatient(),
+          R2: reportPatient({ bedId: 'R2', clinicalEpisodeId: 'other' }),
+        })
+      ),
+    })
+  );
+  expect(data.rows).toHaveLength(40);
+  for (const row of data.rows) {
+    const own = row.clinicalEpisodeId === 'synthetic-episode';
+    expect(row.evaluation?.observationId).toBe(own ? row.date : undefined);
+    expect(Boolean(row.captureId)).toBe(own && row.date === '2026-10-02');
+  }
+  expect(reads).toBeLessThan(days.length * 6);
+});
