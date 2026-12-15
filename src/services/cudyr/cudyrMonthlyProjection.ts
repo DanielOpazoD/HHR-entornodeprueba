@@ -1,4 +1,4 @@
-import { hasCompleteCudyrCapture } from './cudyrArchiveCoverage';
+import { createCudyrCaptureCheck } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementDay } from '@/types/domain/cudyrSupplement';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
@@ -237,7 +237,7 @@ const recordMonthlyCell = (
     prior &&
     row.clinicalEpisodeId &&
     isEloisaCudyr(prior.source) &&
-    hasCompleteCudyrCapture(row, pass.input.captures, pass.now)
+    pass.hasCompleteCapture(row)
   ) {
     // A later workbook can fill other nights, never rewrite a confirmed application.
     if (
@@ -287,6 +287,7 @@ export const applyCudyrMonthlySources = (
     verified.map(a => a.report)
   );
   const pass: MonthlySourcePass = {
+    hasCompleteCapture: createCudyrCaptureCheck(input.captures ?? [], now),
     input,
     now,
     rows,

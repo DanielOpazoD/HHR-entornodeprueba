@@ -6,7 +6,7 @@ import {
 } from '@/services/cudyr/cudyrMonthlyReportCapture';
 import { describe, it, expect, vi } from 'vitest';
 import {
-  monthlyRecoveryPeriod,
+  monthlyRecoveryWindow,
   recoverCudyrMonthlyReports,
 } from '@/features/cudyr/recovery/cudyrMonthlyRecovery';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
@@ -249,14 +249,23 @@ describe('monthly documentary recovery', () => {
     expect(census.save).toHaveBeenCalledTimes(1);
   });
 
-  it('includes the next month even across the year boundary and rejects malformed periods', () => {
-    expect(monthlyRecoveryPeriod('2026-12')).toMatchObject({
+  it('includes the next month even across the year boundary and rejects malformed periods', async () => {
+    const future = new Date('2027-01-02T20:00:00Z');
+    expect(monthlyRecoveryWindow('2026-12', future)).toMatchObject({
       last: '2026-12-31',
       next: '2027-01-01',
-      reportMonths: ['2026-12', '2027-01'],
     });
-    expect(monthlyRecoveryPeriod('2024-02').last).toBe('2024-02-29');
-    expect(() => monthlyRecoveryPeriod('2026-13')).toThrow();
+    expect(monthlyRecoveryWindow('2024-02', future)?.last).toBe('2024-02-29');
+    expect(() => monthlyRecoveryWindow('2026-13')).toThrow();
+    const ports = setup();
+    await recoverCudyrMonthlyReports(
+      '2026-12',
+      new AbortController().signal,
+      vi.fn(),
+      ports as never,
+      future
+    );
+    expect(ports.fetchReport.mock.calls.map(call => call[0])).toEqual(['2026-12', '2027-01']);
   });
   it('archives both reports without claiming full history or changing clinical data', async () => {
     const ports = setup();

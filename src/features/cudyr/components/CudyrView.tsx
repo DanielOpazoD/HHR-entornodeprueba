@@ -62,6 +62,7 @@ export const CudyrView = ({
     canCorrectCudyrDischarge({ role, readOnly })
   );
   const {
+    archive,
     visibleRows,
     filterCounts,
     totals,
@@ -269,6 +270,7 @@ export const CudyrView = ({
 
       {data && (
         <CudyrArchiveStatus
+          archive={archive}
           data={data}
           busy={busy}
           error={error}

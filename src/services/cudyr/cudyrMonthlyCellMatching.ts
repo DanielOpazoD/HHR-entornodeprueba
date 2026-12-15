@@ -23,6 +23,7 @@ export type MonthlyEvidence = NonNullable<CudyrReportRow['monthlyEvidence']>;
 
 /** Final, verified monthly reports and the rows they project onto, for one report pass. */
 export interface MonthlySourcePass {
+  hasCompleteCapture: (row: CudyrReportRow) => boolean;
   input: CudyrReportDataset;
   now: Date;
   rows: CudyrReportRow[];

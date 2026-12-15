@@ -113,14 +113,14 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const lastSync = recordForSelectedDate?.rayenSync
     ? formatRayenLastSync(recordForSelectedDate.rayenSync)
     : null;
-  const canSync =
+  const readyToStart =
     policyReady &&
     !policyNotice &&
     extension.canSync &&
     extension.connection !== 'checking' &&
     !isPreviewOpen &&
-    !isStaffingProposalBusy &&
-    !fill.running;
+    !isStaffingProposalBusy;
+  const canSync = readyToStart && !fill.running;
   const settledReview =
     !isPreviewOpen &&
     execution?.stage?.type === 'needs_review' &&
@@ -229,9 +229,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
 
   useRayenAutoStartSync({
     autoStartRequestId,
-    policyReady,
-    bootstrapRecordReady: Boolean(recordForSelectedDate),
-    canAutoStart: extension.canSync,
+    canAutoStart: readyToStart && Boolean(recordForSelectedDate),
     fill,
     onAutoStart: handleSync,
     onAutoStartHandled,

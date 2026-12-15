@@ -1,26 +1,25 @@
-import { getNextDay } from '@/utils/clinicalDayUtils';
+import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { getNextDay, getPreviousDay } from '@/utils/clinicalDayUtils';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 
-export const monthlyRecoveryPeriod = (month: string) => {
-  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Mes inválido.');
-  const [year, number] = month.split('-').map(Number);
-  if (year === undefined || number === undefined) throw new Error('Mes inválido.');
-  const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
-  const next = getNextDay(last);
-  return { month, from: `${month}-01`, last, next, reportMonths: [month, next.slice(0, 7)] };
-};
-
-/** A running month has closed nights too. Never query future/open nights as final evidence. */
+// Only the previous night can cross the deadline today in Rapa Nui.
 export const monthlyRecoveryWindow = (month: string, now = new Date()) => {
-  const period = monthlyRecoveryPeriod(month);
-  let last = '';
-  for (let day = period.from; day <= period.last; day = getNextDay(day)) {
-    if (resolveCudyrPendingStatus(day, now).phase !== 'overdue') break;
-    last = day;
-  }
-  return last ? { ...period, last, next: getNextDay(last) } : null;
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Mes inválido.');
+  const from = month + '-01';
+  const yesterday = getPreviousDay(getClinicalCalendarDateISO(now));
+  const closed =
+    resolveCudyrPendingStatus(yesterday, now).phase === 'overdue'
+      ? yesterday
+      : getPreviousDay(yesterday);
+  if (closed < from) return null;
+  const last = closed.startsWith(month)
+    ? closed
+    : new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
+        .toISOString()
+        .slice(0, 10);
+  return { from, last, next: getNextDay(last) };
 };
 
 export const pendingCudyrRecoveryPlan = (data: CudyrReportDataset, now: Date) => {

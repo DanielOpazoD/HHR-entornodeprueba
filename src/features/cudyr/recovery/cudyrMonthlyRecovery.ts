@@ -22,7 +22,7 @@ import {
 
 import { monthlyRecoveryWindow, pendingCudyrRecoveryPlan } from './cudyrMonthlyRecoveryPlan';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
-export { monthlyRecoveryPeriod, monthlyRecoveryWindow } from './cudyrMonthlyRecoveryPlan';
+export { monthlyRecoveryWindow } from './cudyrMonthlyRecoveryPlan';
 
 export interface MonthlyRecoveryProgress {
   reportMonth: string;

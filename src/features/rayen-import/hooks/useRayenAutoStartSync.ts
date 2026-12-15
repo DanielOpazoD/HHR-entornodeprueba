@@ -4,8 +4,6 @@ import type { RayenFillProgress } from './useRayenFillStatus';
 
 interface UseRayenAutoStartSyncParams {
   autoStartRequestId?: number;
-  policyReady: boolean;
-  bootstrapRecordReady: boolean;
   canAutoStart: boolean;
   fill: Pick<RayenFillProgress, 'running' | 'staleAtMs' | 'staffingOutcome'>;
   onAutoStart: (options: RayenImportCaptureOptions) => Promise<RayenImportTriggerOutcome>;
@@ -21,8 +19,6 @@ interface UseRayenAutoStartSyncParams {
  */
 export const useRayenAutoStartSync = ({
   autoStartRequestId,
-  policyReady,
-  bootstrapRecordReady,
   canAutoStart,
   fill,
   onAutoStart,
@@ -62,7 +58,7 @@ export const useRayenAutoStartSync = ({
     // evidencia (un run, aunque falle). Cada condición que hace rechazar la captura sin registrar
     // nada (fuentes, política, censo, lectura clínica anterior) se espera aquí, porque sólo un
     // cambio de estas dependencias vuelve a evaluar la solicitud.
-    if (!policyReady || !bootstrapRecordReady || !canAutoStart || earlierFillBusy) return;
+    if (!canAutoStart || earlierFillBusy) return;
     autoStartInFlightRef.current = autoStartRequestId;
     // The census did not exist a moment ago; this first import defines the whole day, so it is
     // reviewed by a human, with the requirement recorded for this attempt.
@@ -72,13 +68,5 @@ export const useRayenAutoStartSync = ({
       autoStartHandledRef.current = autoStartRequestId;
       onAutoStartHandled?.(autoStartRequestId);
     });
-  }, [
-    autoStartRequestId,
-    bootstrapRecordReady,
-    canAutoStart,
-    earlierFillBusy,
-    onAutoStart,
-    onAutoStartHandled,
-    policyReady,
-  ]);
+  }, [autoStartRequestId, canAutoStart, earlierFillBusy, onAutoStart, onAutoStartHandled]);
 };

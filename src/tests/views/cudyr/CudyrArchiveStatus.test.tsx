@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { buildCudyrViewModel } from '@/features/cudyr/controllers/cudyrViewModelController';
 import { CudyrArchiveStatus } from '@/features/cudyr/components/CudyrArchiveStatus';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { confirmedReportInput } from '../../services/cudyr/reportFixtures';
@@ -18,7 +19,15 @@ it.each(['unapproved', 'pending', 'saved'] as const)(
         };
       });
     if (state === 'saved') data.officialSnapshot = { version: 'v1', savedAt: data.generatedAt };
-    render(<CudyrArchiveStatus data={data} busy={false} error="" />);
+    const { archive } = buildCudyrViewModel({
+      data,
+      date: data.to,
+      filter: 'all',
+      selectedRowKey: '',
+      busy: false,
+      error: '',
+    });
+    render(<CudyrArchiveStatus data={data} archive={archive} busy={false} error="" />);
     expect(
       screen.getByText(
         state === 'saved'
