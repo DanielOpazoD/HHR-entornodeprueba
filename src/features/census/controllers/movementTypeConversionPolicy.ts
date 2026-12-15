@@ -1,9 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
 import {
-  getActiveCma,
-  getActiveDischarges,
-  getActiveTransfers,
+  isMovementDeleted,
   tombstoneMovementById,
 } from '@/domain/movements/movementTombstonePolicy';
 import {
@@ -42,13 +40,13 @@ const CLASSIFICATION_LABEL: Record<MovementClassification, string> = {
 };
 
 const findActiveDischargeById = (record: DailyRecord, id: string): DischargeData | undefined =>
-  getActiveDischarges(record.discharges).find(item => item.id === id);
+  record.discharges?.find(item => item.id === id && !isMovementDeleted(item));
 
 const findActiveCmaById = (record: DailyRecord, id: string): CMAData | undefined =>
-  getActiveCma(record.cma).find(item => item.id === id);
+  record.cma?.find(item => item.id === id && !isMovementDeleted(item));
 
 const findActiveTransferById = (record: DailyRecord, id: string): TransferData | undefined =>
-  getActiveTransfers(record.transfers).find(item => item.id === id);
+  record.transfers?.find(item => item.id === id && !isMovementDeleted(item));
 
 const appendMovementOnce = <T extends { id: string }>(items: T[] | undefined, item: T): T[] => {
   const current = items ?? [];
@@ -59,37 +57,29 @@ export const selectMovementReclassificationSummary = (
   record: DailyRecord,
   previousMovementId: string
 ): MovementReclassificationSummary | null => {
-  const candidates: Array<{
-    movement: DischargeData | TransferData | CMAData;
-    classification: MovementClassification;
-  }> = [
-    ...(record.discharges ?? []).map(movement => ({
-      movement,
-      classification: 'discharge' as const,
-    })),
-    ...(record.transfers ?? []).map(movement => ({
-      movement,
-      classification: 'transfer' as const,
-    })),
-    ...(record.cma ?? []).map(movement => ({ movement, classification: 'cma' as const })),
-  ];
-  const target = candidates.find(
-    candidate =>
-      !candidate.movement.deletedAt &&
-      candidate.movement.movementProvenance?.previousMovementId === previousMovementId
-  );
-  const provenance = target?.movement.movementProvenance;
-  if (!target || !provenance?.previousClassification) return null;
-  return {
-    movementId: target.movement.id,
-    previousMovementId,
-    patientName: target.movement.patientName,
-    rut: target.movement.rut,
-    from: CLASSIFICATION_LABEL[provenance.previousClassification],
-    to: CLASSIFICATION_LABEL[target.classification],
-    lineageId: provenance.lineageId,
-    clinicalEpisodeId: target.movement.clinicalEpisodeId,
-  };
+  for (const [classification, entries] of [
+    ['discharge', record.discharges],
+    ['transfer', record.transfers],
+    ['cma', record.cma],
+  ] as const) {
+    const target = entries?.find(
+      item => !item.deletedAt && item.movementProvenance?.previousMovementId === previousMovementId
+    );
+    if (!target) continue;
+    const provenance = target.movementProvenance;
+    if (!provenance?.previousClassification) return null;
+    return {
+      movementId: target.id,
+      previousMovementId,
+      patientName: target.patientName,
+      rut: target.rut,
+      from: CLASSIFICATION_LABEL[provenance.previousClassification],
+      to: CLASSIFICATION_LABEL[classification],
+      lineageId: provenance.lineageId,
+      clinicalEpisodeId: target.clinicalEpisodeId,
+    };
+  }
+  return null;
 };
 
 export const canReclassifyHomeDischarge = (

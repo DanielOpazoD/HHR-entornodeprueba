@@ -1,4 +1,5 @@
-import { useMemo, useCallback, useRef, useEffect } from 'react';
+import { useMemo, useCallback } from 'react';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -19,7 +20,6 @@ import { tombstoneMovementById } from '@/domain/movements/movementTombstonePolic
 import {
   convertCmaToHomeDischargeRecord,
   convertCmaToTransferRecord,
-  selectMovementReclassificationSummary,
 } from '@/features/census/controllers/movementTypeConversionPolicy';
 import { buildCmaEpisodeMovementFields } from '@/features/census/controllers/censusCmaController';
 import { ensurePatientClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
@@ -69,13 +69,17 @@ export const useCMA = (
   patchRecord: ApplyDailyRecordPatch,
   runtime: PatientMovementRuntime = patientMovementBrowserRuntime
 ) => {
-  const recordRef = useRef(record);
+  const recordRef = useLatestRef(record);
   const { logDischargeDiagnosisChange, logDischargeReclassification, actor } =
     usePatientMovementAudit();
-  const executeReclassification = useMovementReclassificationExecution();
-  useEffect(() => {
-    recordRef.current = record;
-  }, [record]);
+  const executeReclassification = useMovementReclassificationExecution({
+    recordRef,
+    actor,
+    patchRecord,
+    audit: logDischargeReclassification,
+    onAuditError: logCmaAuditFailure,
+    onPersistenceError: logCmaPersistenceFailure,
+  });
 
   const addCMA = useCallback(
     (data: Omit<CMAData, 'id' | 'timestamp'>) => {
@@ -128,7 +132,7 @@ export const useCMA = (
         logCmaPersistenceFailure('create', error);
       });
     },
-    [actor, patchRecord]
+    [recordRef, actor, patchRecord]
   );
 
   const deleteCMA = useCallback(
@@ -144,7 +148,7 @@ export const useCMA = (
         logCmaPersistenceFailure('delete', error);
       });
     },
-    [patchRecord]
+    [recordRef, patchRecord]
   );
 
   const updateCMA = useCallback(
@@ -191,7 +195,7 @@ export const useCMA = (
           logCmaPersistenceFailure('update', error);
         });
     },
-    [logDischargeDiagnosisChange, patchRecord]
+    [recordRef, logDischargeDiagnosisChange, patchRecord]
   );
 
   const undoCMA = useCallback(
@@ -212,72 +216,17 @@ export const useCMA = (
         logCmaPersistenceFailure('undo', error);
       });
     },
-    [patchRecord, runtime]
+    [recordRef, patchRecord, runtime]
   );
 
   const convertCmaToHomeDischarge = useCallback(
-    (id: string) => {
-      const currentRecord = recordRef.current;
-      if (!currentRecord) return;
-
-      const updatedRecord = convertCmaToHomeDischargeRecord(
-        currentRecord,
-        id,
-        () => crypto.randomUUID(),
-        { actor, at: new Date().toISOString() }
-      );
-      if (updatedRecord === currentRecord) return;
-      const summary = selectMovementReclassificationSummary(updatedRecord, id);
-      executeReclassification({
-        recordDate: currentRecord.date,
-        sourceMovementId: id,
-        persist: () =>
-          patchRecord({
-            cma: updatedRecord.cma,
-            discharges: updatedRecord.discharges,
-          }),
-        onPersisted: () => {
-          if (!summary) return;
-          try {
-            logDischargeReclassification(summary, currentRecord.date);
-          } catch (error) {
-            logCmaAuditFailure('convert_to_discharge', error);
-          }
-        },
-        onPersistenceError: error => logCmaPersistenceFailure('convert_to_discharge', error),
-      });
-    },
-    [actor, executeReclassification, logDischargeReclassification, patchRecord]
+    (id: string) =>
+      executeReclassification(id, convertCmaToHomeDischargeRecord, 'convert_to_discharge'),
+    [executeReclassification]
   );
-
   const convertCmaToTransfer = useCallback(
-    (id: string) => {
-      const currentRecord = recordRef.current;
-      if (!currentRecord) return;
-      const updatedRecord = convertCmaToTransferRecord(
-        currentRecord,
-        id,
-        () => crypto.randomUUID(),
-        { actor, at: new Date().toISOString() }
-      );
-      if (updatedRecord === currentRecord) return;
-      const summary = selectMovementReclassificationSummary(updatedRecord, id);
-      executeReclassification({
-        recordDate: currentRecord.date,
-        sourceMovementId: id,
-        persist: () => patchRecord({ cma: updatedRecord.cma, transfers: updatedRecord.transfers }),
-        onPersisted: () => {
-          if (!summary) return;
-          try {
-            logDischargeReclassification(summary, currentRecord.date);
-          } catch (error) {
-            logCmaAuditFailure('convert_to_transfer', error);
-          }
-        },
-        onPersistenceError: error => logCmaPersistenceFailure('convert_to_transfer', error),
-      });
-    },
-    [actor, executeReclassification, logDischargeReclassification, patchRecord]
+    (id: string) => executeReclassification(id, convertCmaToTransferRecord, 'convert_to_transfer'),
+    [executeReclassification]
   );
 
   return useMemo(

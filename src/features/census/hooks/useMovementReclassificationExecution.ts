@@ -1,48 +1,86 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
+import type {
+  ApplyDailyRecordPatch,
+  PersistDailyRecord,
+} from '@/application/shared/dailyRecordCoreContracts';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import {
+  selectMovementReclassificationSummary,
+  type MovementReclassificationSummary,
+  type MovementReclassificationContext,
+} from '../controllers/movementTypeConversionPolicy';
 
-interface MovementReclassificationExecution {
-  recordDate: string;
-  sourceMovementId: string;
-  persist: () => Promise<void> | void;
-  onPersisted: () => void;
-  onPersistenceError: (error: unknown) => void;
+type Convert = (
+  record: DailyRecord,
+  id: string,
+  createId: () => string,
+  context: MovementReclassificationContext
+) => DailyRecord;
+
+type Options = {
+  recordRef: RefObject<DailyRecord | null>;
+  actor?: string;
+  audit: (entry: MovementReclassificationSummary, date: string) => void;
+  onAuditError: (action: string, error: unknown) => void;
+  onPersistenceError: (action: string, error: unknown) => void;
+} & (
+  | { patchRecord: ApplyDailyRecordPatch; saveAndUpdate?: never }
+  | { patchRecord?: ApplyDailyRecordPatch; saveAndUpdate: PersistDailyRecord }
+);
+
+// The six policies own eligibility and provenance. Only changed collections travel together.
+function movementPatch(before: DailyRecord, after: DailyRecord): DailyRecordPatch {
+  const patch: DailyRecordPatch = {};
+  if (before.discharges !== after.discharges) patch.discharges = after.discharges;
+  if (before.transfers !== after.transfers) patch.transfers = after.transfers;
+  if (before.cma !== after.cma) patch.cma = after.cma;
+  return patch;
 }
 
-/**
- * Claims a source movement before persistence so rapid retries or competing target actions cannot
- * persist or audit the same reclassification twice. Failed persistence releases the claim; a
- * successful claim remains until the source tombstone reaches state (or the hook unmounts).
- */
-export const useMovementReclassificationExecution = () => {
-  const claimedSourcesRef = useRef(new Set<string>());
+export const useMovementReclassificationExecution = ({
+  recordRef,
+  actor,
+  patchRecord,
+  saveAndUpdate,
+  audit,
+  onAuditError,
+  onPersistenceError,
+}: Options) => {
+  const claimedSources = useRef(new Set<string>());
+  return useCallback(
+    (id: string, convert: Convert, action: string) => {
+      const record = recordRef.current;
+      if (!record) return;
+      const key = record.date + ':' + id;
+      if (claimedSources.current.has(key)) return;
+      const updated = convert(record, id, () => crypto.randomUUID(), {
+        actor,
+        at: new Date().toISOString(),
+      });
+      if (updated === record) return;
+      claimedSources.current.add(key);
 
-  return useCallback((execution: MovementReclassificationExecution): boolean => {
-    const key = `${execution.recordDate}:${execution.sourceMovementId}`;
-    if (claimedSourcesRef.current.has(key)) return false;
-    claimedSourcesRef.current.add(key);
-
-    let persistence: Promise<void>;
-    try {
-      persistence = Promise.resolve(execution.persist());
-    } catch (error) {
-      claimedSourcesRef.current.delete(key);
-      execution.onPersistenceError(error);
-      return false;
-    }
-
-    void persistence.then(
-      () => {
+      // Release only failed writes. A failed audit must never replay an already saved movement.
+      const persist = async () => {
         try {
-          execution.onPersisted();
+          if (patchRecord) await patchRecord(movementPatch(record, updated));
+          else if (saveAndUpdate) await saveAndUpdate(updated, record);
+          else throw new Error('No se configuró el guardado de movimientos.');
         } catch (error) {
-          execution.onPersistenceError(error);
+          claimedSources.current.delete(key);
+          onPersistenceError(action, error);
+          return;
         }
-      },
-      error => {
-        claimedSourcesRef.current.delete(key);
-        execution.onPersistenceError(error);
-      }
-    );
-    return true;
-  }, []);
+        try {
+          const summary = selectMovementReclassificationSummary(updated, id);
+          if (summary) audit(summary, record.date);
+        } catch (error) {
+          onAuditError(action, error);
+        }
+      };
+      void persist();
+    },
+    [recordRef, actor, patchRecord, saveAndUpdate, audit, onAuditError, onPersistenceError]
+  );
 };

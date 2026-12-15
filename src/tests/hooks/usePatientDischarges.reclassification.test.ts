@@ -193,6 +193,51 @@ describe('usePatientDischarges reclassification', () => {
     );
   });
 
+  it.each(['throw', 'reject', 'audit'] as const)(
+    'reintenta solo si falló el guardado (%s)',
+    async failure => {
+      const discharge = DataFactory.createMockDischarge({
+        id: 'retry',
+        status: 'Vivo',
+        dischargeType: 'Domicilio (Habitual)',
+        bedId: 'R1',
+        clinicalEpisodeId: 'demo',
+        originalData: mockRecord.beds.R1,
+      });
+      const record = { ...mockRecord, discharges: [discharge] };
+      const error = new Error('Fallo simulado');
+      if (failure === 'throw')
+        vi.mocked(mockPatchRecord).mockImplementationOnce(() => {
+          throw error;
+        });
+      if (failure === 'reject') vi.mocked(mockPatchRecord).mockRejectedValueOnce(error);
+      if (failure === 'audit')
+        mockLogEvent.mockImplementationOnce(() => {
+          throw error;
+        });
+      const { result } = renderHook(() =>
+        usePatientDischarges(record, mockSaveAndUpdate, undefined, mockPatchRecord)
+      );
+      await act(async () => result.current.convertDischargeToCma('retry'));
+      expect(mockLogEvent).toHaveBeenCalledTimes(failure === 'audit' ? 1 : 0);
+      await act(async () => result.current.convertDischargeToTransfer('retry'));
+      expect(mockPatchRecord).toHaveBeenCalledTimes(failure === 'audit' ? 1 : 2);
+      expect(mockLogEvent).toHaveBeenCalledTimes(1);
+      expect(mockSaveAndUpdate).not.toHaveBeenCalled();
+      const keys = vi
+        .mocked(mockPatchRecord)
+        .mock.calls.map(([patch]) => Object.keys(patch).sort());
+      expect(keys).toEqual(
+        failure === 'audit'
+          ? [['cma', 'discharges']]
+          : [
+              ['cma', 'discharges'],
+              ['discharges', 'transfers'],
+            ]
+      );
+    }
+  );
+
   it('converts a home discharge into transfer in one movement patch', () => {
     const recordWithDischarge = DataFactory.createMockDailyRecord('2026-01-01', {
       ...mockRecord,
