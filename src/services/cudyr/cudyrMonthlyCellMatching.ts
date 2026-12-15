@@ -27,6 +27,8 @@ export interface MonthlySourcePass {
   input: CudyrReportDataset;
   now: Date;
   rows: CudyrReportRow[];
+  byCensusDay: Map<string, CudyrReportRow[]>;
+  byApplicationDay: Map<string, CudyrReportRow[]>;
   identity: CudyrIdentity;
   latest: Map<string, ArchivedCudyrSupplement>;
   positiveVersions: Map<string, string>;

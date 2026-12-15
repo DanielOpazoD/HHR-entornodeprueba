@@ -28,13 +28,12 @@ export const filterVisibleReminders = (
 export const sortRemindersByPriority = (reminders: Reminder[]): Reminder[] =>
   [...reminders].sort(comparePriority);
 
-export const getReminderUnreadCount = (
-  reminders: Reminder[],
-  context: ReminderVisibilityContext
-): number => filterVisibleReminders(reminders, context).length;
-
-export const hasUrgentVisibleReminders = (
-  reminders: Reminder[],
-  context: ReminderVisibilityContext
-): boolean =>
-  filterVisibleReminders(reminders, context).some(reminder => reminder.type === 'urgent');
+export const summarizeUnreadReminders = (visible: Reminder[], readIds: string[]) => {
+  const read = new Set(readIds);
+  const unreadReminders = visible.filter(reminder => !read.has(reminder.id));
+  return {
+    unreadReminders,
+    unreadCount: unreadReminders.length,
+    hasUrgentUnread: unreadReminders.some(reminder => reminder.type === 'urgent'),
+  };
+};

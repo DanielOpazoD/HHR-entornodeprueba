@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { rutUsername } from '@/services/auth/nursingPasswordPolicy';
 import './individualAccounts.css';
 import { Search, KeyRound, Pencil, RotateCcw, ShieldOff, ShieldCheck, Trash2 } from 'lucide-react';
@@ -46,20 +46,26 @@ export default function IndividualAccountsTable({
 }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const group = (key: string) =>
-    accounts.filter(account =>
-      key === 'deleted'
-        ? isDeleted(account)
-        : !isDeleted(account) && (key === 'all' || account.status === key)
-    );
+  const groups = useMemo(() => {
+    const byStatus: Record<string, NursingAccount[]> = {};
+    for (const account of accounts) {
+      const key = isDeleted(account) ? 'deleted' : account.status;
+      if (key !== 'deleted') (byStatus.all ??= []).push(account);
+      (byStatus[key] ??= []).push(account);
+    }
+    return byStatus;
+  }, [accounts]);
   const term = search.trim().toLowerCase();
   const rut = rutUsername(term);
-  const visible = group(filter).filter(
-    account =>
-      account.name.toLowerCase().includes(term) ||
-      account.recoveryEmail?.toLowerCase().includes(term) ||
-      (!!rut && rutUsername(account.rut).includes(rut))
-  );
+  const selected = groups[filter] ?? [];
+  const visible = !term
+    ? selected
+    : selected.filter(
+        account =>
+          account.name.toLowerCase().includes(term) ||
+          account.recoveryEmail?.toLowerCase().includes(term) ||
+          (!!rut && rutUsername(account.rut).includes(rut))
+      );
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -72,7 +78,7 @@ export default function IndividualAccountsTable({
               className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 aria-pressed:bg-teal-50 aria-pressed:font-semibold aria-pressed:text-teal-800 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-teal-200"
               onClick={() => setFilter(key)}
             >
-              {label} <span className="ml-1 tabular-nums">{group(key).length}</span>
+              {label} <span className="ml-1 tabular-nums">{groups[key]?.length ?? 0}</span>
             </button>
           ))}
         </div>
@@ -93,7 +99,7 @@ export default function IndividualAccountsTable({
           />
         </label>
       </div>
-      {group('awaiting_approval').length > 0 && (
+      {!!groups.awaiting_approval?.length && (
         <p className="text-xs text-slate-600">
           Antes de aprobar, confirma en persona que el funcionario completó el registro y verifica
           su correo.

@@ -154,6 +154,10 @@ describe('ReminderCenterProvider', () => {
   });
 
   it('vuelve a mostrar el aviso si cambia el turno o la fecha de lectura', async () => {
+    subscribeMock.mockImplementationOnce((callback: (reminders: unknown[]) => void) => {
+      callback([{ ...reminder, targetShifts: ['day', 'night'] }]);
+      return () => undefined;
+    });
     getUserShiftReadStateMock.mockImplementation(
       async (_reminderId: string, _userId: string, shift: string, dateKey: string) => ({
         status: shift === 'day' && dateKey === getCurrentDateKey() ? 'read' : 'unread',
@@ -174,6 +178,20 @@ describe('ReminderCenterProvider', () => {
         getCurrentDateKey()
       );
       expect(screen.getByTestId('unread-count').textContent).toBe('0');
+    });
+
+    mockShift = 'night';
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => {
+      expect(getUserShiftReadStateMock).toHaveBeenCalledWith(
+        'rem-1',
+        'user-1',
+        'night',
+        getCurrentDateKey()
+      );
+      expect(screen.getByTestId('unread-count').textContent).toBe('1');
     });
   });
 
