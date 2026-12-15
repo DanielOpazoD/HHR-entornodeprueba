@@ -39,6 +39,11 @@ export interface CudyrFilterCounts {
 }
 
 export interface CudyrViewModel {
+  archive: {
+    days: ReturnType<typeof cudyrArchiveCoverage>;
+    pending: number;
+    censusPending: number;
+  };
   rows: CudyrReportRow[];
   visibleRows: CudyrReportRow[];
   filterCounts: CudyrFilterCounts;
@@ -86,10 +91,11 @@ export const buildCudyrViewModel = ({
   const visibleRows = rows.filter(row => filter === 'all' || row.eligibility === filter);
   const filterCounts: CudyrFilterCounts = {
     all: rows.length,
-    elegible: rows.filter(row => row.eligibility === 'elegible').length,
-    no_elegible: rows.filter(row => row.eligibility === 'no_elegible').length,
-    por_revisar: rows.filter(row => row.eligibility === 'por_revisar').length,
+    elegible: 0,
+    no_elegible: 0,
+    por_revisar: 0,
   };
+  for (const row of rows) filterCounts[row.eligibility]++;
   const totals = cudyrReportTotals(data?.rows ?? []);
   const asOf = data?.generatedAt ? new Date(data.generatedAt) : (now ?? new Date());
   const archiveDays = data ? cudyrArchiveCoverage(data, asOf) : [];
@@ -140,6 +146,7 @@ export const buildCudyrViewModel = ({
       : undefined;
 
   return {
+    archive: { days: archiveDays, pending: archivePending, censusPending },
     rows,
     visibleRows,
     filterCounts,

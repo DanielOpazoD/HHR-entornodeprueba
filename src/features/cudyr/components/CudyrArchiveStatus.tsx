@@ -1,31 +1,27 @@
-import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
 import { CudyrCensusApprovalButton } from './CudyrCensusApprovalButton';
 import { CheckCircle2, CircleAlert, Database, Info, RefreshCw } from 'lucide-react';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
-import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
+import type { CudyrViewModel } from '../controllers/cudyrViewModelController';
 
 export const CudyrArchiveStatus = ({
   data,
+  archive: { days, pending, censusPending },
   busy,
   error,
   canApprove = false,
   onApproved,
 }: {
   data: CudyrReportDataset;
+  archive: CudyrViewModel['archive'];
   busy: boolean;
   error: string;
   canApprove?: boolean;
   onApproved?: () => void;
 }) => {
-  const days = cudyrArchiveCoverage(data, new Date(data.generatedAt));
   const closed = days.filter(day => day.state !== 'open');
-  const complete = closed.filter(day => day.state === 'complete').length;
-  const pending = closed.length - complete;
+  const complete = closed.length - pending;
   const open = days.length - closed.length;
-  const censusPending = closed.filter(
-    d => !cudyrCensusAccepted(data.coverage.find(c => c.date === d.date))
-  ).length;
   const approved = data.coverage.length > 0 && data.coverage.every(d => d.reconstructionApproval);
   const approval = data.coverage.find(d => d.reconstructionApproval)?.reconstructionApproval;
   const originalDifferences = closed.filter(d => d.censusState !== 'verified').length;
@@ -123,49 +119,52 @@ export const CudyrArchiveStatus = ({
               </tr>
             </thead>
             <tbody>
-              {days.map(day => (
-                <tr key={day.date} className="border-t border-slate-100 align-top">
-                  <td className="whitespace-nowrap px-2 py-1 tabular-nums">
-                    {day.date.split('-').reverse().join('-')}
-                  </td>
-                  <td
-                    className={`px-2 py-1 ${day.state === 'pending' ? 'text-amber-800' : 'text-slate-600'}`}
-                  >
-                    {day.state === 'complete'
-                      ? 'Verificado'
-                      : day.state === 'open'
-                        ? 'En plazo'
-                        : 'Pendiente'}
-                  </td>
-                  <td className="px-2 py-1">
-                    {day.state === 'open'
-                      ? 'En curso'
-                      : data.coverage.find(d => d.date === day.date)?.reconstructionApproval
-                        ? 'Reconstruido · aprobado'
-                        : day.censusState === 'verified'
-                          ? 'Completo'
-                          : 'Por confirmar'}
-                  </td>
-                  <td className="px-2 py-1">
-                    <details>
-                      <summary
-                        className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-                        aria-label={`Detalle del ${day.date}`}
-                        title="Ver detalle del día"
-                      >
-                        <Info size={13} aria-hidden="true" />
-                      </summary>
-                      <p className="mt-1 max-w-md">{day.reason}</p>
-                      {day.state !== 'open' && (
-                        <p className="mt-1 max-w-md">
-                          {data.coverage.find(d => d.date === day.date)?.censusVerification
-                            ?.reason || 'Sin cotejo automático con el informe censal de Eloísa.'}
-                        </p>
-                      )}
-                    </details>
-                  </td>
-                </tr>
-              ))}
+              {days.map(day => {
+                const coverage = data.coverage.find(d => d.date === day.date);
+                return (
+                  <tr key={day.date} className="border-t border-slate-100 align-top">
+                    <td className="whitespace-nowrap px-2 py-1 tabular-nums">
+                      {day.date.split('-').reverse().join('-')}
+                    </td>
+                    <td
+                      className={`px-2 py-1 ${day.state === 'pending' ? 'text-amber-800' : 'text-slate-600'}`}
+                    >
+                      {day.state === 'complete'
+                        ? 'Verificado'
+                        : day.state === 'open'
+                          ? 'En plazo'
+                          : 'Pendiente'}
+                    </td>
+                    <td className="px-2 py-1">
+                      {day.state === 'open'
+                        ? 'En curso'
+                        : coverage?.reconstructionApproval
+                          ? 'Reconstruido · aprobado'
+                          : day.censusState === 'verified'
+                            ? 'Completo'
+                            : 'Por confirmar'}
+                    </td>
+                    <td className="px-2 py-1">
+                      <details>
+                        <summary
+                          className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+                          aria-label={`Detalle del ${day.date}`}
+                          title="Ver detalle del día"
+                        >
+                          <Info size={13} aria-hidden="true" />
+                        </summary>
+                        <p className="mt-1 max-w-md">{day.reason}</p>
+                        {day.state !== 'open' && (
+                          <p className="mt-1 max-w-md">
+                            {coverage?.censusVerification?.reason ||
+                              'Sin cotejo automático con el informe censal de Eloísa.'}
+                          </p>
+                        )}
+                      </details>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

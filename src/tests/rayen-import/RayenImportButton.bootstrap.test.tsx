@@ -89,6 +89,19 @@ describe('RayenImportButton · inicio del día desde Eloísa', () => {
     expect(mocks.confirm).not.toHaveBeenCalled();
   });
 
+  it.each(['isPreviewOpen', 'isStaffingProposalBusy'] as const)(
+    'mantiene el inicio pendiente mientras %s y consulta una sola vez al liberarse',
+    async flag => {
+      mocks.useRayenImport.mockReturnValue(createRayenImportState({ [flag]: true }));
+      const view = render(<RayenImportButton autoStartRequestId={21} />);
+      expect(mocks.refreshHealth).not.toHaveBeenCalled();
+      mocks.useRayenImport.mockReturnValue(createRayenImportState());
+      view.rerender(<RayenImportButton autoStartRequestId={21} />);
+      await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledOnce());
+      expect(mocks.refreshHealth).toHaveBeenCalledOnce();
+    }
+  );
+
   it('consume la solicitud una sola vez y no repite la importación', async () => {
     const onAutoStartHandled = vi.fn();
     const { rerender } = render(

@@ -77,6 +77,28 @@ describe('explicit refresh of pending closed nights', () => {
     expect(ports.fetchReport).not.toHaveBeenCalled();
     expect(ports.save).not.toHaveBeenCalled();
   });
+  it.each(['found', 'absent'] as const)(
+    'leaves a verified %s episode intact on repeated refresh',
+    async state => {
+      const { ports, data } = setup();
+      expect(data.rows).toHaveLength(1);
+      data.rows[0].monthlyEvidence = {
+        state,
+        reportId: 'verified',
+        sourceDate: '2026-10-13',
+        checkedAt: now.toISOString(),
+      };
+      const original = structuredClone(data);
+      await run(ports);
+      await run(ports);
+      expect(ports.readCensus).toHaveBeenCalledTimes(2);
+      expect(ports.fetchReport).not.toHaveBeenCalled();
+      expect(ports.load).not.toHaveBeenCalled();
+      expect(ports.save).not.toHaveBeenCalled();
+      expect(data).toEqual(original);
+    }
+  );
+
   it('preserves an official month without querying or writing sources', async () => {
     const { ports, data } = setup();
     data.officialSnapshot = { version: 'verified', savedAt: now.toISOString() };

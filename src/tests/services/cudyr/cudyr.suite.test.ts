@@ -45,6 +45,36 @@ describe('cudyrArchiveCoverage', () => {
         ],
       })
     );
+  it('indexes eligible rows once even for a full month of verified nights', () => {
+    const data = fixture();
+    data.from = '2026-10-01';
+    data.to = '2026-10-31';
+    const coverage = data.coverage[0];
+    const row = data.rows[0];
+    let reads = 0;
+    data.coverage = Array.from({ length: 31 }, (_, i) => ({
+      ...coverage,
+      date: '2026-10-' + String(i + 1).padStart(2, '0'),
+    }));
+    data.rows = data.coverage.map(({ date }) => ({
+      ...row,
+      get date() {
+        reads++;
+        return date;
+      },
+      monthlyEvidence: {
+        state: 'absent',
+        sourceDate: date,
+        checkedAt: '2026-11-03T18:00:00Z',
+        reportId: 'verified',
+      },
+    }));
+    const result = cudyrArchiveCoverage(data, new Date('2026-11-04T18:00:00Z'));
+    expect(result).toHaveLength(31);
+    expect(result.every(day => day.state === 'complete')).toBe(true);
+    expect(reads).toBeLessThanOrEqual(data.rows.length * 2);
+  });
+
   describe('archival coverage independently of compliance', () => {
     it.each([
       ['2026-04-04', '2026-04-05T18:00:00Z'],
