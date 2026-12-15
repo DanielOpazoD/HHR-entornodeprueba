@@ -48,6 +48,18 @@ interface UseClinicalAttachmentsParams {
   notify: ClinicalAttachmentNotificationPort;
 }
 
+const resolveUploadStatusMessage = (file: File): string => {
+  const policy = resolveClinicalAttachmentFilePolicy(file, { source: 'file-picker' });
+  const actionLabels: Record<ClinicalAttachmentFilePolicyAction, string> = {
+    inline_image: 'Preparando imagen...',
+    storage_image: 'Subiendo imagen a archivos del episodio...',
+    compress_image: 'Comprimiendo imagen antes de subir...',
+    storage_file: 'Subiendo archivo a archivos del episodio...',
+    rejected: 'Validando archivo...',
+  };
+  return actionLabels[policy.action];
+};
+
 export const useClinicalAttachments = ({
   selectedDocument,
   hospitalId,
@@ -94,18 +106,6 @@ export const useClinicalAttachments = ({
     [patientAttachments, selectedEpisodeKey]
   );
 
-  const resolveUploadStatusMessage = (file: File): string => {
-    const policy = resolveClinicalAttachmentFilePolicy(file, { source: 'file-picker' });
-    const actionLabels: Record<ClinicalAttachmentFilePolicyAction, string> = {
-      inline_image: 'Preparando imagen...',
-      storage_image: 'Subiendo imagen a archivos del episodio...',
-      compress_image: 'Comprimiendo imagen antes de subir...',
-      storage_file: 'Subiendo archivo a archivos del episodio...',
-      rejected: 'Validando archivo...',
-    };
-    return actionLabels[policy.action];
-  };
-
   const updateAttachmentLists = useCallback(
     (update: UpdateAttachments) => {
       updateEpisodeList(update);
@@ -114,63 +114,9 @@ export const useClinicalAttachments = ({
     [updateEpisodeList, updatePatientList]
   );
 
-  const uploadAttachment = useCallback(
-    async (file: File) => {
-      if (!selectedDocument || !canEdit || activeSelection.current !== selection) return;
-      const pendingUpload = { selection, message: resolveUploadStatusMessage(file) };
-      setUpload(pendingUpload);
-      try {
-        const outcome = await executeUploadClinicalAttachment({
-          hospitalId,
-          patientRut: selectedDocument.patientRut,
-          patientName: selectedDocument.patientName,
-          episodeKey: selectedDocument.episodeKey,
-          admissionDate: selectedDocument.admissionDate,
-          sourceDailyRecordDate: selectedDocument.sourceDailyRecordDate,
-          bedId: selectedDocument.sourceBedId,
-          documentId: selectedDocument.id,
-          documentType: selectedDocument.documentType,
-          file,
-          actor: buildClinicalDocumentActor(user, role),
-        });
-
-        if (activeSelection.current?.scope.key !== scope.key) return;
-        if (outcome.status === 'failed' || !outcome.data) {
-          if (activeSelection.current === selection)
-            notifyRef.current.error('No se pudo subir el archivo', outcome.userSafeMessage);
-          return;
-        }
-
-        updateAttachmentLists(current => [
-          outcome.data!,
-          ...current.filter(item => item.id !== outcome.data!.id),
-        ]);
-        if (activeSelection.current !== selection) return;
-        notifyRef.current.success(
-          'Archivo guardado',
-          'El archivo quedó disponible para todo el episodio clínico.'
-        );
-      } finally {
-        setUpload(current => (current === pendingUpload ? null : current));
-      }
-    },
-    [
-      canEdit,
-      hospitalId,
-      role,
-      selectedDocument,
-      user,
-      updateAttachmentLists,
-      scope,
-      selection,
-      notifyRef,
-    ]
-  );
-
-  const uploadPastedImage = useCallback(
-    async (
-      file: File
-    ): Promise<{ attachmentId: string; imageUrl: string; storagePath: string } | null> => {
+  const uploadFile = useCallback(
+    async (file: File, source: 'picker' | 'paste') => {
+      const pasted = source === 'paste';
       if (!selectedDocument || !canEdit || activeSelection.current !== selection) return null;
 
       const pendingUpload = { selection, message: resolveUploadStatusMessage(file) };
@@ -187,23 +133,36 @@ export const useClinicalAttachments = ({
           documentId: selectedDocument.id,
           documentType: selectedDocument.documentType,
           file,
-          displayName: file.name || 'Imagen pegada',
+          ...(pasted && {
+            displayName: file.name || 'Imagen pegada',
+            image: { compressed: false },
+          }),
           actor: buildClinicalDocumentActor(user, role),
-          image: { compressed: false },
         });
 
         if (activeSelection.current?.scope.key !== scope.key) return null;
         if (outcome.status === 'failed' || !outcome.data) {
           if (activeSelection.current === selection)
-            notifyRef.current.error('No se pudo subir la imagen', outcome.userSafeMessage);
+            notifyRef.current.error(
+              pasted ? 'No se pudo subir la imagen' : 'No se pudo subir el archivo',
+              outcome.userSafeMessage
+            );
           return null;
         }
 
+        const attachment = outcome.data;
         updateAttachmentLists(current => [
-          outcome.data!,
-          ...current.filter(item => item.id !== outcome.data!.id),
+          attachment,
+          ...current.filter(item => item.id !== attachment.id),
         ]);
         if (activeSelection.current !== selection) return null;
+        if (!pasted) {
+          notifyRef.current.success(
+            'Archivo guardado',
+            'El archivo quedó disponible para todo el episodio clínico.'
+          );
+          return null;
+        }
         const previewUrl =
           outcome.data.downloadUrl ||
           (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
@@ -230,6 +189,14 @@ export const useClinicalAttachments = ({
       notifyRef,
     ]
   );
+
+  const uploadAttachment = useCallback(
+    async (file: File) => {
+      await uploadFile(file, 'picker');
+    },
+    [uploadFile]
+  );
+  const uploadPastedImage = useCallback((file: File) => uploadFile(file, 'paste'), [uploadFile]);
 
   const deleteAttachment = useCallback(
     async (attachment: ClinicalAttachmentRecord) => {

@@ -260,13 +260,13 @@ const runSync = async (route: Route, handover: Handover) => {
       },
     };
     const preview = useRayenSnapshotPreview({
-      ...common,
+      persistence: common,
       getRun: audit.getRun,
       clearSyncTimeout: () => undefined,
       loadInvalidEpisodeIds: async () => new Set<string>(),
     });
     const confirm = useRayenImportConfirmation({
-      ...common,
+      persistence: common,
       state,
       currentRecord: base,
       currentRecordRef: live,

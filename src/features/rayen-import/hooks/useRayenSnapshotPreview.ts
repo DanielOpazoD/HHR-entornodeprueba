@@ -54,27 +54,11 @@ const INVALID_EPISODE_LOAD_ERROR =
   'La lista de pacientes no válidos todavía no se leyó. Revisa la conexión y vuelve a intentar.';
 
 export const useRayenSnapshotPreview = ({
-  dailyRecord,
-  isAdmin,
-  setState,
-  dispatchExecution = () => undefined,
-  executionRef,
-  selectedDateRef,
+  persistence,
   clearSyncTimeout,
-  applyDiff,
-  runClinicalStage,
-  failRun,
-  ensureRun,
   getRun,
-  recordRunPerformance,
-  preparedSyncContextRef,
-  structuralReplanRef,
-  structuralPersistenceExecutionKeysRef,
-  runSerializedPersistence,
-  loadAuthoritativeStructuralRecord,
   loadInvalidEpisodeIds,
   invalidEpisodeLoadTimeoutMs = INVALID_EPISODE_LOAD_TIMEOUT_MS,
-  monotonicNow = defaultMonotonicNow,
 }: UseRayenSnapshotPreviewInput) => {
   const prepareTreatingPhysicianSnapshot = useTreatingPhysicianCatalogSync();
   return useCallback(
@@ -84,6 +68,20 @@ export const useRayenSnapshotPreview = ({
       requestedRunId: string,
       requestId: string
     ) => {
+      const {
+        dailyRecord,
+        isAdmin,
+        setState,
+        dispatchExecution,
+        executionRef,
+        selectedDateRef,
+        failRun,
+        ensureRun,
+        recordRunPerformance,
+        preparedSyncContextRef,
+        structuralReplanRef,
+        monotonicNow = defaultMonotonicNow,
+      } = persistence;
       const run = requestedRunId ? getRun(requestedRunId) : ensureRun();
       if (!run) return;
       const requestIdentity = { runId: run.id, requestId };
@@ -218,6 +216,7 @@ export const useRayenSnapshotPreview = ({
       const hasNoApplicableChanges = hasNoApplicableRayenStructuralChanges(diff);
       if (hasNoApplicableChanges) {
         await persistRayenStructureThenClinical({
+          ...persistence,
           identity: executionIdentity,
           session,
           afterReview: false,
@@ -228,23 +227,6 @@ export const useRayenSnapshotPreview = ({
             replanDiff,
             clinicalDay: preparedContext.target.clinicalDay,
           }),
-          executionRef,
-          dispatchExecution,
-          setState,
-          selectedDateRef,
-          preparedSyncContextRef,
-          structuralReplanRef,
-          structuralPersistenceExecutionKeysRef,
-          runSerializedPersistence,
-          dailyRecord,
-          isAdmin,
-          ensureRun,
-          applyDiff,
-          loadAuthoritativeStructuralRecord,
-          recordRunPerformance,
-          failRun,
-          runClinicalStage,
-          monotonicNow,
         });
         // Clinical completion settles the execution; the commit published its review before that.
         return;
@@ -268,28 +250,12 @@ export const useRayenSnapshotPreview = ({
       execution.transition(reviewStage);
     },
     [
-      applyDiff,
+      persistence,
       clearSyncTimeout,
-      dailyRecord,
-      dispatchExecution,
-      ensureRun,
-      executionRef,
-      failRun,
-      runClinicalStage,
       getRun,
-      isAdmin,
-      loadAuthoritativeStructuralRecord,
       loadInvalidEpisodeIds,
       invalidEpisodeLoadTimeoutMs,
-      monotonicNow,
-      preparedSyncContextRef,
       prepareTreatingPhysicianSnapshot,
-      recordRunPerformance,
-      runSerializedPersistence,
-      selectedDateRef,
-      setState,
-      structuralReplanRef,
-      structuralPersistenceExecutionKeysRef,
     ]
   );
 };

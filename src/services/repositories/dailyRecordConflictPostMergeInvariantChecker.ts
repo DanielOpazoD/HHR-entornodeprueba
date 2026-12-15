@@ -194,7 +194,7 @@ const collectPatientSlotsForBed = (
   return slots;
 };
 
-const collectHandoffNoteInvariantViolations = ({
+const collectHandoffInvariantViolations = ({
   remote,
   local,
   resolved,
@@ -202,7 +202,8 @@ const collectHandoffNoteInvariantViolations = ({
   EvaluateDailyRecordConflictPostMergeInvariantsInput,
   'remote' | 'local' | 'resolved'
 >): DailyRecordConflictPostMergeInvariantViolation[] => {
-  const violations: DailyRecordConflictPostMergeInvariantViolation[] = [];
+  const notes: DailyRecordConflictPostMergeInvariantViolation[] = [];
+  const entries: DailyRecordConflictPostMergeInvariantViolation[] = [];
   const bedIds = new Set([
     ...Object.keys(remote.beds || {}),
     ...Object.keys(local.beds || {}),
@@ -212,20 +213,44 @@ const collectHandoffNoteInvariantViolations = ({
   bedIds.forEach(bedId => {
     collectPatientSlotsForBed(bedId, { remote, local, resolved }).forEach(
       ({ pathPrefix, bedLabel, resolvedPatient, sources }) => {
+        const sameEpisode = sources.map(source =>
+          shouldPreserveLocalPatientNarrative(source, resolvedPatient)
+        );
         HANDOFF_NOTE_FIELDS.forEach((field: HandoffNoteField) => {
-          const resolvedHasNote = hasText(resolvedPatient?.[field]);
-          sources.forEach(sourcePatient => {
-            if (!hasText(sourcePatient?.[field])) return;
-            if (!shouldPreserveLocalPatientNarrative(sourcePatient, resolvedPatient)) return;
-            if (resolvedHasNote) return;
-
-            violations.push({
+          if (hasText(resolvedPatient?.[field])) return;
+          sources.forEach((sourcePatient, index) => {
+            if (!sameEpisode[index] || !hasText(sourcePatient?.[field])) return;
+            notes.push({
               type: 'handoff_note_missing_after_merge',
               path: `${pathPrefix}.${field}`,
-              message: `La nota de entrega ${field} de ${describePatient(
-                sourcePatient,
-                bedLabel
-              )} desaparecio tras el merge.`,
+              message: `La nota de entrega ${field} de ${describePatient(sourcePatient, bedLabel)} desaparecio tras el merge.`,
+            });
+          });
+        });
+
+        const resolvedEntryIds = new Set(
+          getMedicalHandoffEntries(resolvedPatient)
+            .map(entry => normalizeId(entry.id))
+            .filter(Boolean)
+        );
+
+        sources.forEach((sourcePatient, index) => {
+          const preserveSource = sameEpisode[index];
+          getMedicalHandoffEntries(sourcePatient).forEach(entry => {
+            const id = normalizeId(entry.id);
+            if (!id) return;
+            const path = `${pathPrefix}.medicalHandoffEntries.${id}`;
+
+            if (resolvedEntryIds.has(id) === preserveSource) return;
+            const who = describePatient(sourcePatient, bedLabel);
+            entries.push({
+              type: preserveSource
+                ? 'medical_handoff_entry_missing_after_merge'
+                : 'medical_handoff_entry_cross_episode_after_merge',
+              path,
+              message: preserveSource
+                ? `La entrada medica de entrega ${id} de ${who} desaparecio tras el merge.`
+                : `La entrada medica de entrega ${id} de ${who} reaparecio sobre otro episodio clinico.`,
             });
           });
         });
@@ -233,74 +258,7 @@ const collectHandoffNoteInvariantViolations = ({
     );
   });
 
-  return violations;
-};
-
-const collectMedicalHandoffEntryInvariantViolations = ({
-  remote,
-  local,
-  resolved,
-}: Pick<
-  EvaluateDailyRecordConflictPostMergeInvariantsInput,
-  'remote' | 'local' | 'resolved'
->): DailyRecordConflictPostMergeInvariantViolation[] => {
-  const violations: DailyRecordConflictPostMergeInvariantViolation[] = [];
-  const bedIds = new Set([
-    ...Object.keys(remote.beds || {}),
-    ...Object.keys(local.beds || {}),
-    ...Object.keys(resolved.beds || {}),
-  ]);
-
-  bedIds.forEach(bedId => {
-    collectPatientSlotsForBed(bedId, { remote, local, resolved }).forEach(
-      ({ pathPrefix, bedLabel, resolvedPatient, sources }) => {
-        const resolvedEntryIds = new Set(
-          getMedicalHandoffEntries(resolvedPatient)
-            .map(entry => normalizeId(entry.id))
-            .filter(Boolean)
-        );
-
-        sources.forEach(sourcePatient => {
-          const preserveSource = shouldPreserveLocalPatientNarrative(
-            sourcePatient,
-            resolvedPatient
-          );
-          getMedicalHandoffEntries(sourcePatient).forEach(entry => {
-            const id = normalizeId(entry.id);
-            if (!id) return;
-            const path = `${pathPrefix}.medicalHandoffEntries.${id}`;
-
-            if (preserveSource) {
-              if (!resolvedEntryIds.has(id)) {
-                violations.push({
-                  type: 'medical_handoff_entry_missing_after_merge',
-                  path,
-                  message: `La entrada medica de entrega ${id} de ${describePatient(
-                    sourcePatient,
-                    bedLabel
-                  )} desaparecio tras el merge.`,
-                });
-              }
-              return;
-            }
-
-            if (resolvedEntryIds.has(id)) {
-              violations.push({
-                type: 'medical_handoff_entry_cross_episode_after_merge',
-                path,
-                message: `La entrada medica de entrega ${id} de ${describePatient(
-                  sourcePatient,
-                  bedLabel
-                )} reaparecio sobre otro episodio clinico.`,
-              });
-            }
-          });
-        });
-      }
-    );
-  });
-
-  return violations;
+  return notes.concat(entries);
 };
 
 const collectClinicalConsistencyInvariantViolations = (
@@ -340,16 +298,7 @@ export const evaluateDailyRecordConflictPostMergeInvariants = ({
       resolved: normalizedRecord,
     }),
     ...collectMovementLineageInvariantViolations(normalizedRecord),
-    ...collectHandoffNoteInvariantViolations({
-      remote,
-      local,
-      resolved: normalizedRecord,
-    }),
-    ...collectMedicalHandoffEntryInvariantViolations({
-      remote,
-      local,
-      resolved: normalizedRecord,
-    }),
+    ...collectHandoffInvariantViolations({ remote, local, resolved: normalizedRecord }),
     ...collectClosedCudyrInvariantViolations({
       remote,
       resolved: normalizedRecord,
