@@ -127,6 +127,7 @@ const RayenSyncCoverageSchema = z.object({
       z.object({
         bedId: StringSchema,
         diagnostic: RayenSyncDiagnosticContextSchema,
+        deviceConflict: z.optional(z.object({ evidence: StringSchema, summary: StringSchema })),
         source: z.enum(RAYEN_SYNC_ISSUE_SOURCES),
         reason: z.enum(RAYEN_SYNC_ISSUE_REASONS),
         cause: z.catch(z.optional(z.enum(CLINICAL_READ_ERROR_CODES)), undefined),

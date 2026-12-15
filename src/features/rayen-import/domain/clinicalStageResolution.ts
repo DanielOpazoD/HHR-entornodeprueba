@@ -1,4 +1,4 @@
-import { occupancyKey } from './rayenRecoveryCases';
+import { occupancyKey, isReviewableDeviceIssue } from './rayenRecoveryCases';
 import { needsClinicalRead } from '../contracts/clinicalReadSelection';
 import type { ClinicalFillSummary } from '../contracts/clinicalFillContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -215,7 +215,18 @@ export const resolveClinicalStageResult = (
     clinicalCohortEpisodeIds,
     historicalCudyrEpisodeIds
   );
+  // With one patient (or a device-only retry), a discrepancy still has a
+  // manual resolution. A failed stage would hide Resolver for the entire run.
+  const onlyDeviceReviews =
+    !hasGlobalFailure &&
+    summary.errors.every(
+      error =>
+        !!error.clinicalEpisodeId &&
+        eligibleEpisodeIds.has(error.clinicalEpisodeId) &&
+        isReviewableDeviceIssue(error)
+    );
   const hasCompletedTargets =
+    onlyDeviceReviews ||
     summary.patched > 0 ||
     completionFailed ||
     (hasRetryableCudyrOutage && !hasTerminalGlobalFailure) ||

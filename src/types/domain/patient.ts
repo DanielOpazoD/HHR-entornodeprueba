@@ -204,7 +204,11 @@ export interface PatientData {
 
   /** Latest vital signs (PA, FC, SatO₂, T°, FR, EVA) synced from Ficha Médico. */
   vitalSigns?: PatientVitalSigns;
-  deviceReview?: RayenManualReview;
+  deviceReview?: RayenManualReview & {
+    /** Explicitly empty is a confirmed absence. Legacy receipts lack this field. */
+    active?: { type: string; installationDate: string; installationTime?: string }[];
+    sourceEvidence?: string;
+  };
   bedReview?: RayenManualReview;
   dischargeReview?: RayenManualReview;
 

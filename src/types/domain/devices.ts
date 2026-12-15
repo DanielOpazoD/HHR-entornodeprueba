@@ -16,6 +16,8 @@ export interface DeviceInstance {
   location?: string;
   status: 'Active' | 'Removed';
   note?: string;
+  recordedBy?: string;
+  removedBy?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -29,13 +31,4 @@ export interface DeviceInfo {
 export type DeviceDetails = Record<string, DeviceInfo>;
 
 export type DeviceType =
-  | 'CVC'
-  | 'LA'
-  | 'CUP'
-  | 'VMNI'
-  | 'CNAF'
-  | 'TET'
-  | 'VVP#1'
-  | 'VVP#2'
-  | 'VVP#3'
-  | string;
+  'CVC' | 'LA' | 'CUP' | 'VMNI' | 'CNAF' | 'TET' | 'VVP#1' | 'VVP#2' | 'VVP#3' | string;

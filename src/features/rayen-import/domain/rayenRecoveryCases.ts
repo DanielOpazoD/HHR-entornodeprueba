@@ -8,6 +8,9 @@ import type {
 import { collectClinicalFillCandidates } from './clinicalFillCandidates';
 import { fingerprint } from './clinicalIncrementalSync';
 
+export const deviceEvidence = (patient: PatientData) =>
+  fingerprint([patient.devices, patient.deviceDetails ?? {}, patient.deviceInstanceHistory ?? []]);
+
 const movements: Record<RayenSyncStructuralIssueReason, string | null> = {
   'occupied-local-bed': 'Verifica quién ocupa la cama antes de mover al paciente.',
   'principal-bed-collision':
@@ -41,10 +44,19 @@ export type RecoveryCase = {
   runId: string;
   guide: string;
   incoming?: string;
+  sourceEvidence?: string;
 };
 
 export const recoveryCaseKey = (item: RecoveryCase) =>
-  JSON.stringify([item.kind, item.bed, item.crib, item.episode, item.evidence, item.runId]);
+  JSON.stringify([
+    item.kind,
+    item.bed,
+    item.crib,
+    item.episode,
+    item.evidence,
+    item.runId,
+    item.sourceEvidence,
+  ]);
 
 export const occupancyKey = (p: PatientData) =>
   fingerprint([
@@ -60,17 +72,15 @@ export const reviewField = {
   discharge: 'dischargeReview',
 } as const;
 
+export const isReviewableDeviceIssue = (issue: RayenSyncCoverageIssue) =>
+  issue.source === 'devices' &&
+  (['source_timeout', 'source_unavailable'].includes(issue.reason) ||
+    (issue.reason === 'structural_conflict' && !!issue.deviceConflict)) &&
+  (!issue.cause ||
+    ['source_timeout', 'source_unavailable', 'invalid_response'].includes(issue.cause));
+
 const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
-  if (
-    issue.source !== 'devices' ||
-    !['source_timeout', 'source_unavailable'].includes(issue.reason)
-  )
-    return;
-  if (
-    issue.cause &&
-    !['source_timeout', 'source_unavailable', 'invalid_response'].includes(issue.cause)
-  )
-    return;
+  if (!isReviewableDeviceIssue(issue)) return;
   const context = issue.diagnostic;
   const episode = context?.clinicalEpisodeId;
   if (!episode || (context.censusDate && context.censusDate !== record.date)) return;
@@ -110,7 +120,10 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       items.set(group, item);
       return;
     }
-    if (previous.evidence === evidence) return;
+    if (previous.evidence === evidence) {
+      if (item.sourceEvidence) items.set(group, item);
+      return;
+    }
     previous.guide = [...new Set([previous.guide, item.guide])].join(' ');
     previous.incoming = [...new Set([previous.incoming, item.incoming])]
       .filter(Boolean)
@@ -124,7 +137,11 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       review?.day === record.date &&
       review.episode === episode &&
       review.evidence === evidence &&
-      (review.runId === runId ||
+      (kind !== 'devices' ||
+        !item.sourceEvidence ||
+        patient.deviceReview?.sourceEvidence === item.sourceEvidence) &&
+      ((kind === 'devices' && !!patient.deviceReview?.active) ||
+        review.runId === runId ||
         !(record.rayenSyncHistory ?? []).some(
           e => e.status === 'complete' && e.startedAt > review.at
         ))
@@ -143,12 +160,12 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       crib: clinicalCrib,
       patient,
       runId,
-      evidence: fingerprint([
-        patient.devices,
-        patient.deviceDetails,
-        patient.deviceInstanceHistory,
-      ]),
-      guide: 'Comprueba los dispositivos instalados. Si haces cambios, vuelve aquí para confirmar.',
+      evidence: deviceEvidence(patient),
+      sourceEvidence: issue.deviceConflict?.evidence,
+      incoming: issue.deviceConflict?.summary,
+      guide: issue.deviceConflict
+        ? 'La lectura difiere de lo confirmado en HHR.'
+        : 'Eloísa no pudo verificar los dispositivos.',
     });
   }
   for (const issue of event?.structuralReview?.issues ?? []) {

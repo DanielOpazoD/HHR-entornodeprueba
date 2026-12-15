@@ -1,3 +1,5 @@
+import { deviceEvidence } from '@/features/rayen-import/domain/rayenRecoveryCases';
+import { reviewDevices } from '@/features/rayen-import/domain/deviceReview';
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { mergeClinicalDeviceRead } from '@/features/rayen-import/domain/mergeClinicalDeviceRead';
@@ -443,5 +445,86 @@ describe('current complete Eloísa JSON device reconciliation', () => {
     expect(
       calculateDeviceDays(history(removed)[0].installationDate, history(removed)[0].removalDate)
     ).toBe(3);
+  });
+});
+
+describe('nursing review scoped to the census and episode', () => {
+  const confirm = (patient: PatientData, sourceEvidence = '') => {
+    const { active } = reviewDevices(
+      patient,
+      { withdrawals: [], additions: [] },
+      DAY,
+      NOW.toISOString(),
+      'demo'
+    );
+    return {
+      ...patient,
+      deviceReview: {
+        active,
+        day: DAY,
+        episode: patient.clinicalEpisodeId!,
+        runId: 'one',
+        actorId: 'demo',
+        by: 'Demo',
+        at: NOW.toISOString(),
+        sourceEvidence,
+        evidence: deviceEvidence(patient),
+      },
+    };
+  };
+  it('preserves the official list, distinguishes a new conflict and skips the same evidence on retry', () => {
+    const before = confirm(installed());
+    const conflicts: string[] = [];
+    const compare = (p: PatientData, entries: RayenInvasiveDeviceEntry[]) =>
+      mergeClinicalDeviceRead(p, read(entries), DAY, deps, undefined, c =>
+        conflicts.push(c.evidence)
+      );
+    expect(compare(before, [vvp2, cvc, vvp1])).toBe(before);
+    expect(conflicts).toHaveLength(0);
+    expect(compare(before, [vvp2, cvc])).toBe(before);
+    expect(conflicts).toHaveLength(1);
+    const kept = confirm(before, conflicts[0]);
+    expect(compare(kept, [cvc, vvp2])).toBe(kept);
+    expect(conflicts).toHaveLength(1);
+    expect(compare(kept, [])).toBe(kept);
+    expect(conflicts).toHaveLength(2);
+    expect(
+      sync({ ...before, deviceReview: { ...before.deviceReview, episode: 'other' } }, []).devices
+    ).toEqual([]);
+    expect(
+      sync({ ...before, deviceReview: { ...before.deviceReview, day: '2026-10-17' } }, []).devices
+    ).toEqual([]);
+  });
+  it('treats a verified empty list differently from an unread list and survives hydration', () => {
+    const verified = parsePatientDataWithDefaults(confirm(base()), 'R1');
+    expect(sync(verified, [cvc]).devices).toEqual([]);
+    expect(sync(base(), [cvc]).devices).toEqual(['CVC']);
+  });
+  it('preserves other installations and never retires another episode', () => {
+    const p = installed();
+    const first = history(p)[0]!;
+    const other = { ...first, id: 'other', clinicalEpisodeId: 'foreign' };
+    const second = { ...first, id: 'second', installationTime: '01:02' };
+    history(p).push(other, second);
+    const { next, active } = reviewDevices(
+      p,
+      { withdrawals: [{ index: 0, date: 'unknown' }], additions: [] },
+      DAY,
+      NOW.toISOString(),
+      'demo'
+    );
+    expect(history(next).slice(-2)).toEqual([other, second]);
+    expect(active.filter(item => item.type === 'CVC')).toHaveLength(1);
+    expect(next.devices).toContain('CVC');
+    expect(history(p)[0]!.status).toBe('Active');
+    expect(() =>
+      reviewDevices(
+        p,
+        { withdrawals: [{ index: 3, date: DAY }], additions: [] },
+        DAY,
+        NOW.toISOString(),
+        'demo'
+      )
+    ).toThrow();
   });
 });

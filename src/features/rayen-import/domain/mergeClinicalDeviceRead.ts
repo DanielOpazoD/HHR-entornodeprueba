@@ -8,6 +8,8 @@ import type { ClinicalFillDeps } from '../contracts/clinicalFillContracts';
 import type { DeviceRead } from './clinicalPatientReaders';
 import { parseInvasiveDevices } from '../mapping/parseInvasiveDevices';
 import {
+  canonicalizeRayenDeviceType,
+  type MappedDevice,
   mapInvasiveDevices,
   DeviceEntriesSchema,
   mapRayenInvasiveDeviceEntries,
@@ -18,6 +20,72 @@ import {
   mergeReportDevices,
   sameDeviceInstallation,
 } from './mergeReportDevices';
+
+import { deviceEvidence } from './rayenRecoveryCases';
+import { fingerprint } from './clinicalIncrementalSync';
+
+import type { RayenSyncCoverageIssue } from '@/types/domain/rayenSync';
+
+type Conflict = NonNullable<RayenSyncCoverageIssue['deviceConflict']>;
+
+// The PDF can establish a positive observation, never absence. Numbered VVP slots
+// are presentation order, not installation identities.
+function compareReview(
+  active: NonNullable<PatientData['deviceReview']>['active'],
+  devices: MappedDevice[],
+  complete: boolean
+): Conflict | undefined {
+  const remaining = [...(active ?? [])].sort(
+    (a, b) => Number(!!b.installationTime) - Number(!!a.installationTime)
+  );
+  const key = canonicalizeRayenDeviceType;
+  let different = false;
+  for (const row of devices) {
+    const index = remaining.findIndex(
+      item =>
+        key(item.type) === key(row.type) &&
+        (!item.installationDate ||
+          !row.installationDate ||
+          item.installationDate === row.installationDate) &&
+        (!item.installationTime ||
+          !row.installationTime ||
+          item.installationTime === row.installationTime)
+    );
+    if (index < 0) different = true;
+    else remaining.splice(index, 1);
+  }
+  if (!different && (!complete || !remaining.length)) return;
+  const facts = devices
+    .map(row =>
+      JSON.stringify([key(row.type), row.installationDate, row.installationTime, row.location])
+    )
+    .sort();
+  const summary = devices
+    .map(row => {
+      const type = key(row.type);
+      const name = [
+        'CVC',
+        'VVP',
+        'CUP',
+        'TET',
+        'SNG',
+        'LA',
+        'CNAF',
+        'VMNI',
+        'Catéter subcutáneo',
+      ].includes(type)
+        ? type
+        : 'Otro dispositivo';
+      return [name, row.installationDate.split('-').reverse().join('/'), row.installationTime]
+        .filter(Boolean)
+        .join(' ');
+    })
+    .join(' · ');
+  return {
+    evidence: fingerprint([complete, facts]),
+    summary: summary.slice(0, 400) || 'Sin dispositivos vigentes',
+  };
+}
 
 const datedStamp = (raw?: string | null): { date: string; time: string } | undefined => {
   const match = raw?.match(
@@ -133,7 +201,8 @@ export const mergeClinicalDeviceRead = (
   read: DeviceRead,
   date: string,
   deps: Pick<ClinicalFillDeps, 'now' | 'createId'>,
-  carryover?: Pick<typeof import('./clinicalCarryoverVerification'), 'verifyCarriedDevices'>
+  carryover?: Pick<typeof import('./clinicalCarryoverVerification'), 'verifyCarriedDevices'>,
+  onConflict?: (conflict: Conflict) => void
 ): PatientData => {
   const now = deps.now();
   if (read.source === 'json') DeviceEntriesSchema.parse(read.entries);
@@ -142,6 +211,21 @@ export const mergeClinicalDeviceRead = (
       ? mapRayenInvasiveDeviceEntries(read.entries)
       : mapInvasiveDevices(parseInvasiveDevices(read.textItems));
   const authoritative = read.source === 'json' && date === calendarStampInClinicalTimeZone(now).iso;
+  const review = patient.deviceReview;
+  if (
+    review?.active &&
+    review.episode === patient.clinicalEpisodeId &&
+    review.day === date &&
+    review.evidence === deviceEvidence(patient)
+  ) {
+    const conflict = compareReview(
+      review.active,
+      devices,
+      authoritative && read.entries.every(entry => datedStamp(entry.installationDatetime))
+    );
+    if (conflict && conflict.evidence !== review.sourceEvidence) onConflict?.(conflict);
+    return conflict ? patient : (carryover?.verifyCarriedDevices(patient, devices) ?? patient);
+  }
   const reconciled = authoritative
     ? reconcileDeviceRetirements(patient, read.entries, date, now)
     : patient;

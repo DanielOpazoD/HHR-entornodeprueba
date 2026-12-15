@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
+import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
+import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
+import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import {
   recoveryCases,
@@ -64,6 +68,12 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStability: () => ({ canEditField: () => true }),
   useDailyRecordPersistenceActions: () => ({ patchRecord }),
 }));
+const click = (text: string) => fireEvent.click(screen.getByText(text));
+const verify = () => {
+  click('Revisar dispositivos');
+  click('Sí');
+  click('No, ninguno más');
+};
 const modal = () => <RayenRecoveryModal day={day} onClose={vi.fn()} />;
 beforeEach(() => {
   patchRecord.mockReset();
@@ -136,7 +146,8 @@ it('confirms the exact crib and day, without changing clinical data or completin
   r.beds.R1!.clinicalCrib = patient('baby');
   current = record = r;
   render(modal());
-  fireEvent.click(screen.getByText('Verifiqué los dispositivos actuales'));
+  verify();
+  click('Confirmar dispositivos vigentes');
   await screen.findByText(/Revisión guardada/);
   expect(patchRecord).toHaveBeenCalledWith(
     {
@@ -159,26 +170,156 @@ it('confirms the exact crib and day, without changing clinical data or completin
 });
 it('blocks a stale episode, a changed session and a read-only role', async () => {
   const view = render(modal());
+  verify();
   current = makeRecord();
   current.beds.R1 = patient('replaced');
-  fireEvent.click(screen.getByText('Verifiqué los dispositivos actuales'));
+  click('Confirmar dispositivos vigentes');
   await screen.findByText(/No se confirmó/);
   user = 'B';
   view.rerender(modal());
-  expect(screen.getByText('Verifiqué los dispositivos actuales')).toBeDisabled();
+  expect(screen.getByText('Confirmar dispositivos vigentes')).toBeDisabled();
   user = 'A';
   role = 'viewer';
   view.rerender(modal());
-  expect(screen.getByText('Verifiqué los dispositivos actuales')).toBeDisabled();
+  expect(screen.getByText('Confirmar dispositivos vigentes')).toBeDisabled();
   expect(patchRecord).not.toHaveBeenCalled();
 });
 it('keeps the action available after a rejected remote write', async () => {
   patchRecord.mockRejectedValueOnce(new Error('conflict'));
   render(modal());
-  fireEvent.click(screen.getByText('Verifiqué los dispositivos actuales'));
+  verify();
+  click('Confirmar dispositivos vigentes');
   await screen.findByText(/No se confirmó/);
-  await waitFor(() =>
-    expect(screen.getByText('Verifiqué los dispositivos actuales')).toBeEnabled()
-  );
+  await waitFor(() => expect(screen.getByText('Confirmar dispositivos vigentes')).toBeEnabled());
   expect(recoveryCases(record)).toHaveLength(1);
+});
+it('defers uncertain answers without a write and requires explicit confirmation even when empty', async () => {
+  const view = render(modal());
+  click('Revisar dispositivos');
+  click('No lo sé');
+  expect(screen.queryByText('Confirmar dispositivos vigentes')).toBeNull();
+  click('Resolver después');
+  expect(patchRecord).not.toHaveBeenCalled();
+  record.beds.R1!.devices = [];
+  view.rerender(modal());
+  click('Revisar dispositivos');
+  click('No, ninguno más');
+  expect(patchRecord).not.toHaveBeenCalled();
+  click('Confirmar sin dispositivos');
+  await screen.findByText(/Revisión guardada/);
+  expect(patchRecord.mock.calls[0]![0]['beds.R1.deviceReview'].active).toEqual([]);
+});
+it('retires and replaces a Foley in one atomic confirmation, leaving the old history intact', async () => {
+  const p = record.beds.R1!;
+  p.devices = ['CUP'];
+  p.deviceDetails = { CUP: { installationDate: day } };
+  render(modal());
+  click('Revisar dispositivos');
+  click('No');
+  expect(screen.getByText('Ayer')).toBeDisabled();
+  click('Otra fecha');
+  fireEvent.change(screen.getByLabelText('Fecha de retiro'), { target: { value: '2001-01-01' } });
+  expect(screen.queryByText('Sí, agregar dispositivo')).toBeNull();
+  click('Hoy');
+  click('Sí, agregar dispositivo');
+  fireEvent.change(screen.getByLabelText('Dispositivo'), { target: { value: 'CUP' } });
+  fireEvent.change(screen.getByLabelText('Fecha de instalación'), { target: { value: day } });
+  click('Agregar');
+  expect(patchRecord).not.toHaveBeenCalled();
+  click('Confirmar dispositivos vigentes');
+  await screen.findByText(/Revisión guardada/);
+  expect(patchRecord).toHaveBeenCalledTimes(1);
+  const patch = patchRecord.mock.calls[0]![0];
+  expect(patch['beds.R1.deviceInstanceHistory']).toMatchObject([
+    { type: 'CUP', status: 'Removed', removedBy: 'A', removalDate: day, removalSource: 'manual' },
+    { type: 'CUP', status: 'Active', recordedBy: 'A', installationDate: day, source: 'manual' },
+  ]);
+  expect(patch['beds.R1.devices']).toEqual(['CUP']);
+  expect(patch['beds.R1.deviceReview'].active).toEqual([{ type: 'CUP', installationDate: day }]);
+  Object.assign(p, ...Object.entries(patch).map(([k, v]) => ({ [k.split('.').pop()!]: v })));
+  expect(recoveryCases(record)).toHaveLength(0);
+});
+it('does not invent dates for unknown retirement or installation', async () => {
+  render(modal());
+  click('Revisar dispositivos');
+  click('No');
+  click('Fecha desconocida');
+  click('No, ninguno más');
+  click('Confirmar sin dispositivos');
+  await screen.findByText(/Revisión guardada/);
+  const patch = patchRecord.mock.calls[0]![0];
+  const removed = patch['beds.R1.deviceInstanceHistory'][0];
+  expect(removed).toMatchObject({
+    status: 'Removed',
+    installationDate: '',
+    removalSource: 'manual',
+  });
+  expect(removed).not.toHaveProperty('removalDate');
+  expect(removed).not.toHaveProperty('removalTime');
+  expect(mergePatientDevices(['VVP'], [], {}, [removed], false)).toEqual([]);
+  expect(patch['beds.R1.devices']).toEqual([]);
+});
+it('reopens only on a different device conflict and blocks stale enrichment even after a receipt-only write', async () => {
+  const base = structuredClone(record);
+  const conflict = (evidence: string) =>
+    buildRayenSyncCoverage(
+      1,
+      [
+        {
+          bedId: 'R1',
+          clinicalEpisodeId: 'one',
+          source: 'devices',
+          reason: 'structural_conflict',
+          message: '',
+          deviceConflict: { summary: 'CVC', evidence },
+        },
+      ],
+      day + 'T15:00:00Z',
+      record
+    );
+  record.rayenSync!.coverage = conflict('first');
+  render(modal());
+  expect(screen.getByText('Eloísa · CVC')).toBeVisible();
+  verify();
+  click('Confirmar dispositivos vigentes');
+  await screen.findByText(/Revisión guardada/);
+  record.beds.R1!.deviceReview = patchRecord.mock.calls[0]![0]['beds.R1.deviceReview'];
+  record.rayenSync!.runId = 'next';
+  expect(recoveryCases(record)).toHaveLength(0);
+  record.rayenSync!.coverage = conflict('different');
+  expect(recoveryCases(record)).toHaveLength(1);
+  expect(() =>
+    rebuildClinicalEnrichmentOperations({
+      baseRecord: base,
+      currentRecord: record,
+      operations: [
+        {
+          target: { censusDate: day, bedId: 'R1', clinicalEpisodeId: 'one' },
+          patch: { 'beds.R1.devices': [] },
+        },
+      ],
+    })
+  ).toThrow(/campo clínico/);
+});
+it('keeps Resolver available on a device-only retry with one patient, without hiding permission failures', () => {
+  const error = {
+    bedId: 'R1',
+    clinicalEpisodeId: 'one',
+    source: 'devices' as const,
+    reason: 'source_timeout' as const,
+    message: '',
+  };
+  const summary = { total: 1, patched: 0, errors: [error] };
+  expect(resolveClinicalStageResult(record, record, undefined, summary, false).status).toBe(
+    'partial'
+  );
+  expect(
+    resolveClinicalStageResult(
+      record,
+      record,
+      undefined,
+      { ...summary, errors: [{ ...error, cause: 'permission_denied' }] },
+      false
+    ).status
+  ).toBe('failed');
 });

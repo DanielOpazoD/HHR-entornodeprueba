@@ -278,6 +278,7 @@ const issueReasonLabel: Record<
 
 export const presentRayenCoverageIssue = (issue: RayenSyncCoverageIssue): string => {
   const scope = issue.bedId === '*' ? 'General' : `Cama ${issue.bedId}`;
+  if (issue.deviceConflict) return scope + ' · Dispositivos distintos de los confirmados en HHR.';
   const detail = issue.source === 'cudyr' ? issue.cudyrRecovery : undefined;
   const label =
     detail?.kind === 'read_failed' &&
