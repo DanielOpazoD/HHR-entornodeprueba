@@ -100,6 +100,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     confirmStaffingProposal,
     dismissStaffingProposal,
     engineHost,
+    preloadEngine,
   } = useRayenImport(selectedDate);
 
   // La política global llega por suscripción y parte en `loading`. Ningún intento puede
@@ -151,6 +152,8 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   // rewriting a contextual terminal outcome as an active synchronization.
   const captureBlocked = mainWorking || fill.running;
   const syncProtected = useCensusSyncProtection();
+  const syncDisabled = !canSync || mainWorking || syncProtected;
+  const warmSync = syncDisabled ? undefined : preloadEngine;
   const working = captureBlocked || isStaffingProposalBusy || syncProtected;
   const history = React.useMemo(
     () =>
@@ -381,7 +384,9 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           <button
             type="button"
             onClick={() => void handleSync()}
-            disabled={!canSync || mainWorking || syncProtected}
+            disabled={syncDisabled}
+            onPointerEnter={warmSync}
+            onFocus={warmSync}
             aria-busy={mainWorking || extension.connection === 'checking'}
             title={
               // La política se antepone a la extensión: sin política confirmada

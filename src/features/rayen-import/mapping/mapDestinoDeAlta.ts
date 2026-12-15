@@ -4,7 +4,7 @@
  * traslado) that the gestión de camas JSON lookup did not expose. Text-based, accent-insensitive.
  */
 
-import type { DischargeKind } from './dischargeMapping';
+import type { DischargeKind } from '../contracts/egresoReport';
 import { removeAccents } from '@/utils/stringUtils';
 
 export interface DestinoDischarge {

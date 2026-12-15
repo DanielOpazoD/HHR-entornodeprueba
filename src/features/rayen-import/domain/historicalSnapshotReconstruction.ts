@@ -7,7 +7,7 @@ import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnap
 import { mapRayenBed } from '../mapping/bedMapping';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import {
-  firstPatientFlowTimestamp,
+  parsePatientFlowTimeline,
   latestPatientFlowPlacement,
   patientIdentifierFromFlowReport,
 } from '../mapping/parsePatientFlow';
@@ -66,8 +66,7 @@ const mapWithConcurrency = async <T, R>(
   return results;
 };
 type ReconstructionEntry =
-  | { encounter: RayenEncounter; conflict?: never }
-  | { encounter?: never; conflict: ConflictEntry };
+  { encounter: RayenEncounter; conflict?: never } | { encounter?: never; conflict: ConflictEntry };
 
 interface HistoricalClinicalCribCandidate {
   candidate: HistoricalCandidate;
@@ -292,9 +291,10 @@ export const reconstructHistoricalSnapshotAtClose = async (
           conflict: unresolvedConflict(encounter, 'el RUN del informe no coincide.'),
         } satisfies ReconstructionEntry;
       }
-      const placement = latestPatientFlowPlacement(text, { notAfter: cutoff });
+      const timeline = parsePatientFlowTimeline(text);
+      const placement = latestPatientFlowPlacement(timeline, { notAfter: cutoff });
       if (!placement) {
-        const firstMovementAt = firstPatientFlowTimestamp(text);
+        const firstMovementAt = timeline?.[0]?.changedAt;
         if (firstMovementAt && firstMovementAt > cutoff) return null;
         const recovered = await recoverLocalBedFromDischarge(
           candidate,
