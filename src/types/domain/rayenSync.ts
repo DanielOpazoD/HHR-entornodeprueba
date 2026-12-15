@@ -438,6 +438,7 @@ export interface RayenBedCollisionResolutionReceipt {
 
 /** A user's verification of this day's evidence, separate from the import result. */
 export type RayenReviewAnswer = {
+  runId?: string;
   day: string;
   at: string;
   by: string;

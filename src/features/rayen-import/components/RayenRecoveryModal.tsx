@@ -7,8 +7,14 @@ import { useReviewedBedMove } from '../hooks/useReviewedBedMove';
 import { useBedAudit } from '@/hooks/useBedAudit';
 import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
 import { RayenMovementReview } from './RayenMovementReview';
-import { movementOptions, movementPatch } from '../domain/movementReview';
+import {
+  movementOptions,
+  movementPatch,
+  reversibleMove,
+  type RecentMove,
+} from '../domain/movementReview';
 import type { ReviewExit } from '../domain/rayenRecoveryCases';
+import { applyPatches } from '@/utils/patchUtils';
 import { useRef, useState } from 'react';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -61,6 +67,8 @@ export function RayenRecoveryModal({
   const [actor] = useState(currentUser?.uid);
   const locked = useCensusSyncProtection();
   const [editing, setEditing] = useState('');
+  const [lastMove, setLastMove] = useState<RecentMove>();
+  const [undoing, setUndoing] = useState(false);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   const [message, setMessage] = useState('');
@@ -70,6 +78,12 @@ export function RayenRecoveryModal({
     ...cases,
     ...decisions.flatMap(row => (row.correction ? [row.correction] : [])),
   ].find(c => recoveryCaseKey(c) === editing);
+  const undoItem =
+    lastMove && record && actor
+      ? decisions.find(
+          row => row.correction && reversibleMove(record, lastMove, row.correction, actor)
+        )?.correction
+      : undefined;
   const canWrite = () =>
     !!actor &&
     actor === currentUser?.uid &&
@@ -96,12 +110,14 @@ export function RayenRecoveryModal({
       exit,
       swapKey,
       document,
+      undo,
     }: {
       decision?: DeviceDecision;
       target?: string;
       exit?: Parameters<ReviewExit>[0];
       swapKey?: string;
       document?: string;
+      undo?: RecentMove;
     }
   ) {
     if (!record || !currentUser || working.current || !canWrite()) return;
@@ -115,6 +131,7 @@ export function RayenRecoveryModal({
       const base = current(item);
       if (!base || base.lastUpdated !== record.lastUpdated) throw new Error();
       if (item.kind !== 'devices' && !stability?.canPerformActions) throw new Error();
+      if (undo && (!actor || !reversibleMove(base, undo, item, actor))) throw new Error();
       if (exit) {
         const allowed = () => {
           const latest = current(item);
@@ -129,6 +146,7 @@ export function RayenRecoveryModal({
       const path = prefix + reviewField[item.kind];
       const at = new Date().toISOString();
       const patch: DailyRecordPatch = {};
+      let moved;
       const receipt = {
         episode: item.episode,
         day,
@@ -170,7 +188,7 @@ export function RayenRecoveryModal({
           sourceEvidence: item.sourceEvidence ?? '',
         };
       } else if (target && target !== item.bed) {
-        await moveBed(base, item, target, receipt, session, swapKey);
+        moved = await moveBed(base, item, target, receipt, session, swapKey);
       } else {
         if (!target) throw new Error();
         Object.assign(patch, movementPatch(base, item, target, receipt));
@@ -183,6 +201,19 @@ export function RayenRecoveryModal({
         });
       session.check();
       saved = true;
+      setUndoing(false);
+      setLastMove(
+        !undo && target && target !== item.bed
+          ? {
+              at,
+              from: item.bed,
+              to: target,
+              episode: item.episode,
+              runId: item.runId,
+              peerKey: swapKey,
+            }
+          : undefined
+      );
       if (target && target !== item.bed) {
         const other = base.beds[target];
         if (swapKey && other)
@@ -213,8 +244,16 @@ export function RayenRecoveryModal({
           item.patient.rut
         );
       }
-      setEditing('');
-      setMessage('Revisión guardada en HHR. Se conserva el resultado original de Eloísa.');
+      // Only navigate after confirmation. The key must still match a live case;
+      // never keep a patient snapshot or auto-confirm the following question.
+      const remaining = item.correctingAt ? [] : recoveryCases(moved ?? applyPatches(base, patch));
+      const next = remaining.find(c => c.episode === item.episode) ?? remaining[0];
+      setEditing(next ? recoveryCaseKey(next) : '');
+      setMessage(
+        undo
+          ? 'Cambio de cama deshecho. La corrección quedó en el historial.'
+          : 'Revisión guardada en HHR.'
+      );
     } catch {
       if (saved) {
         setEditing('');
@@ -241,7 +280,66 @@ export function RayenRecoveryModal({
       dataTestId="rayen-recovery"
     >
       <div className="space-y-3 text-sm text-slate-700">
-        {message && <p role="status">{message}</p>}
+        {busy ? <p role="status">Guardando…</p> : message && <p role="status">{message}</p>}
+        {lastMove && undoItem && !busy && canWrite() && stability?.canPerformActions && (
+          <div className="flex flex-wrap items-center gap-2 rounded bg-slate-50 p-2 text-xs">
+            {undoing ? (
+              <>
+                <span>
+                  ¿Devolver a {undoItem.patient.patientName} de {lastMove.to} a {lastMove.from}
+                  {lastMove.peerKey
+                    ? ' y a ' + record?.beds[lastMove.from]?.patientName + ' a ' + lastMove.to
+                    : ''}
+                  ?
+                </span>
+                <button
+                  type="button"
+                  className="rounded bg-teal-700 px-3 py-2 font-semibold text-white"
+                  onClick={() =>
+                    void confirm(undoItem, {
+                      target: lastMove.from,
+                      swapKey: lastMove.peerKey,
+                      undo: lastMove,
+                    })
+                  }
+                >
+                  Confirmar devolución
+                </button>
+                <button type="button" className="underline" onClick={() => setUndoing(false)}>
+                  Cancelar
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="font-semibold text-teal-800 underline"
+                onClick={() => setUndoing(true)}
+              >
+                Deshacer {lastMove.peerKey ? 'intercambio' : 'cambio de cama'} · {lastMove.from} →{' '}
+                {lastMove.to}
+              </button>
+            )}
+          </div>
+        )}
+        {selected && !selected.correctingAt && (
+          <p className="text-xs font-medium text-teal-800">
+            {cases.length === 1
+              ? 'Última situación pendiente'
+              : cases.length + ' situaciones pendientes'}
+          </p>
+        )}
+        {selected && !selected.correctingAt && cases.length > 1 && (
+          <button
+            type="button"
+            className="text-xs underline"
+            onClick={() => {
+              setEditing('');
+              setMessage('');
+            }}
+          >
+            Ver todas las situaciones
+          </button>
+        )}
         {!cases.length && !busy && <p>Sin acciones pendientes en este censo.</p>}
         {!selected && decisions.length > 0 && (
           <details className="rounded-lg bg-slate-50 p-3" open={!cases.length}>
@@ -274,6 +372,7 @@ export function RayenRecoveryModal({
                       disabled={busy || !canWrite()}
                       onClick={() => {
                         setMessage('');
+
                         setEditing(recoveryCaseKey(row.correction!));
                       }}
                     >
@@ -288,7 +387,10 @@ export function RayenRecoveryModal({
         {(selected ? [selected] : cases).map(item => {
           const [title, edit] = actions[item.kind];
           const disabled =
-            busy || !canWrite() || (item.kind !== 'devices' && !stability?.canPerformActions);
+            busy ||
+            (undoing && !!undoItem) ||
+            !canWrite() ||
+            (item.kind !== 'devices' && !stability?.canPerformActions);
           return (
             <section key={recoveryCaseKey(item)} className="rounded-lg border border-slate-200 p-3">
               <h3 className="font-semibold text-slate-900">
@@ -337,6 +439,7 @@ export function RayenRecoveryModal({
                     disabled={disabled}
                     onClick={() => {
                       setMessage('');
+
                       setEditing(recoveryCaseKey(item));
                     }}
                   >

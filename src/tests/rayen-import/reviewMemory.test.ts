@@ -11,7 +11,11 @@ import {
   type RecoveryCase,
 } from '@/features/rayen-import/domain/rayenRecoveryCases';
 import { signReview, ownerKey, reviewApplies } from '@/features/rayen-import/domain/reviewReceipt';
-import { movementPatch, movementOptions } from '@/features/rayen-import/domain/movementReview';
+import {
+  movementPatch,
+  movementOptions,
+  reversibleMove,
+} from '@/features/rayen-import/domain/movementReview';
 import { reviewHistory } from '@/features/rayen-import/domain/reviewHistory';
 import { identityPatch, canConfirmIdentity } from '@/features/rayen-import/domain/identityReview';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
@@ -276,26 +280,91 @@ describe('Decisiones por episodio', () => {
     encounter.run = '111111111';
     expect(plan().conflicts[0]?.diagnostic?.source).toBe('identity');
   });
+  it('solo permite devolver a ambos ocupantes originales con la misma sesión de revisión', () => {
+    const r = make();
+    const item = recoveryCases(r).find(i => i.kind === 'bed')!;
+    const peerKey = ownerKey(r.beds.R2!);
+    const saved = applyPatches(r, movementPatch(r, item, 'R2', sign(item), peerKey));
+    const correction = reviewHistory(saved).find(
+      row => row.correction?.kind === 'bed' && row.correction.episode === item.episode
+    )!.correction!;
+    const undo = { at, from: 'R1', to: 'R2', episode: item.episode, runId: item.runId, peerKey };
+    expect(reversibleMove(saved, undo, correction, 'A')).toBe(true);
+    expect(reversibleMove(saved, undo, correction, 'B')).toBe(false);
+    const peer = saved.beds.R1!;
+    for (const change of [
+      { isBlocked: true },
+      { clinicalEpisodeId: 'another' },
+      { bedReview: undefined },
+      { clinicalCrib: patient('R3') },
+    ]) {
+      saved.beds.R1 = { ...peer, ...change };
+      expect(reversibleMove(saved, undo, correction, 'A')).toBe(false);
+    }
+    saved.beds.R1 = peer;
+    saved.rayenSync!.runId = 'new';
+    expect(reversibleMove(saved, undo, correction, 'A')).toBe(false);
+  });
+  it('mide los intentos conservados, omite tiempos inválidos y cuenta una sola vez un intercambio', async () => {
+    const r = make();
+    const item = recoveryCases(r).find(i => i.kind === 'bed')!;
+    const patch = movementPatch(r, item, 'R2', sign(item), ownerKey(r.beds.R2!));
+    const saved = applyPatches(r, patch);
+    const complete = {
+      id: 'auto',
+      startedAt: at,
+      completedAt: day + 'T16:00:04Z',
+      by: 'Demo',
+      status: 'complete' as const,
+      policy: { mode: 'auto' as const, revision: 1 },
+    };
+    saved.rayenSyncHistory = [
+      complete,
+      { ...complete, id: day, completedAt: day + 'T16:00:06Z' },
+      {
+        ...complete,
+        id: 'bootstrap',
+        reviewRequirement: 'day_bootstrap',
+        completedAt: day + 'T15:59:00Z',
+      },
+    ];
+    const report = await recurringIssues(
+      day,
+      async date => (date === day ? saved : undefined),
+      () => {}
+    );
+    expect(report).toMatchObject({
+      attempts: 3,
+      decisions: 1,
+      automatic: 1,
+      timed: 2,
+      averageSeconds: 5,
+    });
+    expect(JSON.stringify(report)).not.toContain('Demo');
+  });
   it('cuenta una vez por intento y día con cobertura incompleta y corta al cambiar sesión', async () => {
     const r = make(),
       event = r.rayenSyncHistory![0]!;
     const read = vi.fn(async (date: string) => {
       if (date === '2026-12-12') throw new Error();
-      return date === '2026-12-13' ? [{ ...event, id: 'prior' }] : undefined;
+      if (date === day) return { ...r, rayenSyncHistory: [event, event] };
+      return date === '2026-12-13'
+        ? { ...r, date, rayenSyncHistory: [{ ...event, id: 'prior' }] }
+        : undefined;
     });
-    const report = await recurringIssues(day, [event, event], read, () => {});
+    const report = await recurringIssues(day, read, () => {});
     expect(report).toMatchObject({ days: 2, attempts: 2, unavailable: 1 });
     expect(report.rows.find(row => row.cause === 'census / bed-difference')).toMatchObject({
       count: 2,
       days: 2,
     });
     expect(JSON.stringify(report)).not.toContain('episode-R1');
-    expect(read).toHaveBeenCalledTimes(6);
+    expect(read).toHaveBeenCalledTimes(7);
     await expect(
-      recurringIssues(day, [event], read, () => {
+      recurringIssues(day, read, () => {
         throw new Error('Otra sesión');
       })
     ).rejects.toThrow();
-    expect(read).toHaveBeenCalledTimes(6);
+    expect(read).toHaveBeenCalledTimes(7);
   });
 });

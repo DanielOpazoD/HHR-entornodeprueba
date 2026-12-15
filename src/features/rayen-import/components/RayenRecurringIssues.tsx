@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useRepositories } from '@/context/RepositoryContext';
+import { useDailyRecordRecordReader } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import type { RayenSyncEvent } from '@/types/domain/rayenSync';
+import { MAX_RAYEN_SYNC_HISTORY, type RayenSyncEvent } from '@/types/domain/rayenSync';
 import { recurringIssues } from '../domain/recurringIssues';
 import { formatClinicalDayMonthYearClock } from '@/utils/clinicalTimeZone';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
@@ -23,6 +24,8 @@ const labels: Record<string, string> = {
 function Report({ day, history }: Props) {
   const [dailyRecord] = useState(useRepositories().dailyRecord);
   const { role } = useAuth();
+  const readRecord = useDailyRecordRecordReader();
+  const [getCurrent] = useState(() => readRecord);
   const [report, setReport] = useState<Awaited<ReturnType<typeof recurringIssues>>>();
   const [failed, setFailed] = useState(false);
   const allowed = isAdminAppRole(role);
@@ -30,13 +33,13 @@ function Report({ day, history }: Props) {
     if (!allowed) return;
     const controller = new AbortController();
     const session = guardAuthoringSession({ signal: controller.signal });
+    const current = getCurrent?.();
     void recurringIssues(
       day,
-      history,
-      async date => {
-        const record = await dailyRecord.getAuthoritativeForDate(date);
-        return record?.date === date ? record.rayenSyncHistory : undefined;
-      },
+      async date =>
+        date === day && current?.date === day
+          ? { ...current, rayenSyncHistory: history }
+          : dailyRecord.getAuthoritativeForDate(date),
       session.check
     )
       .then(result => {
@@ -46,7 +49,7 @@ function Report({ day, history }: Props) {
         if (session.isCurrent()) setFailed(true);
       });
     return () => controller.abort();
-  }, [allowed, dailyRecord, day, history]);
+  }, [allowed, dailyRecord, day, history, getCurrent]);
   if (!allowed) return null;
   if (failed) return <p role="status">Consulta incompleta. Vuelve a abrir el informe.</p>;
   if (!report) return <p role="status">Consultando historial…</p>;
@@ -55,6 +58,40 @@ function Report({ day, history }: Props) {
       <p>
         {formatRayenSyncTargetDate(addCalendarDays(day, -6))} al {formatRayenSyncTargetDate(day)} ·{' '}
         {report.days} de 7 días con historial · {report.attempts} intentos conservados
+      </p>
+      <dl className="grid grid-cols-1 gap-2 rounded-md bg-white p-2 sm:grid-cols-3">
+        <div>
+          <dt>Completas en automático</dt>
+          <dd className="font-semibold text-teal-800">
+            {report.attempts
+              ? Math.round((100 * report.automatic) / report.attempts) +
+                ' % · ' +
+                report.automatic +
+                ' de ' +
+                report.attempts
+              : 'Sin intentos'}
+          </dd>
+        </div>
+        <div>
+          <dt>Decisiones en Resolver</dt>
+          <dd className="font-semibold text-teal-800">{report.decisions}</dd>
+        </div>
+        <div>
+          <dt>Duración media</dt>
+          <dd className="font-semibold text-teal-800">
+            {report.averageSeconds === null
+              ? 'Sin tiempos'
+              : report.averageSeconds.toLocaleString('es-CL', { maximumFractionDigits: 1 }) +
+                ' s · ' +
+                report.timed +
+                ' mediciones'}
+          </dd>
+        </div>
+      </dl>
+      <p>
+        Se conservan hasta {MAX_RAYEN_SYNC_HISTORY} intentos por día. El porcentaje cuenta los
+        completos en modo automático sin revisión registrada. Un intercambio cuenta como una
+        decisión.
       </p>
       {!!report.unavailable && (
         <p>Consulta incompleta · {report.unavailable} días sin conexión al registro.</p>

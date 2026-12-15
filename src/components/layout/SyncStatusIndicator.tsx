@@ -14,12 +14,12 @@ const SYNC_STATUS_IDLE_SLOT_CLASS =
   'hidden sm:flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border border-transparent px-0 py-0 text-[10px] font-semibold uppercase tracking-wider invisible';
 
 const SYNC_STATUS_ACTIVE_SLOT_CLASS =
-  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-wider transition-colors duration-200';
+  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-normal transition-colors duration-200';
 
 export const SyncStatusIndicator: React.FC = () => {
   const { syncStatus, lastSyncTime } = useDailyRecordStatus();
 
-  if (syncStatus === 'idle' || syncStatus === 'saved') {
+  if (syncStatus === 'idle' || (syncStatus === 'saved' && !lastSyncTime)) {
     return (
       <div
         className={SYNC_STATUS_IDLE_SLOT_CLASS}
@@ -31,6 +31,16 @@ export const SyncStatusIndicator: React.FC = () => {
 
   const getStatusConfig = () => {
     switch (syncStatus) {
+      case 'saved':
+        return {
+          icon: Cloud,
+          text: 'Guardado',
+          bgColor: 'bg-emerald-500/10',
+          borderColor: 'border-emerald-300/25',
+          textColor: 'text-emerald-100',
+          iconColor: 'text-emerald-200',
+          animate: false,
+        };
       case 'saving':
         return {
           icon: RefreshCw,
@@ -44,7 +54,7 @@ export const SyncStatusIndicator: React.FC = () => {
       case 'local':
         return {
           icon: CloudOff,
-          text: 'Local',
+          text: 'Pendiente',
           bgColor: 'bg-amber-500/20',
           borderColor: 'border-amber-400/50',
           textColor: 'text-amber-100',
@@ -79,10 +89,14 @@ export const SyncStatusIndicator: React.FC = () => {
 
   const timeString =
     syncStatus === 'local'
-      ? 'Guardado en este equipo; pendiente de sincronizar.'
-      : lastSyncTime
-        ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-        : 'Esperando conexión…';
+      ? 'Guardado en este equipo. Falta confirmar el envío.'
+      : syncStatus === 'saved'
+        ? 'El servidor confirmó el guardado.'
+        : syncStatus === 'saving'
+          ? 'Enviando cambios al servidor…'
+          : lastSyncTime
+            ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+            : 'Esperando conexión…';
 
   const isActionable = syncStatus === 'local' || syncStatus === 'error';
   const ariaLabel = isActionable

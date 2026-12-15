@@ -67,6 +67,54 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
   return { beds, exits, swaps };
 }
 
+export type RecentMove = {
+  from: string;
+  to: string;
+  episode: string;
+  at: string;
+  runId: string;
+  peerKey?: string;
+};
+
+// Only the last confirmed move in the open dialog can be reversed. Use the
+// occupants as they are now, never a saved copy of their clinical fields.
+export function reversibleMove(
+  record: DailyRecord,
+  move: RecentMove,
+  item: RecoveryCase,
+  actor: string
+) {
+  const { from, to, episode, at, runId, peerKey } = move;
+  const occupant = record.beds[to];
+  const peer = record.beds[from];
+  const review = occupant?.bedReview;
+  if (
+    item.kind !== 'bed' ||
+    item.bed !== to ||
+    item.episode !== episode ||
+    item.correctingAt !== at ||
+    !review ||
+    review.at !== at ||
+    review.actorId !== actor ||
+    review.confirmedBedId !== to ||
+    review.day !== record.date ||
+    review.runId !== runId ||
+    (record.rayenSync?.runId && record.rayenSync.runId !== runId)
+  )
+    return false;
+  const options = movementOptions(record, item);
+  if (!options) return false;
+  if (!peerKey) return options.beds.some(b => b.id === from);
+  return (
+    !!peer &&
+    ownerKey(peer) === peerKey &&
+    peer.bedReview?.at === at &&
+    peer.bedReview.actorId === actor &&
+    peer.bedReview.confirmedBedId === from &&
+    options.swaps.some(b => b.id === from)
+  );
+}
+
 export function movementPatch(
   record: DailyRecord,
   item: RecoveryCase,
