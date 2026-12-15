@@ -38,9 +38,9 @@ const RayenSyncQueueDetails = lazyWithRetry(() =>
   import('./RayenSyncQueueDetails').then(module => ({ default: module.RayenSyncQueueDetails }))
 );
 
-const RayenRecoveryModal = lazyWithRetry(() =>
-  import('./RayenRecoveryModal').then(module => ({ default: module.RayenRecoveryModal }))
-);
+const loadRecovery = () =>
+  import('./RayenRecoveryModal').then(module => ({ default: module.RayenRecoveryModal }));
+const RayenRecoveryModal = lazyWithRetry(loadRecovery);
 
 const SYNC_QUEUE_PAGE_SIZE = 12;
 
@@ -168,6 +168,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     !staffingReviewOpen &&
     targetDate === historyTargetDate &&
     execution?.stage?.type !== 'failed';
+  // Only warm the code when there is something to resolve. Opening still owns retry and errors.
+  React.useEffect(() => {
+    if (offerReview) void loadRecovery().catch(() => undefined);
+  }, [offerReview]);
   const handleSync = React.useCallback(
     async (options?: RayenImportCaptureOptions): Promise<RayenImportTriggerOutcome> => {
       if (!policyReady || preflightRef.current) return 'blocked';
@@ -415,15 +419,15 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         </div>
       </div>
 
-      {reviewDay && reviewDay === historyTargetDate && !isPreviewOpen && (
-        <React.Suspense fallback={null}>
+      <React.Suspense fallback={null}>
+        {reviewDay && reviewDay === historyTargetDate && !isPreviewOpen && (
           <RayenRecoveryModal
             onReviewExit={onReviewExit}
             day={reviewDay}
             onClose={() => setReviewDay(null)}
           />
-        </React.Suspense>
-      )}
+        )}
+      </React.Suspense>
       <RayenImportToolbarModals
         isAdmin={isAdmin}
         isPreviewOpen={isPreviewOpen}

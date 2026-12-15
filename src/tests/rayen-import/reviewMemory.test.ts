@@ -119,6 +119,26 @@ function confirmed() {
   return r;
 }
 describe('Decisiones por episodio', () => {
+  it('bloquea episodios repetidos entre camas y cuna hasta que la asignación vuelve a ser única', () => {
+    const r = make();
+    const signed = confirmed();
+    for (const record of [r, signed]) {
+      const duplicate = { ...patient('R3'), clinicalEpisodeId: record.beds.R1!.clinicalEpisodeId };
+      record.beds.R2!.clinicalCrib = { ...duplicate };
+      record.beds.R3 = duplicate;
+    }
+    for (const record of [r, signed]) {
+      expect(recoveryCases(record)).toEqual([]);
+      expect(reviewHistory(record).some(row => row.correction)).toBe(false);
+      record.beds.R3 = createEmptyPatient('R3');
+      expect(recoveryCases(record)).toEqual([]);
+      expect(reviewHistory(record).some(row => row.correction)).toBe(false);
+      delete record.beds.R2!.clinicalCrib;
+    }
+    expect(recoveryCases(r)).toHaveLength(3);
+    expect(reviewHistory(signed).filter(row => row.correction)).toHaveLength(3);
+  });
+
   it('conserva tres respuestas después de dos copias consecutivas y reabre solo la evidencia diferente', () => {
     const first = confirmed();
     expect(recoveryCases(first)).toEqual([]);

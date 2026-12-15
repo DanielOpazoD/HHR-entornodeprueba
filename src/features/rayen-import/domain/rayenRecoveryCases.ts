@@ -7,7 +7,11 @@ import type {
   RayenSyncEvent,
   RayenSyncStructuralIssueReason,
 } from '@/types/domain/rayenSync';
-import { collectClinicalFillCandidates } from './clinicalFillCandidates';
+import {
+  collectClinicalFillCandidates,
+  uniqueClinicalEpisodes,
+  type ClinicalFillCandidate,
+} from './clinicalFillCandidates';
 import { fingerprint } from './clinicalIncrementalSync';
 
 export const deviceEvidence = (patient: PatientData) =>
@@ -134,7 +138,11 @@ const dischargeBed = (record: DailyRecord, from: string, key?: string, episode?:
   return candidates.length === 1 ? candidates[0]?.[0] : undefined;
 };
 
-const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
+const deviceTarget = (
+  record: DailyRecord,
+  issue: RayenSyncCoverageIssue,
+  findEpisode: (episode: string) => ClinicalFillCandidate | null | undefined
+) => {
   if (!isReviewableDeviceIssue(issue)) return;
   const context = issue.diagnostic;
   const episode = context?.clinicalEpisodeId;
@@ -142,10 +150,8 @@ const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
   const key = issue.bedId === '*' ? context.bedId : issue.bedId;
   if (!key || (context.bedId && context.bedId !== key)) return;
   // The reader uses the parent's bed id for both occupants. Older snapshots may use C-.
-  const matches = collectClinicalFillCandidates(record, [episode]);
-  const match = matches[0];
+  const match = findEpisode(episode);
   if (
-    matches.length !== 1 ||
     !match ||
     (key !== match.bedId &&
       !(match.clinicalCrib && key === 'C-' + match.bedId) &&
@@ -161,6 +167,11 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
   const runId = sync.runId;
   const event = record.rayenSyncHistory?.find(entry => entry.id === runId);
   if (event?.sourceDate && event.sourceDate !== record.date) return [];
+  let episodes: ReturnType<typeof uniqueClinicalEpisodes> | undefined;
+  const findEpisode = (episode: string) => {
+    episodes ??= uniqueClinicalEpisodes(collectClinicalFillCandidates(record));
+    return episodes.get(episode);
+  };
   const items = new Map<string, RecoveryCase>();
   const add = (item: RecoveryCase) => {
     const { patient, kind, bed, episode, evidence } = item;
@@ -213,7 +224,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
     return true;
   };
   for (const issue of sync.coverage?.issues ?? event?.coverage?.issues ?? []) {
-    const target = deviceTarget(record, issue);
+    const target = deviceTarget(record, issue, findEpisode);
     if (!target) continue;
     const { patient, bedId, clinicalCrib } = target;
     add({
@@ -261,8 +272,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       continue;
     const patient = record.beds[bed];
     const episode = patient?.clinicalEpisodeId;
-    if (!patient || !episode || collectClinicalFillCandidates(record, [episode]).length !== 1)
-      continue;
+    if (!patient || !episode || !findEpisode(episode)) continue;
     // An incoming move often identifies the other patient. Never treat that id as the local occupant.
     const key = occupancyKey(patient);
     if (
@@ -346,7 +356,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       !patient ||
       !episode ||
       occupancyKey(patient) !== check.occupancyKey ||
-      collectClinicalFillCandidates(record, [episode]).length !== 1
+      !findEpisode(episode)
     )
       continue;
     const kind = reportedBedId ? 'bed' : 'discharge';

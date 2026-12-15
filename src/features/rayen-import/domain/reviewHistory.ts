@@ -1,7 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenReviewAnswer } from '@/types/domain/rayenSync';
-import { collectClinicalFillCandidates } from './clinicalFillCandidates';
+import { collectClinicalFillCandidates, uniqueClinicalEpisodes } from './clinicalFillCandidates';
 import {
   deviceEvidence,
   recoveryCases,
@@ -19,6 +19,8 @@ type Row = RayenReviewAnswer & {
 const titles = { devices: 'Dispositivos', bed: 'Cama', identity: 'Identidad', discharge: 'Egreso' };
 export function reviewHistory(record: DailyRecord, pending = recoveryCases(record)) {
   const rows: Row[] = [];
+  const candidates = collectClinicalFillCandidates(record);
+  const episodes = uniqueClinicalEpisodes(candidates);
   function add(patient: PatientData, bed: string, crib: boolean, closed: boolean) {
     const episode = patient.clinicalEpisodeId;
     if (!episode) return;
@@ -39,7 +41,7 @@ export function reviewHistory(record: DailyRecord, pending = recoveryCases(recor
         !patient.isBlocked &&
         !record.beds[bed]?.isBlocked &&
         reviewApplies(patient, review, record.date) &&
-        collectClinicalFillCandidates(record, [episode]).length === 1 &&
+        episodes.get(episode) &&
         !pending.some(p => p.episode === episode && (p.kind === kind || p.kind === 'identity')) &&
         (kind === 'devices' || (!crib && !patient.clinicalCrib && patient.bedMode !== 'Cuna'));
       if (canCorrect)
@@ -70,7 +72,7 @@ export function reviewHistory(record: DailyRecord, pending = recoveryCases(recor
       );
     }
   }
-  for (const { patient, bedId, clinicalCrib } of collectClinicalFillCandidates(record))
+  for (const { patient, bedId, clinicalCrib } of candidates)
     add(patient, bedId, clinicalCrib, false);
   for (const [label, list] of [
     ['Alta', record.discharges],
