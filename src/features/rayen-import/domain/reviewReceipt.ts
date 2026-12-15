@@ -26,9 +26,16 @@ export function reviewApplies(patient: PatientData, review: RayenManualReview, d
 }
 
 export const snapshotAnswer = (
-  { day, at, by, actorId, summary }: RayenManualReview,
+  { day, at, by, actorId, summary, runId }: RayenManualReview,
   fallback: string
-): RayenReviewAnswer => ({ day, at, by, actorId, summary: summary || fallback });
+): RayenReviewAnswer => ({
+  day,
+  at,
+  by,
+  actorId,
+  ...(runId && { runId }),
+  summary: summary || fallback,
+});
 
 export function signReview(
   patient: PatientData,

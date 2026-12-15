@@ -21,6 +21,27 @@ const isVersionConflict = (error: unknown): boolean =>
 
 const MAX_FRESH_RECORD_RETRIES = 2;
 
+// A CAS retry reuses the captured evidence. Even when its proposed move or
+// discharge looks identical, it must not undo a more recent manual answer.
+function hasNewDecision(base: DailyRecord, fresh: DailyRecord, diff: CensusImportDiff) {
+  const beds = new Set([
+    ...(diff.moves ?? []).flatMap(move => [move.fromBedId, move.toBedId]),
+    ...(diff.discharges ?? []).map(exit => exit.bedId),
+    ...(diff.admissions ?? []).map(entry => entry.bedId),
+    ...(diff.updates ?? []).map(entry => entry.bedId),
+  ]);
+  return [...beds].some(bed => {
+    const before = base.beds?.[bed];
+    const after = fresh.beds?.[bed];
+    return (['identityReview', 'bedReview', 'dischargeReview'] as const).some(field => {
+      const answer = after?.[field];
+      return (
+        !!answer && answer.episode === after?.clinicalEpisodeId && answer.at !== before?.[field]?.at
+      );
+    });
+  });
+}
+
 const comparableStructuralPlan = (diff: CensusImportDiff) => ({
   neonatalSourceChanges: diff.neonatalSourceChanges ?? [],
   neonatalPlacementReviews: diff.neonatalPlacementReviews ?? [],
@@ -168,6 +189,10 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
       const fresh = await getFreshRecord();
       session.check();
       if (!fresh) throw error;
+      if (hasNewDecision(candidate, fresh, candidateDiff))
+        throw new ConcurrencyError(
+          'El equipo confirmó una decisión durante la sincronización. Vuelve a sincronizar para usar los datos actuales.'
+        );
       const rawReplannedDiff = await replanDiff(fresh);
       session.check();
       let replannedDiff: CensusImportDiff;

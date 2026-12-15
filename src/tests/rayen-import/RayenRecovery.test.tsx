@@ -362,6 +362,32 @@ const movementRecord = (reportedBedId?: string) => {
     movementChecks: [{ bedId: 'R1', occupancyKey: occupancyKey(record.beds.R1!), reportedBedId }],
   };
 };
+it('opens the next pending question only after saving and never confirms it implicitly', async () => {
+  movementRecord();
+  record.rayenSync!.coverage!.issues = [issue()];
+  let release!: () => void;
+  patchRecord.mockImplementationOnce(
+    () =>
+      new Promise<void>(resolve => {
+        release = resolve;
+      })
+  );
+  const view = render(modal());
+  verify();
+  click('Confirmar dispositivos vigentes');
+  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
+  expect(screen.getByText('Guardando…')).toBeVisible();
+  expect(screen.queryByText('¿Sigue hospitalizado?')).toBeNull();
+  record.beds.R1!.deviceReview = patchRecord.mock.calls[0]![0]['beds.R1.deviceReview'];
+  view.rerender(modal());
+  release();
+  await screen.findByText(/Revisión guardada/);
+  expect(await screen.findByText('¿Sigue hospitalizado?')).toBeVisible();
+  click('Resolver después');
+  expect(screen.getByText('Revisar egreso')).toBeVisible();
+  expect(patchRecord).toHaveBeenCalledTimes(1);
+});
+
 it('records hospitalization only on confirmation and reopens a new report for that episode', async () => {
   movementRecord();
   render(modal());

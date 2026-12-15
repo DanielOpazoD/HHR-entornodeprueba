@@ -27,6 +27,14 @@ describe('layout SyncStatusIndicator', () => {
     }
   );
 
+  it('shows a confirmed save in the same slot without a queue action', () => {
+    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saved', lastSyncTime: new Date() });
+    render(<SyncStatusIndicator />);
+    expect(screen.getByRole('status', { name: /servidor confirmó/ })).toHaveClass('sm:w-[88px]');
+    expect(screen.getByText('Guardado')).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('shows a clickable local-only status button that opens the local sync queue', () => {
     mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'local', lastSyncTime: null });
     const onOpenQueue = vi.fn();
@@ -37,7 +45,7 @@ describe('layout SyncStatusIndicator', () => {
     const indicator = screen.getByTestId('sync-status-indicator-slot');
     expect(indicator.tagName).toBe('BUTTON');
     expect(indicator).not.toHaveClass('invisible');
-    expect(screen.getByText('Local')).toBeInTheDocument();
+    expect(screen.getByText('Pendiente')).toBeInTheDocument();
 
     fireEvent.click(indicator);
     expect(onOpenQueue).toHaveBeenCalledOnce();

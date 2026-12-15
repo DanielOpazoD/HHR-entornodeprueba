@@ -1,3 +1,4 @@
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -97,6 +98,46 @@ describe('applyConfirmedRayenImport', () => {
     expect(finalizeHistoricalDischarges).not.toHaveBeenCalled();
   });
 
+  it('does not replay a discharge captured before a new stay decision on that bed', async () => {
+    const base = record('stale');
+    const fresh = record('fresh');
+    const patient = { ...createEmptyPatient('R1'), clinicalEpisodeId: 'one', patientName: 'Demo' };
+    base.beds.R1 = patient;
+    fresh.beds.R1 = {
+      ...patient,
+      dischargeReview: {
+        episode: 'one',
+        answer: 'hospitalized',
+        day: fresh.date,
+        at: fresh.date + 'T14:00:00Z',
+        by: 'Demo',
+        actorId: 'A',
+        evidence: 'missing',
+        runId: 'sync',
+      },
+    };
+    const applyDiff = vi.fn().mockRejectedValue(new ConcurrencyError('Cambió el censo'));
+    const replanDiff = vi.fn();
+    const diff = structuralDiff({
+      discharges: [{ bedId: 'R1', encounterId: 'one' } as CensusImportDiff['discharges'][number]],
+    });
+    await expect(
+      applyConfirmedRayenImport({
+        applyPreviousDays: false,
+        base,
+        diff,
+        dailyRecord: {} as DailyRecordRepositoryPort,
+        isAdmin: false,
+        ensureRun: vi.fn(),
+        applyDiff,
+        getFreshRecord: async () => fresh,
+        replanDiff,
+        createId: () => 'id',
+      })
+    ).rejects.toThrow(/equipo confirmó/);
+    expect(applyDiff).toHaveBeenCalledTimes(1);
+    expect(replanDiff).not.toHaveBeenCalled();
+  });
   it('retries a named concurrency conflict with a record freshly loaded into the query path', async () => {
     const stale = record('stale');
     const fresh = record('fresh');

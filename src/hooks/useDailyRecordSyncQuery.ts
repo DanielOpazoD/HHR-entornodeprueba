@@ -156,9 +156,21 @@ export const useDailyRecordSyncQuery = (
 
   // 3. Status Mapping
   const patchAuthor = patchMutation.variables?.options.authoringSession;
+  // Preserve warnings from pending writes, but never present a prior day's
+  // successful save as confirmation for the selected census.
   const currentMutations = [
-    ...(isCurrentWrite(saveMutation.variables?.authoringSession) ? [saveMutation] : []),
-    ...(isCurrentWrite(patchAuthor) ? [patchMutation] : []),
+    ...(isCurrentWrite(saveMutation.variables?.authoringSession) &&
+    (!saveMutation.isSuccess ||
+      saveMutation.data?.result.state !== 'confirmed' ||
+      saveMutation.variables?.record?.date === currentDateString)
+      ? [saveMutation]
+      : []),
+    ...(isCurrentWrite(patchAuthor) &&
+    (!patchMutation.isSuccess ||
+      patchMutation.data?.result.state !== 'confirmed' ||
+      patchMutation.variables?.date === currentDateString)
+      ? [patchMutation]
+      : []),
   ];
   const syncStatus = resolveDailyRecordSyncStatus(currentMutations);
 

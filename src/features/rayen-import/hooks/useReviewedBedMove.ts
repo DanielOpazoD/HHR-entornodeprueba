@@ -26,7 +26,7 @@ export function useReviewedBedMove() {
     swapKey?: string
   ) => {
     const day = base.date;
-    await runExclusiveDailyRecordWrite(
+    return runExclusiveDailyRecordWrite(
       day,
       async dailyRecordWriteLease => {
         session.check();
@@ -89,6 +89,7 @@ export function useReviewedBedMove() {
           undefined,
           { stillCurrent: session.isCurrent, retainedProjection: !!result.localProjectionRecord }
         );
+        return confirmed;
       },
       { kind: 'structural_sync' }
     );
