@@ -48,9 +48,7 @@ export const buildPatientAnalysis = async (
   for (const date of [...dates].sort()) {
     const record = await dailyRecordRepository.getForDate(date);
     author.check();
-    if (!record) {
-      continue;
-    }
+    if (!record) throw new Error('No se pudo recuperar un día del historial.');
 
     const bedsWithPatients = Object.entries(record.beds || {}).filter(
       isPatientAnalysisOccupiedBedEntry

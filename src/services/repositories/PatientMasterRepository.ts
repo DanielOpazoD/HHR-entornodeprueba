@@ -71,6 +71,7 @@ export const createPatientMasterRepository = (
       if (snap.exists()) {
         return snap.data() as MasterPatient;
       }
+      if (snap.metadata?.fromCache) throw new Error('No se pudo confirmar el RUT en el servidor.');
     } catch (err) {
       patientMasterRepositoryLogger.error('Error fetching patient master record', err);
       throw err;
@@ -205,10 +206,11 @@ export const createPatientMasterRepository = (
 
     const path = getCollectionPath();
     try {
-      // The read by RUT is a shortcut. If it fails, the search below can still find the patient.
-      const patient = await getPatientByRut(normalizedTerm).catch(() => null);
-      if (patient) {
-        return [patient];
+      // A complete RUT is the document key. Keep the historical search fallback on read errors.
+      const rut = normalizeMasterPatientRut(normalizedTerm);
+      if (rut) {
+        const patient = await getPatientByRut(rut).catch(() => undefined);
+        if (patient !== undefined) return patient ? [patient] : [];
       }
 
       // Try bounded fullName prefix search first for both 1-word and multi-word queries
@@ -245,7 +247,7 @@ export const createPatientMasterRepository = (
         )
         .slice(0, safeLimit);
     } catch (err) {
-      patientMasterRepositoryLogger.error(`Error searching patients for "${normalizedTerm}"`, err);
+      patientMasterRepositoryLogger.error('Error searching patient index', err);
       throw err;
     }
   };
