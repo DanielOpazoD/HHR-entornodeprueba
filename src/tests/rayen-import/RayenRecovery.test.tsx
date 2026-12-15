@@ -505,3 +505,53 @@ it('keeps a confirmed location across runs and asks again only for a different r
   event.structuralReview!.movementChecks![0]!.reportedBedId = 'R3';
   expect(recoveryCases(record).map(c => c.incoming)).toEqual(['Cama R3']);
 });
+
+it('offers a seven-day report only to administrators on request', async () => {
+  const history = record.rayenSyncHistory!;
+  const view = render(
+    <RayenSyncHistoryModal isOpen history={history} targetDate={day} onClose={vi.fn()} />
+  );
+  expect(screen.queryByText(/últimos 7 días/)).toBeNull();
+  role = 'admin';
+  view.rerender(
+    <RayenSyncHistoryModal isOpen isAdmin history={history} targetDate={day} onClose={vi.fn()} />
+  );
+  click('Ver incidencias de los últimos 7 días');
+  expect(await screen.findByText(/1 de 7 días con historial/)).toBeTruthy();
+  role = 'nurse_hospital';
+  view.rerender(
+    <RayenSyncHistoryModal isOpen history={history} targetDate={day} onClose={vi.fn()} />
+  );
+  expect(screen.queryByText(/días con historial/)).toBeNull();
+});
+
+it('requires an explicit match and re-entry before correcting an episode document', async () => {
+  movementRecord();
+  record.beds.R1!.rut = '12345678-5';
+  record.rayenSyncHistory![0]!.structuralReview!.issues = [
+    {
+      bedId: 'R1',
+      reason: 'unconfirmed-principal-bed',
+      diagnostic: {
+        clinicalEpisodeId: 'one',
+        source: 'identity',
+        document: '100001314',
+        patientName: 'Demo',
+      },
+    },
+  ];
+  render(modal());
+  click('Verificar identidad');
+  const submit = screen.getByText('Confirmar RUT en HHR') as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '100001314' } });
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(submit);
+  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
+  expect(patchRecord.mock.calls[0]![0]).toMatchObject({
+    'beds.R1.rut': '10.000.131-4',
+    'beds.R1.documentManualOverride': true,
+    'beds.R1.identityReview': { actorId: 'A', episode: 'one' },
+  });
+});

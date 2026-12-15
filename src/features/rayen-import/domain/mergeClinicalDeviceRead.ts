@@ -1,3 +1,4 @@
+import { reviewApplies } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
 
 import * as z from 'zod/mini';
@@ -215,7 +216,7 @@ export const mergeClinicalDeviceRead = (
   if (
     review?.active &&
     review.episode === patient.clinicalEpisodeId &&
-    review.day === date &&
+    reviewApplies(patient, review, date) &&
     review.evidence === deviceEvidence(patient)
   ) {
     const conflict = compareReview(

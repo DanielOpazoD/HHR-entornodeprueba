@@ -5,6 +5,7 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { calculateDeviceDays } from '@/utils/clinicalStayDayUtils';
 import type { PatientData } from '@/types/domain/patient';
 import {
+  manualWithdrawals,
   validDeviceName,
   installedDevices,
   type DeviceDecision,
@@ -29,6 +30,7 @@ const options = [
 ];
 type Answer = { choice: 'Sí' | 'No' | 'No lo sé'; date?: string; customDate?: boolean };
 type Props = {
+  correcting?: boolean;
   patient: PatientData;
   day: string;
   disabled: boolean;
@@ -36,7 +38,14 @@ type Props = {
   onCancel: () => void;
 };
 
-export function RayenDeviceReview({ patient, day, disabled, onConfirm, onCancel }: Props) {
+export function RayenDeviceReview({
+  correcting,
+  patient,
+  day,
+  disabled,
+  onConfirm,
+  onCancel,
+}: Props) {
   const rows = installedDevices(patient);
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [additions, setAdditions] = useState<Installation[]>([]);
@@ -46,6 +55,20 @@ export function RayenDeviceReview({ patient, day, disabled, onConfirm, onCancel 
   const [date, setDate] = useState('');
   const today = getClinicalCalendarDateISO();
   const max = day < today ? day : today;
+  const [dates, setDates] = useState<Record<number, string>>({});
+  const removed = correcting ? manualWithdrawals(patient) : [];
+  const correctedWithdrawals = removed.flatMap(row =>
+    dates[row.index] !== undefined && dates[row.index] !== (row.removalDate ?? 'unknown')
+      ? [{ index: row.index, date: dates[row.index]! }]
+      : []
+  );
+  const invalidDate = correctedWithdrawals.some(
+    ({ date, index }) =>
+      date !== 'unknown' &&
+      (!isCalendarDate(date) ||
+        date > max ||
+        date < patient.deviceInstanceHistory![index]!.installationDate)
+  );
   const unknown = rows.some(row => answers[row.index]?.choice === 'No lo sé');
   const answered = rows.every(row => {
     const answer = answers[row.index];
@@ -83,6 +106,33 @@ export function RayenDeviceReview({ patient, day, disabled, onConfirm, onCancel 
   };
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-3 text-xs">
+      {removed.map(row => {
+        const date = dates[row.index] ?? row.removalDate ?? 'unknown';
+        return (
+          <div key={row.index} className="space-y-2 rounded bg-slate-50 p-2">
+            <label className="block">
+              Retiro de {label(row.type)} instalado el {dateText(row.installationDate)}
+              <input
+                className={field + ' ml-2'}
+                type="date"
+                min={row.installationDate}
+                max={max}
+                value={date === 'unknown' ? '' : date}
+                onChange={e => setDates({ ...dates, [row.index]: e.target.value })}
+              />
+            </label>
+            <button
+              type="button"
+              className={button}
+              aria-pressed={date === 'unknown'}
+              onClick={() => setDates({ ...dates, [row.index]: 'unknown' })}
+            >
+              Fecha desconocida
+            </button>
+          </div>
+        );
+      })}
+      {invalidDate && <p role="alert">Revisa las fechas de retiro.</p>}
       {rows.map((row, i) => {
         const answer = answers[row.index];
         const withdrawal = answer?.date;
@@ -291,8 +341,14 @@ export function RayenDeviceReview({ patient, day, disabled, onConfirm, onCancel 
               <button
                 type="button"
                 className="rounded-md bg-teal-700 px-3 py-2 font-semibold text-white disabled:opacity-50"
-                disabled={duplicate}
-                onClick={() => onConfirm({ withdrawals, additions })}
+                disabled={duplicate || invalidDate}
+                onClick={() =>
+                  onConfirm({
+                    withdrawals,
+                    additions,
+                    ...(correctedWithdrawals.length && { correctedWithdrawals }),
+                  })
+                }
               >
                 {active.length ? 'Confirmar dispositivos vigentes' : 'Confirmar sin dispositivos'}
               </button>

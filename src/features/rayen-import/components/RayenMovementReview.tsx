@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RecoveryCase, ReviewExit } from '../domain/rayenRecoveryCases';
+import { ownerKey } from '../domain/reviewReceipt';
 import { movementOptions } from '../domain/movementReview';
 
 type Exit = Parameters<ReviewExit>[0];
@@ -20,25 +21,36 @@ export function RayenMovementReview({
   item: RecoveryCase;
   disabled: boolean;
   onCancel: () => void;
-  onConfirm: (target: string) => void;
+  onConfirm: (target: string, swapKey?: string) => void;
   onExit?: (action: Exit) => void;
 }) {
-  const [answer, setAnswer] = useState<'stay' | 'move' | 'exit'>();
+  const [answer, setAnswer] = useState<'stay' | 'move' | 'exit' | 'swap'>();
   const [target, setTarget] = useState('');
   const options = movementOptions(record, item);
-  const destination = answer === 'stay' ? item.bed : options?.beds.find(b => b.id === target)?.id;
+  const [swapKey, setSwapKey] = useState<string>();
+  const peer = record.beds[target];
+  const destination =
+    answer === 'stay'
+      ? item.bed
+      : answer === 'swap'
+        ? peer && swapKey === ownerKey(peer)
+          ? options?.swaps.find(b => b.id === target)?.id
+          : undefined
+        : options?.beds.find(b => b.id === target)?.id;
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md bg-slate-50 p-3">
       <p className="font-semibold text-slate-900">
-        {answer === 'exit'
-          ? '¿Qué tipo de egreso fue?'
-          : answer === 'move'
-            ? '¿En qué cama está ahora?'
-            : answer === 'stay'
-              ? '¿Confirmas que sigue en esta cama?'
-              : item.kind === 'bed'
-                ? '¿Dónde está el paciente?'
-                : '¿Sigue hospitalizado?'}
+        {answer === 'swap'
+          ? '¿Con quién intercambió cama?'
+          : answer === 'exit'
+            ? '¿Qué tipo de egreso fue?'
+            : answer === 'move'
+              ? '¿En qué cama está ahora?'
+              : answer === 'stay'
+                ? '¿Confirmas que sigue en esta cama?'
+                : item.kind === 'bed'
+                  ? '¿Dónde está el paciente?'
+                  : '¿Sigue hospitalizado?'}
       </p>
       {!options ? (
         <p>Revisa la cama y la cuna por separado en las acciones del censo.</p>
@@ -52,10 +64,48 @@ export function RayenMovementReview({
               <button type="button" className={choice} onClick={() => setAnswer('move')}>
                 Está en otra cama
               </button>
+              {!!options.swaps.length && (
+                <button type="button" className={choice} onClick={() => setAnswer('swap')}>
+                  Intercambiar camas
+                </button>
+              )}
               <button type="button" className={choice} onClick={() => setAnswer('exit')}>
                 Ya egresó
               </button>
             </div>
+          )}
+          {answer === 'swap' && (
+            <>
+              <select
+                aria-label="Otra cama ocupada"
+                className="block w-full rounded border p-2"
+                value={destination ?? ''}
+                onChange={e => {
+                  const id = e.target.value;
+                  setTarget(id);
+                  setSwapKey(id ? ownerKey(record.beds[id]!) : undefined);
+                }}
+              >
+                <option value="">Selecciona la otra cama</option>
+                {options.swaps.map(({ id }) => (
+                  <option key={id} value={id}>
+                    {id} · {record.beds[id]!.patientName}
+                  </option>
+                ))}
+              </select>
+              {destination && peer ? (
+                <div>
+                  <p>
+                    {item.patient.patientName} · {item.bed} → {destination}
+                  </p>
+                  <p>
+                    {peer.patientName} · {destination} → {item.bed}
+                  </p>
+                </div>
+              ) : (
+                target && <p>La ocupación cambió. Vuelve a seleccionar la cama.</p>
+              )}
+            </>
           )}
           {answer === 'move' &&
             (options.beds.length ? (
@@ -101,11 +151,13 @@ export function RayenMovementReview({
             <button
               type="button"
               className="rounded-md bg-teal-700 px-3 py-2 font-semibold text-white"
-              onClick={() => onConfirm(destination)}
+              onClick={() => onConfirm(destination, swapKey)}
             >
-              {answer === 'stay'
-                ? 'Confirmar que sigue en ' + destination
-                : 'Confirmar cambio de ' + item.bed + ' a ' + destination}
+              {answer === 'swap'
+                ? 'Confirmar intercambio'
+                : answer === 'stay'
+                  ? 'Confirmar que sigue en ' + destination
+                  : 'Confirmar cambio de ' + item.bed + ' a ' + destination}
             </button>
           )}
         </>
@@ -117,6 +169,7 @@ export function RayenMovementReview({
             onClick={() => {
               setAnswer(undefined);
               setTarget('');
+              setSwapKey(undefined);
             }}
           >
             Volver

@@ -1,0 +1,287 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import { seedClinicalCarryover } from '@/services/repositories/clinicalCarryoverSeed';
+import { preparePatientForCarryover } from '@/services/repositories/dailyRecordClinicalDomainService';
+import { DailyRecordSchema } from '@/schemas/zod/dailyRecord';
+import {
+  recoveryCases,
+  occupancyKey,
+  deviceEvidence,
+  type RecoveryCase,
+} from '@/features/rayen-import/domain/rayenRecoveryCases';
+import { signReview, ownerKey, reviewApplies } from '@/features/rayen-import/domain/reviewReceipt';
+import { movementPatch, movementOptions } from '@/features/rayen-import/domain/movementReview';
+import { reviewHistory } from '@/features/rayen-import/domain/reviewHistory';
+import { identityPatch, canConfirmIdentity } from '@/features/rayen-import/domain/identityReview';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import {
+  describeStructuralConflicts,
+  collectSafeClinicalEpisodeIds,
+} from '@/features/rayen-import/hooks/rayenStructuralConvergence';
+import { recurringIssues } from '@/features/rayen-import/domain/recurringIssues';
+import { reviewDevices } from '@/features/rayen-import/domain/deviceReview';
+import { applyPatches } from '@/utils/patchUtils';
+import type { PatientData } from '@/types/domain/patient';
+
+const day = '2026-12-14',
+  next = '2026-12-15',
+  at = day + 'T16:00:00Z';
+const patient = (bed = 'R1', rut = '12345678-5'): PatientData => ({
+  ...createEmptyPatient(bed),
+  patientName: 'Demo ' + bed,
+  clinicalEpisodeId: 'episode-' + bed,
+  rut,
+  admissionDate: day,
+  age: '25',
+  devices: ['CUP'],
+});
+const sign = (item: RecoveryCase) => ({
+  at,
+  day,
+  episode: item.episode,
+  by: 'Turno uno',
+  actorId: 'A',
+  evidence: item.evidence,
+  runId: item.runId,
+});
+function make(p = patient(), date = day) {
+  const coverage = {
+    total: 1,
+    completed: 0,
+    errors: 1,
+    sourceErrors: 1,
+    completedAt: at,
+    issues: [
+      {
+        source: 'devices' as const,
+        reason: 'source_timeout' as const,
+        bedId: 'R1',
+        diagnostic: { clinicalEpisodeId: p.clinicalEpisodeId, censusDate: date },
+      },
+    ],
+  };
+  return DataFactory.createMockDailyRecord(date, {
+    beds: { R1: p, R2: patient('R2', '22222222-2') },
+    rayenSync: { at, by: 'Demo', runId: date, status: 'partial', coverage },
+    rayenSyncHistory: [
+      {
+        id: date,
+        by: 'Demo',
+        sourceDate: date,
+        startedAt: at,
+        status: 'partial',
+        coverage,
+        structuralReview: {
+          historicalCorrectionsPending: false,
+          historicalCorrectionsRequireFreshCapture: false,
+          isolatedConflicts: 0,
+          movementChecks: [
+            { bedId: 'R1', occupancyKey: occupancyKey(p), reportedBedId: 'R3' },
+            { bedId: 'R1', occupancyKey: occupancyKey(p) },
+          ],
+        },
+      },
+    ],
+  });
+}
+function confirmed() {
+  let r = make();
+  for (const item of recoveryCases(r)) {
+    const p = r.beds.R1!;
+    if (item.kind === 'devices') {
+      const { next: updated, active } = reviewDevices(
+        p,
+        { withdrawals: [{ index: -1, date: 'unknown' }], additions: [] },
+        day,
+        at,
+        'A'
+      );
+      r.beds.R1 = {
+        ...updated,
+        deviceReview: {
+          ...signReview(
+            updated,
+            { ...sign(item), evidence: deviceEvidence(updated) },
+            undefined,
+            'Sin dispositivos',
+            ''
+          ),
+          active,
+        },
+      };
+    } else r = applyPatches(r, movementPatch(r, item, 'R1', sign(item)));
+  }
+  return r;
+}
+describe('Decisiones por episodio', () => {
+  it('conserva tres respuestas después de dos copias consecutivas y reabre solo la evidencia diferente', () => {
+    const first = confirmed();
+    expect(recoveryCases(first)).toEqual([]);
+    const a = first.beds.R1!;
+    const b = seedClinicalCarryover(a, preparePatientForCarryover(a), day, next);
+    const c = seedClinicalCarryover(b, preparePatientForCarryover(b), next, '2026-12-16');
+    for (const [p, date] of [
+      [b, next],
+      [c, '2026-12-16'],
+    ] as const) {
+      const record = DailyRecordSchema.parse(JSON.parse(JSON.stringify(make(p, date))));
+      expect(recoveryCases(record)).toEqual([]);
+      expect(reviewHistory(record)).toHaveLength(3);
+      expect(p.bedReview).toMatchObject({ actorId: 'A', at, day, validThrough: date });
+      record.rayenSyncHistory![0]!.structuralReview!.movementChecks![0]!.reportedBedId = 'R4';
+      expect(recoveryCases(record).map(i => i.kind)).toEqual(['bed']);
+      record.beds.R1!.devices = ['VVP'];
+      expect(recoveryCases(record).map(i => i.kind)).toEqual(['devices', 'bed']);
+    }
+    expect(a.bedReview?.validThrough).toBe(day);
+  });
+  it('no reutiliza una respuesta con un salto, otro documento u otro ingreso', () => {
+    const a = confirmed().beds.R1!;
+    for (const changes of [
+      { rut: '22222222-2' },
+      { clinicalEpisodeId: 'otro' },
+      { admissionTime: '13:00' },
+      { documentType: 'Pasaporte' as const },
+    ]) {
+      const b = seedClinicalCarryover(a, { ...a, ...changes }, day, next);
+      expect(reviewApplies(b, b.bedReview!, next)).toBe(false);
+    }
+    const b = seedClinicalCarryover(a, a, day, '2026-12-16');
+    expect(reviewApplies(b, b.bedReview!, '2026-12-16')).toBe(false);
+  });
+  it('rectifica el retiro de la instalación específica y conserva la autoría anterior', () => {
+    const r = confirmed(),
+      a = r.beds.R1!;
+    const updated = reviewDevices(
+      a,
+      { withdrawals: [], additions: [], correctedWithdrawals: [{ index: 0, date: day }] },
+      day,
+      at,
+      'B'
+    );
+    expect(updated.next.deviceInstanceHistory![0]).toMatchObject({
+      removalDate: day,
+      removedBy: 'B',
+    });
+    expect(a.deviceInstanceHistory![0]?.removalDate).toBeUndefined();
+    expect(() =>
+      reviewDevices(
+        a,
+        { withdrawals: [], additions: [], correctedWithdrawals: [{ index: 0, date: next }] },
+        day,
+        at,
+        'B'
+      )
+    ).toThrow();
+    const item = reviewHistory(r).find(row => row.correction?.kind === 'bed')!.correction!;
+    const corrected = applyPatches(
+      r,
+      movementPatch(r, item, 'R1', {
+        ...sign(item),
+        at: day + 'T20:00:00Z',
+        actorId: 'B',
+        by: 'Turno dos',
+      })
+    );
+    const answers = reviewHistory(corrected).filter(row => row.title.startsWith('Cama'));
+    expect(answers.map(row => [row.actorId, !!row.correction])).toEqual([
+      ['B', true],
+      ['A', false],
+    ]);
+  });
+  it('exige intercambio explícito, protege a ambos y descarta una segunda ocupación distinta', () => {
+    const r = make(),
+      item = recoveryCases(r).find(row => row.kind === 'bed')!,
+      peer = r.beds.R2!;
+    const key = ownerKey(peer);
+    expect(() => movementPatch(r, item, 'R2', sign(item))).toThrow();
+    const patch = movementPatch(r, item, 'R2', sign(item), key);
+    expect(patch['beds.R1']).toMatchObject({
+      bedId: 'R1',
+      clinicalEpisodeId: 'episode-R2',
+      bedReview: { fromBedId: 'R2', confirmedBedId: 'R1', actorId: 'A' },
+    });
+    expect(patch['beds.R2']).toMatchObject({
+      bedId: 'R2',
+      clinicalEpisodeId: 'episode-R1',
+      bedReview: { fromBedId: 'R1', confirmedBedId: 'R2' },
+    });
+    for (const changes of [
+      { isBlocked: true },
+      { clinicalCrib: patient('R3') },
+      { rut: r.beds.R1!.rut },
+      { clinicalEpisodeId: 'otro' },
+      { clinicalEpisodeId: undefined },
+    ]) {
+      r.beds.R2 = { ...peer, ...changes };
+      expect(() => movementPatch(r, item, 'R2', sign(item), key)).toThrow();
+    }
+    expect(movementOptions(r, item)?.swaps).toEqual([]);
+  });
+  it('aísla el RUT discrepante, bloquea duplicados y acepta solo uno de los dos documentos', () => {
+    const r = make(),
+      p = r.beds.R1!;
+    const encounter = {
+      encounterId: p.clinicalEpisodeId!,
+      run: '100001314',
+      firstGivenName: 'Demo',
+      firstFamilyName: 'R1',
+      bed: 'R1',
+      room: 'R1',
+    };
+    const plan = () =>
+      reconcileCensus(
+        r,
+        { capturedAt: at, facilityId: 1342, encounters: [encounter] },
+        { reference: new Date(at) }
+      );
+    const diff = plan();
+    expect(diff.updates).toEqual([]);
+    const conflicts = describeStructuralConflicts(diff.conflicts);
+    expect(collectSafeClinicalEpisodeIds(r, conflicts)).toEqual(['episode-R2']);
+    const issue = conflicts[0]!;
+    expect(issue.diagnostic?.source).toBe('identity');
+    r.rayenSyncHistory![0]!.structuralReview!.issues = [
+      { bedId: 'R1', reason: 'unconfirmed-principal-bed', diagnostic: issue.diagnostic },
+    ];
+    const items = recoveryCases(r),
+      item = items[0]!;
+    expect(items.map(i => i.kind)).toEqual(['identity']);
+    expect(() => identityPatch(r, item, '111111111', sign(item))).toThrow();
+    r.beds.R2!.rut = encounter.run;
+    expect(canConfirmIdentity(r, item)).toBe(false);
+    r.beds.R2!.rut = '22222222-2';
+    for (const doc of [p.rut, encounter.run]) {
+      const saved = applyPatches(r, identityPatch(r, item, doc, sign(item)));
+      expect(saved.beds.R1?.identityReview?.actorId).toBe('A');
+      expect(recoveryCases(saved).some(i => i.kind === 'identity')).toBe(false);
+    }
+    Object.assign(r, applyPatches(r, identityPatch(r, item, p.rut, sign(item))));
+    expect(plan().conflicts).toEqual([]);
+    encounter.run = '111111111';
+    expect(plan().conflicts[0]?.diagnostic?.source).toBe('identity');
+  });
+  it('cuenta una vez por intento y día con cobertura incompleta y corta al cambiar sesión', async () => {
+    const r = make(),
+      event = r.rayenSyncHistory![0]!;
+    const read = vi.fn(async (date: string) => {
+      if (date === '2026-12-12') throw new Error();
+      return date === '2026-12-13' ? [{ ...event, id: 'prior' }] : undefined;
+    });
+    const report = await recurringIssues(day, [event, event], read, () => {});
+    expect(report).toMatchObject({ days: 2, attempts: 2, unavailable: 1 });
+    expect(report.rows.find(row => row.cause === 'census / bed-difference')).toMatchObject({
+      count: 2,
+      days: 2,
+    });
+    expect(JSON.stringify(report)).not.toContain('episode-R1');
+    expect(read).toHaveBeenCalledTimes(6);
+    await expect(
+      recurringIssues(day, [event], read, () => {
+        throw new Error('Otra sesión');
+      })
+    ).rejects.toThrow();
+    expect(read).toHaveBeenCalledTimes(6);
+  });
+});

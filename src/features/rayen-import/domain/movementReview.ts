@@ -6,7 +6,9 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
-import type { RecoveryCase, ReviewExit } from './rayenRecoveryCases';
+import { signReview, ownerKey } from './reviewReceipt';
+import { uniqueOwner } from './identityReview';
+import { recoveryCases, type RecoveryCase, type ReviewExit } from './rayenRecoveryCases';
 
 export function movementOptions(record: DailyRecord, item: RecoveryCase) {
   const patient = record.beds[item.bed];
@@ -40,17 +42,46 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase) {
       ).isValid
     );
   });
-  return { beds, exits };
+  const disputed = new Set(
+    recoveryCases(record)
+      .filter(c => c.kind === 'identity')
+      .map(c => c.bed)
+  );
+  const swaps =
+    REGULAR_BEDS.some(b => b.id === item.bed) &&
+    uniqueOwner(record, patient) &&
+    !disputed.has(item.bed)
+      ? REGULAR_BEDS.filter(({ id }) => {
+          const peer = record.beds[id];
+          return (
+            id !== item.bed &&
+            !disputed.has(id) &&
+            peer?.patientName?.trim() &&
+            !peer.isBlocked &&
+            !peer.clinicalCrib &&
+            peer.bedMode !== 'Cuna' &&
+            uniqueOwner(record, peer)
+          );
+        })
+      : [];
+  return { beds, exits, swaps };
 }
 
 export function movementPatch(
   record: DailyRecord,
   item: RecoveryCase,
   target: string,
-  receipt: RayenManualReview
+  receipt: RayenManualReview,
+  swapKey?: string
 ): DailyRecordPatch {
   const options = movementOptions(record, item);
-  if (!options || (target !== item.bed && !options.beds.some(b => b.id === target)))
+  const peer = record.beds[target];
+  if (
+    !options ||
+    (swapKey
+      ? !peer || ownerKey(peer) !== swapKey || !options.swaps.some(b => b.id === target)
+      : target !== item.bed && !options.beds.some(b => b.id === target))
+  )
     throw new Error('Cama no disponible');
   // Keep the original capture bed if a second answer corrects the same move.
   // The audit event still names the actual source of each individual move.
@@ -62,8 +93,30 @@ export function movementPatch(
     previous.confirmedBedId === item.bed
       ? (previous.fromBedId ?? item.bed)
       : item.bed;
-  const bedReview = { ...receipt, fromBedId, confirmedBedId: target };
-  const dischargeReview = { ...receipt, answer: 'hospitalized' as const };
+  const patient = record.beds[item.bed]!;
+  const route = (a: string, b: string) =>
+    a === b ? 'Permanece en ' + a : (swapKey ? 'Intercambio · ' : 'Cambio · ') + a + ' → ' + b;
+  const bedReview = {
+    ...signReview(
+      patient,
+      receipt,
+      previous,
+      route(item.bed, target),
+      'Cama ' + previous?.confirmedBedId
+    ),
+    fromBedId,
+    confirmedBedId: target,
+  };
+  const dischargeReview = {
+    ...signReview(
+      patient,
+      receipt,
+      patient.dischargeReview,
+      'Continúa hospitalizado en ' + target,
+      'Continúa hospitalizado'
+    ),
+    answer: 'hospitalized' as const,
+  };
   if (target === item.bed) {
     const patch: DailyRecordPatch = {};
     if (item.kind === 'bed') patch['beds.' + item.bed + '.bedReview'] = bedReview;
@@ -71,6 +124,33 @@ export function movementPatch(
     return patch;
   }
   const patch = buildMovePatientPatches(record, item.bed, target);
+  if (swapKey && peer?.clinicalEpisodeId) {
+    const reverse = 'beds.' + item.bed;
+    const other = buildMovePatientPatches(record, target, item.bed)[reverse] as PatientData;
+    const evidence =
+      recoveryCases(record).find(c => c.kind === 'bed' && c.bed === target)?.evidence ??
+      'swap:' + receipt.at;
+    const prior = peer.bedReview;
+    const origin =
+      prior?.day === receipt.day &&
+      prior.runId === receipt.runId &&
+      prior.episode === peer.clinicalEpisodeId &&
+      prior.confirmedBedId === target
+        ? prior.fromBedId
+        : undefined;
+    const signed = signReview(
+      peer,
+      { ...receipt, episode: peer.clinicalEpisodeId, evidence },
+      prior,
+      route(target, item.bed),
+      'Cama ' + prior?.confirmedBedId
+    );
+    patch[reverse] = {
+      ...other,
+      bedId: item.bed,
+      bedReview: { ...signed, fromBedId: origin ?? target, confirmedBedId: item.bed },
+    };
+  }
   const path = 'beds.' + target;
   const moved = patch[path] as PatientData;
   if (moved?.clinicalEpisodeId !== item.episode) throw new Error('Cambió el episodio');

@@ -17,6 +17,20 @@ export const seedClinicalCarryover = (
   if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate))
     return destination;
   const result = deepClone(destination);
+  // Extend only explicit answers in an uninterrupted chain. Keep the original signature.
+  for (const field of ['bedReview', 'dischargeReview', 'deviceReview', 'identityReview'] as const) {
+    const review = source[field];
+    if (
+      review?.ownerKey &&
+      review.episode === source.clinicalEpisodeId &&
+      (review.validThrough ?? review.day) === sourceDate &&
+      source.bedMode === destination.bedMode &&
+      source.clinicalCrib?.clinicalEpisodeId === destination.clinicalCrib?.clinicalEpisodeId &&
+      (!result[field] || result[field]?.at === review.at)
+    ) {
+      Object.assign(result, { [field]: { ...deepClone(review), validThrough: destinationDate } });
+    }
+  }
   const history = (source.deviceInstanceHistory ?? []).filter(
     item =>
       (!item.clinicalEpisodeId || item.clinicalEpisodeId === source.clinicalEpisodeId) &&

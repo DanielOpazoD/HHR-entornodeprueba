@@ -1,3 +1,5 @@
+import { identityEvidence } from './identityReview';
+import { ownerKey, reviewApplies } from './reviewReceipt';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type {
@@ -9,7 +11,18 @@ import { collectClinicalFillCandidates } from './clinicalFillCandidates';
 import { fingerprint } from './clinicalIncrementalSync';
 
 export const deviceEvidence = (patient: PatientData) =>
-  fingerprint([patient.devices, patient.deviceDetails ?? {}, patient.deviceInstanceHistory ?? []]);
+  fingerprint([
+    patient.devices,
+    Object.fromEntries(
+      (patient.devices ?? []).flatMap(type => {
+        const detail = patient.deviceDetails?.[type];
+        if (!detail) return [];
+        const { removalDate, note, ...other } = detail;
+        return [[type, { ...other, ...(removalDate && { removalDate }), ...(note && { note }) }]];
+      })
+    ),
+    patient.deviceInstanceHistory ?? [],
+  ]);
 
 const movements: Record<RayenSyncStructuralIssueReason, string | null> = {
   'occupied-local-bed': 'Verifica quién ocupa la cama antes de mover al paciente.',
@@ -43,7 +56,9 @@ export type ReviewExit = (
 
 export type RecoveryCase = {
   linkedCrib?: boolean;
-  kind: 'devices' | 'bed' | 'discharge';
+  kind: 'devices' | 'bed' | 'discharge' | 'identity';
+  correctingAt?: string;
+  identity?: { localDocument: string; sourceDocument: string; sourceName: string };
   bed: string;
   crib: boolean;
   episode: string;
@@ -64,6 +79,9 @@ export const recoveryCaseKey = (item: RecoveryCase) =>
     item.evidence,
     item.runId,
     item.sourceEvidence,
+    item.correctingAt,
+    ownerKey(item.patient),
+    item.patient[reviewField[item.kind]]?.at,
   ]);
 
 export const occupancyKey = (p: PatientData) =>
@@ -75,6 +93,7 @@ export const occupancyKey = (p: PatientData) =>
   ]);
 
 export const reviewField = {
+  identity: 'identityReview',
   devices: 'deviceReview',
   bed: 'bedReview',
   discharge: 'dischargeReview',
@@ -162,6 +181,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       if (item.sourceEvidence) items.set(group, item);
       return;
     }
+    if (kind === 'identity') delete previous.identity;
     previous.linkedCrib ||= item.linkedCrib;
     previous.guide = [...new Set([previous.guide, item.guide])].join(' ');
     previous.incoming = [...new Set([previous.incoming, item.incoming])]
@@ -173,13 +193,15 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
     const { patient, episode, kind, evidence } = item;
     const review = patient[reviewField[kind]];
     if (
-      review?.day === record.date &&
+      review &&
+      reviewApplies(patient, review, record.date) &&
       review.episode === episode &&
       review.evidence === evidence &&
       (kind !== 'devices' ||
         !item.sourceEvidence ||
         patient.deviceReview?.sourceEvidence === item.sourceEvidence) &&
-      ((kind === 'bed' && patient.bedReview?.confirmedBedId === item.bed) ||
+      (kind === 'identity' ||
+        (kind === 'bed' && patient.bedReview?.confirmedBedId === item.bed) ||
         (kind === 'discharge' && patient.dischargeReview?.answer === 'hospitalized') ||
         (kind === 'devices' && !!patient.deviceReview?.active) ||
         review.runId === runId ||
@@ -251,11 +273,47 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       continue;
     const incoming = [
       issue.diagnostic?.patientName,
+      issue.diagnostic?.document,
       issue.diagnostic?.sourceClinicalDay,
       issue.diagnostic?.sourceClinicalTime,
     ]
       .filter(Boolean)
       .join(' · ');
+    if (issue.diagnostic?.source?.startsWith('identity')) {
+      const { document, patientName, clinicalEpisodeId, source } = issue.diagnostic;
+      if (clinicalEpisodeId !== episode || !document || !patientName) continue;
+      const evidence =
+        source === 'identity'
+          ? identityEvidence(patient, document, patientName)
+          : fingerprint([source, document, patientName]);
+      const prior = patient.identityReview;
+      add({
+        kind: 'identity',
+        bed,
+        episode,
+        patient,
+        crib: false,
+        runId,
+        incoming,
+        evidence,
+        identity:
+          source === 'identity'
+            ? {
+                localDocument:
+                  prior?.episode === episode && prior.evidence === evidence
+                    ? prior.localDocument
+                    : patient.rut,
+                sourceDocument: document,
+                sourceName: patientName,
+              }
+            : undefined,
+        guide:
+          source === 'identity'
+            ? 'Comprueba el RUT del paciente antes de continuar.'
+            : 'Difieren el RUT y la fecha de nacimiento. Comprueba ambos datos en origen.',
+      });
+      continue;
+    }
     const linkedCrib = issue.reason === 'crib-conflict-blocks-discharge';
     add({
       kind,
@@ -311,8 +369,10 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
         : 'El paciente no aparece en la última lista completa de Ficha Médica. Verifica si sigue hospitalizado.',
     });
   }
-  return [...items.values()]
-    .filter(pending)
+  const unresolved = [...items.values()].filter(pending);
+  const disputed = new Set(unresolved.filter(i => i.kind === 'identity').map(i => i.episode));
+  return unresolved
+    .filter(i => i.kind === 'identity' || !disputed.has(i.episode))
     .sort((a, b) => Number(a.kind === 'discharge') - Number(b.kind === 'discharge'));
 }
 
@@ -324,7 +384,11 @@ export function syncIncidenceCounts(history: RayenSyncEvent[]) {
     for (const issue of event.coverage?.issues ?? [])
       causes.add(issue.source + ' / ' + (issue.cause ?? issue.reason));
     for (const issue of event.structuralReview?.issues ?? [])
-      causes.add('census / ' + issue.reason);
+      causes.add(
+        'census / ' + (issue.diagnostic?.source?.startsWith('identity') ? 'identity' : issue.reason)
+      );
+    for (const check of event.structuralReview?.movementChecks ?? [])
+      causes.add(check.reportedBedId ? 'census / bed-difference' : 'census / missing-from-ficha');
     for (const cause of causes) {
       const entry = counts.get(cause) ?? { cause, count: 0, last: event.startedAt };
       entry.count++;

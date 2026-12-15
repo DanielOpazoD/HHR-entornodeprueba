@@ -7,7 +7,9 @@ import type { AuthoringSessionGuard } from '@/services/session/authoringSession'
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
-import { recoveryCases, recoveryCaseKey, type RecoveryCase } from '../domain/rayenRecoveryCases';
+import { editableReviews } from '../domain/reviewHistory';
+import { ownerKey } from '../domain/reviewReceipt';
+import { recoveryCaseKey, type RecoveryCase } from '../domain/rayenRecoveryCases';
 import { movementPatch } from '../domain/movementReview';
 
 // A partial update flattens bed objects and can leave the old episode behind.
@@ -20,7 +22,8 @@ export function useReviewedBedMove() {
     item: RecoveryCase,
     target: string,
     receipt: RayenManualReview,
-    session: AuthoringSessionGuard
+    session: AuthoringSessionGuard,
+    swapKey?: string
   ) => {
     const day = base.date;
     await runExclusiveDailyRecordWrite(
@@ -38,10 +41,13 @@ export function useReviewedBedMove() {
           remote.lastUpdated !== base.lastUpdated ||
           local.hasPendingWritesForDate ||
           local.writeState !== 'none' ||
-          !recoveryCases(remote).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
+          !remote.beds[target] ||
+          !base.beds[target] ||
+          ownerKey(base.beds[target]) !== ownerKey(remote.beds[target]) ||
+          !editableReviews(remote).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
         )
           throw new Error('Revisa el censo actualizado.');
-        const patch = movementPatch(remote, item, target, receipt);
+        const patch = movementPatch(remote, item, target, receipt, swapKey);
         const beds = {
           ...remote.beds,
           [item.bed]: patch['beds.' + item.bed] as PatientData,
@@ -61,6 +67,10 @@ export function useReviewedBedMove() {
           !confirmed ||
           confirmed.date !== day ||
           confirmed.beds[item.bed]?.clinicalEpisodeId === item.episode ||
+          (swapKey &&
+            (confirmed.beds[item.bed]?.clinicalEpisodeId !==
+              remote.beds[target].clinicalEpisodeId ||
+              confirmed.beds[item.bed]?.bedReview?.at !== receipt.at)) ||
           confirmed.beds[target]?.clinicalEpisodeId !== item.episode ||
           confirmed.beds[target]?.bedReview?.at !== receipt.at
         )

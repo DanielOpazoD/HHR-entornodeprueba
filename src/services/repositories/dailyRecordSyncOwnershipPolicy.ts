@@ -93,6 +93,7 @@ const PATIENT_FIELD_OWNERSHIP = {
   medicalHandoffEntries: 'mergeById',
   clinicalSyncCheckpoint: 'mergeById',
   clinicalCarryover: 'remoteCanonical',
+  identityReview: 'remoteCanonical',
   bedReview: 'remoteCanonical',
   dischargeReview: 'remoteCanonical',
   deviceReview: 'remoteCanonical',
