@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 const mocks = vi.hoisted(() => ({ telemetry: vi.fn(), operations: vi.fn(), alerts: vi.fn() }));
@@ -34,6 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  setSessionGeneration(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -54,7 +56,7 @@ describe('sync queue monitor polling', () => {
       const monitor = renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
       const view = early ?? banner();
       await act(async () => vi.dynamicImportSettled());
-      expect(mocks.alerts).toHaveBeenCalledOnce();
+      expect(mocks.alerts).not.toHaveBeenCalled();
       const change = () =>
         act(async () => {
           window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
@@ -64,16 +66,16 @@ describe('sync queue monitor polling', () => {
       await change();
       expect(view.result.current.conflict).toBe(1);
       expect(monitor.result.current.stats.conflict).toBe(1);
-      expect(mocks.alerts).toHaveBeenCalledOnce();
+      expect(mocks.alerts).not.toHaveBeenCalled();
       mocks.telemetry.mockResolvedValueOnce({ ...telemetry, readState: 'unavailable' });
       mocks.alerts.mockResolvedValueOnce({ failed: 1, conflict: 1 });
       await change();
       expect(view.result.current).toEqual({ failed: 1, conflict: 1 });
-      expect(mocks.alerts).toHaveBeenCalledTimes(2);
+      expect(mocks.alerts).toHaveBeenCalledTimes(1);
       monitor.unmount();
       await change();
       expect(view.result.current.conflict).toBe(0);
-      expect(mocks.alerts).toHaveBeenCalledTimes(3);
+      expect(mocks.alerts).toHaveBeenCalledTimes(2);
     }
   );
 
@@ -259,4 +261,34 @@ describe('sync queue monitor polling', () => {
     await setVisibility('visible');
     expect(view.result.current.stats.pending).toBe(2);
   });
+});
+
+it('shares one initial and one periodic read per interval in an idle census', async () => {
+  mocks.telemetry.mockResolvedValue({ ...telemetry, pending: 0 });
+  mocks.alerts.mockResolvedValue({ failed: 0, conflict: 0 });
+  renderHook(() => useSyncQueueAlertCounts());
+  renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
+  await act(async () => vi.dynamicImportSettled());
+  for (let i = 0; i < 20; i++) {
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    await act(async () => vi.dynamicImportSettled());
+  }
+  expect(mocks.telemetry.mock.calls.length + mocks.alerts.mock.calls.length).toBe(21);
+  expect(mocks.operations).not.toHaveBeenCalled();
+});
+
+it('discards visible operations and late reads from the previous session', async () => {
+  mocks.operations.mockResolvedValueOnce([{ id: 'previous' }]);
+  const view = renderHook(() => useSyncQueueMonitor());
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  expect(view.result.current.operations).toHaveLength(1);
+  const old = deferred<typeof telemetry>();
+  mocks.telemetry.mockReturnValueOnce(old.promise);
+  await act(async () => vi.advanceTimersByTimeAsync(4000));
+  act(() => setSessionGeneration('another-session'));
+  expect(view.result.current.operations).toEqual([]);
+  expect(view.result.current.stats.pending).toBe(0);
+  await act(async () => old.resolve({ ...telemetry, pending: 9 }));
+  expect(view.result.current.stats.pending).toBe(2);
+  expect(view.result.current.operations).toEqual([]);
 });

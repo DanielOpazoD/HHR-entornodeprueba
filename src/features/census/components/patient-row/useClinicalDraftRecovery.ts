@@ -45,6 +45,7 @@ export function useClinicalDraftRecovery(
   const [offer, setOffer] = useState<Slot['pending']>();
   const [failed, setFailed] = useState(false);
   const [restored, setRestored] = useState(false);
+  const earlyEdit = useRef<Delta | null>(null);
   const scheduled = useRef<(() => void) | null>(null);
   const hasBackup = useRef(false);
   const delta = useMemo(() => changedFields(initial, draft), [initial, draft]);
@@ -52,7 +53,8 @@ export function useClinicalDraftRecovery(
   useEffect(() => {
     if (!scope || !author.isCurrent()) return;
     let active = true;
-    void openClinicalDraft<Delta>(author, scope, original)
+    const opening = openClinicalDraft<Delta>(author, scope, original);
+    void opening
       .then(result => {
         if (!active || !author.isCurrent()) return;
         setSlot(result);
@@ -63,11 +65,20 @@ export function useClinicalDraftRecovery(
       });
     return () => {
       active = false;
+      // Leave a recoverable draft even when the editor closes before IndexedDB opens.
+      const edit = earlyEdit.current;
+      if (edit)
+        void opening
+          .then(async result => {
+            if (!result.pending && author.isCurrent()) await result.write(edit);
+          })
+          .catch(() => undefined);
     };
   }, [scope, author, original]);
 
   const remove = useCallback(() => {
     scheduled.current = null;
+    earlyEdit.current = null;
     if (!offer && !hasBackup.current) return;
     hasBackup.current = false;
     setOffer(undefined);
@@ -81,6 +92,7 @@ export function useClinicalDraftRecovery(
   }, [offer, remove]);
 
   useEffect(() => {
+    earlyEdit.current = !slot && scope ? delta : null;
     if (!slot || offer || !scope) return;
     scheduled.current = null;
     if (!delta && !hasBackup.current) return;

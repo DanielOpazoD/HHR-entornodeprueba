@@ -14,9 +14,55 @@ const eventReads = new WeakMap<
   Event,
   { isCurrent: () => boolean; read: Promise<SyncQueueTelemetry> }
 >();
-export const shareSyncQueueRead = (event: Event, read: Promise<SyncQueueTelemetry>) => {
+export const readQueueOnce = (
+  event: Event | undefined,
+  load: () => Promise<SyncQueueTelemetry>
+) => {
+  if (!event) return load();
+  const existing = eventReads.get(event);
+  if (existing?.isCurrent()) return existing.read;
+  const read = load();
   eventReads.set(event, { isCurrent: sessionEpochGuard(), read });
+  return read;
 };
+
+// Mounts within one render turn share the same read, never a cached result.
+let mounting: Event | undefined;
+export function queueMountEvent() {
+  if (!mounting) {
+    mounting = new Event('mount');
+    void Promise.resolve().then(() => {
+      mounting = undefined;
+    });
+  }
+  return mounting;
+}
+
+type Poll = (event: Event) => void;
+const polls = new Map<Poll, number>();
+let timer: ReturnType<typeof setInterval> | undefined;
+let period = Infinity;
+function schedulePoll() {
+  const next = Math.min(...polls.values());
+  if (next === period) return;
+  clearInterval(timer);
+  period = next;
+  if (polls.size)
+    timer = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      const event = new Event('poll');
+      polls.forEach((_, poll) => poll(event));
+    }, period);
+}
+
+export function subscribeQueuePoll(poll: Poll, ms: number) {
+  polls.set(poll, ms);
+  schedulePoll();
+  return () => {
+    polls.delete(poll);
+    schedulePoll();
+  };
+}
 
 const EMPTY_COUNTS: SyncQueueAlertCounts = { failed: 0, conflict: 0 };
 // Alerts refresh immediately on store (including other tabs) and visibility events; polling is only a safety net.
@@ -72,16 +118,18 @@ export const useSyncQueueAlertCounts = (enabled = true): SyncQueueAlertCounts =>
     };
 
     const requestRefresh = (event?: Event) => void refresh(event);
-    requestRefresh();
+    requestRefresh(queueMountEvent());
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
     document.addEventListener('visibilitychange', requestRefresh);
-    const intervalId = setInterval(requestRefresh, POLL_INTERVAL_MS);
+    const unsubscribe = subscribeQueuePoll(event => {
+      if (!inFlight) requestRefresh(event);
+    }, POLL_INTERVAL_MS);
 
     return () => {
       cancelled = true;
       window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
       document.removeEventListener('visibilitychange', requestRefresh);
-      clearInterval(intervalId);
+      unsubscribe();
     };
   }, [enabled, epoch]);
 

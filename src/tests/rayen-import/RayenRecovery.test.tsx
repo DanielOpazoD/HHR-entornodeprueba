@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -605,4 +606,31 @@ it('omite el historial oculto al responder y lo reconstruye si desaparece el pen
   } finally {
     history.mockRestore();
   }
+});
+
+it.each(['cache', 'stale', 'queued'])('never resubmits a movement after %s', async failure => {
+  movementRecord('R2');
+  if (failure === 'cache')
+    vi.mocked(setAcknowledgedDailyRecordQueryData).mockRejectedValueOnce(new Error('local'));
+  if (failure === 'stale')
+    save.mockImplementationOnce(async confirmedRecord => ({
+      state: 'confirmed',
+      confirmedRecord,
+      localCopy: 'stale',
+    }));
+  if (failure === 'queued') save.mockResolvedValueOnce({ state: 'local', savedHere: true });
+  render(modal());
+  click('Revisar ubicación');
+  click('Está en otra cama');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+  click('Confirmar cambio de R1 a R2');
+  await screen.findByText(
+    failure === 'queued' ? /pendiente de confirmación/ : /Cambio de cama confirmado/
+  );
+  expect(screen.queryByText(/Confirmar cambio de R1/)).toBeNull();
+  const action = screen.getByRole('button', { name: 'Revisar ubicación' });
+  expect(action).toBeDisabled();
+  fireEvent.click(action);
+  expect(save).toHaveBeenCalledOnce();
+  expect(patchRecord).not.toHaveBeenCalled();
 });

@@ -63,6 +63,7 @@ export function RayenRecoveryModal({
   const [lastMove, setLastMove] = useState<RecentMove>();
   const [undoing, setUndoing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [waitingRevision, setWaitingRevision] = useState<string>();
   const working = useRef(false);
   const [message, setMessage] = useState('');
   const reviewRecord = record?.date === day ? record : null;
@@ -83,6 +84,7 @@ export function RayenRecoveryModal({
         )?.correction
       : undefined;
   const canWrite = () =>
+    (!waitingRevision || waitingRevision !== record?.lastUpdated) &&
     !!actor &&
     actor === currentUser?.uid &&
     session.isCurrent() &&
@@ -155,6 +157,17 @@ export function RayenRecoveryModal({
         patch = deviceReviewPatch(base, item, decision, receipt);
       } else if (target && target !== item.bed) {
         moved = await moveBed(base, item, target, receipt, session, swapKey);
+        session.check();
+        if (!moved || moved.stale) {
+          setWaitingRevision(base.lastUpdated);
+          setEditing('');
+          if (!moved) {
+            setMessage(
+              'Cambio de cama pendiente de confirmación. Espera a que se sincronice el censo.'
+            );
+            return;
+          }
+        }
       } else {
         if (!target) throw new Error();
         patch = movementPatch(base, item, target, receipt);
@@ -201,11 +214,15 @@ export function RayenRecoveryModal({
         if (swapKey) auditMove(target, item.bed);
         auditMove(item.bed, target);
       }
+      if (moved?.stale) {
+        setMessage('Cambio de cama confirmado. Actualiza el censo para ver ambas camas.');
+        return;
+      }
       // Only navigate after confirmation. The key must still match a live case;
       // never keep a patient snapshot or auto-confirm the following question.
       const remaining = item.correctingAt
         ? []
-        : recoveryCases(patch ? applyPatches(base, patch) : moved);
+        : recoveryCases(patch ? applyPatches(base, patch) : moved?.confirmed);
       const next = remaining.find(c => c.episode === item.episode) ?? remaining[0];
       setEditing(next ? recoveryCaseKey(next) : '');
       setMessage(
