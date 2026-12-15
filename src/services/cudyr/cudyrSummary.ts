@@ -64,7 +64,7 @@ export const resolveVisibleCudyrBeds = (record: Pick<DailyRecordCudyrState, 'act
   return BEDS.filter(bed => !bed.isExtra || activeExtras.includes(bed.id));
 };
 
-const resolvePatientCudyrCategory = (
+export const resolvePatientCudyrCategory = (
   patient: PatientData,
   censusDate: string
 ): { category: CudyrCategory; isCategorized: boolean } => {

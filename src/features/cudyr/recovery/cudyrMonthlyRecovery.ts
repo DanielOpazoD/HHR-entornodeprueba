@@ -1,10 +1,11 @@
 import {
   captureCudyrMonthlyReport,
+  CudyrExtensionTimeout,
   cudyrMonthlyReportPorts,
 } from '@/services/cudyr/cudyrMonthlyReportCapture';
 import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';
 import {
   loadCudyrCensusSources,
@@ -39,6 +40,7 @@ export interface MonthlyRecoveryResult {
   recovered: number;
   reused: number;
   failures: string[];
+  extensionTimeout?: boolean;
   /** Documentary reports alone never establish a complete episode query or absence. */
   verification: 'documentary';
 }
@@ -88,8 +90,16 @@ export const recoverCudyrMonthlyReports = async (
       });
   };
   // Re-read authoritative HHR state before deciding what is still missing.
-  const baseline = await ports.readCensus(period.from, period.last, signal);
-  check();
+  const readPeriod = async () => {
+    let sources: CudyrReportSources | undefined;
+    const data = await ports.readCensus(period.from, period.last, signal, undefined, value => {
+      sources = value;
+    });
+    check();
+    return { data, sources };
+  };
+  const initial = await readPeriod();
+  const baseline = initial.data;
   const plan = pendingCudyrRecoveryPlan(baseline, now);
   const result: MonthlyRecoveryResult = {
     reports: [],
@@ -119,12 +129,30 @@ export const recoverCudyrMonthlyReports = async (
   }
 
   // Failed archive reads abort: never replace an unknown archive with an assumed empty one.
-  const archived = await ports.load(period.from, period.next, signal);
+  const archived =
+    initial.sources?.supplements ?? (await ports.load(period.from, period.next, signal));
   check();
   const lastPending = plan.dates.at(-1)!;
+  const usableReport = (report: ArchivedCudyrSupplement, month: string, through: number) =>
+    report.month === month &&
+    report.capture?.source === 'extension_monthly_report' &&
+    [report.capture.observedAt, report.importedAt].every(
+      t =>
+        Date.parse(t) <= through &&
+        resolveCudyrPendingStatus(lastPending, new Date(t)).phase === 'overdue'
+    );
+  const failed = (reportMonth: string, error: unknown) => {
+    check();
+    if (!(error instanceof Error)) throw error;
+    result.failures.push(reportMonth);
+    onProgress({ reportMonth, status: 'failed', detail: error.message });
+    // One silent bridge would otherwise cost 40 seconds for every remaining source.
+    if (error instanceof CudyrExtensionTimeout) result.extensionTimeout = true;
+  };
   let sourcesMayHaveChanged = false;
   if (ports.census) {
-    const existing = await ports.census.load(period.from, period.next, signal);
+    const existing =
+      initial.sources?.censusSources ?? (await ports.census.load(period.from, period.next, signal));
     check();
     for (const date of plan.censusDates) {
       check();
@@ -144,101 +172,67 @@ export const recoverCudyrMonthlyReports = async (
         continue;
       }
       onProgress({ reportMonth: date, status: 'reading' });
-      sourcesMayHaveChanged = true;
       try {
         const source = await ports.fetchReport(date.slice(0, 7), signal, date);
         check();
         const parsed = await ports.census.readFile(source.base64, signal);
         check();
         if (parsed.date !== date) throw new Error('Censo de otra fecha.');
+        sourcesMayHaveChanged = true;
         const saved = await ports.census.save(parsed, source.base64, source.capturedAt, guard);
         check();
         if (!saved.persisted) throw new Error('Guardado censal no confirmado.');
         onProgress({ reportMonth: date, status: 'saved' });
-      } catch (e) {
-        check();
-        result.failures.push(date);
-        onProgress({
-          reportMonth: date,
-          status: 'failed',
-          detail: e instanceof Error ? e.message : undefined,
-        });
-        if (!(e instanceof Error)) throw e;
+      } catch (error) {
+        failed(date, error);
+        if (result.extensionTimeout) break;
       }
     }
   }
   for (const reportMonth of plan.reportMonths) {
+    if (result.extensionTimeout) break;
     check();
-    // Only an explicit extension receipt after the latest pending night's closing is reusable here.
-    const existing = archived.find(
-      r =>
-        r.month === reportMonth &&
-        r.capture?.source === 'extension_monthly_report' &&
-        Date.parse(r.capture.observedAt) <= now.getTime() &&
-        Date.parse(r.importedAt) <= now.getTime() &&
-        resolveCudyrPendingStatus(lastPending, new Date(r.capture.observedAt)).phase ===
-          'overdue' &&
-        resolveCudyrPendingStatus(lastPending, new Date(r.importedAt)).phase === 'overdue'
-    );
+    const existing = archived.some(r => usableReport(r, reportMonth, now.getTime()));
     if (existing) {
       result.reused++;
       onProgress({ reportMonth, status: 'reused' });
       continue;
     }
     onProgress({ reportMonth, status: 'reading' });
-    sourcesMayHaveChanged = true;
     try {
       await captureCudyrMonthlyReport(reportMonth, signal, guard, ports);
       result.recovered++;
       onProgress({ reportMonth, status: 'saved' });
     } catch (error) {
-      check();
-      result.failures.push(reportMonth);
-      onProgress({
-        reportMonth,
-        status: 'failed',
-        detail: error instanceof Error ? error.message : undefined,
-      });
-      // Preserve other checkpoints; a failure never becomes a negative clinical result.
-      if (!(error instanceof Error)) throw error;
+      failed(reportMonth, error);
+      if (result.extensionTimeout) break;
     }
+    sourcesMayHaveChanged = true;
   }
   check();
-  // A response can be lost after a save, so reverify after any attempt to recover a source.
-  // When all sources were reused, the initial server reads already describe this run.
-  const reports = sourcesMayHaveChanged
-    ? await ports.load(period.from, period.next, signal)
-    : archived;
-  check();
-  // Include receipts created during this run, without admitting future timestamps.
-  const completedAt = now.getTime() + Math.max(0, Date.now() - startedAt);
-  // Only source reports with final capture receipts are eligible for the source-cell check.
-  result.reports = plan.reportMonths.flatMap(reportMonth => {
-    const candidates = reports.filter(
-      r =>
-        r.month === reportMonth &&
-        r.capture?.source === 'extension_monthly_report' &&
-        Number.isFinite(Date.parse(r.capture.observedAt)) &&
-        Date.parse(r.capture.observedAt) <= completedAt &&
-        Date.parse(r.importedAt) <= completedAt &&
-        resolveCudyrPendingStatus(lastPending, new Date(r.capture.observedAt)).phase ===
-          'overdue' &&
-        resolveCudyrPendingStatus(lastPending, new Date(r.importedAt)).phase === 'overdue'
-    );
-    return candidates
-      .sort(
-        (a, b) =>
-          Date.parse(b.capture!.observedAt) - Date.parse(a.capture!.observedAt) ||
-          b.importedAt.localeCompare(a.importedAt)
-      )
-      .slice(0, 1);
-  });
+  if (result.extensionTimeout && !sourcesMayHaveChanged) {
+    remember(baseline);
+    return result;
+  }
   try {
-    const census =
-      sourcesMayHaveChanged || baseline.issues.length
-        ? await ports.readCensus(period.from, period.last, signal)
-        : baseline;
+    // A save can succeed even if its reply is lost. Use a new server read after any attempt.
+    const final = sourcesMayHaveChanged || baseline.issues.length ? await readPeriod() : initial;
+    const census = final.data;
+    const reports =
+      final.sources?.supplements ??
+      (sourcesMayHaveChanged ? await ports.load(period.from, period.next, signal) : archived);
     check();
+    const completedAt = now.getTime() + Math.max(0, Date.now() - startedAt);
+    result.reports = plan.reportMonths.flatMap(reportMonth =>
+      reports
+        .filter(r => usableReport(r, reportMonth, completedAt))
+        .sort(
+          (a, b) =>
+            Date.parse(b.capture!.observedAt) - Date.parse(a.capture!.observedAt) ||
+            b.importedAt.localeCompare(a.importedAt)
+        )
+        .slice(0, 1)
+    );
     result.verificationResult = verifyCudyrMonthlySources(census, result.reports);
     // A partial read can complete on retry; only a complete one shows what is truly left.
     if (

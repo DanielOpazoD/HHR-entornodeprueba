@@ -243,8 +243,9 @@ export const CudyrUpcAnalysisSection: React.FC<CudyrUpcAnalysisSectionProps> = (
               Análisis CUDYR y uso de camas críticas
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              Compara complejidad CUDYR nocturna, ubicación física y clasificación clínica UPC. Cada
-              observación representa un paciente en una noche; no corresponde a pacientes únicos.
+              Cada observación representa un paciente en una noche. «Actualizar datos» consulta los
+              registros de HHR. Para recuperar informes de Eloísa, usa «Actualizar CUDYR» en el
+              control diario.
             </p>
           </div>
         </div>

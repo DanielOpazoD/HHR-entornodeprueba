@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { fetchRecordsRangeSorted, syncRecordsRange } from '@/services/records/recordQueryService';
 import {
@@ -19,34 +20,31 @@ import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCall
 export const loadMinsalRangeRecords = async (params: {
   previousPeriodStart: string;
   endDate: string;
-  lastRemoteRangeSyncByKey: Map<string, number>;
+  lastRemoteRangeSyncByKey: Map<string, number | 'manual'>;
 }): Promise<DailyRecord[]> => {
   const { previousPeriodStart, endDate, lastRemoteRangeSyncByKey } = params;
-  const localRecords = await fetchRecordsRangeSorted(previousPeriodStart, endDate);
-  const expectedDays = getCalendarDaysInRange(previousPeriodStart, endDate);
-
-  if (localRecords.length >= expectedDays) {
-    return localRecords;
-  }
-
+  const { check } = guardAuthoringSession();
   const rangeKey = `${previousPeriodStart}:${endDate}`;
   const lastSyncAt = lastRemoteRangeSyncByKey.get(rangeKey);
-  if (lastSyncAt !== undefined && Date.now() - lastSyncAt < REMOTE_RANGE_SYNC_INTERVAL_MS) {
+  const localRecords = await fetchRecordsRangeSorted(previousPeriodStart, endDate);
+  check();
+  // A full local calendar says nothing about corrections made on another computer.
+  const manual = lastSyncAt === 'manual';
+  if (
+    !manual &&
+    (localRecords.length >= getCalendarDaysInRange(previousPeriodStart, endDate) ||
+      (lastSyncAt !== undefined && Date.now() - lastSyncAt < REMOTE_RANGE_SYNC_INTERVAL_MS))
+  )
     return localRecords;
-  }
-  lastRemoteRangeSyncByKey.set(rangeKey, Date.now());
-  try {
-    const syncedRecords = await syncRecordsRange(previousPeriodStart, endDate);
-    if (syncedRecords.length === 0) {
-      return localRecords;
-    }
 
-    return mergeRecordsByDateDesc(localRecords, syncedRecords);
-  } catch (error) {
-    // A failed attempt must not make a retry accept the local range as a completed sync.
-    lastRemoteRangeSyncByKey.delete(rangeKey);
-    throw error;
-  }
+  const syncedRecords = await syncRecordsRange(previousPeriodStart, endDate, {
+    requireServer: manual,
+  });
+  check();
+  // Only a completed read starts the cooldown. Failed manual reads stay manual on retry.
+  if (lastRemoteRangeSyncByKey.get(rangeKey) === lastSyncAt)
+    lastRemoteRangeSyncByKey.set(rangeKey, Date.now());
+  return syncedRecords.length ? mergeRecordsByDateDesc(localRecords, syncedRecords) : localRecords;
 };
 
 export const fetchRemoteMinsalStatsSnapshot = async (params: {

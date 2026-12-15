@@ -81,6 +81,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     setCustomRange,
     setCurrentYearMonth,
     isLoading,
+    isRefreshing,
     error,
     refresh,
     comparison,
@@ -163,7 +164,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   }
 
   // Error state
-  if (error) {
+  if (error && !stats) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4 px-4 text-center">
         <div
@@ -243,8 +244,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             onClick={refresh}
             className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
             title="Actualizar datos"
+            aria-label={
+              activeTab === 'cudyr-upc'
+                ? 'Actualizar datos de CUDYR / UPC desde HHR'
+                : 'Actualizar datos'
+            }
+            disabled={isRefreshing}
+            aria-busy={isRefreshing}
           >
-            <RefreshCw className="w-5 h-5" />
+            <RefreshCw className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
           <button
             type="button"
@@ -265,7 +273,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
         </div>
       </header>
 
-      {(reclassificationsError || remoteStatsWarning) && (
+      {(error || reclassificationsError || remoteStatsWarning) && (
         <div
           role="alert"
           className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
@@ -274,20 +282,25 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">
-                {reclassificationsError
-                  ? 'No se pudieron verificar las reclasificaciones de especialidad.'
-                  : 'No se pudieron actualizar las estadísticas remotas del período.'}
+                {error
+                  ? 'No se pudieron actualizar los registros. Se muestran los últimos datos disponibles.'
+                  : reclassificationsError
+                    ? 'No se pudieron verificar las reclasificaciones de especialidad.'
+                    : 'No se pudieron actualizar las estadísticas remotas del período.'}
               </p>
               <p className="text-amber-800 mt-0.5">
-                {reclassificationsError
-                  ? 'La distribución por especialidad no está verificada y la exportación a Excel MINSAL permanece deshabilitada hasta recuperar la lectura.'
-                  : `${remoteStatsWarning} La exportación a Excel MINSAL permanece deshabilitada hasta recuperar la lectura.`}
+                {error
+                  ? 'Revisa la conexión y vuelve a intentarlo antes de exportar.'
+                  : reclassificationsError
+                    ? 'La distribución por especialidad no está verificada y la exportación a Excel MINSAL permanece deshabilitada hasta recuperar la lectura.'
+                    : `${remoteStatsWarning} La exportación a Excel MINSAL permanece deshabilitada hasta recuperar la lectura.`}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={refresh}
+            disabled={isRefreshing}
             className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-900 font-semibold hover:bg-amber-100 transition-colors"
           >
             Reintentar

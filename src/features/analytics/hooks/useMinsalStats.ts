@@ -49,6 +49,7 @@ interface UseMinsalStatsResult {
   setCustomRange: (startDate: string, endDate: string) => void;
   setCurrentYearMonth: (month: number) => void;
   isLoading: boolean;
+  isRefreshing: boolean;
   error: string | null;
   refresh: () => Promise<void>;
   comparison: MinsalComparisonSummary | null;
@@ -88,13 +89,14 @@ export function useMinsalStats(
     currentRangeRecords,
     previousRangeRecords,
     isLoading: isRangeRecordsLoading,
+    isFetching: isRefreshing,
     isError: isRangeRecordsError,
     isSuccess: isRangeRecordsSuccess,
     error: rangeRecordsError,
     setPreset,
     setCustomRange,
     setCurrentYearMonth,
-    clearRemoteRangeSyncWindow,
+    requestServerRefresh,
   } = useMinsalRangeRecords(initialPreset);
 
   const {
@@ -286,7 +288,12 @@ export function useMinsalStats(
       }),
     [isUsingRemoteStats, remoteStatsQuery.error, remoteStatsQuery.isPaused, stats]
   );
-  const canExportExcel = Boolean(stats) && isReclassificationsVerified && isRemoteStatsVerified;
+  const canExportExcel =
+    Boolean(stats) &&
+    !isRefreshing &&
+    !error &&
+    isReclassificationsVerified &&
+    isRemoteStatsVerified;
 
   const comparison = useMemo<MinsalComparisonSummary | null>(
     () => (stats ? buildMinsalComparisonSummary(stats, previousLocalStats) : null),
@@ -299,8 +306,8 @@ export function useMinsalStats(
   );
 
   const refresh = useCallback(async () => {
-    // A manual refresh always asks the server again.
-    clearRemoteRangeSyncWindow();
+    if (manualRefreshKeysRef.current.has(remoteStatsKeyHash)) return;
+    requestServerRefresh();
     manualRefreshKeysRef.current.add(remoteStatsKeyHash);
     try {
       await Promise.all([
@@ -312,7 +319,7 @@ export function useMinsalStats(
       manualRefreshKeysRef.current.delete(remoteStatsKeyHash);
     }
   }, [
-    clearRemoteRangeSyncWindow,
+    requestServerRefresh,
     queryClient,
     localRecordsQueryKey,
     remoteStatsKeyHash,
@@ -333,6 +340,7 @@ export function useMinsalStats(
       (isReclassificationsLoading && !localRangeStats) ||
       (remoteStatsQuery.isLoading && !localFallbackStats && !localRangeStats),
     error,
+    isRefreshing,
     refresh,
     comparison,
     dataQualityIssues,

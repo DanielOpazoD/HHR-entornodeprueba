@@ -82,12 +82,18 @@ export const cudyrReportLoaderPorts: CudyrReportLoaderPorts = {
   readVerifiedContexts: loadCudyrVerifiedContexts,
 };
 
+export interface CudyrReportSources {
+  supplements: Awaited<ReturnType<typeof loadCudyrSupplements>>;
+  censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>>;
+}
+
 /** Only HHR persisted data is read. No extension, Eloísa request or write is available to this loader. */
 export const loadCudyrReport = async (
   from: string,
   to: string,
   signal?: AbortSignal,
-  ports = cudyrReportLoaderPorts
+  ports = cudyrReportLoaderPorts,
+  onSources?: (sources: CudyrReportSources) => void
 ) => {
   const dates = cudyrReportDates(from, to);
   const guard = guardAuthoringSession({
@@ -374,6 +380,8 @@ export const loadCudyrReport = async (
   const approved = await applyCudyrCensusApprovals(dataset, reviews);
   const readIncomplete = input.issues.length > 0;
   check();
+  // Recovery can use the exact archive read for this projection, without caching the source files.
+  if (!readIncomplete) onSources?.({ supplements, censusSources });
   if (native && sourceVersion) {
     try {
       const saved = await saveOfficialCudyrReport(approved, sourceVersion, guard);

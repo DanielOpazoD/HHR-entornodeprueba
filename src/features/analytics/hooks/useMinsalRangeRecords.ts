@@ -24,20 +24,21 @@ export interface UseMinsalRangeRecordsResult {
   currentRangeRecords: DailyRecord[];
   previousRangeRecords: DailyRecord[];
   isLoading: boolean;
+  isFetching: boolean;
   isError: boolean;
   isSuccess: boolean;
   error: Error | null;
   setPreset: (preset: DateRangePreset) => void;
   setCustomRange: (startDate: string, endDate: string) => void;
   setCurrentYearMonth: (month: number) => void;
-  clearRemoteRangeSyncWindow: () => void;
+  requestServerRefresh: () => void;
 }
 
 export const useMinsalRangeRecords = (
   initialPreset: DateRangePreset
 ): UseMinsalRangeRecordsResult => {
   const queryClient = useQueryClient();
-  const lastRemoteRangeSyncRef = useRef(new Map<string, number>());
+  const lastRemoteRangeSyncRef = useRef(new Map<string, number | 'manual'>());
   const [dateRange, setDateRange] = useState<DateRangeConfig>({ preset: initialPreset });
 
   const { startDate, endDate } = useMemo(() => resolveSafeMinsalDateRange(dateRange), [dateRange]);
@@ -123,8 +124,8 @@ export const useMinsalRangeRecords = (
     setDateRange({ preset: 'currentMonth', currentYearMonth: month });
   }, []);
 
-  const clearRemoteRangeSyncWindow = useCallback(() => {
-    lastRemoteRangeSyncRef.current.delete(`${previousPeriodStart}:${endDate}`);
+  const requestServerRefresh = useCallback(() => {
+    lastRemoteRangeSyncRef.current.set(`${previousPeriodStart}:${endDate}`, 'manual');
   }, [previousPeriodStart, endDate]);
 
   return {
@@ -137,12 +138,13 @@ export const useMinsalRangeRecords = (
     currentRangeRecords,
     previousRangeRecords,
     isLoading: recordsQuery.isLoading,
+    isFetching: recordsQuery.isFetching,
     isError: recordsQuery.isError,
     isSuccess: recordsQuery.isSuccess,
     error: recordsQuery.error,
     setPreset,
     setCustomRange,
     setCurrentYearMonth,
-    clearRemoteRangeSyncWindow,
+    requestServerRefresh,
   };
 };

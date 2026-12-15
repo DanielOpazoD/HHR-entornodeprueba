@@ -144,6 +144,23 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
     mockSyncRecordsRange.mockResolvedValue([]);
   });
 
+  it('keeps the CUDYR tab visible and blocks export after a failed refresh until retry', async () => {
+    mockFetchReclassifications.mockResolvedValue([]);
+    renderAnalyticsView();
+    const tab = await screen.findByRole('tab', { name: 'CUDYR / UPC' });
+    fireEvent.click(tab);
+    mockSyncRecordsRange.mockRejectedValue(new Error('unavailable'));
+    fireEvent.click(screen.getByRole('button', { name: /Actualizar datos de CUDYR/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/últimos datos disponibles/);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    const excel = screen.getByRole('button', { name: /Exportar Excel/ });
+    expect(excel).toBeDisabled();
+    mockSyncRecordsRange.mockResolvedValue([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(excel).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('exports the reclassified specialty in the reopened Por Especialidad sheet when reclassifications load', async () => {
     mockFetchReclassifications.mockResolvedValue([syntheticReclassification]);
 

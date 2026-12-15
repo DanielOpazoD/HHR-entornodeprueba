@@ -7,7 +7,11 @@ const afterClose = (day: string, timestamp: string) =>
   Number.isFinite(Date.parse(timestamp)) &&
   resolveCudyrPendingStatus(day, new Date(timestamp)).phase === 'overdue';
 
-const hasCompleteCapture = (row: CudyrReportRow, captures: CudyrCaptureReceipt[], now: Date) => {
+export const hasCompleteCudyrCapture = (
+  row: CudyrReportRow,
+  captures: CudyrCaptureReceipt[],
+  now: Date
+) => {
   const received = (value: string) =>
     Number.isFinite(Date.parse(value)) && Date.parse(value) <= now.getTime();
   if (row.monthlyEvidence?.state === 'conflict') return false;
@@ -90,7 +94,9 @@ export const cudyrArchiveCoverage = (
     const rows = data.rows.filter(row => row.date === date);
     // Capture verification is independent of the time of the census sync and of eligibility review.
     const relevant = rows.filter(row => row.eligibility !== 'no_elegible');
-    const pending = relevant.filter(row => !hasCompleteCapture(row, data.captures, now)).length;
+    const pending = relevant.filter(
+      row => !hasCompleteCudyrCapture(row, data.captures, now)
+    ).length;
     return pending
       ? result('pending', `${pending} casos con consulta de Eloísa pendiente o incompleta.`)
       : result(

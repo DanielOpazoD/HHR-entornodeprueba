@@ -35,6 +35,49 @@ vi.mock('@/services/cudyr/cudyrDischargeService', () => ({
 vi.mock('@/services/storage/sync/cudyrPendingRead', () => ({ readPendingCudyrEpisodes: vi.fn() }));
 
 describe('persisted-only report loader', () => {
+  it('shares complete source reads with recovery, then verifies new saves with fresh sources', async () => {
+    const { recoverCudyrMonthlyReports } =
+      await import('@/features/cudyr/recovery/cudyrMonthlyRecovery');
+    const readSupplements = vi.fn().mockResolvedValue([]);
+    const readCensusSources = vi.fn().mockResolvedValue([]);
+    const reads = {
+      ...ports(),
+      readRecord: vi.fn().mockResolvedValue({ status: 'missing', record: null }),
+      readSupplements,
+      readCensusSources,
+    };
+    const readCensus: typeof loadCudyrReport = (from, to, signal, _ports, share) =>
+      loadCudyrReport(from, to, signal, reads, share);
+    const now = new Date('2026-10-02T19:00:00Z');
+    const result = await recoverCudyrMonthlyReports(
+      '2026-10',
+      new AbortController().signal,
+      vi.fn(),
+      {
+        readCensus,
+        load: readSupplements,
+        fetchReport: vi
+          .fn()
+          .mockResolvedValue({ month: '2026-10', base64: 'AA==', capturedAt: now.toISOString() }),
+        readFile: vi.fn().mockResolvedValue({ report: { month: '2026-10' } }),
+        save: vi.fn().mockResolvedValue({ persisted: true, captureStored: true, id: 'receipt' }),
+        census: {
+          load: readCensusSources,
+          readFile: vi
+            .fn()
+            .mockResolvedValueOnce({ date: '2026-10-01' })
+            .mockResolvedValueOnce({ date: '2026-10-02' }),
+          save: vi.fn().mockResolvedValue({ persisted: true }),
+        },
+      },
+      now
+    );
+    expect(result.recovered).toBe(1);
+    expect(readSupplements).toHaveBeenCalledTimes(2);
+    expect(readCensusSources).toHaveBeenCalledTimes(2);
+    expect(result.remainingDays).toEqual(['2026-10-01']);
+  });
+
   it('reads decisions for each month and marks failed exclusion reads as incomplete', async () => {
     const readExclusions = vi
       .fn()

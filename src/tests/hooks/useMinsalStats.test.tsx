@@ -423,6 +423,30 @@ describe('useMinsalStats', () => {
       expect(mockSyncRecordsRange).toHaveBeenCalledTimes(1);
     });
 
+    it('refreshes CUDYR for a fully cached range only on request, once for a double click', async () => {
+      const date = '2026-03-31';
+      const local = Array.from({ length: 62 }, (_, i) => ({
+        date: new Date(Date.UTC(2026, 2, 31 - i)).toISOString().slice(0, 10),
+      })) as DailyRecord[];
+      const corrected = { date, cudyrUpdatedAt: '2026-04-02T20:00:00Z' };
+      mockFetchRecordsRangeSorted.mockResolvedValue(local);
+      mockSyncRecordsRange.mockResolvedValue([corrected]);
+      const { result } = renderHook(() => useMinsalStats('lastMonth'), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.allRecords).toHaveLength(31));
+      expect(mockSyncRecordsRange).not.toHaveBeenCalled();
+      await act(async () => {
+        await Promise.all([result.current.refresh(), result.current.refresh()]);
+      });
+      expect(mockSyncRecordsRange).toHaveBeenCalledTimes(1);
+      expect(mockSyncRecordsRange).toHaveBeenCalledWith(expect.any(String), date, {
+        requireServer: true,
+      });
+      await waitFor(() => expect(result.current.allRecords[0]).toEqual(corrected));
+      expect(result.current.allRecords).toHaveLength(31);
+    });
+
     it('still asks the server again on a manual refresh', async () => {
       const { result } = renderHook(() => useMinsalStats('lastMonth'), {
         wrapper: createWrapper(),

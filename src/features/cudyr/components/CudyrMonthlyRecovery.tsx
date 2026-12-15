@@ -70,8 +70,8 @@ export const CudyrMonthlyRecovery = ({
       const value = await recoverCudyrMonthlyReports(month, controller.signal, item => {
         if (!controller.signal.aborted)
           setProgress(previous => [
-            ...previous.filter(p => p.reportMonth !== item.reportMonth),
             item,
+            ...previous.filter(p => p.reportMonth !== item.reportMonth),
           ]);
       });
       if (!controller.signal.aborted) {
@@ -82,6 +82,7 @@ export const CudyrMonthlyRecovery = ({
           startedAt,
           value.failures.length ||
             value.verificationError ||
+            value.remainingDays?.length ||
             value.verificationResult?.censusIncomplete
             ? 'partial'
             : 'success',
@@ -99,7 +100,16 @@ export const CudyrMonthlyRecovery = ({
       }
     } finally {
       if (active.current === controller) active.current = null;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) {
+        setBusy(false);
+        if (controller.signal.aborted) {
+          setProgress(previous => previous.filter(item => item.status !== 'reading'));
+          setStopping(false);
+          setError(
+            'Actualización detenida. Puedes reanudarla sin perder los respaldos confirmados.'
+          );
+        }
+      }
     }
   };
   const content = (
@@ -118,7 +128,7 @@ export const CudyrMonthlyRecovery = ({
         disabled={busy || !closed || disabled}
         className="mt-3 rounded-lg border border-teal-700 px-3 py-2 font-medium text-teal-800 disabled:opacity-50"
       >
-        {busy ? 'Recuperando…' : 'Actualizar CUDYR'}
+        {busy ? 'Recuperando…' : result?.extensionTimeout ? 'Reanudar' : 'Actualizar CUDYR'}
       </button>
       {busy && (
         <button
@@ -149,8 +159,8 @@ export const CudyrMonthlyRecovery = ({
             {
               {
                 reading: 'Consultando Eloísa',
-                reused: 'Respaldo reutilizado de Firebase',
-                saved: 'Guardado en Firebase',
+                reused: 'Respaldo confirmado en HHR',
+                saved: 'Guardado en HHR',
                 failed: 'Consulta o guardado incompleto; puede reintentarse',
               }[p.status]
             }
@@ -158,31 +168,41 @@ export const CudyrMonthlyRecovery = ({
           </p>
         ))}
       </div>
+      {result?.extensionTimeout && (
+        <p role="alert" className="mt-2 text-amber-800">
+          La extensión no respondió. Comprueba que esté activa y actualizada, abre Gestión de Camas
+          en Eloísa y recarga la página (F5). Pulsa «Reanudar» para continuar con lo pendiente.
+        </p>
+      )}
       {result?.pendingDays === 0 && (
         <p role="status" className="mt-2 text-teal-800">
           Los turnos cerrados ya están verificados. No fue necesario consultar Eloísa.
         </p>
       )}
-      {result && (
+      {result && result.pendingDays !== 0 && !result.extensionTimeout && (
         <p className="mt-2 text-slate-600">
           {result.recovered} informes guardados · {result.reused} reutilizados ·{' '}
           {result.failures.length} consultas pendientes. Resultados y elegibilidad se informan por
           separado.
         </p>
       )}
-      {result?.remainingDays && result.remainingDays.length > 0 && !result.verificationError && (
-        <p role="status" className="mt-2 text-sky-800">
-          {result.remainingDays.length === 1
-            ? 'Queda 1 día sin verificar'
-            : `Quedan ${result.remainingDays.length} días sin verificar`}
-          : {result.remainingDays.map(day => day.split('-').reverse().join('-')).join(', ')}.{' '}
-          {result.failures.length
-            ? 'Algunas consultas no se completaron; puede volver a actualizar.'
-            : 'Eloísa ya fue consultada para esos días y volver a actualizar no los completa. Requieren revisión: abra «CUDYR verificados» y el detalle de cada día para ver los pacientes por cotejar.'}
-        </p>
-      )}
+      {result?.remainingDays &&
+        result.remainingDays.length > 0 &&
+        !result.verificationError &&
+        !result.extensionTimeout && (
+          <p role="status" className="mt-2 text-sky-800">
+            {result.remainingDays.length === 1
+              ? 'Queda 1 día sin verificar'
+              : `Quedan ${result.remainingDays.length} días sin verificar`}
+            : {result.remainingDays.map(day => day.split('-').reverse().join('-')).join(', ')}.{' '}
+            {result.failures.length
+              ? 'Algunas consultas no se completaron; puede volver a actualizar.'
+              : 'Eloísa ya fue consultada para esos días y volver a actualizar no los completa. Requieren revisión: abra «CUDYR verificados» y el detalle de cada día para ver los pacientes por cotejar.'}
+          </p>
+        )}
       {result?.remainingDays?.length === 0 &&
         Boolean(result.pendingDays) &&
+        !result.extensionTimeout &&
         !result.verificationError && (
           <p role="status" className="mt-2 text-teal-800">
             Todos los turnos cerrados quedaron verificados.
@@ -198,7 +218,7 @@ export const CudyrMonthlyRecovery = ({
           {result.verificationError}
         </p>
       )}
-      {result?.verificationResult && (
+      {result?.verificationResult && !result.extensionTimeout && (
         <div className="mt-3 space-y-2">
           <p>
             Informes CUDYR verificados: {result.reports.length}/{result.expectedReports ?? 2} ·

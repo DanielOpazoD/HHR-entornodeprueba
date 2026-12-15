@@ -82,6 +82,30 @@ describe('explicit monthly documentary action', () => {
       'Resultados y elegibilidad se informan por separado.'
     );
   });
+  it('guides reconnection without claiming an interrupted month is complete', async () => {
+    recover
+      .mockResolvedValueOnce({
+        extensionTimeout: true,
+        failures: ['2026-08'],
+        pendingDays: 1,
+        remainingDays: [],
+      })
+      .mockResolvedValueOnce({
+        recovered: 1,
+        reused: 0,
+        failures: [],
+        pendingDays: 1,
+        remainingDays: [],
+      });
+    render(<CudyrMonthlyRecovery month="2026-08" onSaved={vi.fn()} />);
+    fireEvent.click(screen.getByText('Actualizar CUDYR'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Gestión de Camas.*F5/);
+    expect(screen.queryByText(/quedaron verificados/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reanudar' }));
+    expect(await screen.findByText(/quedaron verificados/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows the source failure reason so a retry can address its cause', async () => {
     recover.mockImplementation(async (_month, _signal, progress) => {
       progress({
