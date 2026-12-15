@@ -1,7 +1,6 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { ConfirmOptions } from '@/context/uiContracts';
 
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { executeDeleteClinicalDocument } from '@/application/clinical-documents/clinicalDocumentUseCases';
@@ -12,14 +11,8 @@ import {
   resolveClinicalDocumentExceptionMessage,
   resolveClinicalDocumentOutcomeError,
   shouldClearSelectedClinicalDocument,
+  type NotificationPort,
 } from './clinicalDocumentWorkspaceActionSupport';
-
-interface NotificationPort {
-  success: (title: string, message?: string) => void;
-  warning: (title: string, message?: string) => void;
-  error: (title: string, message?: string) => void;
-  confirm: (options: ConfirmOptions) => Promise<boolean>;
-}
 
 interface DeleteClinicalDocumentFromWorkspaceParams {
   document: ClinicalDocumentRecord;

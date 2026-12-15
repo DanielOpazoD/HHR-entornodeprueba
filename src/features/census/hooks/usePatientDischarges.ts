@@ -6,7 +6,6 @@ import type {
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { BEDS } from '@/constants/beds';
-import { useLatestRef } from '@/hooks/useLatestRef';
 import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
 import {
   resolveDeleteDischargeMovement,
@@ -25,12 +24,7 @@ import {
   convertDischargeToCmaRecord,
   convertDischargeToTransferRecord,
 } from '@/features/census/controllers/movementTypeConversionPolicy';
-import {
-  usePatientMovementCreationExecutor,
-  usePatientMovementFeedback,
-  usePatientMovementMutationExecutor,
-  usePatientMovementUndoExecutor,
-} from '@/features/census/hooks/usePatientMovementExecutors';
+import { usePatientMovementExecutors } from './usePatientMovementExecutors';
 import { usePatientMovementAudit } from '@/features/census/hooks/usePatientMovementAudit';
 import { useMovementReclassificationExecution } from '@/features/census/hooks/useMovementReclassificationExecution';
 import { patientMovementRuntimeLogger } from '@/hooks/hookLoggers';
@@ -59,8 +53,8 @@ export const usePatientDischarges = (
   runtime: PatientMovementRuntime = patientMovementBrowserRuntime,
   patchRecord?: ApplyDailyRecordPatch
 ): DischargeMovementActions => {
-  const recordRef = useLatestRef(record);
-  const { notifyCreationError, notifyUndoError } = usePatientMovementFeedback(runtime);
+  const { recordRef, executeMovementCreation, executeMovementMutation, executeMovementUndo } =
+    usePatientMovementExecutors('discharges', record, runtime, saveAndUpdate, patchRecord);
   const {
     logDischargeEntries,
     logDischargeDiagnosisChange,
@@ -68,24 +62,6 @@ export const usePatientDischarges = (
     logDischargeUndoEntry,
     actor,
   } = usePatientMovementAudit();
-  const executeMovementCreation = usePatientMovementCreationExecutor({
-    saveAndUpdate,
-    patchRecord,
-    notifyCreationError,
-  });
-  const executeMovementMutation = usePatientMovementMutationExecutor({
-    recordRef,
-    saveAndUpdate,
-    patchRecord,
-    movementKey: 'discharges',
-  });
-  const executeMovementUndo = usePatientMovementUndoExecutor({
-    createEmptyPatient,
-    saveAndUpdate,
-    patchRecord,
-    movementKey: 'discharges',
-    notifyUndoError,
-  });
   const executeReclassification = useMovementReclassificationExecution({
     recordRef,
     actor,

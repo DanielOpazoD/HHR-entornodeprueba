@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { useDailyRecordRecord, useDailyRecordStability } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
@@ -7,23 +6,8 @@ import { useCensusMovementActions } from '@/features/census/context/CensusMoveme
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { useCensusActionCommandsController } from '@/features/census/hooks/useCensusActionCommandsController';
-import {
-  useCensusActionRuntimeRefs,
-  type UseCensusActionRuntimeRefsParams,
-} from '@/features/census/hooks/useCensusActionRuntimeRefs';
-import {
-  useCensusActionStateStore,
-  type CensusActionStateStore,
-} from '@/features/census/hooks/useCensusActionStateStore';
-import type {
-  DischargeRuntimeActions,
-  MoveOrCopyRuntimeActions,
-  TransferRuntimeActions,
-} from '@/features/census/domain/movements/contracts';
-import type {
-  RowActionRuntimeActions,
-  RowActionRuntimeConfirm,
-} from '@/features/census/types/censusRowActionRuntimeTypes';
+import { useCensusActionRuntimeRefs } from './useCensusActionRuntimeRefs';
+import { useCensusActionStateStore } from './useCensusActionStateStore';
 import type {
   CensusActionCommandsContextType,
   CensusActionStateContextType,
@@ -36,52 +20,6 @@ const DEFAULT_LOCKED_STABILITY: StabilityRules = {
   canEditField: () => false,
   canPerformActions: false,
 };
-
-interface CensusActionDependencies {
-  record: DailyRecord | null;
-  stabilityRules: StabilityRules;
-  clearPatient: RowActionRuntimeActions['clearPatient'];
-  moveOrCopyPatient: MoveOrCopyRuntimeActions['moveOrCopyPatient'];
-  addDischarge: DischargeRuntimeActions['addDischarge'];
-  updateDischarge: DischargeRuntimeActions['updateDischarge'];
-  addTransfer: TransferRuntimeActions['addTransfer'];
-  updateTransfer: TransferRuntimeActions['updateTransfer'];
-  addCMA: RowActionRuntimeActions['addCMA'];
-  copyPatientToDate: MoveOrCopyRuntimeActions['copyPatientToDate'];
-  confirm: RowActionRuntimeConfirm;
-  notifyError: (title: string, message?: string) => void;
-}
-
-type CensusActionRuntimeRefState = Pick<
-  CensusActionStateStore,
-  'actionState' | 'dischargeState' | 'transferState'
->;
-
-interface BuildCensusActionRuntimeRefsParams {
-  state: CensusActionRuntimeRefState;
-  dependencies: CensusActionDependencies;
-}
-
-export const buildCensusActionRuntimeRefsParams = ({
-  state,
-  dependencies,
-}: BuildCensusActionRuntimeRefsParams): UseCensusActionRuntimeRefsParams => ({
-  actionState: state.actionState,
-  dischargeState: state.dischargeState,
-  transferState: state.transferState,
-  record: dependencies.record,
-  stabilityRules: dependencies.stabilityRules,
-  clearPatient: dependencies.clearPatient,
-  moveOrCopyPatient: dependencies.moveOrCopyPatient,
-  addDischarge: dependencies.addDischarge,
-  updateDischarge: dependencies.updateDischarge,
-  addTransfer: dependencies.addTransfer,
-  updateTransfer: dependencies.updateTransfer,
-  addCma: dependencies.addCMA,
-  copyPatientToDate: dependencies.copyPatientToDate,
-  confirm: dependencies.confirm,
-  notifyError: dependencies.notifyError,
-});
 
 export const getCurrentClockTimeHHMM = (dateProvider: () => Date = () => new Date()): string =>
   calendarStampInClinicalTimeZone(dateProvider()).hhmm;
@@ -107,25 +45,23 @@ export const useCensusActionsProviderModel = ({
   const { error: notifyError } = useNotification();
 
   const stateStore = useCensusActionStateStore();
-  const runtimeRefs = useCensusActionRuntimeRefs(
-    buildCensusActionRuntimeRefsParams({
-      state: stateStore,
-      dependencies: {
-        record,
-        stabilityRules,
-        clearPatient,
-        moveOrCopyPatient,
-        addDischarge,
-        updateDischarge,
-        addTransfer,
-        updateTransfer,
-        addCMA,
-        copyPatientToDate,
-        confirm,
-        notifyError,
-      },
-    })
-  );
+  const runtimeRefs = useCensusActionRuntimeRefs({
+    actionState: stateStore.actionState,
+    dischargeState: stateStore.dischargeState,
+    transferState: stateStore.transferState,
+    record,
+    stabilityRules,
+    clearPatient,
+    moveOrCopyPatient,
+    addDischarge,
+    updateDischarge,
+    addTransfer,
+    updateTransfer,
+    addCMA,
+    copyPatientToDate,
+    confirm,
+    notifyError,
+  });
 
   const { executeMoveOrCopy, executeDischarge, executeTransfer, handleRowAction } =
     useCensusActionCommandsController({

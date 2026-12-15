@@ -27,6 +27,7 @@ export interface MonthlySourcePass {
   input: CudyrReportDataset;
   now: Date;
   rows: CudyrReportRow[];
+  byDocument: Map<string, CudyrReportRow[]>;
   byCensusDay: Map<string, CudyrReportRow[]>;
   byApplicationDay: Map<string, CudyrReportRow[]>;
   identity: CudyrIdentity;
@@ -162,24 +163,18 @@ export const collectPositiveCells = (
 /** ID-01/ID-02: a report row needs one document holder, and an absence needs one known episode. */
 export const monthlyPatientIdentity = (
   pass: MonthlySourcePass,
-  archive: ArchivedCudyrSupplement,
+  groups: ReadonlyMap<string, CudyrSupplementPatient[]>,
   patient: CudyrSupplementPatient
 ): MonthlyPatientIdentity => {
-  const { identity, input } = pass;
+  const { identity, byDocument } = pass;
   const id = identity(patient.document, patient.patientName);
-  const duplicated =
-    !patient.document ||
-    archive.report.patients.filter(p => identity(p.document, p.patientName) === id).length !== 1;
-  const own = input.rows.filter(r => identity(r.rut, r.patientName) === id);
-  const episodes = new Set(own.map(r => r.clinicalEpisodeId).filter(Boolean));
+  const duplicated = !patient.document || groups.get(id)?.length !== 1;
+  // Aliases only reconcile names within one document. A second holder or stay rules out absence.
+  const rows = byDocument.get(cudyrDocumentKey(patient.document)) ?? [];
+  const episode = rows[0]?.clinicalEpisodeId;
   const absenceAmbiguous =
-    episodes.size !== 1 ||
-    own.some(r => !r.clinicalEpisodeId) ||
-    input.rows.some(
-      r =>
-        cudyrDocumentKey(r.rut) === cudyrDocumentKey(patient.document) &&
-        identity(r.rut, r.patientName) !== id
-    );
+    !episode ||
+    rows.some(r => r.clinicalEpisodeId !== episode || identity(r.rut, r.patientName) !== id);
   return { id, duplicated, absenceAmbiguous };
 };
 

@@ -1,3 +1,4 @@
+import { groupBy } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
@@ -20,14 +21,10 @@ export const resolveRepeatedMonthlyEpisodes = (
   data: CudyrReportDataset,
   report: CudyrSupplementReport,
   resolveIdentity = cudyrIdentity
-): Map<number, string> => {
+) => {
   const links = new Map<number, string>();
   const original = data.rows.filter(r => r.contextSource !== 'eloisa_monthly_report');
-  const groups = new Map<string, typeof report.patients>();
-  for (const patient of report.patients) {
-    const key = resolveIdentity(patient.document, patient.patientName);
-    groups.set(key, [...(groups.get(key) || []), patient]);
-  }
+  const groups = groupBy(report.patients, p => resolveIdentity(p.document, p.patientName));
   for (const [identity, patients] of groups) {
     const firstPatient = patients[0];
     if (patients.length < 2 || !firstPatient || !firstPatient.document.trim()) continue;
@@ -52,9 +49,7 @@ export const resolveRepeatedMonthlyEpisodes = (
     );
     // Even equal categories on overlapping dates cannot prove which source row owns the stay.
     if (new Set(positiveDates).size !== positiveDates.length) continue;
-    const episodes = new Map<string, CudyrReportRow[]>();
-    for (const row of own)
-      episodes.set(row.clinicalEpisodeId, [...(episodes.get(row.clinicalEpisodeId) || []), row]);
+    const episodes = groupBy(own, row => row.clinicalEpisodeId);
     const timelines = [...episodes].flatMap(([episode, rows]) => {
       if (
         original.some(
@@ -115,5 +110,5 @@ export const resolveRepeatedMonthlyEpisodes = (
       if ([...proposed.values()].filter(value => value === episode).length === 1)
         links.set(row, episode);
   }
-  return links;
+  return { links, groups };
 };

@@ -3,7 +3,6 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 import { useCallback, useRef, useState } from 'react';
 
 import type { UserRole } from '@/types/authRoleTypes';
-import type { ConfirmOptions } from '@/context/uiContracts';
 import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import {
@@ -22,17 +21,11 @@ import { useAuditContext } from '@/context/AuditContext';
 import {
   resolveClinicalDocumentExceptionMessage,
   resolveClinicalDocumentOutcomeError,
+  type NotificationPort,
 } from './clinicalDocumentWorkspaceActionSupport';
 import { deleteClinicalDocumentFromWorkspace } from './clinicalDocumentDeleteActionController';
 import { useClinicalDocumentWorkspaceImportActions } from './useClinicalDocumentWorkspaceImportActions';
 import type { ClinicalDocumentSignatureProfile } from '@/features/clinical-documents/services/clinicalDocumentSignatureProfileService';
-
-interface NotificationPort {
-  success: (title: string, message?: string) => void;
-  warning: (title: string, message?: string) => void;
-  error: (title: string, message?: string) => void;
-  confirm: (options: ConfirmOptions) => Promise<boolean>;
-}
 
 interface UseClinicalDocumentWorkspaceDocumentActionsParams {
   patient: ClinicalDocumentsWorkspacePatientContract;
@@ -80,6 +73,21 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
   const duplicatingIdRef = useRef<string | null>(null);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
   const [duplicatingDocumentId, setDuplicatingDocumentId] = useState<string | null>(null);
+
+  const acceptCreatedDocument = useCallback(
+    (
+      document: ClinicalDocumentRecord,
+      rut = document.patientRut,
+      templateId = document.templateId,
+      date = document.sourceDailyRecordDate
+    ) => {
+      lastPersistedSnapshotRef.current = serializeClinicalDocument(document);
+      setSelectedDocumentId(document.id);
+      setDraft(document);
+      void logClinicalDocumentCreated(document.id, templateId, document.title, rut, date);
+    },
+    [lastPersistedSnapshotRef, setSelectedDocumentId, setDraft, logClinicalDocumentCreated]
+  );
 
   const createDocument = useCallback(async () => {
     if (!canEdit || !user) {
@@ -130,16 +138,7 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         );
         return;
       }
-      lastPersistedSnapshotRef.current = serializeClinicalDocument(result.data);
-      setSelectedDocumentId(result.data.id);
-      setDraft(result.data);
-      void logClinicalDocumentCreated(
-        result.data.id,
-        templateId,
-        result.data.title,
-        patient.rut,
-        episode.sourceDailyRecordDate
-      );
+      acceptCreatedDocument(result.data, patient.rut, templateId, episode.sourceDailyRecordDate);
       notify.success(`${result.data.title} creada`, 'Se generó el borrador inicial del documento.');
     } catch (error) {
       const errorMessage = resolveClinicalDocumentExceptionMessage(
@@ -162,17 +161,14 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
     canEdit,
     episode,
     hospitalId,
-    lastPersistedSnapshotRef,
     notify,
     patient,
     role,
     selectedTemplateId,
-    setDraft,
-    setSelectedDocumentId,
     signatureProfile,
     templates,
     user,
-    logClinicalDocumentCreated,
+    acceptCreatedDocument,
   ]);
 
   const handleDeleteDocument = useCallback(
@@ -248,16 +244,7 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
           return;
         }
 
-        lastPersistedSnapshotRef.current = serializeClinicalDocument(result.data);
-        setSelectedDocumentId(result.data.id);
-        setDraft(result.data);
-        void logClinicalDocumentCreated(
-          result.data.id,
-          result.data.templateId,
-          result.data.title,
-          patient.rut,
-          result.data.sourceDailyRecordDate
-        );
+        acceptCreatedDocument(result.data, patient.rut);
         notify.success(
           'Documento duplicado',
           `${document.title} se copió como ${result.data.title}.`
@@ -281,18 +268,7 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         setDuplicatingDocumentId(null);
       }
     },
-    [
-      canEdit,
-      hospitalId,
-      lastPersistedSnapshotRef,
-      notify,
-      patient,
-      role,
-      setDraft,
-      setSelectedDocumentId,
-      user,
-      logClinicalDocumentCreated,
-    ]
+    [canEdit, hospitalId, notify, patient, role, user, acceptCreatedDocument]
   );
 
   const { handleImportJson, handleImportWithAi } = useClinicalDocumentWorkspaceImportActions({
@@ -303,9 +279,7 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
     episode,
     canEdit,
     notify,
-    setSelectedDocumentId,
-    setDraft,
-    lastPersistedSnapshotRef,
+    acceptCreatedDocument,
   });
 
   return {

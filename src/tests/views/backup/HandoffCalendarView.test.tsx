@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { render, screen, fireEvent } from '@testing-library/react';
-import { HandoffCalendarView } from '@/features/backup/components/internal/HandoffCalendarView';
+import { BackupCalendar } from '@/features/backup/components/internal/BackupCalendar';
 import type { StoredPdfFile } from '@/types/backupArtifacts';
 
 vi.mock('@/utils/dateRangeUtils', async importOriginal => {
@@ -63,7 +63,8 @@ describe('HandoffCalendarView', () => {
       ];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"
@@ -86,7 +87,8 @@ describe('HandoffCalendarView', () => {
       ];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"
@@ -112,7 +114,8 @@ describe('HandoffCalendarView', () => {
       ];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"
@@ -137,7 +140,8 @@ describe('HandoffCalendarView', () => {
       const files: StoredPdfFile[] = [createMockFile('2026-01-01', 'day')];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"
@@ -162,7 +166,8 @@ describe('HandoffCalendarView', () => {
       const files: StoredPdfFile[] = [createMockFile('2026-01-01', 'day', 150000)];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"
@@ -181,7 +186,8 @@ describe('HandoffCalendarView', () => {
   describe('Edge cases', () => {
     it('returns null when monthName is invalid', () => {
       const { container } = render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={[]}
           year={2026}
           monthName="MesInvalido"
@@ -200,7 +206,8 @@ describe('HandoffCalendarView', () => {
       const files: StoredPdfFile[] = [createMockFile('2026-01-01', 'night')];
 
       render(
-        <HandoffCalendarView
+        <BackupCalendar
+          handoff
           files={files}
           year={2026}
           monthName="Enero"

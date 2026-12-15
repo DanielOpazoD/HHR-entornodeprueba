@@ -1,3 +1,5 @@
+import { useLatestRef } from '@/hooks/useLatestRef';
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { useCallback, useMemo, type MutableRefObject } from 'react';
 import type {
   ApplyDailyRecordPatch,
@@ -258,3 +260,31 @@ export const usePatientMovementUndoExecutor = ({
     [createEmptyPatient, movementKey, notifyUndoError, patchRecord, saveAndUpdate]
   );
 };
+
+export function usePatientMovementExecutors(
+  movementKey: 'discharges' | 'transfers',
+  record: DailyRecord | null,
+  runtime: PatientMovementRuntime,
+  saveAndUpdate: PersistDailyRecord,
+  patchRecord?: ApplyDailyRecordPatch
+) {
+  const recordRef = useLatestRef(record);
+  const { notifyCreationError, notifyUndoError } = usePatientMovementFeedback(runtime);
+  const persistence = { saveAndUpdate, patchRecord };
+  const executeMovementCreation = usePatientMovementCreationExecutor({
+    ...persistence,
+    notifyCreationError,
+  });
+  const executeMovementMutation = usePatientMovementMutationExecutor({
+    ...persistence,
+    recordRef,
+    movementKey,
+  });
+  const executeMovementUndo = usePatientMovementUndoExecutor({
+    ...persistence,
+    createEmptyPatient,
+    movementKey,
+    notifyUndoError,
+  });
+  return { recordRef, executeMovementCreation, executeMovementMutation, executeMovementUndo };
+}

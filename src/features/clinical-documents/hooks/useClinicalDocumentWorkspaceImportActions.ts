@@ -3,33 +3,22 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 import { useCallback } from 'react';
 
 import type { UserRole } from '@/types/authRoleTypes';
-import type { ConfirmOptions } from '@/context/uiContracts';
 import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { buildClinicalDocumentPatientFieldValues } from '@/features/clinical-documents/controllers/clinicalDocumentEpisodeController';
 import { buildClinicalDocumentAiImportedRecord } from '@/features/clinical-documents/controllers/clinicalDocumentAiImportController';
-import {
-  buildClinicalDocumentActor,
-  serializeClinicalDocument,
-} from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
+import { buildClinicalDocumentActor } from '@/features/clinical-documents/controllers/clinicalDocumentWorkspaceController';
 import { executeCreateClinicalDocumentDraft } from '@/application/clinical-documents/clinicalDocumentUseCases';
 import { prepareClinicalDocumentJsonImportDraft } from '@/features/clinical-documents/use-cases/clinicalDocumentJsonUseCases';
 import { extractClinicalDocumentAiImportFileText } from '@/features/clinical-documents/services/clinicalDocumentAiFileTextService';
 import { transformClinicalDocumentAiImportText } from '@/features/clinical-documents/services/clinicalDocumentAiImportService';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import { useAuditContext } from '@/context/AuditContext';
 import {
   resolveClinicalDocumentExceptionMessage,
   resolveClinicalDocumentOutcomeError,
+  type NotificationPort,
 } from './clinicalDocumentWorkspaceActionSupport';
-
-interface NotificationPort {
-  success: (title: string, message?: string) => void;
-  warning: (title: string, message?: string) => void;
-  error: (title: string, message?: string) => void;
-  confirm: (options: ConfirmOptions) => Promise<boolean>;
-}
 
 interface UseClinicalDocumentWorkspaceImportActionsParams {
   patient: ClinicalDocumentsWorkspacePatientContract;
@@ -43,9 +32,7 @@ interface UseClinicalDocumentWorkspaceImportActionsParams {
   episode: ClinicalDocumentEpisodeContext;
   canEdit: boolean;
   notify: NotificationPort;
-  setSelectedDocumentId: (documentId: string | null) => void;
-  setDraft: React.Dispatch<React.SetStateAction<ClinicalDocumentRecord | null>>;
-  lastPersistedSnapshotRef: React.MutableRefObject<string>;
+  acceptCreatedDocument: (document: ClinicalDocumentRecord) => void;
 }
 
 const readClinicalDocumentJsonFileText = (file: File): Promise<string> => {
@@ -102,12 +89,8 @@ export const useClinicalDocumentWorkspaceImportActions = ({
   episode,
   canEdit,
   notify,
-  setSelectedDocumentId,
-  setDraft,
-  lastPersistedSnapshotRef,
+  acceptCreatedDocument,
 }: UseClinicalDocumentWorkspaceImportActionsParams) => {
-  const { logClinicalDocumentCreated } = useAuditContext();
-
   const handleImportJson = useCallback(
     async (file: File) => {
       if (!canEdit || !user) {
@@ -176,16 +159,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           return;
         }
 
-        lastPersistedSnapshotRef.current = serializeClinicalDocument(result.data);
-        setSelectedDocumentId(result.data.id);
-        setDraft(result.data);
-        void logClinicalDocumentCreated(
-          result.data.id,
-          result.data.templateId,
-          result.data.title,
-          result.data.patientRut,
-          result.data.sourceDailyRecordDate
-        );
+        acceptCreatedDocument(result.data);
         notify.success(
           'Documento importado',
           `${result.data.title} quedó guardado como un nuevo borrador.`
@@ -206,18 +180,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         notify.error('No se pudo importar el documento', errorMessage);
       }
     },
-    [
-      canEdit,
-      episode,
-      hospitalId,
-      lastPersistedSnapshotRef,
-      notify,
-      role,
-      setDraft,
-      setSelectedDocumentId,
-      user,
-      logClinicalDocumentCreated,
-    ]
+    [canEdit, episode, hospitalId, notify, role, user, acceptCreatedDocument]
   );
 
   const handleImportWithAi = useCallback(
@@ -309,16 +272,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           return;
         }
 
-        lastPersistedSnapshotRef.current = serializeClinicalDocument(result.data);
-        setSelectedDocumentId(result.data.id);
-        setDraft(result.data);
-        void logClinicalDocumentCreated(
-          result.data.id,
-          result.data.templateId,
-          result.data.title,
-          result.data.patientRut,
-          result.data.sourceDailyRecordDate
-        );
+        acceptCreatedDocument(result.data);
         notify.success(
           'Epicrisis traslado creada',
           `Se generó y guardó un borrador editable desde ${file.name}. Revísalo antes de firmar o exportar.`
@@ -338,19 +292,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         });
       }
     },
-    [
-      canEdit,
-      episode,
-      hospitalId,
-      lastPersistedSnapshotRef,
-      notify,
-      patient,
-      role,
-      setDraft,
-      setSelectedDocumentId,
-      user,
-      logClinicalDocumentCreated,
-    ]
+    [canEdit, episode, hospitalId, notify, patient, role, user, acceptCreatedDocument]
   );
 
   return { handleImportJson, handleImportWithAi };
