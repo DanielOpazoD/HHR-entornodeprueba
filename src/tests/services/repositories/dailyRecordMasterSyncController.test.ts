@@ -1,368 +1,168 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildAdmissionHospitalizationAppendPayload,
-  buildAdmissionHospitalizationSyncPlan,
-  buildAdmissionPatientMasterPatch,
-  buildDischargeHospitalizationAppendPayload,
-  buildDischargeHospitalizationSyncPlan,
-  buildDischargePatientMasterPatch,
-  buildEgresoRealtimeEvent,
-  buildIngresoRealtimeEvent,
-  buildPatientMasterSeed,
-  resolveAdmissionBackfillAppendPayload,
-  buildTransferHospitalizationSyncPlan,
-  buildTransferHospitalizationAppendPayload,
-  buildTrasladoRealtimeEvent,
-} from '@/services/repositories/dailyRecordMasterSyncController';
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
+import { buildConsolidatedMasterSyncEntries as prepare } from '@/services/repositories/dailyRecordMasterSyncController';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
+const date = '2026-04-14',
+  admissionDate = '2026-04-10';
+const bed = {
+  ...createEmptyPatient('R1'),
+  biologicalSex: undefined,
+  rut: '11.111.111-1',
+  patientName: 'Alfa',
+  admissionDate,
+  pathology: 'Dx',
+  clinicalEpisodeId: 'demo',
+};
+const movement = {
+  id: 'd',
+  bedId: 'R1',
+  bedName: 'R1',
+  bedType: 'basica',
+  patientName: 'Alfa',
+  rut: '111111111',
+  diagnosis: 'Dx',
+  time: '13:00',
+  admissionDate,
+};
+const discharge = { ...movement, insurance: 'Fonasa', status: 'Fallecido' as const };
+const transfer = { ...movement, evacuationMethod: 'Avión', receivingCenter: 'Base' };
+const day = (overrides: Partial<DailyRecord>): DailyRecord => ({
+  date,
+  beds: {},
+  discharges: [],
+  transfers: [],
+  cma: [],
+  lastUpdated: date + 'T12:00:00Z',
+  nurses: [],
+  nursesDayShift: [],
+  nursesNightShift: [],
+  tensDayShift: [],
+  tensNightShift: [],
+  activeExtraBeds: [],
+  ...overrides,
+});
+const admission = {
+  id: admissionDate + '-ingreso-rt',
+  type: 'Ingreso',
+  date: admissionDate,
+  diagnosis: 'Dx',
+  bedName: 'R1',
+};
 describe('dailyRecordMasterSyncController', () => {
-  it('builds normalized patient master seed', () => {
+  it('merges demographics and episode into one admission', () => {
     expect(
-      buildPatientMasterSeed({
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: null,
-        forecast: 'FONASA',
-        gender: null,
-      })
-    ).toEqual({
-      rut: '1-9',
-      fullName: 'Paciente',
-      birthDate: undefined,
-      forecast: 'FONASA',
-      gender: undefined,
-    });
+      prepare(
+        day({
+          beds: {
+            R1: { ...bed, birthDate: '2000-01-01', insurance: 'Fonasa', biologicalSex: 'Femenino' },
+          },
+        })
+      )
+    ).toEqual([
+      {
+        rut: bed.rut,
+        fullName: 'Alfa',
+        birthDate: '2000-01-01',
+        forecast: 'Fonasa',
+        gender: 'Femenino',
+        lastClinicalEpisodeId: 'demo',
+        lastAdmission: admissionDate,
+        events: [admission],
+      },
+    ]);
   });
-
-  it('captures the Rayen encId as lastClinicalEpisodeId when present, omits it otherwise', () => {
-    expect(
-      buildPatientMasterSeed({ rut: '1-9', fullName: 'Paciente', clinicalEpisodeId: '141181' })
-    ).toMatchObject({ rut: '1-9', lastClinicalEpisodeId: '141181' });
-
-    // Absent / stub (e.g. a discharge that lost the id) → no key, so a merge write never clobbers a
-    // previously captured id.
-    expect(buildPatientMasterSeed({ rut: '1-9', fullName: 'Paciente' })).not.toHaveProperty(
-      'lastClinicalEpisodeId'
-    );
-    expect(
-      buildPatientMasterSeed({ rut: '1-9', fullName: 'Paciente', clinicalEpisodeId: null })
-    ).not.toHaveProperty('lastClinicalEpisodeId');
+  it('preserves a late episode without inventing an admission', () => {
+    expect(prepare(day({ beds: { R1: { ...bed, admissionDate: '' } } }))).toEqual([
+      { rut: bed.rut, fullName: 'Alfa', lastClinicalEpisodeId: 'demo', events: [] },
+    ]);
   });
-
-  it('builds realtime hospitalization events with fallback diagnosis', () => {
+  it('omits missing fields and defaults an absent diagnosis', () => {
     expect(
-      buildIngresoRealtimeEvent({ date: '2026-04-14', diagnosis: null, bedName: 'R1' })
-    ).toEqual({
-      id: '2026-04-14-ingreso-rt',
-      type: 'Ingreso',
-      date: '2026-04-14',
-      diagnosis: 'S/D',
-      bedName: 'R1',
-    });
-
-    expect(
-      buildEgresoRealtimeEvent({ date: '2026-04-14', diagnosis: 'Dx', bedName: 'R2' })
-    ).toEqual({
-      id: '2026-04-14-egreso-rt',
-      type: 'Egreso',
-      date: '2026-04-14',
-      diagnosis: 'Dx',
-      bedName: 'R2',
-    });
-
-    expect(
-      buildTrasladoRealtimeEvent({
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R3',
-        receivingCenter: 'Base',
-      })
-    ).toEqual({
-      id: '2026-04-14-traslado-rt',
-      type: 'Traslado',
-      date: '2026-04-14',
-      diagnosis: 'Dx',
-      bedName: 'R3',
-      receivingCenter: 'Base',
-    });
+      prepare(day({ beds: { R1: { ...bed, pathology: '', clinicalEpisodeId: undefined } } }))
+    ).toEqual([
+      {
+        rut: bed.rut,
+        fullName: 'Alfa',
+        lastAdmission: admissionDate,
+        events: [{ ...admission, diagnosis: 'S/D' }],
+      },
+    ]);
   });
-
-  it('builds master patches for admission and discharge state', () => {
-    expect(buildAdmissionPatientMasterPatch('2026-04-14')).toEqual({
-      lastAdmission: '2026-04-14',
-    });
-    expect(buildAdmissionPatientMasterPatch(null)).toEqual({});
-    expect(buildDischargePatientMasterPatch({ date: '2026-04-14', status: 'Fallecido' })).toEqual({
-      lastDischarge: '2026-04-14',
-      vitalStatus: 'Fallecido',
-    });
-  });
-
-  it('builds append payloads for admission, discharge, and transfer syncs', () => {
-    expect(
-      buildAdmissionHospitalizationAppendPayload({
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: null,
-        forecast: 'FONASA',
-        gender: 'F',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      })
-    ).toEqual({
-      patient: {
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: undefined,
-        forecast: 'FONASA',
-        gender: 'F',
-      },
-      event: {
-        id: '2026-04-14-ingreso-rt',
-        type: 'Ingreso',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      },
-      extra: {
-        lastAdmission: '2026-04-14',
-      },
-    });
-
-    expect(
-      buildDischargeHospitalizationAppendPayload({
-        rut: '1-9',
-        fullName: 'Paciente',
-        forecast: 'FONASA',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-        status: 'Fallecido',
-      })
-    ).toEqual({
-      patient: {
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: undefined,
-        forecast: 'FONASA',
-        gender: undefined,
-      },
-      event: {
-        id: '2026-04-14-egreso-rt',
-        type: 'Egreso',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      },
-      extra: {
-        lastDischarge: '2026-04-14',
+  it('backfills a missing admission on discharge and records death', () => {
+    expect(prepare(day({ discharges: [discharge] }))).toEqual([
+      {
+        rut: bed.rut,
+        fullName: 'Alfa',
+        forecast: 'Fonasa',
+        lastAdmission: admissionDate,
+        lastDischarge: date,
         vitalStatus: 'Fallecido',
+        events: [
+          { id: date + '-egreso-rt', type: 'Egreso', date, diagnosis: 'Dx', bedName: 'R1' },
+          admission,
+        ],
       },
-    });
-
-    expect(
-      buildTransferHospitalizationAppendPayload({
-        rut: '1-9',
-        fullName: 'Paciente',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-        receivingCenter: 'Base',
-      })
-    ).toEqual({
-      patient: {
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: undefined,
-        forecast: undefined,
-        gender: undefined,
-      },
-      event: {
-        id: '2026-04-14-traslado-rt',
-        type: 'Traslado',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-        receivingCenter: 'Base',
-      },
-    });
+    ]);
   });
-
-  it('builds an admission sync plan only when bed patients carry rut and admission date', () => {
-    expect(
-      buildAdmissionHospitalizationSyncPlan({
-        rut: '1-9',
-        patientName: 'Paciente',
-        birthDate: null,
-        insurance: 'FONASA',
-        biologicalSex: 'F',
-        admissionDate: '2026-04-14',
-        pathology: 'Dx',
-        bedId: 'R1',
-      })
-    ).toEqual({
-      appendPayload: {
-        patient: {
-          rut: '1-9',
-          fullName: 'Paciente',
-          birthDate: undefined,
-          forecast: 'FONASA',
-          gender: 'F',
-        },
-        event: {
-          id: '2026-04-14-ingreso-rt',
-          type: 'Ingreso',
-          date: '2026-04-14',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-        },
-        extra: {
-          lastAdmission: '2026-04-14',
-        },
+  it('includes transfer destination and recovers a missing admission', () => {
+    expect(prepare(day({ transfers: [transfer] }))).toEqual([
+      {
+        rut: bed.rut,
+        fullName: 'Alfa',
+        lastAdmission: admissionDate,
+        events: [
+          {
+            id: date + '-traslado-rt',
+            type: 'Traslado',
+            date,
+            diagnosis: 'Dx',
+            bedName: 'R1',
+            receivingCenter: 'Base',
+          },
+          admission,
+        ],
       },
-    });
-
-    expect(
-      buildAdmissionHospitalizationSyncPlan({
-        rut: '1-9',
-        patientName: 'Paciente',
-        admissionDate: null,
-      })
-    ).toBeNull();
+    ]);
   });
-
-  it('resolves realtime admission backfill payloads only when the patient is missing from current beds', () => {
+  it.each([{ discharges: [discharge] }, { transfers: [transfer] }])(
+    'avoids duplicate admissions across RUT spellings for %j',
+    exits => {
+      for (const [bedRut, exitRut] of [
+        [bed.rut, movement.rut],
+        [movement.rut, bed.rut],
+      ]) {
+        const entries = prepare(
+          day({
+            beds: { R1: { ...bed, rut: bedRut } },
+            ...('discharges' in exits
+              ? { discharges: [{ ...discharge, rut: exitRut }] }
+              : { transfers: [{ ...transfer, rut: exitRut }] }),
+          })
+        );
+        expect(entries).toHaveLength(1);
+        expect(entries[0].lastClinicalEpisodeId).toBe('demo');
+        expect(entries[0].events?.map(e => e.type)).toEqual([
+          'Ingreso',
+          'discharges' in exits ? 'Egreso' : 'Traslado',
+        ]);
+      }
+    }
+  );
+  it('skips invalid identities and deleted movements', () => {
     expect(
-      resolveAdmissionBackfillAppendPayload({
-        existingBedPatientRuts: new Set(['1-9']),
-        rut: '1-9',
-        fullName: 'Paciente',
-        admissionDate: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      })
-    ).toBeNull();
-
-    expect(
-      resolveAdmissionBackfillAppendPayload({
-        existingBedPatientRuts: new Set(),
-        rut: '1-9',
-        fullName: 'Paciente',
-        admissionDate: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      })
-    ).toEqual({
-      patient: {
-        rut: '1-9',
-        fullName: 'Paciente',
-        birthDate: undefined,
-        forecast: undefined,
-        gender: undefined,
-      },
-      event: {
-        id: '2026-04-14-ingreso-rt',
-        type: 'Ingreso',
-        date: '2026-04-14',
-        diagnosis: 'Dx',
-        bedName: 'R1',
-      },
-      extra: {
-        lastAdmission: '2026-04-14',
-      },
-    });
+      prepare(
+        day({
+          beds: { R1: { ...bed, rut: '' } },
+          discharges: [{ ...discharge, rut: 'P111111111' }],
+          transfers: [{ ...transfer, deletedAt: date }],
+        })
+      )
+    ).toEqual([]);
   });
-
-  it('builds discharge and transfer sync plans with optional admission backfill payloads', () => {
+  it('does not backfill when admission date is missing', () => {
     expect(
-      buildDischargeHospitalizationSyncPlan({
-        existingBedPatientRuts: new Set(),
-        recordDate: '2026-04-14',
-        discharge: {
-          rut: '1-9',
-          patientName: 'Paciente',
-          insurance: 'FONASA',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-          status: 'Fallecido',
-          admissionDate: '2026-04-10',
-        },
-      })
-    ).toEqual({
-      appendPayload: {
-        patient: {
-          rut: '1-9',
-          fullName: 'Paciente',
-          birthDate: undefined,
-          forecast: 'FONASA',
-          gender: undefined,
-        },
-        event: {
-          id: '2026-04-14-egreso-rt',
-          type: 'Egreso',
-          date: '2026-04-14',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-        },
-        extra: {
-          lastDischarge: '2026-04-14',
-          vitalStatus: 'Fallecido',
-        },
-      },
-      admissionBackfillPayload: {
-        patient: {
-          rut: '1-9',
-          fullName: 'Paciente',
-          birthDate: undefined,
-          forecast: undefined,
-          gender: undefined,
-        },
-        event: {
-          id: '2026-04-10-ingreso-rt',
-          type: 'Ingreso',
-          date: '2026-04-10',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-        },
-        extra: {
-          lastAdmission: '2026-04-10',
-        },
-      },
-    });
-
-    expect(
-      buildTransferHospitalizationSyncPlan({
-        existingBedPatientRuts: new Set(['1-9']),
-        recordDate: '2026-04-14',
-        transfer: {
-          rut: '1-9',
-          patientName: 'Paciente',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-          receivingCenter: 'Base',
-          admissionDate: '2026-04-10',
-        },
-      })
-    ).toEqual({
-      appendPayload: {
-        patient: {
-          rut: '1-9',
-          fullName: 'Paciente',
-          birthDate: undefined,
-          forecast: undefined,
-          gender: undefined,
-        },
-        event: {
-          id: '2026-04-14-traslado-rt',
-          type: 'Traslado',
-          date: '2026-04-14',
-          diagnosis: 'Dx',
-          bedName: 'R1',
-          receivingCenter: 'Base',
-        },
-      },
-      admissionBackfillPayload: null,
-    });
+      prepare(day({ transfers: [{ ...transfer, admissionDate: undefined }] }))[0].events
+    ).toHaveLength(1);
   });
 });

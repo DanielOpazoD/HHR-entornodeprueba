@@ -108,16 +108,103 @@ describe('patient master with real Firestore', () => {
     expect(rows[0].updatedAt).toBeGreaterThanOrEqual(before);
     expect(rows[0].updatedAt).toBeLessThanOrEqual(Date.now());
   });
+  it('fills gaps once, preserving confirmed events, demographics and newer episode information', async () => {
+    const event = {
+      id: '2026-03-01-ingreso-rt',
+      type: 'Ingreso' as const,
+      date: '2026-03-01',
+      diagnosis: 'Confirmado',
+    };
+    const old = {
+      ...target,
+      birthDate: '2000-01-01',
+      vitalStatus: 'Fallecido' as const,
+      lastAdmission: '2026-03-03',
+      hospitalizations: [event],
+    };
+    await seed([old]);
+    const incoming = {
+      ...target,
+      fullName: 'Otra identidad',
+      createdAt: 44,
+      updatedAt: 44,
+      birthDate: '1999-01-01',
+      gender: 'Femenino',
+      vitalStatus: 'Vivo' as const,
+      lastClinicalEpisodeId: 'previous',
+      lastAdmission: '2026-03-01',
+      hospitalizations: [
+        { ...event, id: '2026-03-01-ingreso-auto', diagnosis: 'Estimado' },
+        { ...event, type: 'Egreso' as const, date: '2026-03-02', id: 'exit' },
+      ],
+    };
+    expect(await repository.bulkUpsertPatients([incoming])).toMatchObject({
+      successes: 1,
+      errors: 0,
+    });
+    const first = await stored();
+    expect(first).toEqual([
+      {
+        ...old,
+        gender: 'Femenino',
+        updatedAt: expect.any(Number),
+        hospitalizations: [event, incoming.hospitalizations[1]],
+      },
+    ]);
+    expect(
+      await repository.bulkUpsertPatients([{ ...incoming, updatedAt: 99, createdAt: 99 }])
+    ).toEqual({ successes: 0, unchanged: 1, errors: 0 });
+    expect(await stored()).toEqual(first);
+  });
+  it('keeps dates paired with their actual episodes', async () => {
+    const first = { ...target, lastAdmission: '2026-01-01' };
+    const next = { ...target, lastAdmission: '2026-02-01' };
+    await seed([first]);
+    const { lastClinicalEpisodeId: _id, ...withoutId } = next;
+    expect(await repository.bulkUpsertPatients([withoutId])).toMatchObject({ unchanged: 1 });
+    expect(await stored()).toEqual([first]);
+    await repository.bulkUpsertPatients([{ ...next, lastClinicalEpisodeId: 'episode-b' }]);
+    expect(await stored()).toMatchObject([
+      { lastAdmission: next.lastAdmission, lastClinicalEpisodeId: 'episode-b' },
+    ]);
+  });
+  it('creates a missing master without optional fields and skips a second identical reconstruction', async () => {
+    const entry = {
+      ...target,
+      birthDate: undefined,
+      hospitalizations: [
+        {
+          id: 'new',
+          type: 'Ingreso' as const,
+          diagnosis: 'Synthetic',
+          date: '2026-01-01',
+          bedName: undefined,
+        },
+      ],
+    };
+    expect(await repository.bulkUpsertPatients([entry])).toMatchObject({ successes: 1, errors: 0 });
+    expect(await repository.bulkUpsertPatients([entry])).toMatchObject({
+      successes: 0,
+      unchanged: 1,
+      errors: 0,
+    });
+    expect(await stored()).toHaveLength(1);
+  });
   it('bulk persists valid identifiers, skips invalid ones and preserves existing episode', async () => {
     await seed([target]);
     const { lastClinicalEpisodeId: _episode, ...demographics } = target;
     expect(
-      await repository.bulkUpsertPatients([
-        { ...demographics, rut: '12345678-5', fullName: 'Actualizado Sintético' },
-        { ...patient(2), rut: 'invalid' },
-      ])
+      await repository.bulkUpsertPatients(
+        [
+          { ...demographics, rut: '12345678-5', fullName: 'Actualizado Sintético' },
+          { ...patient(2), rut: 'invalid' },
+        ],
+        new Set([target.rut])
+      )
     ).toEqual({ successes: 1, errors: 1 });
-    expect(await stored()).toEqual([{ ...target, fullName: 'Actualizado Sintético' }]);
+    expect(await stored()).toEqual([
+      { ...target, fullName: 'Actualizado Sintético', updatedAt: expect.any(Number) },
+    ]);
   });
   it('orders pages descending, advances real cursors and confirms the end', async () => {
     await seed([patient(1), patient(3), patient(2)]);

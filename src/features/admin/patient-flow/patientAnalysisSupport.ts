@@ -1,3 +1,5 @@
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { normalizeMasterPatientRut } from '@/services/repositories/contracts/patientMasterContracts';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
@@ -6,8 +8,6 @@ import type { AuditPort } from '@/application/ports/auditPort';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import {
   type Conflict,
-  normalizeAnalysisRut,
-  isPatientAnalysisOccupiedBedEntry,
   createAnalysisAccumulator,
   registerAdmissionPresence,
   registerExitEvent,
@@ -23,6 +23,7 @@ export interface AnalysisResult {
   uniquePatients: number;
   validPatients: MasterPatient[];
   conflicts: Conflict[];
+  confirmedNames?: ReadonlySet<string>;
 }
 
 interface HarmonizeConflictHistoryInput {
@@ -35,6 +36,14 @@ interface HarmonizeConflictHistoryInput {
 }
 
 export type { Conflict } from './patientAnalysisEngine';
+
+function* occupants(record: DailyRecord) {
+  for (const [bedId, bed] of Object.entries(record.beds ?? {})) {
+    if (!bed) continue;
+    yield { bedId, patient: bed, crib: false };
+    if (bed.clinicalCrib) yield { bedId, patient: bed.clinicalCrib, crib: true };
+  }
+}
 
 export const buildPatientAnalysis = async (
   dailyRecordRepository: Pick<DailyRecordAnalysisPort, 'getAvailableDates' | 'getForDate'>,
@@ -50,23 +59,12 @@ export const buildPatientAnalysis = async (
     author.check();
     if (!record) throw new Error('No se pudo recuperar un día del historial.');
 
-    const bedsWithPatients = Object.entries(record.beds || {}).filter(
-      isPatientAnalysisOccupiedBedEntry
-    );
     const rutsInCensusToday = new Set<string>();
-
-    for (const [bedId, patient] of bedsWithPatients) {
-      const normalizedRut = registerAdmissionPresence({
-        accumulator,
-        date,
-        bedId,
-        patient,
-        now: now(),
-      });
-      rutsInCensusToday.add(normalizedRut);
-    }
-
     const currentNow = now();
+    for (const slot of occupants(record)) {
+      const rut = registerAdmissionPresence({ accumulator, date, ...slot, now: currentNow });
+      if (rut) rutsInCensusToday.add(rut);
+    }
     for (const discharge of getActiveDischarges(record.discharges)) {
       registerExitEvent(accumulator, date, { kind: 'egreso', item: discharge }, currentNow);
     }
@@ -97,20 +95,23 @@ export const harmonizePatientConflictHistory = async ({
   correctName,
 }: HarmonizeConflictHistoryInput): Promise<void> => {
   const author = guardAuthoringSession();
-  for (const { date, bedId, name, episode } of conflict.records) {
+  for (const { date, bedId, crib, name, episode } of conflict.records) {
     author.check();
     const record = await dailyRecordRepository.getAuthoritativeForDate(date);
     author.check();
-    const patient = record?.beds[bedId];
+    const bed = record?.beds[bedId];
+    const patient = crib ? bed?.clinicalCrib : bed;
     if (
       !record?.lastUpdated ||
       record.date !== date ||
       !patient ||
       !patient.rut ||
       patient.clinicalEpisodeId !== episode ||
-      normalizeAnalysisRut(patient.rut) !== rut ||
-      Object.values(record.beds).some(
-        other => other !== patient && other?.rut && normalizeAnalysisRut(other.rut) === rut
+      normalizeMasterPatientRut(patient.rut) !== rut ||
+      [...occupants(record)].some(
+        slot =>
+          (slot.bedId !== bedId || slot.crib !== !!crib) &&
+          normalizeMasterPatientRut(slot.patient.rut) === rut
       )
     )
       throw new Error('La ocupación cambió. Vuelve a analizar el censo.');
@@ -130,6 +131,7 @@ export const harmonizePatientConflictHistory = async ({
           correctName,
           previousName: patient.patientName,
           bedId,
+          ...(crib && { crib }),
           automated: true,
         },
         rut,
@@ -142,7 +144,7 @@ export const harmonizePatientConflictHistory = async ({
       author,
       record,
       {
-        [`beds.${bedId}.patientName`]: correctName,
+        [`beds.${bedId}${crib ? '.clinicalCrib' : ''}.patientName`]: correctName,
       } as DailyRecordPatch,
       'resolve'
     );
@@ -161,6 +163,7 @@ export const resolveUpdatedAnalysisAfterConflict = ({
   now?: () => number;
 }): AnalysisResult => ({
   ...analysis,
+  confirmedNames: new Set(analysis.confirmedNames).add(rut),
   validPatients: analysis.validPatients.map(patient =>
     patient.rut === rut ? { ...patient, fullName: correctName, updatedAt: now() } : patient
   ),

@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   writeBatch,
+  runTransaction,
   collection,
   query,
   orderBy,
@@ -19,6 +20,7 @@ import { getActiveHospitalId, HOSPITAL_COLLECTIONS } from '@/constants/firestore
 import {
   createBulkUpsertPatientsCommand,
   mergeMasterEntry,
+  reconstructionPatch,
   type MasterSyncEntry,
   normalizeMasterPatientRut,
   normalizePatientSearchTerm,
@@ -76,35 +78,50 @@ export const createPatientMasterRepository = (
   };
 
   const bulkUpsertPatients = async (
-    patients: MasterPatient[]
-  ): Promise<{ successes: number; errors: number }> => {
+    patients: MasterPatient[],
+    confirmedNames?: ReadonlySet<string>
+  ) => {
     const author = guardAuthoringSession();
-    const normalizedPatients = createBulkUpsertPatientsCommand(patients);
+    const rows = createBulkUpsertPatientsCommand(patients);
     const path = getCollectionPath();
-    let successes = 0;
-    let errors = patients.length - normalizedPatients.length;
-
+    let successes = 0,
+      unchanged = 0,
+      errors = patients.length - rows.length;
     const db = await resolveDb();
-    for (let i = 0; i < normalizedPatients.length; i += BATCH_SIZE) {
-      const chunk = normalizedPatients.slice(i, i + BATCH_SIZE);
+    // Bound simultaneous reads. Firestore retries if any target changes before commit.
+    const pageSize = 25;
+    for (let i = 0; i < rows.length; i += pageSize) {
+      const page = rows.slice(i, i + pageSize);
       author.check();
-      const batch = writeBatch(db);
-
-      chunk.forEach(patient => {
-        const docRef = doc(db, path, patient.rut);
-        batch.set(docRef, patient, { merge: true });
-      });
-
       try {
-        await batch.commit();
-        successes += chunk.length;
+        const written = await runTransaction(db, async tx => {
+          author.check();
+          const docs = await Promise.all(
+            page.map(async row => ({ row, snapshot: await tx.get(doc(db, path, row.rut)) }))
+          );
+          author.check();
+          let writes = 0;
+          docs.forEach(({ snapshot, row }) => {
+            const patch = reconstructionPatch(
+              row,
+              snapshot.data() as MasterPatient | undefined,
+              !!confirmedNames?.has(row.rut)
+            );
+            if (!patch) return;
+            tx.set(snapshot.ref, patch, { merge: true });
+            writes++;
+          });
+          return writes;
+        });
+        successes += written;
+        unchanged += page.length - written;
       } catch (err) {
-        patientMasterRepositoryLogger.error('Patient batch commit failed', err);
-        errors += chunk.length;
+        author.check();
+        patientMasterRepositoryLogger.error('Patient reconstruction failed', err);
+        errors += page.length;
       }
     }
-
-    return { successes, errors };
+    return { successes, errors, ...(unchanged && { unchanged }) };
   };
 
   const getPatientsPaginated = async (
