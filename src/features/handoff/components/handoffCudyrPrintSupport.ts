@@ -1,10 +1,9 @@
-import { BEDS } from '@/constants/beds';
-import { getCategorization, getCategoryColor } from '@/features/cudyr';
+import { getCategorization, getCategoryColor } from '@/services/cudyr/CudyrScoreUtils';
 import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CudyrScore } from '@/types/domain/cudyr';
 import { resolveNightShiftNurses } from '@/services/staff/dailyRecordStaffing';
-import { isCudyrBedPatientEligible } from '@/features/cudyr';
+import { isCudyrBedPatientEligible } from '@/domain/cudyr/cudyrEligibility';
 import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 
 export const CUDYR_DEPENDENCY_COLUMNS = [
@@ -26,12 +25,6 @@ export const CUDYR_RISK_COLUMNS = [
   'Administración Tto Farmacológico',
   'Presencia Elem. Invasivos',
 ] as const;
-
-export const resolveVisibleCudyrBeds = (record: DailyRecord | null) => {
-  if (!record) return [];
-  const activeExtras = record.activeExtraBeds || [];
-  return BEDS.filter(bed => !bed.isExtra || activeExtras.includes(bed.id));
-};
 
 export const buildCudyrPrintMetrics = (record: DailyRecord | null) => {
   if (!record) {

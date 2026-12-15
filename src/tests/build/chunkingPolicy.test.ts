@@ -4,6 +4,13 @@ import { rewriteLucideNamedImports } from '../../../scripts/config/lucideDirectI
 import { ONLINE_ONLY_PRECACHE_PATTERNS } from '../../../scripts/config/onlineOnlyAssets.mjs';
 
 describe('chunkingPolicy', () => {
+  it('keeps offline CUDYR calculations together without the online reports', () => {
+    const folder = '/repo/src/services/cudyr/';
+    expect(chunkForModule(folder + 'CudyrScoreUtils.ts')).toBe('cudyrSummary');
+    expect(chunkForModule(folder + 'cudyrSummary.ts')).toBe('cudyrSummary');
+    expect(chunkForModule(folder + 'cudyrReportLoader.ts')).not.toBe('cudyrSummary');
+  });
+
   it('never assigns app-level source modules to manual chunks', () => {
     const appPaths = [
       '/repo/src/features/census/context/censusActionContexts.ts',

@@ -3,17 +3,14 @@ import React, { useMemo } from 'react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { HandoffCudyrPrintHeader } from './HandoffCudyrPrintHeader';
 import { HandoffCudyrPrintTable } from './HandoffCudyrPrintTable';
-import {
-  buildCudyrPrintMetrics,
-  resolveResponsibleNightNurses,
-  resolveVisibleCudyrBeds,
-} from './handoffCudyrPrintSupport';
-import { resolveCudyrNightApplicationDate } from '@/features/cudyr';
+import { buildCudyrPrintMetrics, resolveResponsibleNightNurses } from './handoffCudyrPrintSupport';
+import { resolveVisibleCudyrBeds } from '@/services/cudyr/cudyrSummary';
+import { resolveCudyrNightApplicationDate } from '@/domain/cudyr/cudyrEligibility';
 
 export const HandoffCudyrPrint: React.FC = () => {
   const record = useDailyRecordRecord();
 
-  const visibleBeds = useMemo(() => resolveVisibleCudyrBeds(record), [record]);
+  const visibleBeds = useMemo(() => (record ? resolveVisibleCudyrBeds(record) : []), [record]);
   const metrics = useMemo(() => buildCudyrPrintMetrics(record), [record]);
 
   if (!record) return null;

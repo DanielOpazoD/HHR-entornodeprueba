@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { CudyrMonthlyIndicator } from '@/features/cudyr/components/CudyrMonthlyIndicator';
+import { CudyrMonthlyIndicator } from '@/features/cudyr/public';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { confirmedReportInput } from '../../services/cudyr/reportFixtures';
 import type { RayenSyncMeta } from '@/types/domain/rayenSync';
