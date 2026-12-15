@@ -53,25 +53,13 @@ vi.mock('@/features/census/components/global-search/PatientEpisodeTimeline', () 
     timelineState,
   }: {
     timelineState: PatientEpisodeTimelineState;
-    onOpenClinicalDocument: (doc: ClinicalDocSummary, episode: GroupedEpisode) => void;
+    onOpenClinicalDocument: (doc: ClinicalDocSummary, episode?: GroupedEpisode) => void;
   }) => (
     <div>
       <span>Detalle del paciente</span>
       <button
         type="button"
-        onClick={() =>
-          onOpenClinicalDocument(
-            sampleDoc,
-            timelineState.groupedEpisodes[0] ?? {
-              id: 'sample',
-              admission: { id: 'admission', date: '2026-10-20', type: 'Ingreso', diagnosis: '' },
-              diagnosis: '',
-              bedName: '',
-              discharge: null,
-              daysOfStay: 0,
-            }
-          )
-        }
+        onClick={() => onOpenClinicalDocument(sampleDoc, timelineState.groupedEpisodes[0])}
       >
         Abrir documento
       </button>

@@ -19,6 +19,7 @@ import type {
   GroupedEpisode,
 } from '@/features/census/components/global-search/globalSearchContracts';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents';
+import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 
@@ -71,11 +72,14 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
     [handleClose, onNavigateToDate]
   );
   const handleOpenClinicalDocument = useCallback(
-    (doc: ClinicalDocSummary, episode: GroupedEpisode) => {
+    (doc: ClinicalDocSummary, episode?: GroupedEpisode) => {
       const patient = search.selectedPatient?.master;
       if (!patient) return;
-      const admissionDate = episode.admission.date;
-      const closureEvent = episode.discharge;
+      const admissionDate =
+        episode?.admission.date ||
+        resolveAdmissionDateFromClinicalEpisodeKey(doc.episodeKey) ||
+        undefined;
+      const closureEvent = episode?.discharge;
       const closureKind = closureEvent
         ? closureEvent.type === 'Traslado'
           ? ('transfer' as const)
