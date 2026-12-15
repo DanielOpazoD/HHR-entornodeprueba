@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
-import { shareSyncQueueRead } from '@/hooks/useSyncQueueAlertCounts';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import {
+  queueMountEvent,
+  readQueueOnce,
+  subscribeQueuePoll,
+} from '@/hooks/useSyncQueueAlertCounts';
 import { syncQueueMonitorLogger } from '@/hooks/hookLoggers';
 import {
   buildSyncQueueStats,
@@ -76,8 +81,14 @@ export const useSyncQueueMonitor = (
     pollIntervalMs = SYNC_QUEUE_POLL_INTERVAL_MS,
     operationLimit = 5,
   } = options;
-  const [stats, setStats] = useState<SyncQueueStats>(EMPTY_SYNC_QUEUE_STATS);
-  const [operations, setOperations] = useState<SyncQueueOperation[]>([]);
+  const epoch = useSessionEpoch();
+  const [snapshot, setSnapshot] = useState({
+    epoch,
+    stats: EMPTY_SYNC_QUEUE_STATS,
+    operations: [] as SyncQueueOperation[],
+  });
+  const stats = snapshot.epoch === epoch ? snapshot.stats : EMPTY_SYNC_QUEUE_STATS;
+  const operations = snapshot.epoch === epoch ? snapshot.operations : [];
   const [visible, setVisible] = useState(isDocumentVisible);
   const isMountedRef = useRef(true);
   const refreshRequestIdRef = useRef(0);
@@ -102,8 +113,7 @@ export const useSyncQueueMonitor = (
       pendingRefreshIdRef.current = requestId;
 
       try {
-        const telemetry = getSyncQueueTelemetry();
-        if (event) shareSyncQueueRead(event, telemetry);
+        const telemetry = readQueueOnce(event, getSyncQueueTelemetry);
         const [telemetryResult, operationsResult] = await Promise.allSettled([
           telemetry,
           operationLimit > 0 ? listRecentSyncQueueOperations(operationLimit) : [],
@@ -133,10 +143,15 @@ export const useSyncQueueMonitor = (
             : buildUnavailableSyncQueueStats(recentOperationsReadState);
         const nextOperations =
           operationsResult.status === 'fulfilled' ? operationsResult.value : [];
-        setStats(prev => (areSyncQueueStatsEqual(prev, nextStats) ? prev : nextStats));
-        setOperations(prev =>
-          areSyncQueueOperationsEqual(prev, nextOperations) ? prev : nextOperations
-        );
+        setSnapshot(prev => {
+          if (
+            prev.epoch === epoch &&
+            areSyncQueueStatsEqual(prev.stats, nextStats) &&
+            areSyncQueueOperationsEqual(prev.operations, nextOperations)
+          )
+            return prev;
+          return { epoch, stats: nextStats, operations: nextOperations };
+        });
       } catch (error) {
         if (!isMountedRef.current || requestId !== pendingRefreshIdRef.current) {
           return;
@@ -150,7 +165,7 @@ export const useSyncQueueMonitor = (
         }
       }
     },
-    [operationLimit]
+    [operationLimit, epoch]
   );
 
   useEffect(() => {
@@ -170,7 +185,7 @@ export const useSyncQueueMonitor = (
       if (pendingRefreshIdRef.current !== null) refreshAfterRead.current = true;
       else void refresh(event);
     };
-    requestRefresh();
+    requestRefresh(queueMountEvent());
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
     return () => {
       window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
@@ -184,10 +199,9 @@ export const useSyncQueueMonitor = (
     operationLimit === 0 && !hasQueueIssues ? Math.max(30_000, pollIntervalMs) : pollIntervalMs;
   useEffect(() => {
     if (!enabled || !visible) return;
-    const timer = setInterval(() => {
-      if (pendingRefreshIdRef.current === null) void refresh();
+    return subscribeQueuePoll(event => {
+      if (pendingRefreshIdRef.current === null) void refresh(event);
     }, interval);
-    return () => clearInterval(timer);
   }, [enabled, visible, interval, refresh]);
 
   return { stats, operations, hasQueueIssues, refresh };

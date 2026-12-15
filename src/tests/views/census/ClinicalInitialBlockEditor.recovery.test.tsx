@@ -125,3 +125,17 @@ it('hides the offer on session change and never backs up a provisional episode',
   legacy.unmount();
   expect(access).not.toHaveBeenCalledWith(CLINICAL_DRAFTS_KEY);
 });
+it('recovers the last edit after leaving immediately while encrypted storage opens', async () => {
+  const update = vi.fn();
+  const view = render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
+  open();
+  edit();
+  fireEvent.change(screen.getByLabelText('Diagnóstico'), { target: { value: 'Última edición' } });
+  view.unmount();
+  await waitFor(async () => expect(await read()).toBeDefined());
+  render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={update} />);
+  open();
+  fireEvent.click(await screen.findByText('Restaurar borrador'));
+  expect(screen.getByLabelText('Diagnóstico')).toHaveValue('Última edición');
+  expect(update).not.toHaveBeenCalled();
+});

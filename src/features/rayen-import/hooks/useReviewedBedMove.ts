@@ -60,6 +60,7 @@ export function useReviewedBedMove() {
           dailyRecordWriteLease,
         });
         session.check();
+        if (result.state === 'local' && result.savedHere) return null;
         const confirmed = result.confirmedRecord;
         if (
           result.state !== 'confirmed' ||
@@ -74,21 +75,27 @@ export function useReviewedBedMove() {
           confirmed.beds[target]?.bedReview?.at !== receipt.at
         )
           throw new Error('Comprueba la ubicación en el censo.');
-        markDailyRecordRemoteConfirmed(day, {
-          source: 'write',
-          remoteLastUpdated: confirmed.lastUpdated,
-          previousRecord: remote,
-          confirmedRecord: confirmed,
-        });
-        await setAcknowledgedDailyRecordQueryData(
-          queryClient,
-          day,
-          result.localProjectionRecord ?? confirmed,
-          confirmed,
-          undefined,
-          { stillCurrent: session.isCurrent, retainedProjection: !!result.localProjectionRecord }
-        );
-        return confirmed;
+        // A failure updating this tab cannot undo a verified server receipt.
+        try {
+          markDailyRecordRemoteConfirmed(day, {
+            source: 'write',
+            remoteLastUpdated: confirmed.lastUpdated,
+            previousRecord: remote,
+            confirmedRecord: confirmed,
+          });
+          const displayed = await setAcknowledgedDailyRecordQueryData(
+            queryClient,
+            day,
+            result.localProjectionRecord ?? confirmed,
+            confirmed,
+            undefined,
+            { stillCurrent: session.isCurrent, retainedProjection: !!result.localProjectionRecord }
+          );
+          return { confirmed, stale: result.localCopy === 'stale' || displayed === false };
+        } catch {
+          session.check();
+          return { confirmed, stale: true };
+        }
       },
       { kind: 'structural_sync' }
     );
