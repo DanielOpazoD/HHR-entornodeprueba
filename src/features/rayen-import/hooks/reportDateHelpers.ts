@@ -3,12 +3,9 @@
  * in Rapa Nui through historicalCensusSync, independently of the device clock.
  */
 
+import { getNextDay } from '@/utils/clinicalDayUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import {
-  isSupportedCensusSyncDay,
-  resolveCensusSyncTarget,
-  type CensusSyncTarget,
-} from '../domain/historicalCensusSync';
+import { resolveCensusSyncTarget, type CensusSyncTarget } from '../domain/historicalCensusSync';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -30,16 +27,6 @@ export const toIsoReportDate = (record: DailyRecord): string => {
   throw new Error(`Fecha de censo inválida para la sincronización: "${record.date}"`);
 };
 
-/** The ISO day after `iso` (YYYY-MM-DD), computed in UTC to avoid host-tz drift. */
-export const nextIsoDay = (iso: string): string => {
-  const [yStr, mStr, dStr] = iso.split('-');
-  const y = Number(yStr);
-  const m = Number(mStr);
-  const d = Number(dStr);
-  const next = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + 1));
-  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
-};
-
 /** Administrative evidence spans the selected day through today's Rapa Nui calendar, inclusive. */
 export const syncReportRange = (
   dateStart: string,
@@ -53,16 +40,7 @@ export const syncReportRange = (
   ) {
     throw new Error('El intervalo administrativo solicitado no es válido.');
   }
-  return { dateStart, dateEnd: nextIsoDay(target.calendarDay) };
-};
-
-/** Allows a valid current or past census date; reconstruction requires episode evidence. */
-export const toSyncReportDate = (record: DailyRecord, now: Date = new Date()): string => {
-  const reportDate = toIsoReportDate(record);
-  if (!isSupportedCensusSyncDay(reportDate, now)) {
-    throw new Error('Selecciona una fecha de censo válida, actual o pasada.');
-  }
-  return reportDate;
+  return { dateStart, dateEnd: getNextDay(target.calendarDay) };
 };
 
 /** Resolves the temporal target and report interval as one fallible operation. */
@@ -70,7 +48,9 @@ export const resolveSyncReportRequest = (
   record: DailyRecord,
   now: Date = new Date()
 ): { target: CensusSyncTarget; range: { dateStart: string; dateEnd: string } } => {
-  const reportDate = toSyncReportDate(record, now);
+  const reportDate = toIsoReportDate(record);
   const target = resolveCensusSyncTarget(reportDate, now);
+  if (target.kind === 'unsupported')
+    throw new Error('Selecciona una fecha de censo válida, actual o pasada.');
   return { target, range: syncReportRange(reportDate, target) };
 };

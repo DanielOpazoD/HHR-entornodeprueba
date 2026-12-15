@@ -785,6 +785,17 @@ describe('reportDateHelpers', () => {
       });
     });
 
+    it.each([
+      ['31/12/2026', '2026-12-31', '2027-01-01'],
+      ['28/02/2024', '2024-02-28', '2024-02-29'],
+    ])('conserva fechas antiguas y calendario local para %s', (date, dateStart, dateEnd) => {
+      const request = resolveSyncReportRequest(
+        { date } as DailyRecord,
+        new Date(dateStart + 'T21:00:00Z')
+      );
+      expect(request.range).toEqual({ dateStart, dateEnd });
+    });
+
     it('rejects an unsupported target', () => {
       const target = resolveCensusSyncTarget('2026-07-25', new Date('2026-07-24T18:00:00.000Z'));
       expect(() => syncReportRange('2026-07-25', target)).toThrow('intervalo administrativo');

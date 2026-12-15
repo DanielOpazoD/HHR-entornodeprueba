@@ -63,10 +63,11 @@ let record: DailyRecord, current: DailyRecord | null, user: string, role: string
 const patchRecord = vi.fn();
 const save = vi.fn();
 const localState = vi.fn();
+const readRemote = vi.fn(async () => current);
 vi.mock('@/context/RepositoryContext', () => ({
   useRepositories: () => ({
     dailyRecord: {
-      getAuthoritativeForDate: async () => current,
+      getAuthoritativeForDate: readRemote,
       getLocalForDateWithMeta: localState,
       save,
     },
@@ -101,6 +102,7 @@ const verify = () => {
 const modal = () => <RayenRecoveryModal day={day} onClose={vi.fn()} />;
 beforeEach(() => {
   patchRecord.mockReset();
+  readRemote.mockClear();
   localState.mockReset().mockResolvedValue({ writeState: 'none' });
   save
     .mockReset()
@@ -434,6 +436,7 @@ it('moves only to an empty regular bed in one confirmed structural save, includi
   await screen.findByText(/Revisión guardada/);
   expect(patchRecord).not.toHaveBeenCalled();
   expect(save).toHaveBeenCalledTimes(1);
+  expect(readRemote).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       beds: expect.objectContaining({
@@ -458,17 +461,22 @@ it('moves only to an empty regular bed in one confirmed structural save, includi
     })
   );
 });
-it.each(['active', 'conflict', 'failed'])(
+it.each(['active', 'conflict', 'failed', 'queued'])(
   'leaves a %s local change intact before moving',
   async writeState => {
     movementRecord('R2');
-    localState.mockResolvedValue({ writeState });
+    localState.mockResolvedValue(
+      writeState === 'queued'
+        ? { writeState: 'none', hasPendingWritesForDate: true }
+        : { writeState }
+    );
     render(modal());
     click('Revisar ubicación');
     click('Está en otra cama');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
     click('Confirmar cambio de R1 a R2');
     await screen.findByText(/No se confirmó el cambio de cama/);
+    expect(readRemote).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
     expect(patchRecord).not.toHaveBeenCalled();
   }

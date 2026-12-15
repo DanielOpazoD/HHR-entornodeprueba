@@ -40,7 +40,7 @@ import {
 import { buildClinicalPatientPatch } from './domain/clinicalPatientPatch';
 import { createClinicalCudyrCoordinator } from './domain/clinicalCudyrCoordinator';
 import { buildClinicalFillError } from './observability/rayenSyncDiagnostics';
-import { collectCudyrCaptureEpisodes } from './domain/cudyrCapturePlan';
+import { planCudyrReads } from './domain/cudyrCapturePlan';
 import { startCudyrSyncCapture } from './domain/startCudyrSyncCapture';
 
 export type {
@@ -94,31 +94,16 @@ export const runClinicalFill = async (
   const carryover = eligible.some(({ patient }) => patient.clinicalCarryover)
     ? await import('./domain/clinicalCarryoverVerification')
     : undefined;
-  const captureEpisodes = deps.archiveCudyrCapture ? collectCudyrCaptureEpisodes(record) : [];
-  const needs = (encId: string, source: Parameters<typeof needsClinicalRead>[2]) =>
-    needsClinicalRead(deps.pendingReads, encId, source);
-  const cudyrEpisodeIds = eligible.flatMap(({ patient }) =>
-    patient.clinicalEpisodeId && needs(patient.clinicalEpisodeId, 'cudyr')
-      ? [patient.clinicalEpisodeId]
-      : []
-  );
-  const eligibleEpisodeIds = new Set(eligible.map(({ patient }) => patient.clinicalEpisodeId));
-  const bedEpisodeIds = new Set(
-    Object.values(record.beds).flatMap(patient => [
-      patient.clinicalEpisodeId,
-      patient.clinicalCrib?.clinicalEpisodeId,
-    ])
-  );
-  const historicalCudyrEpisodeIds = (
-    deps.historicalCudyrEpisodeIds ??
-    (deps.allowedClinicalEpisodeIds ? cudyrEpisodeIds : collectCudyrCaptureEpisodes(record))
-  ).filter(id => needs(id, 'cudyr') && (eligibleEpisodeIds.has(id) || !bedEpisodeIds.has(id)));
-  const historicalOnlyCount = new Set(
-    historicalCudyrEpisodeIds.filter(id => !eligibleEpisodeIds.has(id))
-  ).size;
+  const {
+    captureEpisodes,
+    cudyrEpisodeIds,
+    historicalCudyrEpisodeIds,
+    historicalOnlyCount,
+    needsRead,
+  } = planCudyrReads(record, eligible, deps);
   const summary = createClinicalFillSummary(eligible.length + historicalOnlyCount);
   const readsStaffing = eligible.some(({ patient }) =>
-    needs(patient.clinicalEpisodeId!, 'history')
+    needsClinicalRead(deps.pendingReads, patient.clinicalEpisodeId!, 'history')
   );
   const performance = createClinicalFillPerformance(deps.monotonicNow);
   if (
@@ -136,9 +121,7 @@ export const runClinicalFill = async (
     censusDate: record.date,
     deps,
     captureEpisodes,
-    needsRead: Boolean(
-      cudyrEpisodeIds.length || captureEpisodes.length || historicalCudyrEpisodeIds.length
-    ),
+    needsRead,
     trackRequest: performance.trackRequest,
     recordTimeout: performance.recordTimeout,
     measure: performance.timeStage,
@@ -155,7 +138,9 @@ export const runClinicalFill = async (
   const pendingBatch: ClinicalFillPatchOperation[] = [];
   const cudyr = cudyrPreflight.then(async ({ source, unavailableError }) => {
     if (unavailableError) summary.errors.unshift(unavailableError);
-    const recovery = await deps.recoverMissingCudyr?.(record, historicalCudyrEpisodeIds, source);
+    const recovery = historicalCudyrEpisodeIds.length
+      ? await deps.recoverMissingCudyr?.(record, historicalCudyrEpisodeIds, source)
+      : undefined;
     if (recovery) summary.errors.push(...recovery.errors);
     return createClinicalCudyrCoordinator({
       censusDate: record.date,
@@ -403,7 +388,7 @@ export const runClinicalFill = async (
     }
 
     try {
-      const cudyrResult = needs(encId, 'cudyr')
+      const cudyrResult = needsClinicalRead(deps.pendingReads, encId, 'cudyr')
         ? await cudyr.then(coordinator => coordinator.apply(merged, encId, bedId))
         : { patient: merged, historicalChanged: false };
       merged = cudyrResult.patient;

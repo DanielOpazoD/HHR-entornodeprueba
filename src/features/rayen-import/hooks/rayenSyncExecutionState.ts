@@ -140,7 +140,6 @@ export const matchesRayenSyncExecution = (
   );
 };
 
-/** Optional state keeps isolated legacy hook tests compatible; production always supplies it. */
 /**
  * A callback is current only when a wired execution says so. A missing guard used to count as
  * "current", which let an unwired caller revive persistence or clinical work for a run that had
@@ -149,8 +148,7 @@ export const matchesRayenSyncExecution = (
 export const isRayenSyncExecutionCurrent = (
   state: RayenSyncExecutionState | null | undefined,
   identity: RayenSyncExecutionIdentity
-): boolean =>
-  Boolean(state) && matchesRayenSyncExecution(state as RayenSyncExecutionState, identity);
+): boolean => !!state && matchesRayenSyncExecution(state, identity);
 
 type RayenSyncStageKey =
   | Exclude<RayenSyncStage['type'], 'needs_review'>
@@ -292,7 +290,7 @@ export const isRayenSyncExecutionCancellableBeforeCommit = (
   stage?.type === 'awaiting_review' ||
   (stage?.type === 'needs_review' && stage.scope === 'structure');
 
-export const isRayenSyncReviewStage = (stage: RayenSyncStage | null): boolean =>
+const isRayenSyncReviewStage = (stage: RayenSyncStage | null): boolean =>
   stage?.type === 'awaiting_review' || stage?.type === 'needs_review';
 
 // El modal existe sólo para decidir (revisión) o para explicar un fallo. El
