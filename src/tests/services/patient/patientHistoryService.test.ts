@@ -494,4 +494,71 @@ describe('patientHistoryService', () => {
       }),
     ]);
   });
+
+  it.each([false, true])(
+    'keeps undated observations together and accepts a late ID (crib %s)',
+    async crib => {
+      const rut = '1.000.122-6';
+      readServerHistory.mockResolvedValue(
+        ['legacy_ep_a', ' ep_A ', 'ep_B'].map((clinicalEpisodeId, i) => {
+          const bedId = i === 0 ? 'R1' : 'R2';
+          const patient = DataFactory.createMockPatient(bedId, {
+            rut,
+            admissionDate: '',
+            clinicalEpisodeId,
+          });
+          return buildRecord(`2026-04-0${i + 1}`, {
+            beds: {
+              [bedId]: crib
+                ? DataFactory.createMockPatient(bedId, { rut: '', clinicalCrib: patient })
+                : patient,
+            },
+          });
+        })
+      );
+      const history = await getPatientMovementHistory(rut);
+      expect(history?.movements.map(m => [m.type, m.clinicalEpisodeId])).toEqual([
+        ['admission', 'ep_A'],
+        ['internal_move', 'ep_A'],
+        ['admission', 'ep_B'],
+      ]);
+      expect(history?.totalDays).toBe(1);
+    }
+  );
+
+  it.each(['id', 'date', 'time'])(
+    'orders a same-day return by %s and keeps counting its stay',
+    async evidence => {
+      const rut = '1.000.122-6',
+        start = '2026-04-07',
+        returnDay = '2026-04-08';
+      const beds = (date: string) => ({
+        R1: DataFactory.createMockPatient('R1', {
+          rut,
+          admissionDate: date,
+          admissionTime: '15:00',
+          clinicalEpisodeId: evidence === 'id' ? 'ep_' + date : undefined,
+        }),
+      });
+      readServerHistory.mockResolvedValue([
+        buildRecord(start, { beds: beds(start) }),
+        buildRecord(returnDay, {
+          beds: beds(returnDay),
+          discharges: [
+            DataFactory.createMockDischarge({
+              rut,
+              clinicalEpisodeId: evidence === 'id' ? 'ep_' + start : undefined,
+              admissionDate: evidence === 'date' ? start : undefined,
+              time: evidence === 'time' ? '09:00' : '17:00',
+            }),
+          ],
+        }),
+        buildRecord('2026-04-09', { beds: beds(returnDay) }),
+      ]);
+      const history = await getPatientMovementHistory(rut);
+      expect(history?.movements.map(m => m.type)).toEqual(['admission', 'discharge', 'admission']);
+      expect(history?.totalDays).toBe(2);
+      expect(history?.movements.at(-1)?.lastSeenDate).toBe('2026-04-09');
+    }
+  );
 });

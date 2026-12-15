@@ -11,6 +11,7 @@ import type { MasterPatient } from '@/types/domain/patientMaster';
 import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
 import type {
   ClinicalDocSummary,
+  GroupedEpisode,
   EpisodeDocuments,
   PatientEpisodeTimelineState,
 } from '@/features/census/components/global-search/globalSearchContracts';
@@ -33,7 +34,7 @@ interface PatientEpisodeTimelineProps {
   episodeDocuments: Record<string, EpisodeDocuments>;
   onLoadDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
   onDownloadPdf: (docId: string, docType: string) => Promise<void>;
-  onOpenClinicalDocument?: (doc: ClinicalDocSummary) => void;
+  onOpenClinicalDocument?: (doc: ClinicalDocSummary, episode: GroupedEpisode) => void;
   onNavigateToDate?: (isoDate: string) => void;
   onBack: () => void;
 }
@@ -118,7 +119,10 @@ export const PatientEpisodeTimeline: React.FC<PatientEpisodeTimelineProps> = ({
             episodeDocuments={episodeDocuments}
             onLoadDocuments={onLoadDocuments}
             onDownloadPdf={onDownloadPdf}
-            onOpenClinicalDocument={onOpenClinicalDocument}
+            isLoadingHistory={isLoadingHistory}
+            onOpenClinicalDocument={
+              onOpenClinicalDocument ? doc => onOpenClinicalDocument(doc, episode) : undefined
+            }
             onNavigateToDate={onNavigateToDate}
           />
         ))}

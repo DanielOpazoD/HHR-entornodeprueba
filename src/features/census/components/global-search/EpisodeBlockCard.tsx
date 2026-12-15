@@ -6,7 +6,7 @@
  * days of stay, and expandable clinical documents.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BedDouble,
   FileText,
@@ -37,6 +37,7 @@ import { formatDateToCL } from '@/utils/clinicalUtils';
 interface EpisodeBlockCardProps {
   episode: GroupedEpisode;
   rut: string;
+  isLoadingHistory?: boolean;
   lastSeenDate?: string | null;
   episodeDocuments: Record<string, EpisodeDocuments>;
   onLoadDocuments: (key: string, clinicalEpisodeId?: string) => void;
@@ -48,9 +49,6 @@ interface EpisodeBlockCardProps {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-const buildEpisodeKey = (rut: string, admissionDate: string): string =>
-  buildClinicalEpisodeKey(rut, admissionDate);
 
 const dischargeTypeIcon = (type: string) => {
   switch (type) {
@@ -85,6 +83,7 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
   episode,
   rut,
   lastSeenDate,
+  isLoadingHistory,
   episodeDocuments,
   onLoadDocuments,
   onDownloadPdf,
@@ -92,51 +91,34 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
   onNavigateToDate,
 }) => {
   const [isDocsExpanded, setIsDocsExpanded] = useState(false);
-  const loadedCanonicalEpisodeIdRef = useRef<string | undefined>(undefined);
-
   const episodeKey =
-    episode.admission.type === 'Ingreso' ? buildEpisodeKey(rut, episode.admission.date) : null;
-
-  const docsState = episodeKey ? episodeDocuments[episodeKey] : undefined;
-  const isCurrentlyAdmitted = episode.admission.type === 'Ingreso' && !episode.discharge;
+    episode.admission.type === 'Ingreso' &&
+    (!episode.sharedAdmissionDate || episode.clinicalEpisodeId)
+      ? buildClinicalEpisodeKey(rut, episode.admission.date)
+      : null;
+  const docsState = episodeKey
+    ? episodeDocuments[episode.clinicalEpisodeId || episodeKey]
+    : undefined;
+  const isCurrentlyAdmitted =
+    episode.admission.type === 'Ingreso' && !episode.discharge && episode.daysOfStay !== null;
   const censusTargetDate = resolveEpisodeCensusTargetDate(episode, lastSeenDate);
   const showDiagnosis = hasMeaningfulDiagnosis(episode.diagnosis);
 
   const requestEpisodeDocuments = useCallback(() => {
     if (!episodeKey) return;
     if (episode.clinicalEpisodeId) {
-      loadedCanonicalEpisodeIdRef.current = episode.clinicalEpisodeId;
       onLoadDocuments(episodeKey, episode.clinicalEpisodeId);
-    } else {
-      onLoadDocuments(episodeKey);
-    }
+    } else onLoadDocuments(episodeKey);
   }, [episode.clinicalEpisodeId, episodeKey, onLoadDocuments]);
 
-  // If the user expanded documents before history finished loading `episode.clinicalEpisodeId`,
-  // re-query once the canonical episode id arrives so Rayen-synced documents are not stuck empty.
   useEffect(() => {
-    if (
-      !isDocsExpanded ||
-      !episodeKey ||
-      !episode.clinicalEpisodeId ||
-      loadedCanonicalEpisodeIdRef.current === episode.clinicalEpisodeId
-    ) {
-      return;
-    }
-    if (docsState && !docsState.isLoading && !docsState.loadFailed && docsState.docs.length === 0) {
-      loadedCanonicalEpisodeIdRef.current = episode.clinicalEpisodeId;
-      onLoadDocuments(episodeKey, episode.clinicalEpisodeId);
-    }
-  }, [docsState, episode.clinicalEpisodeId, episodeKey, isDocsExpanded, onLoadDocuments]);
+    if (isDocsExpanded && !docsState && !isLoadingHistory) requestEpisodeDocuments();
+  }, [isDocsExpanded, docsState, isLoadingHistory, requestEpisodeDocuments]);
 
-  const handleToggleDocs = useCallback(() => {
-    if (!episodeKey) return;
-    // Reopening after a failed read retries; closing the section asks for nothing.
-    if (!docsState || (docsState.loadFailed && !isDocsExpanded)) {
-      requestEpisodeDocuments();
-    }
-    setIsDocsExpanded(prev => !prev);
-  }, [episodeKey, docsState, isDocsExpanded, requestEpisodeDocuments]);
+  const handleToggleDocs = () => {
+    if (!isDocsExpanded && docsState?.loadFailed) requestEpisodeDocuments();
+    setIsDocsExpanded(!isDocsExpanded);
+  };
 
   return (
     <div className="relative pl-5 pb-2">
@@ -163,6 +145,12 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
                   {formatDateToCL(episode.discharge.date)}
                 </span>
               </>
+            ) : !isCurrentlyAdmitted ? (
+              <span className="text-[11px] text-slate-500">
+                {episode.admission.type === 'Ingreso'
+                  ? `Último registro ${formatDateToCL(censusTargetDate)}`
+                  : dischargeLabel(episode.admission)}
+              </span>
             ) : (
               <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
                 Hospitalizado
@@ -214,6 +202,7 @@ export const EpisodeBlockCard: React.FC<EpisodeBlockCardProps> = ({
             {episodeKey && (
               <button
                 type="button"
+                disabled={isLoadingHistory}
                 onClick={handleToggleDocs}
                 className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-medical-600 hover:text-medical-800 transition-colors"
               >

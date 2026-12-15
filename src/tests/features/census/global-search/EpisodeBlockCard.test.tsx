@@ -1,5 +1,6 @@
+import { DocRow } from '@/features/census/components/global-search/DocRow';
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EpisodeBlockCard } from '@/features/census/components/global-search/EpisodeBlockCard';
 import type { GroupedEpisode } from '@/features/census/components/global-search/globalSearchContracts';
@@ -157,5 +158,57 @@ describe('EpisodeBlockCard', () => {
     );
 
     expect(onLoadDocuments).toHaveBeenCalledWith(episodeKey, 'ep-rayen-991');
+  });
+
+  it('offers direct census navigation and no active status or ambiguous document action for an older stay', () => {
+    const navigate = vi.fn();
+    render(
+      <EpisodeBlockCard
+        episode={{
+          ...closedEpisode,
+          sharedAdmissionDate: true,
+          lastSeenDate: '2026-04-13',
+          discharge: null,
+          daysOfStay: null,
+        }}
+        rut="1-9"
+        lastSeenDate="2026-04-22"
+        episodeDocuments={{}}
+        onLoadDocuments={vi.fn()}
+        onDownloadPdf={vi.fn()}
+        onNavigateToDate={navigate}
+      />
+    );
+    expect(screen.queryByText('Hospitalizado')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText(/Último registro 13-04-2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Documentos/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Ir al censo/i }));
+    expect(navigate).toHaveBeenCalledWith('2026-04-13');
+  });
+
+  it('keeps a direct retry next to a document when its PDF fails', async () => {
+    const download = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(undefined);
+    render(
+      <DocRow
+        doc={{
+          id: 'doc',
+          episodeKey: 'ep_A',
+          documentType: 'epicrisis',
+          status: 'draft',
+          createdAt: '',
+          createdBy: '',
+          updatedAt: '',
+        }}
+        onDownloadPdf={download}
+      />
+    );
+    fireEvent.click(screen.getByTitle('Ver PDF'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar PDF' }));
+    await waitFor(() => expect(screen.getByTitle('Ver PDF')).toBeEnabled());
+    expect(download).toHaveBeenCalledTimes(2);
   });
 });

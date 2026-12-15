@@ -3,7 +3,11 @@ import { useEffect } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GlobalPatientSearchModal } from '@/features/census/components/global-search/GlobalPatientSearchModal';
-import type { ClinicalDocSummary } from '@/features/census/components/global-search/globalSearchContracts';
+import type {
+  ClinicalDocSummary,
+  GroupedEpisode,
+  PatientEpisodeTimelineState,
+} from '@/features/census/components/global-search/globalSearchContracts';
 
 const mocks = vi.hoisted(() => ({
   search: vi.fn(),
@@ -46,12 +50,17 @@ vi.mock('@/features/census/components/global-search/useGlobalPatientSearch', () 
 vi.mock('@/features/census/components/global-search/PatientEpisodeTimeline', () => ({
   PatientEpisodeTimeline: ({
     onOpenClinicalDocument,
+    timelineState,
   }: {
-    onOpenClinicalDocument: (doc: ClinicalDocSummary) => void;
+    timelineState: PatientEpisodeTimelineState;
+    onOpenClinicalDocument: (doc: ClinicalDocSummary, episode?: GroupedEpisode) => void;
   }) => (
     <div>
       <span>Detalle del paciente</span>
-      <button type="button" onClick={() => onOpenClinicalDocument(sampleDoc)}>
+      <button
+        type="button"
+        onClick={() => onOpenClinicalDocument(sampleDoc, timelineState.groupedEpisodes[0])}
+      >
         Abrir documento
       </button>
     </div>

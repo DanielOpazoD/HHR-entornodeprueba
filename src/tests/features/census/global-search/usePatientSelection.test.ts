@@ -189,7 +189,7 @@ describe('usePatientSelection', () => {
     });
 
     expect(mockListClinicalDocumentsByEpisode).toHaveBeenCalledWith('enc-9001');
-    expect(result.current.episodeDocuments[compositeKey]?.docs).toEqual([
+    expect(result.current.episodeDocuments['enc-9001']?.docs).toEqual([
       expect.objectContaining({
         id: 'doc-passport-1',
         episodeKey: 'enc-9001',
@@ -397,7 +397,9 @@ describe('usePatientSelection', () => {
       const { result } = renderHook(() => usePatientSelection());
 
       await act(async () => {
-        await result.current.downloadDocumentPdf('doc-1', 'epicrisis');
+        await expect(result.current.downloadDocumentPdf('doc-1', 'epicrisis')).rejects.toThrow(
+          'PDF preview blocked'
+        );
       });
       expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pdf-blocked');
 
@@ -414,5 +416,36 @@ describe('usePatientSelection', () => {
       revokeUrlSpy.mockRestore();
       openSpy.mockRestore();
     }
+  });
+
+  it('isolates same-day requests, shares a pending read and avoids ambiguous legacy matches', async () => {
+    const date = '2026-04-07',
+      key = basePatient.rut + '__' + date;
+    const bed = { bedId: 'R1', bedName: 'R1', bedType: 'MEDIA', date };
+    mockGetPatientMovementHistory.mockResolvedValue({
+      source: 'server',
+      history: {
+        movements: [
+          { ...bed, type: 'admission', clinicalEpisodeId: 'ep_A' },
+          { ...bed, type: 'discharge', clinicalEpisodeId: 'ep_A' },
+          { ...bed, type: 'admission', clinicalEpisodeId: 'ep_B' },
+        ],
+      },
+    });
+    mockListClinicalDocumentsByEpisode.mockImplementation(async (id: string) =>
+      id === 'ep_B' ? [] : [{ id, episodeKey: id, patientRut: basePatient.rut, status: 'draft' }]
+    );
+    const { result } = renderHook(() => usePatientSelection());
+    await act(async () => {
+      await result.current.selectPatient(basePatient);
+    });
+    await act(async () => {
+      await Promise.all(
+        ['ep_A', 'ep_A', 'ep_B', undefined].map(id => result.current.loadEpisodeDocuments(key, id))
+      );
+    });
+    expect(mockListClinicalDocumentsByEpisode.mock.calls).toEqual([['ep_A'], ['ep_B']]);
+    expect(result.current.episodeDocuments.ep_A.docs[0].id).toBe('ep_A');
+    expect(result.current.episodeDocuments.ep_B.docs).toEqual([]);
   });
 });

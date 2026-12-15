@@ -8,10 +8,7 @@ import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntim
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { MasterPatient } from '@/types/domain/patientMaster';
-import type {
-  PatientHistoryResult,
-  PatientHistoryReadResult,
-} from '@/features/census/services/patientHistoryService';
+import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
 import type {
   SelectedPatientDetail,
   EpisodeDocuments,
@@ -24,6 +21,7 @@ import {
   summarizeClinicalDocuments,
 } from '@/features/census/components/global-search/patientSelectionDocumentController';
 import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-episode/clinicalEpisode';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 import { globalPatientSearchLogger } from '@/hooks/hookLoggers';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
@@ -67,128 +65,76 @@ export function usePatientSelection(): UsePatientSelectionReturn {
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatientDetail | null>(null);
   const [episodeDocuments, setEpisodeDocuments] = useState<Record<string, EpisodeDocuments>>({});
   const historyCacheRef = useRef(new Map<string, PatientHistoryResult | null>());
-  const historyRequestRef = useRef(
-    new Map<
-      string,
-      {
-        promise: Promise<PatientHistoryReadResult>;
-        controller: AbortController;
-      }
-    >()
-  );
+  const pendingHistory = useRef<{ key: string; controller: AbortController } | null>(null);
+  const pendingDocuments = useRef(new Set<string>());
   const selectionRevisionRef = useRef(0);
-  const activeControllerRef = useRef<AbortController | null>(null);
-
   const cancelHistory = useCallback(() => {
     selectionRevisionRef.current++;
-    for (const request of historyRequestRef.current.values()) request.controller.abort();
-    historyRequestRef.current.clear();
-    activeControllerRef.current = null;
+    pendingHistory.current?.controller.abort();
+    pendingHistory.current = null;
+    pendingDocuments.current.clear();
   }, []);
   useEffect(() => cancelHistory, [cancelHistory]);
 
-  const selectPatient = useCallback(async (patient: MasterPatient) => {
-    setEpisodeDocuments({});
-    const cacheKey = buildPatientHistoryCacheKey(patient);
-    const selectionRevision = ++selectionRevisionRef.current;
-    for (const [key, request] of historyRequestRef.current) {
-      if (key !== cacheKey) {
-        request.controller.abort();
-        historyRequestRef.current.delete(key);
-      }
-    }
-    const cachedHistory = historyCacheRef.current.get(cacheKey);
-    if (historyCacheRef.current.has(cacheKey)) {
+  const selectPatient = useCallback(
+    async (patient: MasterPatient) => {
+      const key = buildPatientHistoryCacheKey(patient);
+      if (pendingHistory.current?.key === key) return;
+      cancelHistory();
+      setEpisodeDocuments({});
+      const cached = historyCacheRef.current.get(key);
       setSelectedPatient({
         master: patient,
-        history: cachedHistory ?? null,
-        isLoadingHistory: false,
-        timelineState: buildPatientEpisodeTimelineState(patient, cachedHistory ?? null),
+        history: cached ?? null,
+        isLoadingHistory: cached === undefined,
+        historyRecordsRead: 0,
+        timelineState: buildPatientEpisodeTimelineState(patient, cached ?? null),
       });
-      return;
-    }
-
-    const pendingHistoryRequest = historyRequestRef.current.get(cacheKey);
-    setSelectedPatient(prev => ({
-      master: patient,
-      history: null,
-      isLoadingHistory: true,
-      historyRecordsRead:
-        pendingHistoryRequest && prev && buildPatientHistoryCacheKey(prev.master) === cacheKey
-          ? prev.historyRecordsRead
-          : 0,
-      timelineState: buildPatientEpisodeTimelineState(patient, null),
-    }));
-
-    try {
-      let historyRequest = pendingHistoryRequest;
-      if (!historyRequest) {
-        const controller = new AbortController();
-        const promise = loadPatientHistory()
-          .then(historyModule =>
-            historyModule.getPatientMovementHistoryDetailed(patient.rut, {
-              documentType: hasNonRutLetter(patient.rut) ? 'Pasaporte' : 'RUT',
-              forceFullRemoteHydration: true,
-              hospitalizationHints: patient.hospitalizations ?? [],
-              lastAdmission: patient.lastAdmission,
-              lastDischarge: patient.lastDischarge,
-              signal: controller.signal,
-              onProgress: recordsRead => {
-                if (controller.signal.aborted || activeControllerRef.current !== controller) return;
-                setSelectedPatient(prev =>
-                  prev && buildPatientHistoryCacheKey(prev.master) === cacheKey
-                    ? { ...prev, historyRecordsRead: recordsRead }
-                    : prev
-                );
-              },
-            })
-          )
-          .finally(() => {
-            if (historyRequestRef.current.get(cacheKey)?.controller === controller) {
-              historyRequestRef.current.delete(cacheKey);
-            }
-          });
-        historyRequest = { promise, controller };
-        historyRequestRef.current.set(cacheKey, historyRequest);
-      }
-      activeControllerRef.current = historyRequest.controller;
-
-      const { history, source } = await historyRequest.promise;
-      if (
-        historyRequest.controller.signal.aborted ||
-        selectionRevisionRef.current !== selectionRevision
-      )
-        return;
-      if (source === 'server') historyCacheRef.current.set(cacheKey, history);
-      setSelectedPatient(prev =>
-        prev && prev.master.rut === patient.rut
-          ? {
-              ...prev,
-              history,
-              historyWarning:
-                source === 'local'
-                  ? 'Historial parcial: no se pudo consultar el servidor. Se muestran los datos disponibles localmente.'
-                  : null,
-              isLoadingHistory: false,
-              timelineState: buildPatientEpisodeTimelineState(patient, history),
-            }
-          : prev
-      );
-    } catch (err) {
-      if (selectionRevisionRef.current !== selectionRevision) return;
-      globalPatientSearchLogger.warn('Failed to load patient episode history', err);
-      setSelectedPatient(prev =>
-        prev && prev.master.rut === patient.rut
-          ? {
+      if (cached !== undefined) return;
+      const controller = new AbortController();
+      const { signal } = controller;
+      pendingHistory.current = { key, controller };
+      try {
+        const service = await loadPatientHistory();
+        if (signal.aborted) return;
+        const { history, source } = await service.getPatientMovementHistoryDetailed(patient.rut, {
+          documentType: hasNonRutLetter(patient.rut) ? 'Pasaporte' : 'RUT',
+          forceFullRemoteHydration: true,
+          signal,
+          onProgress: historyRecordsRead => {
+            if (!signal.aborted)
+              setSelectedPatient(prev => prev && { ...prev, historyRecordsRead });
+          },
+        });
+        if (signal.aborted) return;
+        if (source === 'server') historyCacheRef.current.set(key, history);
+        setSelectedPatient({
+          master: patient,
+          history,
+          isLoadingHistory: false,
+          historyWarning:
+            source === 'local'
+              ? 'Historial parcial: no se pudo consultar el servidor. Se muestran los datos disponibles localmente.'
+              : null,
+          timelineState: buildPatientEpisodeTimelineState(patient, history),
+        });
+      } catch (err) {
+        if (signal.aborted) return;
+        globalPatientSearchLogger.warn('Failed to load patient episode history', err);
+        setSelectedPatient(
+          prev =>
+            prev && {
               ...prev,
               isLoadingHistory: false,
               historyWarning: 'No se pudo cargar el historial. Puedes reintentar la consulta.',
-              timelineState: buildPatientEpisodeTimelineState(patient, null),
             }
-          : prev
-      );
-    }
-  }, []);
+        );
+      } finally {
+        if (!signal.aborted) pendingHistory.current = null;
+      }
+    },
+    [cancelHistory]
+  );
 
   const clearSelection = useCallback(() => {
     cancelHistory();
@@ -199,111 +145,79 @@ export function usePatientSelection(): UsePatientSelectionReturn {
   const loadEpisodeDocuments = useCallback(
     async (compositeKey: string, explicitClinicalEpisodeId?: string) => {
       const parsed = parsePatientSelectionEpisodeLookupKey(compositeKey);
-      if (!parsed) {
-        globalPatientSearchLogger.warn(`Malformed episode key: ${compositeKey}`);
-        return;
-      }
-
+      if (!parsed || selectedPatient?.isLoadingHistory) return;
       const revision = selectionRevisionRef.current;
-      const admissionDates = new Set([
-        ...(selectedPatient?.master.hospitalizations ?? [])
-          .filter(event => event.type === 'Ingreso')
-          .map(event => event.date),
-        ...(selectedPatient?.timelineState.groupedEpisodes ?? [])
-          .filter(episode => episode.admission.type === 'Ingreso')
-          .map(episode => episode.admission.date),
-      ]);
-      const matchedGroupedEpisode = selectedPatient?.timelineState.groupedEpisodes.find(
-        episode =>
-          episode.admission.type === 'Ingreso' && episode.admission.date === parsed.admissionDate
-      );
-      const masterCanonicalEpisodeId =
-        selectedPatient?.master.lastClinicalEpisodeId?.trim() &&
-        (!selectedPatient.master.lastAdmission ||
-          selectedPatient.master.lastAdmission === parsed.admissionDate)
-          ? selectedPatient.master.lastClinicalEpisodeId.trim()
-          : undefined;
-      const canonicalEpisodeId =
-        explicitClinicalEpisodeId?.trim() ||
-        matchedGroupedEpisode?.clinicalEpisodeId?.trim() ||
-        masterCanonicalEpisodeId;
-
-      setEpisodeDocuments(prev => {
-        if (prev[compositeKey]?.isLoading || prev[compositeKey]?.docs.length) return prev;
-        return { ...prev, [compositeKey]: { episodeKey: compositeKey, docs: [], isLoading: true } };
+      const admissions = new Set<string>();
+      let shared = false;
+      let matchedId: string | undefined;
+      for (const event of selectedPatient?.master.hospitalizations ?? []) {
+        if (event.type === 'Ingreso') admissions.add(event.date);
+      }
+      for (const episode of selectedPatient?.timelineState.groupedEpisodes ?? []) {
+        if (episode.admission.type !== 'Ingreso') continue;
+        const { date } = episode.admission;
+        admissions.add(date);
+        if (date !== parsed.admissionDate) continue;
+        shared ||= Boolean(episode.sharedAdmissionDate);
+        if (!explicitClinicalEpisodeId || episode.clinicalEpisodeId === explicitClinicalEpisodeId)
+          matchedId = episode.clinicalEpisodeId;
+      }
+      if (shared && (!explicitClinicalEpisodeId || !matchedId)) return;
+      const canonical = resolveAccreditedClinicalEpisodeId({
+        clinicalEpisodeId: explicitClinicalEpisodeId || matchedId,
       });
-
+      const key = canonical || compositeKey;
+      if (pendingDocuments.current.has(key)) return;
+      pendingDocuments.current.add(key);
+      const update = (state: EpisodeDocuments) => {
+        if (revision === selectionRevisionRef.current)
+          setEpisodeDocuments(prev => ({ ...prev, [key]: state }));
+      };
+      update({ episodeKey: key, docs: [], isLoading: true });
       try {
-        const docMod = await loadClinicalDocRepo();
-        const candidateKeys = buildPatientSelectionDocumentLookupKeys(parsed);
-
-        let foundDocs: ClinicalDocSummary[] = [];
-        if (canonicalEpisodeId) {
+        const { ClinicalDocumentRepository } = await loadClinicalDocRepo();
+        const keys = shared ? [] : buildPatientSelectionDocumentLookupKeys(parsed);
+        if (canonical) keys.unshift(canonical);
+        let docs: ClinicalDocSummary[] = [];
+        for (const candidate of keys) {
           if (revision !== selectionRevisionRef.current) return;
-          const canonicalRecords =
-            await docMod.ClinicalDocumentRepository.listByEpisode(canonicalEpisodeId);
-          const activeCanonicalDocs = canonicalRecords.filter(
-            document =>
-              document.status !== 'archived' &&
-              doesClinicalDocumentMatchPatientIdentity(document, parsed.rut)
-          );
-          if (activeCanonicalDocs.length > 0) {
-            foundDocs = summarizeClinicalDocuments(activeCanonicalDocs, canonicalEpisodeId);
-          }
-        }
-
-        if (foundDocs.length === 0) {
-          for (const candidateKey of candidateKeys) {
-            if (revision !== selectionRevisionRef.current) return;
-            const candidateDate =
-              parsePatientSelectionEpisodeLookupKey(candidateKey)?.admissionDate;
-            const exactDay = candidateDate === parsed.admissionDate;
-            if (!candidateDate || (!exactDay && admissionDates.has(candidateDate))) continue;
-            const records = await docMod.ClinicalDocumentRepository.listByEpisode(candidateKey);
-            // An adjacent key is only a lookup hint. The saved admission or originating census
-            // must place a legacy document in the requested stay.
-            const docs = records.filter(document => {
-              if (
-                document.status === 'archived' ||
-                !doesClinicalDocumentMatchPatientIdentity(document, parsed.rut)
-              ) {
-                return false;
-              }
-              if (!exactDay)
-                return (
-                  (document.admissionDate || document.sourceDailyRecordDate) ===
-                  parsed.admissionDate
-                );
+          const isCanonical = candidate === canonical;
+          const date = isCanonical
+            ? parsed.admissionDate
+            : parsePatientSelectionEpisodeLookupKey(candidate)?.admissionDate;
+          const adjacent = date !== parsed.admissionDate;
+          if (!date || (adjacent && admissions.has(date))) continue;
+          const records = await ClinicalDocumentRepository.listByEpisode(candidate);
+          const matching = records.filter(document => {
+            if (
+              document.status === 'archived' ||
+              !doesClinicalDocumentMatchPatientIdentity(document, parsed.rut)
+            )
+              return false;
+            if (isCanonical) return true;
+            // An adjacent key needs evidence from the originating census or admission.
+            if (adjacent)
               return (
-                !document.admissionDate ||
-                document.admissionDate === parsed.admissionDate ||
-                !admissionDates.has(document.admissionDate)
+                (document.admissionDate || document.sourceDailyRecordDate) === parsed.admissionDate
               );
-            });
-            if (docs.length > 0) {
-              foundDocs = summarizeClinicalDocuments(docs, candidateKey);
-              break;
-            }
+            return (
+              !document.admissionDate ||
+              document.admissionDate === parsed.admissionDate ||
+              !admissions.has(document.admissionDate)
+            );
+          });
+          if (matching.length) {
+            docs = summarizeClinicalDocuments(matching, candidate);
+            break;
           }
         }
-
-        if (revision !== selectionRevisionRef.current) return;
-        setEpisodeDocuments(prev => ({
-          ...prev,
-          [compositeKey]: { episodeKey: compositeKey, docs: foundDocs, isLoading: false },
-        }));
+        update({ episodeKey: key, docs, isLoading: false });
       } catch (err) {
         if (revision !== selectionRevisionRef.current) return;
-        globalPatientSearchLogger.warn(`Failed to load documents for ${compositeKey}`, err);
-        setEpisodeDocuments(prev => ({
-          ...prev,
-          [compositeKey]: {
-            episodeKey: compositeKey,
-            docs: [],
-            isLoading: false,
-            loadFailed: true,
-          },
-        }));
+        globalPatientSearchLogger.warn('Failed to load episode documents', err);
+        update({ episodeKey: key, docs: [], isLoading: false, loadFailed: true });
+      } finally {
+        if (revision === selectionRevisionRef.current) pendingDocuments.current.delete(key);
       }
     },
     [selectedPatient]
@@ -311,39 +225,28 @@ export function usePatientSelection(): UsePatientSelectionReturn {
 
   /** Generate a clinical document PDF and open it in a new browser tab for preview. */
   const downloadDocumentPdf = useCallback(async (docId: string, _docType: string) => {
-    try {
-      const [docMod, pdfMod] = await Promise.all([loadClinicalDocRepo(), loadClinicalDocPdf()]);
-
-      const record = await docMod.ClinicalDocumentRepository.get(docId);
-      if (!record) {
-        globalPatientSearchLogger.warn(`Document not found for PDF preview: ${docId}`);
-        return;
-      }
-
-      const blob = await pdfMod.generateClinicalDocumentPdfBlob(record);
-      const url = URL.createObjectURL(blob);
-      const openedWindow = defaultBrowserWindowRuntime.open(url, '_blank');
-      if (!openedWindow) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      openedWindow.opener = null;
-      globalThis.setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, PDF_PREVIEW_REVOKE_DELAY_MS);
-    } catch (err) {
-      globalPatientSearchLogger.error(`PDF preview failed for document ${docId}`, err);
-      throw err;
+    const revision = selectionRevisionRef.current;
+    const [docMod, pdfMod] = await Promise.all([loadClinicalDocRepo(), loadClinicalDocPdf()]);
+    if (revision !== selectionRevisionRef.current) return;
+    const record = await docMod.ClinicalDocumentRepository.get(docId);
+    if (revision !== selectionRevisionRef.current) return;
+    if (!record) throw new Error('Document unavailable');
+    const blob = await pdfMod.generateClinicalDocumentPdfBlob(record);
+    if (revision !== selectionRevisionRef.current) return;
+    const url = URL.createObjectURL(blob);
+    const openedWindow = defaultBrowserWindowRuntime.open(url, '_blank');
+    if (!openedWindow) {
+      URL.revokeObjectURL(url);
+      throw new Error('PDF preview blocked');
     }
+    openedWindow.opener = null;
+    globalThis.setTimeout(() => URL.revokeObjectURL(url), PDF_PREVIEW_REVOKE_DELAY_MS);
   }, []);
 
   const resetSelection = useCallback(() => {
-    cancelHistory();
-    setSelectedPatient(null);
-    setEpisodeDocuments({});
+    clearSelection();
     historyCacheRef.current.clear();
-    historyRequestRef.current.clear();
-  }, [cancelHistory]);
+  }, [clearSelection]);
 
   return {
     selectedPatient,
