@@ -43,15 +43,22 @@ export const preparePatchedRecordPersistence = (
   }
 
   if (!isClinicalEventsOnlyDailyRecordPatch(mergedPatches)) {
-    Object.assign(mergedPatches, buildDailyRecordClinicalEpisodeIdPatches(updated));
-    const normalized = normalizeDailyRecordInvariants(applyPatches(current, mergedPatches));
-    const movementConsistency = normalizeMovementBedConsistency(normalized.record);
-    Object.assign(mergedPatches, normalized.patches, movementConsistency.patches);
+    const episodePatches = buildDailyRecordClinicalEpisodeIdPatches(updated);
+    if (Object.keys(episodePatches).length > 0) {
+      Object.assign(mergedPatches, episodePatches);
+      updated = applyPatches(current, mergedPatches);
+    }
 
-    const repairPaths = [
-      ...Object.keys(normalized.patches),
-      ...listMovementRepairsWorthReviewing(movementConsistency.patches, current),
-    ];
+    const normalized = normalizeDailyRecordInvariants(updated);
+    const movementConsistency = normalizeMovementBedConsistency(normalized.record);
+    const repairPaths = Object.keys(normalized.patches);
+    if (repairPaths.length > 0 || Object.keys(movementConsistency.patches).length > 0) {
+      // Replay from the original base to preserve the order of overlapping bed and field paths.
+      Object.assign(mergedPatches, normalized.patches, movementConsistency.patches);
+      updated = applyPatches(current, mergedPatches);
+      repairPaths.push(...listMovementRepairsWorthReviewing(movementConsistency.patches, current));
+    }
+
     if (repairPaths.length > 0) {
       // Diagnostics use errorLogs, outside the outbox's dailyRecords/syncQueue transaction.
       Dexie.ignoreTransaction(() =>
@@ -67,7 +74,6 @@ export const preparePatchedRecordPersistence = (
         )
       );
     }
-    updated = applyPatches(current, mergedPatches);
   }
 
   touchDailyRecordLastUpdated(updated);

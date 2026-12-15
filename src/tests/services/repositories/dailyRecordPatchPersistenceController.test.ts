@@ -79,6 +79,22 @@ describe('dailyRecordPatchPersistenceController', () => {
     isClinicalEventsOnlyDailyRecordPatchMock.mockReturnValue(false);
   });
 
+  it('applies ordinary edits once without skipping validation or metadata', () => {
+    const patched = { ...current, nursesDayShift: ['Sintética'], dateTimestamp: 123 };
+    applyPatchesMock.mockReturnValue(patched);
+    normalizeDailyRecordInvariantsMock.mockReturnValue({ record: patched, patches: {} });
+
+    const result = preparePatchedRecordPersistence(current, current.date, {
+      nursesDayShift: patched.nursesDayShift,
+    });
+
+    expect(applyPatchesMock).toHaveBeenCalledTimes(1);
+    expect(normalizeDailyRecordInvariantsMock).toHaveBeenCalledWith(patched);
+    expect(touchDailyRecordLastUpdatedMock).toHaveBeenCalledWith(patched);
+    expect(validateAndSalvageRecordMock).toHaveBeenCalledWith(patched, current.date);
+    expect(result.mergedPatches).toEqual({ nursesDayShift: ['Sintética'], dateTimestamp: 123 });
+  });
+
   it('merges invariant repairs into the outgoing patch for non-specialist updates', () => {
     const patch: DailyRecordPatch = { 'beds.R1.patientName': 'Paciente Demo' };
 
