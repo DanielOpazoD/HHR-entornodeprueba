@@ -63,6 +63,18 @@ describe('PatientMasterRepository transport failures', () => {
     expect(firestore.getDocs).not.toHaveBeenCalled();
   });
 
+  it('does not report an absent patient from a cache-only RUT lookup', async () => {
+    vi.mocked(firestore.getDoc).mockResolvedValueOnce({
+      exists: () => false,
+      metadata: { fromCache: true },
+    } as never);
+    vi.mocked(firestore.getDocs).mockResolvedValue({
+      docs: [],
+      metadata: { fromCache: true },
+    } as never);
+    await expect(repository.searchPatients(target.rut)).rejects.toThrow('servidor');
+  });
+
   it('searchPatients still finds a patient by RUT when the direct index read fails', async () => {
     vi.mocked(firestore.getDoc).mockImplementation(async ref => {
       if ((ref as unknown as { __id: string }).__id === target.rut) throw failure;

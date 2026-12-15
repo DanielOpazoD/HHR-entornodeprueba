@@ -71,6 +71,7 @@ export const createPatientMasterRepository = (
       if (snap.exists()) {
         return snap.data() as MasterPatient;
       }
+      if (snap.metadata?.fromCache) throw new Error('No se pudo confirmar el RUT en el servidor.');
     } catch (err) {
       patientMasterRepositoryLogger.error('Error fetching patient master record', err);
       throw err;
