@@ -1,3 +1,4 @@
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { registerPendingCensusEdit } from '@/hooks/useCensusSyncProtection';
 import type { CesareanLabor, DeliveryRoute, PatientData } from '@/types/domain/patient';
 
@@ -17,35 +18,25 @@ import {
 } from '@/features/census/controllers/patientRowInputController';
 import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowCommandHandlers';
 
-const runHarmonizeEpisodeDemographicsHistory = (params: {
-  currentDate: string;
-  sourcePatient: PatientData;
-  updatedFields: PatientRowPatientPatch;
-  isClinicalCribPatient?: boolean;
-}): void => {
-  void import('@/features/census/controllers/patientDemographicsEpisodeSyncController')
-    .then(({ harmonizeEpisodeDemographicsHistorySafely }) => {
-      harmonizeEpisodeDemographicsHistorySafely(params);
-    })
-    .catch(() => undefined);
-};
-
 const scheduleHarmonizeIfSaved = (
   result: PatientRowSaveResult,
-  params: Parameters<typeof runHarmonizeEpisodeDemographicsHistory>[0]
-): void => {
-  if (result === false || isClinicalSubmission(params.updatedFields)) return;
-  if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-    void Promise.resolve(result)
-      .then(saved => {
-        if (saved !== false) {
-          runHarmonizeEpisodeDemographicsHistory(params);
-        }
-      })
-      .catch(() => undefined);
-    return;
+  params: {
+    currentDate: string;
+    sourcePatient: PatientData;
+    updatedFields: PatientRowPatientPatch;
+    isClinicalCribPatient?: boolean;
   }
-  runHarmonizeEpisodeDemographicsHistory(params);
+) => {
+  if (result === false || isClinicalSubmission(params.updatedFields)) return;
+  const current = sessionEpochGuard();
+  void Promise.resolve(result)
+    .then(async saved => {
+      if (saved === false || !current()) return;
+      const { harmonizeEpisodeDemographicsHistorySafely } =
+        await import('@/features/census/controllers/patientDemographicsEpisodeSyncController');
+      if (current()) harmonizeEpisodeDemographicsHistorySafely(params);
+    })
+    .catch(() => undefined);
 };
 
 const CLINICAL_INITIAL_BLOCK_COALESCE_MS = 400;

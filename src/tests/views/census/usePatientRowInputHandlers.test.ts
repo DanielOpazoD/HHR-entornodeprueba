@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { flushPendingCensusEdits } from '@/hooks/useCensusSyncProtection';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -77,6 +78,29 @@ describe('usePatientRowInputHandlers', () => {
     });
 
     expect(updatePatientMultiple).not.toHaveBeenCalledWith('R1', { status: 'De cuidado' });
+  });
+
+  it('does not start a historical correction after a session change during the form save', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        updatePatient: vi.fn(),
+        updatePatientMultiple: () => pending.promise,
+      })
+    );
+    try {
+      const saved = result.current.handleDemographicsSave({ age: '40' });
+      setSessionGeneration('next-author');
+      pending.resolve(true);
+      await saved;
+      await vi.dynamicImportSettled();
+      expect(harmonizeEpisodeDemographicsHistorySafely).not.toHaveBeenCalled();
+    } finally {
+      setSessionGeneration(null);
+    }
   });
 
   it('keeps rapid diagnosis typing separate from the immediate specialty decision', () => {

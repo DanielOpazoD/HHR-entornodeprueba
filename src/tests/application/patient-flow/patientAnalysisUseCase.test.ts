@@ -1,3 +1,4 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { describe, expect, it, vi } from 'vitest';
 import {
   executeAnalyzePatients,
@@ -87,8 +88,7 @@ describe('patientAnalysisUseCase', () => {
       expect.objectContaining({
         rut: '11.111.111-1',
         options: ['John Doe', 'Jon Doe'],
-        records: ['2026-03-06'],
-        bedMap: { '2026-03-06': 'R1' },
+        records: [{ date: '2026-03-06', bedId: 'R1', name: 'Jon Doe' }],
       }),
     ]);
     expect(outcome.data?.validPatients[0]).toEqual(
@@ -105,11 +105,151 @@ describe('patientAnalysisUseCase', () => {
     );
   });
 
+  const historicalDay = (date: string) => ({
+    date,
+    lastUpdated: date + 'T18:00:00Z',
+    beds: { R1: { rut: '11.111.111-1', patientName: 'Wrong Name' } },
+  });
+  const confirmed = async (date: string) =>
+    ({ state: 'confirmed', date, savedHere: true, localCopy: 'current' }) as const;
+  const resolution = (
+    repository: Parameters<typeof executeResolvePatientConflict>[0]['dailyRecordRepository']
+  ) =>
+    executeResolvePatientConflict({
+      analysis: {
+        totalRecords: 2,
+        uniquePatients: 1,
+        validPatients: [],
+        conflicts: [
+          {
+            rut: '11.111.111-1',
+            description: 'Nombre',
+            options: ['Wrong Name', 'Correct Name'],
+            records: ['2026-03-05', '2026-03-06'].map(date => ({
+              date,
+              bedId: 'R1',
+              name: 'Wrong Name',
+            })),
+          },
+        ],
+      },
+      rut: '11.111.111-1',
+      correctName: 'Correct Name',
+      harmonizeHistory: true,
+      dailyRecordRepository: repository,
+      auditPort: { writeEvent: vi.fn().mockResolvedValue(undefined) },
+      currentUserEmail: 'test@example.invalid',
+    });
+  it.each(['local', 'held', 'not_saved'])(
+    'keeps the conflict open on %s and stops the batch',
+    async state => {
+      const updatePartial = vi.fn().mockResolvedValue({ state, savedHere: true });
+      const outcome = await resolution({
+        getAvailableDates: vi.fn(),
+        getForDate: vi.fn(),
+        getAuthoritativeForDate: vi.fn().mockImplementation(async date => historicalDay(date)),
+        updatePartial,
+      });
+      expect(outcome.status).toBe('failed');
+      expect(updatePartial).toHaveBeenCalledTimes(1);
+    }
+  );
+  it('does not write over a replacement occupant or repeat a confirmed day', async () => {
+    const updatePartial = vi.fn(confirmed);
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...historicalDay('2026-03-05'),
+        beds: { R1: { rut: '11.111.111-1', patientName: 'Correct Name' } },
+      })
+      .mockResolvedValueOnce({
+        ...historicalDay('2026-03-06'),
+        beds: { R1: { rut: '22.222.222-2', patientName: 'Wrong Name' } },
+      });
+    const outcome = await resolution({
+      getAvailableDates: vi.fn(),
+      getForDate: vi.fn(),
+      getAuthoritativeForDate: read,
+      updatePartial,
+    });
+    expect(updatePartial).not.toHaveBeenCalled();
+    expect(outcome.status).toBe('failed');
+  });
+  it('rejects a new episode even if the bed, name and document match', async () => {
+    const updatePartial = vi.fn(confirmed);
+    const record = historicalDay('2026-03-05');
+    const read = vi.fn().mockResolvedValue({
+      ...record,
+      beds: { R1: { ...record.beds.R1, clinicalEpisodeId: 'replacement' } },
+    });
+    const outcome = await resolution({
+      getAvailableDates: vi.fn(),
+      getForDate: vi.fn(),
+      getAuthoritativeForDate: read,
+      updatePartial,
+    });
+    expect(outcome.status).toBe('failed');
+    expect(updatePartial).not.toHaveBeenCalled();
+  });
+  it('retries only missing confirmations after a partial batch', async () => {
+    const saved = new Set<string>();
+    const read = vi.fn().mockImplementation(async date => {
+      const record = historicalDay(date);
+      if (saved.has(date)) record.beds.R1.patientName = 'Correct Name';
+      return record;
+    });
+    const updatePartial = vi.fn().mockImplementation(async date => {
+      if (date === '2026-03-06' && saved.size === 1 && !retried) return { date, state: 'held' };
+      saved.add(date);
+      return confirmed(date);
+    });
+    let retried = false;
+    const repository = {
+      getAvailableDates: vi.fn(),
+      getForDate: vi.fn(),
+      getAuthoritativeForDate: read,
+      updatePartial,
+    };
+    expect((await resolution(repository)).status).toBe('failed');
+    retried = true;
+    expect((await resolution(repository)).status).toBe('success');
+    expect(updatePartial.mock.calls.map(([date]) => date)).toEqual([
+      '2026-03-05',
+      '2026-03-06',
+      '2026-03-06',
+    ]);
+    expect(updatePartial.mock.calls[0][2]).toMatchObject({
+      requireAtomicCas: true,
+      requireRemoteAuthorityFirst: true,
+      baseRecord: historicalDay('2026-03-05'),
+    });
+  });
+  it('stops after a session change during the first read', async () => {
+    const updatePartial = vi.fn(confirmed);
+    const read = vi.fn().mockImplementation(async date => {
+      setSessionGeneration('other-session');
+      return historicalDay(date);
+    });
+    try {
+      const outcome = await resolution({
+        getAvailableDates: vi.fn(),
+        getForDate: vi.fn(),
+        getAuthoritativeForDate: read,
+        updatePartial,
+      });
+      expect(outcome.status).toBe('failed');
+      expect(read).toHaveBeenCalledOnce();
+      expect(updatePartial).not.toHaveBeenCalled();
+    } finally {
+      setSessionGeneration(null);
+    }
+  });
   it('resolves a conflict and optionally harmonizes history', async () => {
     const repository = {
       getAvailableDates: vi.fn(),
       getForDate: vi.fn(),
-      updatePartial: vi.fn().mockResolvedValue(undefined),
+      getAuthoritativeForDate: vi.fn().mockImplementation(async date => historicalDay(date)),
+      updatePartial: vi.fn(confirmed),
     };
     const analysis = {
       totalRecords: 1,
@@ -129,8 +269,7 @@ describe('patientAnalysisUseCase', () => {
           rut: '11.111.111-1',
           description: 'Diferencia',
           options: ['Wrong Name', 'Correct Name'],
-          records: ['2026-03-05'],
-          bedMap: { '2026-03-05': 'R1' },
+          records: ['2026-03-05'].map(date => ({ date, bedId: 'R1', name: 'Wrong Name' })),
         },
       ],
     };
@@ -154,7 +293,8 @@ describe('patientAnalysisUseCase', () => {
     const repository = {
       getAvailableDates: vi.fn(),
       getForDate: vi.fn(),
-      updatePartial: vi.fn().mockResolvedValue(undefined),
+      getAuthoritativeForDate: vi.fn().mockImplementation(async date => historicalDay(date)),
+      updatePartial: vi.fn(confirmed),
     };
     const days = ['2026-03-05', '2026-03-06', '2026-03-07'];
     const writeEvent = vi
@@ -173,8 +313,7 @@ describe('patientAnalysisUseCase', () => {
             rut: '11.111.111-1',
             description: 'Diferencia',
             options: ['Wrong Name', 'Correct Name'],
-            records: days,
-            bedMap: Object.fromEntries(days.map(day => [day, 'R1'])),
+            records: days.map(date => ({ date, bedId: 'R1', name: 'Wrong Name' })),
           },
         ],
       },

@@ -151,7 +151,7 @@ export interface DailyRecordWritePort {
 
 export type DailyRecordAnalysisPort = Pick<
   DailyRecordReadPort & DailyRecordWritePort,
-  'getAvailableDates' | 'getForDate' | 'updatePartial'
+  'getAvailableDates' | 'getForDate' | 'getAuthoritativeForDate' | 'updatePartial'
 >;
 
 /**
@@ -206,6 +206,7 @@ export const defaultDailyRecordWritePort: DailyRecordWritePort = {
 export const defaultDailyRecordAnalysisPort: DailyRecordAnalysisPort = {
   getAvailableDates: defaultDailyRecordReadPort.getAvailableDates,
   getForDate: defaultDailyRecordReadPort.getForDate,
+  getAuthoritativeForDate: defaultDailyRecordReadPort.getAuthoritativeForDate,
   updatePartial: defaultDailyRecordWritePort.updatePartial,
 };
 

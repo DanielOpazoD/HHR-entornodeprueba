@@ -1,3 +1,5 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { updateHistoricalPatient } from '@/application/daily-record/commands/updateHistoricalPatient';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -219,6 +221,7 @@ export const harmonizeEpisodeDemographicsHistory = async ({
   if (!fields.length) return;
   const demographicUpdates = Object.fromEntries(fields.map(field => [field, updatedFields[field]]));
 
+  const author = guardAuthoringSession();
   const episodeDates =
     listEpisodeCalendarDays(sourceFirstSeenDate, currentDate) ??
     (await dailyRecordReadRepository.getAvailableDates())
@@ -226,7 +229,10 @@ export const harmonizeEpisodeDemographicsHistory = async ({
       .sort();
 
   for (const date of episodeDates) {
+    author.check();
     const record = await dailyRecordReadRepository.getForDate(date);
+    author.check();
+    if (record && record.date !== date) throw new Error('El día del censo cambió.');
     if (!record) {
       continue;
     }
@@ -250,7 +256,7 @@ export const harmonizeEpisodeDemographicsHistory = async ({
       continue;
     }
 
-    await dailyRecordWriteRepository.updatePartial(date, patch);
+    await updateHistoricalPatient(dailyRecordWriteRepository, author, record, patch, 'background');
   }
 };
 

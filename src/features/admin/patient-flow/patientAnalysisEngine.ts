@@ -13,6 +13,7 @@ import type { MasterPatient } from '@/types/domain/patientMaster';
 import { formatRut, isValidRut } from '@/utils/rutUtils';
 
 export interface PatientAnalysisPatientContract {
+  clinicalEpisodeId?: string;
   rut?: string;
   patientName?: string;
   admissionDate?: string;
@@ -22,23 +23,11 @@ export interface PatientAnalysisPatientContract {
   pathology?: string;
 }
 
-export interface PatientAnalysisRecordContract {
-  date: string;
-  beds?: Record<string, PatientAnalysisPatientContract | undefined> | null;
-  discharges?: DischargeData[] | null;
-  transfers?: TransferData[] | null;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Internal types                                                     */
-/* ------------------------------------------------------------------ */
-
 export interface Conflict {
   rut: string;
   description: string;
   options: string[];
-  records: string[];
-  bedMap: Record<string, string>;
+  records: { date: string; bedId: string; name: string; episode?: string }[];
 }
 
 export interface ActivePatientEvent {
@@ -113,33 +102,6 @@ export const ensureMasterPatient = (
 };
 
 /** Detect and record name discrepancies for the same RUT. */
-export const registerNameConflict = (
-  conflicts: Conflict[],
-  normalizedRut: string,
-  currentName: string,
-  nextName: string,
-  date: string,
-  bedId: string
-) => {
-  if (currentName.trim().toLowerCase() === nextName.trim().toLowerCase()) return;
-
-  const existing = conflicts.find(c => c.rut === normalizedRut);
-  if (!existing) {
-    conflicts.push({
-      rut: normalizedRut,
-      description: 'Diferencia de nombres detectada',
-      options: Array.from(new Set([currentName, nextName])),
-      records: [date],
-      bedMap: { [date]: bedId },
-    });
-    return;
-  }
-
-  if (!existing.records.includes(date)) existing.records.push(date);
-  if (!existing.options.includes(nextName)) existing.options.push(nextName);
-  existing.bedMap[date] = bedId;
-};
-
 /** Process a patient admission presence in a census bed. */
 export const registerAdmissionPresence = ({
   accumulator,
@@ -157,14 +119,21 @@ export const registerAdmissionPresence = ({
   const normalizedRut = normalizeAnalysisRut(patient.rut);
   const master = ensureMasterPatient(accumulator, normalizedRut, patient, date, now);
 
-  registerNameConflict(
-    accumulator.conflicts,
-    normalizedRut,
-    master.fullName,
-    patient.patientName,
-    date,
-    bedId
-  );
+  const name = patient.patientName;
+  if (master.fullName.trim().toLowerCase() !== name.trim().toLowerCase()) {
+    let conflict = accumulator.conflicts.find(c => c.rut === normalizedRut);
+    if (!conflict) {
+      conflict = {
+        rut: normalizedRut,
+        description: 'Diferencia de nombres detectada',
+        options: [master.fullName],
+        records: [],
+      };
+      accumulator.conflicts.push(conflict);
+    }
+    if (!conflict.options.includes(name)) conflict.options.push(name);
+    conflict.records.push({ date, bedId, name, episode: patient.clinicalEpisodeId });
+  }
 
   const active = accumulator.activeEvents.get(normalizedRut);
   if (!active) {
@@ -193,7 +162,7 @@ export const registerAdmissionPresence = ({
 export const registerDischargeEvent = (
   accumulator: AnalysisAccumulator,
   date: string,
-  discharge: NonNullable<PatientAnalysisRecordContract['discharges']>[number],
+  discharge: DischargeData,
   now: number = Date.now()
 ) => {
   if (!discharge.rut || !isValidRut(discharge.rut)) return;
@@ -254,7 +223,7 @@ export const registerDischargeEvent = (
 export const registerTransferEvent = (
   accumulator: AnalysisAccumulator,
   date: string,
-  transfer: NonNullable<PatientAnalysisRecordContract['transfers']>[number],
+  transfer: TransferData,
   now: number = Date.now()
 ) => {
   if (!transfer.rut || !isValidRut(transfer.rut)) return;

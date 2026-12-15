@@ -349,7 +349,12 @@ describe('eloisaNamePartsSource', () => {
     it('clears the marker on earlier episode days that receive the edited name', async () => {
       const { patient } = rayenToPatientData(encounter(), REFERENCE);
       const sourcePatient = { ...patient, bedId: 'R1', firstSeenDate: '2026-11-07' };
-      const updatePartial = vi.fn().mockResolvedValue(undefined);
+      const updatePartial = vi.fn().mockResolvedValue({
+        date: '2026-11-07',
+        state: 'confirmed',
+        localCopy: 'current',
+        savedHere: true,
+      });
 
       await harmonizeEpisodeDemographicsHistory({
         currentDate: '2026-11-08',
