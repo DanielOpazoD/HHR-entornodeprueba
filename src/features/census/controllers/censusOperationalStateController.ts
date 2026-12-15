@@ -1,3 +1,4 @@
+import { resolveSyncIssue } from '@/shared/census/syncIssue';
 import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { CensusViewBranch } from '@/features/census/controllers/censusViewController';
@@ -39,37 +40,12 @@ export const resolveCensusOperationalState = ({
   queuedFailedCount = 0,
   queuedConflictCount = 0,
 }: ResolveCensusOperationalStateInput): CensusOperationalState => {
-  if (syncStatus === 'error') {
-    return {
-      phase: 'error',
-      isSettled: false,
-      shouldShowBanner: true,
-      label: 'Error de sincronización',
-      message:
-        'El censo local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de tomar el estado como definitivo.',
-      severity: 'error',
-    };
-  }
-
-  const totalQuarantined = queuedFailedCount + queuedConflictCount;
-  if (totalQuarantined > 0) {
-    const parts = [
-      queuedFailedCount > 0
-        ? `${queuedFailedCount} ${queuedFailedCount === 1 ? 'cambio fallido' : 'cambios fallidos'}`
-        : '',
-      queuedConflictCount > 0
-        ? `${queuedConflictCount} ${queuedConflictCount === 1 ? 'conflicto' : 'conflictos'}`
-        : '',
-    ].filter(Boolean);
-    return {
-      phase: 'error',
-      isSettled: false,
-      shouldShowBanner: true,
-      label: 'Cambios pendientes sin sincronizar',
-      message: `Hay ${parts.join(' y ')} en este equipo. Revisa la cola local o recarga antes de dar el turno por cerrado.`,
-      severity: queuedFailedCount > 0 ? 'error' : 'warning',
-    };
-  }
+  const issue = resolveSyncIssue(
+    syncStatus === 'error',
+    { failed: queuedFailedCount, conflict: queuedConflictCount },
+    'El censo local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de tomar el estado como definitivo.'
+  );
+  if (issue) return { ...issue, phase: 'error', isSettled: false, shouldShowBanner: true };
 
   if (branch === 'empty') {
     if (bootstrapPhase === 'confirmed_empty') {

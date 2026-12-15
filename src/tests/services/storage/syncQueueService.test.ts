@@ -35,7 +35,6 @@ import { getDoc, setDoc } from 'firebase/firestore';
 import {
   queueSyncTask,
   processSyncQueue,
-  getSyncQueueStats,
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
 } from '@/services/storage/sync';
@@ -151,7 +150,7 @@ describe('storage/sync public entrypoint', () => {
 
   it('reports queue stats', async () => {
     await queueSyncTask('UPDATE_DAILY_RECORD', makeRecord('2025-01-03', 'v1'));
-    const stats = await getSyncQueueStats();
+    const stats = await getSyncQueueTelemetry();
     expect(stats.pending).toBe(1);
     expect(stats.failed).toBe(0);
     expect(stats.conflict).toBe(0);

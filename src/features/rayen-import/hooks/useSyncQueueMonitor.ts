@@ -92,7 +92,7 @@ export const useSyncQueueMonitor = (
   const [visible, setVisible] = useState(isDocumentVisible);
   const isMountedRef = useRef(true);
   const refreshRequestIdRef = useRef(0);
-  const refreshAfterRead = useRef(false);
+  const refreshAfterRead = useRef<Event | undefined>(undefined);
   const pendingRefreshIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -108,7 +108,7 @@ export const useSyncQueueMonitor = (
 
   const refresh = useCallback(
     async function readQueue(event?: Event): Promise<void> {
-      refreshAfterRead.current = false;
+      refreshAfterRead.current = undefined;
       const requestId = ++refreshRequestIdRef.current;
       pendingRefreshIdRef.current = requestId;
 
@@ -161,7 +161,8 @@ export const useSyncQueueMonitor = (
       } finally {
         if (pendingRefreshIdRef.current === requestId) {
           pendingRefreshIdRef.current = null;
-          if (refreshAfterRead.current && isMountedRef.current) void readQueue();
+          if (refreshAfterRead.current && isMountedRef.current)
+            void readQueue(refreshAfterRead.current);
         }
       }
     },
@@ -181,8 +182,8 @@ export const useSyncQueueMonitor = (
     if (!enabled || !visible) return;
 
     // This event includes changes from other tabs, forwarded by indexedDbRecordEvents.
-    const requestRefresh = (event?: Event) => {
-      if (pendingRefreshIdRef.current !== null) refreshAfterRead.current = true;
+    const requestRefresh = (event: Event) => {
+      if (pendingRefreshIdRef.current !== null) refreshAfterRead.current = event;
       else void refresh(event);
     };
     requestRefresh(queueMountEvent());
@@ -190,7 +191,7 @@ export const useSyncQueueMonitor = (
     return () => {
       window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, requestRefresh);
       pendingRefreshIdRef.current = null;
-      refreshAfterRead.current = false;
+      refreshAfterRead.current = undefined;
     };
   }, [enabled, visible, refresh]);
 

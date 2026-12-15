@@ -1,3 +1,4 @@
+import { resolveSyncIssue } from '@/shared/census/syncIssue';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import React, { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -99,41 +100,20 @@ const NightCudyrPrintGate: React.FC = () => {
 
 const HandoffSyncBannerSlot: React.FC = () => {
   const { syncStatus } = useDailyRecordStatus();
-  const { failed, conflict } = useSyncQueueAlertCounts();
-
-  if (syncStatus === 'error') {
-    return (
-      <OperationalSyncBanner
-        visible
-        label="Error de sincronización"
-        message="La entrega local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de cerrar el turno."
-        severity="error"
-        phase="error"
-        showLocalQueueAction
-        testId="handoff-operational-state-banner"
-      />
-    );
-  }
-
-  const totalQuarantined = failed + conflict;
-  if (totalQuarantined === 0) return null;
-
-  const parts = [
-    failed > 0 ? `${failed} ${failed === 1 ? 'cambio fallido' : 'cambios fallidos'}` : '',
-    conflict > 0 ? `${conflict} ${conflict === 1 ? 'conflicto' : 'conflictos'}` : '',
-  ].filter(Boolean);
-
-  return (
+  const issue = resolveSyncIssue(
+    syncStatus === 'error',
+    useSyncQueueAlertCounts(),
+    'La entrega local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de cerrar el turno.'
+  );
+  return issue ? (
     <OperationalSyncBanner
       visible
-      label="Cambios pendientes sin sincronizar"
-      message={`Hay ${parts.join(' y ')} en este equipo. Revisa la cola local o recarga antes de dar el turno por cerrado.`}
-      severity={failed > 0 ? 'error' : 'warning'}
+      {...issue}
       phase="error"
       showLocalQueueAction
       testId="handoff-operational-state-banner"
     />
-  );
+  ) : null;
 };
 
 interface HandoffViewProps {

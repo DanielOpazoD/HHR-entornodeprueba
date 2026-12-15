@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseEvaluationScales,
-  latestEvaluationScales,
   evaluationScalesForCensusDay,
   evaluationScalesAsOf,
   type EvaluationScale,
@@ -403,6 +402,7 @@ describe('evaluationScalesAsOf', () => {
     // No scale exists on 2026-07-12; as-of that day still returns the day-10 Downton redo.
     const asOf = evaluationScalesAsOf(parseEvaluationScales(PAYLOAD), '2026-07-12');
     expect(byCode(asOf, 'DOWNTON').encounterEventId).toBe(20260710125512);
+    expect(byCode(asOf, 'DOWNTON').total).toBe(8);
     expect(byCode(asOf, 'BRADEN').total).toBe(17);
   });
 
@@ -411,14 +411,6 @@ describe('evaluationScalesAsOf', () => {
     const asOf = evaluationScalesAsOf(parseEvaluationScales(PAYLOAD), '2026-07-09');
     expect(byCode(asOf, 'DOWNTON').total).toBe(3);
     expect(asOf.some(s => s.code === 'BRADEN')).toBe(false); // Braden not recorded until the 10th
-  });
-});
-
-describe('latestEvaluationScales (day-agnostic)', () => {
-  it('picks the newest overall per scale by encounterEventId', () => {
-    const latest = latestEvaluationScales(parseEvaluationScales(PAYLOAD));
-    expect(byCode(latest, 'DOWNTON').total).toBe(8);
-    expect(byCode(latest, 'BRADEN').total).toBe(17);
   });
 });
 

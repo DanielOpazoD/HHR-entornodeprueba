@@ -111,3 +111,24 @@ it('resets visible counts on session change and rejects late results from the ol
   await settle();
   expect(result.current).toEqual({ failed: 1, conflict: 0 });
 });
+
+it('shares alert-only reads for mounts, updates and retries across two open views', async () => {
+  const first = renderHook(() => useSyncQueueAlertCounts());
+  const second = renderHook(() => useSyncQueueAlertCounts());
+  await settle();
+  expect(queue.read).toHaveBeenCalledTimes(1);
+  queue.read.mockRejectedValueOnce(new Error('offline'));
+  window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+  await settle();
+  expect(queue.read).toHaveBeenCalledTimes(2);
+  expect(first.result.current).toEqual(conflict);
+  expect(second.result.current).toEqual(conflict);
+  queue.read.mockResolvedValue(clear);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  await settle();
+  expect(queue.read).toHaveBeenCalledTimes(3);
+  expect(first.result.current).toEqual(clear);
+  expect(second.result.current).toEqual(clear);
+});

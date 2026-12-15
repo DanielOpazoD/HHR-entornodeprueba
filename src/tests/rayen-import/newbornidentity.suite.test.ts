@@ -1,3 +1,4 @@
+import { buildVisibleBeds } from '@/tests/support/visibleBeds';
 import { encounter, newborn, REFERENCE, seed } from './clinicalCribDischargePromotion.fixtures';
 import {
   INDEPENDENT_CARE_AT,
@@ -7,10 +8,7 @@ import {
 import { BEDS, HOSPITAL_CAPACITY, REGULAR_BEDS } from '@/constants/beds';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { cudyrModality } from '@/domain/cudyr/cudyrStatisticalContext';
-import {
-  buildCensusBedRows,
-  buildVisibleBeds,
-} from '@/features/census/controllers/censusTableViewController';
+import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { resolveOccupiedBedTraceabilityChain } from '@/features/rayen-import/bedTraceabilityResolver';
 import type {
   RayenCensusSnapshot,

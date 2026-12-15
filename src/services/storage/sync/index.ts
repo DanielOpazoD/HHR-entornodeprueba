@@ -12,7 +12,6 @@ export {
   retryQuarantinedSyncTask,
   ensureSyncQueueOnlineListener,
   getSyncQueueAlertCounts,
-  getSyncQueueStats,
   getSyncQueueTelemetry,
   isConflictSyncError,
   isRetryableSyncError,

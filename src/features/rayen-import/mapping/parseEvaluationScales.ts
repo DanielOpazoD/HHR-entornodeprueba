@@ -309,13 +309,6 @@ const pickPreferredResultPerCode = (scales: EvaluationScale[]): EvaluationScale[
 };
 
 /**
- * Current value of each scale across all history (highest `encounterEventId`). Day-agnostic — use
- * `evaluationScalesForCensusDay` for the sync, which scopes to the census day being consulted.
- */
-export const latestEvaluationScales = (scales: EvaluationScale[]): EvaluationScale[] =>
-  pickPreferredResultPerCode(scales);
-
-/**
  * The score the sync should take: for each scale, the last one recorded ON `censusIsoDay`
  * (YYYY-MM-DD, the census day being consulted, in Rapa Nui time — matches `recordedDate`). Scales not
  * recorded that day are omitted, so a day with no Braden/Downton yields nothing rather than an older value.

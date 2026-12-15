@@ -1,3 +1,5 @@
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
+import { mergeReportVitals } from '@/features/rayen-import/domain/mergeReportVitals';
 import '~/eloisa-extension/censo/patient-clinical-bundle-runtime.js';
 import {
   encounter,
@@ -23,7 +25,7 @@ import {
   evaluationScalesForCensusDay,
 } from '@/features/rayen-import/mapping/parseEvaluationScales';
 import { parseHistoryScales } from '@/features/rayen-import/mapping/parseHistoryScales';
-import { latestVitalsAsOf, parseVitalSigns } from '@/features/rayen-import/mapping/parseVitalSigns';
+import { parseVitalSigns } from '@/features/rayen-import/mapping/parseVitalSigns';
 import { formatRun, rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';
@@ -350,7 +352,7 @@ describe('parseVitalSigns', () => {
       ).toEqual([]);
     });
 
-    it('latestVitalsAsOf picks the most recent measurement on or before the census day', () => {
+    it('the census picks the most recent measurement on or before the census day', () => {
       const older = vitalsForm({
         encounterEventId: 100,
         createDateTime: '10-07-2026 08:00:00 -06:00',
@@ -366,9 +368,15 @@ describe('parseVitalSigns', () => {
       // Most-recent-first ordering.
       expect(records[0].heartRate).toBe(90);
       // Viewing 07-11 → newest; viewing 07-10 → the older one (never the 07-11 future measurement).
-      expect(latestVitalsAsOf(records, '2026-07-11')?.heartRate).toBe(90);
-      expect(latestVitalsAsOf(records, '2026-07-10')?.heartRate).toBe(70);
-      expect(latestVitalsAsOf(records, '2026-07-09')).toBeNull();
+      expect(
+        mergeReportVitals(createEmptyPatient('R1'), records, '2026-07-11').vitalSigns?.heartRate
+      ).toBe(90);
+      expect(
+        mergeReportVitals(createEmptyPatient('R1'), records, '2026-07-10').vitalSigns?.heartRate
+      ).toBe(70);
+      expect(
+        mergeReportVitals(createEmptyPatient('R1'), records, '2026-07-09').vitalSigns
+      ).toBeUndefined();
     });
 
     it('fecha la toma por su propio instante, no por el sello del formulario', () => {
@@ -411,9 +419,13 @@ describe('parseVitalSigns', () => {
       expect(records[0].recordedDate).toBe('2026-09-01');
       expect(records[1].recordedDate).toBe('2026-08-31');
       // La lectura vigente del censo de hoy es la de hoy, no la del día anterior.
-      expect(latestVitalsAsOf(records, '2026-09-01')?.heartRate).toBe(85);
+      expect(
+        mergeReportVitals(createEmptyPatient('R1'), records, '2026-09-01').vitalSigns?.heartRate
+      ).toBe(85);
       // Y el censo del día anterior sigue viendo la suya.
-      expect(latestVitalsAsOf(records, '2026-08-31')?.heartRate).toBe(49);
+      expect(
+        mergeReportVitals(createEmptyPatient('R1'), records, '2026-08-31').vitalSigns?.heartRate
+      ).toBe(49);
     });
 
     it('is defensive about malformed input', () => {

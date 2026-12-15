@@ -164,33 +164,6 @@ export const getSyncQueueAlertCounts = async (): Promise<{
   }
 };
 
-export const getSyncQueueStats = async (): Promise<{
-  pending: number;
-  failed: number;
-  conflict: number;
-}> => {
-  try {
-    const session = captureReadSession();
-    const { pending, failed, conflict } = await runWithIndexedDbConnectionRecovery(
-      async () => {
-        const stats = await syncQueueEngine.getTelemetry();
-        session.assertCurrent();
-        return stats;
-      },
-      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
-    );
-    return { pending, failed, conflict };
-  } catch (error) {
-    if (!(error instanceof SyncSessionChangedError)) {
-      syncObservability.logger.warn('Failed to read queue stats', error);
-      recordSyncRuntimeReadFailure('sync_queue_stats_unavailable', error, {
-        source: 'public_sync_queue',
-      });
-    }
-    return { pending: 0, failed: 0, conflict: 0 };
-  }
-};
-
 export const getSyncQueueTelemetry = async (): Promise<SyncQueueTelemetry> => {
   try {
     const session = captureReadSession();

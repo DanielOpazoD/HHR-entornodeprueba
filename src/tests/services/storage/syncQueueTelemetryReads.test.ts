@@ -4,7 +4,6 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import {
   getSyncQueueAlertCounts,
-  getSyncQueueStats,
   getSyncQueueTelemetry,
 } from '@/services/storage/sync/publicSyncQueue';
 import { resetSyncQueueBudgetTelemetryState } from '@/services/storage/sync/syncQueueTelemetryController';
@@ -121,7 +120,6 @@ it('preserves every public telemetry field for pending, processing and quarantin
     ownerKey: OWNER_A,
     readState: 'ok',
   });
-  expect(await getSyncQueueStats()).toEqual({ pending: 18, failed: 3, conflict: 3 });
 });
 
 it.each<[string | null, number, number, number, number]>([

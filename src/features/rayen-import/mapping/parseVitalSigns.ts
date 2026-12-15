@@ -174,13 +174,3 @@ export const parseVitalSigns = (raw: unknown): PatientVitalSigns[] => {
     .sort((a, b) => (b.epoch ?? 0) - (a.epoch ?? 0) || b.key - a.key)
     .map(entry => entry.record);
 };
-
-/**
- * The vitals the census should show for `censusIsoDay`: the most recent measurement recorded ON OR
- * BEFORE that day (a late sync of a PAST census never picks up vitals taken later). `parseVitalSigns`
- * already returns records most-recent-first, so the first one within range is the answer.
- */
-export const latestVitalsAsOf = (
-  records: PatientVitalSigns[],
-  censusIsoDay: string
-): PatientVitalSigns | null => records.find(record => record.recordedDate <= censusIsoDay) ?? null;

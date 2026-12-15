@@ -35,9 +35,6 @@ const hasVisibleClinicalCrib = (clinicalCrib: PatientData | null | undefined): b
       (clinicalCrib.bedMode === 'Cuna' && clinicalCrib.identityStatus === 'provisional'))
   );
 
-export const buildVisibleBeds = (params: BuildVisibleBedsParams): BedDefinition[] =>
-  buildVisibleBedsFromSignature(params.allBeds, resolveVisibleExtraBedsSignature(params));
-
 /**
  * Primitive signature of the extra/historical beds currently visible so callers can memoize
  * `visibleBeds` without churning its array reference on unrelated patient field edits.
