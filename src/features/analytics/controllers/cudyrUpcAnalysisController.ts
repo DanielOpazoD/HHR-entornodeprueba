@@ -1,6 +1,8 @@
 import { resolveCudyrEligibility } from '@/domain/cudyr/cudyrEligibility';
 import { resolveUpcClassification, type UpcClassification } from '@/domain/upc/upcClassification';
-import { getCategorization } from '@/services/cudyr/CudyrScoreUtils';
+import { cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
+import { getNextDay } from '@/utils/clinicalDayUtils';
+import { resolvePatientCudyrCategory } from '@/services/cudyr/cudyrSummary';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
   addCareLevel,
@@ -49,6 +51,22 @@ export const isLegacyUpcAssumedUti = (
 ): boolean => classification === 'UPC_LEGACY' && date < LEGACY_UPC_UTI_CUTOFF_DATE;
 
 type AnalyticsPatient = DailyRecord['beds'][string];
+
+// A documentary row belongs to a person, episode and night, never to a bed alone.
+export const resolveAnalyticsCudyrCategory = (patient: AnalyticsPatient, date: string) => {
+  const evidence = patient.evaluationScores?.cudyr?.documentaryEvidence;
+  if (
+    evidence &&
+    (!evidence.reportId ||
+      !patient.clinicalEpisodeId ||
+      evidence.clinicalEpisodeId !== patient.clinicalEpisodeId ||
+      evidence.sourceDate !== getNextDay(date) ||
+      cudyrIdentity(evidence.document, evidence.patientName) !==
+        cudyrIdentity(patient.rut, patient.patientName))
+  )
+    return { category: '', isCategorized: false };
+  return resolvePatientCudyrCategory(patient, date);
+};
 
 const isCudyrAnalyticsEligible = (recordDate: string, patient: AnalyticsPatient): boolean =>
   !patient.isBlocked &&
@@ -240,7 +258,7 @@ export const buildCudyrUpcAnalysis = (records: DailyRecord[]): CudyrUpcAnalysis 
         }
       }
 
-      const categorization = getCategorization(patient.cudyr);
+      const categorization = resolveAnalyticsCudyrCategory(patient, record.date);
 
       if (classification !== null) {
         const distributionKey =
@@ -252,7 +270,7 @@ export const buildCudyrUpcAnalysis = (records: DailyRecord[]): CudyrUpcAnalysis 
         const clinicalDistribution = upcCareLevelsByClinicalCriteria[distributionKey];
         clinicalDistribution.eligibleObservations += 1;
         if (categorization.isCategorized) {
-          addCareLevel(clinicalDistribution, resolveCudyrCareLevel(categorization.finalCat));
+          addCareLevel(clinicalDistribution, resolveCudyrCareLevel(categorization.category));
         }
       }
 
@@ -262,7 +280,7 @@ export const buildCudyrUpcAnalysis = (records: DailyRecord[]): CudyrUpcAnalysis 
         bedGroupDistribution.eligibleObservations += 1;
 
         if (categorization.isCategorized) {
-          const careLevel = resolveCudyrCareLevel(categorization.finalCat);
+          const careLevel = resolveCudyrCareLevel(categorization.category);
           addCareLevel(nonUpcCareLevels, careLevel);
           addCareLevel(bedGroupDistribution, careLevel);
         }
@@ -274,7 +292,7 @@ export const buildCudyrUpcAnalysis = (records: DailyRecord[]): CudyrUpcAnalysis 
       day.categorizedObservations += 1;
       addCudyrCategoryToCohort(
         cohorts[resolveCohortKey(bedId, classification)],
-        categorization.finalCat
+        categorization.category
       );
     });
 

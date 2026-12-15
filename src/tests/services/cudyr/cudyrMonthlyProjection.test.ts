@@ -206,9 +206,53 @@ describe('official monthly CUDYR projection', () => {
       expect(row.evaluation?.category).toBe('C2');
       expect(row.cudyrStatus).toBe('registrado');
       expect(row.warnings.some(w => w.includes('informe anterior'))).toBe(true);
-      if (kind === 'blank') expect(row.monthlyEvidence?.state).toBe('conflict');
+      expect(row.monthlyEvidence).toMatchObject({ state: 'found', reportId: source.id });
     }
   );
+  it.each(['B2', 'C2', null])(
+    'preserves an identified closed result and its first receipt when refreshing another night (%s)',
+    category => {
+      const { data, source } = make();
+      const newer = structuredClone(source);
+      newer.id = 'later';
+      newer.capture!.observedAt = '2026-11-02T18:00:00Z';
+      newer.importedAt = '2026-11-02T19:00:00Z';
+      newer.report.patients[0].days[2].category = category;
+      newer.report.patients[0].days[3].category = 'A1';
+      const first = applyCudyrMonthlySources(data, [source]).rows[0];
+      const result = applyCudyrMonthlySources(data, [newer, source]);
+      const row = result.rows.find(r => r.key === first.key)!;
+      expect(row.evaluation).toEqual(first.evaluation);
+      expect(row.evaluationCapturedAt).toEqual(first.evaluationCapturedAt);
+      expect(row.monthlyEvidence?.reportId).toBe(source.id);
+      expect(
+        result.rows.some(r => r.date === '2026-10-03' && r.evaluation?.category === 'A1')
+      ).toBe(true);
+      if (category !== 'C2') expect(row.warnings.length).toBeGreaterThan(0);
+    }
+  );
+
+  it('does not replace a complete episode capture or its author with a different monthly category', () => {
+    const { source } = make();
+    source.report.patients[0].days[2].category = 'B2';
+    const data = buildCudyrReport(
+      confirmedReportInput({
+        records: [reportRecord('2026-10-02', { R1: reportPatient() })],
+        observations: [reportObservation()],
+        captures: [reportCapture()],
+        generatedAt: '2026-11-02T20:00:00Z',
+      })
+    );
+    const row = applyCudyrMonthlySources(data, [source]).rows[0];
+    expect(row.evaluation).toMatchObject({
+      category: 'C2',
+      author: 'Autora Sintética',
+      observationId: 'observation-1',
+    });
+    expect(row.evaluationCapturedAt).toBe(data.rows[0].evaluationCapturedAt);
+    expect(row.warnings.some(w => w.includes('conserva'))).toBe(true);
+  });
+
   it('uses the newest positive without duplicating recovered rows across report versions', () => {
     const { data, source } = make();
     data.rows = [];

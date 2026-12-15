@@ -4,10 +4,10 @@ import {
   isLegacyUpcAssumedUti,
   isUpcEligibleAnalyticsBed,
   resolveAnalyticsUpcClassification,
+  resolveAnalyticsCudyrCategory,
 } from '@/features/analytics/controllers/cudyrUpcAnalysisController';
 import { hasAnalyticsPatientIdentity } from '@/features/analytics/controllers/analyticsPatientIdentity';
 import { roundAnalyticsPercent as roundPercent } from '@/features/analytics/controllers/analyticsPercentageController';
-import { getCategorization } from '@/services/cudyr/CudyrScoreUtils';
 
 export type StructuredUpcClassification = 'UPC_UCI' | 'UPC_UTI';
 export type UpcClinicalBedGroupKey = 'adult_potential' | 'neonatal';
@@ -115,7 +115,7 @@ export const buildUpcClinicalAnalytics = (records: DailyRecord[]): UpcClinicalAn
 
         const checklist = patient.upcChecklist;
         const criterionIds = [...(checklist?.uciCriteria ?? []), ...(checklist?.utiCriteria ?? [])];
-        const categorization = getCategorization(patient.cudyr);
+        const categorization = resolveAnalyticsCudyrCategory(patient, record.date);
 
         details.push({
           id: `${record.date}-${bedId}-${patientKey}`,
@@ -127,7 +127,7 @@ export const buildUpcClinicalAnalytics = (records: DailyRecord[]): UpcClinicalAn
           specialty: String(patient.specialty || ''),
           classification,
           classificationSource: legacyAssumedUti ? 'legacy_manual_upc' : 'structured_checklist',
-          cudyrCategory: categorization.isCategorized ? categorization.finalCat : '',
+          cudyrCategory: categorization.isCategorized ? categorization.category : '',
           criteria: legacyAssumedUti
             ? ['Registro manual “UPC” sin desglose UTI/UCI']
             : criterionIds.map(id => CRITERIA_LABELS.get(id) || id),

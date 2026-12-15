@@ -1,3 +1,4 @@
+import { hasCompleteCudyrCapture } from './cudyrArchiveCoverage';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementDay } from '@/types/domain/cudyrSupplement';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
@@ -118,6 +119,14 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
     candidates.length > 1 ||
     matching.length > 1 ||
     (!cell.category && who.absenceAmbiguous);
+  // Only an unambiguous link can retain a previous receipt. Unlinked positives
+  // still use one representative per identity/day and remain subject to review.
+  if (
+    cell.category &&
+    !isCurrentMonthlyCell(pass, at) &&
+    (ambiguous || !candidates[0]?.clinicalEpisodeId)
+  )
+    return undefined;
   if (ambiguous) {
     for (const r of candidates)
       r.warnings.push('Informe mensual: identidad o turno ambiguo; requiere cotejo.');
@@ -178,7 +187,10 @@ const applyMonthlyCategory = (
   row: CudyrReportRow,
   evidence: MonthlyEvidence
 ) => {
-  if ((pass.positiveCategories.get(positiveCellKey(pass.identity, patient, cell))?.size || 0) > 1) {
+  if (
+    !row.clinicalEpisodeId &&
+    (pass.positiveCategories.get(positiveCellKey(pass.identity, patient, cell))?.size || 0) > 1
+  ) {
     evidence.state = 'conflict';
     row.warnings.push(
       'Los informes finales de Eloísa contienen categorías diferentes para este día; se muestra la más reciente y requiere cotejo.'
@@ -207,7 +219,8 @@ const applyMonthlyCategory = (
       };
   row.cudyrStatus = evidence.state === 'conflict' ? 'por_revisar' : 'registrado';
   row.evaluationCount = Math.max(row.evaluationCount, 1);
-  row.evaluationCapturedAt = archive.capture!.observedAt;
+  if (!compatible || !row.evaluationCapturedAt)
+    row.evaluationCapturedAt = archive.capture!.observedAt;
 };
 
 /** CUD-07/CUD-08: record one monthly cell on its row: found, contradicted, or not registered. */
@@ -219,9 +232,32 @@ const recordMonthlyCell = (
   documentCorrection: boolean
 ) => {
   const { archive, cell } = at;
-  if (cell.category && pass.latest.get(archive.month)?.id !== archive.id)
+  const prior = row.evaluation;
+  if (
+    prior &&
+    row.clinicalEpisodeId &&
+    isEloisaCudyr(prior.source) &&
+    hasCompleteCudyrCapture(row, pass.input.captures, pass.now)
+  ) {
+    // A later workbook can fill other nights, never rewrite a confirmed application.
+    if (
+      prior.category !== cell.category ||
+      (prior.recordedAt && cudyrApplicationSourceDate(prior.recordedAt) !== cell.sourceDate)
+    ) {
+      const warning =
+        'El informe posterior difiere del resultado verificado. Se conserva la aplicación original de Eloísa.';
+      if (!row.warnings.includes(warning)) row.warnings.push(warning);
+      return;
+    }
+    if (row.monthlyEvidence?.state === 'found') return;
+  }
+  if (
+    cell.category &&
+    pass.latest.get(archive.month)?.id !== archive.id &&
+    isCurrentMonthlyCell(pass, at)
+  )
     row.warnings.push(
-      'Resultado oficial conservado de un informe anterior; la versión posterior no aporta categoría para esta identidad y día.'
+      'Resultado oficial conservado de un informe anterior. La versión posterior no aporta categoría para esta identidad y día.'
     );
   const evidence = monthlyCellEvidence(at, row, resolvedRepeat, documentCorrection);
   row.monthlyEvidence = evidence;
@@ -259,13 +295,17 @@ export const applyCudyrMonthlySources = (
     archivedIdentities: archivedIdentitiesForCorrections(input),
     ...collectPositiveCells(verified, identity, now),
   };
+  // A delayed import of an older file must not precede a receipt already stored by HHR.
+  verified.sort(
+    (a, b) => Date.parse(a.importedAt) - Date.parse(b.importedAt) || a.id.localeCompare(b.id)
+  );
   for (const archive of verified) {
     const repeatedLinks = resolveRepeatedMonthlyEpisodes(input, archive.report, identity);
     for (const patient of archive.report.patients) {
       const who = monthlyPatientIdentity(pass, archive, patient);
       for (const cell of patient.days) {
         const at: MonthlyCell = { archive, repeatedLinks, patient, who, cell };
-        if (!isCurrentMonthlyCell(pass, at)) continue;
+        if (!cell.category && !isCurrentMonthlyCell(pass, at)) continue;
         const located = locateMonthlyCellRow(pass, at);
         if (located)
           recordMonthlyCell(

@@ -63,6 +63,56 @@ const createRecord = (beds: Record<string, PatientData>): DailyRecord => ({
 });
 
 describe('cudyrUpcAnalysisController', () => {
+  it.each([
+    ['2026-03-10', 1],
+    ['2026-03-09', 0],
+  ] as const)(
+    'prefers the Eloísa category only for its own night (%s)',
+    (recordedDate, critical) => {
+      const record = createRecord({
+        R1: createPatient('R1', {
+          cudyr: createCudyrScore('D', '3'),
+          evaluationScores: {
+            cudyr: { source: 'Eloísa · Gestión de Camas', recordedDate, category: 'A1' },
+          },
+        }),
+      });
+      expect(buildCudyrUpcAnalysis([record]).nonUpcCareLevels.critical).toBe(critical);
+    }
+  );
+
+  it.each([
+    ['episode', 1],
+    ['other', 0],
+  ] as const)(
+    'checks the episode before using a documentary category (%s)',
+    (clinicalEpisodeId, expected) => {
+      const patient = createPatient('R1', {
+        clinicalEpisodeId,
+        rut: 'synthetic',
+        evaluationScores: {
+          cudyr: {
+            source: 'Eloísa · informe mensual',
+            recordedDate: '2026-03-10',
+            category: 'A1',
+            documentaryEvidence: {
+              reportId: 'verified',
+              sourceRow: 1,
+              sourceDate: '2026-03-11',
+              clinicalEpisodeId: 'episode',
+              document: 'synthetic',
+              patientName: 'Paciente R1',
+              documentType: 'RUT',
+            },
+          },
+        },
+      });
+      expect(buildCudyrUpcAnalysis([createRecord({ R1: patient })]).categorizedObservations).toBe(
+        expected
+      );
+    }
+  );
+
   it('maps every CUDYR category to the requested care level', () => {
     expect(['A1', 'A2', 'A3', 'B1', 'B2'].map(resolveCudyrCareLevel)).toEqual(
       Array(5).fill('CRITICAL')
