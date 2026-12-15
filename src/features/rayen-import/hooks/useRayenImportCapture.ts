@@ -376,8 +376,11 @@ export const useRayenImportCapture = ({
           run.id
         );
         const requestId = startCaptureRequest(preparedContext, run.id);
-        // Warm only the planner code while Eloísa captures. The preview handles load failures.
-        void import('./prepareRayenStructuralPlan').catch(() => undefined);
+        // Download code during capture. Read exclusions only after validating the snapshot.
+        void Promise.all([
+          import('./prepareRayenStructuralPlan'),
+          import('@/services/census/invalidClinicalEpisodeService'),
+        ]).catch(() => undefined);
         dispatchExecution({
           type: 'activate',
           context: createRayenSyncExecutionContext(preparedContext, requestId, policy),

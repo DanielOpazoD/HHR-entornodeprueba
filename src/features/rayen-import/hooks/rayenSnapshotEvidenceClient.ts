@@ -95,7 +95,8 @@ export const createRayenSnapshotEvidenceClient = (
     // Gestión de Camas reads each target serially (RUN and maternal RUN). A month's
     // population cannot share one 30-second bridge deadline. Bound each request and
     // parallelism, preserving a slot per identity even when one request is incomplete.
-    const batchSize = 4;
+    // Share short lists across the same two workers instead of serializing up to four lookups.
+    const batchSize = Math.min(4, Math.ceil(targets.length / 2));
     const results = new Array<EgresoLookupResult>(targets.length);
     let cursor = 0;
     await Promise.all(

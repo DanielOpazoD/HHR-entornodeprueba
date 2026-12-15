@@ -29,6 +29,13 @@ import {
 } from './rayenCensusPersistenceGuard';
 import { endRayenFill } from './useRayenFillStatus';
 
+export const loadClinicalFillTools = () =>
+  Promise.all([
+    import('./applyClinicalEnrichmentBatch'),
+    import('@/services/staff/eloisaStaffRegistry'),
+    import('../bridge/clinicalFillReaders'),
+  ]);
+
 export type ClinicalFillRunnerModule = typeof import('../clinicalFillRunner');
 export type AuthoringSession = ReturnType<typeof guardAuthoringSession>;
 export type AvailableRunPolicy = Exclude<
