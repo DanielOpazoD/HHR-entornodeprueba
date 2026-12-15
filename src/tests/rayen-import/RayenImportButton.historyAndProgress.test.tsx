@@ -1,11 +1,49 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
+const recovery = vi.hoisted(() => ({ load: vi.fn(), render: vi.fn(() => null) }));
+vi.mock('@/features/rayen-import/components/RayenRecoveryModal', () => {
+  recovery.load();
+  return { RayenRecoveryModal: recovery.render };
+});
+
 describe('RayenImportButton history and progress', () => {
   beforeEach(() => resetRayenButton());
+
+  it('prepara solo el código de Resolver al aparecer pendientes y espera el clic para abrirlo', async () => {
+    const date = '2026-12-14';
+    const view = render(<RayenImportButton selectedDate={date} />);
+    await vi.dynamicImportSettled();
+    expect(recovery.load).not.toHaveBeenCalled();
+    const clinicalEpisodeId = 'demo';
+    const issue = {
+      source: 'devices',
+      reason: 'source_timeout',
+      bedId: 'R1',
+      diagnostic: { clinicalEpisodeId },
+    };
+    mocks.useDailyRecordRecord.mockReturnValue({
+      date,
+      beds: { R1: { patientName: 'Demo', clinicalEpisodeId } },
+      rayenSync: {
+        runId: 'demo',
+        at: date + 'T12:00:00Z',
+        status: 'partial',
+        coverage: { issues: [issue] },
+      },
+    });
+    view.rerender(<RayenImportButton selectedDate={date} />);
+    await vi.dynamicImportSettled();
+    expect(recovery.load).toHaveBeenCalledTimes(1);
+    expect(recovery.render).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('rayen-resolve'));
+    await waitFor(() => expect(recovery.render).toHaveBeenCalled());
+    expect(mocks.triggerImport).not.toHaveBeenCalled();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+  });
 
   it.each([
     { running: false, done: 0, total: 0, outcome: 'idle' },

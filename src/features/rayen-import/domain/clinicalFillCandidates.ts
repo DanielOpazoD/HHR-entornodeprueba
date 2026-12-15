@@ -40,3 +40,13 @@ export const countClinicalFillEligiblePatients = (
   record: DailyRecord,
   allowedClinicalEpisodeIds?: readonly string[]
 ): number => collectClinicalFillCandidates(record, allowedClinicalEpisodeIds).length;
+
+// A duplicate remains ambiguous even if a third bed or crib reports the same episode.
+export function uniqueClinicalEpisodes(candidates: ClinicalFillCandidate[]) {
+  const index = new Map<string, ClinicalFillCandidate | null>();
+  for (const candidate of candidates) {
+    const id = candidate.patient.clinicalEpisodeId;
+    if (id) index.set(id, index.has(id) ? null : candidate);
+  }
+  return index;
+}

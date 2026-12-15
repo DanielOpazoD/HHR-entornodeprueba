@@ -74,10 +74,11 @@ export function RayenRecoveryModal({
   const [message, setMessage] = useState('');
   const cases = record?.date === day ? recoveryCases(record) : [];
   const decisions = record?.date === day ? reviewHistory(record, cases) : [];
-  const selected = [
-    ...cases,
-    ...decisions.flatMap(row => (row.correction ? [row.correction] : [])),
-  ].find(c => recoveryCaseKey(c) === editing);
+  const selected =
+    editing &&
+    [...cases, ...decisions.flatMap(row => (row.correction ? [row.correction] : []))].find(
+      c => recoveryCaseKey(c) === editing
+    );
   const undoItem =
     lastMove && record && actor
       ? decisions.find(
@@ -95,10 +96,11 @@ export function RayenRecoveryModal({
 
   function current(item: RecoveryCase) {
     const base = readRecord ? readRecord() : record;
+    const key = recoveryCaseKey(item);
     return base &&
       base.date === day &&
       canWrite() &&
-      editableReviews(base).some(c => recoveryCaseKey(c) === recoveryCaseKey(item))
+      editableReviews(base).some(c => recoveryCaseKey(c) === key)
       ? base
       : null;
   }
