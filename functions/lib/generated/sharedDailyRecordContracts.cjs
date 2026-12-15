@@ -468,9 +468,11 @@ var seedClinicalCarryover = (source, destination, sourceDate, destinationDate) =
   if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate))
     return destination;
   const result = deepClone(destination);
+  let carriedReview = false;
   for (const field of ["bedReview", "dischargeReview", "deviceReview", "identityReview"]) {
     const review = source[field];
-    if (review?.ownerKey && review.episode === source.clinicalEpisodeId && (review.validThrough ?? review.day) === sourceDate && source.bedMode === destination.bedMode && source.clinicalCrib?.clinicalEpisodeId === destination.clinicalCrib?.clinicalEpisodeId && (!result[field] || result[field]?.at === review.at)) {
+    if (review?.ownerKey && review.episode === source.clinicalEpisodeId && (review.validThrough ?? review.day) === sourceDate && source.bedMode === destination.bedMode && source.clinicalCrib?.clinicalEpisodeId === destination.clinicalCrib?.clinicalEpisodeId && result[field]?.day !== destinationDate) {
+      carriedReview = true;
       Object.assign(result, { [field]: { ...deepClone(review), validThrough: destinationDate } });
     }
   }
@@ -532,7 +534,7 @@ var seedClinicalCarryover = (source, destination, sourceDate, destinationDate) =
   if (glance) result.vitalSigns = deepClone(glance);
   else delete result.vitalSigns;
   delete result.clinicalSyncCheckpoint;
-  if (result.vitalSignsHistory.length || result.devices.length || history.length) {
+  if (carriedReview || result.vitalSignsHistory.length || result.devices.length || history.length) {
     result.clinicalCarryover = {
       sourceDate,
       clinicalEpisodeId: source.clinicalEpisodeId,

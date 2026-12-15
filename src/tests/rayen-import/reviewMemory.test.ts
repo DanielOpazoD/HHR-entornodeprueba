@@ -136,6 +136,20 @@ describe('Decisiones por episodio', () => {
     }
     expect(a.bedReview?.validThrough).toBe(day);
   });
+  it('solicita confirmación al servidor aunque la única evidencia sea la cama', () => {
+    const a = confirmed().beds.R1!;
+    a.devices = [];
+    delete a.deviceInstanceHistory;
+    delete a.deviceReview;
+    delete a.dischargeReview;
+    const b = seedClinicalCarryover(a, preparePatientForCarryover(a), day, next);
+    expect(b.clinicalCarryover).toMatchObject({
+      sourceDate: day,
+      vitalsPending: false,
+      devicesPending: false,
+    });
+    expect(b.bedReview?.validThrough).toBe(next);
+  });
   it('no reutiliza una respuesta con un salto, otro documento u otro ingreso', () => {
     const a = confirmed().beds.R1!;
     for (const changes of [

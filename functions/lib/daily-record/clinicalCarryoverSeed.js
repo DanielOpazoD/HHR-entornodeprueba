@@ -61,8 +61,18 @@ const applyTrustedClinicalCarryover = ({ candidate, requested, priorRecord }) =>
     ) {
       return patient;
     }
+    // Re-read carried answers in the transaction. A stale client copy must not
+    // override a correction made just before midnight or revive a different episode.
+    const destination = { ...patient };
+    for (const field of ['bedReview', 'dischargeReview', 'deviceReview', 'identityReview']) {
+      const answer = /** @type {{day?: string, validThrough?:string} | undefined} */ (
+        destination[field]
+      );
+      if (answer?.validThrough === candidate.date && answer?.day !== candidate.date)
+        delete destination[field];
+    }
     return /** @type {DailyRecordPatientDoc} */ (
-      seedPatient(find(patient, crib), patient, priorRecord.date, candidate.date)
+      seedPatient(find(patient, crib), destination, priorRecord.date, candidate.date)
     );
   };
   const next = clone(candidate);

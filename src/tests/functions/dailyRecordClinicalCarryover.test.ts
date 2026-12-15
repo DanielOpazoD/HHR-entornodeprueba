@@ -42,7 +42,8 @@ const request = () => ({
 const run = async (
   previousData = source(),
   remoteData?: ReturnType<typeof makeRecord>,
-  now?: string
+  now?: string,
+  requested = request()
 ) => {
   if (now) vi.setSystemTime(new Date(now));
   const mock = createAdminMock({
@@ -59,7 +60,7 @@ const run = async (
     data: {
       date: '2026-05-13',
       mode: 'enforced',
-      record: request(),
+      record: requested,
       expectedLastUpdated: remoteData?.lastUpdated,
     },
     ...makeContext(),
@@ -76,6 +77,37 @@ describe('authoritative new-day clinical carryover', () => {
       expect.objectContaining({ path: 'previous-daily-record-doc' })
     );
     expect(set.mock.calls.every(([ref]) => ref.path !== 'previous-daily-record-doc')).toBe(true);
+  });
+  it('uses the latest signed answer even without vitals or devices, and discards an ineligible cached copy', async () => {
+    const prior = source();
+    const incoming = request();
+    const receipt = {
+      episode: 'ep-uno',
+      by: 'Turno',
+      actorId: 'B',
+      day: prior.date,
+      at: prior.date + 'T18:00:00Z',
+      ownerKey: 'key',
+      evidence: 'same',
+      runId: 'sample',
+      confirmedBedId: 'R1',
+    };
+    Object.assign(prior.beds.R1, { bedReview: receipt, vitalSigns: undefined });
+    Object.assign(incoming.beds.R1, {
+      bedReview: {
+        ...receipt,
+        actorId: 'A',
+        at: prior.date + 'T15:00:00Z',
+        validThrough: incoming.date,
+      },
+    });
+    const answer = async () => {
+      const { set, docRef } = await run(prior, undefined, undefined, incoming);
+      return set.mock.calls.find(call => call[0] === docRef)![1].beds.R1.bedReview;
+    };
+    expect(await answer()).toMatchObject({ ...receipt, validThrough: incoming.date });
+    prior.beds.R1.rut = '22.222.222-2';
+    expect(await answer()).toBeUndefined();
   });
   it('does not copy values from a prior bed containing a different patient', async () => {
     const previous = source();
