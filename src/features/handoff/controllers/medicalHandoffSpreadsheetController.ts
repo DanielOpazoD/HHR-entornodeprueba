@@ -32,8 +32,6 @@ const formatAdmissionDate = (value: string): string => {
   return isoMatch ? `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}` : normalized;
 };
 
-const hashStableKeyPart = (value: string): string => sha384Hex(value);
-
 const normalizeKeyPart = (value: string): string =>
   value
     .normalize('NFD')
@@ -46,7 +44,7 @@ const normalizeKeyPart = (value: string): string =>
 const buildStableKey = (patient: HandoffPatientContract, fallbackBedId: string): string => {
   const episodeId = normalizeText(patient.clinicalEpisodeId);
   if (episodeId) {
-    return `episode-h1:${hashStableKeyPart(episodeId)}`;
+    return `episode-h1:${sha384Hex(episodeId)}`;
   }
 
   return `bed:${normalizeKeyPart(fallbackBedId)}:${normalizeKeyPart(patient.patientName)}`;
@@ -77,6 +75,11 @@ const buildRow = ({
   ),
 });
 
+export const isExportableHandoffPatient = (
+  patient: HandoffPatientContract | undefined
+): patient is HandoffPatientContract =>
+  Boolean(patient && !patient.isBlocked && normalizeText(patient.patientName));
+
 export const buildMedicalHandoffSpreadsheetRows = (
   record: HandoffDailyRecordContract,
   visibleBeds: readonly BedDefinition[],
@@ -86,7 +89,7 @@ export const buildMedicalHandoffSpreadsheetRows = (
 
   visibleBeds.forEach(bed => {
     const patient = record.beds[bed.id];
-    if (!patient || patient.isBlocked || !normalizeText(patient.patientName)) {
+    if (!isExportableHandoffPatient(patient)) {
       return;
     }
 

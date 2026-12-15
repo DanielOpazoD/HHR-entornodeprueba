@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ExternalLink, FileSpreadsheet, LoaderCircle } from 'lucide-react';
 
 import { useNotification } from '@/context/UIContext';
 import {
+  buildMedicalHandoffSpreadsheetRows,
+  isExportableHandoffPatient,
   MEDICAL_HANDOFF_SPREADSHEET_MAX_ROWS,
   type MedicalHandoffSpreadsheetRow,
 } from '@/features/handoff/controllers/medicalHandoffSpreadsheetController';
@@ -12,11 +14,14 @@ import {
 } from '@/features/handoff/services/medicalHandoffSpreadsheetService';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { getErrorMessage } from '@/types/valueTypes';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import type { BedDefinition } from '@/types/domain/beds';
+import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
+import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 
 interface MedicalHandoffSpreadsheetActionProps {
-  date: string;
-  rows: MedicalHandoffSpreadsheetRow[];
+  record: HandoffDailyRecordContract;
+  visibleBeds: readonly BedDefinition[];
+  professionalsCatalog: ProfessionalCatalogItem[];
   openSpreadsheet?: (payload: {
     date: string;
     rows: MedicalHandoffSpreadsheetRow[];
@@ -24,27 +29,37 @@ interface MedicalHandoffSpreadsheetActionProps {
 }
 
 export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheetActionProps> = ({
-  date,
-  rows,
+  record,
+  visibleBeds,
+  professionalsCatalog,
   openSpreadsheet = openOrCreateMedicalHandoffSpreadsheet,
 }) => {
   const { success, error } = useNotification();
   const [isLoading, setIsLoading] = useState(false);
-  const [spreadsheetUrl, setSpreadsheetUrl] = useState<string | null>(null);
+  const { date } = record;
+  const hasPatients = visibleBeds.some(bed => isExportableHandoffPatient(record.beds[bed.id]));
+  const buildRows = useCallback(
+    () => buildMedicalHandoffSpreadsheetRows(record, visibleBeds, professionalsCatalog),
+    [record, visibleBeds, professionalsCatalog]
+  );
+  const [opened, setOpened] = useState<{ source: typeof buildRows; url: string } | null>(null);
 
-  if (useChangedOnRender([date, rows])) setSpreadsheetUrl(null);
+  // A late response must never supply the shortcut for a newer census.
+  if (opened && opened.source !== buildRows) setOpened(null);
+  const spreadsheetUrl = opened?.url;
 
   const handleOpen = async () => {
+    if (spreadsheetUrl) {
+      defaultBrowserWindowRuntime.open(spreadsheetUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const rows = buildRows();
     if (rows.length > MEDICAL_HANDOFF_SPREADSHEET_MAX_ROWS) {
       error(
         'No se pudo preparar la planilla',
         `Las camas ocupadas y cunas RN superan el máximo de ${MEDICAL_HANDOFF_SPREADSHEET_MAX_ROWS} filas.`
       );
-      return;
-    }
-
-    if (spreadsheetUrl) {
-      defaultBrowserWindowRuntime.open(spreadsheetUrl, '_blank', 'noopener,noreferrer');
       return;
     }
 
@@ -57,7 +72,7 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
     setIsLoading(true);
     try {
       const result = await openSpreadsheet({ date, rows });
-      setSpreadsheetUrl(result.spreadsheetUrl);
+      setOpened({ source: buildRows, url: result.spreadsheetUrl });
       if (pendingWindow && !pendingWindow.closed) {
         pendingWindow.location.replace(result.spreadsheetUrl);
       }
@@ -98,10 +113,10 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
       data-testid="medical-handoff-spreadsheet-button"
       data-census-menu-action
       onClick={() => void handleOpen()}
-      disabled={isLoading || rows.length === 0}
+      disabled={isLoading || !hasPatients}
       className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
       title={
-        rows.length === 0
+        !hasPatients
           ? 'No hay pacientes para exportar'
           : 'Crear o abrir la planilla colaborativa de entrega médica'
       }
