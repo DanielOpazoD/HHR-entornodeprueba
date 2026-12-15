@@ -4,6 +4,7 @@ import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordP
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
 import type { RayenApplyFailureReason, RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
+import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
 import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';
@@ -321,9 +322,8 @@ export const persistRayenStructureThenClinical = async ({
               runId
             ),
         });
-        // Give structural code priority, then preload only the runner code while saving.
-        // Clinical reads still wait for the commit and session checks in the clinical queue.
-        void import('../clinicalFillRunner').catch(() => undefined);
+        // Give structural traffic priority. Only load code while saving, never start clinical reads.
+        void import('../clinicalFillRunner').then(loadClinicalFillTools).catch(() => undefined);
         return persistence;
       }),
     persistenceOptions: {

@@ -142,10 +142,12 @@ const initialState: RayenImportState = {
 };
 
 const renderPreview = ({
+  dailyRecord = createMockDailyRecordRepositoryPort(),
   monotonicNow = Date.now,
   reviewRequirement,
   loadInvalidEpisodeIds = vi.fn().mockResolvedValue(new Set<string>()),
 }: {
+  dailyRecord?: ReturnType<typeof createMockDailyRecordRepositoryPort>;
   monotonicNow?: () => number;
   reviewRequirement?: 'day_bootstrap';
   loadInvalidEpisodeIds?: () => Promise<ReadonlySet<string>>;
@@ -203,7 +205,7 @@ const renderPreview = ({
   };
   const hook = renderHook(() =>
     useRayenSnapshotPreview({
-      dailyRecord: createMockDailyRecordRepositoryPort(),
+      dailyRecord,
       isAdmin: false,
       setState,
       dispatchExecution,
@@ -322,6 +324,54 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
       error: null,
     });
     expect(harness.failRun).not.toHaveBeenCalled();
+  });
+
+  it('reads exclusions and yesterday together but waits for both before planning', async () => {
+    let release!: (value: Set<string>) => void;
+    const marked = new Promise<Set<string>>(resolve => {
+      release = resolve;
+    });
+    const previousCensus = { ...record, date: '2026-08-24' };
+    const loadPrevious = vi.fn().mockResolvedValue(previousCensus);
+    const harness = renderPreview({
+      dailyRecord: createMockDailyRecordRepositoryPort({ getAuthoritativeForDate: loadPrevious }),
+      loadInvalidEpisodeIds: () => marked,
+    });
+    mocks.prepareRayenStructuralPlan.mockResolvedValue({
+      diff: admissionDiff,
+      replanDiff: vi.fn(),
+    });
+    await act(async () => {
+      const pending = harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1');
+      await Promise.resolve();
+      expect(loadPrevious).toHaveBeenCalledWith(previousCensus.date);
+      expect(mocks.prepareRayenStructuralPlan).not.toHaveBeenCalled();
+      release(new Set(['demo']));
+      await pending;
+    });
+    expect(loadPrevious).toHaveBeenCalledTimes(1);
+    expect(mocks.prepareRayenStructuralPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ previousCensus, invalidEpisodeIds: new Set(['demo']) })
+    );
+  });
+
+  it('skips the initial previous-day lookup during historical reconstruction', async () => {
+    mocks.validateEvidence.mockReturnValueOnce({
+      valid: true,
+      reportDate: record.date,
+      isHistoricalDay: true,
+    });
+    const dailyRecord = createMockDailyRecordRepositoryPort();
+    const harness = renderPreview({ dailyRecord });
+    mocks.prepareRayenStructuralPlan.mockResolvedValue({
+      diff: admissionDiff,
+      replanDiff: vi.fn(),
+    });
+    await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
+    expect(dailyRecord.getAuthoritativeForDate).not.toHaveBeenCalled();
+    expect(mocks.prepareRayenStructuralPlan).toHaveBeenCalledWith(
+      expect.objectContaining({ isHistoricalDay: true, previousCensus: null })
+    );
   });
 
   it('plans against the patients marked as not valid, read from the server', async () => {

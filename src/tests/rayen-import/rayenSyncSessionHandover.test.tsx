@@ -249,7 +249,7 @@ const runSync = async (route: Route, handover: Handover) => {
         return queue.run(operation);
       },
       isAdmin: true,
-      dailyRecord: {} as never,
+      dailyRecord: { getAuthoritativeForDate: async () => null } as never,
       recordRunPerformance: audit.recordRunPerformance,
       loadAuthoritativeStructuralRecord: async () => base,
       runClinicalStage: async (request: Parameters<typeof fill>[0]) => {

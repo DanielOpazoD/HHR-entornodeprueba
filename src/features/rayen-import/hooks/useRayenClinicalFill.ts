@@ -22,6 +22,7 @@ import {
 } from '../observability/rayenSyncDiagnostics';
 import { readClinicalFillDerivedView } from './clinicalFillDerivedView';
 import {
+  loadClinicalFillTools,
   finalizeClinicalFillRun,
   resolveClinicalFillRequest,
   revalidateClinicalFillDay,
@@ -119,11 +120,7 @@ const executeClinicalFillPass = async ({
     registerRayenFillAbort(watchdog.abort, attemptId);
     try {
       const [{ applyClinicalFillBatch }, { registerEloisaStaff }, { createClinicalFillReaders }] =
-        await Promise.all([
-          import('./applyClinicalEnrichmentBatch'),
-          import('@/services/staff/eloisaStaffRegistry'),
-          import('../bridge/clinicalFillReaders'),
-        ]);
+        await loadClinicalFillTools();
       check();
       const refreshFillRecord = async (): Promise<DailyRecord> => {
         check();

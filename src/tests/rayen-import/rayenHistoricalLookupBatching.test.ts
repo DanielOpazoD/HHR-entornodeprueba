@@ -27,6 +27,25 @@ describe('historical discharge lookup batching', () => {
   beforeEach(() => vi.resetAllMocks());
   afterEach(() => vi.useRealTimers());
 
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'balances a short list of %i discharges across at most two requests',
+    async count => {
+      vi.useFakeTimers();
+      vi.mocked(requestEgresoLookup).mockImplementation(async batch => {
+        // Gestión de Camas visits each identity in a request sequentially.
+        await new Promise(resolve => setTimeout(resolve, 100 * batch.length));
+        return batch.map(resultFor);
+      });
+      const requested = targets(count);
+      const completed = vi.fn();
+      const pending = setup().client.lookupEgresos(requested).then(completed);
+      await vi.advanceTimersByTimeAsync(100 * Math.ceil(count / 2));
+      expect(completed).toHaveBeenCalledWith(requested.map(resultFor));
+      expect(requestEgresoLookup).toHaveBeenCalledTimes(Math.min(2, count));
+      await pending;
+    }
+  );
+
   it('recovers a month of episodes without sending one batch beyond the bridge deadline', async () => {
     vi.mocked(requestEgresoLookup).mockImplementation(async chunk =>
       chunk.length > 4 ? [] : chunk.map(resultFor)

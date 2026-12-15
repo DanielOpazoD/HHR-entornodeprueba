@@ -43,6 +43,8 @@ interface PrepareRayenStructuralPlanInput {
   measureEvidence: <T>(operation: () => Promise<T>) => Promise<T>;
   /** Episodes marked «paciente no válido», read from the server before planning. */
   invalidEpisodeIds: InvalidClinicalEpisodeIds;
+  /** Initial evidence only. A null result is a completed read, never a reason to read again. */
+  previousCensus?: DailyRecord | null;
   /** Test seam for the browser bridge; production always creates the live client. */
   evidenceClient?: ReturnType<typeof createRayenSnapshotEvidenceClient>;
   /** Test seam for PDF layouts; production uses the real PDF.js extractor. */
@@ -61,13 +63,16 @@ export const prepareRayenStructuralPlan = async ({
   counters,
   measureEvidence,
   invalidEpisodeIds,
+  previousCensus,
   evidenceClient,
   extractStatisticalText,
 }: PrepareRayenStructuralPlanInput) => {
   const previousDate = getPreviousDay(reportDate);
   const previous = isHistoricalDay
     ? null
-    : await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate));
+    : previousCensus === undefined
+      ? await measureEvidence(() => dailyRecord.getAuthoritativeForDate(previousDate))
+      : previousCensus;
   assertPreviousCensusDate(previousDate, previous);
   const planningSnapshot = excludeInvalidEpisodesFromSnapshot(capturedSnapshot, invalidEpisodeIds);
   const reportRows = excludeInvalidEpisodeRows(bundle.egresoRows, invalidEpisodeIds);

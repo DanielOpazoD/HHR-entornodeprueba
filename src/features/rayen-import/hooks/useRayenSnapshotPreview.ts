@@ -27,6 +27,8 @@ import {
   createRayenPlanningMetrics,
   prepareRayenSnapshotEvidence,
 } from './rayenSnapshotPreviewPreparation';
+import { getPreviousDay } from '@/utils/clinicalDayUtils';
+import { RayenPlanningStop } from '../domain/rayenPlanningStop';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
 
 interface RayenSnapshotExecutionIdentity {
@@ -140,24 +142,29 @@ export const useRayenSnapshotPreview = ({
         ),
         run.id
       );
-      // Without the marks the sync could admit a removed patient again or file its egreso.
-      let invalidEpisodeIds: ReadonlySet<string>;
-      try {
-        invalidEpisodeIds = await metrics.measureEvidence(() =>
-          raceWithTimeout(
+      // Exclusions and yesterday's census are independent. Neither may be skipped on failure.
+      const readExclusions = async () => {
+        try {
+          return await raceWithTimeout(
             loadInvalidEpisodeIds(),
             invalidEpisodeLoadTimeoutMs,
             () => new Error(INVALID_EPISODE_LOAD_ERROR)
-          )
-        );
-      } catch {
-        if (!ownsPlanning()) return;
-        stopPlanning({ error: INVALID_EPISODE_LOAD_ERROR });
-        return;
-      }
-      if (!ownsPlanning()) return;
+          );
+        } catch {
+          throw new RayenPlanningStop(INVALID_EPISODE_LOAD_ERROR);
+        }
+      };
       let structuralPlan: Awaited<ReturnType<typeof prepareRayenStructuralPlan>>;
       try {
+        const [invalidEpisodeIds, previousCensus] = await metrics.measureEvidence(() =>
+          Promise.all([
+            readExclusions(),
+            evidence.isHistoricalDay
+              ? null
+              : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
+          ])
+        );
+        if (!ownsPlanning()) return;
         const { prepareRayenStructuralPlan } = await import('./prepareRayenStructuralPlan');
         if (!ownsPlanning()) return;
         structuralPlan = await prepareRayenStructuralPlan({
@@ -171,6 +178,7 @@ export const useRayenSnapshotPreview = ({
           counters: metrics.counters,
           measureEvidence: metrics.measureEvidence,
           invalidEpisodeIds,
+          previousCensus,
         });
       } catch (error) {
         // A failed evidence read or a refused reconstruction proposes nothing and saves nothing.
