@@ -27,7 +27,12 @@ export interface CensusActionCommandsController {
   executeMoveOrCopy: (targetDate?: string) => void;
   executeDischarge: (data?: DischargeExecutionInput) => void;
   executeTransfer: (data?: TransferExecutionInput) => void;
-  handleRowAction: (action: PatientRowAction, bedId: string, patient: PatientData) => void;
+  handleRowAction: (
+    action: PatientRowAction,
+    bedId: string,
+    patient: PatientData,
+    reviewGuard?: () => boolean
+  ) => void;
 }
 
 export const useCensusActionCommandsController = ({

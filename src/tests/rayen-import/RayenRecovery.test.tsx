@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
@@ -59,13 +60,14 @@ const makeRecord = (issues = [issue()]) => {
 };
 let record: DailyRecord, current: DailyRecord | null, user: string, role: string;
 const patchRecord = vi.fn();
+vi.mock('@/hooks/useBedAudit', () => ({ useBedAudit: () => ({ auditPatientMovement: vi.fn() }) }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ currentUser: { uid: user, displayName: 'Demo' }, role }),
 }));
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecord: () => record,
   useDailyRecordRecordReader: () => () => current,
-  useDailyRecordStability: () => ({ canEditField: () => true }),
+  useDailyRecordStability: () => ({ canPerformActions: true, canEditField: () => true }),
   useDailyRecordPersistenceActions: () => ({ patchRecord }),
 }));
 const click = (text: string) => fireEvent.click(screen.getByText(text));
@@ -322,4 +324,130 @@ it('keeps Resolver available on a device-only retry with one patient, without hi
       false
     ).status
   ).toBe('failed');
+});
+
+const movementRecord = (reportedBedId?: string) => {
+  current = record = makeRecord([]);
+  record.beds.R1!.admissionDate = day;
+  record.beds.R2 = createEmptyPatient('R2');
+  record.rayenSyncHistory![0]!.structuralReview = {
+    historicalCorrectionsPending: false,
+    historicalCorrectionsRequireFreshCapture: false,
+    isolatedConflicts: 0,
+    movementChecks: [{ bedId: 'R1', occupancyKey: occupancyKey(record.beds.R1!), reportedBedId }],
+  };
+};
+it('records hospitalization only on confirmation and reopens a new report for that episode', async () => {
+  movementRecord();
+  render(modal());
+  click('Revisar egreso');
+  click('Sigue en R1');
+  click('Resolver después');
+  expect(patchRecord).not.toHaveBeenCalled();
+  click('Revisar egreso');
+  click('Sigue en R1');
+  click('Confirmar que sigue en R1');
+  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
+  const receipt = patchRecord.mock.calls[0]![0]['beds.R1.dischargeReview'];
+  expect(receipt).toMatchObject({ actorId: 'A', episode: 'one', answer: 'hospitalized', day });
+  record.beds.R1!.dischargeReview = receipt;
+  const event = record.rayenSyncHistory![0]!;
+  record.rayenSync!.runId = event.id = 'other';
+  event.status = 'complete';
+  event.startedAt = day + 'T23:59:59Z';
+  expect(recoveryCases(record)).toEqual([]);
+  event.structuralReview!.issues = [
+    {
+      reason: 'unverified-report-row',
+      bedId: 'R1',
+      occupancyKey: occupancyKey(record.beds.R1!),
+      diagnostic: { sourceTimestamp: day + 'T15:12:00Z' },
+    },
+  ];
+  expect(recoveryCases(record).map(c => c.kind)).toEqual(['discharge']);
+});
+it('moves only to an empty regular bed in one confirmed patch, including the answer', async () => {
+  movementRecord('R2');
+  record.beds.R3 = { ...createEmptyPatient('R3'), isBlocked: true };
+  record.beds.R4 = patient('other');
+  render(modal());
+  click('Revisar ubicación');
+  click('Está en otra cama');
+  expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual([
+    'Selecciona una cama libre',
+    'R2',
+  ]);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+  click('Confirmar cambio de R1 a R2');
+  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
+  expect(patchRecord).toHaveBeenCalledWith(
+    expect.objectContaining({
+      'beds.R1': expect.objectContaining({ patientName: '' }),
+      'beds.R2': expect.objectContaining({
+        bedId: 'R2',
+        clinicalEpisodeId: 'one',
+        devices: ['VVP'],
+        bedReview: expect.objectContaining({ fromBedId: 'R1', confirmedBedId: 'R2', actorId: 'A' }),
+      }),
+    }),
+    { requireAtomicCas: true, consistency: 'remote_confirmed', baseRecord: record }
+  );
+});
+it('rejects a target that became occupied during review', async () => {
+  movementRecord('R2');
+  render(modal());
+  click('Revisar ubicación');
+  click('Está en otra cama');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+  current = { ...record, beds: { ...record.beds, R2: patient('two') } };
+  click('Confirmar cambio de R1 a R2');
+  await screen.findByRole('status');
+  expect(patchRecord).not.toHaveBeenCalled();
+});
+it.each([
+  ['Alta', 'discharge'],
+  ['Traslado a otro centro', 'transfer'],
+  ['Egreso CMA', 'cma'],
+])('defers %s to the guarded census form without an early receipt', async (label, action) => {
+  movementRecord();
+  const onReviewExit = vi.fn();
+  render(<RayenRecoveryModal day={day} onClose={vi.fn()} onReviewExit={onReviewExit} />);
+  click('Revisar egreso');
+  click('Ya egresó');
+  click(label);
+  await waitFor(() =>
+    expect(onReviewExit).toHaveBeenCalledWith(action, 'R1', record.beds.R1, expect.any(Function))
+  );
+  const guard = onReviewExit.mock.calls[0]![3];
+  expect(guard()).toBe(true);
+  current = { ...record, beds: { R1: patient('new') } };
+  expect(guard()).toBe(false);
+  expect(patchRecord).not.toHaveBeenCalled();
+});
+it('never offers a joint discharge or a move for mother and crib', () => {
+  movementRecord();
+  record.beds.R1!.clinicalCrib = patient('baby');
+  record.rayenSyncHistory![0]!.structuralReview!.movementChecks![0]!.occupancyKey = occupancyKey(
+    record.beds.R1!
+  );
+  render(modal());
+  click('Revisar egreso');
+  expect(screen.queryByText('Ya egresó')).toBeNull();
+  expect(screen.getByText(/por separado/)).toBeVisible();
+});
+it('keeps a confirmed location across runs and asks again only for a different reported bed', async () => {
+  movementRecord('R2');
+  render(modal());
+  click('Revisar ubicación');
+  click('Sigue en R1');
+  click('Confirmar que sigue en R1');
+  await waitFor(() => expect(patchRecord).toHaveBeenCalledTimes(1));
+  record.beds.R1!.bedReview = patchRecord.mock.calls[0]![0]['beds.R1.bedReview'];
+  const event = record.rayenSyncHistory![0]!;
+  record.rayenSync!.runId = event.id = 'repeated';
+  event.status = 'complete';
+  event.startedAt = day + 'T23:59:59Z';
+  expect(recoveryCases(record)).toEqual([]);
+  event.structuralReview!.movementChecks![0]!.reportedBedId = 'R3';
+  expect(recoveryCases(record).map(c => c.incoming)).toEqual(['Cama R3']);
 });

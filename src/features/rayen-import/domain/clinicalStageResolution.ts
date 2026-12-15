@@ -146,6 +146,20 @@ export const buildStructuralReviewEvidence = (
           }
         : {}),
     }));
+  const movementChecks = handoff.movementChecks
+    ?.slice(0, MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES)
+    .flatMap(({ bedId, encounterId, reportedBedId }) => {
+      const patient = handoff.record.beds[bedId];
+      return patient?.clinicalEpisodeId === encounterId
+        ? [
+            {
+              bedId,
+              occupancyKey: occupancyKey(patient),
+              ...(reportedBedId ? { reportedBedId } : {}),
+            },
+          ]
+        : [];
+    });
   const deferredHistoricalAdmissionBedIds = handoff.deferredHistoricalAdmissionBedIds?.slice(
     0,
     MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES
@@ -157,6 +171,7 @@ export const buildStructuralReviewEvidence = (
     historicalCorrectionsRequireFreshCapture:
       handoff.historicalCorrectionsRequireFreshCapture === true,
     isolatedConflicts: handoff.isolatedConflicts.length,
+    ...(movementChecks?.length ? { movementChecks } : {}),
     ...(deferredHistoricalAdmissionBedIds?.length ? { deferredHistoricalAdmissionBedIds } : {}),
     ...(issues.length > 0 ? { issues } : {}),
   };

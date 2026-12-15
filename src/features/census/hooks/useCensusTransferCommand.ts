@@ -139,6 +139,15 @@ export const useCensusTransferCommand = ({
       });
     };
 
+    const reviewGuard = transferStateRef.current.reviewGuard;
+    if (reviewGuard && !transferStateRef.current.recordId && !reviewGuard()) {
+      notifyError({
+        title: 'El censo cambió',
+        message: 'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
+      });
+      setTransferState(closeTransferModalState);
+      return;
+    }
     const result = executeTransferController({
       transferState,
       data: transferData,

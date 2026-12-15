@@ -34,7 +34,15 @@ const movements: Record<RayenSyncStructuralIssueReason, string | null> = {
   unclassified: null,
 };
 
+export type ReviewExit = (
+  action: 'discharge' | 'transfer' | 'cma',
+  bedId: string,
+  patient: PatientData,
+  guard: () => boolean
+) => void;
+
 export type RecoveryCase = {
+  linkedCrib?: boolean;
   kind: 'devices' | 'bed' | 'discharge';
   bed: string;
   crib: boolean;
@@ -124,6 +132,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       if (item.sourceEvidence) items.set(group, item);
       return;
     }
+    previous.linkedCrib ||= item.linkedCrib;
     previous.guide = [...new Set([previous.guide, item.guide])].join(' ');
     previous.incoming = [...new Set([previous.incoming, item.incoming])]
       .filter(Boolean)
@@ -140,7 +149,9 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       (kind !== 'devices' ||
         !item.sourceEvidence ||
         patient.deviceReview?.sourceEvidence === item.sourceEvidence) &&
-      ((kind === 'devices' && !!patient.deviceReview?.active) ||
+      ((kind === 'bed' && patient.bedReview?.confirmedBedId === item.bed) ||
+        (kind === 'discharge' && patient.dischargeReview?.answer === 'hospitalized') ||
+        (kind === 'devices' && !!patient.deviceReview?.active) ||
         review.runId === runId ||
         !(record.rayenSyncHistory ?? []).some(
           e => e.status === 'complete' && e.startedAt > review.at
@@ -168,7 +179,13 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
         : 'Eloísa no pudo verificar los dispositivos.',
     });
   }
-  for (const issue of event?.structuralReview?.issues ?? []) {
+  const issues = [...(event?.structuralReview?.issues ?? [])].sort(
+    (a, b) =>
+      (a.bedId ?? '').localeCompare(b.bedId ?? '') ||
+      a.reason.localeCompare(b.reason) ||
+      fingerprint(a).localeCompare(fingerprint(b))
+  );
+  for (const issue of issues) {
     const guide = movements[issue.reason];
     const bed = issue.bedId;
     if (
@@ -199,7 +216,14 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
     ].includes(issue.reason)
       ? 'discharge'
       : 'bed';
-    const incoming = issue.diagnostic?.patientName;
+    const incoming = [
+      issue.diagnostic?.patientName,
+      issue.diagnostic?.sourceClinicalDay,
+      issue.diagnostic?.sourceClinicalTime,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const linkedCrib = issue.reason === 'crib-conflict-blocks-discharge';
     add({
       kind,
       bed,
@@ -208,6 +232,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       patient,
       runId,
       guide,
+      linkedCrib,
       incoming,
       evidence: fingerprint([
         key,
@@ -216,10 +241,44 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
         issue.diagnostic?.clinicalEpisodeId,
         incoming,
         issue.diagnostic?.sourceTimestamp,
+        issue.diagnostic?.detail,
       ]),
     });
   }
-  return [...items.values()].filter(pending);
+  for (const check of event?.structuralReview?.movementChecks ?? []) {
+    const { bedId: bed, reportedBedId } = check;
+    const patient = record.beds[bed];
+    const episode = patient?.clinicalEpisodeId;
+    if (
+      !patient ||
+      !episode ||
+      occupancyKey(patient) !== check.occupancyKey ||
+      collectClinicalFillCandidates(record, [episode]).length !== 1
+    )
+      continue;
+    const kind = reportedBedId ? 'bed' : 'discharge';
+    if (!reportedBedId && items.has(JSON.stringify([kind, bed, false, episode]))) continue;
+    add({
+      kind,
+      bed,
+      patient,
+      episode,
+      runId,
+      crib: false,
+      evidence: fingerprint([
+        check.occupancyKey,
+        reportedBedId ? bed : '',
+        reportedBedId ?? 'missing-from-ficha',
+      ]),
+      incoming: reportedBedId ? 'Cama ' + reportedBedId : undefined,
+      guide: reportedBedId
+        ? 'La cama informada difiere de la confirmada por el equipo.'
+        : 'El paciente no aparece en la última lista completa de Ficha Médica. Verifica si sigue hospitalizado.',
+    });
+  }
+  return [...items.values()]
+    .filter(pending)
+    .sort((a, b) => Number(a.kind === 'discharge') - Number(b.kind === 'discharge'));
 }
 
 export function syncIncidenceCounts(history: RayenSyncEvent[]) {

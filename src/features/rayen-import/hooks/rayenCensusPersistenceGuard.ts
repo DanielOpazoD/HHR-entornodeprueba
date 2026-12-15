@@ -32,6 +32,7 @@ export interface ConfirmedRayenCensusHandoff {
   readonly safeClinicalEpisodeIds: readonly string[];
   readonly isolatedConflicts: readonly StructuralConflict[];
   readonly snapshotComplete?: boolean;
+  readonly movementChecks?: { bedId: string; encounterId: string; reportedBedId?: string }[];
   /** Optional D-1 backfills omitted because the historical bed could not be proven. */
   readonly deferredHistoricalAdmissionBedIds?: readonly string[];
   /** The selected-day census won its CAS, but one or more cross-day corrections still need retry. */
@@ -144,7 +145,8 @@ export const resolveConfirmedRayenCensusHandoff = (
       | 'deferredHistoricalAdmissionBedIds'
       | 'snapshotComplete'
       | 'invalidClinicalEpisodeIds'
-    >;
+    > &
+      Partial<Pick<CensusImportDiff, 'pendingAdministrativeDischarges' | 'reviewedBedDifferences'>>;
   }
 ): ConfirmedRayenCensusHandoff => {
   assertRayenCensusPersistenceConfirmed(payload);
@@ -193,6 +195,16 @@ export const resolveConfirmedRayenCensusHandoff = (
     overtaken.name = 'ConcurrencyError';
     throw overtaken;
   }
+  const missing =
+    expected.diff?.snapshotComplete === true
+      ? expected.diff.pendingAdministrativeDischarges?.flatMap(({ signal, bedId, encounterId }) =>
+          signal === 'missing-from-ficha' && encounterId ? [{ bedId, encounterId }] : []
+        )
+      : [];
+  const movementChecks = [
+    ...(expected.diff?.reviewedBedDifferences ?? []),
+    ...(missing ?? []),
+  ].filter(check => record.beds[check.bedId]?.clinicalEpisodeId === check.encounterId);
   const isolatedConflicts = describeStructuralConflicts(expected.diff?.conflicts ?? []);
   return {
     record,
@@ -204,6 +216,7 @@ export const resolveConfirmedRayenCensusHandoff = (
       episodeId => !expected.diff?.invalidClinicalEpisodeIds?.includes(episodeId)
     ),
     isolatedConflicts,
+    ...(movementChecks.length ? { movementChecks } : {}),
     snapshotComplete: expected.diff?.snapshotComplete === true,
     ...(expected.diff?.deferredHistoricalAdmissionBedIds?.length
       ? {

@@ -209,8 +209,8 @@ export interface PatientData {
     active?: { type: string; installationDate: string; installationTime?: string }[];
     sourceEvidence?: string;
   };
-  bedReview?: RayenManualReview;
-  dischargeReview?: RayenManualReview;
+  bedReview?: RayenManualReview & { confirmedBedId?: string; fromBedId?: string };
+  dischargeReview?: RayenManualReview & { answer?: 'hospitalized' };
 
   /**
    * Vital-signs history synced from Ficha Médico (most-recent-first, on or before the census day),

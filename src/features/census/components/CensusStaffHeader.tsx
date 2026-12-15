@@ -1,3 +1,4 @@
+import { CensusActionCommandsContext } from '../context/censusActionContexts';
 import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
@@ -86,6 +87,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
   rayenBootstrapRequestId,
   onRayenBootstrapHandled,
 }: CensusStaffHeaderProps) {
+  const commands = React.useContext(CensusActionCommandsContext);
   const beds = useDailyRecordBeds();
   const staffData = useDailyRecordStaff();
   const movementsData = useDailyRecordMovements();
@@ -130,6 +132,7 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
               {(onlineStartup && postRemoteStartupReady) || Boolean(rayenBootstrapRequestId) ? (
                 <Suspense fallback={<RayenOperationsLoadingCard />}>
                   <RayenImportButton
+                    onReviewExit={commands?.handleRowAction}
                     selectedDate={selectedDate}
                     autoStartRequestId={rayenBootstrapRequestId}
                     onAutoStartHandled={onRayenBootstrapHandled}

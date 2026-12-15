@@ -50,6 +50,15 @@ export const useCensusDischargeCommand = ({
       });
     };
 
+    const reviewGuard = dischargeStateRef.current.reviewGuard;
+    if (reviewGuard && !dischargeStateRef.current.recordId && !reviewGuard()) {
+      notifyError({
+        title: 'El censo cambió',
+        message: 'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
+      });
+      setDischargeState(closeDischargeModalState);
+      return;
+    }
     const result = executeDischargeController({
       dischargeState: dischargeStateRef.current,
       data,

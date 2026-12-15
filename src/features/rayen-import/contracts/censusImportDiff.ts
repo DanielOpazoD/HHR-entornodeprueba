@@ -292,6 +292,7 @@ export interface CensusImportDiff {
   discharges: DischargeEntry[];
   /** Clinical closure signals kept in bed until Gestión de Camas confirms administrative discharge. */
   pendingAdministrativeDischarges: PendingAdministrativeDischargeEntry[];
+  reviewedBedDifferences?: { bedId: string; encounterId: string; reportedBedId: string }[];
   conflicts: ConflictEntry[];
   /** Explicit review gate for simultaneous CMA and equivalent physical-bed occupancy. */
   bedOccupancyCollisions?: BedOccupancyCollision[];

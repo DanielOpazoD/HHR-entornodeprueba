@@ -216,6 +216,17 @@ const RayenSyncStructuralReviewSchema = z.object({
   historicalCorrectionsPending: z.boolean(),
   historicalCorrectionsRequireFreshCapture: z.boolean(),
   isolatedConflicts: NonNegativeIntegerSchema,
+  movementChecks: nullableOptional(
+    z
+      .array(
+        z.object({
+          bedId: StringSchema,
+          occupancyKey: StringSchema,
+          reportedBedId: nullableOptional(StringSchema),
+        })
+      )
+      .check(z.maxLength(MAX_RAYEN_STRUCTURAL_REVIEW_ISSUES))
+  ),
   deferredHistoricalAdmissionBedIds: nullableOptional(
     z
       .array(StringSchema.check(z.minLength(1), z.maxLength(32)))

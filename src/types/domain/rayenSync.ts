@@ -386,6 +386,8 @@ export interface RayenSyncStructuralReviewEvidence {
   isolatedConflicts: number;
   /** Bed-only traceability for optional D-1 backfills that were safely omitted. */
   deferredHistoricalAdmissionBedIds?: string[];
+  /** Questions for the shift. These never count as clinical coverage failures. */
+  movementChecks?: { bedId: string; occupancyKey: string; reportedBedId?: string }[];
   /** Bed and reason category for recent runs; absent on legacy events. */
   issues?: RayenSyncStructuralIssue[];
 }

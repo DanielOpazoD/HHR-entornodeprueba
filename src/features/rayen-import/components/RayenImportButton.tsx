@@ -45,6 +45,7 @@ const RayenRecoveryModal = lazyWithRetry(() =>
 const SYNC_QUEUE_PAGE_SIZE = 12;
 
 interface RayenImportButtonProps {
+  onReviewExit?: import('../domain/rayenRecoveryCases').ReviewExit;
   selectedDate?: string;
   autoStartRequestId?: number;
   /** Receives the id it handled, so a request made meanwhile (another copied day) survives. */
@@ -53,6 +54,7 @@ interface RayenImportButtonProps {
 
 export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   selectedDate,
+  onReviewExit,
   autoStartRequestId,
   onAutoStartHandled,
 }) => {
@@ -415,7 +417,11 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
 
       {reviewDay && reviewDay === historyTargetDate && !isPreviewOpen && (
         <React.Suspense fallback={null}>
-          <RayenRecoveryModal day={reviewDay} onClose={() => setReviewDay(null)} />
+          <RayenRecoveryModal
+            onReviewExit={onReviewExit}
+            day={reviewDay}
+            onClose={() => setReviewDay(null)}
+          />
         </React.Suspense>
       )}
       <RayenImportToolbarModals

@@ -488,6 +488,13 @@ export const selectEligibleEgresoRows = (
         record.beds[reportedBedId] &&
         !runsWithUnknownBed.has(run)
       ) && rowsAtBed <= explainedByBed;
+    const diagnostic = {
+      source: 'gestion-camas/egresos',
+      sourceTimestamp: row.fechaEgreso.slice(0, 100),
+      sourceClinicalDay: stamp.iso,
+      sourceClinicalTime: stamp.hhmm,
+      bedId: (row.bedLabel ?? '').slice(0, 80),
+    };
     if (row.exactEpisodeVerification === 'unverified') {
       const locallyLinked = resolveLocalBedTurnoverEgreso({
         diff,
@@ -504,13 +511,7 @@ export const selectEligibleEgresoRows = (
       nextDiff = appendReportConflict(nextDiff, {
         bedId,
         ...(redundancyCandidate ? { code: 'unverified-report-row' as const } : {}),
-        diagnostic: {
-          source: 'gestion-camas/egresos',
-          sourceTimestamp: row.fechaEgreso.slice(0, 100),
-          sourceClinicalDay: stamp.iso,
-          sourceClinicalTime: stamp.hhmm,
-          bedId: (row.bedLabel ?? '').slice(0, 80),
-        },
+        diagnostic,
         rut: row.run,
         patientName: current?.patientName ?? currentCrib?.patient.patientName ?? row.patientName,
         reason: `El alta administrativa de ${current?.patientName ?? currentCrib?.patient.patientName ?? row.patientName} quedó sin vincular a un episodio clínico exacto; no se aplicó.`,
@@ -543,6 +544,7 @@ export const selectEligibleEgresoRows = (
       if (!reportedEpisode && activeEpisode) continue;
       nextDiff = appendReportConflict(nextDiff, {
         bedId,
+        diagnostic,
         ...(redundancyCandidate ? { code: 'report-predates-admission' as const } : {}),
         rut: row.run,
         patientName: current?.patientName ?? currentCrib?.patient.patientName,
@@ -560,6 +562,7 @@ export const selectEligibleEgresoRows = (
     if (episodeConflict) {
       nextDiff = appendReportConflict(nextDiff, {
         ...episodeConflict,
+        diagnostic,
         ...(redundancyCandidate ? { code: 'episode-less-report-row' as const } : {}),
       });
       continue;

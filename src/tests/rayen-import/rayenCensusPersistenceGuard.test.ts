@@ -448,3 +448,38 @@ describe('rayenCensusPersistenceGuard', () => {
     ).toThrow(/no confirmó la versión de esta sincronización/i);
   });
 });
+
+it('only carries an unresolved absence for the exact episode from a complete snapshot', () => {
+  const record = buildRecord();
+  record.beds.R1 = { ...createEmptyPatient('R1'), clinicalEpisodeId: 'E1', patientName: 'Demo' };
+  const diff = createEmptyCensusImportDiff(true);
+  diff.pendingAdministrativeDischarges.push({
+    bedId: 'R1',
+    encounterId: 'E1',
+    rut: '',
+    patientName: 'Demo',
+    signal: 'missing-from-ficha',
+    verification: {
+      medicalEpicrisis: 'unknown',
+      nursingEpicrisis: 'unknown',
+      hospitalDischarge: 'unknown',
+    },
+  });
+  const check = () =>
+    buildStructuralReviewEvidence(
+      resolveConfirmedRayenCensusHandoff(
+        { record, result: buildResult() },
+        { runId: 'run-1', date: record.date, diff }
+      )
+    );
+  expect(check()?.movementChecks).toEqual([{ bedId: 'R1', occupancyKey: expect.any(String) }]);
+  expect(
+    RayenSyncEventSchema.parse({ ...record.rayenSyncHistory![0], structuralReview: check() })
+      .structuralReview?.movementChecks
+  ).toEqual(check()?.movementChecks);
+  diff.snapshotComplete = false;
+  expect(check()?.movementChecks).toBeUndefined();
+  diff.snapshotComplete = true;
+  record.beds.R1!.clinicalEpisodeId = 'E2';
+  expect(check()?.movementChecks).toBeUndefined();
+});

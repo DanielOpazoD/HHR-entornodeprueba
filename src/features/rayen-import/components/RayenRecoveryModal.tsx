@@ -1,3 +1,8 @@
+import { useBedAudit } from '@/hooks/useBedAudit';
+import { buildBedMovementAuditDetails } from '@/services/admin/auditClinicalEventCatalog';
+import { RayenMovementReview } from './RayenMovementReview';
+import { movementOptions, movementPatch } from '../domain/movementReview';
+import type { ReviewExit } from '../domain/rayenRecoveryCases';
 import { useRef, useState } from 'react';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -24,13 +29,22 @@ import { reviewDevices, type DeviceDecision } from '../domain/deviceReview';
 import { formatRayenSyncTargetDate } from './rayenSyncPresentation';
 
 const actions = {
-  devices: ['Dispositivos invasivos', 'Revisar dispositivos', ''],
-  bed: ['Ubicación', 'Abrir acciones de cama', 'Confirmo la ubicación en HHR'],
-  discharge: ['Egreso', 'Abrir acciones de egreso', 'Confirmo que sigue hospitalizado'],
+  devices: ['Dispositivos invasivos', 'Revisar dispositivos'],
+  bed: ['Ubicación', 'Revisar ubicación'],
+  discharge: ['Egreso', 'Revisar egreso'],
 } as const;
 
-export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () => void }) {
+export function RayenRecoveryModal({
+  day,
+  onClose,
+  onReviewExit,
+}: {
+  day: string;
+  onClose: () => void;
+  onReviewExit?: ReviewExit;
+}) {
   const record = useDailyRecordRecord();
+  const { auditPatientMovement } = useBedAudit(record);
   const readRecord = useDailyRecordRecordReader();
   const stability = useDailyRecordStability();
   const { patchRecord } = useDailyRecordPersistenceActions();
@@ -62,48 +76,14 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
       ? base
       : null;
   }
-  function openEditor(item: RecoveryCase) {
-    if (!current(item) || working.current) return;
-    if (item.kind === 'devices') {
-      setMessage('');
-      setEditing(recoveryCaseKey(item));
-      return;
-    }
-    const target = 'movement';
-    const row = Array.from(
-      document.querySelectorAll<HTMLTableRowElement>(
-        item.crib ? 'tr[data-crib-bed]' : 'tr[data-bed-id]'
-      )
-    ).find(row => (item.crib ? row.dataset.cribBed : row.dataset.bedId) === item.bed);
-    const button = row?.querySelector<HTMLButtonElement>(
-      'button[data-recovery-editor="' + target + '"]'
-    );
-    if (!button || button.disabled) {
-      setMessage(
-        'Abre la vista de camas del censo y comprueba que la fila esté disponible para editar.'
-      );
-      return;
-    }
-    onClose();
-    requestAnimationFrame(() => {
-      if (!button.isConnected || !current(item)) return;
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-      button.focus({ preventScroll: true });
-      // The menu closes on scroll. Let the table settle before opening the editor.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (
-            button.isConnected &&
-            current(item) &&
-            button.getAttribute('aria-expanded') !== 'true'
-          )
-            button.click();
-        })
-      );
-    });
-  }
-  async function confirm(item: RecoveryCase, decision?: DeviceDecision) {
+  async function confirm(
+    item: RecoveryCase,
+    decision?: DeviceDecision,
+    target?: string,
+    exit?: Parameters<ReviewExit>[0]
+  ) {
     if (!record || !currentUser || working.current || !canWrite()) return;
+    let saved = false;
     working.current = true;
     setBusy(true);
     setMessage('');
@@ -112,6 +92,17 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
       if (pending && !(await pending)) throw new Error();
       const base = current(item);
       if (!base || base.lastUpdated !== record.lastUpdated) throw new Error();
+      if (item.kind !== 'devices' && !stability?.canPerformActions) throw new Error();
+      if (exit) {
+        const allowed = () => {
+          const latest = current(item);
+          return !!latest && !!movementOptions(latest, item)?.exits.includes(exit);
+        };
+        if (!onReviewExit || !allowed()) throw new Error();
+        onClose();
+        onReviewExit(exit, item.bed, base.beds[item.bed]!, allowed);
+        return;
+      }
       const prefix = 'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.');
       const path = prefix + reviewField[item.kind];
       const at = new Date().toISOString();
@@ -141,16 +132,40 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
           active,
           sourceEvidence: item.sourceEvidence ?? '',
         };
-      } else patch[path] = receipt;
+      } else {
+        if (!target) throw new Error();
+        Object.assign(patch, movementPatch(base, item, target, receipt));
+      }
       await patchRecord(patch, {
         consistency: 'remote_confirmed',
         requireAtomicCas: true,
         baseRecord: base,
       });
       session.check();
+      saved = true;
+      if (target && target !== item.bed) {
+        auditPatientMovement(
+          target,
+          buildBedMovementAuditDetails({
+            movementKind: 'move',
+            sourceBed: item.bed,
+            targetBed: target,
+            patientName: item.patient.patientName,
+            diagnosis: item.patient.pathology,
+            previousLocation: item.patient.location,
+            newLocation: base.beds[target]?.location,
+          }),
+          item.patient.rut
+        );
+      }
       setEditing('');
       setMessage('Revisión guardada en HHR. Se conserva el resultado original de Eloísa.');
     } catch {
+      if (saved) {
+        setEditing('');
+        setMessage('Cambio guardado. La auditoría del movimiento quedó incompleta.');
+        return;
+      }
       setMessage(
         'No se confirmó el guardado. Comprueba la conexión y vuelve a abrir la revisión del censo.'
       );
@@ -172,7 +187,9 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
         {message && <p role="status">{message}</p>}
         {!cases.length && !busy && <p>Sin acciones pendientes en este censo.</p>}
         {(selected ? [selected] : cases).map(item => {
-          const [title, edit, keep] = actions[item.kind];
+          const [title, edit] = actions[item.kind];
+          const disabled =
+            busy || !canWrite() || (item.kind !== 'devices' && !stability?.canPerformActions);
           return (
             <section key={recoveryCaseKey(item)} className="rounded-lg border border-slate-200 p-3">
               <h3 className="font-semibold text-slate-900">
@@ -186,11 +203,24 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
               </p>
               {item.incoming && <p>Eloísa · {item.incoming}</p>}
               <p className="my-2 text-xs text-slate-600">{item.guide}</p>
-              {editing === recoveryCaseKey(item) ? (
+              {selected && record && item.kind !== 'devices' ? (
+                <RayenMovementReview
+                  record={record}
+                  item={item}
+                  disabled={disabled}
+                  onCancel={() => setEditing('')}
+                  onConfirm={target => void confirm(item, undefined, target)}
+                  onExit={
+                    onReviewExit
+                      ? exit => void confirm(item, undefined, undefined, exit)
+                      : undefined
+                  }
+                />
+              ) : selected ? (
                 <RayenDeviceReview
                   patient={item.patient}
                   day={day}
-                  disabled={busy || !canWrite()}
+                  disabled={disabled}
                   onCancel={() => setEditing('')}
                   onConfirm={decision => void confirm(item, decision)}
                 />
@@ -199,21 +229,14 @@ export function RayenRecoveryModal({ day, onClose }: { day: string; onClose: () 
                   <button
                     type="button"
                     className="rounded-md bg-teal-700 px-3 py-2 text-white disabled:opacity-50"
-                    disabled={busy || !canWrite()}
-                    onClick={() => openEditor(item)}
+                    disabled={disabled}
+                    onClick={() => {
+                      setMessage('');
+                      setEditing(recoveryCaseKey(item));
+                    }}
                   >
                     {edit}
                   </button>
-                  {keep && (
-                    <button
-                      type="button"
-                      className="rounded-md border border-teal-700 px-3 py-2 text-teal-800 disabled:opacity-50"
-                      disabled={busy || !canWrite()}
-                      onClick={() => void confirm(item)}
-                    >
-                      {keep}
-                    </button>
-                  )}
                 </div>
               )}
             </section>
