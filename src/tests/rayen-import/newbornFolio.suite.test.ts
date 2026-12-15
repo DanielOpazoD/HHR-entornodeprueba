@@ -19,6 +19,7 @@ import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus'
 import { dropRedundantUnverifiedReportConflicts } from '@/features/rayen-import/domain/redundantReportRowConflicts';
 import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import * as cudyrFacts from '@/services/cudyr/cudyrReportFacts';
 import { buildMovementsSummaryTables } from '@/services/pdf/handoffPdfMovementsSummarySection';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';
@@ -321,12 +322,12 @@ describe('newbornFolioRetainedRecords', () => {
     });
     return { diff, ...result };
   };
-  const recover = async (current: DailyRecord) => {
+  const recover = async (current: DailyRecord, captureEpisodes = ['NEWBORN']) => {
     const spy = vi.fn(async (..._args: unknown[]) => []);
     const { archive } = startCudyrSyncCapture({
       record: current,
       censusDate: current.date,
-      captureEpisodes: ['NEWBORN'],
+      captureEpisodes,
       needsRead: true,
       deps: {
         fetchCudyrCategories: async () => ({
@@ -348,6 +349,32 @@ describe('newbornFolioRetainedRecords', () => {
   };
 
   describe('a newborn folio leaves every record the sync keeps', () => {
+    it('reads the census once per capture and keeps mother and crib identities separate', async () => {
+      const current = record({ H5C1: { ...seed(mother()), clinicalCrib: seed(newborn('')) } });
+      const collect = vi.spyOn(cudyrFacts, 'collectCudyrDailyFacts');
+      try {
+        const calls = await recover(current, ['MOTHER', 'NEWBORN']);
+        expect(collect).toHaveBeenCalledOnce();
+        expect(calls).toHaveBeenCalledWith(
+          'MOTHER',
+          '100001314',
+          now.toISOString(),
+          'patient',
+          undefined
+        );
+        expect(calls).toHaveBeenCalledWith(
+          'NEWBORN',
+          '100001314',
+          now.toISOString(),
+          'maternal',
+          '100001314'
+        );
+        await recover(current);
+        expect(collect).toHaveBeenCalledTimes(2);
+      } finally {
+        collect.mockRestore();
+      }
+    });
     it('nested folio cleanup actually sends maternal RUN to CUDYR', async () => {
       const current = record({ H5C1: { ...seed(mother()), clinicalCrib: seed(newborn()) } });
       const saved = sync(current, [mother(), newborn()]);

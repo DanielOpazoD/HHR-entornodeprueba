@@ -64,7 +64,7 @@ export const cudyrPlacementsFromPatientFlow = (
   )
     throw new Error('El informe no corresponde al paciente del episodio solicitado.');
   const rows = parsePatientFlowTimeline(text);
-  if (!rows.length) throw new Error('Historial de camas incompleto.');
+  if (!rows?.length) throw new Error('Historial de camas incompleto.');
   const unique = new Map<string, (typeof rows)[number]>();
   for (const row of rows) {
     const prior = unique.get(row.changedAt);

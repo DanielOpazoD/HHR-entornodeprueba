@@ -26,11 +26,6 @@ export interface PatientFlowRow {
   sourceLocation: string;
 }
 
-interface PatientFlowParseResult {
-  rows: PatientFlowRow[];
-  hasMalformedMovementRow: boolean;
-}
-
 const toSortableLocalTimestamp = (date: string, time: string): string => {
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date);
   const clock = /^(\d{2}):(\d{2}):(\d{2})$/.exec(time);
@@ -46,9 +41,9 @@ const roomFromFlowLocation = (location: string): string | undefined =>
   /\bRecuperaci[oó]n\s*0*[1-4]\b/i.exec(location)?.[0] ??
   /\bNeo\s*0*[12]\b/i.exec(location)?.[0];
 
-const parsePatientFlowRows = (text: string): PatientFlowParseResult => {
+/** null means malformed evidence. Only a valid empty report can support admission fallback. */
+export const parsePatientFlowTimeline = (text: string): PatientFlowRow[] | null => {
   const rows: PatientFlowRow[] = [];
-  let hasMalformedMovementRow = false;
 
   for (const rawLine of String(text || '').split(/\r?\n/)) {
     const line = rawLine.replace(/\s+/g, ' ').trim();
@@ -64,10 +59,7 @@ const parsePatientFlowRows = (text: string): PatientFlowParseResult => {
       sourceLocation.split(' ').at(-1) ??
       '';
     const changedAt = toSortableLocalTimestamp(dateRaw, timeRaw);
-    if (!changedAt) {
-      hasMalformedMovementRow = true;
-      continue;
-    }
+    if (!changedAt) return null;
 
     rows.push({
       changedAt,
@@ -81,41 +73,15 @@ const parsePatientFlowRows = (text: string): PatientFlowParseResult => {
     });
   }
 
-  return {
-    rows: rows.sort((a, b) => a.changedAt.localeCompare(b.changedAt)),
-    hasMalformedMovementRow,
-  };
-};
-
-/**
- * Parses the official Ficha Médico "Flujo del Paciente" PDF after text extraction.
- * Rows are accepted only when their room/bed pair maps to a known HHR bed. Header identity is
- * exposed separately so the resolver can validate it transiently without persisting the report.
- */
-export const parsePatientFlowMovements = (text: string): PatientBedMovement[] => {
-  const movements = new Map<string, PatientBedMovement>();
-  const parsed = parsePatientFlowRows(text);
-  if (parsed.hasMalformedMovementRow) return [];
-
-  for (const row of parsed.rows) {
-    if (!row.bedId) continue;
-    movements.set(`${row.changedAt}:${row.bedId}`, {
-      changedAt: row.changedAt,
-      bedId: row.bedId,
-      sourceBedLabel: row.sourceBedLabel,
-    });
-  }
-
-  return [...movements.values()].sort((a, b) => a.changedAt.localeCompare(b.changedAt));
+  return rows.sort((a, b) => a.changedAt.localeCompare(b.changedAt));
 };
 
 export const latestPatientFlowPlacement = (
-  text: string,
+  timeline: readonly PatientFlowRow[] | null,
   window: PatientFlowTimeWindow = {}
 ): PatientFlowPlacement | null => {
-  const parsed = parsePatientFlowRows(text);
-  if (parsed.hasMalformedMovementRow) return null;
-  const rows = parsed.rows.filter(
+  if (!timeline?.length) return null;
+  const rows = timeline.filter(
     row =>
       (!window.notBefore || row.changedAt >= window.notBefore) &&
       (!window.notAfter || row.changedAt <= window.notAfter)
@@ -138,21 +104,8 @@ export const latestPatientFlowMovement = (
   text: string,
   window: PatientFlowTimeWindow = {}
 ): PatientBedMovement | null => {
-  const placement = latestPatientFlowPlacement(text, window);
+  const placement = latestPatientFlowPlacement(parsePatientFlowTimeline(text), window);
   return placement?.bedId ? { ...placement, bedId: placement.bedId } : null;
-};
-
-/** True only when extraction succeeded and the official report contains no dated flow rows. */
-export const isPatientFlowTimelineEmpty = (text: string): boolean => {
-  const parsed = parsePatientFlowRows(text);
-  return !parsed.hasMalformedMovementRow && parsed.rows.length === 0;
-};
-
-/** Earliest valid row, including locations outside HHR, so callers can bound the episode safely. */
-export const firstPatientFlowTimestamp = (text: string): string | null => {
-  const parsed = parsePatientFlowRows(text);
-  if (parsed.hasMalformedMovementRow) return null;
-  return parsed.rows.at(0)?.changedAt ?? null;
 };
 
 /** RUN printed in the report header; returned normalized and used only for identity validation. */
@@ -175,13 +128,6 @@ export const patientIdentifierFromFlowReport = (text: string): string => {
     ].map(match => (match[1] ?? '').replace(/[.-]/g, '').toUpperCase())
   );
   return values.size === 1 ? ([...values][0] ?? '') : '';
-};
-
-/** Complete movement rows, including excluded/unknown locations: never bridge across them. */
-export const parsePatientFlowTimeline = (text: string): PatientFlowRow[] => {
-  const parsed = parsePatientFlowRows(text);
-  if (parsed.hasMalformedMovementRow) return [];
-  return parsed.rows;
 };
 
 /**

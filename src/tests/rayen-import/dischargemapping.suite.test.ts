@@ -28,7 +28,7 @@ import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/do
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveReportedOccupant } from '@/features/rayen-import/domain/reportedOccupant';
 import { collectDailyCudyrRecoveryEpisodes } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
-import { resolveDischargeIntent } from '@/features/rayen-import/mapping/dischargeMapping';
+import { resolveReportDischarge } from '@/features/rayen-import/domain/egresoReportStamps';
 import {
   planDailyCudyrGaps,
   recoverDailyCudyrGap,
@@ -37,35 +37,33 @@ import { DailyRecordSchema } from '@/schemas/zodSchemas';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';
 
-describe('dischargeMapping', () => {
-  const encounter = (overrides: Partial<RayenEncounter> = {}): RayenEncounter => ({
-    encounterId: 'E1',
-    run: '100001314',
-    firstGivenName: 'Ana',
-    firstFamilyName: 'Perez',
-    ...overrides,
-  });
-
-  describe('resolveDischargeIntent', () => {
-    it('resolves a CMA discharge when the source is the virtual CMA service', () => {
-      expect(resolveDischargeIntent(encounter(), true)).toEqual({ kind: 'cma', status: 'Vivo' });
-    });
-
-    it('resolves a regular alta for a non-CMA discharge', () => {
-      expect(resolveDischargeIntent(encounter(), false)).toEqual({
-        kind: 'alta',
-        status: 'Vivo',
+describe('resolveReportDischarge', () => {
+  it.each([
+    ['R1', 'Domicilio', 'Vivo', 'alta'],
+    ['CMA R1', 'Domicilio', 'Vivo', 'cma'],
+    ['CMA R1', 'Traslado a otro hospital', 'Vivo', 'traslado'],
+    ['R1', 'Domicilio', 'Fallecido', 'alta'],
+    ['CMA R1', 'CMA', 'Fallecido', 'cma'],
+  ] as const)(
+    'preserves the official outcome for %s / %s / %s',
+    (bedLabel, destino, status, kind) => {
+      const row = {
+        run: '100001314',
+        patientName: 'Ejemplo',
+        edad: '',
+        servicio: '',
+        motivo: '',
+        fechaEgreso: '09-07-2026 19:42',
+        bedLabel,
+        destino,
+        dischargeStatus: status,
+      };
+      expect(resolveReportDischarge(row, { admissionDate: '2026-07-09' })).toEqual({
+        kind,
+        status,
       });
-    });
-
-    it('marks status Fallecido when the patient is deceased', () => {
-      expect(resolveDischargeIntent(encounter({ isDead: true }), false).status).toBe('Fallecido');
-      expect(resolveDischargeIntent(encounter({ isDead: true }), true)).toEqual({
-        kind: 'cma',
-        status: 'Fallecido',
-      });
-    });
-  });
+    }
+  );
 });
 
 describe('dischargePlanInvariants', () => {

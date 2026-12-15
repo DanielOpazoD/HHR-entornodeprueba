@@ -13,9 +13,8 @@ import {
 import { previousCensusEgresoCandidates } from '@/features/rayen-import/domain/previousCensusEgresoCandidates';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import {
-  firstPatientFlowTimestamp,
   latestPatientFlowMovement,
-  parsePatientFlowMovements,
+  parsePatientFlowTimeline,
 } from '@/features/rayen-import/mapping/parsePatientFlow';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import vm from 'node:vm';
@@ -139,12 +138,12 @@ Pág. 1 de 1
 
     it('distinguishes CMA and inpatient placements before a move to B4UEA', () => {
       expect(
-        parsePatientFlowMovements(`
+        parsePatientFlowTimeline(`
       23/07/2026 08:00:00 Área quirúrgica indiferenciada CMA NEO1 Básica NEO1
       23/07/2026 10:00:00 Área Médico Quirúrgica Indiferenciada Neo 1 Básica NEO1
       23/07/2026 11:00:00 AMQI Urgencias B4UEA Básica B4UEA
     `)
-      ).toEqual([
+      ).toMatchObject([
         { changedAt: '2026-07-23T08:00:00', bedId: 'CMA_NEO1', sourceBedLabel: 'NEO1' },
         { changedAt: '2026-07-23T10:00:00', bedId: 'NEO1', sourceBedLabel: 'NEO1' },
         { changedAt: '2026-07-23T11:00:00', bedId: 'BOX4', sourceBedLabel: 'B4UEA' },
@@ -163,7 +162,7 @@ Pág. 1 de 1
       13/07/2026 09:33:07 Área Médico Quirúrgica Área Médico Quirúrgico Servicio Hospitalizados HHR Habitacion 1 Básica H1C2
     `;
 
-      expect(parsePatientFlowMovements(jasperLayout)).toEqual([
+      expect(parsePatientFlowTimeline(jasperLayout)).toMatchObject([
         { changedAt: '2026-07-08T14:19:46', bedId: 'H1C2', sourceBedLabel: 'H1C2' },
         { changedAt: '2026-07-12T18:32:23', bedId: 'H6C2', sourceBedLabel: 'H6C2' },
         { changedAt: '2026-07-13T09:33:07', bedId: 'H1C2', sourceBedLabel: 'H1C2' },
@@ -171,18 +170,18 @@ Pág. 1 de 1
     });
 
     it('returns known HHR beds in chronological order and ignores report identity fields', () => {
-      expect(parsePatientFlowMovements(patientFlowText)).toEqual([
+      expect(parsePatientFlowTimeline(patientFlowText)).toMatchObject([
         { changedAt: '2026-07-23T13:21:41', bedId: 'NEO1', sourceBedLabel: 'Neo1' },
         { changedAt: '2026-07-23T23:10:09', bedId: 'H2C2', sourceBedLabel: 'C2' },
       ]);
       expect(latestPatientFlowMovement(patientFlowText)).toMatchObject({ bedId: 'H2C2' });
-      expect(firstPatientFlowTimestamp(patientFlowText)).toBe('2026-07-23T13:21:41');
     });
 
-    it('fails closed when the final location cannot be mapped', () => {
-      expect(
-        parsePatientFlowMovements('23/07/2026 23:10:09 Servicio Sala Básica DESCONOCIDA')
-      ).toEqual([]);
+    it('distinguishes an empty timeline from an unmapped location', () => {
+      expect(parsePatientFlowTimeline('Flujo del Paciente')).toEqual([]);
+      const text = '23/07/2026 23:10:09 Servicio Sala Básica DESCONOCIDA';
+      expect(parsePatientFlowTimeline(text)).toMatchObject([{ bedId: null }]);
+      expect(latestPatientFlowMovement(text)).toBeNull();
     });
 
     it.each([
@@ -191,7 +190,7 @@ Pág. 1 de 1
       '01/01/0099 12:00:00 Servicio Sala Básica H2C2',
       '22/07/2026 25:00:00 Servicio Sala Básica H2C2',
     ])('rejects impossible report timestamp: %s', row => {
-      expect(parsePatientFlowMovements(row)).toEqual([]);
+      expect(parsePatientFlowTimeline(row)).toBeNull();
       expect(latestPatientFlowMovement(row)).toBeNull();
     });
 
@@ -210,9 +209,8 @@ Pág. 1 de 1
       31/02/2026 23:10:09 Servicio Sala Básica H3C1
     `;
 
-      expect(parsePatientFlowMovements(partiallyMalformed)).toEqual([]);
+      expect(parsePatientFlowTimeline(partiallyMalformed)).toBeNull();
       expect(latestPatientFlowMovement(partiallyMalformed)).toBeNull();
-      expect(firstPatientFlowTimestamp(partiallyMalformed)).toBeNull();
     });
 
     it('selects the latest placement at or before the census snapshot cutoff', () => {

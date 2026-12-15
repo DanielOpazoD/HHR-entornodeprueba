@@ -16,8 +16,7 @@ import {
 } from './previousDayAdmissionCorrections';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import {
-  firstPatientFlowTimestamp,
-  isPatientFlowTimelineEmpty,
+  parsePatientFlowTimeline,
   latestPatientFlowPlacement,
   patientRunFromFlowReport,
 } from '../mapping/parsePatientFlow';
@@ -270,13 +269,14 @@ const verifyCandidate = async (
       return deferredResult;
     }
     const nightCutoff = secondsBefore(`${nextDay}T${nightEnd}:00`, 1);
-    const placement = latestPatientFlowPlacement(text, {
+    const timeline = parsePatientFlowTimeline(text);
+    const placement = latestPatientFlowPlacement(timeline, {
       notBefore: secondsBefore(admissionStamp, ADMISSION_FLOW_TOLERANCE_SECONDS),
       notAfter: nightCutoff,
     });
     if (!placement) {
       const mappedAdmissionBed = mapRayenBed(source).bedId;
-      if (isPatientFlowTimelineEmpty(text) && mappedAdmissionBed === admission.bedId) {
+      if (timeline?.length === 0 && mappedAdmissionBed === admission.bedId) {
         return {
           admission: {
             ...admission,
@@ -291,7 +291,6 @@ const verifyCandidate = async (
           },
         };
       }
-      if ((firstPatientFlowTimestamp(text) ?? '') > nightCutoff) return deferredResult;
       return deferredResult;
     }
     if (!placement.bedId) return deferredResult;
