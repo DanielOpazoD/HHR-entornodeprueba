@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
 import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
@@ -299,4 +300,26 @@ it('reopens only on a different device conflict and blocks stale enrichment even
       ],
     })
   ).toThrow(/campo clínico/);
+});
+it('keeps Resolver available on a device-only retry with one patient, without hiding permission failures', () => {
+  const error = {
+    bedId: 'R1',
+    clinicalEpisodeId: 'one',
+    source: 'devices' as const,
+    reason: 'source_timeout' as const,
+    message: '',
+  };
+  const summary = { total: 1, patched: 0, errors: [error] };
+  expect(resolveClinicalStageResult(record, record, undefined, summary, false).status).toBe(
+    'partial'
+  );
+  expect(
+    resolveClinicalStageResult(
+      record,
+      record,
+      undefined,
+      { ...summary, errors: [{ ...error, cause: 'permission_denied' }] },
+      false
+    ).status
+  ).toBe('failed');
 });

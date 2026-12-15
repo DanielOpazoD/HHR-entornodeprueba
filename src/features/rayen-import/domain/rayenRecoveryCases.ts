@@ -72,18 +72,15 @@ export const reviewField = {
   discharge: 'dischargeReview',
 } as const;
 
+export const isReviewableDeviceIssue = (issue: RayenSyncCoverageIssue) =>
+  issue.source === 'devices' &&
+  (['source_timeout', 'source_unavailable'].includes(issue.reason) ||
+    (issue.reason === 'structural_conflict' && !!issue.deviceConflict)) &&
+  (!issue.cause ||
+    ['source_timeout', 'source_unavailable', 'invalid_response'].includes(issue.cause));
+
 const deviceTarget = (record: DailyRecord, issue: RayenSyncCoverageIssue) => {
-  if (
-    issue.source !== 'devices' ||
-    (!['source_timeout', 'source_unavailable'].includes(issue.reason) &&
-      !(issue.reason === 'structural_conflict' && issue.deviceConflict))
-  )
-    return;
-  if (
-    issue.cause &&
-    !['source_timeout', 'source_unavailable', 'invalid_response'].includes(issue.cause)
-  )
-    return;
+  if (!isReviewableDeviceIssue(issue)) return;
   const context = issue.diagnostic;
   const episode = context?.clinicalEpisodeId;
   if (!episode || (context.censusDate && context.censusDate !== record.date)) return;
