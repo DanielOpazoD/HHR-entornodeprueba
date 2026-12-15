@@ -5,7 +5,7 @@ Aplicación web clínica del Hospital Hanga Roa (Rapa Nui) para censo diario, en
 ## Entradas canónicas
 
 - Reglas irreducibles para agentes: [AGENTS.md](AGENTS.md) (incluido por [CLAUDE.md](CLAUDE.md))
-- Contratos serverless: `src/shared/contracts/serverless.ts`
+- Los contratos de correo del censo están en `src/shared/contracts/censusEmail.ts` y los de documentos clínicos en `src/shared/contracts/serverless.ts`.
 - Contratos de arquitectura, capas y dominio: código tipado, pruebas y gates en `package.json` (`npm run check:quality`, `npm run typecheck`, `npm run test:ci:unit`).
 
 ## Runbooks operativos (`docs/`)

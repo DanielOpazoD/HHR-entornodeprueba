@@ -20,6 +20,6 @@ export {
 export {
   CensusEmailRequestPayloadSchema,
   CensusEmailResponseSchema,
-} from '../../shared/contracts/serverless';
+} from '../../shared/contracts/censusEmail';
 export { resolveUpcEmailBlockReason } from '../../shared/census/upcEvaluationPolicy';
 export { censusMonthBlockReason } from '../../shared/census/censusMonthCoverage';

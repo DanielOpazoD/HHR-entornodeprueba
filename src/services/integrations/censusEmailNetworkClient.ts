@@ -1,6 +1,9 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
-import { CensusEmailResponseSchema, type CensusEmailResponse } from '@/shared/contracts/serverless';
+import {
+  CensusEmailResponseSchema,
+  type CensusEmailResponse,
+} from '@/shared/contracts/censusEmail';
 
 // The Function can run for 120 s. A dropped response does not undo a delivery.
 const REQUEST_TIMEOUT_MS = 125_000;
