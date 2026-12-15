@@ -8,6 +8,97 @@ import {
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
 describe('patientAnalysisUseCase', () => {
+  const analyze = async (beds: unknown[]) => {
+    const dates = beds.map((_, i) => '2026-03-0' + (i + 1));
+    const repository = {
+      getAvailableDates: vi.fn().mockResolvedValue(dates),
+      getForDate: vi.fn().mockImplementation(async date => ({
+        date,
+        beds: beds[dates.indexOf(date)],
+        lastUpdated: date + 'T12:00:00Z',
+      })),
+    };
+    const { data } = await executeAnalyzePatients({ dailyRecordRepository: repository });
+    expect(data).not.toBeNull();
+    return { analysis: data!, repository };
+  };
+  const adult = { rut: '11.111.111-1', patientName: 'Alfa' };
+  const infant = { rut: '22.222.222-2', patientName: 'Beta', clinicalEpisodeId: 'demo-child' };
+  it('excludes ambiguous identities while allowing unrelated patients', async () => {
+    const bulkUpsertPatients = vi.fn().mockResolvedValue({ successes: 1, errors: 0 });
+    const migrate = async (withOther: boolean) => {
+      const { analysis } = await analyze([
+        { A: adult },
+        { A: { ...adult, patientName: 'Otro' }, ...(withOther ? { B: infant } : {}) },
+      ]);
+      return executeMigratePatients({ analysis, patientMasterRepository: { bulkUpsertPatients } });
+    };
+    expect((await migrate(false)).status).not.toBe('success');
+    expect(bulkUpsertPatients).not.toHaveBeenCalled();
+    expect((await migrate(true)).status).toBe('partial');
+    expect(bulkUpsertPatients.mock.calls[0][0].map((p: MasterPatient) => p.rut)).toEqual([
+      infant.rut,
+    ]);
+  });
+  it.each(['ok', 'different episode', 'duplicate'])(
+    'guards the nested crib path: %s',
+    async scenario => {
+      const { analysis, repository } = await analyze([
+        { A: { ...adult, clinicalCrib: infant } },
+        { A: { ...adult, clinicalCrib: { ...infant, patientName: 'Gamma' } } },
+      ]);
+      expect(analysis.uniquePatients).toBe(2);
+      const updatePartial = vi.fn(confirmed);
+      const getAuthoritativeForDate = vi.fn().mockImplementation(async date => {
+        const record = await repository.getForDate(date);
+        if (scenario === 'different episode')
+          record.beds.A.clinicalCrib.clinicalEpisodeId = 'replacement';
+        if (scenario === 'duplicate') record.beds.B = infant;
+        return record;
+      });
+      const result = await executeResolvePatientConflict({
+        analysis,
+        rut: infant.rut,
+        correctName: 'Gamma',
+        harmonizeHistory: true,
+        dailyRecordRepository: { ...repository, getAuthoritativeForDate, updatePartial },
+        auditPort: { writeEvent: vi.fn().mockResolvedValue(undefined) },
+        currentUserEmail: 'test@example.org',
+      });
+      if (scenario === 'ok') {
+        expect(result.status).toBe('success');
+        expect(updatePartial.mock.calls).toEqual([
+          ['2026-03-01', { 'beds.A.clinicalCrib.patientName': 'Gamma' }, expect.anything()],
+        ]);
+      } else {
+        expect(result.status).toBe('failed');
+        expect(updatePartial).not.toHaveBeenCalled();
+      }
+    }
+  );
+  it.each([
+    ['episode-a', 'episode-b', 2],
+    ['episode-a', 'episode-a', 1],
+    [undefined, 'episode-b', 1],
+    ['legacy_ep_synthetic', 'episode-b', 1],
+  ] as const)('compares consecutive episodes %s and %s', async (first, second, count) => {
+    const { analysis } = await analyze([
+      { A: { ...adult, clinicalEpisodeId: first, admissionDate: '2026-03-01' } },
+      { B: { ...adult, clinicalEpisodeId: second, admissionDate: '2026-03-02' } },
+    ]);
+    expect(
+      analysis.validPatients[0].hospitalizations?.filter(event => event.type === 'Ingreso')
+    ).toHaveLength(count);
+    expect(analysis.validPatients[0].lastClinicalEpisodeId).toBe(second);
+  });
+  it('does not carry an earlier ID into an admission with no reliable ID', async () => {
+    const { analysis } = await analyze([
+      { A: { ...adult, clinicalEpisodeId: 'episode-a' } },
+      {},
+      { B: { ...adult, clinicalEpisodeId: 'legacy_ep_hash' } },
+    ]);
+    expect(analysis.validPatients[0].lastClinicalEpisodeId).toBeUndefined();
+  });
   it('builds analysis from repository records', async () => {
     const repository = {
       getAvailableDates: vi.fn().mockResolvedValue(['2026-03-05']),

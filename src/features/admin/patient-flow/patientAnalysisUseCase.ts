@@ -102,12 +102,23 @@ export const executeMigratePatients = async (
     return createApplicationSuccess(null);
   }
 
+  const { validPatients, conflicts } = input.analysis;
+  const pending = new Set(conflicts.map(c => c.rut));
+  const ready = validPatients.filter(p => !pending.has(p.rut));
+  const issues = [
+    { kind: 'conflict' as const, message: 'Hay identidades pendientes de resolución.' },
+  ];
+  if (!ready.length) return createApplicationPartial({ successes: 0, errors: 0 }, issues);
+
   try {
     const result = await input.patientMasterRepository.bulkUpsertPatients(
-      input.analysis.validPatients
+      ready,
+      input.analysis.confirmedNames
     );
+    if (!result.errors && pending.size) return createApplicationPartial(result, issues);
     if (!result.errors) return createApplicationSuccess(result);
-    const outcome = result.successes ? createApplicationPartial : createApplicationFailed;
+    const outcome =
+      result.successes || result.unchanged ? createApplicationPartial : createApplicationFailed;
     return outcome(result, [
       { kind: 'unknown', message: 'No se pudieron sincronizar todos los pacientes.' },
     ]);
