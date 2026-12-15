@@ -18,6 +18,7 @@ describe('RayenImportButton', () => {
   beforeEach(() => {
     resetRayenButton();
     warmClinicalBatch.mockReset();
+    mocks.triggerImport.mockResolvedValue('started');
   });
 
   it('keeps provenance in history while the operational source stays compact', async () => {
@@ -205,7 +206,7 @@ describe('RayenImportButton', () => {
 
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
     // The clinical save's server instance starts booting with the run, not at its end.
-    expect(warmClinicalBatch).toHaveBeenCalledOnce();
+    await waitFor(() => expect(warmClinicalBatch).toHaveBeenCalledOnce());
     expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
     expect(mocks.refreshHealth).toHaveBeenCalledWith({
       timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
@@ -239,8 +240,24 @@ describe('RayenImportButton', () => {
     });
     expect(mocks.triggerImport).not.toHaveBeenCalled();
     expect(mocks.refreshHealth).not.toHaveBeenCalled();
+    expect(warmClinicalBatch).not.toHaveBeenCalled();
     expect(isCensusSyncProtected()).toBe(false);
   });
+
+  it.each(['blocked', 'already_running'])(
+    'does not warm the server on a %s click',
+    async outcome => {
+      mocks.triggerImport.mockResolvedValueOnce(outcome);
+      render(<RayenImportButton />);
+      fireEvent.click(screen.getByTestId('rayen-import-button'));
+      await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledOnce());
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(isCensusSyncProtected()).toBe(false);
+      expect(warmClinicalBatch).not.toHaveBeenCalled();
+    }
+  );
 
   it('starts only one preflight and one import when the button is clicked twice rapidly', async () => {
     let resolveHealth!: (value: ReturnType<typeof mocks.useRayenExtensionHealth>) => void;
@@ -264,7 +281,7 @@ describe('RayenImportButton', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
-    expect(warmClinicalBatch).toHaveBeenCalledOnce();
+    await waitFor(() => expect(warmClinicalBatch).toHaveBeenCalledOnce());
     expect(isCensusSyncProtected()).toBe(false);
   });
 

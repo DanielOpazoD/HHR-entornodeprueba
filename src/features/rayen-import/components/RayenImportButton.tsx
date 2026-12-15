@@ -101,6 +101,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     dismissStaffingProposal,
     engineHost,
     preloadEngine,
+    engineLoadFailed,
   } = useRayenImport(selectedDate);
 
   // La política global llega por suscripción y parte en `loading`. Ningún intento puede
@@ -141,6 +142,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     diff,
     fill,
     error: settledReview ? null : error,
+    engineLoadFailed,
     hasPersistedSync: Boolean(lastSync),
     persistedSync: recordForSelectedDate?.rayenSync,
     executionStage: settledReview ? null : execution?.stage,
@@ -183,12 +185,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       const stillCurrent = () =>
         preflightRef.current && currentDate.current === selectedDate && author.isCurrent();
       let release: (() => void) | undefined;
-      // The clinical save comes at the end of the run; its server instance boots and opens its
-      // database connection meanwhile.
-      void import('../bridge/rayenClinicalEnrichmentBatchClient').then(
-        ({ warmRayenClinicalEnrichmentBatch }) => warmRayenClinicalEnrichmentBatch(),
-        () => undefined
-      );
       try {
         const pending = flushPendingCensusEdits();
         if ((pending && !(await pending)) || !stillCurrent()) return 'blocked';
@@ -199,7 +195,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           showChecking: true,
         });
         if (!stillCurrent()) return 'blocked';
-        return await triggerImport(
+        const capture = triggerImport(
           health,
           {
             stagesMs: { preflight: elapsedMilliseconds(startedAt) },
@@ -207,6 +203,25 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           },
           options
         );
+        // Only code runs in parallel with engine startup. Evidence still needs a validated snapshot.
+        if (health.canSync) {
+          void Promise.all([
+            import('../hooks/prepareRayenStructuralPlan'),
+            import('@/services/census/invalidClinicalEpisodeService'),
+            import('./RayenImportPreviewModal'),
+          ]).catch(() => undefined);
+        }
+        const outcome = await capture;
+        if (outcome === 'started' && health.canSync && stillCurrent()) {
+          // Warm the clinical save during capture, never for a blocked or superseded click.
+          void import('../bridge/rayenClinicalEnrichmentBatchClient').then(
+            ({ warmRayenClinicalEnrichmentBatch }) => {
+              if (author.isCurrent()) void warmRayenClinicalEnrichmentBatch();
+            },
+            () => undefined
+          );
+        }
+        return outcome;
       } finally {
         release?.();
         preflightRef.current = false;

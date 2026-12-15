@@ -195,6 +195,15 @@ describe('buildRayenSyncBarViewModel', () => {
     });
   });
 
+  it('shows a retry instruction instead of attributing a failed download to the last sync', () => {
+    const error = 'Revisa la conexión y vuelve a intentarlo.';
+    expect(buildRayenSyncBarViewModel(input({ engineLoadFailed: true, error }))).toMatchObject({
+      label: 'Vuelve a intentarlo',
+      detail: error,
+      ariaBusy: false,
+    });
+  });
+
   it('surfaces a recovery error raised before a contextual execution starts', () => {
     const model = buildRayenSyncBarViewModel(
       input({

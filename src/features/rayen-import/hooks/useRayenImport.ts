@@ -1,18 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useAuth } from '@/context/AuthContext';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { resolveRayenPolicyBlockMessage, useRayenImportMode } from './useRayenImportMode';
 import { INITIAL_RAYEN_IMPORT_STATE, visibleErrorTechnicalDetail } from './rayenImportState';
 import { INITIAL_RAYEN_SYNC_EXECUTION_STATE } from './rayenSyncExecutionState';
 import type { RayenImportEngineValue } from './useRayenImportEngine';
 
-const loadEngine = () =>
-  import('./RayenImportEngineHost').then(module => ({
-    default: module.RayenImportEngineHost,
-  }));
-const LazyRayenImportEngineHost = lazyWithRetry(loadEngine);
+const loadEngine = () => import('./RayenImportEngineHost');
 // Only fetch the module. Mounting it and reading patient data require an explicit action.
 const preloadEngine = () => void loadEngine().catch(() => undefined);
 
@@ -43,6 +38,7 @@ type EngineWaiter = {
 export type UseRayenImportReturn = RayenImportEngineValue & {
   engineHost?: React.ReactNode;
   preloadEngine?: () => void;
+  engineLoadFailed?: boolean;
 };
 
 /**
@@ -55,7 +51,7 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
   const { role } = useAuth();
   const isAdmin = isAdminAppRole(role);
 
-  const [engineActivated, setEngineActivated] = useState(false);
+  const [host, setHost] = useState<typeof import('./RayenImportEngineHost') | null>(null);
   const [engineValue, setEngineValue] = useState<RayenImportEngineValue | null>(null);
   const [engineLoadError, setEngineLoadError] = useState<string | null>(null);
   const engineRef = useRef<RayenImportEngineValue | null>(null);
@@ -69,34 +65,54 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     for (const waiter of pending) waiter.resolve(value);
   }, []);
 
-  const handleEngineError = useCallback((error: unknown) => {
-    setEngineActivated(false);
-    setEngineLoadError('Recarga la página y vuelve a sincronizar.');
-    const pending = waitersRef.current.splice(0);
-    for (const waiter of pending) waiter.reject(error);
+  const rejectPending = useCallback((error: unknown) => {
+    for (const waiter of waitersRef.current.splice(0)) waiter.reject(error);
   }, []);
 
-  useEffect(() => {
-    const waiters = waitersRef.current;
-    return () => {
-      const pending = waiters.splice(0);
-      for (const waiter of pending) {
-        waiter.reject(new Error('Rayen import toolbar unmounted before engine loaded.'));
-      }
-    };
-  }, []);
+  const handleEngineError = useCallback(
+    (error: unknown) => {
+      engineRef.current = null;
+      setEngineValue(null);
+      setHost(null);
+      setEngineLoadError(
+        'Revisa la conexión y vuelve a intentarlo. Si el problema continúa, guarda los cambios y recarga la página.'
+      );
+      rejectPending(error);
+    },
+    [rejectPending]
+  );
+
+  useLayoutEffect(
+    () => () => rejectPending(new Error('The requested census is no longer open.')),
+    [selectedCensusDate, rejectPending]
+  );
 
   const ensureEngine = useCallback(async (): Promise<RayenImportEngineValue> => {
     if (engineRef.current) return engineRef.current;
     const session = guardAuthoringSession();
-    setEngineLoadError(null);
-    setEngineActivated(true);
     const engine = await new Promise<RayenImportEngineValue>((resolve, reject) => {
-      waitersRef.current.push({ resolve, reject });
+      const waiter = { resolve, reject };
+      const waiters = waitersRef.current;
+      if (waiters.push(waiter) > 1) return;
+      setEngineLoadError(null);
+      // A headless host must settle the callers even if the chunk fails. A visual
+      // Suspense fallback cannot signal readiness or release the census edit guard.
+      void loadEngine().then(
+        module => {
+          if (waiters[0] !== waiter) return;
+          if (!session.isCurrent()) return rejectPending(new Error('Session changed.'));
+          setHost(module);
+        },
+        error => {
+          if (waiters[0] !== waiter) return;
+          if (!session.isCurrent()) return rejectPending(error);
+          handleEngineError(error);
+        }
+      );
     });
     session.check();
     return engine;
-  }, []);
+  }, [handleEngineError, rejectPending]);
 
   const triggerImport = useCallback<RayenImportEngineValue['triggerImport']>(
     async (health, ...rest) => {
@@ -159,29 +175,18 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
   }, []);
 
   const engineHost = useMemo<React.ReactNode>(() => {
-    if (!engineActivated) return null;
+    if (!host) return null;
     return React.createElement(
       EngineHostErrorBoundary,
       { onError: handleEngineError },
-      React.createElement(
-        React.Suspense,
-        { fallback: null },
-        React.createElement(LazyRayenImportEngineHost, {
-          selectedDate: selectedCensusDate,
-          policy,
-          policyStatus,
-          onEngineReady: handleEngineReady,
-        })
-      )
+      React.createElement(host.RayenImportEngineHost, {
+        selectedDate: selectedCensusDate,
+        policy,
+        policyStatus,
+        onEngineReady: handleEngineReady,
+      })
     );
-  }, [
-    engineActivated,
-    handleEngineError,
-    handleEngineReady,
-    policy,
-    policyStatus,
-    selectedCensusDate,
-  ]);
+  }, [host, handleEngineError, handleEngineReady, policy, policyStatus, selectedCensusDate]);
 
   return useMemo<UseRayenImportReturn>(() => {
     if (engineValue) {
@@ -193,6 +198,7 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     return {
       mode,
       preloadEngine,
+      engineLoadFailed: Boolean(engineLoadError),
       policyStatus,
       policyBlockReason: resolveRayenPolicyBlockMessage(policyStatus),
       execution: INITIAL_RAYEN_SYNC_EXECUTION_STATE,
