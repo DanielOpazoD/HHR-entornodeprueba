@@ -203,6 +203,58 @@ describe('dailyRecordBackgroundMasterSyncController', () => {
       expect(batchSpy).toHaveBeenCalledTimes(2);
     });
 
+    it('coalesces identical overlapping saves and retries only unconfirmed entries after failure', async () => {
+      let fail!: (e: Error) => void;
+      const send = vi
+        .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_, reject) => {
+              fail = reject;
+            })
+        )
+        .mockResolvedValue(undefined);
+      for (let i = 0; i < 5; i++) syncPatientsToMasterInBackground(createRecord());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(send).toHaveBeenCalledTimes(1);
+      fail(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(0);
+      syncPatientsToMasterInBackground(createRecord());
+      await vi.advanceTimersByTimeAsync(1000);
+      syncPatientsToMasterInBackground(createRecord());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends a reverted change even when the intermediate save is still pending', async () => {
+      let finish!: () => void;
+      const send = vi
+        .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
+        .mockResolvedValueOnce(undefined)
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>(resolve => {
+              finish = resolve;
+            })
+        )
+        .mockResolvedValue(undefined);
+      const changed = createRecord();
+      changed.beds.R1.patientName = 'Cambio simulado';
+      for (const record of [createRecord(), changed, createRecord()]) {
+        syncPatientsToMasterInBackground(record);
+        await vi.advanceTimersByTimeAsync(1000);
+      }
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(send).toHaveBeenLastCalledWith([
+        expect.objectContaining({ fullName: 'Paciente en cama' }),
+      ]);
+      syncPatientsToMasterInBackground(createRecord());
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(send).toHaveBeenCalledTimes(3);
+    });
+
     it('swallows non-critical background sync failures and allows retry on next save', async () => {
       const batchSpy = vi
         .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')

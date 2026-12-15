@@ -118,6 +118,34 @@ describe('PatientMasterRepository transport failures', () => {
     await expect(repository.searchPatients('alfa beta')).rejects.toBe(failure);
   });
 
+  it('propagates a failed background commit so an identical save can retry', async () => {
+    const commit = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(undefined);
+    vi.mocked(firestore.writeBatch).mockReturnValue({ set: vi.fn(), commit } as never);
+    const entries = [{ rut: target.rut, fullName: target.fullName, events: [] }];
+    await expect(repository.batchSyncMasterEntries(entries)).rejects.toBe(failure);
+    await repository.batchSyncMasterEntries(entries);
+    expect(commit).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the best alphabetical matches even on the last page', async () => {
+    const entry = (fullName: string) => ({ data: () => ({ ...target, fullName }) });
+    vi.mocked(firestore.getDocs)
+      .mockResolvedValueOnce({ docs: [] } as never)
+      .mockResolvedValueOnce({
+        docs: Array.from({ length: 250 }, (_, i) => entry('Zeta ' + i + ' Apellido')),
+      } as never)
+      .mockResolvedValueOnce({ docs: [entry('Alfa Apellido')] } as never);
+    const hits = await repository.searchPatients('apellido', 2);
+    expect(hits.map(p => p.fullName)).toEqual(['Alfa Apellido', 'Zeta 0 Apellido']);
+    expect(firestore.getDocs).toHaveBeenCalledTimes(3);
+  });
+
+  it('limits single word prefix reads to the requested number of matches', async () => {
+    vi.mocked(firestore.getDocs).mockResolvedValueOnce({ docs: [{ data: () => target }] } as never);
+    await repository.searchPatients('Isut', 12);
+    expect(firestore.limit).toHaveBeenCalledWith(12);
+  });
+
   it('commits consolidated patient master entries in a single writeBatch with arrayUnion', async () => {
     const set = vi.fn();
     const commit = vi.fn().mockResolvedValue(undefined);
@@ -173,6 +201,26 @@ describe('PatientMasterRepository transport failures', () => {
       { merge: true }
     );
     expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the latest nonempty demographics and groups equivalent document formats', async () => {
+    const set = vi.fn();
+    vi.mocked(firestore.writeBatch).mockReturnValue({
+      set,
+      commit: vi.fn().mockResolvedValue(undefined),
+    } as never);
+    await repository.batchSyncMasterEntries([
+      { rut: target.rut, fullName: 'Primero', forecast: 'A', lastClinicalEpisodeId: 'E1' },
+      { rut: '123456785', fullName: 'Segundo', forecast: '', lastClinicalEpisodeId: '' },
+      { rut: 'P123456785', fullName: 'Otro documento' },
+    ]);
+    expect(set).toHaveBeenCalledOnce();
+    expect(set.mock.calls[0]?.[1]).toMatchObject({
+      rut: target.rut,
+      fullName: 'Segundo',
+      forecast: 'A',
+      lastClinicalEpisodeId: 'E1',
+    });
   });
 
   it('rejects an unconfirmed cached snapshot in getPatientsPaginated instead of reporting empty', async () => {

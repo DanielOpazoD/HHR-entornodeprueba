@@ -72,7 +72,7 @@ vi.mock('@/services/repositories/helpers/validationHelper', () => ({
 
 vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   PatientMasterRepository: {
-    upsertPatient: vi.fn().mockResolvedValue(undefined),
+    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
   },
 }));
 

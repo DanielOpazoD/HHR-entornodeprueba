@@ -1,7 +1,8 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { mergeMasterEntry, type MasterSyncEntry } from './contracts/patientMasterContracts';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 import { collectDailyRecordPatientsForMasterSync } from '@/services/repositories/dailyRecordClinicalDomainService';
 import {
@@ -16,19 +17,9 @@ import {
 } from '@/domain/movements/movementTombstonePolicy';
 
 type HospitalizationAppendPayload = {
-  patient: {
-    rut: string;
-    fullName: string;
-    birthDate?: string;
-    forecast?: string;
-    gender?: string;
-  };
+  patient: MasterSyncEntry;
   event: HospitalizationEvent;
-  extra?: {
-    lastAdmission?: string;
-    lastDischarge?: string;
-    vitalStatus?: 'Vivo' | 'Fallecido';
-  };
+  extra?: Pick<MasterSyncEntry, 'lastAdmission' | 'lastDischarge' | 'vitalStatus'>;
 };
 
 type HospitalizationSyncPlan = {
@@ -36,61 +27,28 @@ type HospitalizationSyncPlan = {
   admissionBackfillPayload?: HospitalizationAppendPayload | null;
 };
 
-export interface ConsolidatedMasterSyncEntry {
-  rut: string;
-  fullName: string;
-  birthDate?: string;
-  forecast?: string;
-  gender?: string;
-  lastClinicalEpisodeId?: string;
-  lastAdmission?: string;
-  lastDischarge?: string;
-  vitalStatus?: 'Vivo' | 'Fallecido';
-  events: HospitalizationEvent[];
-}
-
 // Session-scoped fingerprints of already-synced patient payloads so repeated saves of the same
 // census skip redundant writes. Cleared synchronously whenever the session changes.
 const syncedMasterEntryFingerprints = new Map<string, string>();
+const pending = new Map<string, { fingerprint: string }>();
 onSessionChange(() => {
+  pending.clear();
   syncedMasterEntryFingerprints.clear();
 });
 
-const mergePayloadIntoEntry = (
-  entriesByRut: Map<string, ConsolidatedMasterSyncEntry>,
-  payload: HospitalizationAppendPayload
-): void => {
-  const rut = payload.patient.rut;
-  if (!rut) return;
-  const current = entriesByRut.get(rut) ?? {
-    rut,
-    fullName: payload.patient.fullName,
-    events: [],
-  };
-  current.fullName = payload.patient.fullName || current.fullName;
-  if (payload.patient.birthDate) current.birthDate = payload.patient.birthDate;
-  if (payload.patient.forecast) current.forecast = payload.patient.forecast;
-  if (payload.patient.gender) current.gender = payload.patient.gender;
-  if (payload.extra?.lastAdmission) current.lastAdmission = payload.extra.lastAdmission;
-  if (payload.extra?.lastDischarge) current.lastDischarge = payload.extra.lastDischarge;
-  if (payload.extra?.vitalStatus) current.vitalStatus = payload.extra.vitalStatus;
-  current.events.push(payload.event);
-  entriesByRut.set(rut, current);
-};
-
 const mergeSyncPlanIntoEntries = (
-  entriesByRut: Map<string, ConsolidatedMasterSyncEntry>,
-  syncPlan: HospitalizationSyncPlan | null
-): void => {
-  if (!syncPlan) return;
-  mergePayloadIntoEntry(entriesByRut, syncPlan.appendPayload);
-  if (syncPlan.admissionBackfillPayload) {
-    mergePayloadIntoEntry(entriesByRut, syncPlan.admissionBackfillPayload);
+  entries: Map<string, MasterSyncEntry>,
+  plan: HospitalizationSyncPlan | null
+) => {
+  if (!plan) return;
+  for (const payload of [plan.appendPayload, plan.admissionBackfillPayload]) {
+    if (payload)
+      mergeMasterEntry(entries, { ...payload.patient, ...payload.extra, events: [payload.event] });
   }
 };
 
-const buildConsolidatedMasterSyncEntries = (record: DailyRecord): ConsolidatedMasterSyncEntry[] => {
-  const entriesByRut = new Map<string, ConsolidatedMasterSyncEntry>();
+const buildConsolidatedMasterSyncEntries = (record: DailyRecord): MasterSyncEntry[] => {
+  const entriesByRut = new Map<string, MasterSyncEntry>();
   const patientsToSync = collectDailyRecordPatientsForMasterSync(record);
   const bedPatientRuts = new Set(patientsToSync.map(p => p.rut));
 
@@ -105,18 +63,7 @@ const buildConsolidatedMasterSyncEntries = (record: DailyRecord): ConsolidatedMa
       // (synced after admission) is still recorded before the patient is discharged.
       clinicalEpisodeId: patient.clinicalEpisodeId,
     });
-    const current = entriesByRut.get(seed.rut) ?? {
-      rut: seed.rut,
-      fullName: seed.fullName,
-      events: [],
-    };
-    current.fullName = seed.fullName || current.fullName;
-    if (seed.birthDate) current.birthDate = seed.birthDate;
-    if (seed.forecast) current.forecast = seed.forecast;
-    if (seed.gender) current.gender = seed.gender;
-    if (seed.lastClinicalEpisodeId) current.lastClinicalEpisodeId = seed.lastClinicalEpisodeId;
-    entriesByRut.set(seed.rut, current);
-
+    mergeMasterEntry(entriesByRut, seed);
     mergeSyncPlanIntoEntries(entriesByRut, buildAdmissionHospitalizationSyncPlan(patient));
   }
 
@@ -145,51 +92,39 @@ const buildConsolidatedMasterSyncEntries = (record: DailyRecord): ConsolidatedMa
   return Array.from(entriesByRut.values());
 };
 
-const computeEntryFingerprint = (entry: ConsolidatedMasterSyncEntry): string =>
-  JSON.stringify(entry);
-
-/**
- * Real-time sync of patient master index when a daily record is saved.
- *
- * Runs in the background (non-blocking, fire-and-forget) in a single deduplicated Firestore
- * writeBatch per save (instead of serial per-patient writes) and syncs:
- *  1. Demographics for patients currently in beds
- *  2. Ingreso events for patients in beds
- *  3. Egreso events from discharges
- *  4. Traslado events from transfers
- */
+// Only the latest attempt for each patient can confirm a write. An older completion
+// cannot hide a reversion made while the intermediate value was still in flight.
 export const syncPatientsToMasterInBackground = (record: DailyRecord): void => {
-  const { isCurrent: isCurrentSession } = guardAuthoringSession();
-
+  const { isCurrent } = guardAuthoringSession();
   setTimeout(async () => {
+    if (!isCurrent()) return;
+    let committed = false;
+    const changed: Array<{ entry: MasterSyncEntry; fingerprint: string }> = [];
     try {
-      if (!isCurrentSession()) return;
-      const entries = buildConsolidatedMasterSyncEntries(record);
-      const changedEntries: Array<{ entry: ConsolidatedMasterSyncEntry; fingerprint: string }> = [];
-
-      for (const entry of entries) {
-        const fingerprint = computeEntryFingerprint(entry);
-        if (syncedMasterEntryFingerprints.get(entry.rut) !== fingerprint) {
-          changedEntries.push({ entry, fingerprint });
-        }
+      for (const entry of buildConsolidatedMasterSyncEntries(record)) {
+        const fingerprint = JSON.stringify(entry);
+        if (
+          (pending.get(entry.rut)?.fingerprint ?? syncedMasterEntryFingerprints.get(entry.rut)) ===
+          fingerprint
+        )
+          continue;
+        const attempt = { entry, fingerprint };
+        pending.set(entry.rut, attempt);
+        syncedMasterEntryFingerprints.delete(entry.rut);
+        changed.push(attempt);
       }
-
-      if (
-        changedEntries.length === 0 ||
-        !isCurrentSession() ||
-        typeof PatientMasterRepository.batchSyncMasterEntries !== 'function'
-      ) {
-        return;
-      }
-
-      await PatientMasterRepository.batchSyncMasterEntries(changedEntries.map(item => item.entry));
-
-      if (!isCurrentSession()) return;
-      for (const { entry, fingerprint } of changedEntries) {
-        syncedMasterEntryFingerprints.set(entry.rut, fingerprint);
-      }
+      if (!changed.length || !isCurrent()) return;
+      await PatientMasterRepository.batchSyncMasterEntries(changed.map(item => item.entry));
+      committed = isCurrent();
     } catch {
-      // intentionally ignored (non-critical background sync)
+      // The next save retries entries without a confirmed write.
+    } finally {
+      for (const attempt of changed) {
+        const rut = attempt.entry.rut;
+        if (pending.get(rut) !== attempt) continue;
+        pending.delete(rut);
+        if (committed) syncedMasterEntryFingerprints.set(rut, attempt.fingerprint);
+      }
     }
   }, 1000);
 };
