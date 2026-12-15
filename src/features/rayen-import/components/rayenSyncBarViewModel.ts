@@ -18,6 +18,7 @@ export interface RayenSyncBarViewModelInput {
   diff: CensusImportDiff | null;
   fill: RayenFillProgress;
   error: string | null;
+  engineLoadFailed?: boolean;
   hasPersistedSync: boolean;
   canSync?: boolean;
   persistedSync?:
@@ -205,7 +206,10 @@ export const buildRayenSyncBarViewModel = (
   // Validation can reject a recovery action before a contextual execution is created. Surface
   // that actionable error instead of falling back to a stale persisted or idle presentation.
   if (input.error) {
-    return settled('action', 'warning', 'Revisar la última sincronización', {
+    const label = input.engineLoadFailed
+      ? 'Vuelve a intentarlo'
+      : 'Revisar la última sincronización';
+    return settled('action', 'warning', label, {
       detail: input.error,
       visuallyHidden: false,
     });

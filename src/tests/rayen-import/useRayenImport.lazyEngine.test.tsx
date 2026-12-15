@@ -43,7 +43,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenImportMode', async () => {
   };
 });
 
-vi.mock('@/features/rayen-import/hooks/RayenImportEngineHost', () => ({
+const hostModule = {
   RayenImportEngineHost: ({
     selectedDate,
     policy,
@@ -83,7 +83,7 @@ vi.mock('@/features/rayen-import/hooks/RayenImportEngineHost', () => ({
     }, [onEngineReady, policy, policyStatus, selectedDate]);
     return null;
   },
-}));
+};
 
 const makeHealth = (canSync: boolean): RayenExtensionHealthState =>
   ({
@@ -94,8 +94,29 @@ const makeHealth = (canSync: boolean): RayenExtensionHealthState =>
     refresh: vi.fn(),
   }) as unknown as RayenExtensionHealthState;
 
+const renderToolbar = () => {
+  let latest!: UseRayenImportReturn;
+  const Harness = ({ day }: { day: string }) => {
+    latest = useRayenImport(day);
+    return <>{latest.engineHost}</>;
+  };
+  const view = render(<Harness day="2026-04-19" />);
+  return {
+    state: () => latest,
+    changeDay: () => view.rerender(<Harness day="2026-04-20" />),
+    start: () => {
+      let started!: Promise<string>;
+      act(() => {
+        started = latest.triggerImport(makeHealth(true));
+      });
+      return started;
+    },
+  };
+};
+
 describe('useRayenImport lazy engine activation', () => {
   beforeEach(() => {
+    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => hostModule);
     mocks.engineHostMountCount = 0;
     mocks.receivedHostProps = [];
     mocks.engineTriggerImport.mockReset();
@@ -103,54 +124,70 @@ describe('useRayenImport lazy engine activation', () => {
   });
 
   it('drops a click from a previous session while loading the engine', async () => {
-    let latest!: UseRayenImportReturn;
-    const Harness = () => {
-      latest = useRayenImport('2026-04-19');
-      return <>{latest.engineHost}</>;
-    };
-    render(<Harness />);
-    let started!: Promise<string>;
-    act(() => {
-      started = latest.triggerImport(makeHealth(true));
-      setSessionGeneration('other');
-      setSessionGeneration(null);
-    });
+    const toolbar = renderToolbar();
+    const started = toolbar.start();
+    setSessionGeneration('other');
+    setSessionGeneration(null);
     await act(async () => {
       await vi.dynamicImportSettled();
     });
     await expect(started).resolves.toBe('blocked');
+    expect(mocks.engineHostMountCount).toBe(0);
     expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
   });
 
-  it('does not mount the lazy engine on a disconnected preflight and forwards ready policy on connected trigger', async () => {
-    let latest: UseRayenImportReturn | null = null;
-    const Harness: React.FC = () => {
-      const value = useRayenImport('2026-04-19');
-      latest = value;
-      return <>{value.engineHost}</>;
-    };
+  it('discards a pending click when changing days and allows a new one', async () => {
+    const toolbar = renderToolbar();
+    const stale = toolbar.start();
+    toolbar.changeDay();
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    await expect(stale).resolves.toBe('blocked');
+    expect(mocks.engineHostMountCount).toBe(0);
+    const fresh = toolbar.start();
+    await waitFor(() => expect(mocks.engineTriggerImport).toHaveBeenCalledOnce());
+    await expect(fresh).resolves.toBe('started');
+    expect(mocks.receivedHostProps.map(props => props.selectedDate)).toEqual(['2026-04-20']);
+  });
 
-    render(<Harness />);
-    latest!.preloadEngine!();
+  it('releases all callers on a failed download and allows retry without reloading', async () => {
+    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => {
+      throw new TypeError('Failed to fetch dynamically imported module');
+    });
+    const toolbar = renderToolbar();
+    const pending = [toolbar.start(), toolbar.start()];
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    await expect(Promise.all(pending)).resolves.toEqual(['blocked', 'blocked']);
+    expect(toolbar.state().engineLoadFailed).toBe(true);
+    expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
+
+    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => hostModule);
+    const next = toolbar.start();
+    await waitFor(() => expect(mocks.engineTriggerImport).toHaveBeenCalledOnce());
+    await expect(next).resolves.toBe('started');
+    expect(toolbar.state().error).toBeNull();
+  });
+
+  it('does not mount the lazy engine on a disconnected preflight and forwards ready policy on connected trigger', async () => {
+    const toolbar = renderToolbar();
+    toolbar.state().preloadEngine!();
     await vi.dynamicImportSettled();
     expect(mocks.engineHostMountCount).toBe(0);
 
-    let disconnectedOutcome: string | undefined;
     await act(async () => {
-      disconnectedOutcome = await latest!.triggerImport(makeHealth(false));
+      await expect(toolbar.state().triggerImport(makeHealth(false))).resolves.toBe('blocked');
     });
-    expect(disconnectedOutcome).toBe('blocked');
     expect(mocks.engineHostMountCount).toBe(0);
     expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
 
-    let connectedPromise: Promise<string>;
-    act(() => {
-      connectedPromise = latest!.triggerImport(makeHealth(true));
-    });
+    const connectedPromise = toolbar.start();
     await waitFor(() => {
       expect(mocks.engineHostMountCount).toBe(1);
     });
-    const connectedOutcome = await connectedPromise!;
+    const connectedOutcome = await connectedPromise;
     expect(connectedOutcome).toBe('started');
     expect(mocks.receivedHostProps[0]).toEqual({
       selectedDate: '2026-04-19',
