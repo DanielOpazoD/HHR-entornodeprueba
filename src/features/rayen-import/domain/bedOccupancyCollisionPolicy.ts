@@ -1,3 +1,4 @@
+import { withCensusConflicts } from './censusImportDiffFactory';
 import type {
   BedOccupancyCollision,
   BedOccupancyCollisionResolution,
@@ -159,9 +160,8 @@ export const resolveBedOccupancyCollisions = (
   const hasDuplicateTarget = new Set(moveTargets).size !== moveTargets.length;
   if (hasReservedTarget || hasDuplicateTarget) {
     return {
-      ...diff,
+      ...withCensusConflicts(diff, diff.conflicts),
       bedOccupancyCollisionResolutions: [],
-      summary: { ...diff.summary, conflicts: diff.conflicts.length },
     };
   }
 
@@ -178,9 +178,7 @@ export const resolveBedOccupancyCollisions = (
       )
   );
   return {
-    ...diff,
-    conflicts,
+    ...withCensusConflicts(diff, conflicts),
     bedOccupancyCollisionResolutions: accepted,
-    summary: { ...diff.summary, conflicts: conflicts.length },
   };
 };

@@ -1,3 +1,4 @@
+import { toIsoDay } from './censusDayPolicy';
 import type { EgresoReportRow, ReportEgreso } from '../contracts/egresoReport';
 import { isCmaBedLabel, isCmaLocation } from '../mapping/bedMapping';
 import { mapDestinoDeAlta } from '../mapping/mapDestinoDeAlta';
@@ -7,7 +8,7 @@ import { officialCalendarDay, parseStatisticalEgresoStamp } from '../mapping/rep
 import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
-export interface CmaOriginEvidence {
+interface CmaOriginEvidence {
   admissionDate?: string;
   admissionTime?: string;
   location?: string;
@@ -74,15 +75,6 @@ export const correctedStamp = (
 
 export const reportRowStamp = (row: EgresoReportRow): CorrectedEgresoFields =>
   correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime, row.correctedCalendarDay);
-
-export const toIsoDay = (raw: string): string => {
-  const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const dmy = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-  const [, day, month, year] = dmy ?? [];
-  if (day && month && year) return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  return '';
-};
 
 /** Reads the unzoned calendar day and HH:MM literally printed in a Gestión de Camas cell. */
 export const parsePrintedReportStamp = (raw: string): { day: string; time: string } | null => {

@@ -1,3 +1,4 @@
+import { withCensusConflicts } from './censusImportDiffFactory';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import { isSameDocument } from '@/utils/rutUtils';
 
@@ -39,12 +40,7 @@ export const appendReportConflict = (
   conflict: CensusImportDiff['conflicts'][number]
 ): CensusImportDiff => {
   if (diff.conflicts.some(entry => sameConflict(entry, conflict))) return diff;
-  const conflicts = [...diff.conflicts, conflict];
-  return {
-    ...diff,
-    conflicts,
-    summary: { ...diff.summary, conflicts: conflicts.length },
-  };
+  return withCensusConflicts(diff, [...diff.conflicts, conflict]);
 };
 
 /** Keeps a failed authority lookup visible and prevents the automatic path from applying the diff. */

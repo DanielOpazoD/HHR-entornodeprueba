@@ -1,3 +1,4 @@
+import { withCensusConflicts } from '../domain/censusImportDiffFactory';
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff, ConflictEntry } from '../contracts/censusImportDiff';
@@ -93,11 +94,7 @@ const appendConflicts = (
     known.add(key);
     nextConflicts.push(conflict);
   }
-  return {
-    ...diff,
-    conflicts: nextConflicts,
-    summary: { ...diff.summary, conflicts: nextConflicts.length },
-  };
+  return withCensusConflicts(diff, nextConflicts);
 };
 
 /**

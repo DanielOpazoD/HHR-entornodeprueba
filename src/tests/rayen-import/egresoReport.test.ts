@@ -1,8 +1,6 @@
+import { recordedOutcomes } from '@/features/rayen-import/domain/censusDischargeHistory';
 import { describe, expect, it } from 'vitest';
-import {
-  applyEgresoReport,
-  collectRecordedMovementRuns,
-} from '@/features/rayen-import/domain/applyEgresoReport';
+import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { mapDestinoDeAlta } from '@/features/rayen-import/mapping/mapDestinoDeAlta';
 import { requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
@@ -479,19 +477,17 @@ describe('applyEgresoReport', () => {
   });
 });
 
-describe('collectRecordedMovementRuns', () => {
+describe('recordedOutcomes', () => {
   it('collects active and tombstoned historical movements but not occupied beds', () => {
     const record = makeRecord(
       { R2: patient('1-9') },
       {
         discharges: [{ rut: '2-7' } as never],
+        cma: [{ rut: '4-3' } as never],
         transfers: [{ rut: '3-5', deletedAt: '2026-07-14T12:00:00Z' } as never],
       }
     );
-    const known = collectRecordedMovementRuns(record);
-    expect(known.has('27')).toBe(true);
-    expect(known.has('35')).toBe(true);
-    expect(known.has('19')).toBe(false);
+    expect(recordedOutcomes(record).map(entry => entry.rut)).toEqual(['2-7', '4-3', '3-5']);
   });
 });
 // @vitest-environment node

@@ -1,4 +1,4 @@
-import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
+import { isUnavailableForAdmission } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -20,79 +20,49 @@ export type HistoricalAdmissionSubject = {
   patient: PatientData;
   principal: PatientData;
 };
-export const patientAdmissionDay = (patient: PatientData): string => {
-  const day = patient.admissionDate?.trim();
-  const time = patient.admissionTime?.trim().slice(0, 5);
-  if (!day || !time) return '';
-  return resolveClinicalDayForDateTime(day, time) ?? day;
-};
-export const isPreviousNightRollover = (admission: AdmissionEntry, censusDay: string): boolean => {
-  if (!admission.source) return false;
-  const wallClock = encounterWallClockInRapaNui(admission.source.admissionDatetime);
-  return Boolean(
-    wallClock &&
-    wallClock.slice(0, 10) === censusDay &&
-    clinicalAdmissionDay(admission.source) < censusDay
-  );
-};
-export const isPatientPreviousNightRollover = (
-  patient: PatientData,
-  censusDay: string
-): boolean => {
-  const admissionDay = patientAdmissionDay(patient);
-  return Boolean(
-    admissionDay && patient.admissionDate?.trim() === censusDay && admissionDay < censusDay
-  );
+// The principal and newborn can belong to different nursing days.
+export const previousNightAdmissionDays = (admission: AdmissionEntry, censusDay: string) => {
+  const { source, patient } = admission;
+  const wallClock = encounterWallClockInRapaNui(source?.admissionDatetime);
+  const principalDay =
+    source && wallClock?.slice(0, 10) === censusDay ? clinicalAdmissionDay(source) : '';
+  const crib = patient.clinicalCrib;
+  const time = crib?.admissionTime?.trim().slice(0, 5);
+  const cribDay =
+    time && crib?.admissionDate?.trim() === censusDay
+      ? (resolveClinicalDayForDateTime(censusDay, time) ?? censusDay)
+      : '';
+  return {
+    principalDay: principalDay < censusDay ? principalDay : '',
+    cribDay: cribDay < censusDay ? cribDay : '',
+  };
 };
 
-const admissionSubjects = (
-  admission: AdmissionEntry,
-  censusDay: string
-): HistoricalAdmissionSubject[] => {
-  if (admission.isCma) return [];
-  const principalDay = admission.source ? clinicalAdmissionDay(admission.source) : '';
-  const historicalBedId = admission.source?.verifiedBedPlacement?.bedId;
-  const principalRollover = isPreviousNightRollover(admission, censusDay);
-  const subjects: HistoricalAdmissionSubject[] =
-    principalRollover && principalDay && historicalBedId
-      ? [
-          {
-            day: principalDay,
-            kind: 'principal',
-            bedId: historicalBedId,
-            patient: admission.patient,
-            principal: admission.patient,
-          },
-        ]
-      : [];
-  const crib = admission.patient.clinicalCrib;
-  const cribDay = crib ? patientAdmissionDay(crib) : '';
-  const supportsClinicalCrib = historicalBedId
-    ? mapRayenBed({ clinicalCribParentBedId: historicalBedId }).isClinicalCrib
-    : false;
-  if (
-    crib &&
-    cribDay &&
-    cribDay < censusDay &&
-    isPatientPreviousNightRollover(crib, censusDay) &&
-    historicalBedId &&
-    supportsClinicalCrib
-  ) {
-    subjects.push({
-      day: cribDay,
-      kind: 'clinical-crib',
-      bedId: historicalBedId,
-      patient: crib,
-      principal: admission.patient,
-    });
+const historicalSubjects = (diff: CensusImportDiff, censusDay: string) => {
+  const subjects: HistoricalAdmissionSubject[] = [];
+  for (const admission of [...diff.admissions, ...(diff.previousDayAdmissionCandidates ?? [])]) {
+    const bedId = admission.source?.verifiedBedPlacement?.bedId;
+    if (admission.isCma || !bedId) continue;
+    const { principalDay, cribDay } = previousNightAdmissionDays(admission, censusDay);
+    const principal = admission.patient;
+    if (principalDay)
+      subjects.push({ day: principalDay, kind: 'principal', bedId, patient: principal, principal });
+    if (
+      cribDay &&
+      principal.clinicalCrib &&
+      mapRayenBed({ clinicalCribParentBedId: bedId }).isClinicalCrib
+    ) {
+      subjects.push({
+        day: cribDay,
+        kind: 'clinical-crib',
+        bedId,
+        patient: principal.clinicalCrib,
+        principal,
+      });
+    }
   }
   return subjects;
 };
-
-const historicalAdmissionCandidates = (diff: CensusImportDiff): AdmissionEntry[] => [
-  ...diff.admissions,
-  ...(diff.previousDayAdmissionCandidates ?? []),
-];
 
 const samePatient = (candidate: PatientData | undefined, expected: PatientData): boolean => {
   if (!candidate) return false;
@@ -105,74 +75,26 @@ const samePatient = (candidate: PatientData | undefined, expected: PatientData):
   );
 };
 
-const recordHasSubject = (
-  record: DailyRecord | null | undefined,
+const findSubject = (
+  beds: DailyRecord['beds'] | undefined,
   subject: HistoricalAdmissionSubject
-): boolean => {
-  if (!record) return false;
-  return Object.values(record.beds).some(patient =>
-    subject.kind === 'principal'
-      ? samePatient(patient, subject.patient)
-      : samePatient(patient.clinicalCrib, subject.patient)
-  );
-};
-
-const subjectNeedsDiagnosis = (
-  record: DailyRecord | null | undefined,
-  subject: HistoricalAdmissionSubject
-): boolean => {
-  const patient = Object.values(record?.beds ?? {})
-    .map(bed => (subject.kind === 'principal' ? bed : bed.clinicalCrib))
-    .find(candidate => samePatient(candidate, subject.patient));
-  return !!patient && Object.keys(missingHistoricalDiagnosis(patient, subject.patient)).length > 0;
+) => {
+  for (const [id, bed] of Object.entries(beds ?? {})) {
+    const patient = subject.kind === 'principal' ? bed : bed.clinicalCrib;
+    if (patient && samePatient(patient, subject.patient)) return { id, bed, patient };
+  }
+  return undefined;
 };
 
 const subjectKey = (
-  subject: Pick<HistoricalAdmissionSubject, 'kind' | 'bedId' | 'patient'>
-): string =>
-  [
-    subject.kind,
-    subject.bedId,
-    subject.patient.clinicalEpisodeId?.trim() || normalizeRut(subject.patient.rut),
-  ].join(':');
+  day: string,
+  kind: HistoricalAdmissionSubject['kind'],
+  bedId: string,
+  patient: { clinicalEpisodeId?: string; rut?: string }
+) => [day, kind, bedId, patient.clinicalEpisodeId?.trim() || normalizeRut(patient.rut)].join(':');
 
 export const previousDayAdmissionDays = (diff: CensusImportDiff, censusDay: string): string[] =>
-  historicalAdmissionCandidates(diff)
-    .flatMap(entry => admissionSubjects(entry, censusDay).map(subject => subject.day))
-    .filter(day => day < censusDay);
-
-/**
- * Una condición de dominio que hace inaplicable un ingreso histórico (la cama
- * del día previo sigue ocupada por otro paciente, la madre no está ese día,
- * la cama no admite cuna, la cuna ya tiene otro RN). Se detecta en la
- * PLANIFICACIÓN para mostrarse como omisión en la revisión — antes se
- * descubría recién al escribir, post-commit, y dejaba la corrida marcada
- * «requiere una nueva captura» para siempre (ninguna captura la arregla).
- */
-const resolveHistoricalAdmissionBlock = (
-  record: DailyRecord | null | undefined,
-  subject: HistoricalAdmissionSubject
-): string | null => {
-  if (!record) return null;
-  if (subject.kind === 'principal') {
-    const occupant = record.beds[subject.bedId];
-    return isOccupied(occupant) && !samePatient(occupant, subject.patient)
-      ? `${subject.bedId} está ocupada ese día por ${occupant.patientName}`
-      : null;
-  }
-  const principalBed = Object.entries(record.beds).find(([, patient]) =>
-    samePatient(patient, subject.principal)
-  );
-  if (!principalBed) return 'la madre no está en el censo de ese día';
-  const [bedId, principal] = principalBed;
-  if (!mapRayenBed({ clinicalCribParentBedId: bedId }).isClinicalCrib) {
-    return `${bedId} no admite una cuna RN`;
-  }
-  if (principal.clinicalCrib && !samePatient(principal.clinicalCrib, subject.patient)) {
-    return `${bedId} ya conserva otro recién nacido`;
-  }
-  return null;
-};
+  historicalSubjects(diff, censusDay).map(subject => subject.day);
 
 export const planPreviousDayAdmissionEdits = (
   diff: CensusImportDiff,
@@ -182,20 +104,16 @@ export const planPreviousDayAdmissionEdits = (
   canWrite: (day: string, isAdmin: boolean) => boolean
 ): PreviousDayEdit[] => {
   const subjectsByDay = new Map<string, HistoricalAdmissionSubject[]>();
-  for (const admission of historicalAdmissionCandidates(diff)) {
-    for (const subject of admissionSubjects(admission, censusDay)) {
-      if (
-        !subject.day ||
-        subject.day >= censusDay ||
-        (recordHasSubject(records.get(subject.day), subject) &&
-          !subjectNeedsDiagnosis(records.get(subject.day), subject))
-      ) {
-        continue;
-      }
-      const subjects = subjectsByDay.get(subject.day) ?? [];
-      subjects.push(subject);
-      subjectsByDay.set(subject.day, subjects);
-    }
+  for (const subject of historicalSubjects(diff, censusDay)) {
+    const existing = findSubject(records.get(subject.day)?.beds, subject);
+    if (
+      existing &&
+      !Object.keys(missingHistoricalDiagnosis(existing.patient, subject.patient)).length
+    )
+      continue;
+    const subjects = subjectsByDay.get(subject.day) ?? [];
+    subjects.push(subject);
+    subjectsByDay.set(subject.day, subjects);
   }
   const edits: PreviousDayEdit[] = [];
   for (const day of [...subjectsByDay.keys()].sort()) {
@@ -207,23 +125,22 @@ export const planPreviousDayAdmissionEdits = (
     // simular el orden.
     const simulation = record ? applyHistoricalAdmissions(record, candidates) : null;
     const subjects = simulation
-      ? candidates.filter(subject => recordHasSubject(simulation.record, subject))
+      ? candidates.filter(subject => findSubject(simulation.record.beds, subject))
       : candidates;
     const omitted = simulation?.omitted ?? [];
     // Un día donde TODO quedó omitido no es una edición: confirmar no escribiría
     // nada, y mostrarlo con casilla de aceptación era ruido en cada corrida.
     if (subjects.length === 0) continue;
-    const isSigned = Boolean(
-      (record as { medicalSignature?: unknown } | null | undefined)?.medicalSignature
-    );
+    const isSigned = Boolean(record?.medicalSignature);
+    const withinEditingWindow = canWrite(day, isAdmin);
     edits.push({
       day,
       reason: 'admission-night-shift-correction',
       patientNames: subjects.map(subject => subject.patient.patientName),
       recordExists: !!record,
-      withinEditingWindow: canWrite(day, isAdmin),
+      withinEditingWindow,
       isSigned,
-      ...(record && !isSigned && canWrite(day, isAdmin)
+      ...(record && !isSigned && withinEditingWindow
         ? { automaticNightAdmission: true as const }
         : {}),
       admissionSubjects: subjects.map(subject => ({
@@ -243,14 +160,8 @@ export interface OmittedHistoricalAdmission {
   reason: string;
 }
 
-/**
- * Aplica los ingresos históricos aplicables y OMITE (con motivo) los que una
- * condición de dominio hace inaplicables, en vez de lanzar: un error duro aquí
- * corre post-commit del día actual y condenaba la corrida a «requiere una
- * nueva captura» permanente. Las omisiones ya se anticipan en la planificación
- * (resolveHistoricalAdmissionBlock); este camino cubre además la carrera en
- * que el día previo cambió entre la revisión y el commit.
- */
+// Simulate and commit with the same rules. A changed bed omits only the affected
+// admission. Process principals first so a crib can follow its mother in this batch.
 export const applyHistoricalAdmissions = (
   record: DailyRecord,
   subjects: HistoricalAdmissionSubject[]
@@ -262,35 +173,28 @@ export const applyHistoricalAdmissions = (
     left.kind === right.kind ? 0 : left.kind === 'principal' ? -1 : 1
   );
   for (const subject of ordered) {
-    const current = { ...record, beds };
-    if (recordHasSubject(current, subject)) {
-      if (subjectNeedsDiagnosis(current, subject)) {
-        const entry = Object.entries(beds).find(([, bed]) =>
-          samePatient(subject.kind === 'principal' ? bed : bed.clinicalCrib, subject.patient)
-        );
-        if (entry) {
-          const [id, bed] = entry;
-          beds[id] =
-            subject.kind === 'principal'
-              ? { ...bed, ...missingHistoricalDiagnosis(bed, subject.patient) }
-              : {
-                  ...bed,
-                  clinicalCrib: {
-                    ...bed.clinicalCrib!,
-                    ...missingHistoricalDiagnosis(bed.clinicalCrib, subject.patient),
-                  },
-                };
-          applied += 1;
-        }
-      }
+    const existing = findSubject(beds, subject);
+    if (existing) {
+      const { id, bed, patient } = existing;
+      const missing = missingHistoricalDiagnosis(patient, subject.patient);
+      if (!Object.keys(missing).length) continue;
+      const updated = { ...patient, ...missing };
+      beds[id] = subject.kind === 'principal' ? updated : { ...bed, clinicalCrib: updated };
+      applied += 1;
       continue;
     }
-    const block = resolveHistoricalAdmissionBlock(current, subject);
-    if (block) {
-      omitted.push({ patientName: subject.patient.patientName, reason: block });
-      continue;
-    }
+    const patientName = subject.patient.patientName;
     if (subject.kind === 'principal') {
+      const occupant = beds[subject.bedId];
+      if (isUnavailableForAdmission(occupant)) {
+        omitted.push({
+          patientName,
+          reason: occupant.isBlocked
+            ? `${subject.bedId} está bloqueada ese día`
+            : `${subject.bedId} está ocupada ese día por ${occupant.patientName}`,
+        });
+        continue;
+      }
       beds[subject.bedId] = {
         ...subject.patient,
         bedId: subject.bedId,
@@ -304,12 +208,20 @@ export const applyHistoricalAdmissions = (
     );
     if (!principalBed) {
       omitted.push({
-        patientName: subject.patient.patientName,
+        patientName,
         reason: 'la madre no está en el censo de ese día',
       });
       continue;
     }
     const [bedId, principal] = principalBed;
+    if (principal.isBlocked || !mapRayenBed({ clinicalCribParentBedId: bedId }).isClinicalCrib) {
+      omitted.push({ patientName, reason: `${bedId} no admite una cuna RN` });
+      continue;
+    }
+    if (principal.clinicalCrib) {
+      omitted.push({ patientName, reason: `${bedId} ya conserva otro recién nacido` });
+      continue;
+    }
     beds[bedId] = {
       ...principal,
       clinicalCrib: { ...subject.patient, bedId },
@@ -340,30 +252,18 @@ export const confirmedPreviousDayAdmissionsByDay = (
       )
       .flatMap(edit =>
         (edit.admissionSubjects ?? []).map(subject =>
-          [
-            edit.day,
-            subject.kind,
-            subject.bedId,
-            subject.clinicalEpisodeId?.trim() || normalizeRut(subject.rut),
-          ].join(':')
+          subjectKey(edit.day, subject.kind, subject.bedId, subject)
         )
       )
   );
   const byDay = new Map<string, HistoricalAdmissionSubject[]>();
-  for (const admission of historicalAdmissionCandidates(diff)) {
-    for (const subject of admissionSubjects(admission, censusDay)) {
-      if (
-        !subject.day ||
-        subject.day >= censusDay ||
-        !canWrite(subject.day, isAdmin) ||
-        !confirmedKeys.has(`${subject.day}:${subjectKey(subject)}`)
-      ) {
-        continue;
-      }
-      const list = byDay.get(subject.day) ?? [];
-      list.push(subject);
-      byDay.set(subject.day, list);
-    }
+  for (const subject of historicalSubjects(diff, censusDay)) {
+    const { day, kind, bedId, patient } = subject;
+    if (!canWrite(day, isAdmin) || !confirmedKeys.has(subjectKey(day, kind, bedId, patient)))
+      continue;
+    const list = byDay.get(day) ?? [];
+    list.push(subject);
+    byDay.set(day, list);
   }
   return byDay;
 };

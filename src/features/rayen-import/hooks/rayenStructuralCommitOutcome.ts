@@ -1,3 +1,4 @@
+import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import {
   committedRayenImportResultFromError,
   hasSkippedPreviousDayCorrections,
@@ -12,10 +13,7 @@ export const summarizeRayenStructuralCommit = (
   requiresFreshCapture: boolean,
   applyPreviousDays = false
 ) => {
-  const structuralConflicts = Math.max(
-    result.appliedDiff.conflicts.length,
-    result.appliedDiff.summary.conflicts
-  );
+  const structuralConflicts = countStructuralConflicts(result.appliedDiff);
   const hasHistoricalFollowUp =
     result.historicalCorrectionsPending ||
     hasSkippedPreviousDayCorrections(result.appliedDiff, applyPreviousDays) ||

@@ -1,5 +1,9 @@
+import { toIsoDay } from './censusDayPolicy';
 import { feasiblePrincipalMoveSourceBedIds, matchesBedMoveSource } from './principalBedMovePlan';
-import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
+import {
+  isOccupiedCensusPatient as isOccupied,
+  isUnavailableForAdmission,
+} from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 /** Applies a reviewed census diff without overwriting occupied beds; pure and deterministic. */
@@ -75,16 +79,6 @@ const buildImportedMovementStamp = (
 const BED_DEF = new Map(BEDS.map(bed => [bed.id, bed]));
 
 const hhmm = (now: Date): string => calendarStampInClinicalTimeZone(now).hhmm;
-
-/** The record's own day as ISO (accepts ISO or DD/MM/YYYY), for comparing against a corrected day. */
-const isoDayOf = (date: string): string => {
-  const iso = (date ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const dmy = (date ?? '').match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-  const [, day, month, year] = dmy ?? [];
-  if (day && month && year) return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  return date ?? '';
-};
 
 export interface ApplyContext {
   /** Generates unique ids for the movement records. */
@@ -221,6 +215,7 @@ export const applyCensusImportDiff = (
     actor: context.actor,
     syncRunId: context.syncRunId,
   };
+  const recordDay = toIsoDay(current.date ?? '') || (current.date ?? '');
   const nextBeds: Record<string, PatientData> = { ...current.beds };
   const repairs = applyClinicalCribDischargeRepairs(
     current,
@@ -278,7 +273,7 @@ export const applyCensusImportDiff = (
     // A discharge whose official island day is EARLIER than this census day: the bed is vacated here
     // (the patient really left before today), but its movement record belongs to that previous day —
     // it is filed there by the cross-day writer on confirm, not appended to today.
-    if (entry.correctedDay && entry.correctedDay < isoDayOf(current.date)) {
+    if (entry.correctedDay && entry.correctedDay < recordDay) {
       applied.discharges += 1;
       continue;
     }
@@ -320,7 +315,7 @@ export const applyCensusImportDiff = (
     // carries egresos of a DIFFERENT island day. Only log here those whose corrected island day IS
     // this census day; earlier ones are filed on their real day by the cross-day writer, and later
     // ones belong to a future sync.
-    if (egreso.correctedDay && egreso.correctedDay !== isoDayOf(current.date)) continue;
+    if (egreso.correctedDay && egreso.correctedDay !== recordDay) continue;
     // Check the growing outcome arrays, not just the pre-sync record: another path in this
     // same application may already have written this exact episode.
     if (hasRecordedReportOutcome({ ...current, discharges, transfers, cma }, egreso)) continue;
@@ -386,7 +381,7 @@ export const applyCensusImportDiff = (
   // 3) Admissions: only into a free bed.
   for (const entry of effectiveDiff.admissions) {
     const target = nextBeds[entry.bedId];
-    if (target?.isBlocked || isOccupied(target)) {
+    if (isUnavailableForAdmission(target)) {
       skipped.push({
         kind: 'admission',
         bedId: entry.bedId,

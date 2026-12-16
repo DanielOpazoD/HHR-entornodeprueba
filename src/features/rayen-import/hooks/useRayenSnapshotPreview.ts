@@ -1,3 +1,4 @@
+import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { useCallback, type Dispatch } from 'react';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { describeRayenPlanningFailure, type RayenImportState } from './rayenImportState';
@@ -211,7 +212,7 @@ export const useRayenSnapshotPreview = ({
         },
         run.id
       );
-      const structuralConflictCount = Math.max(diff.conflicts.length, diff.summary.conflicts);
+      const structuralConflictCount = countStructuralConflicts(diff);
       execution.recordOutcome({ structuralConflicts: structuralConflictCount });
       const hasNoApplicableChanges = hasNoApplicableRayenStructuralChanges(diff);
       if (hasNoApplicableChanges) {

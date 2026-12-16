@@ -5,8 +5,7 @@ import { previousCensusEgresoCandidates } from '../domain/previousCensusEgresoCa
 import { normalizeRut } from '@/utils/rutUtils';
 import {
   hasRecordedMovement,
-  occupiedBedsByRun,
-  occupiedClinicalCribsByRun,
+  indexReportOccupancy,
   findOccupiedBed,
   findOccupiedClinicalCrib,
 } from '../domain/egresoReportPolicy';
@@ -82,8 +81,7 @@ export const prepareRayenStructuralPlan = async ({
     lookupEgresos,
     lookupHospitalizations,
   } = evidenceClient ?? createRayenSnapshotEvidenceClient(isHistoricalDay, counters);
-  const occupied = occupiedBedsByRun(baseRecord);
-  const occupiedCribs = occupiedClinicalCribsByRun(baseRecord);
+  const { occupied, occupiedCribs } = indexReportOccupancy(baseRecord);
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
       ...new Map(

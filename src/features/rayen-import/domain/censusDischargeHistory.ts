@@ -56,16 +56,19 @@ export const recordedOutcomeMatchesDischarge = (
     entry
   );
 
+// Includes deleted movements. Each consumer decides whether it needs history or active outcomes.
+export const recordedOutcomes = (record: DailyRecord): RecordedOutcome[] => [
+  ...(record.discharges ?? []),
+  ...(record.cma ?? []),
+  ...(record.transfers ?? []),
+];
+
 /** Matches an episode already resolved in HHR by alta, traslado or CMA. */
 export const createRecordedOutcomeMatcher = (
   current: DailyRecord
 ): ((subject: RecordedOutcomeSubject) => boolean) => {
   const outcomes: RecordedOutcomeSubject[] = [];
-  for (const record of [
-    ...(current.discharges ?? []),
-    ...(current.cma ?? []),
-    ...(current.transfers ?? []),
-  ]) {
+  for (const record of recordedOutcomes(current)) {
     if (record.deletedAt) continue;
     const recordRut = normalizePatientRut(record.rut);
     outcomes.push({

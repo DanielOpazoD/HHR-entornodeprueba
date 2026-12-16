@@ -472,6 +472,36 @@ describe('RayenImportPreviewModalBedCollision', () => {
       ]);
     });
 
+    it('invalidates the manual destination if a refreshed move reserves that bed', () => {
+      const props = { isOpen: true, error: null, onConfirm: vi.fn(), onCancel: vi.fn() };
+      const { rerender } = render(<RayenImportPreviewModal {...props} diff={collisionDiff} />);
+      const confirm = screen.getByRole('button', { name: 'Confirmar e importar' });
+      fireEvent.click(screen.getByLabelText(/Paciente CMA · CMA R1/));
+      fireEvent.change(screen.getByLabelText('Acción para Paciente MQ'), {
+        target: { value: 'move' },
+      });
+      fireEvent.change(screen.getByLabelText('Cama destino para Paciente MQ'), {
+        target: { value: 'H3C1' },
+      });
+      expect(confirm).toBeEnabled();
+      const moves = [
+        {
+          fromBedId: 'H1C1',
+          toBedId: 'H3C1',
+          rut: '3-5',
+          patientName: 'Otro',
+          source: source('third', 'Otro'),
+        },
+      ];
+      rerender(<RayenImportPreviewModal {...props} diff={{ ...collisionDiff, moves }} />);
+      expect(confirm).toBeDisabled();
+      fireEvent.click(confirm);
+      expect(props.onConfirm).not.toHaveBeenCalled();
+      rerender(<RayenImportPreviewModal {...props} diff={collisionDiff} />);
+      expect(screen.getByLabelText('Cama destino para Paciente MQ')).toHaveValue('');
+      expect(confirm).toBeDisabled();
+    });
+
     it('does not offer beds already reserved by the structural plan', () => {
       render(
         <RayenImportPreviewModal

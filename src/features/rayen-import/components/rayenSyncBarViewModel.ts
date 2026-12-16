@@ -1,3 +1,4 @@
+import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { countReviewChanges } from './rayenImportUpdatePresentation';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { RayenSyncMeta } from '@/types/domain/dailyRecord';
@@ -124,7 +125,7 @@ const clinicalProgress = (
 };
 
 const structuralReviewLabel = (diff: CensusImportDiff | null): string => {
-  const conflicts = Math.max(diff?.conflicts.length ?? 0, diff?.summary.conflicts ?? 0);
+  const conflicts = countStructuralConflicts(diff);
   if (conflicts === 0) return 'Revisar cambios del censo';
   return `Revisar ${conflicts} cambio${conflicts === 1 ? '' : 's'} del censo`;
 };

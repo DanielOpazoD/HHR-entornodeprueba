@@ -105,7 +105,7 @@ export const useRayenImportEngine = ({
   const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
   const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
   const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
-  const persistenceQueueRef = useRef(createRayenSyncPersistenceQueue());
+  const [{ run: runSerializedPersistence }] = useState(createRayenSyncPersistenceQueue);
   const currentRecordRef = useRef(currentRecord);
   useEffect(() => {
     currentRecordRef.current = currentRecord;
@@ -138,9 +138,6 @@ export const useRayenImportEngine = ({
       }),
     [saveDailyRecordMutation]
   );
-  const runSerializedPersistence = useCallback(<T>(operation: () => Promise<T>): Promise<T> => {
-    return persistenceQueueRef.current.run(operation);
-  }, []);
   const {
     startRun,
     ensureRun,
@@ -328,26 +325,18 @@ export const useRayenImportEngine = ({
     queryClient,
   });
   const cancel = useCallback(() => {
-    const stage = executionRef.current.stage;
-    const cancellableBeforeCommit = isRayenSyncExecutionCancellableBeforeCommit(stage);
-    if (stage && !cancellableBeforeCommit) {
-      // Closing the presentation cannot rewrite an already committed, terminal or post-commit
-      // outcome as cancelled. Its truthful result remains available in the toolbar and history.
-      setState(previous => ({ ...previous, isPreviewOpen: false }));
-      return;
-    }
-    const runId = executionRef.current.context?.runId ?? executionRef.current.pending?.runId;
-    if (cancellableBeforeCommit) {
-      dispatchExecution({ type: 'cancel', runId });
+    const { stage, context, pending } = executionRef.current;
+    const cancellable = isRayenSyncExecutionCancellableBeforeCommit(stage);
+    // Closing a committed preview must not cancel the clinical work still in progress.
+    const hideOnly =
+      !cancellable && (stage || shouldPreservePostImportFlow(state.diff, state.result));
+    setState(prev => ({ ...prev, isPreviewOpen: false }));
+    if (hideOnly) return;
+    if (cancellable) {
+      dispatchExecution({ type: 'cancel', runId: context?.runId ?? pending?.runId });
       clearSyncTimeout();
       preparedSyncContextRef.current = null;
       structuralReplanRef.current = null;
-    }
-    if (!cancellableBeforeCommit && shouldPreservePostImportFlow(state.diff, state.result)) {
-      setState(prev => ({ ...prev, isPreviewOpen: false }));
-      return;
-    }
-    if (cancellableBeforeCommit) {
       invalidateRayenFillAttempt();
       cancelRun();
     }
@@ -355,7 +344,6 @@ export const useRayenImportEngine = ({
       reportRayenStaffingOutcome('declined');
     setStaffingProposal(null);
     setStaffingProposalError(null);
-    setState(prev => ({ ...prev, isPreviewOpen: false }));
   }, [
     cancelRun,
     clearSyncTimeout,

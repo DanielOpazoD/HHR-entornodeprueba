@@ -31,7 +31,7 @@ import {
 } from './clinicalCribPlacementPolicy';
 import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import { activeBedPlacements } from './gestionCamasActiveBedPolicy';
-import { createEmptyCensusImportDiff } from './censusImportDiffFactory';
+import { createEmptyCensusImportDiff, withCensusSummary } from './censusImportDiffFactory';
 import { preparePavilionRecoverySyncScope } from './pavilionRecoverySyncPolicy';
 import { mapRayenBed } from '../mapping/bedMapping';
 import { prepareEquivalentBedSourceCollisions } from './bedOccupancyCollisionPolicy';
@@ -467,14 +467,5 @@ export const reconcileCensus = (
     ...activeMapped,
     ...closedMapped,
   ]);
-  diff.summary = {
-    admissions: diff.admissions.length,
-    updates: diff.updates.length,
-    moves: diff.moves.length,
-    discharges: diff.discharges.length,
-    pendingAdministrativeDischarges: diff.pendingAdministrativeDischarges.length,
-    conflicts: diff.conflicts.length,
-    unchanged: diff.unchangedCount,
-  };
-  return diff;
+  return withCensusSummary(diff);
 };
