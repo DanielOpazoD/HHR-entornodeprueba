@@ -10,8 +10,6 @@ export async function buildWorkbook(
   const calendar = periodInfo(period);
   if (sheets.some(person => person.shifts.some(shift => shift.date.slice(0, 7) !== period)))
     throw new Error('La planilla contiene turnos de otro mes.');
-  const template = new ExcelJS.Workbook();
-  template.addWorksheet('Plantilla').model = structuredClone(templateModel);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Hospital Hanga Roa';
   if (!personal) {
@@ -38,7 +36,10 @@ export async function buildWorkbook(
   for (const [index, person] of personalSheets.entries()) {
     const name = `${index + 1} ${person.name}`.replace(/[\\/*?:\[\]]/g, '').slice(0, 31);
     const sheet = workbook.addWorksheet(name);
-    sheet.model = { ...structuredClone(template.worksheets[0].model), name, id: sheet.id };
+    const model = structuredClone(templateModel);
+    // ExcelJS writes these default outline settings out of order when fitToPage is enabled.
+    delete model.properties.outlineProperties;
+    sheet.model = { ...model, name, id: sheet.id, mergeCells: model.merges };
     sheet.getCell('D1').value = calendar.label.toLocaleUpperCase('es');
     sheet.getCell('D2').value = person.group.toLocaleUpperCase('es');
     sheet.getCell('D3').value = null;
@@ -57,7 +58,10 @@ export async function buildWorkbook(
       const sum = totals(shifts);
       const other = shifts.filter(shift => shift.kind !== 'night');
       const nights = shifts.filter(shift => shift.kind === 'night');
-      sheet.getCell(`B${row}`).value = other.map(shiftLabel).join('\n') || null;
+      sheet.getCell(`B${row}`).value =
+        other
+          .map(shift => `${shiftLabel(shift)}${shift.endDate !== shift.date ? ' (+1 día)' : ''}`)
+          .join('\n') || null;
       sheet.getCell(`C${row}`).value = shifts.length ? sum.total / 60 : null;
       sheet.getCell(`D${row}`).value = sum.diurnal ? sum.diurnal / 60 : null;
       sheet.getCell(`E${row}`).value = nights.length
@@ -75,8 +79,9 @@ export async function buildWorkbook(
       ['N', 'O', 'P'].forEach((column, i) => {
         sheet.getCell(`${column}${row}`).value = [sum.total, sum.diurnal, sum.nocturnal][i] / 60;
       });
-      if (shifts.length > 1)
-        sheet.getRow(row).height = Math.max(sheet.getRow(row).height || 20, shifts.length * 16);
+      const lines = shifts.length + other.filter(shift => shift.endDate !== shift.date).length;
+      if (lines > 1)
+        sheet.getRow(row).height = Math.max(sheet.getRow(row).height || 20, lines * 16);
     }
     const sum = totals(person.shifts);
     ['C', 'D', 'E'].forEach((column, i) => {
