@@ -3,7 +3,6 @@ import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCore
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useNotification } from '@/context/UIContext';
 import { useAuditContext } from '@/context/AuditContext';
-import { useLatestRef } from '@/hooks/useLatestRef';
 import { getAttributedAuthors } from '@/features/handoff/services/attributionService';
 import { isValidSharedChecklistValue } from '@/domain/handoff/sharedChecklist';
 import {
@@ -23,17 +22,15 @@ const settleHandoffWrite = (write: Promise<void>): Promise<boolean> =>
   );
 
 export const useHandoffManagement = (
-  record: DailyRecord | null,
+  readHandoffDay: () => DailyRecord | null,
   patchRecord: ApplyDailyRecordPatch
 ) => {
   const { error: notifyError } = useNotification();
   const { logHandoffNovedadesModified, userId } = useAuditContext();
-  const recordRef = useLatestRef(record);
-  const recordDate = record?.date;
 
   const updateHandoffChecklist = useCallback(
     (shift: 'day' | 'night' | 'shared', field: string, value: boolean | string) => {
-      if (!recordRef.current) return;
+      if (!readHandoffDay()) return;
       if (shift === 'shared' && !isValidSharedChecklistValue(field, value)) {
         notifyError(
           'Error al guardar',
@@ -43,14 +40,13 @@ export const useHandoffManagement = (
       }
       void settleHandoffWrite(patchRecord(buildChecklistPatch(shift, field, value)));
     },
-    [notifyError, patchRecord, recordRef]
+    [notifyError, patchRecord, readHandoffDay]
   );
 
   const updateHandoffNovedades = useCallback(
     (shift: 'day' | 'night', value: string) => {
-      const currentRecord = recordRef.current;
+      const currentRecord = readHandoffDay();
       if (!currentRecord) return;
-      if (recordDate && currentRecord.date !== recordDate) return;
       void settleHandoffWrite(patchRecord(buildNovedadesPatch(shift, value))).then(saved => {
         if (!saved) return;
         const previous =
@@ -66,15 +62,15 @@ export const useHandoffManagement = (
         );
       });
     },
-    [logHandoffNovedadesModified, patchRecord, recordDate, recordRef, userId]
+    [logHandoffNovedadesModified, patchRecord, readHandoffDay, userId]
   );
 
   const updateHandoffReceives = useCallback(
     (shift: 'day' | 'night', staffList: string[]) => {
-      if (!recordRef.current) return;
+      if (!readHandoffDay()) return;
       void settleHandoffWrite(patchRecord(buildHandoffReceivesPatch(shift, staffList)));
     },
-    [patchRecord, recordRef]
+    [patchRecord, readHandoffDay]
   );
 
   return useMemo(

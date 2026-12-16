@@ -64,33 +64,8 @@ export const DailyRecordProvider: React.FC<{
   value: DailyRecordContextType;
   children: React.ReactNode;
 }> = ({ value, children }) => {
-  const {
-    bootstrapPhaseValue,
-    syncValue,
-    bedsValue,
-    metaValue,
-    recordValue,
-    movementsValue,
-    stabilityValue,
-    staffValue,
-    actionsValue,
-  } = useDailyRecordFragmentedValues(value);
-
-  return (
-    <DailyRecordProviderTree
-      actionsValue={actionsValue}
-      bootstrapPhaseValue={bootstrapPhaseValue}
-      syncValue={syncValue}
-      stabilityValue={stabilityValue}
-      staffValue={staffValue}
-      movementsValue={movementsValue}
-      bedsValue={bedsValue}
-      metaValue={metaValue}
-      recordValue={recordValue}
-    >
-      {children}
-    </DailyRecordProviderTree>
-  );
+  const fragments = useDailyRecordFragmentedValues(value);
+  return <DailyRecordProviderTree {...fragments}>{children}</DailyRecordProviderTree>;
 };
 
 // 2. Optimized Granular Hooks

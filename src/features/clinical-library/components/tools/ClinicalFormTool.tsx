@@ -1,8 +1,5 @@
-import React, { useContext, useMemo, useState } from 'react';
-import { AuthContext } from '@/context/AuthContext';
-import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
-import { useDailyRecordBeds, useDailyRecordMeta } from '@/context/DailyRecordContext';
-import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import React, { useMemo, useState } from 'react';
+import { useClinicalFormPatients, useClinicalFormSession } from './forms/useClinicalFormSession';
 import type { PdfSignaturePositionTarget } from '@/components/shared/PdfSignaturePositionerModal';
 import { topLeftRectToBottomLeft } from '@/services/pdf/pdfSignatureOverlay';
 import {
@@ -10,7 +7,6 @@ import {
   type NormalizedSignaturePlacement,
 } from '@/utils/signaturePlacementUtils';
 import { getClinicalForm } from '../../domain/forms/clinicalFormCatalog';
-import { buildClinicalFormPatientOptions } from '../../domain/forms/clinicalFormPatient';
 import { SIC_FORM_ID } from '../../domain/forms/sicFormData';
 import type {
   ClinicalFormDefinition,
@@ -67,10 +63,7 @@ const resolvePlacementRectOverrides = (
 };
 
 export const ClinicalFormTool: React.FC<Props> = props => {
-  const user = useContext(AuthContext)?.currentUser;
-  const epoch = useSessionEpoch();
-  const uid = user?.uid && user.uid !== BOOTSTRAP_PLACEHOLDER_UID ? user.uid : null;
-  const sessionKey = `${uid}:${epoch}`;
+  const { uid, sessionKey } = useClinicalFormSession();
   return getClinicalForm(props.formId).internalOnly ? (
     <ClinicalFormSession
       key={`${props.formId}:${sessionKey}`}
@@ -85,12 +78,7 @@ export const ClinicalFormTool: React.FC<Props> = props => {
 };
 
 const PatientClinicalFormSession: React.FC<Props & { uid: string | null }> = props => {
-  const beds = useDailyRecordBeds();
-  const { date, activeExtraBeds } = useDailyRecordMeta();
-  const patients = useMemo(
-    () => (date && beds ? buildClinicalFormPatientOptions({ date, beds, activeExtraBeds }) : []),
-    [activeExtraBeds, beds, date]
-  );
+  const patients = useClinicalFormPatients();
   return <ClinicalFormSession {...props} patients={patients} allowDocx />;
 };
 
