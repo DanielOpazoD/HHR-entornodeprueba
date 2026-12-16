@@ -7,7 +7,7 @@ import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
 
 export type RayenSyncBarPhase =
-  'idle' | 'capture' | 'review' | 'apply' | 'clinical' | 'staffing' | 'complete' | 'action';
+  'idle' | 'capture' | 'review' | 'apply' | 'clinical' | 'complete' | 'action';
 
 export type RayenSyncBarTone = 'neutral' | 'progress' | 'success' | 'warning';
 
@@ -54,22 +54,23 @@ const settled = (
   phase: RayenSyncBarPhase,
   tone: RayenSyncBarTone,
   label: string,
-  options: Pick<RayenSyncBarViewModel, 'detail' | 'visuallyHidden'> = {
-    visuallyHidden: false,
-  }
+  {
+    detail,
+    visuallyHidden = false,
+  }: Partial<Pick<RayenSyncBarViewModel, 'detail' | 'visuallyHidden'>> = {}
 ): RayenSyncBarViewModel => ({
   phase,
   tone,
   label,
-  detail: options.detail,
+  detail,
   ariaBusy: false,
-  visuallyHidden: options.visuallyHidden,
+  visuallyHidden,
 });
 
 const active = (
   phase: RayenSyncBarPhase,
   label: string,
-  progress: RayenSyncBarProgress
+  progress: RayenSyncBarProgress = { kind: 'indeterminate' }
 ): RayenSyncBarViewModel => ({
   phase,
   tone: 'progress',
@@ -118,7 +119,7 @@ const clinicalProgress = (
     withTargetDate(label, targetDate),
     readingsStarted && !readingsFinished
       ? { kind: 'determinate', done, total: fill.total }
-      : { kind: 'indeterminate' }
+      : undefined
   );
 };
 
@@ -137,17 +138,11 @@ const canonicalExecutionViewModel = (
 
   switch (stage.type) {
     case 'preparing_context':
-      return active('capture', withTargetDate('Preparando el contexto del censo', targetDate), {
-        kind: 'indeterminate',
-      });
+      return active('capture', withTargetDate('Preparando el contexto del censo', targetDate));
     case 'capturing':
-      return active('capture', withTargetDate('Leyendo información de Eloísa', targetDate), {
-        kind: 'indeterminate',
-      });
+      return active('capture', withTargetDate('Leyendo información de Eloísa', targetDate));
     case 'planning_structure':
-      return active('capture', withTargetDate('Conciliando el censo', targetDate), {
-        kind: 'indeterminate',
-      });
+      return active('capture', withTargetDate('Conciliando el censo', targetDate));
     case 'awaiting_review': {
       const changes = countReviewChanges(input.diff);
       const label = changes
@@ -160,12 +155,10 @@ const canonicalExecutionViewModel = (
         'action',
         'warning',
         withTargetDate(structuralReviewLabel(input.diff), targetDate),
-        { detail: input.error ?? undefined, visuallyHidden: false }
+        { detail: input.error ?? undefined }
       );
     case 'persisting_structure':
-      return active('apply', withTargetDate('Guardando cambios del censo', targetDate), {
-        kind: 'indeterminate',
-      });
+      return active('apply', withTargetDate('Guardando cambios del censo', targetDate));
     case 'syncing_clinical':
       return clinicalProgress(input.fill, targetDate);
     case 'complete':
@@ -173,14 +166,13 @@ const canonicalExecutionViewModel = (
     case 'partial':
       return settled('idle', 'neutral', withTargetDate('Lectura parcial', targetDate), {
         detail: input.error ?? undefined,
-        visuallyHidden: false,
       });
     case 'failed':
       return settled(
         'action',
         'warning',
         withTargetDate('Sincronización por completar', targetDate),
-        { detail: input.error ?? undefined, visuallyHidden: false }
+        { detail: input.error ?? undefined }
       );
     case 'cancelled':
       return settled('idle', 'neutral', withTargetDate('Sincronización cancelada', targetDate));
@@ -211,13 +203,11 @@ export const buildRayenSyncBarViewModel = (
       : 'Revisar la última sincronización';
     return settled('action', 'warning', label, {
       detail: input.error,
-      visuallyHidden: false,
     });
   }
 
   if (input.hasPersistedSync) {
-    const clinicalIssues = persistedClinicalSyncHasIssues(input.persistedSync);
-    if (clinicalIssues) {
+    if (persistedClinicalSyncHasIssues(input.persistedSync)) {
       if (input.persistedSync?.status === 'applied') {
         return settled('idle', 'neutral', 'Censo recibido · Sin confirmar');
       }
@@ -226,14 +216,10 @@ export const buildRayenSyncBarViewModel = (
       }
       return settled('idle', 'neutral', 'Lectura parcial');
     }
-  }
-
-  if (input.hasPersistedSync) {
-    const stalePresentation = staleSyncPresentation(input);
-    if (stalePresentation) return stalePresentation;
-    return settled('complete', 'success', 'Todo al día', {
-      visuallyHidden: input.hasPersistedSync,
-    });
+    return (
+      staleSyncPresentation(input) ??
+      settled('complete', 'success', 'Todo al día', { visuallyHidden: true })
+    );
   }
   return settled(
     'idle',

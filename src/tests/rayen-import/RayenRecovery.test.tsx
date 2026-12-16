@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as recoveryModule from '@/features/rayen-import/domain/rayenRecoveryCases';
 import { setAcknowledgedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import * as movementModule from '@/features/rayen-import/domain/movementReview';
 import * as historyModule from '@/features/rayen-import/domain/reviewHistory';
@@ -90,7 +91,6 @@ vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ currentUser: { uid: user, displayName: 'Demo' }, role }),
 }));
 vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => record,
   useDailyRecordRecordReader: () => () => current,
   useDailyRecordStability: () => ({ canPerformActions: true, canEditField: () => true }),
   useDailyRecordPersistenceActions: () => ({ patchRecord }),
@@ -101,7 +101,14 @@ const verify = () => {
   click('Sí');
   click('No, ninguno más');
 };
-const modal = () => <RayenRecoveryModal day={day} onClose={vi.fn()} />;
+const modal = (onReviewExit?: recoveryModule.ReviewExit) => (
+  <RayenRecoveryModal
+    record={record}
+    cases={recoveryCases(record)}
+    onClose={vi.fn()}
+    onReviewExit={onReviewExit}
+  />
+);
 beforeEach(() => {
   patchRecord.mockReset();
   readRemote.mockClear();
@@ -422,19 +429,23 @@ it('records hospitalization only on confirmation and reopens a new report for th
   ];
   expect(recoveryCases(record).map(c => c.kind)).toEqual(['discharge']);
 });
+const selectFreeBed = () => {
+  render(modal());
+  click('Revisar ubicación');
+  click('Está en otra cama');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+};
 it('computes bed choices once while selecting, then rechecks before saving', async () => {
   movementRecord('R2');
   const options = vi.spyOn(movementModule, 'movementOptions');
   try {
-    render(modal());
-    click('Revisar ubicación');
-    click('Está en otra cama');
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+    selectFreeBed();
     expect(options).toHaveBeenCalledTimes(1);
     current = { ...record, beds: { ...record.beds, R2: patient('other') } };
     click('Confirmar cambio de R1 a R2');
     await screen.findByText(/No se confirmó el cambio de cama/);
     expect(save).not.toHaveBeenCalled();
+    expect(patchRecord).not.toHaveBeenCalled();
   } finally {
     options.mockRestore();
   }
@@ -490,10 +501,7 @@ it.each(['active', 'conflict', 'failed', 'queued'])(
         ? { writeState: 'none', hasPendingWritesForDate: true }
         : { writeState }
     );
-    render(modal());
-    click('Revisar ubicación');
-    click('Está en otra cama');
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+    selectFreeBed();
     click('Confirmar cambio de R1 a R2');
     await screen.findByText(/No se confirmó el cambio de cama/);
     expect(readRemote).not.toHaveBeenCalled();
@@ -501,15 +509,22 @@ it.each(['active', 'conflict', 'failed', 'queued'])(
     expect(patchRecord).not.toHaveBeenCalled();
   }
 );
-it('rejects a target that became occupied during review', async () => {
+it('requires a fresh selection if the other patient changes during an exchange', () => {
   movementRecord('R2');
-  render(modal());
+  record.beds.R1!.rut = '12345678-5';
+  record.beds.R2 = { ...patient('two'), bedId: 'R2', rut: '10000131-4' };
+  const view = render(modal());
   click('Revisar ubicación');
-  click('Está en otra cama');
+  click('Intercambiar camas');
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
-  current = { ...record, beds: { ...record.beds, R2: patient('two') } };
-  click('Confirmar cambio de R1 a R2');
-  await screen.findByRole('status');
+  expect(screen.getByText('Confirmar intercambio')).toBeVisible();
+  current = record = {
+    ...record,
+    beds: { ...record.beds, R2: { ...record.beds.R2!, clinicalEpisodeId: 'three' } },
+  };
+  view.rerender(modal());
+  expect(screen.queryByText('Confirmar intercambio')).toBeNull();
+  expect(screen.getByText(/La ocupación cambió/)).toBeVisible();
   expect(save).not.toHaveBeenCalled();
   expect(patchRecord).not.toHaveBeenCalled();
 });
@@ -520,7 +535,7 @@ it.each([
 ])('defers %s to the guarded census form without an early receipt', async (label, action) => {
   movementRecord();
   const onReviewExit = vi.fn();
-  render(<RayenRecoveryModal day={day} onClose={vi.fn()} onReviewExit={onReviewExit} />);
+  render(modal(onReviewExit));
   click('Revisar egreso');
   click('Ya egresó');
   click(label);
@@ -613,9 +628,11 @@ it('requires an explicit match and re-entry before correcting an episode documen
 
 it('omite el historial oculto al responder y lo reconstruye si desaparece el pendiente', () => {
   const history = vi.spyOn(historyModule, 'reviewHistory');
+  const cases = vi.spyOn(recoveryModule, 'recoveryCases');
   try {
     const view = render(modal());
     verify();
+    expect(cases).toHaveBeenCalledTimes(1);
     view.rerender(modal());
     expect(history).toHaveBeenCalledTimes(1);
     current = record = makeRecord([]);
@@ -623,6 +640,7 @@ it('omite el historial oculto al responder y lo reconstruye si desaparece el pen
     expect(history).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Revisar dispositivos')).toBeNull();
   } finally {
+    cases.mockRestore();
     history.mockRestore();
   }
 });
@@ -638,10 +656,7 @@ it.each(['cache', 'stale', 'queued'])('never resubmits a movement after %s', asy
       localCopy: 'stale',
     }));
   if (failure === 'queued') save.mockResolvedValueOnce({ state: 'local', savedHere: true });
-  render(modal());
-  click('Revisar ubicación');
-  click('Está en otra cama');
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'R2' } });
+  selectFreeBed();
   click('Confirmar cambio de R1 a R2');
   await screen.findByText(
     failure === 'queued' ? /pendiente de confirmación/ : /Cambio de cama confirmado/

@@ -168,10 +168,17 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
   isAdmin = false,
   isOpen,
   onClose,
-  history,
+  history: events,
   targetDate,
 }) => {
-  const counts = isAdmin ? syncIncidenceCounts(history) : [];
+  const history = React.useMemo(
+    () => events.slice().sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    [events]
+  );
+  const counts = React.useMemo(
+    () => (isAdmin ? syncIncidenceCounts(history) : []),
+    [isAdmin, history]
+  );
   const items = React.useMemo(() => groupHistory(history), [history]);
   const formattedTargetDate = formatRayenSyncTargetDate(targetDate);
   return (

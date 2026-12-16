@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RecoveryCase, ReviewExit } from '../domain/rayenRecoveryCases';
 import { ownerKey } from '../domain/reviewReceipt';
-import type { movementOptions } from '../domain/movementReview';
+import { validDestination, type movementOptions } from '../domain/movementReview';
 
 type Exit = Parameters<ReviewExit>[0];
 const labels = { discharge: 'Alta', transfer: 'Traslado a otro centro', cma: 'Egreso CMA' };
@@ -27,17 +27,18 @@ export function RayenMovementReview({
   onExit?: (action: Exit) => void;
 }) {
   const [answer, setAnswer] = useState<'stay' | 'move' | 'exit' | 'swap'>();
-  const [target, setTarget] = useState('');
-  const [swapKey, setSwapKey] = useState<string>();
+  const [{ target, swapKey }, select] = useState<{ target: string; swapKey?: string }>({
+    target: '',
+  });
   const peer = record.beds[target];
+  const swap = answer === 'swap';
+  const choices = swap ? options?.swaps : options?.beds;
   const destination =
     answer === 'stay'
       ? item.bed
-      : answer === 'swap'
-        ? peer && swapKey === ownerKey(peer)
-          ? options?.swaps.find(b => b.id === target)?.id
-          : undefined
-        : options?.beds.find(b => b.id === target)?.id;
+      : target && (!swap || swapKey) && validDestination(options, target, peer, swapKey)
+        ? target
+        : '';
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md bg-slate-50 p-3">
       <p className="font-semibold text-slate-900">
@@ -75,59 +76,47 @@ export function RayenMovementReview({
               </button>
             </div>
           )}
-          {answer === 'swap' && (
-            <>
+          {(swap || answer === 'move') &&
+            (choices?.length ? (
               <select
-                aria-label="Otra cama ocupada"
-                className="block w-full rounded border p-2"
-                value={destination ?? ''}
+                aria-label={swap ? 'Otra cama ocupada' : 'Cama actual'}
+                className="block w-full rounded border border-slate-300 bg-white p-2"
+                value={destination}
                 onChange={e => {
                   const id = e.target.value;
-                  setTarget(id);
-                  setSwapKey(id ? ownerKey(record.beds[id]!) : undefined);
+                  select({
+                    target: id,
+                    swapKey: swap && id ? ownerKey(record.beds[id]!) : undefined,
+                  });
                 }}
               >
-                <option value="">Selecciona la otra cama</option>
-                {options.swaps.map(({ id }) => (
+                <option value="">
+                  {swap ? 'Selecciona la otra cama' : 'Selecciona una cama libre'}
+                </option>
+                {choices.map(({ id, name }) => (
                   <option key={id} value={id}>
-                    {id} · {record.beds[id]!.patientName}
+                    {swap ? id + ' · ' + record.beds[id]!.patientName : name}
                   </option>
                 ))}
               </select>
-              {destination && peer ? (
-                <div>
-                  <p>
-                    {item.patient.patientName} · {item.bed} → {destination}
-                  </p>
-                  <p>
-                    {peer.patientName} · {destination} → {item.bed}
-                  </p>
-                </div>
-              ) : (
-                target && <p>La ocupación cambió. Vuelve a seleccionar la cama.</p>
-              )}
-            </>
-          )}
-          {answer === 'move' &&
-            (options.beds.length ? (
-              <label className="block">
-                <span className="sr-only">Cama actual</span>
-                <select
-                  className="mt-1 block w-full rounded border border-slate-300 bg-white p-2"
-                  value={destination ?? ''}
-                  onChange={e => setTarget(e.target.value)}
-                >
-                  <option value="">Selecciona una cama libre</option>
-                  {options.beds.map(b => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
             ) : (
-              <p>No hay camas libres disponibles. Verifica la ocupación en el censo.</p>
+              <p>
+                {swap
+                  ? 'No hay camas disponibles para intercambiar.'
+                  : 'No hay camas libres disponibles. Verifica la ocupación en el censo.'}
+              </p>
             ))}
+          {swap && destination && peer && (
+            <div>
+              <p>
+                {item.patient.patientName} · {item.bed} → {destination}
+              </p>
+              <p>
+                {peer.patientName} · {destination} → {item.bed}
+              </p>
+            </div>
+          )}
+          {target && !destination && <p>La ocupación cambió. Vuelve a seleccionar la cama.</p>}
           {answer === 'exit' &&
             (onExit ? (
               <>
@@ -169,8 +158,7 @@ export function RayenMovementReview({
             type="button"
             onClick={() => {
               setAnswer(undefined);
-              setTarget('');
-              setSwapKey(undefined);
+              select({ target: '' });
             }}
           >
             Volver

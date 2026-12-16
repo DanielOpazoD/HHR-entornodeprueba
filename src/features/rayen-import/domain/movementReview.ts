@@ -72,6 +72,19 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase, cases?:
   return { beds, exits, swaps, pending };
 }
 
+// A swap is bound to the peer explicitly chosen by the reviewer, not just to a bed.
+export function validDestination(
+  options: ReturnType<typeof movementOptions>,
+  target: string,
+  peer: PatientData | undefined,
+  swapKey?: string
+) {
+  if (!options) return false;
+  return swapKey
+    ? !!peer && ownerKey(peer) === swapKey && options.swaps.some(b => b.id === target)
+    : options.beds.some(b => b.id === target);
+}
+
 export type RecentMove = {
   from: string;
   to: string;
@@ -108,15 +121,12 @@ export function reversibleMove(
   )
     return false;
   const options = movementOptions(record, item);
-  if (!options) return false;
-  if (!peerKey) return options.beds.some(b => b.id === from);
   return (
-    !!peer &&
-    ownerKey(peer) === peerKey &&
-    peer.bedReview?.at === at &&
-    peer.bedReview.actorId === actor &&
-    peer.bedReview.confirmedBedId === from &&
-    options.swaps.some(b => b.id === from)
+    validDestination(options, from, peer, peerKey) &&
+    (!peerKey ||
+      (peer?.bedReview?.at === at &&
+        peer.bedReview.actorId === actor &&
+        peer.bedReview.confirmedBedId === from))
   );
 }
 
@@ -127,13 +137,13 @@ export function movementPatch(
   receipt: RayenManualReview,
   swapKey?: string
 ): DailyRecordPatch {
-  const options = movementOptions(record, item);
+  const staying = target === item.bed;
+  const options = staying ? null : movementOptions(record, item);
   const peer = record.beds[target];
   if (
-    !options ||
-    (swapKey
-      ? !peer || ownerKey(peer) !== swapKey || !options.swaps.some(b => b.id === target)
-      : target !== item.bed && !options.beds.some(b => b.id === target))
+    staying
+      ? swapKey || !movementExits(record, item)
+      : !validDestination(options, target, peer, swapKey)
   )
     throw new Error('Cama no disponible');
   // Both sides keep their original capture bed when the same move is corrected.
@@ -174,7 +184,7 @@ export function movementPatch(
           answer: 'hospitalized' as const,
         }
       : undefined;
-  if (target === item.bed) {
+  if (staying) {
     const patch: DailyRecordPatch = {};
     if (dischargeReview) patch['beds.' + item.bed + '.dischargeReview'] = dischargeReview;
     else patch['beds.' + item.bed + '.bedReview'] = bedAnswer(patient, item.bed, target, receipt);
@@ -185,7 +195,7 @@ export function movementPatch(
     const reverse = 'beds.' + item.bed;
     const other = buildMovePatientPatches(record, target, item.bed)[reverse] as PatientData;
     const evidence =
-      options.pending.find(c => c.kind === 'bed' && c.bed === target)?.evidence ??
+      options?.pending.find(c => c.kind === 'bed' && c.bed === target)?.evidence ??
       'swap:' + receipt.at;
     patch[reverse] = {
       ...other,
