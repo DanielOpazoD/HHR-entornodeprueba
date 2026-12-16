@@ -57,8 +57,16 @@ export const renderHandoffPdfContent = async (
   currentY = addPatientTable(doc, record, isMedical, selectedShift, currentY, autoTable, margin);
   currentY += 8;
 
-  // 4. MOVIMIENTOS DEL DÍA
-  currentY = addMovementsSummary(doc, record, margin.left, currentY, autoTable, margin);
+  // 4. MOVIMIENTOS
+  currentY = addMovementsSummary(
+    doc,
+    record,
+    margin.left,
+    currentY,
+    autoTable,
+    margin,
+    isMedical ? undefined : selectedShift
+  );
   currentY += 4;
 
   // 5. NOVEDADES

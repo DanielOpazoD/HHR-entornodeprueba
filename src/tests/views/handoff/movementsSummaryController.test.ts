@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMovementsSummaryViewModel,
-  resolveTransferDestinationLabel,
   resolveTransferEscortLabel,
 } from '@/features/handoff/controllers/movementsSummaryController';
+import { resolveTransferDestinationLabel } from '@/domain/handoff/handoffReport';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 describe('Resumen de movimientos de enfermería', () => {
@@ -32,6 +32,20 @@ describe('Resumen de movimientos de enfermería', () => {
     expect(night.transfers.items).toEqual([morning, evening]);
     expect(day.cma.items).toEqual([cma]);
     expect(night.cma.items).toEqual([]);
+  });
+
+  it.each(['2026-03-14', '2026-12-25'])('aplica el comienzo de turno no hábil el %s', date => {
+    const record = {
+      date,
+      transfers: ['08:59', '09:00', '19:59', '20:00'].map(time =>
+        DataFactory.createMockTransfer({ time })
+      ),
+    };
+    expect(
+      buildMovementsSummaryViewModel({ record, selectedShift: 'day' }).transfers.items.map(
+        t => t.time
+      )
+    ).toEqual(['09:00', '19:59']);
   });
 
   it.each(['day', 'night'] as const)('excluye los movimientos eliminados en %s', selectedShift => {

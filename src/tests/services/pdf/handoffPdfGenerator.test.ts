@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateHandoffPdf } from '@/services/pdf/handoffPdfGenerator';
+import { addMovementsSummary } from '@/services/pdf/handoffPdfMovementsSummarySection';
 import { openPdfPrintDialog } from '@/services/pdf/pdfBase';
 import { addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
@@ -79,6 +80,7 @@ describe('handoffPdfGenerator', () => {
       format: 'a4',
       compress: true,
     });
+    expect(vi.mocked(addMovementsSummary).mock.calls.at(-1)?.[6]).toBe('day');
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
       '03-01-2026 - Turno Largo.pdf',
@@ -104,6 +106,7 @@ describe('handoffPdfGenerator', () => {
       }
     );
 
+    expect(vi.mocked(addMovementsSummary).mock.calls.at(-1)?.[6]).toBe('night');
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
       '03-01-2026 - Turno Noche.pdf',
@@ -129,6 +132,7 @@ describe('handoffPdfGenerator', () => {
       }
     );
 
+    expect(vi.mocked(addMovementsSummary).mock.calls.at(-1)?.[6]).toBeUndefined();
     expect(openPdfPrintDialog).toHaveBeenCalledWith(
       expect.any(Uint8Array),
       '03-01-2026 - Turno Largo.pdf',

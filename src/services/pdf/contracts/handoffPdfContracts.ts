@@ -13,8 +13,14 @@ export type HandoffPdfStaffingRecord = Pick<
   | 'handoffNightReceives'
 >;
 
-export type HandoffPdfPatientTableRecord = Pick<HandoffPdfRecord, 'date' | 'beds'>;
-export type HandoffPdfMovementsRecord = Pick<HandoffPdfRecord, 'discharges' | 'transfers' | 'cma'>;
+export type HandoffPdfPatientTableRecord = Pick<
+  HandoffPdfRecord,
+  'date' | 'beds' | 'activeExtraBeds'
+>;
+export type HandoffPdfMovementsRecord = Pick<
+  HandoffPdfRecord,
+  'date' | 'discharges' | 'transfers' | 'cma'
+>;
 export type HandoffPdfChecklistRecord = Pick<
   HandoffPdfRecord,
   'handoffSharedChecklist' | 'handoffDayChecklist' | 'handoffNightChecklist'

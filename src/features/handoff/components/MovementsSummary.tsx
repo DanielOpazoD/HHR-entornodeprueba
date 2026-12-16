@@ -1,23 +1,11 @@
-/**
- * MovementsSummary Component
- *
- * Displays summary tables for discharges (Altas), transfers (Traslados),
- * and CMA (day hospitalization) patients in the nursing handoff view.
- *
- * ## Shift Filtering Logic
- * - **Day shift**: Shows movements with time between 08:00-20:00
- * - **Night shift**: Shows movements with time between 20:00-08:00
- * - **CMA**: Always shown in day shift only (by definition it's daytime)
- */
-
 import React from 'react';
 import { UserMinus, ArrowRightLeft, Sun } from 'lucide-react';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 import {
   buildMovementsSummaryViewModel,
-  resolveTransferDestinationLabel,
   resolveTransferEscortLabel,
 } from '@/features/handoff/controllers/movementsSummaryController';
+import { resolveTransferDestinationLabel } from '@/domain/handoff/handoffReport';
 
 interface MovementsSummaryProps {
   record: HandoffDailyRecordContract;
@@ -29,6 +17,7 @@ const areMovementsSummaryPropsEqual = (
   next: MovementsSummaryProps
 ): boolean =>
   prev.selectedShift === next.selectedShift &&
+  prev.record.date === next.record.date &&
   prev.record.discharges === next.record.discharges &&
   prev.record.transfers === next.record.transfers &&
   prev.record.cma === next.record.cma;

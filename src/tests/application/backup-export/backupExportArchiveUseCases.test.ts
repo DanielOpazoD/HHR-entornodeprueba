@@ -100,6 +100,22 @@ describe('backupExportArchiveUseCases', () => {
     expect(outcome.status).toBe('success');
   });
 
+  it('orienta el reintento sin exponer errores internos de impresión o de CUDYR', async () => {
+    generateHandoffPdf.mockRejectedValueOnce(new Error('synthetic print failure'));
+    const print = await executeExportHandoffPdf({
+      record: createBackupRecord(),
+      selectedShift: 'day',
+    });
+    expect(print.issues[0].userSafeMessage).toContain('Imprimir');
+    generateCudyrMonthlyExcelBlob.mockRejectedValueOnce(new Error('synthetic excel failure'));
+    const backup = await executeBackupHandoffPdf({
+      record: createBackupRecord(),
+      selectedShift: 'night',
+    });
+    expect(backup.status).toBe('partial');
+    expect(backup.issues[0].userSafeMessage).toMatch(/PDF guardado.*vuelve a guardar.*CUDYR/);
+  });
+
   it('fails gracefully when there is no record to print', async () => {
     const outcome = await executeExportHandoffPdf({
       record: null,
@@ -258,10 +274,27 @@ describe('backupExportArchiveUseCases', () => {
       expect.objectContaining({
         kind: 'permission',
         code: 'backup/pdf-upload-failed',
-        userSafeMessage: 'No tienes permisos para guardar el respaldo PDF.',
+        userSafeMessage:
+          'Sin permiso para respaldar el PDF. Puedes imprimir la entrega y pedir al administrador que revise tu acceso.',
         retryable: false,
       })
     );
+  });
+
+  it('conserva el PDF y evita subir CUDYR si cambia el turno mientras se genera el Excel', async () => {
+    let current = true;
+    generateCudyrMonthlyExcelBlob.mockImplementationOnce(async () => {
+      current = false;
+      return new Blob(['demo']);
+    });
+    const result = await executeBackupHandoffPdf({
+      record: createBackupRecord(),
+      selectedShift: 'night',
+      canPrint: () => current,
+    });
+    expect(result.status).toBe('partial');
+    expect(uploadPdfWithResult).toHaveBeenCalledOnce();
+    expect(uploadCudyrExcelWithResult).not.toHaveBeenCalled();
   });
 
   it('keeps the PDF backup as partial when the night CUDYR companion upload is denied', async () => {
@@ -282,7 +315,8 @@ describe('backupExportArchiveUseCases', () => {
       expect.objectContaining({
         kind: 'permission',
         code: 'backup/cudyr-upload-failed',
-        userSafeMessage: 'PDF guardado, pero no tienes permisos para guardar CUDYR.',
+        userSafeMessage:
+          'PDF guardado. Pide al administrador que revise tu permiso para respaldar CUDYR.',
       })
     );
   });

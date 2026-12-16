@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 
+import { getVisibleHandoffBeds, shouldShowHandoffPatient } from '@/domain/handoff/handoffReport';
 import { BEDS } from '@/constants/beds';
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import type { HandoffPdfPatientTableRecord } from '@/services/pdf/contracts/handoffPdfContracts';
@@ -36,7 +37,9 @@ export const buildPatientTableBody = (
 ): HandoffPdfTableRow[] => {
   const tableBody: HandoffPdfTableRow[] = [];
 
-  BEDS.forEach(bedDef => {
+  const beds = isMedical ? BEDS : getVisibleHandoffBeds(record, BEDS);
+  beds.forEach(bedDef => {
+    if (!isMedical && !shouldShowHandoffPatient(record, bedDef.id, selectedShift)) return;
     const patient = record.beds[bedDef.id];
     if (!patient || !patient.patientName) return;
 

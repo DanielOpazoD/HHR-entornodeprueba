@@ -43,65 +43,39 @@ export const getBase64ImageFromURL = (url: string): Promise<string> => {
  */
 export { calculateHospitalizedDays };
 
-const formatDetailedAssignmentsForPdf = ({
-  record,
-  shift,
-  role,
-}: {
-  record: HandoffPdfStaffingRecord;
-  shift: 'day' | 'night';
-  role: 'nurse' | 'tens';
-}): string[] => {
-  if (!record.date) return [];
-
-  const detail = resolveDetailedStaffingState(record, record.date);
-  const schedule = getShiftSchedule(record.date);
-  const standardTimes =
-    shift === 'day'
-      ? { startTime: schedule.dayStart, endTime: schedule.dayEnd }
-      : { startTime: schedule.nightStart, endTime: schedule.nightEnd };
-  const assignments = detail[shift][role === 'nurse' ? 'nurses' : 'tens'];
-
-  return assignments.flatMap(assignment => {
-    if (assignment.slotType === 'extra' && shouldOmitExtraStaffSelection(assignment.name)) {
-      return [];
-    }
-
-    const displayName = normalizeStaffSelectionValue(assignment.name);
-    const showSchedule =
-      displayName !== VACANCY_LABEL &&
-      (assignment.slotType === 'extra' ||
-        assignment.startTime !== standardTimes.startTime ||
-        assignment.endTime !== standardTimes.endTime);
-
-    return [
-      showSchedule ? `${displayName} (${assignment.startTime}-${assignment.endTime})` : displayName,
-    ];
-  });
-};
-
-/**
- * Get staff info for nursing handoff.
- */
 export const getHandoffStaffInfo = (record: HandoffPdfStaffingRecord, selectedShift: ShiftType) => {
-  const delivers = formatDetailedAssignmentsForPdf({
-    record,
-    shift: selectedShift,
-    role: 'nurse',
-  });
-  const tens = formatDetailedAssignmentsForPdf({
-    record,
-    shift: selectedShift,
-    role: 'tens',
-  });
-  const detailedReceives =
-    selectedShift === 'day'
-      ? formatDetailedAssignmentsForPdf({
-          record,
-          shift: 'night',
-          role: 'nurse',
-        })
-      : resolvePresentedNightHandoffReceives(record);
+  const nightReceives =
+    selectedShift === 'night' ? resolvePresentedNightHandoffReceives(record) : [];
+  if (!record.date) return { delivers: [], receives: nightReceives, tens: [] };
+  const detail = resolveDetailedStaffingState(record);
+  const schedule = getShiftSchedule(record.date);
+  const format = (shift: ShiftType, role: 'nurses' | 'tens') => {
+    const assignments = detail[shift][role];
+    const start = shift === 'day' ? schedule.dayStart : schedule.nightStart;
+    const end = shift === 'day' ? schedule.dayEnd : schedule.nightEnd;
+    return assignments.flatMap(assignment => {
+      if (assignment.slotType === 'extra' && shouldOmitExtraStaffSelection(assignment.name)) {
+        return [];
+      }
 
-  return { delivers, receives: detailedReceives, tens };
+      const displayName = normalizeStaffSelectionValue(assignment.name);
+      const showSchedule =
+        displayName !== VACANCY_LABEL &&
+        (assignment.slotType === 'extra' ||
+          assignment.startTime !== start ||
+          assignment.endTime !== end);
+
+      return [
+        showSchedule
+          ? `${displayName} (${assignment.startTime}-${assignment.endTime})`
+          : displayName,
+      ];
+    });
+  };
+
+  return {
+    delivers: format(selectedShift, 'nurses'),
+    receives: selectedShift === 'day' ? format('night', 'nurses') : nightReceives,
+    tens: format(selectedShift, 'tens'),
+  };
 };

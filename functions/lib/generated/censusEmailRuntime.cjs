@@ -595,19 +595,7 @@ var ensureStringArray = (value, expectedLength = 0) => {
 var getRoleCollectionKey = (role) => role === "nurse" ? "nurses" : "tens";
 var getDetailedShiftRoleAssignments = (detail, shift, role) => detail[shift][getRoleCollectionKey(role)];
 var getExistingShiftRoleAssignments = (detail, shift, role) => detail?.[shift][getRoleCollectionKey(role)];
-var getStandardSchedule = (date3, shift) => shift === "day" ? { startTime: getShiftSchedule(date3).dayStart, endTime: getShiftSchedule(date3).dayEnd } : { startTime: getShiftSchedule(date3).nightStart, endTime: getShiftSchedule(date3).nightEnd };
-var createStandardAssignment = (date3, shift, role, standardSlotIndex) => {
-  const { startTime, endTime } = getStandardSchedule(date3, shift);
-  return {
-    id: `${shift}-${role}-standard-${standardSlotIndex}`,
-    name: "",
-    role,
-    slotType: "standard",
-    standardSlotIndex,
-    startTime,
-    endTime
-  };
-};
+var getStandardSchedule = (schedule, shift) => shift === "day" ? { startTime: schedule.dayStart, endTime: schedule.dayEnd } : { startTime: schedule.nightStart, endTime: schedule.nightEnd };
 var cloneAssignment = (assignment) => ({
   ...assignment
 });
@@ -617,18 +605,25 @@ var sortAssignments = (assignments) => [...assignments].sort((left, right) => {
   return leftIndex - rightIndex;
 });
 var normalizeRoleAssignments = ({
-  date: date3,
+  schedule,
   shift,
   role,
   legacyNames,
   assignments
 }) => {
-  const standardSlotCount = STANDARD_SLOT_COUNT[role];
-  const standardAssignments = Array.from({ length: standardSlotCount }, (_, index) => {
-    const base = createStandardAssignment(date3, shift, role, index);
-    base.name = legacyNames[index] || "";
-    return base;
-  });
+  const { startTime, endTime } = getStandardSchedule(schedule, shift);
+  const standardAssignments = Array.from(
+    { length: STANDARD_SLOT_COUNT[role] },
+    (_, index) => ({
+      id: `${shift}-${role}-standard-${index}`,
+      name: legacyNames[index] || "",
+      role,
+      slotType: "standard",
+      standardSlotIndex: index,
+      startTime,
+      endTime
+    })
+  );
   const extras = [];
   assignments?.forEach((assignment) => {
     const normalizedAssignment = {
@@ -636,8 +631,8 @@ var normalizeRoleAssignments = ({
       id: assignment.id || (assignment.slotType === "standard" ? `${shift}-${role}-standard-${assignment.standardSlotIndex ?? 0}` : `${shift}-${role}-extra-${extras.length}`),
       role,
       slotType: assignment.slotType === "extra" ? "extra" : "standard",
-      startTime: assignment.startTime || getStandardSchedule(date3, shift).startTime,
-      endTime: assignment.endTime || getStandardSchedule(date3, shift).endTime
+      startTime: assignment.startTime || startTime,
+      endTime: assignment.endTime || endTime
     };
     if (normalizedAssignment.slotType === "standard" && typeof normalizedAssignment.standardSlotIndex === "number" && normalizedAssignment.standardSlotIndex >= 0 && normalizedAssignment.standardSlotIndex < standardAssignments.length) {
       const target = standardAssignments[normalizedAssignment.standardSlotIndex];
@@ -666,17 +661,18 @@ var resolveDetailedStaffingState = (record2, fallbackDate) => {
   if (!date3) {
     throw new Error("resolveDetailedStaffingState requires a date");
   }
+  const schedule = getShiftSchedule(date3);
   return {
     day: {
       nurses: normalizeRoleAssignments({
-        date: date3,
+        schedule,
         shift: "day",
         role: "nurse",
         legacyNames: ensureStringArray(record2?.nursesDayShift, STANDARD_SLOT_COUNT.nurse),
         assignments: getExistingShiftRoleAssignments(record2?.staffingDetailsV1, "day", "nurse")
       }),
       tens: normalizeRoleAssignments({
-        date: date3,
+        schedule,
         shift: "day",
         role: "tens",
         legacyNames: ensureStringArray(record2?.tensDayShift, STANDARD_SLOT_COUNT.tens),
@@ -685,14 +681,14 @@ var resolveDetailedStaffingState = (record2, fallbackDate) => {
     },
     night: {
       nurses: normalizeRoleAssignments({
-        date: date3,
+        schedule,
         shift: "night",
         role: "nurse",
         legacyNames: ensureStringArray(record2?.nursesNightShift, STANDARD_SLOT_COUNT.nurse),
         assignments: getExistingShiftRoleAssignments(record2?.staffingDetailsV1, "night", "nurse")
       }),
       tens: normalizeRoleAssignments({
-        date: date3,
+        schedule,
         shift: "night",
         role: "tens",
         legacyNames: ensureStringArray(record2?.tensNightShift, STANDARD_SLOT_COUNT.tens),

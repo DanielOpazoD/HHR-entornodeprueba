@@ -3,7 +3,10 @@ import React, { useMemo } from 'react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { HandoffCudyrPrintHeader } from './HandoffCudyrPrintHeader';
 import { HandoffCudyrPrintTable } from './HandoffCudyrPrintTable';
-import { buildCudyrPrintMetrics, resolveResponsibleNightNurses } from './handoffCudyrPrintSupport';
+import {
+  buildCudyrPrintMetrics,
+  resolveResponsibleNightNurses,
+} from '@/services/cudyr/handoffCudyrPrintSupport';
 import { resolveVisibleCudyrBeds } from '@/services/cudyr/cudyrSummary';
 import { resolveCudyrNightApplicationDate } from '@/domain/cudyr/cudyrEligibility';
 

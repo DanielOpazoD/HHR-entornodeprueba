@@ -30,15 +30,14 @@ import {
   buildClinicalEventAuditPayload,
   buildClinicalEventSuccessFeedback,
   buildNursingNoteChange,
-  getVisibleHandoffBeds,
   removeClinicalEventFromList,
   resolveHandoffAuditDescriptor,
   resolveHandoffTableHeaderClass,
   resolveHandoffTitle,
   resolveNursingNoteField,
-  shouldShowHandoffPatient,
   updateClinicalEventList,
 } from '@/features/handoff/controllers/handoffViewController';
+import { getVisibleHandoffBeds, shouldShowHandoffPatient } from '@/domain/handoff/handoffReport';
 import type { HandoffClinicalEventActions } from '../components/handoffRowContracts';
 
 const EMPTY_BEDS: BedDefinition[] = [];

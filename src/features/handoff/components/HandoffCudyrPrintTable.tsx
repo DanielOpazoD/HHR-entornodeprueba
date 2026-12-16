@@ -1,12 +1,11 @@
 import React from 'react';
 import clsx from 'clsx';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import {
-  CUDYR_DEPENDENCY_COLUMNS,
-  CUDYR_RISK_COLUMNS,
-  renderCudyrScore,
-  resolveHandoffCudyrPrintDisplay,
-} from './handoffCudyrPrintSupport';
+import { CUDYR_SCORE_FIELDS } from '@/domain/cudyr/cudyrScoreCompletion';
+import { CUDYR_REPORT_ITEM_LABELS } from '@/services/cudyr/cudyrReportItemLabels';
+import { resolveHandoffCudyrPrintDisplay } from '@/services/cudyr/handoffCudyrPrintSupport';
+
+const DEPENDENCY_COUNT = CUDYR_SCORE_FIELDS.indexOf('vitalSigns');
 
 const VerticalHeader = ({ text, colorClass }: { text: string; colorClass: string }) => (
   <th
@@ -42,13 +41,13 @@ export const HandoffCudyrPrintTable: React.FC<{
               PACIENTE
             </th>
             <th
-              colSpan={CUDYR_DEPENDENCY_COLUMNS.length}
+              colSpan={DEPENDENCY_COUNT}
               className="border border-blue-200 bg-blue-50 p-2 text-center font-bold text-blue-800 print:border-slate-300 print:bg-white print:p-1 print:text-black"
             >
               PUNTOS DEPENDENCIA (0-3)
             </th>
             <th
-              colSpan={CUDYR_RISK_COLUMNS.length}
+              colSpan={CUDYR_SCORE_FIELDS.length - DEPENDENCY_COUNT}
               className="border border-red-200 bg-red-50 p-2 text-center font-bold text-red-800 print:border-slate-300 print:bg-white print:p-1 print:text-black"
             >
               PUNTOS DE RIESGO (0-3)
@@ -67,11 +66,16 @@ export const HandoffCudyrPrintTable: React.FC<{
             <th className="w-20 border border-slate-300 bg-slate-50 p-1 align-middle print:w-auto">
               RUT
             </th>
-            {CUDYR_DEPENDENCY_COLUMNS.map(column => (
-              <VerticalHeader key={column} text={column} colorClass="bg-blue-50 print:bg-white" />
-            ))}
-            {CUDYR_RISK_COLUMNS.map(column => (
-              <VerticalHeader key={column} text={column} colorClass="bg-red-50 print:bg-white" />
+            {CUDYR_SCORE_FIELDS.map((field, index) => (
+              <VerticalHeader
+                key={field}
+                text={CUDYR_REPORT_ITEM_LABELS[field]}
+                colorClass={
+                  index < DEPENDENCY_COUNT
+                    ? 'bg-blue-50 print:bg-white'
+                    : 'bg-red-50 print:bg-white'
+                }
+              />
             ))}
             <th className="w-14 border border-slate-300 bg-slate-50 p-1 align-middle print:w-auto print:bg-white print:p-0.5">
               CAT
@@ -89,15 +93,6 @@ export const HandoffCudyrPrintTable: React.FC<{
               rowPatient?: typeof patient,
               isCrib = false
             ) => {
-              const display = resolveHandoffCudyrPrintDisplay(record.date, rowPatient, {
-                bedId: bed.id,
-                isClinicalCrib: isCrib,
-              });
-              const cudyr = display.visibleScores || {};
-              const rowName = display.isEligible
-                ? rowPatient?.patientName
-                : `${rowPatient?.patientName || ''} (Excluido CUDYR)`;
-
               if (!rowPatient?.patientName) {
                 return (
                   <tr
@@ -120,6 +115,14 @@ export const HandoffCudyrPrintTable: React.FC<{
                   </tr>
                 );
               }
+
+              const display = resolveHandoffCudyrPrintDisplay(record.date, rowPatient, {
+                bedId: bed.id,
+                isClinicalCrib: isCrib,
+              });
+              const rowName = display.isEligible
+                ? rowPatient?.patientName
+                : `${rowPatient?.patientName || ''} (Excluido CUDYR)`;
 
               return (
                 <tr
@@ -145,50 +148,11 @@ export const HandoffCudyrPrintTable: React.FC<{
                     {rowPatient.rut || '-'}
                   </td>
 
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.changeClothes)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.mobilization)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.feeding)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.elimination)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.psychosocial)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.surveillance)}
-                  </td>
-
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.vitalSigns)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.fluidBalance)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.oxygenTherapy)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.airway)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.proInterventions)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.skinCare)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.pharmacology)}
-                  </td>
-                  <td className="border-r border-slate-300 p-1 text-center">
-                    {renderCudyrScore(cudyr.invasiveElements)}
-                  </td>
-
+                  {CUDYR_SCORE_FIELDS.map(field => (
+                    <td key={field} className="border-r border-slate-300 p-1 text-center">
+                      {display.visibleScores?.[field] ?? '-'}
+                    </td>
+                  ))}
                   <td className="p-1 text-center print:p-0.5">
                     <span
                       className={clsx(

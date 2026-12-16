@@ -3,7 +3,7 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import {
   buildCudyrPrintMetrics,
   resolveHandoffCudyrPrintDisplay,
-} from '@/features/handoff/components/handoffCudyrPrintSupport';
+} from '@/services/cudyr/handoffCudyrPrintSupport';
 
 describe('handoffCudyrPrintSupport', () => {
   it('builds print metrics from the same eligible summary used by CUDYR', () => {

@@ -1,11 +1,8 @@
 import type { jsPDF } from 'jspdf';
 
 import type { HandoffPdfMovementsRecord } from '@/services/pdf/contracts/handoffPdfContracts';
-import {
-  getActiveCma,
-  getActiveDischarges,
-  getActiveTransfers,
-} from '@/domain/movements/movementTombstonePolicy';
+import type { ShiftType } from '@/types/domain/dailyRecord';
+import { handoffMovements, resolveTransferDestinationLabel } from '@/domain/handoff/handoffReport';
 
 import type { AutoTableFunction, JsPDFWithAutoTable } from './handoffPdfTypes';
 
@@ -24,12 +21,10 @@ import {
 } from './handoffPdfPageLayout';
 
 export const buildMovementsSummaryTables = (
-  record: HandoffPdfMovementsRecord
+  record: HandoffPdfMovementsRecord,
+  selectedShift?: ShiftType
 ): HandoffPdfMovementSummaryTable[] => {
-  const discharges = getActiveDischarges(record.discharges);
-  const transfers = getActiveTransfers(record.transfers);
-  const cmaMovements = getActiveCma(record.cma);
-
+  const { discharges, transfers, cma } = handoffMovements(record, selectedShift);
   return [
     {
       title: 'ALTAS:',
@@ -52,21 +47,17 @@ export const buildMovementsSummaryTables = (
         transfer.bedName,
         transfer.patientName,
         transfer.diagnosis,
-        transfer.receivingCenter,
+        resolveTransferDestinationLabel(transfer),
         transfer.evacuationMethod,
       ]),
     },
     {
       title: 'HOSPITALIZACIÓN DIURNA (CMA):',
-      emptyLabel: ' Sin hospitalizaciones diurnas',
+      emptyLabel:
+        selectedShift === 'night' ? ' Solo en turno de día' : ' Sin hospitalizaciones diurnas',
       emptyOffsetX: 55,
       headers: [['Paciente', 'RUT', 'Intervención', 'Tipo']],
-      rows: cmaMovements.map(cma => [
-        cma.patientName,
-        cma.rut,
-        cma.diagnosis,
-        cma.interventionType,
-      ]),
+      rows: cma.map(item => [item.patientName, item.rut, item.diagnosis, item.interventionType]),
     },
   ];
 };
@@ -77,11 +68,12 @@ export const addMovementsSummary = (
   margin: number,
   startY: number,
   autoTable: AutoTableFunction,
-  pageMargin: HandoffPdfPageMargin = HANDOFF_PDF_PAGE_LAYOUT.margin
+  pageMargin: HandoffPdfPageMargin = HANDOFF_PDF_PAGE_LAYOUT.margin,
+  selectedShift?: ShiftType
 ) => {
   let currentY = startY;
   const contentBottomY = getHandoffPdfContentBottomY(doc, pageMargin);
-  const movementTables = buildMovementsSummaryTables(record);
+  const movementTables = buildMovementsSummaryTables(record, selectedShift);
 
   if (currentY + 40 > contentBottomY) {
     doc.addPage();
@@ -96,7 +88,7 @@ export const addMovementsSummary = (
   currentY += 6;
 
   movementTables.forEach((summaryTable, index) => {
-    if (currentY + 12 > getHandoffPdfContentBottomY(doc, pageMargin)) {
+    if (currentY + 12 > contentBottomY) {
       doc.addPage();
       currentY = pageMargin.top;
     }

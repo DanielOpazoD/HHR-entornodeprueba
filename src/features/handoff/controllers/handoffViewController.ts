@@ -1,13 +1,8 @@
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
-import type {
-  DailyRecordBedLayoutState,
-  DailyRecordDateRef,
-} from '@/types/domain/dailyRecordSlices';
 import type { ClinicalEvent } from '@/types/domain/patient';
 import type { PatientData } from '@/types/domain/patient';
 import type { ShiftType } from '@/types/domain/dailyRecord';
 import { resolveNursingHandoffNovedadesText } from '@/shared/handoff/handoffNovedades';
-import { isAdmittedDuringShift } from '@/utils/clinicalDayUtils';
 import type { AuditAction } from '@/types/auditActionTypes';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
@@ -100,43 +95,6 @@ export const buildHandoffNovedadesBindings = ({
   readOnly,
   onChange: value => onUpdateHandoffNovedades(selectedShift, value),
 });
-
-interface BedDescriptor {
-  id: string;
-  isExtra?: boolean;
-}
-
-/** Fixed beds always; an extra bed only while the day has it active. */
-export const getVisibleHandoffBeds = <TBed extends BedDescriptor>(
-  record: Pick<DailyRecordBedLayoutState, 'activeExtraBeds'> | null,
-  beds: TBed[]
-): TBed[] => {
-  if (!record) return [];
-
-  const activeExtras = record.activeExtraBeds || [];
-  return beds.filter(bed => !bed.isExtra || activeExtras.includes(bed.id));
-};
-
-/** A blocked bed always shows; an occupied bed shows when its patient was there during the shift. */
-export const shouldShowHandoffPatient = (
-  record: (DailyRecordDateRef & Pick<DailyRecordBedLayoutState, 'beds'>) | null,
-  bedId: string,
-  selectedShift: ShiftType
-): boolean => {
-  if (!record) return false;
-
-  const patient = record.beds[bedId];
-  if (!patient) return false;
-  if (patient.isBlocked) return true;
-  if (!patient.patientName) return false;
-
-  return isAdmittedDuringShift(
-    record.date,
-    patient.admissionDate,
-    patient.admissionTime,
-    selectedShift
-  );
-};
 
 type NursingNoteField = 'handoffNoteDayShift' | 'handoffNoteNightShift';
 

@@ -1,4 +1,4 @@
-import { getShiftSchedule } from '@/utils/clinicalDayUtils';
+import { getShiftSchedule, type ShiftSchedule } from '@/utils/clinicalDayUtils';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type {
   DailyRecordStaffingDetailsV1,
@@ -47,28 +47,11 @@ const getExistingShiftRoleAssignments = (
   shift: DetailedStaffingShift,
   role: DetailedStaffingRole
 ): DetailedStaffAssignment[] | undefined => detail?.[shift][getRoleCollectionKey(role)];
-const getStandardSchedule = (date: string, shift: DetailedStaffingShift) =>
+const getStandardSchedule = (schedule: ShiftSchedule, shift: DetailedStaffingShift) =>
   shift === 'day'
-    ? { startTime: getShiftSchedule(date).dayStart, endTime: getShiftSchedule(date).dayEnd }
-    : { startTime: getShiftSchedule(date).nightStart, endTime: getShiftSchedule(date).nightEnd };
+    ? { startTime: schedule.dayStart, endTime: schedule.dayEnd }
+    : { startTime: schedule.nightStart, endTime: schedule.nightEnd };
 
-const createStandardAssignment = (
-  date: string,
-  shift: DetailedStaffingShift,
-  role: DetailedStaffingRole,
-  standardSlotIndex: number
-): DetailedStaffAssignment => {
-  const { startTime, endTime } = getStandardSchedule(date, shift);
-  return {
-    id: `${shift}-${role}-standard-${standardSlotIndex}`,
-    name: '',
-    role,
-    slotType: 'standard',
-    standardSlotIndex,
-    startTime,
-    endTime,
-  };
-};
 const cloneAssignment = (assignment: DetailedStaffAssignment): DetailedStaffAssignment => ({
   ...assignment,
 });
@@ -79,24 +62,31 @@ const sortAssignments = (assignments: DetailedStaffAssignment[]): DetailedStaffA
     return leftIndex - rightIndex;
   });
 const normalizeRoleAssignments = ({
-  date,
+  schedule,
   shift,
   role,
   legacyNames,
   assignments,
 }: {
-  date: string;
+  schedule: ShiftSchedule;
   shift: DetailedStaffingShift;
   role: DetailedStaffingRole;
   legacyNames: string[];
   assignments?: DetailedStaffAssignment[];
 }): DetailedStaffAssignment[] => {
-  const standardSlotCount = STANDARD_SLOT_COUNT[role];
-  const standardAssignments = Array.from({ length: standardSlotCount }, (_, index) => {
-    const base = createStandardAssignment(date, shift, role, index);
-    base.name = legacyNames[index] || '';
-    return base;
-  });
+  const { startTime, endTime } = getStandardSchedule(schedule, shift);
+  const standardAssignments = Array.from(
+    { length: STANDARD_SLOT_COUNT[role] },
+    (_, index): DetailedStaffAssignment => ({
+      id: `${shift}-${role}-standard-${index}`,
+      name: legacyNames[index] || '',
+      role,
+      slotType: 'standard',
+      standardSlotIndex: index,
+      startTime,
+      endTime,
+    })
+  );
   const extras: DetailedStaffAssignment[] = [];
 
   assignments?.forEach(assignment => {
@@ -109,8 +99,8 @@ const normalizeRoleAssignments = ({
           : `${shift}-${role}-extra-${extras.length}`),
       role,
       slotType: assignment.slotType === 'extra' ? 'extra' : 'standard',
-      startTime: assignment.startTime || getStandardSchedule(date, shift).startTime,
-      endTime: assignment.endTime || getStandardSchedule(date, shift).endTime,
+      startTime: assignment.startTime || startTime,
+      endTime: assignment.endTime || endTime,
     };
 
     if (
@@ -152,17 +142,18 @@ export const resolveDetailedStaffingState = (
     throw new Error('resolveDetailedStaffingState requires a date');
   }
 
+  const schedule = getShiftSchedule(date);
   return {
     day: {
       nurses: normalizeRoleAssignments({
-        date,
+        schedule,
         shift: 'day',
         role: 'nurse',
         legacyNames: ensureStringArray(record?.nursesDayShift, STANDARD_SLOT_COUNT.nurse),
         assignments: getExistingShiftRoleAssignments(record?.staffingDetailsV1, 'day', 'nurse'),
       }),
       tens: normalizeRoleAssignments({
-        date,
+        schedule,
         shift: 'day',
         role: 'tens',
         legacyNames: ensureStringArray(record?.tensDayShift, STANDARD_SLOT_COUNT.tens),
@@ -171,14 +162,14 @@ export const resolveDetailedStaffingState = (
     },
     night: {
       nurses: normalizeRoleAssignments({
-        date,
+        schedule,
         shift: 'night',
         role: 'nurse',
         legacyNames: ensureStringArray(record?.nursesNightShift, STANDARD_SLOT_COUNT.nurse),
         assignments: getExistingShiftRoleAssignments(record?.staffingDetailsV1, 'night', 'nurse'),
       }),
       tens: normalizeRoleAssignments({
-        date,
+        schedule,
         shift: 'night',
         role: 'tens',
         legacyNames: ensureStringArray(record?.tensNightShift, STANDARD_SLOT_COUNT.tens),
@@ -294,7 +285,7 @@ export const addDetailedStaffingExtra = (
   shift: DetailedStaffingShift,
   role: DetailedStaffingRole
 ): DailyRecordStaffingDetailsV1 => {
-  const { startTime, endTime } = getStandardSchedule(date, shift);
+  const { startTime, endTime } = getStandardSchedule(getShiftSchedule(date), shift);
 
   return withUpdatedShiftRoleAssignments(detail, shift, role, assignments => [
     ...assignments,
@@ -326,7 +317,7 @@ export const resetDetailedStaffingAssignmentToStandard = (
   role: DetailedStaffingRole,
   assignmentId: string
 ): DailyRecordStaffingDetailsV1 => {
-  const { startTime, endTime } = getStandardSchedule(date, shift);
+  const { startTime, endTime } = getStandardSchedule(getShiftSchedule(date), shift);
 
   return withUpdatedShiftRoleAssignments(detail, shift, role, assignments =>
     assignments.map(assignment =>

@@ -1,4 +1,4 @@
-import { resolveHandoffCudyrPrintDisplay } from '@/features/handoff/components/handoffCudyrPrintSupport';
+import { resolveHandoffCudyrPrintDisplay } from '@/services/cudyr/handoffCudyrPrintSupport';
 import { buildDailyCudyrSummary } from '@/services/cudyr/cudyrSummary';
 import { resolveCudyrRecordCompletion } from '@/domain/cudyr/cudyrCompletion';
 import { describe, it, expect, vi } from 'vitest';
@@ -74,6 +74,28 @@ describe('handoffPdfCudyrSection', () => {
       });
     }
   );
+
+  it('conserva el resultado oficial excluido sin sumarlo ni exponer los puntajes manuales', () => {
+    const date = '2026-04-12';
+    const record = DataFactory.createMockDailyRecord(date, {
+      beds: {
+        R1: DataFactory.createMockPatient('R1', {
+          patientName: 'Ejemplo',
+          admissionDate: date,
+          admissionTime: '23:30',
+          cudyr: DataFactory.createMockCudyr({ changeClothes: 3 }),
+          evaluationScores: { cudyr: { category: 'C1', source: 'Eloísa', recordedDate: date } },
+        }),
+      },
+    });
+    const table = vi.fn();
+    addCudyrTable(createDocMock(), record, 10, table as never);
+    const row = table.mock.calls[0][1].body[0];
+    expect(row[1]).toContain('Excluido CUDYR');
+    expect(row.slice(3, 19)).toEqual(Array(16).fill('-'));
+    expect(row[19]).toBe('C1');
+    expect(buildDailyCudyrSummary(record).categorizedCount).toBe(0);
+  });
 
   it('renders canonical night-shift nurses in the CUDYR header', () => {
     const doc = createDocMock();
@@ -288,7 +310,7 @@ describe('handoffPdfCudyrSection', () => {
       expect.any(Number),
       expect.any(Number)
     );
-    expect(tableConfig?.body[0]?.[1]).toContain('(Bloq.)');
+    expect(tableConfig?.body[0]?.[1]).toContain('(Excluido CUDYR)');
     expect(tableConfig?.body[0]?.[17]).toBe('-');
     expect(tableConfig?.body[0]?.[19]).toBe('-');
   });
@@ -362,7 +384,7 @@ describe('handoffPdfCudyrSection', () => {
     );
     expect(tableConfig?.body).toHaveLength(2);
     expect(tableConfig?.body[1]?.[0]).toBe('R1 (CC)');
-    expect(tableConfig?.body[1]?.[1]).toBe('RN (Bloq.)');
+    expect(tableConfig?.body[1]?.[1]).toBe('RN (Excluido CUDYR)');
     expect(tableConfig?.body[1]?.[17]).toBe('-');
     expect(tableConfig?.body[1]?.[19]).toBe('-');
   });

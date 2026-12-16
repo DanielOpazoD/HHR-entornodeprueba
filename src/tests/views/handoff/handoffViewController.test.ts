@@ -4,15 +4,14 @@ import {
   buildHandoffChecklistSectionViewModel,
   buildHandoffNovedadesBindings,
   buildNursingNoteChange,
-  getVisibleHandoffBeds,
   resolveHandoffTitle,
   resolveHandoffTableHeaderClass,
   resolveHandoffNovedadesValue,
   resolveNursingNoteField,
-  shouldShowHandoffPatient,
   shouldShowNightCudyrActions,
   resolveHandoffAuditDescriptor,
 } from '@/features/handoff/controllers/handoffViewController';
+import { getVisibleHandoffBeds, shouldShowHandoffPatient } from '@/domain/handoff/handoffReport';
 import { resolveHandoffDocumentTitleLabel } from '@/shared/handoff/handoffPresentation';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
