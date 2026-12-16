@@ -57,10 +57,7 @@ export interface IndexedDbWhereClauseLike<TItem> {
   equals(value: IndexableType): IndexedDbWhereCollectionLike<TItem>;
   notEqual(value: IndexableType): IndexedDbWhereCollectionLike<TItem>;
   anyOf(values: ReadonlyArray<IndexableType>): IndexedDbWhereCollectionLike<TItem>;
-  startsWith(prefix: string): {
-    toArray(): Promise<TItem[]>;
-    count(): Promise<number>;
-  };
+  startsWith(prefix: string): IndexedDbWhereCollectionLike<TItem>;
   between(
     lower: IndexableType,
     upper: IndexableType,

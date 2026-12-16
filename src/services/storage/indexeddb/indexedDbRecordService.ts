@@ -35,17 +35,6 @@ export interface LocalRecordWriteResult {
   superseded?: { stored: DailyRecord | null };
 }
 
-const toRecordMap = (records: DailyRecord[]): Record<string, DailyRecord> => {
-  const result: Record<string, DailyRecord> = {};
-  for (const record of records) {
-    result[record.date] = record;
-  }
-  return result;
-};
-
-const sortRecordsDescending = (records: DailyRecord[]): DailyRecord[] =>
-  [...records].sort((a, b) => b.date.localeCompare(a.date));
-
 const resolveActiveWriteStore = (): Exclude<LocalRecordWriteStore, 'none'> => {
   if (!isDatabaseInFallbackMode()) {
     return 'indexeddb';
@@ -68,14 +57,25 @@ const buildLocalWriteFailure = (
   userSafeMessage,
 });
 
+/** Process each local day as it arrives. A failed cursor rejects the entire scan. */
+export const visitLocalRecords = async (visit: (record: DailyRecord) => void): Promise<void> => {
+  await ensureDbReady();
+  if (isDatabaseInFallbackMode()) {
+    Object.values(await localPersistence.records.getAll()).forEach(visit);
+    return;
+  }
+  await db.dailyRecords.toCollection().each(visit);
+};
+
 export const getAllRecords = async (): Promise<Record<string, DailyRecord>> => {
   try {
     await ensureDbReady();
     if (isDatabaseInFallbackMode()) {
       return localPersistence.records.getAll();
     }
-    const records = await db.dailyRecords.toArray();
-    return toRecordMap(records);
+    const result: Record<string, DailyRecord> = {};
+    for (const record of await db.dailyRecords.toArray()) result[record.date] = record;
+    return result;
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_all_records', error, {
       code: 'indexeddb_get_all_records_failed',
@@ -96,9 +96,7 @@ export const getRecordsForMonth = async (
     await ensureDbReady();
     if (isDatabaseInFallbackMode()) {
       const records = await localPersistence.records.getRecordsForMonth(year, month);
-      return sortRecordsDescending(
-        throughDate ? records.filter(r => r.date <= throughDate) : records
-      );
+      return throughDate ? records.filter(r => r.date <= throughDate) : records;
     }
     const prefix = buildMonthRecordPrefix(year, month);
     const dates = db.dailyRecords.where('date');
@@ -106,7 +104,7 @@ export const getRecordsForMonth = async (
       throughDate && throughDate < prefix + '-31'
         ? dates.between(prefix, throughDate, true, true)
         : dates.startsWith(prefix);
-    return sortRecordsDescending(await range.toArray());
+    return await range.reverse().toArray();
   } catch (error) {
     recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_records_for_month', error, {
       code: 'indexeddb_get_records_for_month_failed',

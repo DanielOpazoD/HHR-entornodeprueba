@@ -19,17 +19,21 @@ export const readEloisaStaff = async (): Promise<EloisaStaffIdentity[]> => {
   return (record?.list ?? []) as EloisaStaffIdentity[];
 };
 
-export const saveDiscoveredStaff = async (
-  incoming: EloisaStaffIdentity[]
-): Promise<EloisaStaffIdentity[]> => {
-  const { check } = guardAuthoringSession();
+const mergeLocalStaff = async (
+  entries: EloisaStaffIdentity[],
+  source: 'shared' | 'discovery',
+  check: () => void = guardAuthoringSession().check
+) => {
   await ensureDbReady();
   check();
-  let identities = await hospitalDB.transaction('rw', hospitalDB.catalogs, async () => {
+  return hospitalDB.transaction('rw', hospitalDB.catalogs, async () => {
     const previous = ((await hospitalDB.catalogs.get(catalogId()))?.list ??
       []) as EloisaStaffIdentity[];
     check();
-    const next = mergeStaffRegistries(incoming, previous);
+    const next =
+      source === 'shared'
+        ? mergeStaffRegistries(previous, entries)
+        : mergeStaffRegistries(entries, previous);
     if (JSON.stringify(next) !== JSON.stringify(previous)) {
       await hospitalDB.catalogs.put({
         id: catalogId(),
@@ -39,13 +43,20 @@ export const saveDiscoveredStaff = async (
     }
     return next;
   });
+};
+
+export const saveDiscoveredStaff = async (
+  incoming: EloisaStaffIdentity[]
+): Promise<EloisaStaffIdentity[]> => {
+  const { check } = guardAuthoringSession();
+  let identities = await mergeLocalStaff(incoming, 'discovery', check);
   check();
   if (isFirestoreEnabled()) {
     const { publishSharedStaffCatalog } = await import('./sharedEloisaStaffCatalog');
     check();
     identities = await publishSharedStaffCatalog(identities, check);
     check();
-    await cacheSharedStaff(identities, check);
+    await mergeLocalStaff(identities, 'shared', check);
     check();
   }
   return identities;
@@ -83,26 +94,6 @@ export const registerEloisaStaff = async <T extends StaffObservation>(
   });
 };
 
-const cacheSharedStaff = async (
-  entries: EloisaStaffIdentity[],
-  check: () => void = () => undefined
-) => {
-  await ensureDbReady();
-  check();
-  await hospitalDB.transaction('rw', hospitalDB.catalogs, async () => {
-    const current = ((await hospitalDB.catalogs.get(catalogId()))?.list ??
-      []) as EloisaStaffIdentity[];
-    check();
-    const merged = mergeStaffRegistries(current, entries);
-    if (JSON.stringify(current) !== JSON.stringify(merged))
-      await hospitalDB.catalogs.put({
-        id: catalogId(),
-        list: merged,
-        lastUpdated: new Date().toISOString(),
-      });
-  });
-};
-
 /**
  * The shared catalog is one remote document. Several consumers used to open one
  * listener each, so it is reference counted and torn down when the last one leaves.
@@ -119,7 +110,7 @@ const retainSharedStaffCatalog = (error: (error: unknown) => void): (() => void)
       .then(module => {
         if (sharedCatalogSubscribers > 0) {
           sharedCatalogRelease = module.subscribeSharedStaffCatalog(entries => {
-            void cacheSharedStaff(entries).catch(error);
+            void mergeLocalStaff(entries, 'shared').catch(error);
           }, error);
         }
       })

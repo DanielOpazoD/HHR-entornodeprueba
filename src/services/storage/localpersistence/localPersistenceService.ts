@@ -31,8 +31,10 @@ const saveRecords = (key: string, records: Record<string, DailyRecord>): void =>
   writeLocalStorageJson(key, records);
 };
 
-const getSortedRecordValues = (records: Record<string, DailyRecord>): DailyRecord[] =>
-  Object.values(records).sort((a, b) => b.date.localeCompare(a.date));
+const getMatchingRecords = (key: string, matches: (record: DailyRecord) => boolean) =>
+  Object.values(getRecords(key))
+    .filter(matches)
+    .sort((a, b) => b.date.localeCompare(a.date));
 
 const createRecordStore = (key: string) => ({
   getAll: (): Record<string, DailyRecord> => getRecords(key),
@@ -54,12 +56,10 @@ const createRecordStore = (key: string) => ({
   getAllDates: (): string[] => Object.keys(getRecords(key)).sort().reverse(),
   getRecordsForMonth: (year: number, month: number): DailyRecord[] => {
     const prefix = buildMonthRecordPrefix(year, month);
-    return getSortedRecordValues(getRecords(key)).filter(record => record.date.startsWith(prefix));
+    return getMatchingRecords(key, record => record.date.startsWith(prefix));
   },
   getRecordsRange: (startDate: string, endDate: string): DailyRecord[] =>
-    getSortedRecordValues(getRecords(key)).filter(
-      record => record.date >= startDate && record.date <= endDate
-    ),
+    getMatchingRecords(key, record => record.date >= startDate && record.date <= endDate),
   getPreviousDayRecord: (currentDate: string): DailyRecord | null =>
     getClosestPreviousRecord(getRecords(key), currentDate),
 });

@@ -9,7 +9,7 @@ import {
 } from '@/types/domain/movements';
 import type { HospitalizationEvent } from '@/types/domain/patientMaster';
 import {
-  getAllRecords,
+  visitLocalRecords,
   getRecordsRange,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import {
@@ -39,38 +39,13 @@ type HistoryPatient = Pick<
 >;
 type MatchesDocument = (rut: string | undefined, type?: PatientData['documentType']) => boolean;
 
-export interface PatientHistoryRecord {
-  date: string;
-  beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryPatient | null }[];
-  discharges: Pick<
-    DischargeData,
-    | 'bedId'
-    | 'bedName'
-    | 'admissionDate'
-    | 'bedType'
-    | 'time'
-    | 'status'
-    | 'dischargeType'
-    | 'clinicalEpisodeId'
-  >[];
-  transfers: Pick<
-    TransferData,
-    | 'bedId'
-    | 'bedName'
-    | 'bedType'
-    | 'admissionDate'
-    | 'time'
-    | 'evacuationMethod'
-    | 'receivingCenter'
-    | 'clinicalEpisodeId'
-  >[];
-}
+export type PatientHistoryRecord = ReturnType<typeof projectPatientHistoryRecord>;
 
 const projectPatientHistoryRecord = (
   record: DailyRecordPatientHistoryState,
   matchesDocument: MatchesDocument
-): PatientHistoryRecord => {
-  const beds: PatientHistoryRecord['beds'] = [];
+) => {
+  const beds: { bedId: string; patient: HistoryPatient | null; crib: HistoryPatient | null }[] = [];
   const occupant = (value?: PatientData): HistoryPatient | null => {
     if (!value || !matchesDocument(value.rut, value.documentType)) return null;
     const { patientName, admissionDate, admissionOrigin, admissionTime, clinicalEpisodeId } = value;
@@ -120,7 +95,7 @@ const projectPatientHistoryRecord = (
   };
 };
 
-const resolveRemoteHistoryRange = (options?: PatientHistoryLoadOptions) => {
+const resolveHistoryRange = (options?: PatientHistoryLoadOptions) => {
   let admission = '',
     close = '';
   for (const { type, date } of options?.hospitalizationHints ?? []) {
@@ -147,17 +122,23 @@ export const loadPatientHistoryRecords = async (
   const key = historyDocumentKey(rut, options?.documentType);
   const matchesDocument: MatchesDocument = (value, type) =>
     Boolean(key) && historyDocumentKey(value, type) === key;
-  const project = (record: DailyRecordPatientHistoryState) =>
-    projectPatientHistoryRecord(record, matchesDocument);
-
-  const remoteRange = options?.forceFullRemoteHydration
+  const matches = new Map<string, PatientHistoryRecord>();
+  const collect = (record: DailyRecordPatientHistoryState) => {
+    options?.signal?.throwIfAborted();
+    const day = projectPatientHistoryRecord(record, matchesDocument);
+    // The last occurrence of a day wins, including a correction removing this patient.
+    if (day.beds.length || day.discharges.length || day.transfers.length)
+      matches.set(day.date, day);
+    else matches.delete(day.date);
+  };
+  const range = options?.forceFullRemoteHydration
     ? null
-    : (options?.dateRange ?? resolveRemoteHistoryRange(options));
-  if (remoteRange) {
+    : (options?.dateRange ?? resolveHistoryRange(options));
+  if (range) {
     if (
-      !isCalendarDate(remoteRange.startDate) ||
-      !isCalendarDate(remoteRange.endDate) ||
-      remoteRange.startDate > remoteRange.endDate
+      !isCalendarDate(range.startDate) ||
+      !isCalendarDate(range.endDate) ||
+      range.startDate > range.endDate
     ) {
       throw new Error('Invalid history date range');
     }
@@ -165,38 +146,34 @@ export const loadPatientHistoryRecords = async (
   const remoteEnabled = isFirestoreEnabled();
   if (remoteEnabled) {
     try {
-      const records: PatientHistoryRecord[] = [];
-      if (remoteRange) {
-        records.push(
-          ...(
-            await getRecordsRangeFromFirestore(remoteRange.startDate, remoteRange.endDate, {
-              requireServer: true,
-            })
-          ).map(project)
+      let read = 0;
+      const collectPage = (page: DailyRecordPatientHistoryState[]) => {
+        page.forEach(collect);
+        read += page.length;
+        options?.onProgress?.(read);
+      };
+      if (range) {
+        collectPage(
+          await getRecordsRangeFromFirestore(range.startDate, range.endDate, {
+            requireServer: true,
+          })
         );
-        options?.signal?.throwIfAborted();
-        options?.onProgress?.(records.length);
       } else {
-        for await (const page of getRecordPagesFromFirestore(options?.signal)) {
-          records.push(...page.map(project));
-          options?.onProgress?.(records.length);
-        }
+        for await (const page of getRecordPagesFromFirestore(options?.signal)) collectPage(page);
       }
       options?.signal?.throwIfAborted();
-      // Successful server reads are authoritative, including removed/absent days.
-      // A history lookup must not overwrite the editable census cache.
-      return { records, source: 'server' as const };
+      return { records: [...matches.values()], source: 'server' as const };
     } catch {
       options?.signal?.throwIfAborted();
-      // Local data remains useful, but must never be presented as a complete server read.
+      // Never mix a partial server traversal with the local fallback.
+      matches.clear();
     }
   }
-  const records = remoteRange
-    ? await getRecordsRange(remoteRange.startDate, remoteRange.endDate)
-    : Object.values(await getAllRecords());
+  if (range) (await getRecordsRange(range.startDate, range.endDate)).forEach(collect);
+  else await visitLocalRecords(collect);
   options?.signal?.throwIfAborted();
   return {
-    records: records.map(project),
+    records: [...matches.values()],
     source: remoteEnabled ? ('local' as const) : ('local-only' as const),
   };
 };

@@ -1,3 +1,5 @@
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import * as discovery from '@/services/staff/eloisaStaffDiscovery';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ pages: vi.fn(), save: vi.fn(), local: vi.fn() }));
 vi.mock('firebase/firestore', () => ({
@@ -14,14 +16,15 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
 }));
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getAllRecords: mocks.local,
+  visitLocalRecords: async (visit: (record: unknown) => void) =>
+    Object.values(await mocks.local()).forEach(visit),
 }));
 vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 import { recoverCensusStaff } from '@/features/census/services/recoverCensusStaff';
-const page = (size: number) => ({
+const page = (size: number, start = 0) => ({
   size,
   docs: Array.from({ length: size }, (_, index) => ({
-    id: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    id: new Date(Date.UTC(2026, 0, 1 + start + index)).toISOString().slice(0, 10),
     data: () => ({ nursesDayShift: ['Ana Soto'], beds: {} }),
   })),
 });
@@ -42,10 +45,38 @@ describe('historical census recovery', () => {
       'Berta Historica',
     ]);
   });
+  it('consolidates repeated staff once per page and keeps the local professional', async () => {
+    const merge = vi.spyOn(discovery, 'mergeEloisaStaff');
+    mocks.pages
+      .mockResolvedValueOnce(page(50))
+      .mockResolvedValueOnce(page(50, 50))
+      .mockResolvedValueOnce(page(20, 100));
+    try {
+      const result = await recoverCensusStaff(vi.fn());
+      expect(result).toMatchObject({ censuses: 121, nurseCount: 1, tensCount: 1 });
+      expect(merge).toHaveBeenCalledTimes(4);
+    } finally {
+      merge.mockRestore();
+    }
+  });
+
   it('does not publish a partial scan when a later page fails', async () => {
     mocks.pages.mockResolvedValueOnce(page(50)).mockRejectedValueOnce(new Error('offline'));
     await expect(recoverCensusStaff(vi.fn())).rejects.toThrow('offline');
     expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it('does not publish under a different user when a page returns after logout', async () => {
+    setSessionGeneration('session-a');
+    try {
+      mocks.pages.mockImplementationOnce(async () => {
+        setSessionGeneration('session-b');
+        return page(1);
+      });
+      await expect(recoverCensusStaff(vi.fn())).rejects.toThrow('La sesión cambió.');
+      expect(mocks.save).not.toHaveBeenCalled();
+    } finally {
+      setSessionGeneration(null);
+    }
   });
   it('allows cancellation before any shared write', async () => {
     const controller = new AbortController();

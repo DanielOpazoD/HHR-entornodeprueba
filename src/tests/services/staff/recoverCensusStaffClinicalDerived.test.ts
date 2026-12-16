@@ -21,7 +21,8 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
 }));
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getAllRecords: mocks.local,
+  visitLocalRecords: async (visit: (record: unknown) => void) =>
+    Object.values(await mocks.local()).forEach(visit),
 }));
 vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
