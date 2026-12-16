@@ -20,10 +20,12 @@ import {
   finalizeDischargePlan,
 } from '@/features/rayen-import/domain/dischargePlanInvariants';
 import { assertDocumentaryCudyrTarget } from '@/features/rayen-import/domain/documentaryCudyr';
-import { indexReportOccupancy } from '@/features/rayen-import/domain/egresoReportPolicy';
+import {
+  indexReportOccupancy,
+  resolveReportedOccupant,
+} from '@/features/rayen-import/domain/egresoReportPolicy';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { resolveReportedOccupant } from '@/features/rayen-import/domain/reportedOccupant';
 import { collectDailyCudyrRecoveryEpisodes } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
 import { resolveReportDischarge } from '@/features/rayen-import/domain/egresoReportStamps';
 import {

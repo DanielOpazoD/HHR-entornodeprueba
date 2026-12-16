@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient } from './censusReconciliationPredicates';
 import { identityEvidence } from './identityReview';
 import { ownerKey, reviewApplies } from './reviewReceipt';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -6,6 +7,7 @@ import type {
   RayenSyncCoverageIssue,
   RayenSyncEvent,
   RayenSyncStructuralIssueReason,
+  RayenSyncDiagnosticContext,
 } from '@/types/domain/rayenSync';
 import {
   collectClinicalFillCandidates,
@@ -28,21 +30,36 @@ export const deviceEvidence = (patient: PatientData) =>
     patient.deviceInstanceHistory ?? [],
   ]);
 
-const movements: Record<RayenSyncStructuralIssueReason, string | null> = {
-  'occupied-local-bed': 'Verifica quién ocupa la cama antes de mover al paciente.',
-  'principal-bed-collision':
+const movements: Record<RayenSyncStructuralIssueReason, ['bed' | 'discharge', string] | null> = {
+  'occupied-local-bed': ['bed', 'Verifica quién ocupa la cama antes de mover al paciente.'],
+  'principal-bed-collision': [
+    'bed',
     'Compara ambos episodios en Gestión de Camas antes de cambiar la ubicación.',
-  'cma-physical-bed-collision':
+  ],
+  'cma-physical-bed-collision': [
+    'bed',
     'Confirma la cama física y revisa el destino del otro episodio al sincronizar.',
-  'unconfirmed-principal-bed':
+  ],
+  'unconfirmed-principal-bed': [
+    'bed',
     'Comprueba la ubicación en Gestión de Camas antes de asignar una cama.',
-  'unverified-report-row': 'Verifica el episodio y las fechas antes de registrar el egreso.',
-  'episode-less-report-row':
+  ],
+  'unverified-report-row': [
+    'discharge',
+    'Verifica el episodio y las fechas antes de registrar el egreso.',
+  ],
+  'episode-less-report-row': [
+    'discharge',
     'Confirma la hospitalización y el destino antes de registrar el egreso.',
-  'report-predates-admission':
+  ],
+  'report-predates-admission': [
+    'discharge',
     'El egreso es anterior al ingreso. Comprueba las fechas en Gestión de Camas.',
-  'crib-conflict-blocks-discharge':
+  ],
+  'crib-conflict-blocks-discharge': [
+    'discharge',
     'Comprueba por separado la ubicación de la madre y la cuna antes del egreso.',
+  ],
   'admission-date-policy': null,
   'previous-census-continuity': null,
   'historical-reconstruction': null,
@@ -129,15 +146,6 @@ const reviewedMove = (record: DailyRecord, from: string, to: string) => {
   );
 };
 
-const dischargeBed = (record: DailyRecord, from: string, key?: string, episode?: string) => {
-  const candidates = Object.entries(record.beds).filter(
-    ([bed, patient]) =>
-      (bed === from || reviewedMove(record, from, bed)) &&
-      (key ? occupancyKey(patient) === key : !!episode && patient.clinicalEpisodeId === episode)
-  );
-  return candidates.length === 1 ? candidates[0]?.[0] : undefined;
-};
-
 const deviceTarget = (
   record: DailyRecord,
   issue: RayenSyncCoverageIssue,
@@ -151,14 +159,55 @@ const deviceTarget = (
   if (!key || (context.bedId && context.bedId !== key)) return;
   // The reader uses the parent's bed id for both occupants. Older snapshots may use C-.
   const match = findEpisode(episode);
-  if (
-    !match ||
-    (key !== match.bedId &&
-      !(match.clinicalCrib && key === 'C-' + match.bedId) &&
-      (match.clinicalCrib || !reviewedMove(record, key, match.bedId)))
-  )
-    return;
-  return match;
+  if (!match || key === match.bedId) return match;
+  const follows = match.clinicalCrib
+    ? key === 'C-' + match.bedId
+    : reviewedMove(record, key, match.bedId);
+  return follows ? match : undefined;
+};
+
+const alreadyAnswered = (item: RecoveryCase, record: DailyRecord) => {
+  const { patient, kind, runId } = item;
+  const review = patient[reviewField[kind]];
+  if (!review || !reviewApplies(patient, review, record.date) || review.evidence !== item.evidence)
+    return false;
+  if (kind === 'devices') {
+    if (item.sourceEvidence && patient.deviceReview?.sourceEvidence !== item.sourceEvidence)
+      return false;
+    if (patient.deviceReview?.active) return true;
+  }
+  if (kind === 'identity') return true;
+  if (kind === 'bed' && patient.bedReview?.confirmedBedId === item.bed) return true;
+  if (kind === 'discharge' && patient.dischargeReview?.answer === 'hospitalized') return true;
+  return (
+    review.runId === runId ||
+    !record.rayenSyncHistory?.some(e => e.status === 'complete' && e.startedAt > review.at)
+  );
+};
+
+const identityQuestion = (patient: PatientData, diagnostic: RayenSyncDiagnosticContext) => {
+  const { document, patientName, clinicalEpisodeId, source } = diagnostic;
+  if (clinicalEpisodeId !== patient.clinicalEpisodeId || !document || !patientName) return;
+  if (source !== 'identity')
+    return {
+      evidence: fingerprint([source, document, patientName]),
+      identity: undefined,
+      guide: 'Difieren el RUT y la fecha de nacimiento. Comprueba ambos datos en origen.',
+    };
+  const evidence = identityEvidence(patient, document, patientName);
+  const prior = patient.identityReview;
+  return {
+    evidence,
+    identity: {
+      localDocument:
+        prior && prior.episode === clinicalEpisodeId && prior.evidence === evidence
+          ? prior.localDocument
+          : patient.rut,
+      sourceDocument: document,
+      sourceName: patientName,
+    },
+    guide: 'Comprueba el RUT del paciente antes de continuar.',
+  };
 };
 
 export function recoveryCases(record: DailyRecord | null | undefined): RecoveryCase[] {
@@ -175,13 +224,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
   const items = new Map<string, RecoveryCase>();
   const add = (item: RecoveryCase) => {
     const { patient, kind, bed, episode, evidence } = item;
-    if (
-      !episode ||
-      !patient.patientName?.trim() ||
-      patient.isBlocked ||
-      record.beds[bed]?.isBlocked
-    )
-      return;
+    if (!isOccupiedCensusPatient(patient) || record.beds[bed]?.isBlocked) return;
     const group = JSON.stringify([kind, bed, item.crib, episode]);
     const previous = items.get(group);
     if (!previous) {
@@ -200,28 +243,37 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       .join(' · ');
     previous.evidence = fingerprint([previous.evidence, evidence]);
   };
-  const pending = (item: RecoveryCase) => {
-    const { patient, episode, kind, evidence } = item;
-    const review = patient[reviewField[kind]];
-    if (
-      review &&
-      reviewApplies(patient, review, record.date) &&
-      review.episode === episode &&
-      review.evidence === evidence &&
-      (kind !== 'devices' ||
-        !item.sourceEvidence ||
-        patient.deviceReview?.sourceEvidence === item.sourceEvidence) &&
-      (kind === 'identity' ||
-        (kind === 'bed' && patient.bedReview?.confirmedBedId === item.bed) ||
-        (kind === 'discharge' && patient.dischargeReview?.answer === 'hospitalized') ||
-        (kind === 'devices' && !!patient.deviceReview?.active) ||
-        review.runId === runId ||
-        !(record.rayenSyncHistory ?? []).some(
-          e => e.status === 'complete' && e.startedAt > review.at
-        ))
-    )
-      return false;
-    return true;
+  // An exit may follow a confirmed move, but only if the original bed and all its
+  // destinations leave exactly one match. An incoming episode never identifies the occupant.
+  let moved: string[] | undefined;
+  const occupant = (
+    kind: 'bed' | 'discharge',
+    from: string,
+    key?: string,
+    sourceEpisode?: string
+  ) => {
+    let bed = from;
+    const matches = (id: string) => {
+      const patient = record.beds[id];
+      return (
+        patient &&
+        (key
+          ? occupancyKey(patient) === key
+          : !!sourceEpisode && patient.clinicalEpisodeId === sourceEpisode)
+      );
+    };
+    if (kind === 'discharge') {
+      moved ??= Object.keys(record.beds).filter(id => record.beds[id]?.bedReview);
+      const candidates = [from, ...moved.filter(id => reviewedMove(record, from, id))].filter(
+        matches
+      );
+      if (candidates.length !== 1 || !candidates[0]) return;
+      bed = candidates[0];
+    } else if (!matches(bed)) return;
+    const patient = record.beds[bed];
+    const episode = patient?.clinicalEpisodeId;
+    if (!patient || !episode || !findEpisode(episode)) return;
+    return { bed, episode, crib: false, patient, runId };
   };
   for (const issue of sync.coverage?.issues ?? event?.coverage?.issues ?? []) {
     const target = deviceTarget(record, issue, findEpisode);
@@ -249,125 +301,59 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
       fingerprint(a).localeCompare(fingerprint(b))
   );
   for (const issue of issues) {
-    const guide = movements[issue.reason];
-    const kind = [
-      'unverified-report-row',
-      'episode-less-report-row',
-      'report-predates-admission',
-      'crib-conflict-blocks-discharge',
-    ].includes(issue.reason)
-      ? 'discharge'
-      : 'bed';
-    const bed =
-      kind === 'discharge' && issue.bedId
-        ? dischargeBed(record, issue.bedId, issue.occupancyKey, issue.diagnostic?.clinicalEpisodeId)
-        : issue.bedId;
+    const action = movements[issue.reason];
+    const { bedId, caseContext, diagnostic } = issue;
     if (
-      !guide ||
-      !bed ||
-      issue.caseContext?.isClinicalCrib ||
-      (issue.caseContext?.censusDate && issue.caseContext.censusDate !== record.date) ||
-      (issue.diagnostic?.censusDate && issue.diagnostic.censusDate !== record.date)
+      !action ||
+      !bedId ||
+      caseContext?.isClinicalCrib ||
+      (caseContext?.censusDate && caseContext.censusDate !== record.date) ||
+      (diagnostic?.censusDate && diagnostic.censusDate !== record.date)
     )
       continue;
-    const patient = record.beds[bed];
-    const episode = patient?.clinicalEpisodeId;
-    if (!patient || !episode || !findEpisode(episode)) continue;
-    // An incoming move often identifies the other patient. Never treat that id as the local occupant.
-    const key = occupancyKey(patient);
-    if (
-      issue.occupancyKey
-        ? issue.occupancyKey !== key
-        : issue.diagnostic?.clinicalEpisodeId !== episode
-    )
-      continue;
+    const [kind, guide] = action;
+    const target = occupant(kind, bedId, issue.occupancyKey, diagnostic?.clinicalEpisodeId);
+    if (!target) continue;
     const incoming = [
-      issue.diagnostic?.patientName,
-      issue.diagnostic?.document,
-      issue.diagnostic?.sourceClinicalDay,
-      issue.diagnostic?.sourceClinicalTime,
+      diagnostic?.patientName,
+      diagnostic?.document,
+      diagnostic?.sourceClinicalDay,
+      diagnostic?.sourceClinicalTime,
     ]
       .filter(Boolean)
       .join(' · ');
-    if (issue.diagnostic?.source?.startsWith('identity')) {
-      const { document, patientName, clinicalEpisodeId, source } = issue.diagnostic;
-      if (clinicalEpisodeId !== episode || !document || !patientName) continue;
-      const evidence =
-        source === 'identity'
-          ? identityEvidence(patient, document, patientName)
-          : fingerprint([source, document, patientName]);
-      const prior = patient.identityReview;
-      add({
-        kind: 'identity',
-        bed,
-        episode,
-        patient,
-        crib: false,
-        runId,
-        incoming,
-        evidence,
-        identity:
-          source === 'identity'
-            ? {
-                localDocument:
-                  prior?.episode === episode && prior.evidence === evidence
-                    ? prior.localDocument
-                    : patient.rut,
-                sourceDocument: document,
-                sourceName: patientName,
-              }
-            : undefined,
-        guide:
-          source === 'identity'
-            ? 'Comprueba el RUT del paciente antes de continuar.'
-            : 'Difieren el RUT y la fecha de nacimiento. Comprueba ambos datos en origen.',
-      });
+    if (diagnostic?.source?.startsWith('identity')) {
+      const question = identityQuestion(target.patient, diagnostic);
+      if (question) add({ kind: 'identity', ...target, incoming, ...question });
       continue;
     }
-    const linkedCrib = issue.reason === 'crib-conflict-blocks-discharge';
     add({
       kind,
-      bed,
-      episode,
-      crib: false,
-      patient,
-      runId,
+      ...target,
       guide,
-      linkedCrib,
+      linkedCrib: issue.reason === 'crib-conflict-blocks-discharge',
       incoming,
       evidence: fingerprint([
-        key,
-        issue.bedId,
+        issue.occupancyKey || occupancyKey(target.patient),
+        bedId,
         issue.reason,
-        issue.diagnostic?.clinicalEpisodeId,
+        diagnostic?.clinicalEpisodeId,
         incoming,
-        issue.diagnostic?.sourceTimestamp,
-        issue.diagnostic?.detail,
+        diagnostic?.sourceTimestamp,
+        diagnostic?.detail,
       ]),
     });
   }
   for (const check of event?.structuralReview?.movementChecks ?? []) {
     const { bedId, reportedBedId } = check;
-    const bed = reportedBedId ? bedId : dischargeBed(record, bedId, check.occupancyKey);
-    if (!bed) continue;
-    const patient = record.beds[bed];
-    const episode = patient?.clinicalEpisodeId;
-    if (
-      !patient ||
-      !episode ||
-      occupancyKey(patient) !== check.occupancyKey ||
-      !findEpisode(episode)
-    )
-      continue;
     const kind = reportedBedId ? 'bed' : 'discharge';
+    const target = occupant(kind, bedId, check.occupancyKey);
+    if (!target) continue;
+    const { bed, episode } = target;
     if (!reportedBedId && items.has(JSON.stringify([kind, bed, false, episode]))) continue;
     add({
       kind,
-      bed,
-      patient,
-      episode,
-      runId,
-      crib: false,
+      ...target,
       evidence: fingerprint([
         check.occupancyKey,
         reportedBedId ? bed : '',
@@ -379,7 +365,7 @@ export function recoveryCases(record: DailyRecord | null | undefined): RecoveryC
         : 'El paciente no aparece en la última lista completa de Ficha Médica. Verifica si sigue hospitalizado.',
     });
   }
-  const unresolved = [...items.values()].filter(pending);
+  const unresolved = [...items.values()].filter(item => !alreadyAnswered(item, record));
   const disputed = new Set(unresolved.filter(i => i.kind === 'identity').map(i => i.episode));
   return unresolved
     .filter(i => i.kind === 'identity' || !disputed.has(i.episode))

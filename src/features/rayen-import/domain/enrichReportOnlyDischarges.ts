@@ -7,7 +7,6 @@ import {
   normalizeRut,
 } from '@/utils/rutUtils';
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
-import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
@@ -17,7 +16,7 @@ import {
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { reportRowStamp, parsePrintedReportStamp } from './egresoReportPolicy';
+import { reportRowStamp, correctedReportClock, reportClocks } from './egresoReportStamps';
 import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 import {
@@ -56,33 +55,14 @@ const exactTime = (timestamp: string): string => timestamp.slice(11, 16);
 const censusDay = (timestamp: string): string | undefined =>
   resolveClinicalDayForDateTime(exactDay(timestamp), exactTime(timestamp));
 
-/** Matches a verified candidate's Rapa Nui clock against a bulk row's printed or converted clock. */
-const matchesRowReportClock = (row: EgresoReportRow, candidate: EgresoReportRow): boolean => {
-  const candidateTime = candidate.correctedTime;
-  const candidateCalendarDay =
-    candidate.correctedCalendarDay ??
-    (candidate.correctedDay && candidateTime
-      ? calendarDateForMovement(candidate.correctedDay, candidateTime)
-      : undefined);
-  if (!candidateCalendarDay || !candidateTime) return false;
-
-  const printed = parsePrintedReportStamp(row.fechaEgreso);
-  if (printed && candidateCalendarDay === printed.day && candidateTime === printed.time) {
-    return true;
-  }
-
-  const stamped = reportRowStamp(row);
-  const convertedCalendarDay =
-    stamped.correctedCalendarDay ??
-    (stamped.correctedDay && stamped.correctedTime
-      ? calendarDateForMovement(stamped.correctedDay, stamped.correctedTime)
-      : undefined);
-  return Boolean(
-    convertedCalendarDay &&
-    stamped.correctedTime &&
-    candidateCalendarDay === convertedCalendarDay &&
-    candidateTime === stamped.correctedTime
-  );
+const addEpisode = <K, T extends { encounterId?: string }>(
+  index: Map<K, T[]>,
+  key: K,
+  entry: T
+) => {
+  const entries = index.get(key);
+  if (!entries) index.set(key, [entry]);
+  else if (!entries.some(other => other.encounterId === entry.encounterId)) entries.push(entry);
 };
 
 // Jasper repeats one administrative event for each principal diagnosis. This only groups
@@ -120,12 +100,7 @@ const enrichFromGestionCamas = async (
   dependencies: ReportOnlyDischargeDependencies
 ): Promise<EgresoReportRow[]> => {
   const digitRowKey = (row: EgresoReportRow): string => {
-    if (
-      row.encounterId ||
-      isPavilionRecoveryLocation(row.bedLabel) ||
-      hasPassportShapeBeforeLetterRule(row.run)
-    )
-      return '';
+    if (isPavilionRecoveryLocation(row.bedLabel)) return '';
     const run = normalizeRut(row.run);
     const { correctedDay } = reportRowStamp(row);
     // Unzoned bulk cells may already use the island clock. Either interpretation may locate
@@ -137,9 +112,6 @@ const enrichFromGestionCamas = async (
     const day = local && censusDay(local) === reportDate ? reportDate : correctedDay;
     return run && day && (dependencies.allReportDays || day === reportDate) ? `${run}|${day}` : '';
   };
-  // A letter other than the final K makes the document a passport: its digits never query a RUN.
-  const rowKey = (row: EgresoReportRow): string =>
-    hasNonRutLetter(row.run) ? '' : digitRowKey(row);
   const exactCandidatesByIdentity = new Map<string, PreviousCensusEgresoCandidate[]>();
   for (const candidate of dependencies.previousCensusCandidates ?? []) {
     const identity = previousCensusEgresoIdentity(
@@ -148,33 +120,28 @@ const enrichFromGestionCamas = async (
       candidate.dischargeDay ?? reportDate
     );
     if (!identity) continue;
-    const existing = exactCandidatesByIdentity.get(identity) ?? [];
-    if (!existing.some(entry => entry.encounterId === candidate.encounterId)) {
-      exactCandidatesByIdentity.set(identity, [...existing, candidate]);
-    }
+    addEpisode(exactCandidatesByIdentity, identity, candidate);
   }
   const exactCandidatesByRow = new Map<EgresoReportRow, PreviousCensusEgresoCandidate[]>();
-  for (const row of rows) {
-    // The census's own episode for this person (digits, name and day) is asked by episode, not
-    // by digits: a document with a letter in the middle keeps this route.
-    if (hasPassportShapeBeforeLetterRule(row.run) || row.encounterId) continue;
-    const identity = previousCensusEgresoRowIdentity(row);
-    const candidates = exactCandidatesByIdentity.get(identity);
-    if (!candidates?.length) continue;
-    const pendingCandidates = candidates.filter(
-      candidate => !dependencies.alreadyApplied?.(row, candidate)
-    );
-    if (pendingCandidates.length > 0) {
-      exactCandidatesByRow.set(row, pendingCandidates);
-    }
-  }
-
   const keys = new Map<string, EgresoReportRow>();
   const ambiguousKeys = new Set<string>();
+  const digitKeys = new Map<EgresoReportRow, string>();
   for (const row of rows) {
-    if (exactCandidatesByRow.has(row)) continue;
-    const key = rowKey(row);
-    if (!key || ambiguousKeys.has(key) || dependencies.alreadyApplied?.(row)) continue;
+    if (row.encounterId || hasPassportShapeBeforeLetterRule(row.run)) continue;
+    // Try the census episode first, even for a document with an internal letter.
+    const pending = exactCandidatesByIdentity
+      .get(previousCensusEgresoRowIdentity(row))
+      ?.filter(candidate => !dependencies.alreadyApplied?.(row, candidate));
+    if (pending?.length) {
+      exactCandidatesByRow.set(row, pending);
+      continue;
+    }
+    const key = digitRowKey(row);
+    if (!key) continue;
+    // Foreign documents can require review, but must never query by digits.
+    digitKeys.set(row, key);
+    if (hasNonRutLetter(row.run) || ambiguousKeys.has(key) || dependencies.alreadyApplied?.(row))
+      continue;
     if (keys.has(key) && !sameDischargeEvent(keys.get(key)!, row)) {
       keys.delete(key);
       ambiguousKeys.add(key);
@@ -184,11 +151,6 @@ const enrichFromGestionCamas = async (
   }
   const enrichedByKey = new Map<string, EgresoReportRow>();
   const verifiedByRow = new Map<EgresoReportRow, EgresoReportRow[]>();
-  // Such a row used to be looked up by its digits. It no longer is, and unless the census's own
-  // episode confirms the discharge it waits for review, exactly where that lookup applied (a row
-  // of this report's day): rows it never covered keep their previous handling.
-  const needsReviewAsForeignLetterDocument = (row: EgresoReportRow): boolean =>
-    hasNonRutLetter(row.run) && Boolean(digitRowKey(row));
   const unverified = (row: EgresoReportRow): EgresoReportRow => ({
     ...row,
     exactEpisodeVerification: 'unverified',
@@ -199,15 +161,20 @@ const enrichFromGestionCamas = async (
     if (matches.length <= 1) return undefined;
     // Two verified discharges of the same person on one day only resolve when one uniquely
     // matches this row's printed or island-converted calendar clock; ties stay unverified.
-    const clockMatches = matches.filter(candidate => matchesRowReportClock(row, candidate));
+    const { printed, converted } = reportClocks(row);
+    const clockMatches = matches.filter(candidate => {
+      const clock = correctedReportClock(candidate);
+      return clock && (clock === printed || clock === converted);
+    });
     return clockMatches.length === 1 ? clockMatches[0] : undefined;
   };
   const withVerificationState = (row: EgresoReportRow): EgresoReportRow => {
     if (exactCandidatesByRow.has(row)) {
       return resolveVerifiedRow(row) ?? unverified(row);
     }
-    const key = rowKey(row);
-    if (!key) return needsReviewAsForeignLetterDocument(row) ? unverified(row) : row;
+    const key = digitKeys.get(row);
+    if (!key) return row;
+    if (hasNonRutLetter(row.run)) return unverified(row);
     const enriched = enrichedByKey.get(key);
     return enriched ? { ...enriched, diagnostico: row.diagnostico } : unverified(row);
   };
@@ -348,10 +315,7 @@ const enrichFromGestionCamas = async (
             : { dischargeStatus: evidence.isDead ? ('Fallecido' as const) : ('Vivo' as const) }),
         };
         if (target.encounterId) {
-          const verified = verifiedByRow.get(row) ?? [];
-          if (!verified.some(entry => entry.encounterId === enriched.encounterId)) {
-            verifiedByRow.set(row, [...verified, enriched]);
-          }
+          addEpisode(verifiedByRow, row, enriched);
         } else {
           enrichedByKey.set(key, enriched);
         }

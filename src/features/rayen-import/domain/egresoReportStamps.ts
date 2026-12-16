@@ -77,18 +77,33 @@ export const reportRowStamp = (row: EgresoReportRow): CorrectedEgresoFields =>
   correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime, row.correctedCalendarDay);
 
 /** Reads the unzoned calendar day and HH:MM literally printed in a Gestión de Camas cell. */
-export const parsePrintedReportStamp = (raw: string): { day: string; time: string } | null => {
+const printedReportClock = (raw: string): string | undefined => {
   const dmy = raw.match(/^\s*(\d{2})[-/](\d{2})[-/](\d{4})[\sT]+(\d{2}:\d{2})/);
-  if (dmy?.[1] && dmy[2] && dmy[3] && dmy[4]) {
-    return { day: `${dmy[3]}-${dmy[2]}-${dmy[1]}`, time: dmy[4] };
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4]}`;
   }
   // clinical-clock-allow raw-offset-clock: Unzoned bulk report cell compared strictly against stored hospital wall clocks.
   const iso = raw.match(/^\s*(\d{4})-(\d{2})-(\d{2})[\sT]+(\d{2}:\d{2})/);
-  if (iso?.[1] && iso[2] && iso[3] && iso[4]) {
-    return { day: `${iso[1]}-${iso[2]}-${iso[3]}`, time: iso[4] };
-  }
-  return null;
+  return iso ? `${iso[1]}-${iso[2]}-${iso[3]}T${iso[4]}` : undefined;
 };
+
+// A bulk row can use either the printed or island clock. Keep the calendar
+// day with the time so two exits around midnight cannot be mistaken for one.
+export const correctedReportClock = ({
+  correctedCalendarDay,
+  correctedDay,
+  correctedTime,
+}: CorrectedEgresoFields) => {
+  if (!correctedTime) return;
+  const day =
+    correctedCalendarDay ?? (correctedDay && calendarDateForMovement(correctedDay, correctedTime));
+  return day ? `${day}T${correctedTime}` : undefined;
+};
+
+export const reportClocks = (row: EgresoReportRow, corrected = reportRowStamp(row)) => ({
+  printed: printedReportClock(row.fechaEgreso),
+  converted: correctedReportClock(corrected),
+});
 
 const timeFrom = (raw?: string): string | undefined => {
   // clinical-clock-allow raw-offset-clock: Report scale and discharge clocks are already unzoned hospital-local evidence.

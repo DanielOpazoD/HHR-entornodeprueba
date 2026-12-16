@@ -14,13 +14,13 @@ export {
   correctedStamp,
   reportRowStamp,
   isLaterEgresoRow,
-  parsePrintedReportStamp,
   reportEgresoFromRow,
   reportPredatesAdmission,
   resolveReportDischarge,
   type ReportEgresoStamp,
 } from './egresoReportStamps';
 export {
+  resolveReportedOccupant,
   findOccupiedBed,
   findOccupiedClinicalCrib,
   hasRecordedMovement,

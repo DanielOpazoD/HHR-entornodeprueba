@@ -390,7 +390,7 @@ describe('egreso report eligibility', () => {
     expect(unlinked[0]?.code).toBeUndefined();
   });
 
-  it('una fecha de egreso inválida para un ocupante conocido conserva su cama en el conflicto (no bloquea todo el censo)', () => {
+  it('conserva la cama conocida y cuenta cada conflicto de fecha una vez, en orden y sin mutar el plan', () => {
     const record: DailyRecord = {
       date: '2026-09-02',
       beds: {
@@ -422,10 +422,18 @@ describe('egreso report eligibility', () => {
       fechaEgreso: 'sin fecha',
     };
 
-    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), [row], record);
+    const plan = createEmptyCensusImportDiff(false);
+    const other = { ...row, run: '11.111.111-1', patientName: 'Otro paciente' };
+    const result = selectEligibleEgresoRows(plan, [row, other, { ...row }], record);
+
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.summary.conflicts).toBe(0);
+    expect(result.diff.summary.conflicts).toBe(2);
+    expect(result.diff.conflicts[1]).toMatchObject({ bedId: null, patientName: other.patientName });
+    expect(selectEligibleEgresoRows(result.diff, [row, other], record).diff).toBe(result.diff);
 
     expect(result.rows).toEqual([]);
-    expect(result.diff.conflicts).toHaveLength(1);
+    expect(result.diff.conflicts).toHaveLength(2);
     expect(result.diff.conflicts[0]).toMatchObject({
       bedId: 'H4C2',
       patientName: 'Paciente Con Fecha Rota',
