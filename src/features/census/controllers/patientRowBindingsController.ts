@@ -1,47 +1,31 @@
-import type { PatientData } from '@/types/domain/patient';
-import type { BedDefinition, BedType } from '@/types/domain/beds';
-import type { UserRole } from '@/types/authRoleTypes';
 import type {
   PatientActionMenuIndicators,
-  RowMenuAlign,
+  PatientRowProps,
 } from '@/features/census/components/patient-row/patientRowContracts';
 import type {
   PatientRowBindings,
   PatientRowRuntime,
 } from '@/features/census/components/patient-row/patientRowRuntimeContracts';
-import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
 import { resolvePatientRowIndicators } from '@/features/census/controllers/patientRowIndicatorsController';
 import { buildPatientMainRowViewState } from '@/features/census/controllers/patientRowMainViewController';
 import { canSetArbitraryAdmissionDate } from '@/shared/access/operationalAccessPolicy';
 
-export interface PatientRowBindingsInput {
-  bed: BedDefinition;
-  bedType: BedType;
-  data: PatientData;
-  currentDateString: string;
-  readOnly: boolean;
-  clinicalEditingDisabled?: boolean;
-  actionMenuAlign: RowMenuAlign;
-  isSubRow: boolean;
-  role?: UserRole;
-  accessProfile?: CensusAccessProfile;
+type PatientRowBindingsInput = Omit<PatientRowProps, 'onAction' | 'getRecordLastUpdated'> & {
   indicators?: PatientActionMenuIndicators;
-  style?: React.CSSProperties;
-}
+  runtime: PatientRowRuntime;
+};
 
-export const buildPatientRowBindings = (
-  input: PatientRowBindingsInput & { runtime: PatientRowRuntime }
-): PatientRowBindings => {
+export const buildPatientRowBindings = (input: PatientRowBindingsInput): PatientRowBindings => {
   const {
     bed,
     bedType,
     data,
     currentDateString,
-    readOnly,
+    readOnly = false,
     clinicalEditingDisabled = false,
-    actionMenuAlign,
-    isSubRow,
+    actionMenuAlign = 'top',
+    isSubRow = false,
     role,
     accessProfile,
     style,
@@ -71,17 +55,23 @@ export const buildPatientRowBindings = (
     patientName: data.patientName,
   });
 
+  const sharedRowProps = {
+    data,
+    currentDateString,
+    readOnly,
+    clinicalEditingDisabled,
+    accessProfile,
+    style,
+    onOpenDemographics: runtime.uiState.openDemographics,
+    onOpenHistory: runtime.uiState.openHistory,
+  };
+
   return {
     mainRowProps: {
+      ...sharedRowProps,
       bed,
       bedType,
-      data,
-      currentDateString,
-      style,
-      readOnly,
-      clinicalEditingDisabled,
       actionMenuAlign,
-      accessProfile,
       isBlocked: runtime.rowState.isBlocked,
       isEmpty: runtime.rowState.isEmpty,
       hasCompanion: runtime.rowState.hasCompanion,
@@ -90,11 +80,9 @@ export const buildPatientRowBindings = (
       indicators: resolvedIndicators,
       mainRowViewState,
       onAction: runtime.handleAction,
-      onOpenDemographics: runtime.uiState.openDemographics,
       onOpenClinicalDocuments: runtime.uiState.openClinicalDocuments,
       onOpenExamRequest: runtime.uiState.openExamRequest,
       onOpenImagingRequest: runtime.uiState.openImagingRequest,
-      onOpenHistory: runtime.uiState.openHistory,
       onToggleMode: runtime.bedConfigActions.toggleBedMode,
       onToggleCompanion: runtime.bedConfigActions.toggleCompanionCrib,
       onToggleClinicalCrib: runtime.bedConfigActions.toggleClinicalCrib,
@@ -103,14 +91,7 @@ export const buildPatientRowBindings = (
       onChange: runtime.handlers.mainInputChangeHandlers,
     },
     subRowProps: {
-      data,
-      currentDateString,
-      readOnly,
-      clinicalEditingDisabled,
-      accessProfile,
-      style,
-      onOpenDemographics: runtime.uiState.openDemographics,
-      onOpenHistory: runtime.uiState.openHistory,
+      ...sharedRowProps,
       onRemoveClinicalCrib: runtime.bedConfigActions.removeClinicalCrib,
       onChange: runtime.handlers.cribInputChangeHandlers,
     },
