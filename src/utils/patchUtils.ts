@@ -5,6 +5,20 @@
 
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
+/** A field or one of its children. Wildcards belong to the write contract, not to a field name. */
+export const isPathWithin = (path: string, root: string): boolean =>
+  path === root || path.startsWith(`${root}.`);
+
+export const pathsOverlap = (left: string, right: string): boolean =>
+  isPathWithin(left, right) || right.startsWith(`${left}.`);
+
+/** Read literal field names, including array properties, exactly as captured by a pending patch. */
+export const readPatchPath = (record: unknown, path: string): unknown =>
+  path.split('.').reduce<unknown>((value, segment) => {
+    if (!value || typeof value !== 'object') return undefined;
+    return (value as Record<string, unknown>)[segment];
+  }, record);
+
 /**
  * Applies dot-notation updates to an object using structural sharing.
  * This ensures that unchanged branches of the object tree keep their references,

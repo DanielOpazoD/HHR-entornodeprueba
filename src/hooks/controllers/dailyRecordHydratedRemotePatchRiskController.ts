@@ -1,3 +1,4 @@
+import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { isHydratedAdmissionFollowUpClinicalPatch } from '@/hooks/controllers/dailyRecordHydratedAdmissionFollowUpController';
@@ -38,9 +39,6 @@ export type HydratedRemoteClinicalFieldLocksByBedId = Record<
 >;
 
 const VISIBLE_EPISODE_FIELDS = new Set(['rut', 'patientName', 'admissionDate', 'firstSeenDate']);
-const MOVEMENT_LIST_KEYS = new Set(['discharges', 'transfers', 'cma']);
-
-const isMovementListPatchPath = (path: string): boolean => MOVEMENT_LIST_KEYS.has(path);
 
 /** Own fields whose value differs between two versions of the same object. */
 const changedOwnFields = (previous: object, hydrated: object): string[] => {
@@ -158,7 +156,7 @@ export const classifyHydratedRemotePatchRisk = ({
 
   const attemptedPaths = Object.keys(attemptedPatch);
   for (const attemptedPath of attemptedPaths) {
-    if (isMovementListPatchPath(attemptedPath)) {
+    if (isMovementField(attemptedPath)) {
       continue;
     }
 

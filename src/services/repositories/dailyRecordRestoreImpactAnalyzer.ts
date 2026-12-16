@@ -1,3 +1,7 @@
+import {
+  MOVEMENT_FIELDS,
+  type MovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
@@ -11,8 +15,6 @@ interface AnalyzeDailyRecordRestoreImpactInput {
   current: DailyRecord | null | undefined;
   selectedSnapshot: DailyRecord;
 }
-
-type MovementField = 'discharges' | 'transfers' | 'cma';
 
 type MovementLike = {
   id?: string | number;
@@ -28,7 +30,6 @@ type MedicalEntryLike = {
   note?: unknown;
 };
 
-const MOVEMENT_FIELDS: MovementField[] = ['discharges', 'transfers', 'cma'];
 const HANDOFF_NOTE_FIELDS = ['handoffNoteDayShift', 'handoffNoteNightShift'] as const;
 const HANDOFF_NOVEDADES_FIELDS = [
   'handoffNovedadesDayShift',
@@ -66,7 +67,7 @@ const resolvePatientKey = (patient: Partial<PatientData> | undefined): string =>
   return name ? `name:${name}` : '';
 };
 
-const resolveMovementKey = (movement: MovementLike): string => {
+const resolveMovementField = (movement: MovementLike): string => {
   const id = normalizeId(movement.id);
   if (id) return `id:${id}`;
   const rut = normalizeIdentity(movement.rut);
@@ -82,7 +83,7 @@ const collectMovementsByKey = (
 ): Map<string, MovementLike> => {
   const items = new Map<string, MovementLike>();
   getMovementItems(record, field).forEach(movement => {
-    const key = resolveMovementKey(movement);
+    const key = resolveMovementField(movement);
     if (key) items.set(key, movement);
   });
   return items;
@@ -100,7 +101,7 @@ const collectMovementImpacts = ({
     const selectedByKey = collectMovementsByKey(selectedSnapshot, field);
 
     getMovementItems(current, field).forEach(currentMovement => {
-      const key = resolveMovementKey(currentMovement);
+      const key = resolveMovementField(currentMovement);
       if (!key) return;
       const selectedMovement = selectedByKey.get(key);
       const patientName = normalizeText(currentMovement.patientName);

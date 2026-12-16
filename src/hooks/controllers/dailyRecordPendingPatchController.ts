@@ -2,7 +2,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
-import { applyPatches } from '@/utils/patchUtils';
+import { applyPatches, pathsOverlap, readPatchPath } from '@/utils/patchUtils';
 import { isPlainObject } from '@/utils/recordGuards';
 import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
@@ -12,7 +12,6 @@ import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,
 } from '@/services/storage/indexeddb/indexedDbRecordEvents';
-import { pathsOverlap } from '@/services/storage/sync/dayTaskReplayGuard';
 import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 
 export { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY };
@@ -34,8 +33,6 @@ type PendingPatchStore = Record<string, PendingPatchEntry[]>;
 const pendingPatchRegistry = new Map<string, Map<string, PendingPatchEntry>>();
 let pendingPatchSequence = 0;
 
-const getNow = (): number => Date.now();
-
 const isTrackableExplicitCensusPath = (path: string): boolean => {
   const parts = path.split('.');
   const [root, bedId, field] = parts;
@@ -45,13 +42,11 @@ const isTrackableExplicitCensusPath = (path: string): boolean => {
 };
 
 const filterTrackableExplicitCensusPatch = (patch: DailyRecordPatch): DailyRecordPatch => {
-  const filteredPatch: Record<string, unknown> = {};
-  Object.entries(patch as Record<string, unknown>).forEach(([path, value]) => {
-    if (isTrackableExplicitCensusPath(path)) {
-      filteredPatch[path] = value;
-    }
-  });
-  return filteredPatch as DailyRecordPatch;
+  const tracked: DailyRecordPatch = {};
+  for (const path of Object.keys(patch)) {
+    if (isTrackableExplicitCensusPath(path)) tracked[path] = patch[path];
+  }
+  return tracked;
 };
 
 const normalizePersistedEntry = (value: unknown, now: number): PendingPatchEntry | undefined => {
@@ -131,7 +126,7 @@ const readPersistedStore = (): PendingPatchStore => {
       return {};
     }
 
-    const now = getNow();
+    const now = Date.now();
     let mutated = false;
     const store = Object.entries(parsed).reduce<PendingPatchStore>((acc, [date, entries]) => {
       if (!Array.isArray(entries)) {
@@ -187,7 +182,7 @@ const writePersistedEntriesForDate = (date: string, entries: PendingPatchEntry[]
 };
 
 const getPendingEntriesForDate = (date: string): PendingPatchEntry[] => {
-  const now = getNow();
+  const now = Date.now();
   const memoryEntries = getMemoryEntriesForDate(date)
     .map(entry => normalizePersistedEntry(entry, now))
     .filter((entry): entry is PendingPatchEntry => Boolean(entry));
@@ -214,14 +209,6 @@ const removePendingEntry = (date: string, id: string): void => {
   writeMemoryEntriesForDate(date, entries);
   writePersistedEntriesForDate(date, entries);
 };
-
-const getPatchPathValue = (record: DailyRecord, path: string): unknown =>
-  path.split('.').reduce<unknown>((value, segment) => {
-    if (!value || typeof value !== 'object') {
-      return undefined;
-    }
-    return (value as Record<string, unknown>)[segment];
-  }, record);
 
 // Keep the authored path for outbox release. Only the display follows a transfer.
 // On a second read the original bed may already belong to a different patient.
@@ -258,7 +245,7 @@ export const registerPendingDailyRecordPatch = (
     return () => {};
   }
 
-  const now = getNow();
+  const now = Date.now();
   const mutationIdentity = buildSyncMutationIdentity();
   const episodeByBed: Record<string, string> = {};
   for (const path of Object.keys(trackedPatch)) {
@@ -371,7 +358,7 @@ export const releaseConfirmedPendingDailyRecordPatches = (
     const patch: Record<string, unknown> = {};
     for (const [path, value] of Object.entries(entry.patch)) {
       const target = pendingTarget(entry, path, incomingRecord, previousRecord);
-      if (!target || arePatchValuesDeepEqual(getPatchPathValue(incomingRecord, target), value)) {
+      if (!target || arePatchValuesDeepEqual(readPatchPath(incomingRecord, target), value)) {
         changed = true;
         continue;
       }

@@ -1,7 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { applyPatches } from '@/utils/patchUtils';
+import { applyPatches, isPathWithin, pathsOverlap } from '@/utils/patchUtils';
 
 describe('patchUtils', () => {
+  it('distinguishes a whole bed from a sibling field or another bed with a similar ID', () => {
+    const note = 'beds.R1.clinicalCrib.pathology';
+    expect(isPathWithin(note, 'beds.R1')).toBe(true);
+    expect(isPathWithin('beds.R1', note)).toBe(false);
+    expect(pathsOverlap('beds.R1', note)).toBe(true);
+    expect(pathsOverlap(note, note)).toBe(true);
+    expect(pathsOverlap(note, 'beds.R1.pathology')).toBe(false);
+    expect(pathsOverlap('beds.R1', 'beds.R10.pathology')).toBe(false);
+    expect(pathsOverlap('*', note)).toBe(false);
+  });
+
   it('should update a simple top-level property', () => {
     const obj = { name: 'Old', age: 30 };
     const patches = { name: 'New' };

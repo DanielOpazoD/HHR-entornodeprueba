@@ -1,10 +1,11 @@
+import { isPathWithin } from '@/utils/patchUtils';
 import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
 import { isPlainObject } from '@/utils/recordGuards';
 import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
-import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
+import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 
 const CLINICAL_CRIB_ROOT_PATH = /^beds\.([^.]+)\.clinicalCrib$/;
 
@@ -29,16 +30,13 @@ const stripServerOwnedFieldsFromClinicalCribCreates = (
   if (createdCribPrefixes.length === 0) return flattenedData;
 
   const nextData = { ...flattenedData };
-  createdCribPrefixes.forEach(prefix => {
-    RAYEN_OWNED_CLINICAL_FIELDS.forEach(field => {
-      const fieldPath = `${prefix}.${field}`;
-      Object.keys(nextData).forEach(path => {
-        if (path === fieldPath || path.startsWith(`${fieldPath}.`)) {
-          delete nextData[path];
-        }
-      });
-    });
-  });
+  for (const path of Object.keys(nextData)) {
+    for (const prefix of createdCribPrefixes) {
+      if (!path.startsWith(`${prefix}.`)) continue;
+      const field = path.slice(prefix.length + 1).split('.', 1)[0];
+      if (field && isRayenOwnedClinicalField(field)) delete nextData[path];
+    }
+  }
   return nextData;
 };
 
@@ -72,13 +70,14 @@ const flattenClinicalAwareDailyRecordPatch = (
   const result: Record<string, unknown> = {};
   const atomicRoots: string[] = [];
   const walk = (value: unknown, parts: string[]): void => {
-    if (isClinicalAuthorityCallablePatchPath(parts.join('.'))) {
-      atomicRoots.push(parts.join('.'));
-      result[parts.join('.')] = value;
+    const path = parts.join('.');
+    if (isClinicalAuthorityCallablePatchPath(path)) {
+      atomicRoots.push(path);
+      result[path] = value;
       return;
     }
-    if (value !== null && typeof value === 'object' && !Array.isArray(value) && parts.length < 4) {
-      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    if (parts.length < 4 && isPlainObject(value)) {
+      for (const [key, nested] of Object.entries(value)) {
         walk(nested, [...parts, ...key.split('.')]);
       }
     }
@@ -88,7 +87,7 @@ const flattenClinicalAwareDailyRecordPatch = (
   }
   if (atomicRoots.length === 0) return flattened;
   for (const [path, value] of Object.entries(flattened)) {
-    if (!atomicRoots.some(root => path === root || path.startsWith(`${root}.`))) {
+    if (!atomicRoots.some(root => isPathWithin(path, root))) {
       result[path] = value;
     }
   }

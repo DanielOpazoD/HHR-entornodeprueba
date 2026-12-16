@@ -1,3 +1,4 @@
+import { isPathWithin, pathsOverlap } from '@/utils/patchUtils';
 import { getValueAtPath } from '@/services/repositories/conflictResolutionUtils';
 import { resolveOptionalBaseRevision } from './syncTaskContractPolicy';
 import { isRecord } from '@/utils/recordGuards';
@@ -135,12 +136,6 @@ export const storedFieldWrites = (remoteData: Record<string, unknown>): FieldWri
   return [...recorded, ...lastWrite];
 };
 
-const overlaps = (written: string, path: string): boolean =>
-  written === '*' ||
-  written === path ||
-  written.startsWith(`${path}.`) ||
-  path.startsWith(`${written}.`);
-
 /**
  * Whether the newest write touching `path` is one of `ids` (this task's earlier edits), credible,
  * wrote this very field and left the value it stored there. Otherwise the field is decided by its
@@ -152,7 +147,7 @@ export const isLastWrittenBy = (
   ids: string[],
   remoteData: Record<string, unknown>
 ): boolean => {
-  const touching = writes.filter(write => overlaps(write.path, path));
+  const touching = writes.filter(write => write.path === '*' || pathsOverlap(write.path, path));
   const newest = Math.max(-1, ...touching.map(write => write.revision));
   const last = touching.filter(write => write.revision === newest);
   return (
@@ -182,7 +177,7 @@ export const isWrittenElsewhereSince = (
 ): boolean =>
   writes.some(
     write =>
-      (write.path === path || write.path.startsWith(`${path}.`)) &&
+      isPathWithin(write.path, path) &&
       write.revision > seen &&
       !(write.mutationId !== undefined && ids.includes(write.mutationId)) &&
       !(clientId !== undefined && write.clientId === clientId)
