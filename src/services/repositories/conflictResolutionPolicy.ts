@@ -1,7 +1,7 @@
 import { MAX_RAYEN_SYNC_HISTORY, type RayenSyncEvent } from '@/types/domain/rayenSync';
 import { resolveConflictDomainContextForPath } from '@/services/repositories/conflictResolutionDomainPolicy';
 import {
-  hasPatientFieldSyncOwnership,
+  resolvePatientFieldSyncOwnership,
   resolveBedFieldFromPath,
 } from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
 
@@ -34,45 +34,11 @@ export interface ScalarPolicyDecision {
 
 const ROOT_REMOTE_PRIORITY_FIELDS = new Set(['dateTimestamp', 'schemaVersion']);
 
-export const isClinicalCensusRemotePriorityField = (field: string): boolean =>
-  hasPatientFieldSyncOwnership(field, 'remoteCanonical');
-
-export const isLocalNarrativePatientField = (field: string): boolean =>
-  hasPatientFieldSyncOwnership(field, 'localNarrative');
-
-export const isAdminRemotePatientField = (field: string): boolean =>
-  hasPatientFieldSyncOwnership(field, 'adminRemote');
-
-const isEmptyClinicalValue = (value: unknown): boolean =>
+export const isEmptyClinicalValue = (value: unknown): boolean =>
   value === '' ||
   value === null ||
   value === undefined ||
   (Array.isArray(value) && value.length === 0);
-
-export const RECORD_STRUCTURAL_FIELDS = new Set([
-  'date',
-  'beds',
-  'discharges',
-  'transfers',
-  'cma',
-  'nurses',
-  'nursesDayShift',
-  'nursesNightShift',
-  'tensDayShift',
-  'tensNightShift',
-  'activeExtraBeds',
-  'rayenSyncHistory',
-  'rayenBedCollisionResolutions',
-  'handoffDayChecklist',
-  'handoffSharedChecklist',
-  'handoffNightChecklist',
-  'medicalHandoffBySpecialty',
-  'medicalSignature',
-  'medicalSignatureByScope',
-  'medicalHandoffSentAtByScope',
-  'medicalSignatureLinkTokenByScope',
-  'lastUpdated',
-]);
 
 export const decideScalarByPolicy = (
   path: string,
@@ -106,34 +72,17 @@ export const decideScalarByPolicy = (
   }
 
   const patientField = resolveBedFieldFromPath(path);
-  if (patientField) {
-    if (isClinicalCensusRemotePriorityField(patientField)) {
-      if (isEmptyClinicalValue(local) && !isEmptyClinicalValue(remote)) {
-        return {
-          value: remote,
-          winner: 'remote',
-          reason: 'clinical_remote_non_empty_fallback',
-        };
-      }
-      return {
-        value: remote,
-        winner: 'remote',
-        reason: 'clinical_census_remote_priority',
-      };
+  const ownership = patientField && resolvePatientFieldSyncOwnership(patientField);
+  if (ownership === 'remoteCanonical' || ownership === 'localNarrative') {
+    if (isEmptyClinicalValue(local) && !isEmptyClinicalValue(remote)) {
+      return { value: remote, winner: 'remote', reason: 'clinical_remote_non_empty_fallback' };
     }
-    if (isLocalNarrativePatientField(patientField)) {
-      if (isEmptyClinicalValue(local) && !isEmptyClinicalValue(remote)) {
-        return {
-          value: remote,
-          winner: 'remote',
-          reason: 'clinical_remote_non_empty_fallback',
-        };
-      }
-      return { value: local, winner: 'local', reason: 'clinical_local_priority' };
-    }
-    if (isAdminRemotePatientField(patientField)) {
-      return { value: remote, winner: 'remote', reason: 'admin_remote_priority' };
-    }
+    return ownership === 'remoteCanonical'
+      ? { value: remote, winner: 'remote', reason: 'clinical_census_remote_priority' }
+      : { value: local, winner: 'local', reason: 'clinical_local_priority' };
+  }
+  if (ownership === 'adminRemote') {
+    return { value: remote, winner: 'remote', reason: 'admin_remote_priority' };
   }
 
   if (preferLocalDefault) {

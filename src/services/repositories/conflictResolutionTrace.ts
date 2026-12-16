@@ -1,4 +1,4 @@
-import { ScalarPolicyDecision } from '@/services/repositories/conflictResolutionPolicy';
+import { decideScalarByPolicy } from '@/services/repositories/conflictResolutionPolicy';
 
 export type ConflictResolutionStrategy =
   | 'scalar_policy'
@@ -39,12 +39,26 @@ export const createConflictResolutionTraceContext = (): ConflictResolutionTraceC
   };
 };
 
-export const traceFromScalarDecision = (
+export const resolveScalarWithTrace = (
   path: string,
-  decision: ScalarPolicyDecision
+  remote: unknown,
+  local: unknown,
+  preferLocal: boolean,
+  trace?: ConflictResolutionTraceContext
+): unknown => {
+  const { value, winner, reason } = decideScalarByPolicy(path, remote, local, preferLocal);
+  trace?.add({ path, strategy: 'scalar_policy', winner, reason });
+  return value;
+};
+
+export const staleEpisodeTrace = (
+  path: string,
+  narrative: boolean
 ): ConflictResolutionTraceEntry => ({
   path,
-  strategy: 'scalar_policy',
-  winner: decision.winner,
-  reason: decision.reason,
+  strategy: narrative ? 'scalar_policy' : 'copy_remote_value',
+  winner: 'remote',
+  reason: narrative
+    ? 'remote_episode_prevents_stale_local_narrative'
+    : 'remote_episode_prevents_stale_local_structured_narrative',
 });

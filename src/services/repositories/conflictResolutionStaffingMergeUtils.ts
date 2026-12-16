@@ -1,35 +1,34 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
-import { dailyRecordFieldSet } from '@/services/repositories/conflictResolutionUtils';
-import {
-  buildCompatibleDayShiftStaffingMirror,
-  resolveStoredDayShiftSlots,
-} from '@/services/staff/dailyRecordStaffing';
+import { resolveStoredDayShiftSlots } from '@/services/staff/dailyRecordStaffing';
 
 const isVacantStaffingSlot = (value: string | null | undefined): boolean => {
   const normalized = String(value ?? '').trim();
   return normalized === '' || normalized === '--' || normalized === 'Vacante';
 };
 
-export const STAFFING_SLOT_ARRAY_FIELDS = dailyRecordFieldSet([
+export const STAFFING_SLOT_ARRAY_FIELDS = [
   'nursesNightShift',
   'tensDayShift',
   'tensNightShift',
-]);
+] as const;
+export type StaffingField = 'nursesDayShift' | (typeof STAFFING_SLOT_ARRAY_FIELDS)[number];
 
-export const mergeFixedStaffingSlots = (
-  remote: string[] = [],
-  local: string[] = [],
+export const resolveStaffingSlotArray = (
+  remote: DailyRecord,
+  local: DailyRecord,
+  path: StaffingField,
   preferLocal: boolean,
-  traceContext?: ConflictResolutionTraceContext,
-  path = '',
+  traceContext: ConflictResolutionTraceContext,
   preservePreferredVacancies = false
 ): string[] => {
-  const preferred = preferLocal ? local : remote;
-  const secondary = preferLocal ? remote : local;
+  const slots = (record: DailyRecord) =>
+    path === 'nursesDayShift' ? resolveStoredDayShiftSlots(record) : record[path] || [];
+  const preferred = slots(preferLocal ? local : remote);
+  const secondary = slots(preferLocal ? remote : local);
   const length = Math.max(preferred.length, secondary.length);
 
-  traceContext?.add({
+  traceContext.add({
     path,
     strategy: 'merge_fixed_staffing_slots',
     winner: 'merged',
@@ -48,47 +47,4 @@ export const mergeFixedStaffingSlots = (
     }
     return isVacantStaffingSlot(secondaryValue) ? preferredValue : secondaryValue;
   });
-};
-
-export const resolveCanonicalDayShiftNurses = (
-  remote: DailyRecord,
-  local: DailyRecord,
-  preferLocal: boolean,
-  traceContext?: ConflictResolutionTraceContext,
-  preservePreferredVacancies = false
-): string[] =>
-  mergeFixedStaffingSlots(
-    resolveStoredDayShiftSlots(remote),
-    resolveStoredDayShiftSlots(local),
-    preferLocal,
-    traceContext,
-    'nursesDayShift',
-    preservePreferredVacancies
-  );
-
-export const resolveStaffingSlotArray = (
-  remote: DailyRecord,
-  local: DailyRecord,
-  root: 'nursesNightShift' | 'tensDayShift' | 'tensNightShift',
-  preferLocal: boolean,
-  traceContext: ConflictResolutionTraceContext,
-  preservePreferredVacancies = false
-): string[] => {
-  return mergeFixedStaffingSlots(
-    remote[root] || [],
-    local[root] || [],
-    preferLocal,
-    traceContext,
-    root,
-    preservePreferredVacancies
-  );
-};
-
-export const buildMergedDayShiftStaffingMirror = (
-  remote: DailyRecord,
-  local: DailyRecord,
-  traceContext: ConflictResolutionTraceContext
-): Pick<DailyRecord, 'nurses' | 'nursesDayShift'> => {
-  const mergedDayShift = resolveCanonicalDayShiftNurses(remote, local, true, traceContext, true);
-  return buildCompatibleDayShiftStaffingMirror(mergedDayShift);
 };

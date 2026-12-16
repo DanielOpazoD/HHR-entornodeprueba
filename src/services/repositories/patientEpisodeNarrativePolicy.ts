@@ -4,7 +4,7 @@ import { buildClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpiso
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { documentIdentityKey } from '@/utils/rutUtils';
 
-const EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS = new Set([
+export const EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS: ReadonlySet<string> = new Set([
   'clinicalEvents',
   'devices',
   'deviceDetails',
@@ -17,49 +17,8 @@ const normalizeEpisodeValue = (value: unknown): string =>
     .trim()
     .toLowerCase();
 
-const resolveEpisodeAnchor = (patient: PatientData | undefined): string =>
-  normalizeEpisodeValue(patient?.firstSeenDate) || normalizeEpisodeValue(patient?.admissionDate);
-
-const resolveEpisodeTime = (patient: PatientData | undefined): string =>
-  normalizeEpisodeValue(patient?.admissionTime);
-
-const resolvePersistedClinicalEpisodeId = (patient: PatientData | undefined): string =>
-  normalizeEpisodeValue(patient?.clinicalEpisodeId);
-
-const resolveDocumentKey = (patient: PatientData | undefined): string =>
-  documentIdentityKey(patient?.rut, patient?.documentType);
-
-const resolveEpisodeTuple = (patient: PatientData | undefined): string => {
-  if (!patient) return '';
-  const documentKey = resolveDocumentKey(patient);
-  const anchor = resolveEpisodeAnchor(patient);
-  if (!documentKey || !anchor) return '';
-  const time = resolveEpisodeTime(patient);
-  return normalizeEpisodeValue(buildClinicalEpisodeKey(documentKey, anchor, time));
-};
-
-const areSameRutEpisode = (
-  remotePatient: PatientData | undefined,
-  localPatient: PatientData | undefined
-): boolean => {
-  const remoteEpisode = resolveEpisodeTuple(remotePatient);
-  const localEpisode = resolveEpisodeTuple(localPatient);
-  if (!remoteEpisode || !localEpisode) {
-    return true;
-  }
-
-  if (remoteEpisode === localEpisode) {
-    return true;
-  }
-
-  const remoteTime = resolveEpisodeTime(remotePatient);
-  const localTime = resolveEpisodeTime(localPatient);
-  if (remoteTime || localTime) {
-    return false;
-  }
-
-  return false;
-};
+const resolveEpisodeAnchor = (patient: PatientData): string =>
+  normalizeEpisodeValue(patient.firstSeenDate) || normalizeEpisodeValue(patient.admissionDate);
 
 export const shouldPreserveLocalPatientNarrative = (
   remotePatient: PatientData | undefined,
@@ -69,8 +28,8 @@ export const shouldPreserveLocalPatientNarrative = (
     return true;
   }
 
-  const remoteClinicalEpisodeId = resolvePersistedClinicalEpisodeId(remotePatient);
-  const localClinicalEpisodeId = resolvePersistedClinicalEpisodeId(localPatient);
+  const remoteClinicalEpisodeId = normalizeEpisodeValue(remotePatient.clinicalEpisodeId);
+  const localClinicalEpisodeId = normalizeEpisodeValue(localPatient.clinicalEpisodeId);
   if (remoteClinicalEpisodeId && localClinicalEpisodeId) {
     if (remoteClinicalEpisodeId === localClinicalEpisodeId) {
       return true;
@@ -83,71 +42,43 @@ export const shouldPreserveLocalPatientNarrative = (
     }
   }
 
-  const remoteDocumentKey = resolveDocumentKey(remotePatient);
-  const localDocumentKey = resolveDocumentKey(localPatient);
-  if (remoteDocumentKey && localDocumentKey) {
-    if (remoteDocumentKey !== localDocumentKey) {
-      return false;
-    }
-    return areSameRutEpisode(remotePatient, localPatient);
+  const remoteDocument = documentIdentityKey(remotePatient.rut, remotePatient.documentType);
+  const localDocument = documentIdentityKey(localPatient.rut, localPatient.documentType);
+  const remoteAnchor = resolveEpisodeAnchor(remotePatient);
+  const localAnchor = resolveEpisodeAnchor(localPatient);
+  if (remoteDocument && localDocument) {
+    if (remoteDocument !== localDocument) return false;
+    if (!remoteAnchor || !localAnchor) return true;
+    return (
+      buildClinicalEpisodeKey(
+        remoteDocument,
+        remoteAnchor,
+        normalizeEpisodeValue(remotePatient.admissionTime)
+      ) ===
+      buildClinicalEpisodeKey(
+        localDocument,
+        localAnchor,
+        normalizeEpisodeValue(localPatient.admissionTime)
+      )
+    );
   }
 
-  if (remoteDocumentKey || localDocumentKey) {
-    const remoteName = normalizeEpisodeValue(remotePatient.patientName);
-    const localName = normalizeEpisodeValue(localPatient.patientName);
-    if (remoteName && localName && remoteName !== localName) {
-      return false;
-    }
-    const remoteEpisode = resolveEpisodeAnchor(remotePatient);
-    const localEpisode = resolveEpisodeAnchor(localPatient);
-    if (remoteEpisode && localEpisode && remoteEpisode !== localEpisode) {
-      return false;
-    }
-    const remoteTime = resolveEpisodeTime(remotePatient);
-    const localTime = resolveEpisodeTime(localPatient);
-    if (remoteTime && localTime && remoteTime !== localTime) {
-      return false;
-    }
-    return true;
-  }
-
-  const remoteEpisode = resolveEpisodeAnchor(remotePatient);
-  const localEpisode = resolveEpisodeAnchor(localPatient);
   const remoteName = normalizeEpisodeValue(remotePatient.patientName);
   const localName = normalizeEpisodeValue(localPatient.patientName);
-  if (remoteName && localName && remoteName !== localName) {
-    if (remoteEpisode && localEpisode) {
-      return remoteEpisode === localEpisode;
-    }
-    return !remoteEpisode && !localEpisode;
+  const namesDiffer = remoteName && localName && remoteName !== localName;
+  if (!remoteDocument && !localDocument) {
+    // Legacy rows without documents tolerate a missing anchor only when names do not conflict.
+    return namesDiffer
+      ? remoteAnchor === localAnchor
+      : !remoteAnchor || !localAnchor || remoteAnchor === localAnchor;
   }
-
-  return !remoteEpisode || !localEpisode || remoteEpisode === localEpisode;
+  if (namesDiffer || (remoteAnchor && localAnchor && remoteAnchor !== localAnchor)) return false;
+  const remoteTime = normalizeEpisodeValue(remotePatient.admissionTime);
+  const localTime = normalizeEpisodeValue(localPatient.admissionTime);
+  return !remoteTime || !localTime || remoteTime === localTime;
 };
 
-export const shouldUseRemoteEpisodeScopedValue = (
-  field: string,
-  remotePatient: PatientData | undefined,
-  localPatient: PatientData | undefined
-): boolean =>
-  EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS.has(field) &&
-  !shouldPreserveLocalPatientNarrative(remotePatient, localPatient);
-
-export const hasPatientIdentityOrClinicalContent = (patient: PatientData | undefined): boolean => {
-  if (!patient) return false;
-  return Boolean(
-    String(patient.patientName || '').trim() ||
-    String(patient.rut || '').trim() ||
-    String(patient.pathology || '').trim() ||
-    String(patient.admissionDate || '').trim()
-  );
-};
-
-export const isLocallyClearedPatient = (patient: PatientData | undefined): boolean =>
-  Boolean(
-    patient &&
-    !String(patient.patientName || '').trim() &&
-    !String(patient.rut || '').trim() &&
-    !String(patient.pathology || '').trim() &&
-    !String(patient.admissionDate || '').trim()
+export const hasPatientIdentityOrClinicalContent = (patient: PatientData): boolean =>
+  [patient.patientName, patient.rut, patient.pathology, patient.admissionDate].some(value =>
+    String(value || '').trim()
   );

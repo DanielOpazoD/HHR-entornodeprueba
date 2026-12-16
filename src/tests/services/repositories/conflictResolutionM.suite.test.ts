@@ -1,6 +1,9 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
-import { reconcileMovementListThreeWay } from '@/services/repositories/conflictResolutionMovementMergePolicy';
+import {
+  mergeMovementArrayById,
+  reconcileMovementListThreeWay,
+} from '@/services/repositories/conflictResolutionMovementMergePolicy';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it } from 'vitest';
@@ -303,6 +306,17 @@ describe('conflictResolutionMovementDeletionPolicy', () => {
     }) as DailyRecord;
 
   describe('conflict resolution movement deletion policy', () => {
+    it('keeps the first position and the last value per ID before comparing deletions', () => {
+      const active = { id: 'a', time: '10:00' };
+      const removed = { ...active, deletedAt: '2026-02-18T10:04:00.000Z' };
+      const other = { id: 'b', time: '10:30' };
+      const updated = { ...active, time: '11:00' };
+      const local = [removed, other, updated];
+      expect(mergeMovementArrayById([active], local, true)).toEqual([updated, other]);
+      expect(mergeMovementArrayById([removed], local, true)).toEqual([removed, other]);
+      expect(reconcileMovementListThreeWay([active], [active], local)).toBeNull();
+    });
+
     it('keeps local-only movement rows during newer remote whole-record merges', () => {
       const remote = makeRecord('2026-02-18T10:05:00.000Z');
       remote.discharges = [];

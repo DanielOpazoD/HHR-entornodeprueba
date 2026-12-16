@@ -1,53 +1,36 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { resolveConflictDomainContextForPath } from '@/services/repositories/conflictResolutionDomainPolicy';
-import {
-  decideScalarByPolicy,
-  isClinicalCensusRemotePriorityField,
-  isLocalNarrativePatientField,
-} from '@/services/repositories/conflictResolutionPolicy';
+import { isEmptyClinicalValue } from '@/services/repositories/conflictResolutionPolicy';
+import { resolvePatientFieldSyncOwnership } from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import {
   hasPatientIdentityOrClinicalContent,
-  isLocallyClearedPatient,
   shouldPreserveLocalPatientNarrative,
-  shouldUseRemoteEpisodeScopedValue,
+  EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS,
 } from '@/services/repositories/patientEpisodeNarrativePolicy';
 import {
-  dailyRecordFieldSet,
+  indexItemsById,
   isPlainObject,
   isPrimitive,
   readField,
 } from '@/services/repositories/conflictResolutionUtils';
-import { mergePatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
+import {
+  mergePatientDevices,
+  filterDeviceDetailsToActiveOrRetired,
+} from '@/services/repositories/conflictResolutionDeviceMergeUtils';
 import {
   ConflictResolutionTraceContext,
-  traceFromScalarDecision,
+  resolveScalarWithTrace,
+  staleEpisodeTrace,
 } from '@/services/repositories/conflictResolutionTrace';
-import {
-  filterDeviceDetailsToActiveOrRetired,
-  shouldKeepExplicitLocalCensusValue,
-} from '@/services/repositories/conflictResolutionPatientMergeGuards';
 
-export const ID_BASED_ARRAY_FIELDS = dailyRecordFieldSet([
-  'discharges',
-  'transfers',
-  'cma',
-  'rayenBedCollisionResolutions',
-]);
-export const UNIQUE_ARRAY_FIELDS = dailyRecordFieldSet(['activeExtraBeds']);
 export const PATIENT_ID_ARRAY_FIELDS = new Set([
   'clinicalEvents',
   'deviceInstanceHistory',
   'medicalHandoffEntries',
 ]);
-export const PATIENT_UNIQUE_ARRAY_FIELDS = new Set(['devices']);
-
-const resolveItemId = (item: unknown): string => {
-  if (item && typeof item === 'object' && 'id' in item) {
-    return String((item as { id?: string | number }).id ?? JSON.stringify(item));
-  }
-  return JSON.stringify(item);
-};
 
 const resolveArrayMergeReason = (path: string): string => {
   const context = resolveConflictDomainContextForPath(path);
@@ -79,20 +62,7 @@ export const mergeArrayById = <T>(
   traceContext?: ConflictResolutionTraceContext,
   path = ''
 ): T[] => {
-  const output = new Map<string, T>();
-  const sequence: string[] = [];
-
-  const append = (item: T) => {
-    const id = resolveItemId(item);
-    if (!output.has(id)) {
-      sequence.push(id);
-    }
-    output.set(id, item);
-  };
-
-  remote.forEach(append);
-  local.forEach(append);
-
+  const output = indexItemsById(remote, local);
   traceContext?.add({
     path,
     strategy: 'merge_array_by_id',
@@ -100,7 +70,7 @@ export const mergeArrayById = <T>(
     reason: resolveArrayMergeReason(path),
   });
 
-  return sequence.map(id => output.get(id) as T);
+  return Array.from(output.values());
 };
 
 export const mergeUniquePrimitiveArray = (
@@ -155,9 +125,7 @@ export const mergeUnknown = (
       path
     );
   }
-  const decision = decideScalarByPolicy(path, remote, local, preferLocal);
-  traceContext?.add(traceFromScalarDecision(path, decision));
-  return decision.value;
+  return resolveScalarWithTrace(path, remote, local, preferLocal, traceContext);
 };
 
 export const mergeObject = (
@@ -210,59 +178,36 @@ export const mergePatientData = (
   isExplicitlyChangedPath = false
 ): PatientData => {
   if (!remotePatient || !localPatient) {
-    if (localPatient) {
+    if (!remotePatient && !localPatient) return {} as PatientData;
+    traceContext?.add({
+      path: pathPrefix,
+      strategy: 'copy_local_value',
+      winner: localPatient ? 'local' : 'remote',
+      reason: localPatient ? 'remote_patient_missing' : 'local_patient_missing',
+    });
+    return (localPatient || remotePatient) as PatientData;
+  }
+
+  if (preferLocal) {
+    const occupied = hasPatientIdentityOrClinicalContent(localPatient);
+    if (
+      (occupied || isExplicitlyChangedPath) &&
+      occupied !== hasPatientIdentityOrClinicalContent(remotePatient)
+    ) {
       traceContext?.add({
         path: pathPrefix,
         strategy: 'copy_local_value',
         winner: 'local',
-        reason: 'remote_patient_missing',
+        reason: occupied ? 'local_patient_replacement' : 'intentional_local_bed_clear',
       });
       return localPatient;
     }
-    if (remotePatient) {
-      traceContext?.add({
-        path: pathPrefix,
-        strategy: 'copy_local_value',
-        winner: 'remote',
-        reason: 'local_patient_missing',
-      });
-      return remotePatient;
-    }
-    return {} as PatientData;
-  }
-
-  if (
-    preferLocal &&
-    isExplicitlyChangedPath &&
-    isLocallyClearedPatient(localPatient) &&
-    hasPatientIdentityOrClinicalContent(remotePatient)
-  ) {
-    traceContext?.add({
-      path: pathPrefix,
-      strategy: 'copy_local_value',
-      winner: 'local',
-      reason: 'intentional_local_bed_clear',
-    });
-    return localPatient;
-  }
-
-  if (
-    preferLocal &&
-    hasPatientIdentityOrClinicalContent(localPatient) &&
-    !hasPatientIdentityOrClinicalContent(remotePatient)
-  ) {
-    traceContext?.add({
-      path: pathPrefix,
-      strategy: 'copy_local_value',
-      winner: 'local',
-      reason: 'local_patient_replacement',
-    });
-    return localPatient;
   }
 
   const merged: Partial<PatientData> & Record<string, unknown> = {};
   const keys = new Set([...Object.keys(remotePatient), ...Object.keys(localPatient)]);
   const preserveLocalNarrative = shouldPreserveLocalPatientNarrative(remotePatient, localPatient);
+  const sameEpisode = isSameEpisodeForExplicitCensusPatch(remotePatient, localPatient);
   traceContext?.add({
     path: pathPrefix,
     strategy: 'merge_patient',
@@ -274,12 +219,16 @@ export const mergePatientData = (
     const remoteValue = readField(remotePatient, key);
     const localValue = readField(localPatient, key);
 
+    const path = `${pathPrefix}.${key}`;
     if (
-      shouldKeepExplicitLocalCensusValue(key, remotePatient, localPatient, remoteValue, localValue)
+      isClinicalAuthorityBedField(key) &&
+      isEmptyClinicalValue(remoteValue) &&
+      !isEmptyClinicalValue(localValue) &&
+      sameEpisode
     ) {
       merged[key] = localValue;
       traceContext?.add({
-        path: `${pathPrefix}.${key}`,
+        path,
         strategy: 'copy_local_value',
         winner: 'local',
         reason: 'explicit_local_census_patch_same_episode',
@@ -287,37 +236,25 @@ export const mergePatientData = (
       return;
     }
 
-    if (isClinicalCensusRemotePriorityField(key)) {
-      const decision = decideScalarByPolicy(
-        `${pathPrefix}.${key}`,
+    const ownership = resolvePatientFieldSyncOwnership(key);
+    if (ownership === 'remoteCanonical') {
+      merged[key] = resolveScalarWithTrace(
+        path,
         remoteValue,
         localValue,
-        preferLocal
+        preferLocal,
+        traceContext
       );
-      merged[key] = decision.value;
-      traceContext?.add(traceFromScalarDecision(`${pathPrefix}.${key}`, decision));
       return;
     }
 
-    if (isLocalNarrativePatientField(key) && !preserveLocalNarrative) {
+    const narrative = ownership === 'localNarrative';
+    if (
+      !preserveLocalNarrative &&
+      (narrative || EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS.has(key))
+    ) {
       merged[key] = remoteValue;
-      traceContext?.add({
-        path: `${pathPrefix}.${key}`,
-        strategy: 'scalar_policy',
-        winner: 'remote',
-        reason: 'remote_episode_prevents_stale_local_narrative',
-      });
-      return;
-    }
-
-    if (shouldUseRemoteEpisodeScopedValue(key, remotePatient, localPatient)) {
-      merged[key] = remoteValue;
-      traceContext?.add({
-        path: `${pathPrefix}.${key}`,
-        strategy: 'copy_remote_value',
-        winner: 'remote',
-        reason: 'remote_episode_prevents_stale_local_structured_narrative',
-      });
+      traceContext?.add(staleEpisodeTrace(path, narrative));
       return;
     }
 
@@ -326,12 +263,12 @@ export const mergePatientData = (
         (remoteValue as unknown[]) || [],
         (localValue as unknown[]) || [],
         traceContext,
-        `${pathPrefix}.${key}`
+        path
       );
       return;
     }
 
-    if (PATIENT_UNIQUE_ARRAY_FIELDS.has(key)) {
+    if (key === 'devices') {
       merged[key] = mergePatientDevices(
         (remoteValue as string[]) || [],
         (localValue as string[]) || [],
@@ -339,7 +276,7 @@ export const mergePatientData = (
         localPatient.deviceInstanceHistory,
         preferLocal,
         traceContext,
-        `${pathPrefix}.${key}`,
+        path,
         isExplicitlyChangedPath
       );
       return;
@@ -355,19 +292,13 @@ export const mergePatientData = (
         localValue as PatientData | undefined,
         preferLocal,
         traceContext,
-        `${pathPrefix}.${key}`,
+        path,
         isExplicitlyChangedPath
       );
       return;
     }
 
-    merged[key] = mergeUnknown(
-      remoteValue,
-      localValue,
-      preferLocal,
-      `${pathPrefix}.${key}`,
-      traceContext
-    );
+    merged[key] = mergeUnknown(remoteValue, localValue, preferLocal, path, traceContext);
   });
 
   filterDeviceDetailsToActiveOrRetired(merged);
