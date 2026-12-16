@@ -1,6 +1,12 @@
 import { shiftLabel, totals, periodInfo, PERIOD } from './domain/overtime.mjs';
 
-export async function buildWorkbook(templateModel, sheets, ExcelJS, period = PERIOD) {
+export async function buildWorkbook(
+  templateModel,
+  sheets,
+  ExcelJS,
+  period = PERIOD,
+  { personal = false } = {}
+) {
   const calendar = periodInfo(period);
   if (sheets.some(person => person.shifts.some(shift => shift.date.slice(0, 7) !== period)))
     throw new Error('La planilla contiene turnos de otro mes.');
@@ -8,25 +14,28 @@ export async function buildWorkbook(templateModel, sheets, ExcelJS, period = PER
   template.addWorksheet('Plantilla').model = structuredClone(templateModel);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Hospital Hanga Roa';
-  const zero = workbook.addWorksheet('Sin registros');
-  zero.addRows([
-    [`HOSPITALIZADOS · ${calendar.label.toLocaleUpperCase('es')}`],
-    ['Funcionarios sin turnos registrados en este mes'],
-    ['Nombre', 'RUT', 'Cargo'],
-    ...sheets
-      .filter(sheet => !sheet.shifts.length)
-      .map(sheet => [sheet.name, sheet.rut, sheet.group]),
-  ]);
-  zero.columns = [{ width: 48 }, { width: 20 }, { width: 24 }];
-  zero.getRow(3).font = { bold: true };
-  zero.pageSetup = {
-    paperSize: 1,
-    orientation: 'portrait',
-    fitToPage: true,
-    fitToWidth: 1,
-    fitToHeight: 1,
-  };
-  for (const [index, person] of sheets.filter(sheet => sheet.shifts.length).entries()) {
+  if (!personal) {
+    const zero = workbook.addWorksheet('Sin registros');
+    zero.addRows([
+      [`HOSPITALIZADOS · ${calendar.label.toLocaleUpperCase('es')}`],
+      ['Funcionarios sin turnos registrados en este mes'],
+      ['Nombre', 'RUT', 'Cargo'],
+      ...sheets
+        .filter(sheet => !sheet.shifts.length)
+        .map(sheet => [sheet.name, sheet.rut, sheet.group]),
+    ]);
+    zero.columns = [{ width: 48 }, { width: 20 }, { width: 24 }];
+    zero.getRow(3).font = { bold: true };
+    zero.pageSetup = {
+      paperSize: 1,
+      orientation: 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+    };
+  }
+  const personalSheets = personal ? sheets : sheets.filter(sheet => sheet.shifts.length);
+  for (const [index, person] of personalSheets.entries()) {
     const name = `${index + 1} ${person.name}`.replace(/[\\/*?:\[\]]/g, '').slice(0, 31);
     const sheet = workbook.addWorksheet(name);
     sheet.model = { ...structuredClone(template.worksheets[0].model), name, id: sheet.id };
@@ -42,7 +51,9 @@ export async function buildWorkbook(templateModel, sheets, ExcelJS, period = PER
       const row = day + 8;
       sheet.getRow(row).hidden = day > calendar.count;
       sheet.getCell(`A${row}`).value = day <= calendar.count ? day : null;
-      const shifts = person.shifts.filter(shift => Number(shift.date.slice(-2)) === day);
+      const shifts = person.shifts
+        .filter(shift => Number(shift.date.slice(-2)) === day)
+        .sort((a, b) => a.start.localeCompare(b.start));
       const sum = totals(shifts);
       const other = shifts.filter(shift => shift.kind !== 'night');
       const nights = shifts.filter(shift => shift.kind === 'night');
@@ -93,13 +104,20 @@ export async function buildWorkbook(templateModel, sheets, ExcelJS, period = PER
   return workbook;
 }
 
-export async function downloadWorkbook(sheets, group, period = PERIOD, { demo = true } = {}) {
+export async function downloadWorkbook(
+  sheets,
+  group,
+  period = PERIOD,
+  { demo = true, personal = false } = {}
+) {
   const [module, response] = await Promise.all([
     import('exceljs'),
     fetch(`${import.meta.env.BASE_URL}assets/planilla-hospitalizados.json`),
   ]);
   if (!response.ok) throw new Error('No se pudo cargar la plantilla. Inténtalo de nuevo.');
-  const workbook = await buildWorkbook(await response.json(), sheets, module.default, period);
+  const workbook = await buildWorkbook(await response.json(), sheets, module.default, period, {
+    personal,
+  });
   const bytes = await workbook.xlsx.writeBuffer();
   const url = URL.createObjectURL(
     new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
