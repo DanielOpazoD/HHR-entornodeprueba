@@ -6,6 +6,7 @@ export const CLINICAL_FORM_IDS = [
   'encuesta-contraste',
   'consentimiento-informado',
   'solicitud-transfusion-hemocomponentes',
+  'notificacion-ira-grave',
   'solicitud-tuberculosis',
   'solicitud-vdrl-mha-tp',
   'solicitud-serologia-hepatitis-chagas',

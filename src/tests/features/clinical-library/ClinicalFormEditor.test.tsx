@@ -72,6 +72,48 @@ describe('clinical forms editor', () => {
     URL.revokeObjectURL = vi.fn();
   });
 
+  it('fills IRA from the census and leaves clinical answers for manual review', async () => {
+    const patient = source('ALFA');
+    Object.assign(patient.values, {
+      paciente_nombres: 'ALFA',
+      paciente_apellido_paterno: 'PRUEBA',
+      paciente_fecha_nacimiento: '2026-08-16',
+      paciente_sexo_biologico: 'Femenino',
+    });
+    mount('notificacion-ira-grave', [patient]);
+    fireEvent.change(screen.getByLabelText('Origen de los datos'), { target: { value: 'ALFA' } });
+    expect(screen.getByLabelText('Nombres')).toHaveValue('ALFA');
+    expect(screen.getByLabelText('Apellido paterno')).toHaveValue('PRUEBA');
+    expect(screen.getByLabelText('Sexo')).toHaveValue('Femenino');
+    expect(screen.getByLabelText('Edad en meses')).toHaveValue('2');
+    expect(screen.getByLabelText('Edad en años')).toHaveValue('');
+    expect(screen.getByLabelText('Unidad')).toHaveValue('Hospitalizados');
+    expect(screen.getByLabelText('Esputo')).not.toBeChecked();
+    expect(screen.getByLabelText('Fecha de obtención')).toHaveValue('');
+    fireEvent.click(screen.getByLabelText('Esputo'));
+    fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+    await waitFor(() => expect(generate).toHaveBeenCalledOnce());
+    expect(generate.mock.calls[0][1]).toMatchObject({
+      paciente_rut: '11.111.111-1',
+      ira_muestra_esputo: true,
+    });
+  });
+
+  it('prepares IRA manually without a census or a chosen bed', async () => {
+    mount('notificacion-ira-grave', []);
+    fireEvent.change(screen.getByLabelText('Nombres'), { target: { value: 'MANUAL' } });
+    fireEvent.input(screen.getByLabelText('Fecha de obtención'), {
+      target: { value: '2026-10-16' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Vista previa' }));
+    await waitFor(() => expect(generate).toHaveBeenCalledOnce());
+    expect(generate.mock.calls[0][1]).toMatchObject({
+      paciente_nombres: 'MANUAL',
+      ira_muestra_obtencion: '2026-10-16',
+    });
+    expect(generate.mock.calls[0][1]).not.toHaveProperty('cama_id');
+  });
+
   it('works manually without a bed and commits calendar dates before preparing a PDF', async () => {
     mount('consentimiento-informado', []);
     fireEvent.change(screen.getByLabelText('Nombre y apellidos'), {

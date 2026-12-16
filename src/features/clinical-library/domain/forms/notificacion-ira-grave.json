@@ -1,0 +1,936 @@
+{
+  "id": "notificacion-ira-grave",
+  "title": "Notificación inmediata y envío de muestras · IRA grave y 2019-nCoV",
+  "revision": 1,
+  "catalogVersion": "1.1.0",
+  "pages": [
+    {
+      "width": 612,
+      "height": 792
+    }
+  ],
+  "fields": [
+    {
+      "id": "ira_numero_solicitud",
+      "label": "Número de solicitud",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [489.24, 12.96, 87.84, 15.12],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_rut",
+      "label": "RUT",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [96.408, 130.176, 200.772, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_nombres",
+      "label": "Nombres",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [96.408, 146.61, 200.772, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_apellido_paterno",
+      "label": "Apellido paterno",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 163.044, 186.156, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_apellido_materno",
+      "label": "Apellido materno",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 179.478, 186.156, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_sexo_biologico",
+      "label": "Sexo",
+      "section": "Paciente",
+      "kind": "choice",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [127.044, 194.454, 12.132, 12.132],
+          "equals": "Femenino"
+        },
+        {
+          "page": 0,
+          "rect": [190.116, 194.454, 12.132, 12.132],
+          "equals": "Masculino"
+        }
+      ],
+      "options": [
+        {
+          "value": "Femenino",
+          "label": "Femenino"
+        },
+        {
+          "value": "Masculino",
+          "label": "Masculino"
+        },
+        {
+          "value": "Indeterminado",
+          "label": "Indeterminado (sin marca en el PDF)"
+        }
+      ]
+    },
+    {
+      "id": "paciente_fecha_nacimiento",
+      "label": "Fecha de nacimiento",
+      "section": "Paciente",
+      "kind": "date",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [115.164, 211.608, 23.004, 13.032],
+          "format": "date_day",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [168.912, 211.608, 23.004, 13.032],
+          "format": "date_month",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [222.66, 211.608, 23.004, 13.032],
+          "format": "date_year",
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_edad_anios",
+      "label": "Edad en años",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [115.164, 229.608, 23.004, 13.032],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_edad_meses",
+      "label": "Edad en meses",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [168.912, 229.608, 23.004, 13.032],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_edad_dias",
+      "label": "Edad en días",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [227.016, 229.608, 23.004, 13.032],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "paciente_domicilio",
+      "label": "Dirección",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 130.176, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_region",
+      "label": "Región",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 146.61, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_ciudad",
+      "label": "Ciudad/Localidad",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 163.044, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_comuna",
+      "label": "Comuna",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 179.478, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "paciente_telefono",
+      "label": "Teléfono",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 195.912, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_paciente_prevision",
+      "label": "Previsión",
+      "section": "Paciente",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 212.346, 175.176, 12.924],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_profesional",
+      "label": "Profesional Responsable",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [141.012, 272.592, 156.168, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_region",
+      "label": "Región",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 289.512, 186.156, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_provincia",
+      "label": "Provincia",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 306.0, 186.156, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_comuna",
+      "label": "Comuna",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 322.416, 186.156, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_direccion",
+      "label": "Dirección",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [111.024, 338.616, 186.156, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "establecimiento_nombre",
+      "label": "Laboratorio/Hospital",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 272.592, 175.176, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_unidad",
+      "label": "Unidad",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 289.512, 175.176, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_correo",
+      "label": "Correo Electrónico",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 306.0, 175.176, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_fono",
+      "label": "Fono",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 322.416, 175.176, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_procedencia_fax",
+      "label": "Fax",
+      "section": "Datos de la Procedencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 338.616, 175.176, 13.14],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_obtencion",
+      "label": "Fecha de obtención",
+      "section": "Obtención de la muestra",
+      "kind": "date",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [125.136, 400.284, 23.004, 13.032],
+          "format": "date_day",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [178.884, 400.284, 23.004, 13.032],
+          "format": "date_month",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [232.632, 400.284, 23.004, 13.032],
+          "format": "date_year",
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_hora",
+      "label": "Hora de obtención",
+      "section": "Obtención de la muestra",
+      "kind": "time",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 400.284, 69.444, 13.14],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_if_influenza_a",
+      "label": "Influenza A",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [145.188, 452.376, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_influenza_b",
+      "label": "Influenza B",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [145.188, 462.24, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_vrs",
+      "label": "VRS",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [145.188, 472.104, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_adenovirus",
+      "label": "Adenovirus",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [145.188, 481.968, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_parainfluenza",
+      "label": "Parainfluenza",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [240.048, 452.376, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_metapneumovirus",
+      "label": "Metapneumovirus",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [240.048, 462.24, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_negativo",
+      "label": "Negativo",
+      "section": "Inmuno Fluorescencia",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [240.048, 472.104, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_if_establecimiento",
+      "label": "Establecimiento",
+      "section": "Inmuno Fluorescencia",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 453.888, 175.176, 12.996],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_test_pack_influenza_a",
+      "label": "Influenza A",
+      "section": "Test Pack",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [83.952, 505.674, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_test_pack_influenza_b",
+      "label": "Influenza B",
+      "section": "Test Pack",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [158.724, 505.674, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_test_pack_negativo",
+      "label": "Negativo",
+      "section": "Test Pack",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [231.984, 505.674, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_test_pack_establecimiento",
+      "label": "Establecimiento",
+      "section": "Test Pack",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 502.596, 175.176, 12.996],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_metodo_molecular",
+      "label": "Método de detección molecular",
+      "section": "RT-PCR / Film Array",
+      "kind": "choice",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [37.008, 529.884, 9.792, 9.792],
+          "equals": "RT-PCR"
+        },
+        {
+          "page": 0,
+          "rect": [37.008, 541.692, 9.792, 9.792],
+          "equals": "FilmArray"
+        }
+      ],
+      "options": [
+        {
+          "value": "RT-PCR",
+          "label": "RT-PCR"
+        },
+        {
+          "value": "FilmArray",
+          "label": "Film Array"
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_influenza_a_h1_n1",
+      "label": "Influenza A (H1N1) pdm",
+      "section": "RT-PCR / Film Array",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [115.128, 531.846, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_influenza_a_h3_n2",
+      "label": "Influenza A (H3N2)",
+      "section": "RT-PCR / Film Array",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [115.128, 541.962, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_influenza_a_no_subtipificable",
+      "label": "Influenza A no subtipificable",
+      "section": "RT-PCR / Film Array",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [115.128, 552.078, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_influenza_b",
+      "label": "Influenza B",
+      "section": "RT-PCR / Film Array",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [248.436, 531.846, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_negativo",
+      "label": "Negativo",
+      "section": "RT-PCR / Film Array",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [248.436, 541.962, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_otro",
+      "label": "Otro resultado",
+      "section": "RT-PCR / Film Array",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [281.016, 552.672, 103.788, 9.108],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_molecular_establecimiento",
+      "label": "Establecimiento",
+      "section": "RT-PCR / Film Array",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 528.336, 175.176, 12.996],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_lavado_broncoalveolar",
+      "label": "Lavado Broncoalveolar",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [118.512, 578.574, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_esputo",
+      "label": "Esputo",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [118.512, 588.888, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_aspirado_traqueal",
+      "label": "Aspirado Traqueal",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [118.512, 599.202, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_aspirado_nasofaringeo",
+      "label": "Aspirado Nasofaríngeo",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [118.512, 609.516, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_torulas_nasofaringeas",
+      "label": "Tórulas Nasofaríngeas",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [118.512, 619.83, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_biopsia_tejido_pulmonar",
+      "label": "Biopsia o tejido pulmonar",
+      "section": "Tipo de Muestra",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [240.048, 578.574, 7.236, 7.236],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_muestra_otro",
+      "label": "Otro tipo de muestra",
+      "section": "Tipo de Muestra",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [401.076, 579.42, 175.176, 13.212],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_inicio_sintomas",
+      "label": "Fecha de inicio de síntomas",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "date",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [147.312, 657.36, 23.004, 13.032],
+          "format": "date_day",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [201.06, 657.36, 23.004, 13.032],
+          "format": "date_month",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [254.808, 657.36, 23.004, 13.032],
+          "format": "date_year",
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_primera_consulta",
+      "label": "Fecha de primera consulta",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "date",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [424.116, 657.36, 23.004, 13.032],
+          "format": "date_day",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [477.864, 657.36, 23.004, 13.032],
+          "format": "date_month",
+          "align": "center"
+        },
+        {
+          "page": 0,
+          "rect": [531.612, 657.36, 23.004, 13.032],
+          "format": "date_year",
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_trabajador_avicola_porcino",
+      "label": "Trabajador avícola o granjas de cerdos",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [42.408, 682.524, 9.936, 9.936],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_trabajador",
+      "label": "Trabajador",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [217.008, 682.524, 9.936, 9.936],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_embarazo",
+      "label": "Embarazo",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [315.72, 682.524, 9.936, 9.936],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_semanas_gestacion",
+      "label": "Semanas de gestación",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [513.936, 682.632, 22.968, 12.996],
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "ira_viaje_extranjero",
+      "label": "Viaje al extranjero en los 14 días previos al inicio de los síntomas",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "check",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [43.272, 702.036, 8.352, 8.352],
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "ira_viaje_pais",
+      "label": "País de viaje",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [64.008, 718.956, 99.288, 13.248],
+          "align": "left"
+        }
+      ]
+    },
+    {
+      "id": "ira_viaje_ciudad",
+      "label": "Ciudad de viaje",
+      "section": "Antecedentes clínicos y epidemiológicos",
+      "kind": "text",
+      "targets": [
+        {
+          "page": 0,
+          "rect": [205.308, 718.956, 91.044, 13.248],
+          "align": "left"
+        }
+      ]
+    }
+  ],
+  "templateUrl": "/docs/biblioteca/notificacion-ira-grave-impresion.pdf",
+  "templateSha256": "5a87354c5c6e74c27624a3becd2335b02766c4991f89337363e40e80cc8beefb",
+  "sourceUrl": "/docs/biblioteca/notificacion-ira-grave.pdf",
+  "sourceSha256": "3c08dc4c58cea605bfab8818d0cf20625e2ad5b8494597f653899dd06a346998"
+}
