@@ -55,8 +55,9 @@ describe('censusRecipientListUseCases', () => {
       recipients: ['a@test.com'],
       recipientsSource: 'firebase',
       recipientLists: [],
-      activeRecipientList: null,
-      syncError: null,
+      activeRecipientListId: 'census-default',
+      lastRemoteRecipients: ['a@test.com'],
+      recipientsSyncError: null,
     });
 
     const result = await executeLoadCensusRecipientRuntimeState({
@@ -159,6 +160,10 @@ describe('censusRecipientListUseCases', () => {
 
     expect(result.status).toBe('success');
     expect(result.data?.name).toBe('Nueva Lista');
+    expect(emailRecipientListService.saveGlobalEmailRecipientListWithResult).toHaveBeenCalledWith(
+      expect.objectContaining({ listId: result.data?.id, updatedByEmail: 'admin@test.com' }),
+      null
+    );
   });
 
   it('renames a list through the application layer', async () => {
@@ -185,6 +190,10 @@ describe('censusRecipientListUseCases', () => {
 
     expect(result.status).toBe('success');
     expect(result.data?.name).toBe('Nueva');
+    expect(emailRecipientListService.saveGlobalEmailRecipientListWithResult).toHaveBeenCalledWith(
+      expect.objectContaining({ listId: 'custom', name: 'Nueva' }),
+      expect.objectContaining({ id: 'custom', name: 'Vieja' })
+    );
   });
 
   it('deletes a list through the application layer', async () => {
@@ -220,7 +229,7 @@ describe('censusRecipientListUseCases', () => {
     });
 
     expect(result.status).toBe('success');
-    expect(result.data.fallbackList?.id).toBe('fallback');
+    expect(result.data?.id).toBe('fallback');
   });
 
   it('skips recipient sync when there is nothing to persist', async () => {

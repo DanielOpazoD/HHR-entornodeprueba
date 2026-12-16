@@ -1,157 +1,17 @@
 import {
   resolveRecipientListForSelection,
-  resolveRecipientListsAfterCreate,
+  upsertRecipientListState,
   resolveRecipientListsAfterDelete,
-  resolveRecipientListsAfterRename,
-  resolveRecipientSelectionAfterDelete,
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
-  buildCreateRecipientListMutationSpec,
-  buildDeleteRecipientListMutationSpec,
-  buildRenameRecipientListMutationSpec,
   resolveActiveRecipientRuntimeState,
   resolveBootstrapRecipientFallbackMessage,
-  resolveBootstrapRecipientRuntimeState,
   resolveRecipientSyncState,
   resolveStoredRecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
-import { describe, expect, it, vi } from 'vitest';
-
-describe('censusEmailRecipientMutationActionController', () => {
-  const actor = { uid: 'user-1', email: 'nurse@example.com' };
-  const recipients = ['uno@example.com'];
-  const buildList = (
-    partial: Partial<GlobalEmailRecipientList> & Pick<GlobalEmailRecipientList, 'id' | 'name'>
-  ): GlobalEmailRecipientList => ({
-    description: '',
-    recipients: [],
-    scope: 'global',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    updatedByUid: actor.uid,
-    updatedByEmail: actor.email,
-    ...partial,
-  });
-
-  const recipientLists: GlobalEmailRecipientList[] = [
-    buildList({
-      ...CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
-      recipients: [],
-    }),
-    buildList({
-      id: 'custom-list',
-      name: 'Personalizada',
-      recipients: ['dos@example.com'],
-    }),
-  ];
-
-  it('builds create mutation spec with expected fallback and runtime state', async () => {
-    const executeCreateCensusRecipientList = vi.fn().mockResolvedValue({
-      status: 'success',
-      data: {
-        id: 'new-list',
-        name: 'Nueva lista',
-        description: '',
-        recipients,
-        createdAt: '2026-01-02T00:00:00.000Z',
-        updatedAt: '2026-01-02T00:00:00.000Z',
-        createdByUid: actor.uid,
-        createdByEmail: actor.email,
-        updatedByUid: actor.uid,
-        updatedByEmail: actor.email,
-      },
-    });
-
-    const spec = buildCreateRecipientListMutationSpec({
-      canManageGlobalRecipientLists: true,
-      name: 'Nueva lista',
-      recipients,
-      recipientLists,
-      actor,
-    });
-
-    const result = await spec.execute({
-      executeCreateCensusRecipientList,
-    } as never);
-
-    expect(spec.fallbackMessage).toBe('No se pudo crear la nueva lista global.');
-    expect(executeCreateCensusRecipientList).toHaveBeenCalledWith({
-      canManageGlobalRecipientLists: true,
-      name: 'Nueva lista',
-      recipients,
-      recipientLists,
-      actor,
-    });
-    expect(result.data?.id).toBe('new-list');
-
-    const runtimeState = spec.resolveRuntimeState(result.data!);
-    expect(runtimeState?.activeRecipientListId).toBe('new-list');
-    expect(runtimeState?.recipients).toEqual(recipients);
-  });
-
-  it('builds rename mutation spec using the current active list', async () => {
-    const executeRenameCensusRecipientList = vi.fn().mockResolvedValue({
-      status: 'success',
-      data: {
-        ...recipientLists[1],
-        name: 'Renombrada',
-        recipients,
-      },
-    });
-
-    const spec = buildRenameRecipientListMutationSpec({
-      canManageGlobalRecipientLists: true,
-      activeRecipientListId: 'custom-list',
-      name: 'Renombrada',
-      recipients,
-      recipientLists,
-      actor,
-    });
-
-    const result = await spec.execute({
-      executeRenameCensusRecipientList,
-    } as never);
-
-    expect(spec.fallbackMessage).toBe('No se pudo actualizar el nombre de la lista global.');
-    expect(executeRenameCensusRecipientList).toHaveBeenCalledWith({
-      canManageGlobalRecipientLists: true,
-      activeList: recipientLists[1],
-      name: 'Renombrada',
-      recipients,
-      actor,
-    });
-    expect(spec.resolveRuntimeState(result.data!)?.activeRecipientListId).toBe('custom-list');
-  });
-
-  it('builds delete mutation spec with fallback runtime state', async () => {
-    const executeDeleteCensusRecipientList = vi.fn().mockResolvedValue({
-      status: 'success',
-      data: { fallbackList: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST },
-    });
-
-    const spec = buildDeleteRecipientListMutationSpec({
-      canManageGlobalRecipientLists: true,
-      recipientLists,
-      listId: 'custom-list',
-    });
-
-    const result = await spec.execute({
-      executeDeleteCensusRecipientList,
-    } as never);
-
-    expect(spec.fallbackMessage).toBe('No se pudo eliminar la lista global seleccionada.');
-    expect(executeDeleteCensusRecipientList).toHaveBeenCalledWith({
-      canManageGlobalRecipientLists: true,
-      recipientLists,
-      listId: 'custom-list',
-    });
-    expect(spec.resolveRuntimeState(result.data!)?.activeRecipientListId).toBe(
-      CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id
-    );
-    expect(spec.resolveRuntimeState({ fallbackList: null })).toBeNull();
-  });
-});
+import { describe, expect, it } from 'vitest';
 
 describe('censusEmailRecipientMutationController', () => {
   const lists: GlobalEmailRecipientList[] = [
@@ -212,15 +72,11 @@ describe('censusEmailRecipientMutationController', () => {
       updatedByEmail: 'c@example.com',
     } satisfies GlobalEmailRecipientList;
 
-    expect(resolveRecipientListsAfterCreate(lists, created)).toEqual({
-      recipientLists: [created, ...lists],
-      activeRecipientList: created,
-    });
+    expect(upsertRecipientListState(lists, created)).toEqual([created, ...lists]);
   });
-
   it('upserts the renamed list without changing the rest of the collection', () => {
     expect(
-      resolveRecipientListsAfterRename(lists, {
+      upsertRecipientListState(lists, {
         ...lists[1],
         name: 'Renombrada',
       })
@@ -232,21 +88,7 @@ describe('censusEmailRecipientMutationController', () => {
       },
     ]);
   });
-
-  it('resolves the next active list after deleting the current global list', () => {
-    expect(
-      resolveRecipientSelectionAfterDelete({
-        recipientLists: lists,
-        listId: 'custom',
-        fallbackList: lists[0],
-      })
-    ).toEqual({
-      recipientLists: [lists[0]],
-      activeRecipientListId: 'default',
-    });
-  });
 });
-
 describe('censusEmailRecipientRuntimeController', () => {
   it('builds the fallback bootstrap message', () => {
     expect(resolveBootstrapRecipientFallbackMessage({ status: 'error' })).toBe(
@@ -331,9 +173,6 @@ describe('censusEmailRecipientRuntimeController', () => {
       activeRecipientListId: list.id,
       lastRemoteRecipients: list.recipients,
     };
-    expect(
-      resolveBootstrapRecipientRuntimeState({ ...selected, syncError: 'bootstrap warning' })
-    ).toEqual({ ...selected, recipientsSyncError: 'bootstrap warning' });
     expect(resolveActiveRecipientRuntimeState([list], list)).toEqual({
       ...selected,
       recipientsSyncError: null,

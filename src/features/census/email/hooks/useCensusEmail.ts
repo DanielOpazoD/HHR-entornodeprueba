@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, type SetStateAction } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useConfirmDialog } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
@@ -13,14 +13,7 @@ import {
   type CensusEmailSendStatus,
 } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
 import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
-import {
-  createInitialCensusMessageState,
-  createInitialCensusSendState,
-  resolveCensusEmailMessage,
-  resolveDateBoundSendState,
-  updateDateBoundErrorState,
-  updateDateBoundStatusState,
-} from '@/features/census/email/controllers/censusEmailStateController';
+import { buildCensusEmailBody } from '@/constants/email';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 export interface UseCensusEmailParams {
@@ -34,30 +27,6 @@ export interface UseCensusEmailParams {
   role: string;
   enabled?: boolean;
 }
-
-const resolveCensusEmailAccess = (
-  role: string,
-  user: UseCensusEmailParams['user'],
-  showEmailConfig: boolean
-) => {
-  const isAdminUser = canUseAdminMaintenanceActions(role);
-  const userId = user?.uid || user?.email || null;
-  const canReadGlobalRecipientLists = canReadGlobalCensusEmailRecipients({
-    role,
-    userId,
-  });
-  const canManageGlobalRecipientLists = canManageGlobalCensusEmailRecipients({
-    role,
-    userId,
-  });
-
-  return {
-    isAdminUser,
-    canReadGlobalRecipientLists,
-    canManageGlobalRecipientLists,
-    areGlobalRecipientListsEnabled: canManageGlobalRecipientLists && showEmailConfig,
-  };
-};
 
 const useAdminGuardedState = <T>(initialValue: T, enabled: boolean) => {
   const [state, setState] = useState(initialValue);
@@ -74,10 +43,14 @@ const useAdminGuardedState = <T>(initialValue: T, enabled: boolean) => {
   return [enabled ? state : initialValue, setGuardedState] as const;
 };
 
-/**
- * Hook to manage census email configuration and sending.
- * Extracts email handling logic from App.tsx for cleaner separation of concerns.
- */
+function recipientAccess(role: string, user: UseCensusEmailParams['user']) {
+  const actor = { role, userId: user?.uid || user?.email || null };
+  return {
+    canReadGlobalRecipientLists: canReadGlobalCensusEmailRecipients(actor),
+    canManageGlobalRecipientLists: canManageGlobalCensusEmailRecipients(actor),
+  };
+}
+
 export const useCensusEmail = ({
   record,
   currentDateString,
@@ -90,38 +63,18 @@ export const useCensusEmail = ({
   enabled = true,
 }: UseCensusEmailParams): UseCensusEmailReturn => {
   const { confirm, alert } = useConfirmDialog();
-  const browserRuntime = defaultCensusEmailBrowserRuntime;
   const [showEmailConfig, setShowEmailConfig] = useState(false);
   const activeShowEmailConfig = enabled && showEmailConfig;
-  const {
-    isAdminUser,
-    canReadGlobalRecipientLists,
-    canManageGlobalRecipientLists,
-    areGlobalRecipientListsEnabled,
-  } = resolveCensusEmailAccess(role, user, activeShowEmailConfig);
-  // ========== RECIPIENTS STATE ==========
-  const {
-    flushRecipients,
-    recipientReview,
-    recipients,
-    setRecipients,
-    recipientLists,
-    activeRecipientListId,
-    setActiveRecipientListId,
-    createRecipientList,
-    renameActiveRecipientList,
-    deleteRecipientList,
-    recipientsSource,
-    isRecipientsSyncing,
-    recipientsSyncError,
-  } = useCensusEmailRecipientLists({
-    canReadGlobalRecipientLists,
-    canManageGlobalRecipientLists,
-    browserRuntime,
+  const isAdminUser = canUseAdminMaintenanceActions(role);
+  const access = recipientAccess(role, user);
+  const lists = useCensusEmailRecipientLists({
+    ...access,
+    browserRuntime: defaultCensusEmailBrowserRuntime,
     bootstrapEnabled: enabled,
-    enabled: areGlobalRecipientListsEnabled,
+    enabled: access.canManageGlobalRecipientLists && activeShowEmailConfig,
     user,
   });
+  const { flushRecipients, recipientReview, recipients } = lists;
 
   const setEnabledShowEmailConfig = useCallback(
     async (show: boolean, localOnly = false) => {
@@ -135,72 +88,35 @@ export const useCensusEmail = ({
     [enabled, flushRecipients, recipientReview]
   );
 
-  // ========== MESSAGE STATE ==========
-  // Message is always generated dynamically based on date and nurses
-  // No localStorage persistence to ensure it always reflects current data
-  const [messageState, setMessageState] = useState(() =>
-    createInitialCensusMessageState(currentDateString, nurseSignature)
-  );
-  const message = useMemo(
-    () => resolveCensusEmailMessage(messageState, currentDateString, nurseSignature),
-    [currentDateString, nurseSignature, messageState]
-  );
+  const [draft, setDraft] = useState<{ date: string; value: string } | null>(null);
+  const message =
+    draft?.date === currentDateString
+      ? draft.value
+      : buildCensusEmailBody(currentDateString, nurseSignature);
   const onMessageChange = useCallback(
-    (value: string) => {
-      setMessageState({ key: currentDateString, value, edited: true });
-    },
+    (value: string) => setDraft({ date: currentDateString, value }),
     [currentDateString]
   );
-  const onResetMessage = useCallback(() => {
-    setMessageState(createInitialCensusMessageState(currentDateString, nurseSignature));
-  }, [currentDateString, nurseSignature]);
+  const onResetMessage = useCallback(() => setDraft(null), []);
 
-  // ========== TEST MODE (ADMIN) ==========
   const [testModeEnabled, setTestModeEnabled] = useAdminGuardedState(false, isAdminUser);
   const [testRecipient, setTestRecipient] = useAdminGuardedState('', isAdminUser);
 
-  // ========== UI STATE ==========
-  const [sendState, setSendState] = useState<{
-    key: string;
+  const [delivery, setDelivery] = useState<{
+    date: string;
     status: CensusEmailSendStatus;
     error: string | null;
-  }>(() => createInitialCensusSendState(currentDateString));
-  const { status, error } = useMemo(
-    () => resolveDateBoundSendState(sendState, currentDateString),
-    [currentDateString, sendState]
-  );
+  } | null>(null);
+  const { status, error } =
+    delivery?.date === currentDateString ? delivery : { status: 'idle' as const, error: null };
   const setStatus = useCallback(
-    (next: SetStateAction<CensusEmailSendStatus>) => {
-      setSendState(previous => {
-        const previousStatus = previous.key === currentDateString ? previous.status : 'idle';
-        const nextStatus =
-          typeof next === 'function'
-            ? (next as (prev: CensusEmailSendStatus) => CensusEmailSendStatus)(previousStatus)
-            : next;
-        return updateDateBoundStatusState(previous, currentDateString, nextStatus);
-      });
+    (status: CensusEmailSendStatus, error: string | null = null) => {
+      setDelivery({ date: currentDateString, status, error });
     },
     [currentDateString]
   );
-  const setError = useCallback(
-    (next: SetStateAction<string | null>) => {
-      setSendState(previous => {
-        const previousError = previous.key === currentDateString ? previous.error : null;
-        const nextError =
-          typeof next === 'function'
-            ? (next as (prev: string | null) => string | null)(previousError)
-            : next;
-        return updateDateBoundErrorState(previous, currentDateString, nextError);
-      });
-    },
-    [currentDateString]
-  );
-  const resetStatus = useCallback(() => {
-    setStatus('idle');
-    setError(null);
-  }, [setError, setStatus]);
+  const resetStatus = useCallback(() => setStatus('idle'), [setStatus]);
 
-  // ========== HANDLERS ==========
   const { sendEmail: deliver } = useCensusEmailDeliveryActions({
     record,
     currentDateString,
@@ -215,7 +131,6 @@ export const useCensusEmail = ({
     testRecipient,
     isAdminUser,
     setStatus,
-    setError,
     confirm,
     alert,
   });
@@ -230,22 +145,12 @@ export const useCensusEmail = ({
   const emailBlockedReason = recipientReview
     ? 'Revisa los destinatarios en la configuración de envío.'
     : resolveUpcEmailBlockReason(record, currentDateString);
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const { flushRecipients: _flush, ...recipientState } = lists;
+    return {
+      ...recipientState,
       showEmailConfig: activeShowEmailConfig,
       setShowEmailConfig: setEnabledShowEmailConfig,
-      recipients,
-      setRecipients,
-      recipientLists,
-      activeRecipientListId,
-      setActiveRecipientListId,
-      createRecipientList,
-      renameActiveRecipientList,
-      deleteRecipientList,
-      recipientsSource,
-      isRecipientsSyncing,
-      recipientsSyncError,
-      recipientReview,
       message,
       onMessageChange,
       onResetMessage,
@@ -259,35 +164,23 @@ export const useCensusEmail = ({
       testRecipient,
       setTestRecipient,
       isAdminUser,
-    }),
-    [
-      activeShowEmailConfig,
-      setEnabledShowEmailConfig,
-      recipients,
-      setRecipients,
-      recipientLists,
-      activeRecipientListId,
-      setActiveRecipientListId,
-      createRecipientList,
-      renameActiveRecipientList,
-      deleteRecipientList,
-      recipientsSource,
-      isRecipientsSyncing,
-      recipientsSyncError,
-      recipientReview,
-      message,
-      onMessageChange,
-      onResetMessage,
-      status,
-      error,
-      emailBlockedReason,
-      resetStatus,
-      sendEmail,
-      testModeEnabled,
-      setTestModeEnabled,
-      testRecipient,
-      setTestRecipient,
-      isAdminUser,
-    ]
-  );
+    };
+  }, [
+    activeShowEmailConfig,
+    setEnabledShowEmailConfig,
+    lists,
+    message,
+    onMessageChange,
+    onResetMessage,
+    status,
+    error,
+    emailBlockedReason,
+    resetStatus,
+    sendEmail,
+    testModeEnabled,
+    setTestModeEnabled,
+    testRecipient,
+    setTestRecipient,
+    isAdminUser,
+  ]);
 };

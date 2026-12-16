@@ -244,4 +244,38 @@ describe('useCensusEmail', () => {
     expect(result.current.testModeEnabled).toBe(false);
     expect(result.current.testRecipient).toBe('');
   });
+
+  it('keeps the manual message and delivery result together with their date', () => {
+    const { result, rerender } = renderHook(useCensusEmail, { initialProps: defaultParams });
+    const update = vi.mocked(useCensusEmailDeliveryActions).mock.calls.at(-1)![0].setStatus;
+    act(() => {
+      result.current.onMessageChange('Manual');
+      update('error', 'Sin red');
+    });
+    expect(result.current).toMatchObject({ message: 'Manual', status: 'error', error: 'Sin red' });
+    rerender({
+      ...defaultParams,
+      currentDateString: '2025-01-09',
+      selectedDay: 9,
+      nurseSignature: 'Otra firma',
+    });
+    expect(result.current).toMatchObject({
+      message: expect.stringContaining('Otra firma'),
+      status: 'idle',
+      error: null,
+    });
+    rerender(defaultParams);
+    expect(result.current).toMatchObject({ message: 'Manual', status: 'error', error: 'Sin red' });
+    act(() => update('loading'));
+    expect(result.current).toMatchObject({ status: 'loading', error: null });
+    act(() => {
+      result.current.resetStatus();
+      result.current.onResetMessage();
+    });
+    expect(result.current).toMatchObject({
+      message: expect.stringContaining('Nurse Name'),
+      status: 'idle',
+      error: null,
+    });
+  });
 });

@@ -12,67 +12,10 @@ import {
   joinApplicationIssueMessages,
   resolvePrimaryApplicationIssueMessage,
 } from '@/shared/contracts/applicationOutcomeMessage';
-import type { OperationalNotice } from '@/shared/feedback/operationalNoticePolicy';
 import {
   resolveSendCensusConfirmation,
   executeSendCensusEmail,
 } from '@/features/census/email/use-cases/sendCensusEmailUseCases';
-
-interface CensusEmailOutcomePresentation {
-  nextStatus: 'success' | 'error';
-  error: string | null;
-  alertTitle?: string;
-  alertMessage?: string;
-  state?: OperationalNotice['state'];
-  actionRequired?: boolean;
-}
-
-export const resolveCensusEmailSendOutcomePresentation = <T>(
-  result: ApplicationOutcome<T>,
-  options: {
-    fallbackErrorMessage: string;
-    partialTitle: string;
-    errorTitle: string;
-    validationTitle?: string;
-    shouldUseValidationTitle?: boolean;
-  }
-): CensusEmailOutcomePresentation => {
-  if (isApplicationOutcomeSuccess(result)) {
-    return {
-      nextStatus: 'success',
-      error: null,
-      state: 'ok',
-      actionRequired: false,
-    };
-  }
-
-  if (isApplicationOutcomeNonFailure(result)) {
-    return {
-      nextStatus: 'success',
-      error: null,
-      alertTitle: options.partialTitle,
-      alertMessage: joinApplicationIssueMessages(result.issues),
-      state: result.status === 'partial' ? 'pending' : 'degraded',
-      actionRequired: false,
-    };
-  }
-
-  const errorMessage = resolvePrimaryApplicationIssueMessage(
-    result.issues,
-    options.fallbackErrorMessage
-  );
-  const useValidationTitle =
-    options.shouldUseValidationTitle && result.issues[0]?.kind === 'validation';
-
-  return {
-    nextStatus: 'error',
-    error: errorMessage,
-    alertTitle: useValidationTitle ? options.validationTitle : options.errorTitle,
-    alertMessage: errorMessage,
-    state: 'blocked',
-    actionRequired: true,
-  };
-};
 
 type DeliveryParams = Omit<UseCensusEmailDeliveryActionsParams, 'status' | 'record'> & {
   latestContext: RefObject<
@@ -80,42 +23,50 @@ type DeliveryParams = Omit<UseCensusEmailDeliveryActionsParams, 'status' | 'reco
   >;
 };
 
+async function showDeliveryResult(
+  result: ApplicationOutcome<unknown>,
+  testMode: boolean,
+  { setStatus, alert }: Pick<DeliveryParams, 'alert' | 'setStatus'>
+) {
+  if (isApplicationOutcomeNonFailure(result)) {
+    setStatus('success');
+    if (!isApplicationOutcomeSuccess(result)) {
+      const warning = joinApplicationIssueMessages(result.issues);
+      if (warning) await alert(warning, 'Envío completado con advertencias');
+    }
+    return;
+  }
+  const message = resolvePrimaryApplicationIssueMessage(
+    result.issues,
+    'No se pudo enviar el correo.'
+  );
+  setStatus('error', message);
+  const validation = testMode && result.issues[0]?.kind === 'validation';
+  if (message) await alert(message, validation ? 'Modo prueba' : 'Error al enviar');
+}
+
 // Only the date and mode live in this tab. Never retain recipients or the message.
 const unconfirmed = new Set<string>();
 onSessionChange(() => unconfirmed.clear());
 
 export const deliverCensusEmail = async ({
   currentDateString,
-  nurseSignature,
-  selectedYear,
-  selectedMonth,
-  selectedDay,
-  recipients,
-  message,
-  testModeEnabled,
-  testRecipient,
-  isAdminUser,
   setStatus,
-  setError,
   confirm,
   alert,
   latestContext,
+  ...input
 }: DeliveryParams): Promise<void> => {
+  const { isAdminUser, testModeEnabled } = input;
   const session = guardAuthoringSession();
-  const confirmation = resolveSendCensusConfirmation({
-    currentDateString,
-    recipients,
-    testModeEnabled,
-    testRecipient,
-    isAdminUser,
-  });
+  const confirmation = resolveSendCensusConfirmation({ ...input, currentDateString });
   if (!confirmation.ok) {
-    setError(confirmation.error);
-    setStatus('error');
+    setStatus('error', confirmation.error);
     await alert(confirmation.error, 'Revisa los destinatarios');
     return;
   }
-  const key = currentDateString + (isAdminUser && testModeEnabled ? '-test' : '');
+  const testMode = isAdminUser && testModeEnabled;
+  const key = currentDateString + (testMode ? '-test' : '');
   const repeat = unconfirmed.has(key);
   const confirmed = await confirm({
     title: repeat ? 'Envío anterior sin confirmar' : 'Confirmar envío de censo',
@@ -134,43 +85,20 @@ export const deliverCensusEmail = async ({
       ? 'El censo cambió de fecha. Revisa el día antes de enviar.'
       : resolveUpcEmailBlockReason(latest.record, currentDateString);
   if (finalBlockReason) {
-    setError(finalBlockReason);
-    setStatus('error');
+    setStatus('error', finalBlockReason);
     await alert(finalBlockReason, 'Envío bloqueado');
     return;
   }
 
-  setError(null);
   setStatus('loading');
-
   const result = await executeSendCensusEmail({
+    ...input,
     record: latest.record,
     currentDateString,
-    nurseSignature,
-    selectedYear,
-    selectedMonth,
-    selectedDay,
-    recipients,
-    message,
-    testModeEnabled,
-    testRecipient,
-    isAdminUser,
   });
 
   if (!session.isCurrent()) return;
   if (result.issues.some(issue => issue.code === 'delivery_unconfirmed')) unconfirmed.add(key);
   else if (isApplicationOutcomeNonFailure(result)) unconfirmed.delete(key);
-  const presentation = resolveCensusEmailSendOutcomePresentation(result, {
-    fallbackErrorMessage: 'No se pudo enviar el correo.',
-    partialTitle: 'Envío completado con advertencias',
-    errorTitle: 'Error al enviar',
-    validationTitle: 'Modo prueba',
-    shouldUseValidationTitle: isAdminUser && testModeEnabled,
-  });
-
-  setError(presentation.error);
-  setStatus(presentation.nextStatus);
-  if (presentation.alertMessage) {
-    await alert(presentation.alertMessage, presentation.alertTitle);
-  }
+  await showDeliveryResult(result, testMode, { setStatus, alert });
 };

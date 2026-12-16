@@ -1,10 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
-  resolveAddRecipient,
+  resolveRecipientEdit,
   resolveBulkRecipients,
   resolveRemoveRecipient,
   resolveSafeRecipients,
-  resolveUpdateRecipient,
   resolveVisibleRecipients,
 } from '@/features/census/email/controllers/censusEmailRecipientsController';
 const MAX_VISIBLE_RECIPIENTS = 9;
@@ -23,122 +22,49 @@ export const useCensusEmailRecipientsEditor = ({
   const [error, setError] = useState<string | null>(null);
   const [bulkDraft, setBulkRecipients] = useState<string | null>(null);
   const bulkRecipients = bulkDraft ?? safeRecipients.join('\n');
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [editingValue, setEditingValue] = useState('');
+  const [editing, setEditing] = useState<{ index: number; value: string } | null>(null);
   const [showAllRecipients, setShowAllRecipients] = useState(false);
-  const addRecipient = useCallback(() => {
-    const resolution = resolveAddRecipient({
-      recipients: safeRecipients,
-      input: newRecipient,
-    });
+  const { visibleRecipients, hiddenCount } = resolveVisibleRecipients({
+    recipients: safeRecipients,
+    showAll: showAllRecipients,
+    maxVisible: MAX_VISIBLE_RECIPIENTS,
+  });
 
-    if (!resolution.ok) {
-      setError(resolution.error.message);
-      return;
+  function apply(result: ReturnType<typeof resolveRecipientEdit>) {
+    if (!result.ok) {
+      setError(result.error.message);
+      return false;
     }
-
-    onRecipientsChange(resolution.value.recipients);
-    setNewRecipient('');
     setError(null);
-  }, [newRecipient, onRecipientsChange, safeRecipients]);
+    onRecipientsChange(result.value.recipients);
+    return true;
+  }
 
-  const toggleBulkEditor = useCallback(() => {
+  function addRecipient() {
+    if (apply(resolveRecipientEdit({ recipients: safeRecipients, input: newRecipient })))
+      setNewRecipient('');
+  }
+  function saveEditedRecipient() {
+    if (
+      editing &&
+      apply(
+        resolveRecipientEdit({
+          recipients: safeRecipients,
+          index: editing.index,
+          input: editing.value,
+        })
+      )
+    )
+      setEditing(null);
+  }
+  function cancelBulkEdit() {
+    setBulkRecipients(null);
+    setError(null);
+  }
+  function toggleBulkEditor() {
     setBulkRecipients(previous => (previous === null ? safeRecipients.join('\n') : null));
     setError(null);
-  }, [safeRecipients]);
-
-  const saveBulkRecipients = useCallback(() => {
-    const resolution = resolveBulkRecipients({
-      rawInput: bulkRecipients,
-    });
-
-    if (!resolution.ok) {
-      setError(resolution.error.message);
-      return;
-    }
-
-    onRecipientsChange(resolution.value.recipients);
-    setBulkRecipients(null);
-    setError(null);
-  }, [bulkRecipients, onRecipientsChange]);
-
-  const cancelBulkEdit = useCallback(() => {
-    setBulkRecipients(null);
-    setError(null);
-  }, []);
-
-  const startEditRecipient = useCallback(
-    (index: number) => {
-      const recipient = safeRecipients[index];
-      if (recipient === undefined) {
-        return;
-      }
-
-      setEditingIndex(index);
-      setEditingValue(recipient);
-      setError(null);
-    },
-    [safeRecipients]
-  );
-
-  const saveEditedRecipient = useCallback(() => {
-    if (editingIndex === null) {
-      return;
-    }
-
-    const resolution = resolveUpdateRecipient({
-      recipients: safeRecipients,
-      index: editingIndex,
-      input: editingValue,
-    });
-
-    if (!resolution.ok) {
-      setError(resolution.error.message);
-      return;
-    }
-
-    onRecipientsChange(resolution.value.recipients);
-    setEditingIndex(null);
-    setEditingValue('');
-    setError(null);
-  }, [editingIndex, editingValue, onRecipientsChange, safeRecipients]);
-
-  const cancelEditRecipient = useCallback(() => {
-    setEditingIndex(null);
-    setEditingValue('');
-  }, []);
-
-  const removeRecipient = useCallback(
-    (index: number) => {
-      const resolution = resolveRemoveRecipient({
-        recipients: safeRecipients,
-        index,
-      });
-
-      if (!resolution.ok) {
-        setError(resolution.error.message);
-        return;
-      }
-
-      onRecipientsChange(resolution.value.recipients);
-    },
-    [onRecipientsChange, safeRecipients]
-  );
-
-  const toggleShowAllRecipients = useCallback(() => {
-    setShowAllRecipients(previous => !previous);
-  }, []);
-
-  const { visibleRecipients, hiddenCount } = useMemo(
-    () =>
-      resolveVisibleRecipients({
-        recipients: safeRecipients,
-        showAll: showAllRecipients,
-        maxVisible: MAX_VISIBLE_RECIPIENTS,
-      }),
-    [safeRecipients, showAllRecipients]
-  );
-
+  }
   return {
     safeRecipients,
     visibleRecipients,
@@ -148,20 +74,25 @@ export const useCensusEmailRecipientsEditor = ({
     error,
     showBulkEditor: bulkDraft !== null,
     bulkRecipients,
-    editingIndex,
-    editingValue,
+    editing,
+    setEditing,
     showAllRecipients,
     setNewRecipient,
     setBulkRecipients,
-    setEditingValue,
     addRecipient,
     toggleBulkEditor,
-    saveBulkRecipients,
+    saveBulkRecipients: () => {
+      if (apply(resolveBulkRecipients({ rawInput: bulkRecipients }))) cancelBulkEdit();
+    },
     cancelBulkEdit,
-    startEditRecipient,
+    startEditRecipient: (index: number, value: string) => {
+      setEditing({ index, value });
+      setError(null);
+    },
     saveEditedRecipient,
-    cancelEditRecipient,
-    removeRecipient,
-    toggleShowAllRecipients,
+    removeRecipient: (index: number) => {
+      apply(resolveRemoveRecipient({ recipients: safeRecipients, index }));
+    },
+    toggleShowAllRecipients: () => setShowAllRecipients(previous => !previous),
   };
 };

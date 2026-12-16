@@ -92,34 +92,29 @@ export const resolveSendingRecipients = ({
   return { ok: true, recipients: normalizedRecipients };
 };
 
-interface ResolveAddRecipientParams {
-  recipients: string[];
-  input: string;
-}
-
-export const resolveAddRecipient = ({
+export const resolveRecipientEdit = ({
   recipients,
   input,
-}: ResolveAddRecipientParams): EmailRecipientsResult<{ recipients: string[] }> => {
+  index,
+}: {
+  recipients: string[];
+  input: string;
+  index?: number;
+}): EmailRecipientsResult<{ recipients: string[] }> => {
+  if (index !== undefined && (index < 0 || index >= recipients.length)) {
+    return failWithCode('INVALID_INDEX', 'No se pudo actualizar el destinatario seleccionado.');
+  }
   const normalized = normalizeEmail(input);
-
-  if (!normalized) {
-    return failWithCode('EMPTY_EMAIL', 'Ingresa un correo válido.');
-  }
-
-  if (!isValidEmail(normalized)) {
-    return failWithCode('INVALID_EMAIL', 'Ingresa un correo válido.');
-  }
-
-  if (recipients.includes(normalized)) {
+  if (!normalized) return failWithCode('EMPTY_EMAIL', 'Ingresa un correo válido.');
+  if (!isValidEmail(normalized)) return failWithCode('INVALID_EMAIL', 'Ingresa un correo válido.');
+  if (recipients.some((email, i) => i !== index && email === normalized)) {
     return failWithCode('DUPLICATE_EMAIL', 'Ese destinatario ya está agregado.');
   }
-
-  if (recipients.length >= MAX_CENSUS_EMAIL_RECIPIENTS)
+  if (index === undefined && recipients.length >= MAX_CENSUS_EMAIL_RECIPIENTS)
     return failWithCode('TOO_MANY_RECIPIENTS', recipientLimitMessage);
-  return ok({
-    recipients: [...recipients, normalized],
-  });
+  const next = [...recipients];
+  next[index ?? next.length] = normalized;
+  return ok({ recipients: next });
 };
 
 interface ResolveBulkRecipientsParams {
@@ -149,45 +144,6 @@ export const resolveBulkRecipients = ({
 
   return ok({
     recipients: uniqueRecipients,
-  });
-};
-
-interface ResolveUpdateRecipientParams {
-  recipients: string[];
-  index: number;
-  input: string;
-}
-
-export const resolveUpdateRecipient = ({
-  recipients,
-  index,
-  input,
-}: ResolveUpdateRecipientParams): EmailRecipientsResult<{ recipients: string[] }> => {
-  if (index < 0 || index >= recipients.length) {
-    return failWithCode('INVALID_INDEX', 'No se pudo actualizar el destinatario seleccionado.');
-  }
-
-  const normalized = normalizeEmail(input);
-
-  if (!normalized) {
-    return failWithCode('EMPTY_EMAIL', 'Ingresa un correo válido.');
-  }
-
-  if (!isValidEmail(normalized)) {
-    return failWithCode('INVALID_EMAIL', 'Ingresa un correo válido.');
-  }
-
-  if (
-    recipients.some((email, recipientIndex) => recipientIndex !== index && email === normalized)
-  ) {
-    return failWithCode('DUPLICATE_EMAIL', 'Ese destinatario ya está agregado.');
-  }
-
-  const updatedRecipients = [...recipients];
-  updatedRecipients[index] = normalized;
-
-  return ok({
-    recipients: updatedRecipients,
   });
 };
 

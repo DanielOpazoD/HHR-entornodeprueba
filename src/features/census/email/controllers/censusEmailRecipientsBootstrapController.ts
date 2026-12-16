@@ -1,6 +1,11 @@
 import { CENSUS_DEFAULT_RECIPIENTS } from '@/constants/email';
 import { resolveFailedApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
-import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+import {
+  type CensusEmailBrowserRuntime,
+  type RecipientRuntimeState,
+  resolveActiveRecipientRuntimeState,
+  resolveStoredRecipientRuntimeState,
+} from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import {
   resolveLegacyRecipients,
   resolveStoredRecipients,
@@ -9,21 +14,11 @@ import {
   CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST,
   ensureGlobalEmailRecipientList,
   getGlobalEmailRecipientListsWithResult,
-  type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
 import { getSetting, saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
 import { censusEmailBootstrapLogger } from '@/hooks/hookLoggers';
 
-export interface CensusEmailRecipientsBootstrapResult {
-  recipients: string[];
-  recipientsSource: 'firebase' | 'local' | 'default';
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientList: GlobalEmailRecipientList | null;
-  storedActiveListId?: string | null;
-  syncError: string | null;
-}
-
-interface ResolveCensusRecipientsBootstrapParams {
+export interface ResolveCensusRecipientsBootstrapParams {
   canReadGlobalRecipientLists?: boolean;
   canManageGlobalRecipientLists: boolean;
   browserRuntime: CensusEmailBrowserRuntime;
@@ -42,24 +37,6 @@ const readSharedLists = async () => {
   return result.data;
 };
 
-const resolvePreferredActiveList = (
-  lists: GlobalEmailRecipientList[],
-  storedActiveListId: string | null
-): GlobalEmailRecipientList | null => {
-  if (lists.length === 0) {
-    return null;
-  }
-
-  if (storedActiveListId) {
-    const storedList = lists.find(list => list.id === storedActiveListId);
-    if (storedList) {
-      return storedList;
-    }
-  }
-
-  return lists.find(list => list.id === CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id) ?? lists[0] ?? null;
-};
-
 export const resolveCensusRecipientsBootstrap = async ({
   canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
@@ -67,23 +44,15 @@ export const resolveCensusRecipientsBootstrap = async ({
   activeListStorageKey,
   recipientsStorageKey,
   user,
-}: ResolveCensusRecipientsBootstrapParams): Promise<CensusEmailRecipientsBootstrapResult> => {
+}: ResolveCensusRecipientsBootstrapParams): Promise<RecipientRuntimeState> => {
   const canLoadGlobalLists = canReadGlobalRecipientLists ?? canManageGlobalRecipientLists;
   const [stored, storedActiveListId] = await Promise.all([
     getSetting<string[] | null>(recipientsStorageKey, null),
     canLoadGlobalLists ? getSetting<string | null>(activeListStorageKey, null) : null,
   ]);
   let localRecipients = resolveStoredRecipients(stored);
-  const localSelection = (
-    syncError: string | null = null
-  ): CensusEmailRecipientsBootstrapResult => ({
-    recipients: localRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
-    recipientsSource: localRecipients ? 'local' : 'default',
-    recipientLists: [],
-    activeRecipientList: null,
-    storedActiveListId: syncError ? storedActiveListId : null,
-    syncError,
-  });
+  const localSelection = (error: string | null = null) =>
+    resolveStoredRecipientRuntimeState(localRecipients, error ? storedActiveListId : null, error);
   if (!canLoadGlobalLists) return localSelection();
 
   if (!localRecipients) {
@@ -109,16 +78,11 @@ export const resolveCensusRecipientsBootstrap = async ({
       lists = await readSharedLists();
     }
 
-    const activeRecipientList = resolvePreferredActiveList(lists, storedActiveListId);
-    if (activeRecipientList) {
-      return {
-        recipients: activeRecipientList.recipients,
-        recipientsSource: 'firebase',
-        recipientLists: lists,
-        activeRecipientList,
-        syncError: null,
-      };
-    }
+    const active =
+      lists.find(list => list.id === storedActiveListId) ??
+      lists.find(list => list.id === CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id) ??
+      lists[0];
+    if (active) return resolveActiveRecipientRuntimeState(lists, active);
   } catch (error) {
     censusEmailBootstrapLogger.warn('Failed to load global recipient lists', error);
     return localSelection('No se pudo cargar la lista global compartida. Se usará la copia local.');

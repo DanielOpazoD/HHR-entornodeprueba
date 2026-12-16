@@ -23,7 +23,6 @@ const createParams = () => ({
   testRecipient: '',
   isAdminUser: true,
   setStatus: vi.fn(),
-  setError: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
   alert: vi.fn(),
   latestContext: { current: { record: null, currentDateString: '2026-07-04' } },
@@ -57,7 +56,7 @@ describe('census email delivery runtime', () => {
     params.latestContext.current = { record: null, currentDateString: '2026-07-05' };
     await deliverCensusEmail(params);
     expect(executeSend).not.toHaveBeenCalled();
-    expect(params.setStatus).toHaveBeenCalledWith('error');
+    expect(params.setStatus).toHaveBeenCalledWith('error', expect.any(String));
     expect(params.alert).toHaveBeenCalledWith(
       expect.stringContaining('cambió de fecha'),
       'Envío bloqueado'
@@ -98,7 +97,41 @@ describe('census email delivery runtime', () => {
     expect(executeSend).toHaveBeenCalledWith(
       expect.objectContaining({ currentDateString: '2026-07-04' })
     );
-    expect(params.setStatus.mock.calls).toEqual([['loading'], ['error']]);
+    expect(params.setStatus.mock.calls).toEqual([['loading'], ['error', 'Fallo sintético']]);
     expect(params.alert).toHaveBeenCalledWith('Fallo sintético', 'Error al enviar');
+  });
+
+  it('reports a successful delivery without warnings', async () => {
+    executeSend.mockResolvedValueOnce({ status: 'success', issues: [] });
+    const params = createParams();
+    await deliverCensusEmail(params);
+    expect(params.setStatus.mock.calls).toEqual([['loading'], ['success']]);
+    expect(params.alert).not.toHaveBeenCalled();
+  });
+  it.each(['partial', 'degraded'])(
+    'keeps %s delivery successful and shows the safe warning',
+    async status => {
+      executeSend.mockResolvedValueOnce({
+        status,
+        issues: [{ message: 'internal', userSafeMessage: 'Respaldo pendiente' }],
+      });
+      const params = createParams();
+      await deliverCensusEmail(params);
+      expect(params.setStatus).toHaveBeenLastCalledWith('success');
+      expect(params.alert).toHaveBeenCalledWith(
+        'Respaldo pendiente',
+        'Envío completado con advertencias'
+      );
+    }
+  );
+  it('shows only the safe validation message for test delivery', async () => {
+    executeSend.mockResolvedValueOnce({
+      status: 'failed',
+      issues: [{ kind: 'validation', message: 'internal', userSafeMessage: 'Revisar correo' }],
+    });
+    const params = { ...createParams(), testModeEnabled: true, testRecipient: 'test@example.com' };
+    await deliverCensusEmail(params);
+    expect(params.setStatus).toHaveBeenLastCalledWith('error', 'Revisar correo');
+    expect(params.alert).toHaveBeenCalledWith('Revisar correo', 'Modo prueba');
   });
 });

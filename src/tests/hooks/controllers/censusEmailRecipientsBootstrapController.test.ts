@@ -93,7 +93,9 @@ describe('censusEmailRecipientsBootstrapController', () => {
       })
     );
     expect(result.recipientsSource).toBe('firebase');
-    expect(result.activeRecipientList?.id).toBe('census-default');
+    expect(result.lastRemoteRecipients).toEqual(['seed@test.com']);
+    expect(result.recipientsSyncError).toBeNull();
+    expect(result.activeRecipientListId).toBe('census-default');
   });
 
   it.each(['empty', 'offline'])(
@@ -117,6 +119,8 @@ describe('censusEmailRecipientsBootstrapController', () => {
 
       expect(result.recipients).toEqual(['legacy@test.com']);
       expect(result.recipientsSource).toBe('local');
+      expect(result.activeRecipientListId).toBe('census-default');
+      expect(result.lastRemoteRecipients).toBeNull();
       expect(saveSettings).toHaveBeenCalledWith({ censusEmailRecipients: ['legacy@test.com'] });
       expect(browserRuntime.clearLegacyRecipients).toHaveBeenCalled();
     }
@@ -162,7 +166,7 @@ describe('censusEmailRecipientsBootstrapController', () => {
 
     expect(result.recipients).toEqual(['local@test.com']);
     expect(result.recipientsSource).toBe('local');
-    expect(result.storedActiveListId).toBe('night');
-    expect(result.syncError).toContain('No se pudo cargar la lista global');
+    expect(result.activeRecipientListId).toBe('night');
+    expect(result.recipientsSyncError).toContain('No se pudo cargar la lista global');
   });
 });
