@@ -2,6 +2,7 @@
  * The durable writer of the day and its outbox tasks. The outbox store loads it before editing is
  * available, including offline.
  */
+import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import {
   assertFullSaveNoteBase,
   assertPendingFullSaveBase,
@@ -13,7 +14,7 @@ import {
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
-import { applyPatches } from '@/utils/patchUtils';
+import { applyPatches, pathsOverlap } from '@/utils/patchUtils';
 import type { DailyRecordPatchWrite } from '@/services/storage/sync/syncQueuePorts';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 // The replay-time occupant checks ship with the enqueue-time one, with the durable writer.
@@ -23,7 +24,6 @@ export {
   stripStaleOccupantPaths,
 } from '@/services/storage/sync/dayTaskReplayGuard';
 import {
-  pathsOverlap,
   stripStaleOccupantPaths,
   withVacatedSlots,
 } from '@/services/storage/sync/dayTaskReplayGuard';
@@ -52,7 +52,6 @@ import {
 type PendingProjectionRebase = (projection: DailyRecord, pendingPaths: string[]) => DailyRecord;
 
 // Same mergeable roots as the publish-time same-path check (firestoreSyncConflictPolicy).
-const MOVEMENT_LOG_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
 /** A legacy or whole-record write does not say which paths it owns. */
 const isOpaqueChangedPaths = (paths: readonly string[]): boolean =>
@@ -87,7 +86,7 @@ const mergeJournalValue = (
     });
     return mergeRayenSyncHistory(current, changed);
   }
-  return MOVEMENT_LOG_PATHS.has(path) && Array.isArray(value) && Array.isArray(projected)
+  return isMovementField(path) && Array.isArray(value) && Array.isArray(projected)
     ? mergeMovementArrayById(projected, value, true)
     : null;
 };
@@ -221,40 +220,28 @@ export const foldWriteIntoOutbox = ({
   const patchBaseRevisions = { ...previous?.patchBaseRevisions };
   if (patchWrite) {
     // Only capture bases for paths not already owned by a pending write on this day.
-    const pathsToCapture = Object.keys(patchWrite.patch).filter(path => {
-      if (!previous) return true;
-      return !(previous.syncContract?.changedPaths ?? ['*']).some(
-        pending =>
-          pending === '*' ||
-          pending === path ||
-          pending.startsWith(`${path}.`) ||
-          path.startsWith(`${pending}.`)
-      );
-    });
+    const owned = previous ? (baseContract?.changedPaths ?? ['*']) : [];
+    const pathsToCapture = Object.keys(patchWrite.patch).filter(
+      path => !owned.some(pending => pending === '*' || pathsOverlap(path, pending))
+    );
     if (pathsToCapture.length > 0) {
       // Where an edit was stripped, this write's base is the value that edit was written over,
       // never its unsent text (#1661): the server holding that value is not a change elsewhere.
-      const remaining = stripped?.task.syncContract?.changedPaths ?? [];
-      const heldBases = Object.fromEntries(
-        (stripped ? (existing?.syncContract?.changedPaths ?? []) : [])
-          .filter(
-            path =>
-              !remaining.includes(path) && Object.hasOwn(existing?.patchBaseValues ?? {}, path)
-          )
-          .map(path => [path, existing?.patchBaseValues?.[path]])
-      ) as DailyRecordPatch;
+      const heldBases: DailyRecordPatch = {};
+      for (const path of stripped?.strippedPaths ?? []) {
+        if (Object.hasOwn(patchBaseValues, path)) heldBases[path] = patchBaseValues[path];
+      }
       // Avoid a second full-record prepare/Zod parse inside the Dexie RW lock when no held edits
       // were stripped: baseRecord already holds the unpatched local state for those paths.
       const base =
         Object.keys(heldBases).length > 0
           ? patchWrite.prepare(applyPatches(patchWrite.baseRecord, heldBases), {})
           : patchWrite.baseRecord;
+      const editRevision = resolveRecordBaseRevision(patchWrite.baseRecord);
       for (const path of pathsToCapture) {
         patchBaseValues[path] = getValueAtPath(base, path);
         // The revision of the copy that value came from: the census, or the held edit's own.
-        const revision = Object.hasOwn(heldBases, path)
-          ? existing?.patchBaseRevisions?.[path]
-          : resolveRecordBaseRevision(patchWrite.baseRecord);
+        const revision = Object.hasOwn(heldBases, path) ? patchBaseRevisions[path] : editRevision;
         if (revision === undefined) delete patchBaseRevisions[path];
         else patchBaseRevisions[path] = revision;
       }
@@ -281,16 +268,14 @@ export const foldWriteIntoOutbox = ({
           lastErrorAt: existing.lastErrorAt,
         }
       : existing?.conflictBeforeDirectWrite;
-  const preserveHeldConflict = Boolean(existingConflict && !touchesHeldConflict);
-  const conflictBeforeDirectWrite =
-    preserveHeldConflict && task.preOutboxHoldState ? existingConflict : undefined;
-  const keepConflictStatusNow =
-    preserveHeldConflict && !task.preOutboxHoldState ? existingConflict : undefined;
+  const heldConflict = touchesHeldConflict ? undefined : existingConflict;
   return {
     ...task,
-    ...(keepConflictStatusNow ? { ...keepConflictStatusNow, status: 'CONFLICT' as const } : {}),
+    ...(!task.preOutboxHoldState && heldConflict
+      ? { ...heldConflict, status: 'CONFLICT' as const }
+      : {}),
     payload,
-    conflictBeforeDirectWrite,
+    conflictBeforeDirectWrite: task.preOutboxHoldState ? heldConflict : undefined,
     patchBaseValues,
     patchBaseRevisions,
     patchBaseContext: previous

@@ -109,51 +109,22 @@ export const collectIdentifiedPatients = (record: DailyRecord) => {
   return entries;
 };
 
-const getTouchedBedIds = (patch: DailyRecordPatch): string[] =>
-  Array.from(
-    new Set(
-      Object.keys(patch)
-        .filter(key => key.startsWith('beds.'))
-        .map(key => key.split('.')[1])
-        .filter((bedId): bedId is string => Boolean(bedId))
-    )
-  );
-
-const getTouchedBedPaths = (patch: DailyRecordPatch, bedId: string): string[] =>
-  Object.keys(patch)
-    .filter(key => key.startsWith(`beds.${bedId}.`))
-    .map(key => key.slice(`beds.${bedId}.`.length));
-
-const CLINICAL_EVENTS_BED_PATH_PREFIXES = ['clinicalEvents', 'clinicalCrib.clinicalEvents'];
-
-const CLINICAL_EVENTS_RECORD_KEYS = ['lastUpdated', 'dateTimestamp'];
-
-const isClinicalEventsOnlyBedPatch = (patch: DailyRecordPatch, bedId: string): boolean => {
-  const touchedPaths = getTouchedBedPaths(patch, bedId);
-  if (touchedPaths.length === 0) {
-    return false;
-  }
-
-  return touchedPaths.every(path =>
-    CLINICAL_EVENTS_BED_PATH_PREFIXES.some(
-      prefix => path === prefix || path.startsWith(`${prefix}.`)
-    )
-  );
-};
+const CLINICAL_EVENT_PATH = /^beds\.([^.]+)\.(?:clinicalCrib\.)?clinicalEvents(?:\.|$)/;
 
 /** One bed's clinical events alone: written as they come, without structural normalization. */
 export const isClinicalEventsOnlyDailyRecordPatch = (patch: DailyRecordPatch): boolean => {
-  const touchedBedIds = getTouchedBedIds(patch);
-  const nonBedKeys = Object.keys(patch).filter(key => !key.startsWith('beds.'));
-
-  if (!nonBedKeys.every(key => CLINICAL_EVENTS_RECORD_KEYS.includes(key))) {
-    return false;
+  let bedId: string | undefined;
+  let hasEvents = false;
+  for (const path of Object.keys(patch)) {
+    if (path === 'lastUpdated' || path === 'dateTimestamp') continue;
+    if (!path.startsWith('beds.')) return false;
+    const [, id, field] = path.split('.');
+    if (!id) continue;
+    if (bedId && bedId !== id) return false;
+    bedId = id;
+    if (field === undefined) continue;
+    if (!CLINICAL_EVENT_PATH.test(path)) return false;
+    hasEvents = true;
   }
-
-  const [singleBedId] = touchedBedIds;
-  return (
-    touchedBedIds.length === 1 &&
-    singleBedId !== undefined &&
-    isClinicalEventsOnlyBedPatch(patch, singleBedId)
-  );
+  return hasEvents;
 };

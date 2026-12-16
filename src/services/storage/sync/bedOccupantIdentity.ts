@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 
-const hasIdentity = (patient: PatientData | undefined): boolean =>
+const hasIdentity = (patient: PatientData | undefined): patient is PatientData =>
   Boolean(
     patient &&
     [patient.clinicalEpisodeId, patient.rut, patient.patientName].some(value =>
@@ -23,11 +23,8 @@ export const hasSameBedOccupant = (
   left: PatientData | undefined,
   right: PatientData | undefined
 ): boolean => {
-  if (!hasIdentity(left) && !hasIdentity(right)) return true;
-  return Boolean(
-    left &&
-    right &&
-    hasIdentity(left) &&
+  if (!hasIdentity(left)) return !hasIdentity(right);
+  return (
     hasIdentity(right) &&
     hasSamePatientEpisodeIdentity(left, right) &&
     documentOf(left) === documentOf(right)

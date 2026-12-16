@@ -1,3 +1,4 @@
+import { MOVEMENT_FIELDS } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import {
   defaultDailyRecordRepositoryPort,
   type DailyRecordRepositoryPort,
@@ -28,8 +29,6 @@ type CleanupRepository = Pick<
   DailyRecordRepositoryPort,
   'getAuthoritativeForDate' | 'updatePartial'
 >;
-
-const MOVEMENT_KEYS = ['discharges', 'transfers', 'cma'] as const;
 
 const namesEpisode = (
   movement: { clinicalEpisodeId?: string; deletedAt?: string | null },
@@ -70,7 +69,7 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
     const inCrib = Object.values(record.beds).some(
       patient => patient?.clinicalCrib?.clinicalEpisodeId === clinicalEpisodeId
     );
-    const movements = MOVEMENT_KEYS.some(key =>
+    const movements = MOVEMENT_FIELDS.some(key =>
       (record?.[key] ?? []).some(movement => namesEpisode(movement, clinicalEpisodeId))
     );
     if (!bedIds.length && !inCrib && !movements) return { status: 'not_applicable' };
@@ -98,7 +97,7 @@ export const cleanInvalidEpisodeFromPreviousDay = async ({
       );
       record = (await repository.getAuthoritativeForDate(day)) ?? current;
     }
-    for (const key of MOVEMENT_KEYS) {
+    for (const key of MOVEMENT_FIELDS) {
       const list: TombstonableMovement[] = record[key] ?? [];
       if (!list.some(movement => namesEpisode(movement, clinicalEpisodeId))) continue;
       const updatedRecord = {

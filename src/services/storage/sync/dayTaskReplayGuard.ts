@@ -13,10 +13,7 @@ import {
   hasSameComparableValue,
   normalizeChangedPaths,
 } from '@/services/repositories/conflictResolutionUtils';
-import { applyPatches } from '@/utils/patchUtils';
-
-export const pathsOverlap = (left: string, right: string): boolean =>
-  left === right || left.startsWith(`${right}.`) || right.startsWith(`${left}.`);
+import { applyPatches, isPathWithin, pathsOverlap } from '@/utils/patchUtils';
 
 /** Note fields on a patient: a day write publishes only the ones it changed. */
 export const NOTE_FIELDS = [
@@ -53,8 +50,7 @@ const slotsOf = (bedId: string) => {
   const crib = `${bed}.clinicalCrib`;
   return [
     {
-      touchedBy: (path: string) =>
-        pathsOverlap(path, bed) && path !== crib && !path.startsWith(`${crib}.`),
+      touchedBy: (path: string) => pathsOverlap(path, bed) && !isPathWithin(path, crib),
       occupant: (record: DailyRecord) => record.beds?.[bedId],
     },
     {
