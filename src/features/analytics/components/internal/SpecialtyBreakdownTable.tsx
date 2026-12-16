@@ -1,4 +1,5 @@
 import React from 'react';
+import { specialtyPatients } from '../../services/minsal/traceability';
 import type {
   MinsalCalculationOptions,
   MinsalStatistics,
@@ -54,12 +55,20 @@ interface SpecialtyBreakdownTableProps {
   onOpenCensusDate?: (date: string) => void;
 }
 
-const TRACEABILITY_TITLE_BY_TYPE: Record<SpecialtyTraceabilityType, string> = {
+const EVENT_COLORS = {
+  egresos: 'text-slate-700',
+  fallecidos: 'text-red-600',
+  traslados: 'text-amber-600',
+  aerocardal: 'text-cyan-700',
+  fach: 'text-indigo-700',
+};
+const EVENT_KEYS = Object.keys(EVENT_COLORS) as (keyof typeof EVENT_COLORS)[];
+
+const TRACEABILITY_TITLE_BY_TYPE: Record<Exclude<SpecialtyTraceabilityType, 'cma'>, string> = {
   'dias-cama': 'Días Cama',
   egresos: 'Egresos',
   fallecidos: 'Fallecidos',
   traslados: 'Traslados',
-  cma: 'CMA/PMA',
   aerocardal: 'Aerocardal',
   fach: 'FACH',
   estada: 'Estada de egresos',
@@ -73,33 +82,24 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
   onOpenCensusDate,
 }) => {
   const [modalConfig, setModalConfig] = React.useState<{
-    isOpen: boolean;
     title: string;
     patients: PatientTraceability[];
     type: SpecialtyTraceabilityType;
-  }>({
-    isOpen: false,
-    title: '',
-    patients: [],
-    type: 'dias-cama',
-  });
+  } | null>(null);
   const [sortKey, setSortKey] = React.useState<SpecialtyBreakdownSortKey>('diasOcupados');
   const [sortDirection, setSortDirection] = React.useState<'asc' | 'desc'>('desc');
   const [onlyRowsWithEvents, setOnlyRowsWithEvents] = React.useState(false);
 
   const handleOpenTraceability = (
-    specialty: string,
-    type: SpecialtyTraceabilityType,
-    patients?: PatientTraceability[]
+    row: SpecialtyStats,
+    type: Exclude<SpecialtyTraceabilityType, 'cma'>
   ) => {
-    const resolvedPatients =
-      patients !== undefined
-        ? patients
-        : buildSpecialtyTraceability(records, specialty, type, calculationOptions);
+    const specialty = String(row.specialty);
     setModalConfig({
-      isOpen: true,
+      patients:
+        specialtyPatients(row, type) ??
+        buildSpecialtyTraceability(records, specialty, type, calculationOptions),
       title: `Detalle: ${TRACEABILITY_TITLE_BY_TYPE[type]} - ${specialty}`,
-      patients: resolvedPatients,
       type,
     });
   };
@@ -141,8 +141,8 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
   const totalTraslados = data.reduce((sum, row) => sum + (row.traslados ?? 0), 0);
   const totalAerocardal = data.reduce((sum, row) => sum + (row.aerocardal ?? 0), 0);
   const totalFach = data.reduce((sum, row) => sum + (row.fach ?? 0), 0);
-  const totalPacientesActuales =
-    summary?.pacientesActuales ?? data.reduce((sum, row) => sum + (row.pacientesActuales ?? 0), 0);
+  const totalDiasOcupados =
+    summary?.diasCamaOcupados ?? data.reduce((sum, row) => sum + (row.diasOcupados ?? 0), 0);
   const totalEgresosConTraslados = totalEgresos + totalTraslados;
   const totalPromedioDiasEstada =
     summary?.promedioDiasEstada ?? calculateStayAverageFromTraceability(data);
@@ -182,7 +182,7 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
               </th>
               <th className="text-center px-4 py-3 font-semibold text-slate-700">
                 <SpecialtyBreakdownSortHeader
-                  label="Egresos del período"
+                  label="Egresos sin traslados"
                   column="egresos"
                   ariaLabel="egresos"
                   {...sortHeaderProps}
@@ -190,7 +190,7 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
               </th>
               <th className="text-center px-4 py-3 font-semibold text-slate-700">
                 <SpecialtyBreakdownSortHeader
-                  label="Fallecidos del período"
+                  label="Fallecidos incluidos"
                   column="fallecidos"
                   ariaLabel="fallecidos"
                   {...sortHeaderProps}
@@ -236,11 +236,6 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
           </thead>
           <tbody>
             {visibleRows.map((row, index) => {
-              const egresos = row.egresos ?? 0;
-              const fallecidos = row.fallecidos ?? 0;
-              const traslados = row.traslados ?? 0;
-              const aerocardal = row.aerocardal ?? 0;
-              const fach = row.fach ?? 0;
               return (
                 <tr
                   key={row.specialty}
@@ -253,98 +248,29 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
                   </td>
                   <td className="px-4 py-3 text-center">
                     <button
-                      onClick={() =>
-                        handleOpenTraceability(
-                          String(row.specialty),
-                          'dias-cama',
-                          row.diasOcupadosList
-                        )
-                      }
+                      onClick={() => handleOpenTraceability(row, 'dias-cama')}
                       className="inline-flex items-center justify-center min-w-[2rem] px-2 py-1 bg-sky-100 text-sky-700 rounded-full font-semibold hover:bg-sky-200 transition-colors cursor-pointer"
                       title="Ver detalle de pacientes"
                     >
                       {row.diasOcupados}
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() =>
-                        handleOpenTraceability(String(row.specialty), 'egresos', row.egresosList)
-                      }
-                      className={`font-medium hover:underline cursor-pointer ${
-                        egresos > 0 ? 'text-slate-700' : 'text-slate-400'
-                      }`}
-                      disabled={egresos === 0}
-                    >
-                      {egresos}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() =>
-                        handleOpenTraceability(
-                          String(row.specialty),
-                          'fallecidos',
-                          row.fallecidosList
-                        )
-                      }
-                      className={`font-medium hover:underline cursor-pointer ${
-                        fallecidos > 0 ? 'text-red-600' : 'text-slate-400'
-                      }`}
-                      disabled={fallecidos === 0}
-                    >
-                      {fallecidos}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() =>
-                        handleOpenTraceability(
-                          String(row.specialty),
-                          'traslados',
-                          row.trasladosList
-                        )
-                      }
-                      className={`font-medium hover:underline cursor-pointer ${
-                        traslados > 0 ? 'text-amber-600' : 'text-slate-400'
-                      }`}
-                      disabled={traslados === 0}
-                    >
-                      {traslados}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() =>
-                        handleOpenTraceability(
-                          String(row.specialty),
-                          'aerocardal',
-                          row.aerocardalList
-                        )
-                      }
-                      className={`font-medium hover:underline cursor-pointer ${
-                        aerocardal > 0 ? 'text-cyan-700' : 'text-slate-400'
-                      }`}
-                      disabled={aerocardal === 0}
-                      title="Ver detalle Aerocardal"
-                    >
-                      {aerocardal}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() =>
-                        handleOpenTraceability(String(row.specialty), 'fach', row.fachList)
-                      }
-                      className={`font-medium hover:underline cursor-pointer ${
-                        fach > 0 ? 'text-indigo-700' : 'text-slate-400'
-                      }`}
-                      disabled={fach === 0}
-                      title="Ver detalle FACH"
-                    >
-                      {fach}
-                    </button>
-                  </td>
+                  {EVENT_KEYS.map(type => {
+                    const count = row[type] ?? 0;
+                    return (
+                      <td key={type} className="px-4 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenTraceability(row, type)}
+                          className={`font-medium hover:underline cursor-pointer ${count > 0 ? EVENT_COLORS[type] : 'text-slate-400'}`}
+                          disabled={count === 0}
+                          title={`Ver detalle ${TRACEABILITY_TITLE_BY_TYPE[type]}`}
+                        >
+                          {count}
+                        </button>
+                      </td>
+                    );
+                  })}
                   <td className="px-4 py-3 text-center">
                     <div className="flex items-center gap-2">
                       <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -377,9 +303,7 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
                   <td className="px-4 py-3 text-center text-slate-600">
                     <button
                       type="button"
-                      onClick={() =>
-                        handleOpenTraceability(String(row.specialty), 'estada', row.egresosList)
-                      }
+                      onClick={() => handleOpenTraceability(row, 'estada')}
                       className="hover:underline cursor-pointer"
                       aria-label={`Ver casos de estada de ${row.specialty || 'Sin Especialidad'}`}
                       title="Ver casos que componen el rango de estada"
@@ -391,7 +315,7 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
               );
             })}
             <SpecialtyBreakdownTotalRow
-              totalPacientesActuales={totalPacientesActuales}
+              totalDiasOcupados={totalDiasOcupados}
               totalEgresos={totalEgresos}
               totalFallecidos={totalFallecidos}
               totalTraslados={totalTraslados}
@@ -405,10 +329,10 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
         </table>
       </div>
 
-      {modalConfig.isOpen && (
+      {modalConfig && (
         <TraceabilityModal
           isOpen
-          onClose={() => setModalConfig(prev => ({ ...prev, isOpen: false }))}
+          onClose={() => setModalConfig(null)}
           title={modalConfig.title}
           patients={modalConfig.patients}
           type={modalConfig.type}

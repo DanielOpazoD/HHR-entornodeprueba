@@ -8,7 +8,7 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import type { PatientTraceability } from '@/types/domain/minsal';
 import { Users, Calendar, BedDouble } from 'lucide-react';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
+import { getStayDays } from '../../services/minsal/traceability';
 import { groupBedDaysTraceabilityRows } from '@/services/calculations/minsal/minsalEpisodeTraceability';
 import { TraceabilityCmaHeader, TraceabilityCmaRows } from './TraceabilityCmaContent';
 
@@ -26,10 +26,6 @@ const resolveAdmissionDate = (dateValue?: string): string | null => {
   if (!dateValue) return null;
   const datePart = dateValue.split('T')[0];
   return datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : null;
-};
-
-const getStayDays = (patient: PatientTraceability): number | null => {
-  return calculateDischargeStayDays(patient.admissionDate, patient.dischargeDate);
 };
 
 export const TraceabilityModal: React.FC<TraceabilityModalProps> = ({
@@ -57,29 +53,28 @@ export const TraceabilityModal: React.FC<TraceabilityModalProps> = ({
     [onClose, onOpenCensusDate]
   );
 
-  const sortedPatients = React.useMemo(() => {
-    const list = [...patients];
-    if (isStayView) {
-      return list.sort((a, b) => {
-        const diff = (getStayDays(b) || 0) - (getStayDays(a) || 0);
-        return diff || b.date.localeCompare(a.date);
-      });
-    }
-    return list.sort((a, b) => b.date.localeCompare(a.date));
-  }, [patients, isStayView]);
+  const sortedPatients = React.useMemo(
+    () =>
+      isStayView || isGroupedView ? [] : [...patients].sort((a, b) => b.date.localeCompare(a.date)),
+    [patients, isStayView, isGroupedView]
+  );
+  const stays = React.useMemo(
+    () =>
+      isStayView
+        ? patients
+            .map(p => ({ p, stayDays: getStayDays(p) }))
+            .sort(
+              (a, b) => (b.stayDays ?? 0) - (a.stayDays ?? 0) || b.p.date.localeCompare(a.p.date)
+            )
+        : [],
+    [patients, isStayView]
+  );
 
   const uniquePatients = React.useMemo(() => {
     if (!isGroupedView) return [];
 
     return groupBedDaysTraceabilityRows(patients);
   }, [patients, isGroupedView]);
-
-  const stayStats = React.useMemo(() => {
-    if (!isStayView) return { min: 0, max: 0 };
-    const days = patients.map(getStayDays).filter((value): value is number => value !== null);
-    if (days.length === 0) return { min: 0, max: 0 };
-    return { min: Math.min(...days), max: Math.max(...days) };
-  }, [patients, isStayView]);
 
   const hasSpecialtyAudit = React.useMemo(
     () =>
@@ -205,10 +200,9 @@ export const TraceabilityModal: React.FC<TraceabilityModalProps> = ({
                 </tr>
               ))
             ) : isStayView ? (
-              sortedPatients.map((p, idx) => {
-                const stayDays = getStayDays(p);
-                const isMin = stayDays !== null && stayDays === stayStats.min;
-                const isMax = stayDays !== null && stayDays === stayStats.max;
+              stays.map(({ p, stayDays }, idx) => {
+                const isMin = stayDays !== null && stayDays === stays.at(-1)?.stayDays;
+                const isMax = stayDays !== null && stayDays === stays[0]?.stayDays;
 
                 return (
                   <tr

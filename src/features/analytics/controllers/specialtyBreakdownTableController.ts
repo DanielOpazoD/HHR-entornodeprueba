@@ -1,5 +1,5 @@
-import type { PatientTraceability, SpecialtyStats } from '@/types/domain/minsal';
-import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
+import type { SpecialtyStats } from '@/types/domain/minsal';
+import { getStayDays } from '../services/minsal/traceability';
 
 export type SpecialtyBreakdownSortKey =
   | 'specialty'
@@ -13,9 +13,6 @@ export type SpecialtyBreakdownSortKey =
 
 export const formatStayRange = (min?: number, max?: number): string =>
   min !== undefined && max !== undefined ? `${min.toFixed(1)} - ${max.toFixed(1)} días` : '--';
-
-export const getStayDays = (patient: PatientTraceability | undefined): number | null =>
-  calculateDischargeStayDays(patient?.admissionDate, patient?.dischargeDate);
 
 export const calculateStayAverageFromTraceability = (rows: SpecialtyStats[]): number => {
   const stayDays = rows
