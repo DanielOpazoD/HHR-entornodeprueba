@@ -1,3 +1,4 @@
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { OperationalTelemetryOperation } from '@/shared/observability/operationalTelemetryOperations';
 import type { CudyrArchiveOutboxPayload } from '@/types/domain/cudyrHistory';
 import { ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
@@ -44,17 +45,31 @@ class SyncSessionChangedError extends Error {
   }
 }
 
-const captureReadSession = (): { isCurrent: () => boolean; assertCurrent: () => void } => {
+// An intervening logout invalidates the read even if the same owner and generation return.
+const captureReadSession = () => {
+  const sameSession = sessionEpochGuard();
   const ownerKey = getSyncOwnerKey();
-  const generation = syncRuntime.getSessionGeneration?.() ?? null;
+  const generation = syncRuntime.getSessionGeneration?.();
   const isCurrent = () =>
-    ownerKey === getSyncOwnerKey() && generation === (syncRuntime.getSessionGeneration?.() ?? null);
+    sameSession() &&
+    ownerKey === getSyncOwnerKey() &&
+    generation === syncRuntime.getSessionGeneration?.();
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new SyncSessionChangedError();
+  };
   return {
-    isCurrent,
-    assertCurrent: () => {
-      if (!isCurrent()) {
-        throw new SyncSessionChangedError();
-      }
+    ownerKey,
+    assertCurrent,
+    async read<T>(query: () => Promise<T>): Promise<T> {
+      const result = await runWithIndexedDbConnectionRecovery(
+        () => {
+          assertCurrent();
+          return query();
+        },
+        { ensureReady: ensureDbReady, canRetry: isCurrent }
+      );
+      assertCurrent();
+      return result;
     },
   };
 };
@@ -141,15 +156,7 @@ export const getSyncQueueAlertCounts = async (): Promise<{
   conflict: number;
 }> => {
   try {
-    const session = captureReadSession();
-    return await runWithIndexedDbConnectionRecovery(
-      async () => {
-        const counts = await syncQueueEngine.getAlertCounts();
-        session.assertCurrent();
-        return counts;
-      },
-      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
-    );
+    return await captureReadSession().read(() => syncQueueEngine.getAlertCounts());
   } catch (error) {
     if (!(error instanceof SyncSessionChangedError)) {
       syncObservability.logger.warn('Failed to read queue alert counts', error);
@@ -167,15 +174,8 @@ export const getSyncQueueAlertCounts = async (): Promise<{
 export const getSyncQueueTelemetry = async (): Promise<SyncQueueTelemetry> => {
   try {
     const session = captureReadSession();
-    const telemetry = await runWithIndexedDbConnectionRecovery(
-      async () => {
-        const snapshot = await syncQueueEngine.getTelemetry();
-        session.assertCurrent();
-        return snapshot;
-      },
-      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
-    );
-    const ownerKey = getSyncOwnerKey();
+    const telemetry = await session.read(() => syncQueueEngine.getTelemetry());
+    const { ownerKey } = session;
     const { orphanedTasks } = telemetry;
     session.assertCurrent();
     recordSyncQueueBudgetTelemetry(telemetry, {
@@ -208,15 +208,7 @@ export const listRecentSyncQueueOperations = async (
   limit: number
 ): Promise<SyncQueueOperationSnapshot[]> => {
   try {
-    const session = captureReadSession();
-    return await runWithIndexedDbConnectionRecovery(
-      async () => {
-        const operations = await syncQueueEngine.listRecentOperations(limit);
-        session.assertCurrent();
-        return operations;
-      },
-      { ensureReady: ensureDbReady, canRetry: session.isCurrent }
-    );
+    return await captureReadSession().read(() => syncQueueEngine.listRecentOperations(limit));
   } catch (error) {
     if (!(error instanceof SyncSessionChangedError)) {
       syncObservability.logger.warn('Failed to list recent operations', error);
@@ -229,25 +221,24 @@ export const listRecentSyncQueueOperations = async (
   }
 };
 
-export const queueSyncTask = async (
+type TaskMeta = Pick<SyncTask, 'contexts' | 'origin' | 'recoveryPolicy' | 'syncContract'>;
+
+const enqueue = async (
   type: SyncTask['type'],
-  payload: unknown,
-  meta?: Pick<SyncTask, 'contexts' | 'origin' | 'recoveryPolicy' | 'syncContract'>,
-  options: PublicWriteOptions<SyncQueueEnqueueOptions> = {}
+  meta: TaskMeta | undefined,
+  write: () => Promise<SyncQueueEnqueueResult>,
+  localRecord?: DailyRecord
 ): Promise<SyncQueueEnqueueResult> => {
-  // Captured before the first wait: the task belongs to whoever asked, never to a later owner.
-  const authored = authoredOptions(options);
+  const date = localRecord?.date;
   try {
-    const result = await runWithIndexedDbConnectionRecovery(
-      () => syncQueueEngine.queueTask(type, payload, meta, authored),
-      { ensureReady: ensureDbReady }
-    );
+    const result = await runWithIndexedDbConnectionRecovery(write, { ensureReady: ensureDbReady });
     if (!result.accepted && result.mode === 'rejected_backpressure') {
       recordOperationalTelemetry({
         category: 'sync',
         operation: 'sync_queue_backpressure_rejected',
         status: 'failed',
         runtimeState: 'blocked',
+        date,
         issues: [
           'La cola de sincronizacion alcanzo su limite operativo y no acepto una nueva tarea.',
         ],
@@ -263,15 +254,32 @@ export const queueSyncTask = async (
     }
     return result;
   } catch (error) {
-    syncObservability.logger.error('Failed to queue task', error);
+    // A stale local write is a conflict for the caller, not a storage failure.
+    const transactional = !!localRecord;
+    if (transactional && error instanceof ConcurrencyError) throw error;
+    syncObservability.logger.error(
+      transactional ? 'Failed to queue task with local record' : 'Failed to queue task',
+      error
+    );
     recordOperationalTelemetry({
       category: 'sync',
-      operation: 'sync_queue_enqueue_failure',
+      operation: transactional
+        ? 'sync_queue_transactional_enqueue_failure'
+        : 'sync_queue_enqueue_failure',
       status: 'failed',
       runtimeState: 'blocked',
-      issues: [toSyncIssueMessage(error, 'La cola de sincronizacion no pudo recibir la tarea.')],
+      date,
+      issues: [
+        toSyncIssueMessage(
+          error,
+          transactional
+            ? 'La cola de sincronizacion no pudo guardar el registro y la tarea.'
+            : 'La cola de sincronizacion no pudo recibir la tarea.'
+        ),
+      ],
       context: withErrorName(error, {
         type,
+        ...(transactional && { date }),
         contexts: meta?.contexts,
         origin: meta?.origin,
         recoveryPolicy: meta?.recoveryPolicy,
@@ -284,6 +292,17 @@ export const queueSyncTask = async (
       maxPendingTasks: SYNC_QUEUE_MAX_PENDING_TASKS,
     };
   }
+};
+
+export const queueSyncTask = async (
+  type: SyncTask['type'],
+  payload: unknown,
+  meta?: TaskMeta,
+  options: PublicWriteOptions<SyncQueueEnqueueOptions> = {}
+): Promise<SyncQueueEnqueueResult> => {
+  // Captured before the first wait: the task belongs to whoever asked, never to a later owner.
+  const authored = authoredOptions(options);
+  return enqueue(type, meta, () => syncQueueEngine.queueTask(type, payload, meta, authored));
 };
 
 /** The immutable CUDYR snapshot is the outbox payload: no separate local census write. */
@@ -297,84 +316,34 @@ export const queueCudyrArchiveTask = async (
   );
 export const queueDailyRecordSyncTaskWithLocalRecord = async (
   record: DailyRecord,
-  meta: Pick<SyncTask, 'contexts' | 'origin' | 'recoveryPolicy' | 'syncContract'> | undefined,
+  meta: TaskMeta | undefined,
   options: SyncQueueEnqueueOptions
 ): Promise<SyncQueueEnqueueResult> => {
   const type = 'UPDATE_DAILY_RECORD';
-  try {
-    const result = await runWithIndexedDbConnectionRecovery(
-      () => syncQueueEngine.queueDailyRecordTaskWithLocalRecord(record, meta, options),
-      { ensureReady: ensureDbReady }
-    );
-    if (result.mode === 'retained_for_owner') {
-      recordOperationalTelemetry({
-        category: 'sync',
-        operation: 'sync_queue_write_retained_for_owner',
-        status: 'degraded',
-        runtimeState: 'recoverable',
-        date: record.date,
-        issues: ['La sesión cambió antes de guardar; el cambio quedó para su usuario original.'],
-        context: {
-          type,
-          date: record.date,
-          ownerKey: options.authoringSession.ownerKey,
-          contexts: meta?.contexts,
-          origin: meta?.origin,
-        },
-      });
-    }
-    if (!result.accepted && result.mode === 'rejected_backpressure') {
-      recordOperationalTelemetry({
-        category: 'sync',
-        operation: 'sync_queue_backpressure_rejected',
-        status: 'failed',
-        runtimeState: 'blocked',
-        date: record.date,
-        issues: [
-          'La cola de sincronizacion alcanzo su limite operativo y no acepto una nueva tarea.',
-        ],
-        context: {
-          type,
-          contexts: meta?.contexts,
-          origin: meta?.origin,
-          recoveryPolicy: meta?.recoveryPolicy,
-          pendingTasks: result.pendingTasks,
-          maxPendingTasks: result.maxPendingTasks,
-        },
-      });
-    }
-    return result;
-  } catch (error) {
-    // A stale write the stored day refused is a conflict for the caller, not a storage failure.
-    if (error instanceof ConcurrencyError) throw error;
-    syncObservability.logger.error('Failed to queue task with local record', error);
+  const result = await enqueue(
+    type,
+    meta,
+    () => syncQueueEngine.queueDailyRecordTaskWithLocalRecord(record, meta, options),
+    record
+  );
+  if (result.mode === 'retained_for_owner') {
     recordOperationalTelemetry({
       category: 'sync',
-      operation: 'sync_queue_transactional_enqueue_failure',
-      status: 'failed',
-      runtimeState: 'blocked',
+      operation: 'sync_queue_write_retained_for_owner',
+      status: 'degraded',
+      runtimeState: 'recoverable',
       date: record.date,
-      issues: [
-        toSyncIssueMessage(
-          error,
-          'La cola de sincronizacion no pudo guardar el registro y la tarea.'
-        ),
-      ],
-      context: withErrorName(error, {
+      issues: ['La sesión cambió antes de guardar; el cambio quedó para su usuario original.'],
+      context: {
         type,
         date: record.date,
+        ownerKey: options.authoringSession.ownerKey,
         contexts: meta?.contexts,
         origin: meta?.origin,
-        recoveryPolicy: meta?.recoveryPolicy,
-      }),
+      },
     });
-    return {
-      accepted: false,
-      mode: 'enqueue_failed',
-      pendingTasks: 0,
-      maxPendingTasks: SYNC_QUEUE_MAX_PENDING_TASKS,
-    };
   }
+  return result;
 };
 
 const runQuarantinedSyncTaskAction = async (

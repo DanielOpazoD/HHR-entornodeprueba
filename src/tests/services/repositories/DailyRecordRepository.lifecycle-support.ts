@@ -44,6 +44,7 @@ const { indexedDbFacadeMock, firestoreMock, logErrorMock } = vi.hoisted(() => ({
     getCatalog: vi.fn().mockResolvedValue([]),
     getCatalogValues: vi.fn().mockResolvedValue([]),
     saveCatalogValues: vi.fn(),
+    cacheCatalogValues: vi.fn(),
   },
   firestoreMock: {
     saveRecordToFirestore: vi.fn(),
@@ -112,6 +113,10 @@ vi.mock('@/services/storage/indexeddb/indexedDbCatalogService', () => ({
   getCatalog: indexedDbFacadeMock.getCatalog,
   getCatalogValues: indexedDbFacadeMock.getCatalogValues,
   saveCatalogValues: indexedDbFacadeMock.saveCatalogValues,
+  cacheCatalogValues: indexedDbFacadeMock.cacheCatalogValues,
+}));
+vi.mock('@/services/storage/firestore/firestoreServerDocumentRead', () => ({
+  readFirestoreDocumentFromServer: async () => null,
 }));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestore: firestoreMock.getRecordFromFirestore,

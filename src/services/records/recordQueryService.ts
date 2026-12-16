@@ -1,21 +1,14 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
 import {
+  getRecordsForDates,
   getRecordsForMonth,
   getRecordsRange,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 
-const hasPatientData = (dayRecord: DailyRecord | undefined): boolean => {
-  if (!dayRecord || !dayRecord.beds) return false;
-
-  // Check if day has any patients
-  return Object.values(dayRecord.beds).some(bed => {
-    const patient = bed as PatientData;
-    return Boolean(patient.patientName && patient.patientName.trim() !== '');
-  });
-};
+const hasPatientData = (record: DailyRecord): boolean =>
+  Object.values(record.beds ?? {}).some(bed => !!bed.patientName?.trim());
 
 export const fetchExistingDaysInMonth = async (year: number, month: number): Promise<number[]> => {
   const records = await getRecordsForMonth(year, month);
@@ -25,13 +18,13 @@ export const fetchExistingDaysInMonth = async (year: number, month: number): Pro
 
 /** True when every given day is stored on this device and still has a patient. */
 export const doStoredDaysHavePatientData = async (dates: string[]): Promise<boolean> => {
-  const ordered = [...dates].sort();
-  const firstDate = ordered[0];
-  const lastDate = ordered[ordered.length - 1];
-  if (!firstDate || !lastDate) return true;
-  const records = await getRecordsRange(firstDate, lastDate);
-  const byDate = new Map(records.map(record => [record.date, record]));
-  return dates.every(date => hasPatientData(byDate.get(date)));
+  if (!dates.length) return true;
+  const requested = new Set(dates);
+  const records = await getRecordsForDates([...requested]);
+  return (
+    records.length === requested.size &&
+    records.every(record => requested.delete(record.date) && hasPatientData(record))
+  );
 };
 
 export const fetchRecordsRangeSorted = async (

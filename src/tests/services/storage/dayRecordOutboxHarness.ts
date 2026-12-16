@@ -51,6 +51,10 @@ vi.mock('firebase/firestore', async importOriginal => ({
   }),
   deleteField: () => '__delete__',
 }));
+vi.mock('@/services/storage/firestore/firestoreServerDocumentRead', () => ({
+  readFirestoreDocumentFromServer: async () =>
+    h.remote ? { date: { stringValue: h.remote.date } } : null,
+}));
 vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreShared')>()),
   getRecordDocRef: () => ({}),

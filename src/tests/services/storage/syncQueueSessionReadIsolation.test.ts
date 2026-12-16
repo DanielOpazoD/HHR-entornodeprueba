@@ -73,17 +73,36 @@ afterEach(() => {
 });
 
 describe('sync queue reads across session changes', () => {
+  it('rejects a stale page even if the original session returns during the read', async () => {
+    await expect(
+      duringRead(
+        () => {
+          enter(null, null);
+          enter(OWNER_A, 'synthetic-session-a');
+        },
+        () => listRecentSyncQueueOperations(5)
+      )
+    ).rejects.toThrow('sesión');
+    expect((await listRecentSyncQueueOperations(5)).map(task => task.key)).toEqual([taskA.key]);
+  });
+
   it.each([
     ['another owner', OWNER_B, 'synthetic-session-b'],
     ['logout', null, null],
     ['a new session of the same owner', OWNER_A, 'synthetic-session-a-new'],
   ])('does not label old telemetry as current after %s', async (_, owner, generation) => {
     const telemetry = await duringRead(() => enter(owner, generation), getSyncQueueTelemetry);
-    expect(telemetry.readState).toBe('unavailable');
-    expect(telemetry.failed).toBe(0);
-    expect(telemetry.ownerKey).toBe(owner);
+    expect(telemetry).toMatchObject({
+      readState: 'unavailable',
+      ownerKey: owner,
+      pending: 0,
+      failed: 0,
+      conflict: 0,
+    });
     expect(await hospitalDB.syncQueue.count()).toBe(2);
-    expect((await getSyncQueueTelemetry()).readState).toBe('ok');
+    const current = await getSyncQueueTelemetry();
+    expect(current.readState).toBe('ok');
+    if (owner === OWNER_B) expect(current).toMatchObject({ pending: 1, failed: 0, conflict: 0 });
   });
 
   it.each([
@@ -102,20 +121,6 @@ describe('sync queue reads across session changes', () => {
       expect(operations.map(task => task.key)).toEqual([owner === OWNER_A ? taskA.key : taskB.key]);
     }
   );
-
-  it('does not publish previous-owner stats after a switch during the read', async () => {
-    const stats = await duringRead(
-      () => enter(OWNER_B, 'synthetic-session-b'),
-      getSyncQueueTelemetry
-    );
-    expect(stats).toMatchObject({ readState: 'unavailable', pending: 0, failed: 0, conflict: 0 });
-    expect(await getSyncQueueTelemetry()).toMatchObject({
-      readState: 'ok',
-      pending: 1,
-      failed: 0,
-      conflict: 0,
-    });
-  });
 
   it('discards an indexed alert count when a new person takes over before it resolves', async () => {
     expect(await getSyncQueueAlertCounts()).toEqual({ failed: 1, conflict: 0 });

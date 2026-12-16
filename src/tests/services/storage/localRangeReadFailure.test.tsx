@@ -38,6 +38,25 @@ describe('failed real local range reads', () => {
       '2026-04-03',
     ]);
   });
+  it('only reads the two saved dates when the calendar already marks them', async () => {
+    const days = Array.from({ length: 30 }, (_, i) => '2026-04-' + String(i + 1).padStart(2, '0'));
+    await hospitalDB.dailyRecords.bulkPut(
+      days.map(day =>
+        DataFactory.createMockDailyRecord(day, {
+          beds: { R1: DataFactory.createMockPatient('R1', { patientName: 'Synthetic' }) },
+        })
+      )
+    );
+    const table = asDexieDatabase(hospitalDB).dailyRecords;
+    const read = vi.fn((record: import('@/types/domain/dailyRecord').DailyRecord) => record);
+    table.hook('reading', read);
+    try {
+      expect(await doStoredDaysHavePatientData([days[29], days[0], days[0]])).toBe(true);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      table.hook('reading').unsubscribe(read);
+    }
+  });
   it('rejects calendar decisions, statistics and general history instead of absence', async () => {
     failRead();
     await expect(doStoredDaysHavePatientData([date])).rejects.toThrow('synthetic');

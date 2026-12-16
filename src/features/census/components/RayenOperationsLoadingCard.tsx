@@ -16,7 +16,7 @@ export const RayenOperationsLoadingCard = ({ offline = false }: { offline?: bool
             disabled
             type="button"
             aria-label="Estado de conexión de Eloísa"
-            className="flex w-full min-w-0 items-center gap-1.5 rounded"
+            className="flex min-h-6 -my-1 w-full min-w-0 items-center gap-1.5 rounded"
           >
             <span className="census-toolbar-title text-slate-700">Eloísa</span>
           </button>

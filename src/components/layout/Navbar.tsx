@@ -139,7 +139,6 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
         <NavbarMenu
           currentModule={currentModule}
           setModule={setModule}
-          censusViewMode={censusViewMode}
           visibleModules={visibleModules}
           onPrefetchModule={onPrefetchModule}
         />

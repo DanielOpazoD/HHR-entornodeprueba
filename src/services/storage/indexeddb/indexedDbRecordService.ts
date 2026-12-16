@@ -117,6 +117,14 @@ export const getRecordsForMonth = async (
   }
 };
 
+/** One indexed read for the dates reported by a batch save, even if far apart. */
+export const getRecordsForDates = async (dates: string[]): Promise<DailyRecord[]> => {
+  await ensureDbReady();
+  if (!isDatabaseInFallbackMode()) return db.dailyRecords.where('date').anyOf(dates).toArray();
+  const records = localPersistence.records.getAll();
+  return dates.flatMap(date => records[date] ?? []);
+};
+
 export const getRecordsRange = async (
   startDate: string,
   endDate: string

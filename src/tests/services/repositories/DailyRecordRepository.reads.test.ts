@@ -1,226 +1,19 @@
 // @vitest-environment jsdom
-import type { LocalRecordAdmissionCandidate } from '@/services/storage/indexeddb/indexedDbRecordService';
-vi.unmock('@/services/repositories/dailyRecordRepositoryReadService');
-vi.unmock('@/services/repositories/dailyRecordRepositoryWriteService');
-vi.unmock('@/services/repositories/dailyRecordRepositoryInitializationService');
-vi.unmock('@/services/repositories/dailyRecordRepositorySyncService');
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import {
-  getAvailableDates,
-  getForDate,
-  getForDateWithMeta,
-  getPreviousDayWithMeta,
-} from '@/services/repositories/dailyRecordRepositoryReadService';
-import { deleteDailyRecordAcrossStores as deleteDay } from '@/services/repositories/dailyRecordDeletionService';
-import { isFirestoreEnabled, setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { save, updatePartial } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import {
-  copyPatientToDate,
-  copyPatientToDateDetailed,
-  initializeDay,
-  initializeDayDetailed,
-} from '@/services/repositories/dailyRecordRepositoryInitializationService';
+  buildPatient,
+  mockDate,
+  mockRecord,
+  Repository,
+  resetDailyRecordRepositoryLifecycleState,
+} from './DailyRecordRepository.lifecycle-support';
 import * as idbCatalogService from '@/services/storage/indexeddb/indexedDbCatalogService';
 import * as idbRecordService from '@/services/storage/indexeddb/indexedDbRecordService';
 import * as firestoreService from '@/services/storage/firestore';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PatientData } from '@/types/domain/patient';
-import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
-
-const { indexedDbFacadeMock, firestoreMock } = vi.hoisted(() => ({
-  indexedDbFacadeMock: {
-    getRecordForDateStrict: vi.fn().mockResolvedValue(null),
-    getPreviousDayRecord: vi.fn().mockResolvedValue(null),
-    saveRecord: vi.fn(),
-    saveRecordStrict: vi.fn(),
-    deleteRecord: vi.fn(),
-    getAllRecords: vi.fn().mockResolvedValue([]),
-    getAllDates: vi.fn().mockResolvedValue([]),
-    getRecordsRange: vi.fn().mockResolvedValue([]),
-    getRecordsForMonth: vi.fn().mockResolvedValue([]),
-    saveCatalog: vi.fn(),
-    getCatalog: vi.fn().mockResolvedValue([]),
-    getCatalogValues: vi.fn().mockResolvedValue([]),
-    saveCatalogValues: vi.fn(),
-    cacheCatalogValues: vi.fn(),
-  },
-  firestoreMock: {
-    saveRecordToFirestore: vi.fn(),
-    subscribeToRecord: vi.fn(() => () => {}),
-    deleteRecordFromFirestore: vi.fn(),
-    updateRecordPartial: vi.fn(),
-    getRecordFromFirestore: vi.fn(),
-    getRecordFromFirestoreDetailed: vi.fn(),
-    getAvailableDatesFromFirestore: vi.fn().mockResolvedValue([]),
-    saveNurseCatalogToFirestore: vi.fn(),
-    saveTensCatalogToFirestore: vi.fn(),
-    getNurseCatalogFromFirestore: vi.fn().mockResolvedValue([]),
-    getTensCatalogFromFirestore: vi.fn().mockResolvedValue([]),
-    getProfessionalsCatalogFromFirestore: vi.fn().mockResolvedValue([]),
-    saveProfessionalsCatalogToFirestore: vi.fn(),
-    subscribeToNurseCatalog: vi.fn(() => () => {}),
-    subscribeToTensCatalog: vi.fn(() => () => {}),
-    subscribeToProfessionalsCatalog: vi.fn(() => () => {}),
-    moveRecordToTrash: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getRecordForDateStrict: indexedDbFacadeMock.getRecordForDateStrict,
-  captureLocalRecordBase: async (date: string) => ({
-    kind: 'stored',
-    record: await indexedDbFacadeMock.getRecordForDateStrict(date),
-  }),
-  inspectLocalRecordAdmission: async (date: string) => ({
-    status: 'admitted',
-    record: await indexedDbFacadeMock.getRecordForDateStrict(date),
-  }),
-  admitLocalRecords: vi.fn(async (candidates: readonly LocalRecordAdmissionCandidate[]) =>
-    Promise.all(
-      candidates.map(async candidate => ({
-        date: candidate.record.date,
-        status: 'admitted',
-        record:
-          candidate.serverConfirmed === false &&
-          candidate.expectedBase?.kind === 'stored' &&
-          candidate.expectedBase.record
-            ? candidate.expectedBase.record
-            : candidate.record,
-      }))
-    )
-  ),
-  getPreviousDayRecord: indexedDbFacadeMock.getPreviousDayRecord,
-  saveRecord: indexedDbFacadeMock.saveRecord,
-  saveRecordStrict: indexedDbFacadeMock.saveRecordStrict,
-  deleteRecord: indexedDbFacadeMock.deleteRecord,
-  getAllRecords: indexedDbFacadeMock.getAllRecords,
-  getAllDates: indexedDbFacadeMock.getAllDates,
-  getRecordsRange: indexedDbFacadeMock.getRecordsRange,
-  getRecordsForMonth: indexedDbFacadeMock.getRecordsForMonth,
-}));
-vi.mock('@/services/storage/indexeddb/indexedDbCatalogService', () => ({
-  saveCatalog: indexedDbFacadeMock.saveCatalog,
-  getCatalog: indexedDbFacadeMock.getCatalog,
-  getCatalogValues: indexedDbFacadeMock.getCatalogValues,
-  saveCatalogValues: indexedDbFacadeMock.saveCatalogValues,
-  cacheCatalogValues: indexedDbFacadeMock.cacheCatalogValues,
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestore: firestoreMock.getRecordFromFirestore,
-  getRecordFromFirestoreDetailed: firestoreMock.getRecordFromFirestoreDetailed,
-  getAvailableDatesFromFirestore: firestoreMock.getAvailableDatesFromFirestore,
-  getPreviousRecordDateFromFirestore: vi.fn(async () => null),
-  subscribeToRecord: firestoreMock.subscribeToRecord,
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  saveRecordToFirestore: firestoreMock.saveRecordToFirestore,
-  updateRecordPartial: firestoreMock.updateRecordPartial,
-  deleteRecordFromFirestore: firestoreMock.deleteRecordFromFirestore,
-  moveRecordToTrash: firestoreMock.moveRecordToTrash,
-}));
-vi.mock('@/services/storage/firestore', () => firestoreMock);
-
-const Repository = {
-  copyPatientToDate,
-  copyPatientToDateDetailed,
-  deleteDay,
-  getAvailableDates,
-  getForDate,
-  getForDateWithMeta,
-  getPreviousDayWithMeta,
-  initializeDay,
-  initializeDayDetailed,
-  isFirestoreEnabled,
-  save,
-  setFirestoreEnabled,
-  updatePartial,
-};
 
 describe('DailyRecordRepository reads', () => {
-  const mockDate = '2025-01-01';
-  const buildPatient = (overrides: Partial<PatientData> = {}): PatientData => ({
-    bedId: 'R1',
-    isBlocked: false,
-    bedMode: 'Cama',
-    hasCompanionCrib: false,
-    patientName: '',
-    rut: '',
-    age: '',
-    pathology: '',
-    specialty: Specialty.MEDICINA,
-    status: PatientStatus.ESTABLE,
-    admissionDate: '',
-    hasWristband: false,
-    devices: [],
-    surgicalComplication: false,
-    isUPC: false,
-    ...overrides,
-  });
-
-  const mockRecord: DailyRecord = {
-    date: mockDate,
-    beds: {},
-    discharges: [],
-    transfers: [],
-    cma: [],
-    lastUpdated: `${mockDate}T00:00:00.000Z`,
-    nurses: ['', ''],
-    nursesDayShift: ['', ''],
-    nursesNightShift: ['', ''],
-    tensDayShift: ['', '', ''],
-    tensNightShift: ['', '', ''],
-    activeExtraBeds: [],
-    handoffDayChecklist: {},
-    handoffNightChecklist: {},
-    handoffNightReceives: [],
-    handoffNovedadesDayShift: '',
-    handoffNovedadesNightShift: '',
-    medicalHandoffNovedades: '',
-    schemaVersion: 1,
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(idbRecordService.getRecordForDateStrict).mockReset();
-    vi.mocked(idbRecordService.getPreviousDayRecord).mockReset();
-    vi.mocked(idbRecordService.saveRecord).mockReset();
-    vi.mocked(indexedDbFacadeMock.saveRecordStrict).mockReset();
-    vi.mocked(firestoreService.getRecordFromFirestore).mockReset();
-
-    Repository.setFirestoreEnabled(true);
-    vi.mocked(idbRecordService.getRecordForDateStrict).mockResolvedValue(null);
-    vi.mocked(indexedDbFacadeMock.saveRecordStrict).mockImplementation(async record => {
-      await indexedDbFacadeMock.saveRecord(record);
-      return {
-        ok: true,
-        operation: 'save',
-        store: 'indexeddb',
-        dates: [record.date],
-      };
-    });
-    vi.mocked(firestoreService.getRecordFromFirestore).mockResolvedValue(null);
-    vi.mocked(firestoreService.getRecordFromFirestoreDetailed).mockImplementation(
-      async (date: string) => {
-        try {
-          const record = await vi.mocked(firestoreService.getRecordFromFirestore)(date);
-          return {
-            serverConfirmed: true,
-            status: record ? 'resolved' : 'missing',
-            record,
-          };
-        } catch (error) {
-          return {
-            serverConfirmed: false,
-            status: 'failed',
-            record: null,
-            error,
-          };
-        }
-      }
-    );
-  });
+  const { CatalogRepository } = Repository;
+  beforeEach(resetDailyRecordRepositoryLifecycleState);
 
   it('returns from IndexedDB if available', async () => {
     vi.mocked(idbRecordService.getRecordForDateStrict).mockResolvedValue(mockRecord);
@@ -310,8 +103,11 @@ describe('DailyRecordRepository reads', () => {
 
   it('returns combined dates from local and remote', async () => {
     vi.mocked(idbRecordService.getAllDates).mockResolvedValue(['2025-01-01']);
+    vi.mocked(firestoreService.getAvailableDatesFromFirestore).mockResolvedValueOnce([
+      '2025-01-02',
+    ]);
     const dates = await Repository.getAvailableDates();
-    expect(dates).toContain('2025-01-01');
+    expect(dates).toEqual(expect.arrayContaining(['2025-01-01', '2025-01-02']));
   });
 
   it('saves nurses to local and remote', async () => {

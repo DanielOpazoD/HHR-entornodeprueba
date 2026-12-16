@@ -44,6 +44,12 @@ describe('useDailyRecord lifecycle and guards', () => {
         recordsMap[date] ? 'indexeddb' : 'not_found'
       )
     );
+    repo.updatePartial.mockImplementation(async date => ({
+      date,
+      state: 'confirmed',
+      localCopy: 'current',
+      savedHere: true,
+    }));
     repo.initializeDay.mockImplementation(async date => {
       recordsMap[date] = DataFactory.createMockDailyRecord(date);
       return recordsMap[date];

@@ -14,15 +14,10 @@ vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ role: mockRole }),
 }));
 
-vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ role: mockRole }),
-}));
-
 describe('NavbarMenu', () => {
   const defaultProps = {
     currentModule: 'CENSUS' as const,
     setModule: vi.fn(),
-    censusViewMode: 'REGISTER' as const,
     visibleModules: [
       'CENSUS',
       'DATA',

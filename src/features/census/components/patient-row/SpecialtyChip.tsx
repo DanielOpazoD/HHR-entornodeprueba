@@ -220,7 +220,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
           event.stopPropagation();
           setOpen(current => !current);
         }}
-        className="inline-flex min-w-0 items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+        className="inline-flex min-w-6 min-h-6 -my-1 items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
         title={assigned ? `Especialidad: ${trimmed}` : 'Asignar especialidad'}
         disabled={readOnly || manualSave.isSaving}
         aria-busy={manualSave.isSaving}
