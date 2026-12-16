@@ -301,7 +301,6 @@ describe('updateRecordPartiallyAtomically committed base', () => {
       'conflict',
       'partial update',
       {
-        historyPolicy: 'skip',
         resolvePlainPatch: () => reconciled,
       }
     );

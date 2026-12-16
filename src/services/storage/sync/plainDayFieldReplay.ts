@@ -173,6 +173,7 @@ export const replayPlainDayFields = async (
       ),
       syncContract: task.syncContract,
       returnCommittedRecord: true,
+      replayAfterServerRead: true,
       // A changed owner or session generation stops the write at every step (no write, no notice).
       assertCanPublish,
     }

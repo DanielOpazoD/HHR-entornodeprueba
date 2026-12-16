@@ -117,7 +117,7 @@ describe('Firestore emulator atomic partial projection fuzz', () => {
         BASE_VERSION,
         'conflict',
         label,
-        { historyPolicy: 'skip' },
+        {},
         { getDb: () => db, ready: Promise.resolve() }
       )
     );

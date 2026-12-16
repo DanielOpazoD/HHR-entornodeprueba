@@ -273,7 +273,7 @@ export const updateRecordPartial = async (
                 ? 'El censo cambió. Este cambio de dotación no se guardó. Recarga el censo y revisa la dotación antes de volver a guardar.'
                 : 'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
               isStaffingPatch ? 'staffing update' : 'movement reclassification',
-              { historyPolicy: options.historyPolicy, assertCanCommit: options.assertCanPublish }
+              { assertCanCommit: options.assertCanPublish }
             ),
           {
             onRetry: (err: unknown, attempt: number) =>
@@ -288,12 +288,9 @@ export const updateRecordPartial = async (
           : undefined;
       }
 
-      // Offline, a transaction waits for the network and holds the day's write. When the day is not
-      // in the local cache this read fails at once, as the version read before the write did, so the
-      // edit stays local and goes to the queue. With the day cached, or on a cut that the SDK does
-      // not notice yet, it waits like main did. The queue resends these fields through this same
-      // function, so the same per-field check decides.
-      await getDoc(docRef);
+      // Direct edits probe reachability so an uncached offline day queues promptly.
+      // Replay already read the server. Both paths recheck the day inside the transaction.
+      if (!options.replayAfterServerRead) await getDoc(docRef);
 
       options.assertCanPublish?.();
 
@@ -371,7 +368,6 @@ export const updateRecordPartial = async (
               'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
               'partial update',
               {
-                historyPolicy: 'skip',
                 resolvePlainPatch,
                 assertCanCommit: options.assertCanPublish,
               }

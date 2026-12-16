@@ -117,7 +117,7 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
       'partial update',
-      { historyPolicy: 'skip', resolvePlainPatch: expect.any(Function) }
+      { resolvePlainPatch: expect.any(Function) }
     );
     expect(updateDoc).not.toHaveBeenCalled();
 
@@ -149,7 +149,7 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       expect.stringContaining('dotación'),
       'staffing update',
-      { historyPolicy: undefined }
+      {}
     );
     expect(updateDoc).not.toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
       'movement reclassification',
-      { historyPolicy: 'skip' }
+      {}
     );
     expect(updateDoc).not.toHaveBeenCalled();
   });
