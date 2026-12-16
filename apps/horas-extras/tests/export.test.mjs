@@ -21,6 +21,8 @@ test('Excel round trip preserves template, night column, cached totals, print an
   assert.equal(sheet.getCell('B12').value, null);
   assert.equal(sheet.getCell('B23').value, 'Turno largo (08:00–20:00)');
   assert.equal(sheet.getCell('D4').value, 'HOSPITALIZADOS');
+  assert.deepEqual(sheet.model.merges, template.merges);
+  assert.equal(sheet.properties.outlineProperties, undefined);
   for (const cell of ['D3', 'D5', 'A44']) assert.equal(sheet.getCell(cell).value, null);
   for (const [cell, total] of [
     ['C40', 25],
@@ -60,6 +62,8 @@ test('personal Excel opens on the institutional sheet, including for an empty me
     assert.equal(sheet.getCell('D2').value, 'MÉDICO');
     assert.equal(sheet.getCell('D4').value, 'HOSPITALIZADOS');
     assert.equal(sheet.getCell('A6').value, `NOMBRE: ${person.name}`);
+    assert.equal(sheet.getCell('B6').master.address, 'A6');
+    assert.equal(sheet.properties.outlineProperties, undefined);
     assert.equal(sheet.getCell('A9').value, 1);
     assert.equal(sheet.getCell('C40').result, shifts.length ? 13 : 0);
     assert.equal(sheet.pageSetup.printArea, 'A1:E47');
@@ -99,7 +103,7 @@ test('personal and team forms show multiple same-day segments in the same format
       [
         'Horario parcial (08:00–10:00)',
         'Horario parcial (17:00–18:30)',
-        'Horario parcial (22:00–01:00)',
+        'Horario parcial (22:00–01:00) (+1 día)',
       ].join('\n')
     );
     assert.equal(sheet.getCell('B23').alignment.wrapText, true);
