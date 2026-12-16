@@ -10,6 +10,7 @@ independiente en esta carpeta, sin cambios al runtime clínico ni al Firebase o 
    confirmación; en el primer ingreso debe diferir de la clave inicial. No hay longitud mínima adicional ni reglas de composición. Se puede
    volver a cambiar con el botón «Cambiar clave» del encabezado.
 3. Seleccionar año, mes y día; registrar turno largo, noche u otro horario.
+   Para guardar varios tramos del mismo día, usar «Guardar y agregar otro tramo» en «Otro horario».
 4. Editar o eliminar registros propios directamente. No hay envío, aprobación,
    devolución, estados, cierre administrativo ni bloqueo mensual.
 5. Descargar el Excel personal. El administrador dispone además de Planillas del
@@ -40,8 +41,9 @@ Un error de conexión no activa la demo ni confirma un guardado.
 
 Modelo revisable de la plantilla vacía: `public/assets/planilla-hospitalizados.json`.
 
-- Primera hoja «Sin registros»: personas sin turnos ingresados en el mes. No afirma
-  que hayan declarado cero horas. Estas personas no tienen hoja individual.
+- Planillas de equipo: la primera hoja «Sin registros» enumera a quienes no ingresaron
+  turnos ese mes. El Excel personal abre directamente en la planilla individual, incluso
+  cuando el mes está vacío.
 - Hojas individuales: turno noche y horario en E; largos/parciales en B; totales
   diarios y del mes, incluidos meses de 28, 30 y 31 días.
 - Hospitalizados; calidad/grado vacíos; sin CONTRATA ni nota al pie.

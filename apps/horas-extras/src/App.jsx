@@ -26,6 +26,7 @@ export function App() {
   const [passwords, setPasswords] = useState({});
   const [gate, setGate] = useState(cloudMode ? 'loading' : 'login');
   const [view, setView] = useState('staff');
+  const [selectedDate, setSelectedDate] = useState('');
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +89,7 @@ export function App() {
     setGate('login');
     setUserId(null);
     setView('staff');
+    setSelectedDate('');
     setForm(null);
     setNotice(null);
   }
@@ -137,16 +139,15 @@ export function App() {
       setBusy(false);
     }
   }
-  async function exportSheets(sheets, group) {
+  async function exportSheets(sheets, group, { personal = false } = {}) {
     setBusy(true);
     setNotice(null);
     try {
       if (cloudMode) {
-        const latest = await api(`/month?period=${period}&team=${view === 'admin'}`);
-        sheets =
-          view === 'admin' ? latest.sheets.filter(person => person.group === group) : latest.sheets;
+        const latest = await api(`/month?period=${period}&team=${!personal}`);
+        sheets = personal ? latest.sheets : latest.sheets.filter(person => person.group === group);
       }
-      await downloadWorkbook(sheets, group, period, { demo: !cloudMode });
+      await downloadWorkbook(sheets, group, period, { demo: !cloudMode, personal });
       setNotice({ type: 'success', text: 'Archivo Excel preparado para descargar.' });
     } catch (cause) {
       setNotice({ type: 'error', text: cause.message || 'No se pudo preparar la descarga.' });
@@ -296,6 +297,7 @@ export function App() {
                       current[value] ? current : { ...current, [value]: initialMonth(value) }
                     );
                   setPeriod(value);
+                  setSelectedDate('');
                   setForm(null);
                   setNotice(null);
                 }}
@@ -347,9 +349,10 @@ export function App() {
                 onCancel={() => {
                   if (!busy) setForm(null);
                 }}
-                onSave={async shift => {
+                onSave={async (shift, keepOpen) => {
                   await act({ type: 'save', shift }, true);
-                  setForm(null);
+                  setSelectedDate(shift.date);
+                  if (!keepOpen) setForm(null);
                 }}
               />
             ) : (
@@ -357,11 +360,13 @@ export function App() {
                 key={`${period}-${userId}`}
                 month={month}
                 sheet={sheet}
+                day={selectedDate || `${period}-01`}
+                onSelectDay={setSelectedDate}
                 onAdd={date => setForm({ date })}
                 onEdit={setForm}
                 onAction={act}
                 busy={busy}
-                onExport={() => exportSheets([sheet], sheet.name)}
+                onExport={() => exportSheets([sheet], sheet.name, { personal: true })}
               />
             )}
           </main>
