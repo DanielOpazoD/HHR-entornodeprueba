@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
@@ -76,6 +76,21 @@ describe('RayenImportButton staffing review', () => {
     expect(
       await screen.findByRole('dialog', { name: /dotación clínica identificada/i })
     ).toBeVisible();
+  });
+
+  it('ignores a late staffing check after leaving and returning to the day', async () => {
+    const refresh = mocks.useRayenImport().refreshStaffingProposal;
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-08-07' });
+    const view = render(<RayenImportButton selectedDate="2026-08-07" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sincronizar dotación clínica' }));
+    expect(mocks.refreshHealth).toHaveBeenCalledOnce();
+    view.rerender(<RayenImportButton selectedDate="2026-08-08" />);
+    view.rerender(<RayenImportButton selectedDate="2026-08-07" />);
+    await act(async () => {
+      await mocks.refreshHealth.mock.results[0].value;
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('waits for the selected census record before reading staffing', () => {

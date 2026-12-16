@@ -15,7 +15,6 @@ import { useRayenAutoStartSync } from '../hooks/useRayenAutoStartSync';
 import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealthBridge';
 import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
-import { RayenImportToolbarModals } from './RayenImportToolbarModals';
 import { useLocalSyncQueue } from './useLocalSyncQueue';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 import { RayenSyncStatusLine } from './RayenSyncStatusLine';
@@ -35,6 +34,22 @@ import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 // sections and technical metrics stay out of the census view and the PWA precache.
 const RayenSyncQueueDetails = lazyWithRetry(() =>
   import('./RayenSyncQueueDetails').then(module => ({ default: module.RayenSyncQueueDetails }))
+);
+
+const LazyRayenSyncHistoryModal = lazyWithRetry(() =>
+  import('./RayenSyncHistoryModal').then(module => ({ default: module.RayenSyncHistoryModal }))
+);
+
+// Review is opened after a capture; it contains no writes and confirmation remains explicit.
+const RayenImportPreviewModal = lazyWithRetry(() =>
+  import('./RayenImportPreviewModal').then(module => ({ default: module.RayenImportPreviewModal }))
+);
+
+// Staffing review opens only when the operator clicks «Dotación» and Eloísa returns a proposal.
+const RayenNursingShiftProposalModal = lazyWithRetry(() =>
+  import('./RayenNursingShiftProposalModal').then(module => ({
+    default: module.RayenNursingShiftProposalModal,
+  }))
 );
 
 const loadRecovery = () =>
@@ -140,14 +155,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const syncDisabled = !canSync || mainWorking || syncProtected;
   const warmSync = syncDisabled ? undefined : preloadEngine;
   const working = captureBlocked || isStaffingProposalBusy || syncProtected;
-  const history = React.useMemo(
-    () =>
-      (recordForSelectedDate?.rayenSyncHistory ?? [])
-        .slice()
-        .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
-    [recordForSelectedDate?.rayenSyncHistory]
-  );
-
+  const history = recordForSelectedDate?.rayenSyncHistory ?? [];
   const cases = React.useMemo(() => recoveryCases(recordForSelectedDate), [recordForSelectedDate]);
   const offerReview =
     cases.length > 0 &&
@@ -161,10 +169,12 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     if (offerReview) void loadRecovery().catch(() => undefined);
   }, [offerReview]);
   // Leaving the day invalidates this attempt even if the user returns before Eloísa responds.
+  const staffingCheck = React.useRef<symbol | null>(null);
   const preflightRef = React.useRef<symbol | null>(null);
   React.useLayoutEffect(
     () => () => {
       preflightRef.current = null;
+      staffingCheck.current = null;
     },
     [historyTargetDate]
   );
@@ -247,16 +257,25 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     setStaffingReviewOpen(false);
   };
   const handleStaffingReview = async (): Promise<void> => {
-    if (!selectedRecordIsCurrent) return;
-    const health = await extension.refresh();
-    const fichaMedicoReady =
-      health.connection === 'ready' || health.report?.fichaMedico.status === 'ready';
-    if (!fichaMedicoReady) {
-      setConnectionMonitorOpen(true);
-      return;
+    if (!selectedRecordIsCurrent || staffingCheck.current) return;
+    const attempt = Symbol();
+    staffingCheck.current = attempt;
+    const session = guardAuthoringSession();
+    const current = () => staffingCheck.current === attempt && session.isCurrent();
+    try {
+      const health = await refreshExtension();
+      if (!current()) return;
+      const fichaMedicoReady =
+        health.connection === 'ready' || health.report?.fichaMedico.status === 'ready';
+      if (!fichaMedicoReady) {
+        setConnectionMonitorOpen(true);
+        return;
+      }
+      const proposal = await refreshStaffingProposal();
+      if (proposal && current()) setStaffingReviewOpen(true);
+    } finally {
+      if (staffingCheck.current === attempt) staffingCheck.current = null;
     }
-    const proposal = await refreshStaffingProposal();
-    if (proposal) setStaffingReviewOpen(true);
   };
   const closeHistory = React.useCallback(() => {
     setHistoryOpen(false);
@@ -420,43 +439,59 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       </div>
 
       <React.Suspense fallback={null}>
-        {reviewDay && !isPreviewOpen && (
+        {reviewDay && recordForSelectedDate?.date === reviewDay && !isPreviewOpen && (
           <RayenRecoveryModal
             onReviewExit={onReviewExit}
-            day={reviewDay}
+            record={recordForSelectedDate}
+            cases={cases}
             onClose={() => setReviewDay(null)}
           />
         )}
       </React.Suspense>
-      <RayenImportToolbarModals
-        isAdmin={isAdmin}
-        isPreviewOpen={isPreviewOpen}
-        diff={diff}
-        stage={execution?.stage}
-        error={error}
-        isApplied={Boolean(result)}
-        targetDate={targetDate}
-        onConfirmPreview={confirm}
-        onCancelPreview={cancel}
-        historyOpen={historyOpen}
-        onCloseHistory={closeHistory}
-        onOpenDecisions={
-          recordForSelectedDate && !working
-            ? () => {
-                closeHistory();
-                setReviewDay(historyTargetDate);
-              }
-            : undefined
-        }
-        history={history}
-        historyTargetDate={historyTargetDate}
-        staffingReviewOpen={staffingReviewOpen}
-        staffingProposal={staffingProposal}
-        isStaffingProposalBusy={isStaffingProposalBusy}
-        staffingProposalError={staffingProposalError}
-        onConfirmStaffingProposal={() => void handleConfirmStaffingProposal()}
-        onCancelStaffingProposal={handleDismissStaffingProposal}
-      />
+      {isPreviewOpen && (
+        <React.Suspense fallback={null}>
+          <RayenImportPreviewModal
+            isOpen
+            diff={diff}
+            stage={execution?.stage}
+            error={error}
+            isApplied={Boolean(result)}
+            targetDate={targetDate}
+            onConfirm={confirm}
+            onCancel={cancel}
+          />
+        </React.Suspense>
+      )}
+      <React.Suspense fallback={null}>
+        {historyOpen && (
+          <LazyRayenSyncHistoryModal
+            isOpen
+            isAdmin={isAdmin}
+            history={history}
+            targetDate={historyTargetDate}
+            onClose={closeHistory}
+            onOpenDecisions={
+              recordForSelectedDate && !working
+                ? () => {
+                    closeHistory();
+                    setReviewDay(historyTargetDate);
+                  }
+                : undefined
+            }
+          />
+        )}
+      </React.Suspense>
+      {!isPreviewOpen && staffingReviewOpen && staffingProposal && (
+        <React.Suspense fallback={null}>
+          <RayenNursingShiftProposalModal
+            proposal={staffingProposal}
+            isBusy={isStaffingProposalBusy}
+            error={staffingProposalError}
+            onConfirm={handleConfirmStaffingProposal}
+            onCancel={handleDismissStaffingProposal}
+          />
+        </React.Suspense>
+      )}
       {engineHost}
     </div>
   );

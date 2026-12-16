@@ -70,10 +70,7 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
       ? undefined
       : (viewModel.detail ??
         (compact && viewModel.tone === 'warning' ? viewModel.label : undefined));
-  const progressPercent =
-    viewModel.progress?.kind === 'determinate'
-      ? Math.round((viewModel.progress.done / viewModel.progress.total) * 100)
-      : null;
+  const progress = viewModel.progress?.kind === 'determinate' ? viewModel.progress : undefined;
   const StatusIcon =
     viewModel.tone === 'progress'
       ? LoaderCircle
@@ -153,19 +150,15 @@ export const RayenImportFlowStatus: React.FC<RayenImportFlowStatusProps> = props
           className={`rayen-sync-track relative overflow-hidden rounded-full bg-teal-100 ${compact ? 'h-[5px] min-w-8 flex-1' : 'mt-1.5 h-[3px]'}`}
           role="progressbar"
           aria-label="Progreso de sincronización con Eloísa"
-          aria-valuemin={viewModel.progress.kind === 'determinate' ? 0 : undefined}
-          aria-valuemax={
-            viewModel.progress.kind === 'determinate' ? viewModel.progress.total : undefined
-          }
-          aria-valuenow={
-            viewModel.progress.kind === 'determinate' ? viewModel.progress.done : undefined
-          }
+          aria-valuemin={progress && 0}
+          aria-valuemax={progress?.total}
+          aria-valuenow={progress?.done}
           aria-valuetext={viewModel.label}
         >
-          {viewModel.progress.kind === 'determinate' ? (
+          {progress ? (
             <span
               className="rayen-sync-fill relative block h-full overflow-hidden rounded-full bg-teal-600 transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${progressPercent}%` }}
+              style={{ width: `${Math.round((100 * progress.done) / progress.total)}%` }}
               aria-hidden="true"
             />
           ) : (
