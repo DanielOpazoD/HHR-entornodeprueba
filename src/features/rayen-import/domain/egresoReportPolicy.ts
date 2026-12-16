@@ -1,14 +1,9 @@
+import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
-import {
-  correctedStamp,
-  isLaterEgresoRow,
-  reportPredatesAdmission,
-  type CmaOriginEvidence,
-  type ReportEgresoStamp,
-} from './egresoReportStamps';
+import { reportRowStamp, isLaterEgresoRow } from './egresoReportStamps';
 import {
   hasRecordedDifferentEpisode,
   type OccupiedBedEvidence,
@@ -17,6 +12,7 @@ import {
 
 export {
   correctedStamp,
+  reportRowStamp,
   isLaterEgresoRow,
   parsePrintedReportStamp,
   reportEgresoFromRow,
@@ -40,6 +36,14 @@ export {
   type OccupiedClinicalCrib,
 } from './egresoReportOccupancy';
 
+export const firstKnownEpisode = (...episodes: (string | undefined)[]): string => {
+  for (const value of episodes) {
+    const episode = String(value ?? '').trim();
+    if (episode) return episode;
+  }
+  return '';
+};
+
 /** Prefers episode evidence observed during this reconciliation over a legacy stored value. */
 export const resolveActiveEpisode = (
   diff: CensusImportDiff,
@@ -52,50 +56,39 @@ export const resolveActiveEpisode = (
   const move = diff.moves.find(entry => sameDocument(entry.rut));
   const update = diff.updates.find(entry => sameDocument(entry.rut));
   const pending = diff.pendingAdministrativeDischarges.find(entry => sameDocument(entry.rut));
-  return (
-    [
-      admission?.source?.encounterId,
-      admission?.patient.clinicalEpisodeId,
-      move?.source.encounterId,
-      update?.source?.encounterId,
-      pending?.encounterId,
-      pending?.source?.encounterId,
-      storedEpisode,
-    ]
-      .map(value => String(value ?? '').trim())
-      .find(Boolean) ?? ''
+  return firstKnownEpisode(
+    admission?.source?.encounterId,
+    admission?.patient.clinicalEpisodeId,
+    move?.source.encounterId,
+    update?.source?.encounterId,
+    pending?.encounterId,
+    pending?.source?.encounterId,
+    storedEpisode
   );
 };
 
-export const createReportEpisodeMatcher =
-  (rowsByRun: ReadonlyMap<string, EgresoReportRow>) =>
-  (rut?: string, episodeId?: string, requireKnownEpisode = false): boolean => {
-    const candidateEpisode = String(episodeId ?? '').trim();
-    const row =
-      [...rowsByRun.values()].find(
-        entry => !entry.encounterId && isSameDocumentBeforeLetterRule(entry.run, rut)
-      ) ??
-      [...rowsByRun.values()].find(
-        entry => candidateEpisode && entry.encounterId === candidateEpisode
-      );
-    if (!row) return false;
-    const reportedEpisode = String(row.encounterId ?? '').trim();
-    return (
-      !reportedEpisode ||
-      (!candidateEpisode ? !requireKnownEpisode : reportedEpisode === candidateEpisode)
-    );
-  };
+export const createReportEpisodeMatcher = (rows: ReadonlyMap<string, EgresoReportRow>) => {
+  const episodes = new Set<string>();
+  const documents: string[] = [];
+  for (const row of rows.values()) {
+    if (row.encounterId) episodes.add(row.encounterId);
+    else documents.push(row.run);
+  }
+  // Only a row without an episode can match by document alone.
+  return (rut?: string, episodeId?: string): boolean =>
+    episodes.has(String(episodeId ?? '').trim()) ||
+    documents.some(document => isSameDocumentBeforeLetterRule(document, rut));
+};
 
 export const selectReportRowsByEpisode = (
   rows: EgresoReportRow[],
   activeEpisodeForRun: (document: string) => string,
   sourceDocuments: ReadonlyMap<EgresoReportRow, string> = new Map()
-): { primaryByRun: Map<string, EgresoReportRow>; supplemental: EgresoReportRow[] } => {
+): Map<string, EgresoReportRow> => {
   const byIdentity = new Map<string, EgresoReportRow>();
   for (const row of rows) {
     const run = normalizeRut(row.run);
     const episode = String(row.encounterId ?? '').trim();
-    const patientKey = episode ? `episode:${episode}` : run;
     const documentKey = !episode
       ? [...byIdentity].find(
           ([, candidate]) =>
@@ -107,35 +100,24 @@ export const selectReportRowsByEpisode = (
         )?.[0]
       : undefined;
     const key = episode
-      ? `${patientKey}|${episode}`
+      ? `episode:${episode}`
       : (documentKey ?? `${run}|document:${byIdentity.size}`);
     const previous = byIdentity.get(key);
-    const stamp = correctedStamp(
-      row.fechaEgreso,
-      row.correctedDay,
-      row.correctedTime,
-      row.correctedCalendarDay
-    );
-    const previousStamp =
-      previous &&
-      correctedStamp(
-        previous.fechaEgreso,
-        previous.correctedDay,
-        previous.correctedTime,
-        previous.correctedCalendarDay
-      );
-    if (
-      !previous ||
-      isLaterEgresoRow(
-        `${stamp.correctedDay}T${stamp.correctedTime}`,
-        stamp.correctedCalendarDay,
-        `${previousStamp?.correctedDay}T${previousStamp?.correctedTime}`,
-        previousStamp?.correctedCalendarDay
+    if (previous) {
+      const stamp = reportRowStamp(row);
+      const prior = reportRowStamp(previous);
+      if (
+        !isLaterEgresoRow(
+          `${stamp.correctedDay}T${stamp.correctedTime}`,
+          stamp.correctedCalendarDay,
+          `${prior.correctedDay}T${prior.correctedTime}`,
+          prior.correctedCalendarDay
+        )
       )
-    )
-      byIdentity.set(key, row);
+        continue;
+    }
+    byIdentity.set(key, row);
   }
-  const primaryByRun = new Map<string, EgresoReportRow>();
   const exactActiveDocuments = [...byIdentity.values()]
     .filter(
       row =>
@@ -151,10 +133,9 @@ export const selectReportRowsByEpisode = (
       normalizeRut(row.run) &&
       exactActiveDocuments.some(document => isSameDocumentBeforeLetterRule(document, row.run))
     )
-      continue;
-    primaryByRun.set(episode ? `episode:${episode}` : key, row);
+      byIdentity.delete(key);
   }
-  return { primaryByRun, supplemental: [] };
+  return byIdentity;
 };
 
 export const hasPlannedPatientIdentity = (
@@ -162,27 +143,38 @@ export const hasPlannedPatientIdentity = (
   run: string,
   episodeId: string
 ): boolean => {
-  const plannedEpisodes = [
-    ...diff.admissions.map(entry => entry.source?.encounterId),
-    ...diff.updates.map(entry => entry.source?.encounterId),
-    ...diff.moves.map(entry => entry.source?.encounterId),
-    ...diff.pendingAdministrativeDischarges.flatMap(entry => [
-      entry.encounterId,
-      entry.source?.encounterId,
-    ]),
-    ...diff.conflicts.map(entry => entry.source?.encounterId),
-  ];
-  if (episodeId && plannedEpisodes.includes(episodeId)) return true;
+  const hasRun = Boolean(normalizeRut(run));
+  const matches = (rut?: string, episode?: string) =>
+    (Boolean(episodeId) && episode === episodeId) ||
+    (hasRun && isSameDocumentBeforeLetterRule(rut, run));
   return (
-    Boolean(normalizeRut(run)) &&
-    [
-      ...diff.admissions.map(entry => entry.patient.rut),
-      ...diff.updates.map(entry => entry.rut),
-      ...diff.moves.map(entry => entry.rut),
-      ...diff.pendingAdministrativeDischarges.map(entry => entry.rut),
-      ...diff.conflicts.map(entry => entry.rut),
-    ].some(rut => isSameDocumentBeforeLetterRule(rut, run))
+    diff.admissions.some(entry => matches(entry.patient.rut, entry.source?.encounterId)) ||
+    diff.updates.some(entry => matches(entry.rut, entry.source?.encounterId)) ||
+    diff.moves.some(entry => matches(entry.rut, entry.source?.encounterId)) ||
+    diff.pendingAdministrativeDischarges.some(
+      entry =>
+        matches(entry.rut, entry.source?.encounterId) ||
+        (Boolean(episodeId) && entry.encounterId === episodeId)
+    ) ||
+    diff.conflicts.some(entry => matches(entry.rut, entry.source?.encounterId))
   );
+};
+
+export const findPlannedPatientByEpisode = (
+  diff: CensusImportDiff,
+  record: DailyRecord,
+  episodeId: string
+): PatientData | undefined => {
+  const admission = diff.admissions.find(entry => entry.source?.encounterId === episodeId);
+  if (admission) return admission.patient;
+  const update = diff.updates.find(entry => entry.source?.encounterId === episodeId);
+  if (update) return update.patient;
+  const move = diff.moves.find(entry => entry.source.encounterId === episodeId);
+  if (move) return record.beds[move.fromBedId] ?? record.beds[move.toBedId];
+  const pending = diff.pendingAdministrativeDischarges.find(
+    entry => entry.encounterId === episodeId || entry.source?.encounterId === episodeId
+  );
+  return pending ? record.beds[pending.bedId] : undefined;
 };
 
 export const findPlannedBedByEpisode = (
@@ -219,17 +211,4 @@ export const episodeLessReportConflict = (
     patientName,
     reason: `El informe de Gestión de Camas no identifica el episodio activo de ${patientName ?? row.patientName}; se requiere revisión antes de egresar.`,
   };
-};
-
-export const reportPredatesActiveAdmission = (
-  diff: CensusImportDiff,
-  row: EgresoReportRow,
-  stamp: ReportEgresoStamp,
-  evidence?: CmaOriginEvidence & { clinicalEpisodeId?: string }
-): boolean => {
-  if (!evidence) return false;
-  const reportedEpisode = String(row.encounterId ?? '').trim();
-  const activeEpisode = resolveActiveEpisode(diff, row.run, evidence.clinicalEpisodeId);
-  if (reportedEpisode && activeEpisode && reportedEpisode !== activeEpisode) return false;
-  return reportPredatesAdmission(stamp, evidence);
 };

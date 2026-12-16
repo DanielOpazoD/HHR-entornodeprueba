@@ -17,7 +17,7 @@ import {
   parseStatisticalEgresoInstant,
 } from '../mapping/reportEgresoDateTime';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { correctedStamp, parsePrintedReportStamp } from './egresoReportPolicy';
+import { reportRowStamp, parsePrintedReportStamp } from './egresoReportPolicy';
 import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 import {
@@ -71,12 +71,7 @@ const matchesRowReportClock = (row: EgresoReportRow, candidate: EgresoReportRow)
     return true;
   }
 
-  const stamped = correctedStamp(
-    row.fechaEgreso,
-    row.correctedDay,
-    row.correctedTime,
-    row.correctedCalendarDay
-  );
+  const stamped = reportRowStamp(row);
   const convertedCalendarDay =
     stamped.correctedCalendarDay ??
     (stamped.correctedDay && stamped.correctedTime
@@ -132,7 +127,7 @@ const enrichFromGestionCamas = async (
     )
       return '';
     const run = normalizeRut(row.run);
-    const { correctedDay } = correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime);
+    const { correctedDay } = reportRowStamp(row);
     // Unzoned bulk cells may already use the island clock. Either interpretation may locate
     // this census's episode; only the subsequent exact API/PDF verification confirms its time.
     const local =
@@ -315,8 +310,7 @@ const enrichFromGestionCamas = async (
         // another episode's discharge on the same census day. Exact episode targets stay exact.
         if (
           !target.encounterId &&
-          correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime).correctedDay !==
-            target.dischargeDay &&
+          reportRowStamp(row).correctedDay !== target.dischargeDay &&
           evidence?.dischargeAt.slice(0, 16) !==
             encounterWallClockInRapaNui(row.fechaEgreso)?.slice(0, 16)
         )

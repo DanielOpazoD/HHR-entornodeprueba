@@ -1,28 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
-import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
+import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
 import { selectEligibleEgresoRows } from '@/features/rayen-import/domain/egresoReportEligibility';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
-
-const emptyDiff = (): CensusImportDiff => ({
-  admissions: [],
-  updates: [],
-  moves: [],
-  discharges: [],
-  pendingAdministrativeDischarges: [],
-  conflicts: [],
-  unchangedCount: 0,
-  summary: {
-    admissions: 0,
-    updates: 0,
-    moves: 0,
-    discharges: 0,
-    pendingAdministrativeDischarges: 0,
-    conflicts: 0,
-    unchanged: 0,
-  },
-});
 
 describe('egreso report eligibility', () => {
   it.each([
@@ -39,7 +20,7 @@ describe('egreso report eligibility', () => {
       cma: [],
     });
     const result = selectEligibleEgresoRows(
-      emptyDiff(),
+      createEmptyCensusImportDiff(false),
       [
         {
           run,
@@ -86,7 +67,11 @@ describe('egreso report eligibility', () => {
       fechaEgreso: '09-07-2026 12:00',
     };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [reportRow], record);
+    const result = selectEligibleEgresoRows(
+      createEmptyCensusImportDiff(false),
+      [reportRow],
+      record
+    );
 
     expect(result.rows).toEqual([]);
     expect(result.diff.conflicts).toEqual([]);
@@ -118,7 +103,7 @@ describe('egreso report eligibility', () => {
       exactEpisodeVerification: 'unverified' as const,
     };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [row], record);
+    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), [row], record);
 
     expect(result.rows).toEqual([]);
     expect(result.diff.conflicts).toEqual([]);
@@ -157,7 +142,7 @@ describe('egreso report eligibility', () => {
       exactEpisodeVerification: 'unverified' as const,
     };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [row], record);
+    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), [row], record);
 
     expect(result.rows).toEqual([]);
     expect(result.diff.conflicts).toHaveLength(1);
@@ -186,7 +171,11 @@ describe('egreso report eligibility', () => {
       fechaEgreso: 'fecha inválida',
     };
 
-    const first = selectEligibleEgresoRows(emptyDiff(), [invalidRow], record);
+    const first = selectEligibleEgresoRows(
+      createEmptyCensusImportDiff(false),
+      [invalidRow],
+      record
+    );
     const second = selectEligibleEgresoRows(
       first.diff,
       [{ ...invalidRow, run: '111111111' }],
@@ -199,7 +188,7 @@ describe('egreso report eligibility', () => {
   });
 
   it('does not use an unrelated RUN-less crib as admission evidence', () => {
-    const diff = emptyDiff();
+    const diff = createEmptyCensusImportDiff(false);
     diff.activeClinicalCribs = [
       {
         parentBedId: 'H5C1',
@@ -255,7 +244,7 @@ describe('egreso report eligibility', () => {
       clinicalEpisodeId: '',
       admissionDate: '2026-07-10',
     };
-    const diff = emptyDiff();
+    const diff = createEmptyCensusImportDiff(false);
     diff.activeClinicalCribs = [
       {
         parentBedId: 'H5C1',
@@ -336,7 +325,11 @@ describe('egreso report eligibility', () => {
     const nextDay = { ...base, fechaEgreso: '03-09-2026 15:00' };
     const invalid = { ...base, fechaEgreso: 'sin fecha' };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [today, nextDay, invalid], record);
+    const result = selectEligibleEgresoRows(
+      createEmptyCensusImportDiff(false),
+      [today, nextDay, invalid],
+      record
+    );
 
     expect(result.rows).toEqual([]);
     const unlinked = result.diff.conflicts.filter(c => c.reason.includes('quedó sin vincular'));
@@ -390,7 +383,7 @@ describe('egreso report eligibility', () => {
       { ...base, patientName: 'Rn 2' },
     ];
 
-    const result = selectEligibleEgresoRows(emptyDiff(), rows, record);
+    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), rows, record);
 
     const unlinked = result.diff.conflicts.filter(c => c.reason.includes('quedó sin vincular'));
     expect(unlinked).toHaveLength(1);
@@ -429,7 +422,7 @@ describe('egreso report eligibility', () => {
       fechaEgreso: 'sin fecha',
     };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [row], record);
+    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), [row], record);
 
     expect(result.rows).toEqual([]);
     expect(result.diff.conflicts).toHaveLength(1);
@@ -481,7 +474,7 @@ describe('egreso report eligibility', () => {
       fechaEgreso: '',
     };
 
-    const result = selectEligibleEgresoRows(emptyDiff(), [row], record);
+    const result = selectEligibleEgresoRows(createEmptyCensusImportDiff(false), [row], record);
 
     expect(result.rows).toEqual([]);
     expect(result.diff.conflicts).toHaveLength(1);

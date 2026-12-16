@@ -72,6 +72,9 @@ export const correctedStamp = (
     : { correctedDay: undefined, correctedTime: undefined };
 };
 
+export const reportRowStamp = (row: EgresoReportRow): CorrectedEgresoFields =>
+  correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime, row.correctedCalendarDay);
+
 export const toIsoDay = (raw: string): string => {
   const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
@@ -121,23 +124,17 @@ export const reportPredatesAdmission = (
 export const resolveReportDischarge = (row: EgresoReportRow, evidence: CmaOriginEvidence = {}) => {
   const mapped = mapDestinoDeAlta(row.destino, row.motivo);
   mapped.status = row.dischargeStatus ?? mapped.status;
-  const dischargeDay = correctedStamp(
-    row.fechaEgreso,
-    row.correctedDay,
-    row.correctedTime
-  ).correctedDay;
-  const hasExactCmaBed = isCmaLocation(evidence.location) || isCmaBedLabel(row.bedLabel);
   const isSameDayCma =
     mapped.kind === 'alta' &&
     mapped.status === 'Vivo' &&
-    hasExactCmaBed &&
+    (isCmaLocation(evidence.location) || isCmaBedLabel(row.bedLabel)) &&
     Boolean(evidence.admissionDate) &&
-    toIsoDay(evidence.admissionDate ?? '') === dischargeDay;
+    toIsoDay(evidence.admissionDate ?? '') === reportRowStamp(row).correctedDay;
   return isSameDayCma ? { ...mapped, kind: 'cma' as const } : mapped;
 };
 
 export const reportEgresoFromRow = (row: EgresoReportRow): ReportEgreso => {
-  const mapped = mapDestinoDeAlta(row.destino, row.motivo);
+  const { kind, status } = resolveReportDischarge(row);
   return {
     run: row.run,
     encounterId: row.encounterId,
@@ -145,18 +142,13 @@ export const reportEgresoFromRow = (row: EgresoReportRow): ReportEgreso => {
     bedLabel: resolveReportBedId(row.bedLabel),
     destino: row.destino,
     fechaEgreso: row.fechaEgreso,
-    kind: mapped.kind,
-    status: row.dischargeStatus ?? mapped.status,
+    kind,
+    status,
     edad: row.edad,
     servicio: row.servicio,
     diagnostico: row.diagnostico,
     admissionDay: row.admissionDay,
     admissionTime: row.admissionTime,
-    ...correctedStamp(
-      row.fechaEgreso,
-      row.correctedDay,
-      row.correctedTime,
-      row.correctedCalendarDay
-    ),
+    ...reportRowStamp(row),
   };
 };
