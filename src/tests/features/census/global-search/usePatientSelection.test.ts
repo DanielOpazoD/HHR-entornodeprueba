@@ -87,12 +87,10 @@ describe('usePatientSelection', () => {
     });
 
     await waitFor(() =>
-      expect(result.current.selectedPatient?.timelineState.groupedEpisodes[0].discharge?.date).toBe(
-        '2026-04-15'
-      )
+      expect(result.current.selectedPatient?.episodes[0].discharge?.date).toBe('2026-04-15')
     );
 
-    expect(result.current.selectedPatient?.timelineState.episodeCount).toBe(1);
+    expect(result.current.selectedPatient?.episodes.length).toBe(1);
     expect(result.current.selectedPatient?.isLoadingHistory).toBe(false);
     expect(mockGetPatientMovementHistory).toHaveBeenCalledWith(
       basePatient.rut,
@@ -179,9 +177,7 @@ describe('usePatientSelection', () => {
       'C6XXXVHG5',
       expect.objectContaining({ documentType: 'Pasaporte', forceFullRemoteHydration: true })
     );
-    expect(
-      result.current.selectedPatient?.timelineState.groupedEpisodes[0]?.clinicalEpisodeId
-    ).toBe('enc-9001');
+    expect(result.current.selectedPatient?.episodes[0]?.clinicalEpisodeId).toBe('enc-9001');
 
     const compositeKey = 'C6XXXVHG5__2026-12-06';
     await act(async () => {
@@ -246,7 +242,7 @@ describe('usePatientSelection', () => {
       await historyPromise;
     });
 
-    await waitFor(() => expect(result.current.selectedPatient?.timelineState.episodeCount).toBe(1));
+    await waitFor(() => expect(result.current.selectedPatient?.episodes.length).toBe(1));
     expect(result.current.selectedPatient?.isLoadingHistory).toBe(false);
   });
 
@@ -397,14 +393,14 @@ describe('usePatientSelection', () => {
       const { result } = renderHook(() => usePatientSelection());
 
       await act(async () => {
-        await expect(result.current.downloadDocumentPdf('doc-1', 'epicrisis')).rejects.toThrow(
+        await expect(result.current.downloadDocumentPdf('doc-1')).rejects.toThrow(
           'PDF preview blocked'
         );
       });
       expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pdf-blocked');
 
       await act(async () => {
-        await result.current.downloadDocumentPdf('doc-1', 'epicrisis');
+        await result.current.downloadDocumentPdf('doc-1');
       });
       expect(revokeUrlSpy).not.toHaveBeenCalledWith('blob:pdf-opened');
 

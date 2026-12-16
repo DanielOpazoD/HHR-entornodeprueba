@@ -28,7 +28,6 @@ vi.mock('@/features/census/components/global-search/usePatientSelection', () => 
   usePatientSelection: () => ({
     selectedPatient: null,
     episodeDocuments: {},
-    resetSelection: vi.fn(),
   }),
 }));
 const analysisMock = vi.hoisted(() => vi.fn(() => ({})));
@@ -54,6 +53,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('patient index reads at the SDK boundary', () => {
+  it('starts with a clean query and no prior results when reopened', async () => {
+    getDocs.mockResolvedValue(page);
+    const modal = (isOpen: boolean) => (
+      <GlobalPatientSearchModal isOpen={isOpen} onClose={vi.fn()} />
+    );
+    const view = render(modal(true));
+    const input = () => screen.getByPlaceholderText('Buscar por nombre, apellido o RUT…');
+    fireEvent.change(input(), { target: { value: 'alfa' } });
+    await screen.findByText(
+      (_, element) => element?.textContent === patient.fullName && element.children.length <= 1
+    );
+    view.rerender(modal(false));
+    view.rerender(modal(true));
+    expect(input()).toHaveValue('');
+    expect(screen.queryByText(patient.fullName)).not.toBeInTheDocument();
+  });
+
   it('global search shows a failure instead of absence and retries', async () => {
     getDocs.mockRejectedValue(failure);
     render(<GlobalPatientSearchModal isOpen onClose={() => undefined} />);

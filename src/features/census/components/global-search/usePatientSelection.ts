@@ -14,14 +14,16 @@ import type {
   EpisodeDocuments,
   ClinicalDocSummary,
 } from '@/features/census/components/global-search/globalSearchContracts';
-import { buildPatientEpisodeTimelineState } from '@/features/census/components/global-search/patientEpisodeTimelineController';
+import { buildPatientEpisodes } from '@/features/census/components/global-search/episodeGroupingController';
 import {
-  buildPatientSelectionDocumentLookupKeys,
-  parsePatientSelectionEpisodeLookupKey,
+  resolveDocumentLookup,
   summarizeClinicalDocuments,
 } from '@/features/census/components/global-search/patientSelectionDocumentController';
-import { doesClinicalDocumentMatchPatientIdentity } from '@/domain/clinical-episode/clinicalEpisode';
-import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import {
+  doesClinicalDocumentMatchPatientIdentity,
+  buildLegacyClinicalDocumentEpisodeLookupKeys,
+  parseLegacyClinicalEpisodeKey,
+} from '@/domain/clinical-episode/clinicalEpisode';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 import { globalPatientSearchLogger } from '@/hooks/hookLoggers';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
@@ -51,17 +53,7 @@ const buildPatientHistoryCacheKey = (patient: MasterPatient): string =>
 // Hook
 // ---------------------------------------------------------------------------
 
-export interface UsePatientSelectionReturn {
-  selectedPatient: SelectedPatientDetail | null;
-  selectPatient: (patient: MasterPatient) => void;
-  clearSelection: () => void;
-  episodeDocuments: Record<string, EpisodeDocuments>;
-  loadEpisodeDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
-  downloadDocumentPdf: (docId: string, docType: string) => Promise<void>;
-  resetSelection: () => void;
-}
-
-export function usePatientSelection(): UsePatientSelectionReturn {
+export function usePatientSelection() {
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatientDetail | null>(null);
   const [episodeDocuments, setEpisodeDocuments] = useState<Record<string, EpisodeDocuments>>({});
   const historyCacheRef = useRef(new Map<string, PatientHistoryResult | null>());
@@ -88,7 +80,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
         history: cached ?? null,
         isLoadingHistory: cached === undefined,
         historyRecordsRead: 0,
-        timelineState: buildPatientEpisodeTimelineState(patient, cached ?? null),
+        episodes: buildPatientEpisodes(patient, cached ?? null),
       });
       if (cached !== undefined) return;
       const controller = new AbortController();
@@ -116,7 +108,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
             source === 'local'
               ? 'Historial parcial: no se pudo consultar el servidor. Se muestran los datos disponibles localmente.'
               : null,
-          timelineState: buildPatientEpisodeTimelineState(patient, history),
+          episodes: buildPatientEpisodes(patient, history),
         });
       } catch (err) {
         if (signal.aborted) return;
@@ -144,29 +136,14 @@ export function usePatientSelection(): UsePatientSelectionReturn {
 
   const loadEpisodeDocuments = useCallback(
     async (compositeKey: string, explicitClinicalEpisodeId?: string) => {
-      const parsed = parsePatientSelectionEpisodeLookupKey(compositeKey);
-      if (!parsed || selectedPatient?.isLoadingHistory) return;
+      const lookup = resolveDocumentLookup(
+        selectedPatient,
+        compositeKey,
+        explicitClinicalEpisodeId
+      );
+      if (!lookup) return;
+      const { key, parsed, canonical, admissions, shared } = lookup;
       const revision = selectionRevisionRef.current;
-      const admissions = new Set<string>();
-      let shared = false;
-      let matchedId: string | undefined;
-      for (const event of selectedPatient?.master.hospitalizations ?? []) {
-        if (event.type === 'Ingreso') admissions.add(event.date);
-      }
-      for (const episode of selectedPatient?.timelineState.groupedEpisodes ?? []) {
-        if (episode.admission.type !== 'Ingreso') continue;
-        const { date } = episode.admission;
-        admissions.add(date);
-        if (date !== parsed.admissionDate) continue;
-        shared ||= Boolean(episode.sharedAdmissionDate);
-        if (!explicitClinicalEpisodeId || episode.clinicalEpisodeId === explicitClinicalEpisodeId)
-          matchedId = episode.clinicalEpisodeId;
-      }
-      if (shared && (!explicitClinicalEpisodeId || !matchedId)) return;
-      const canonical = resolveAccreditedClinicalEpisodeId({
-        clinicalEpisodeId: explicitClinicalEpisodeId || matchedId,
-      });
-      const key = canonical || compositeKey;
       if (pendingDocuments.current.has(key)) return;
       pendingDocuments.current.add(key);
       const update = (state: EpisodeDocuments) => {
@@ -176,7 +153,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
       update({ episodeKey: key, docs: [], isLoading: true });
       try {
         const { ClinicalDocumentRepository } = await loadClinicalDocRepo();
-        const keys = shared ? [] : buildPatientSelectionDocumentLookupKeys(parsed);
+        const keys = shared ? [] : buildLegacyClinicalDocumentEpisodeLookupKeys(parsed);
         if (canonical) keys.unshift(canonical);
         let docs: ClinicalDocSummary[] = [];
         for (const candidate of keys) {
@@ -184,7 +161,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
           const isCanonical = candidate === canonical;
           const date = isCanonical
             ? parsed.admissionDate
-            : parsePatientSelectionEpisodeLookupKey(candidate)?.admissionDate;
+            : parseLegacyClinicalEpisodeKey(candidate)?.admissionDate;
           const adjacent = date !== parsed.admissionDate;
           if (!date || (adjacent && admissions.has(date))) continue;
           const records = await ClinicalDocumentRepository.listByEpisode(candidate);
@@ -224,7 +201,7 @@ export function usePatientSelection(): UsePatientSelectionReturn {
   );
 
   /** Generate a clinical document PDF and open it in a new browser tab for preview. */
-  const downloadDocumentPdf = useCallback(async (docId: string, _docType: string) => {
+  const downloadDocumentPdf = useCallback(async (docId: string) => {
     const revision = selectionRevisionRef.current;
     const [docMod, pdfMod] = await Promise.all([loadClinicalDocRepo(), loadClinicalDocPdf()]);
     if (revision !== selectionRevisionRef.current) return;
@@ -243,11 +220,6 @@ export function usePatientSelection(): UsePatientSelectionReturn {
     globalThis.setTimeout(() => URL.revokeObjectURL(url), PDF_PREVIEW_REVOKE_DELAY_MS);
   }, []);
 
-  const resetSelection = useCallback(() => {
-    clearSelection();
-    historyCacheRef.current.clear();
-  }, [clearSelection]);
-
   return {
     selectedPatient,
     selectPatient,
@@ -255,6 +227,5 @@ export function usePatientSelection(): UsePatientSelectionReturn {
     episodeDocuments,
     loadEpisodeDocuments,
     downloadDocumentPdf,
-    resetSelection,
   };
 }

@@ -7,13 +7,11 @@
 
 import React from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import type { MasterPatient } from '@/types/domain/patientMaster';
-import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
 import type {
   ClinicalDocSummary,
   GroupedEpisode,
   EpisodeDocuments,
-  PatientEpisodeTimelineState,
+  SelectedPatientDetail,
 } from '@/features/census/components/global-search/globalSearchContracts';
 import { DemographicsCard } from '@/features/census/components/global-search/DemographicsCard';
 import { MovementTimeline } from '@/features/census/components/global-search/MovementTimeline';
@@ -23,17 +21,11 @@ import { EpisodeBlockCard } from '@/features/census/components/global-search/Epi
 // Props
 // ---------------------------------------------------------------------------
 
-interface PatientEpisodeTimelineProps {
-  patient: MasterPatient;
-  history: PatientHistoryResult | null;
-  isLoadingHistory: boolean;
-  historyWarning?: string | null;
-  historyRecordsRead?: number;
+interface PatientEpisodeTimelineProps extends SelectedPatientDetail {
   onRetryHistory?: () => void;
-  timelineState: PatientEpisodeTimelineState;
   episodeDocuments: Record<string, EpisodeDocuments>;
   onLoadDocuments: (episodeKey: string, clinicalEpisodeId?: string) => void;
-  onDownloadPdf: (docId: string, docType: string) => Promise<void>;
+  onDownloadPdf: (docId: string) => Promise<void>;
   onOpenClinicalDocument?: (doc: ClinicalDocSummary, episode: GroupedEpisode) => void;
   onNavigateToDate?: (isoDate: string) => void;
   onBack: () => void;
@@ -44,13 +36,13 @@ interface PatientEpisodeTimelineProps {
 // ---------------------------------------------------------------------------
 
 export const PatientEpisodeTimeline: React.FC<PatientEpisodeTimelineProps> = ({
-  patient,
+  master: patient,
   history,
   isLoadingHistory,
   historyWarning,
   historyRecordsRead = 0,
   onRetryHistory,
-  timelineState,
+  episodes,
   episodeDocuments,
   onLoadDocuments,
   onDownloadPdf,
@@ -99,10 +91,10 @@ export const PatientEpisodeTimeline: React.FC<PatientEpisodeTimelineProps> = ({
       {history && <MovementTimeline movements={history.movements} />}
 
       <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-        Episodios de hospitalización ({timelineState.episodeCount})
+        Episodios de hospitalización ({episodes.length})
       </h4>
 
-      {!timelineState.hasEpisodes && (
+      {episodes.length === 0 && (
         <p className="text-xs text-slate-400 py-4 text-center">Sin episodios registrados</p>
       )}
 
@@ -110,7 +102,7 @@ export const PatientEpisodeTimeline: React.FC<PatientEpisodeTimelineProps> = ({
         className="relative border-l-2 border-medical-200 ml-1.5 flex-1"
         data-testid="episode-list"
       >
-        {timelineState.groupedEpisodes.map(episode => (
+        {episodes.map(episode => (
           <EpisodeBlockCard
             key={episode.id}
             episode={episode}

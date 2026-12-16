@@ -13,7 +13,7 @@ import { formatDateToCL } from '@/utils/clinicalUtils';
 
 interface DocRowProps {
   doc: ClinicalDocSummary;
-  onDownloadPdf: (docId: string, docType: string) => Promise<void>;
+  onDownloadPdf: (docId: string) => Promise<void>;
   onOpenDocument?: (doc: ClinicalDocSummary) => void;
 }
 
@@ -40,12 +40,12 @@ export const DocRow: React.FC<DocRowProps> = ({ doc, onDownloadPdf, onOpenDocume
   const handleDownload = useCallback(async () => {
     setPdf('loading');
     try {
-      await onDownloadPdf(doc.id, doc.documentType);
+      await onDownloadPdf(doc.id);
       setPdf('idle');
     } catch {
       setPdf('failed');
     }
-  }, [doc.id, doc.documentType, onDownloadPdf]);
+  }, [doc.id, onDownloadPdf]);
 
   const handleOpenDocument = useCallback(() => {
     onOpenDocument?.(doc);

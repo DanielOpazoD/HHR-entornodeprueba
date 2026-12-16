@@ -14,7 +14,6 @@ export type {
   ClinicalDocSummary,
   EpisodeDocuments,
   SelectedPatientDetail,
-  UseGlobalPatientSearchReturn,
 } from './components/global-search/globalSearchContracts';
 
 export const TransferPaperworkSettingsPanel = lazy(() =>

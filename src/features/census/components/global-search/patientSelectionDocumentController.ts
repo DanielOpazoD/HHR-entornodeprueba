@@ -1,19 +1,38 @@
-import {
-  buildLegacyClinicalDocumentEpisodeLookupKeys,
-  parseLegacyClinicalEpisodeKey,
-  type LegacyClinicalEpisodeKeyParts,
-} from '@/domain/clinical-episode/clinicalEpisode';
-import type { ClinicalDocSummary } from '@/features/census/components/global-search/globalSearchContracts';
+import type {
+  ClinicalDocSummary,
+  SelectedPatientDetail,
+} from '@/features/census/components/global-search/globalSearchContracts';
 
-export type PatientSelectionEpisodeLookupKey = LegacyClinicalEpisodeKeyParts;
+import { parseLegacyClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 
-export const parsePatientSelectionEpisodeLookupKey = (
-  key: string
-): PatientSelectionEpisodeLookupKey | null => parseLegacyClinicalEpisodeKey(key);
-
-export const buildPatientSelectionDocumentLookupKeys = (
-  key: PatientSelectionEpisodeLookupKey
-): string[] => buildLegacyClinicalDocumentEpisodeLookupKeys(key);
+// A shared admission date is not an episode ID. Only a verified match can be queried.
+export function resolveDocumentLookup(
+  patient: SelectedPatientDetail | null,
+  compositeKey: string,
+  explicitId?: string
+) {
+  const parsed = parseLegacyClinicalEpisodeKey(compositeKey);
+  if (!parsed || patient?.isLoadingHistory) return null;
+  const admissions = new Set<string>();
+  for (const event of patient?.master.hospitalizations ?? []) {
+    if (event.type === 'Ingreso') admissions.add(event.date);
+  }
+  let shared = false;
+  let matchedId: string | undefined;
+  for (const { admission, sharedAdmissionDate, clinicalEpisodeId } of patient?.episodes ?? []) {
+    if (admission.type !== 'Ingreso') continue;
+    admissions.add(admission.date);
+    if (admission.date !== parsed.admissionDate) continue;
+    if (sharedAdmissionDate) shared = true;
+    if (!explicitId || clinicalEpisodeId === explicitId) matchedId = clinicalEpisodeId;
+  }
+  const canonical = resolveAccreditedClinicalEpisodeId({
+    clinicalEpisodeId: explicitId || matchedId,
+  });
+  if (shared && (!explicitId || !matchedId || !canonical)) return null;
+  return { parsed, admissions, shared, canonical, key: canonical || compositeKey };
+}
 
 interface ClinicalDocumentSummarySource {
   id?: string;

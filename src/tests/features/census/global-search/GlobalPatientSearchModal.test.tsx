@@ -6,16 +6,12 @@ import { GlobalPatientSearchModal } from '@/features/census/components/global-se
 import type {
   ClinicalDocSummary,
   GroupedEpisode,
-  PatientEpisodeTimelineState,
 } from '@/features/census/components/global-search/globalSearchContracts';
 
 const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   clearSelection: vi.fn(),
   selectPatient: vi.fn(),
-  setQuery: vi.fn(),
-  setSelectedIndex: vi.fn(),
-  reset: vi.fn(),
   modalProps: vi.fn(),
 }));
 
@@ -40,27 +36,24 @@ const sampleSelectedPatient = {
   isLoadingHistory: false,
   historyWarning: null,
   historyRecordsRead: 0,
-  timelineState: { groupedEpisodes: [], episodeCount: 0, hasEpisodes: false },
+  episodes: [],
 };
 
-vi.mock('@/features/census/components/global-search/useGlobalPatientSearch', () => ({
-  useGlobalPatientSearch: () => mocks.search(),
+vi.mock('@/features/census/components/global-search/usePatientSelection', () => ({
+  usePatientSelection: () => mocks.search(),
 }));
 
 vi.mock('@/features/census/components/global-search/PatientEpisodeTimeline', () => ({
   PatientEpisodeTimeline: ({
     onOpenClinicalDocument,
-    timelineState,
+    episodes,
   }: {
-    timelineState: PatientEpisodeTimelineState;
+    episodes: GroupedEpisode[];
     onOpenClinicalDocument: (doc: ClinicalDocSummary, episode?: GroupedEpisode) => void;
   }) => (
     <div>
       <span>Detalle del paciente</span>
-      <button
-        type="button"
-        onClick={() => onOpenClinicalDocument(sampleDoc, timelineState.groupedEpisodes[0])}
-      >
+      <button type="button" onClick={() => onOpenClinicalDocument(sampleDoc, episodes[0])}>
         Abrir documento
       </button>
     </div>
@@ -92,22 +85,12 @@ vi.mock('@/features/clinical-documents', () => ({
 }));
 
 const buildSearchState = (overrides: Record<string, unknown> = {}) => ({
-  query: '',
-  results: [],
-  selectedIndex: 0,
-  isSearching: false,
-  hasSearched: false,
-  searchError: null,
   selectedPatient: null,
   episodeDocuments: {},
-  setQuery: mocks.setQuery,
-  setSelectedIndex: mocks.setSelectedIndex,
   selectPatient: mocks.selectPatient,
   clearSelection: mocks.clearSelection,
   loadEpisodeDocuments: vi.fn(),
   downloadDocumentPdf: vi.fn(),
-  retrySearch: vi.fn(),
-  reset: mocks.reset,
   ...overrides,
 });
 
@@ -201,21 +184,17 @@ describe('GlobalPatientSearchModal keyboard and backdrop dismissal', () => {
             rut: 'C6XXXVHG5',
             fullName: 'VAN ACKERN ULRICH',
           },
-          timelineState: {
-            episodeCount: 1,
-            hasEpisodes: true,
-            groupedEpisodes: [
-              {
-                id: 'ep-1',
-                clinicalEpisodeId: sampleDoc.episodeKey,
-                admission: { id: 'ev-adm', type: 'Ingreso', date: '2026-10-20', bedName: 'R3' },
-                discharge: { id: 'ev-dis', type: 'Egreso', date: '2026-10-25', bedName: 'R3' },
-                diagnosis: 'Observación',
-                bedName: 'R3',
-                daysOfStay: 5,
-              },
-            ],
-          },
+          episodes: [
+            {
+              id: 'ep-1',
+              clinicalEpisodeId: sampleDoc.episodeKey,
+              admission: { id: 'ev-adm', type: 'Ingreso', date: '2026-10-20', bedName: 'R3' },
+              discharge: { id: 'ev-dis', type: 'Egreso', date: '2026-10-25', bedName: 'R3' },
+              diagnosis: 'Observación',
+              bedName: 'R3',
+              daysOfStay: 5,
+            },
+          ],
         },
       })
     );
