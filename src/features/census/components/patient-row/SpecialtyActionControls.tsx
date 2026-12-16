@@ -37,7 +37,7 @@ export const SpecialtyBadge = ({
   );
   return readOnly ? (
     <span
-      className="flex min-w-0 items-center gap-1"
+      className="inline-flex min-w-6 min-h-6 -my-1 items-center"
       title={assigned ? `Especialidad: ${specialty}` : 'Sin especialidad'}
     >
       {badge}
