@@ -36,6 +36,8 @@ export const patientAfterBedMove = (
   );
 };
 
+const DIAGNOSIS_FIELDS = ['pathology', 'cie10Code', 'cie10Description'] as const;
+
 /** Rayen-owned fields. Specialty (including a manual blank) belongs to HHR server decisions. */
 const SYNCABLE_FIELDS: Array<keyof PatientData> = [
   'patientName',
@@ -50,9 +52,7 @@ const SYNCABLE_FIELDS: Array<keyof PatientData> = [
   'biologicalSex',
   'admissionDate',
   'admissionTime',
-  'pathology',
-  'cie10Code',
-  'cie10Description',
+  ...DIAGNOSIS_FIELDS,
   'treatingPhysicianId',
   'treatingPhysicianName',
   'isIsolated',
@@ -60,6 +60,11 @@ const SYNCABLE_FIELDS: Array<keyof PatientData> = [
   'isolationMicroorganism',
   'clinicalEpisodeId',
 ];
+
+const isDiagnosisField = (field: keyof PatientData) => DIAGNOSIS_FIELDS.some(key => key === field);
+const isPhysicianField = (field: keyof PatientData) =>
+  field === 'treatingPhysicianId' || field === 'treatingPhysicianName';
+const isDocumentField = (field: keyof PatientData) => field === 'rut' || field === 'documentType';
 
 export const diffSyncablePatientFields = (
   current: PatientData,
@@ -83,66 +88,43 @@ export const diffSyncablePatientFields = (
     current.documentManualOverride === true && sameEpisodeForManualOverride;
   // The legacy bridge does not send a document type. Its inferred RUT is not evidence
   // against an already-identified numeric passport for the same patient and episode.
+  const storedRut = normalizeRut(current.rut);
   const preservePassport =
     current.documentType === 'Pasaporte' &&
     Boolean(current.rut) &&
-    matchesCensusEpisodeIdentity(current, incoming) &&
-    normalizePatientRut(current.rut) === normalizePatientRut(incoming.rut);
+    normalizePatientRut(current.rut) === normalizePatientRut(incoming.rut) &&
+    matchesCensusEpisodeIdentity(current, incoming);
   // Letters make a source document a passport from new cases on (owner, 2026-11-12). A value the
   // mapper read as a RUT until then (no leading letter, no two letters in a row) leaves the
   // document stored for this episode as it is, also when it kept an inner K. Passport formats keep
   // their earlier repair.
   const preserveStoredRut =
-    Boolean(normalizeRut(current.rut)) &&
+    Boolean(storedRut) &&
     (!hasNonRutLetter(current.rut ?? '') || current.documentType !== 'Pasaporte') &&
     hasNonRutLetter(incoming.rut ?? '') &&
     !hasPassportShapeBeforeLetterRule(incoming.rut ?? '') &&
-    matchesCensusEpisodeIdentity(current, incoming) &&
-    normalizeRut(current.rut) === normalizeRut(incoming.rut);
+    storedRut === normalizeRut(incoming.rut) &&
+    matchesCensusEpisodeIdentity(current, incoming);
+  const preserveDocument = preserveManualDocument || preservePassport || preserveStoredRut;
+  // A missing name cannot erase a manual selection or a name verified for the same physician.
+  const preservePhysicianName =
+    !incoming.treatingPhysicianName &&
+    (incoming.treatingPhysicianId || '') === (current.treatingPhysicianId || '') &&
+    current.treatingPhysicianName;
+
   for (const field of SYNCABLE_FIELDS) {
-    if (
-      (preserveManualDocument || preservePassport || preserveStoredRut) &&
-      (field === 'rut' || field === 'documentType')
-    )
-      continue;
-    if (
-      dismissedPhysician &&
-      (field === 'treatingPhysicianId' || field === 'treatingPhysicianName')
-    )
-      continue;
-    if (preserveManualDiagnosis && ['pathology', 'cie10Code', 'cie10Description'].includes(field))
-      continue;
     const from = current[field];
     const to = incoming[field];
-    if (field === 'clinicalEpisodeId' && !incoming.clinicalEpisodeId) continue;
-    // Missing bridge coding is not an instruction to erase locally curated CIE-10 data.
+    if (String(from ?? '') === String(to ?? '')) continue;
+    if (preserveDocument && isDocumentField(field)) continue;
+    if (dismissedPhysician && isPhysicianField(field)) continue;
+    if (preserveManualDiagnosis && isDiagnosisField(field)) continue;
+    if (field === 'clinicalEpisodeId' && !to) continue;
     if ((field === 'cie10Code' || field === 'cie10Description') && !incoming.cie10Code) continue;
-    // No Rayen assignment is not authoritative enough to erase a name-only physician selected
-    // manually in HHR. Rayen-backed identities still follow the source when it removes them.
-    if (
-      field === 'treatingPhysicianName' &&
-      !incoming.treatingPhysicianId &&
-      !incoming.treatingPhysicianName &&
-      !current.treatingPhysicianId &&
-      current.treatingPhysicianName
-    )
-      continue;
-    // A transient failure resolving the directory must not erase a previously verified display
-    // name while Rayen still reports the exact same stable physician identity.
-    if (
-      field === 'treatingPhysicianName' &&
-      incoming.treatingPhysicianId &&
-      incoming.treatingPhysicianId === current.treatingPhysicianId &&
-      !incoming.treatingPhysicianName &&
-      current.treatingPhysicianName
-    )
-      continue;
-    if (String(from ?? '') !== String(to ?? '')) changes.push({ field, from, to });
+    if (field === 'treatingPhysicianName' && preservePhysicianName) continue;
+    changes.push({ field, from, to });
   }
-  if (
-    supersededManualDiagnosis &&
-    changes.some(change => ['pathology', 'cie10Code', 'cie10Description'].includes(change.field))
-  ) {
+  if (supersededManualDiagnosis && changes.some(change => isDiagnosisField(change.field))) {
     changes.push({ field: 'diagnosisManualOverride', from: true, to: undefined });
     if (current.diagnosisManualOverrideBase !== undefined) {
       changes.push({
@@ -176,31 +158,6 @@ export const diffSyncablePatientFields = (
     });
   }
   return changes;
-};
-
-export const mergeSyncablePatient = (current: PatientData, incoming: PatientData): PatientData => {
-  const merged = { ...current };
-  if (
-    current.clinicalEpisodeId &&
-    incoming.clinicalEpisodeId &&
-    current.clinicalEpisodeId !== incoming.clinicalEpisodeId
-  ) {
-    delete merged.diagnosisManualOverride;
-    delete merged.diagnosisManualOverrideBase;
-    delete merged.documentManualOverride;
-  }
-  for (const change of diffSyncablePatientFields(current, incoming)) {
-    if (
-      (change.field === 'diagnosisManualOverride' ||
-        change.field === 'diagnosisManualOverrideBase') &&
-      change.to === undefined
-    ) {
-      delete merged[change.field];
-      continue;
-    }
-    (merged as Record<string, unknown>)[change.field] = change.to;
-  }
-  return merged;
 };
 
 /** Preserve the fresh decision when applying a whole-crib update from an older preview. */
@@ -272,56 +229,32 @@ export const applyReviewedPatientChanges = (
     delete merged.diagnosisManualOverrideBase;
     delete merged.documentManualOverride;
   }
-  const plannedDiagnosisOverrideClear = changes.some(
-    change => change.field === 'diagnosisManualOverride' && change.to === undefined
-  );
-  const pathologyChange = changes.find(change => change.field === 'pathology');
-  const cie10CodeChange = changes.find(change => change.field === 'cie10Code');
-  const cie10DescriptionChange = changes.find(change => change.field === 'cie10Description');
-  const postPreviewManualDiagnosisEdit =
+  // Protect an edit made between preview and confirmation. A later source diagnosis can
+  // clear the override only if all proposed fields still have their preview values.
+  const protectDiagnosis =
     merged.diagnosisManualOverride === true &&
-    (!plannedDiagnosisOverrideClear ||
-      (pathologyChange !== undefined &&
-        String(current.pathology ?? '') !== String(pathologyChange.from ?? '')) ||
-      (cie10CodeChange !== undefined &&
-        String(current.cie10Code ?? '') !== String(cie10CodeChange.from ?? '')) ||
-      (cie10DescriptionChange !== undefined &&
-        String(current.cie10Description ?? '') !== String(cie10DescriptionChange.from ?? '')));
-  for (const change of changes) {
-    if (
-      postPreviewManualDiagnosisEdit &&
-      [
-        'pathology',
-        'cie10Code',
-        'cie10Description',
-        'diagnosisManualOverride',
-        'diagnosisManualOverrideBase',
-      ].includes(change.field)
-    )
-      continue;
-    if (
-      (change.field === 'diagnosisManualOverride' ||
-        change.field === 'diagnosisManualOverrideBase') &&
-      change.to === undefined
-    ) {
-      delete merged[change.field];
+    (!changes.some(({ field, to }) => field === 'diagnosisManualOverride' && to === undefined) ||
+      DIAGNOSIS_FIELDS.some(key => {
+        const change = changes.find(change => change.field === key);
+        return change && String(current[key] ?? '') !== String(change.from ?? '');
+      }));
+  for (const { field, to } of changes) {
+    const override = field === 'diagnosisManualOverride' || field === 'diagnosisManualOverrideBase';
+    if (protectDiagnosis && (override || isDiagnosisField(field))) continue;
+    if (override && to === undefined) {
+      delete merged[field];
       continue;
     }
-    if (
-      merged.documentManualOverride === true &&
-      (change.field === 'rut' || change.field === 'documentType')
-    )
-      continue;
-    if (change.field === 'specialty' || change.field === 'specialtyAssignment') continue;
-    if (
-      (change.field === 'treatingPhysicianId' || change.field === 'treatingPhysicianName') &&
-      isDismissedTreatingPhysician(current, incoming)
-    )
-      continue;
-    merged[change.field] =
-      change.field === 'clinicalCrib'
-        ? preserveClinicalCribSpecialty(current.clinicalCrib, change.to as PatientData | undefined)
-        : change.to;
+    if (merged.documentManualOverride === true && isDocumentField(field)) continue;
+    if (field === 'specialty' || field === 'specialtyAssignment') continue;
+    if (isPhysicianField(field) && isDismissedTreatingPhysician(current, incoming)) continue;
+    merged[field] =
+      field === 'clinicalCrib'
+        ? preserveClinicalCribSpecialty(current.clinicalCrib, to as PatientData | undefined)
+        : to;
   }
   return merged as PatientData;
 };
+
+export const mergeSyncablePatient = (current: PatientData, incoming: PatientData): PatientData =>
+  applyReviewedPatientChanges(current, incoming, diffSyncablePatientFields(current, incoming));

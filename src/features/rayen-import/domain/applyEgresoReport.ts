@@ -9,6 +9,7 @@ import {
 } from '../contracts/censusImportDiff';
 import type { EgresoReportRow, ReportEgreso } from '../contracts/egresoReport';
 import {
+  resolveReportedOccupant,
   reportRowStamp,
   createReportEpisodeMatcher,
   findPlannedBedByEpisode,
@@ -37,7 +38,6 @@ import { dropRedundantUnverifiedReportConflicts } from './redundantReportRowConf
 import { buildClinicalCribPromotionCandidates } from './associatedClinicalCribDischarge';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
-import { resolveReportedOccupant } from './reportedOccupant';
 import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';

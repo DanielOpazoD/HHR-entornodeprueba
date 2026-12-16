@@ -134,6 +134,23 @@ export const findOccupiedClinicalCrib = (
   (parentBedId ? index.get(`parent:${parentBedId}`) : undefined) ??
   (parentBedId ? [...index.values()].find(entry => entry.parentBedId === parentBedId) : undefined);
 
+// A newborn can share the mother's document. An exact principal episode wins
+// after promotion, but an exact crib episode must never fall back to the mother.
+export const resolveReportedOccupant = (
+  occupied: ReadonlyMap<string, OccupiedBedEvidence>,
+  occupiedCribs: ReadonlyMap<string, OccupiedClinicalCrib>,
+  run: string | undefined,
+  episodeId: string | undefined
+): OccupiedBedEvidence | undefined => {
+  const reportedEpisode = String(episodeId ?? '').trim();
+  if (reportedEpisode) {
+    const principal = occupied.get(`episode:${reportedEpisode}`);
+    if (principal || findOccupiedClinicalCrib(occupiedCribs, undefined, reportedEpisode))
+      return principal;
+  }
+  return findOccupiedBed(occupied, run, reportedEpisode);
+};
+
 export const unchangedClinicalCribEpisodes = (
   diff: CensusImportDiff,
   occupied: ReadonlyMap<string, OccupiedClinicalCrib>

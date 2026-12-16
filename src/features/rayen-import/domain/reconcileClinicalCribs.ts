@@ -3,23 +3,19 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { RayenEncounter } from '../contracts/rayenSnapshot';
-import { withLocalNameParts, type MappedPatient } from '../mapping/rayenToPatientData';
-import { diffSyncablePatientFields, mergeSyncablePatient } from './patientSyncPolicy';
+import type { MappedClinicalEncounter } from './clinicalCribMaternalAssociation';
+import { withLocalNameParts } from '../mapping/rayenToPatientData';
+import {
+  diffSyncablePatientFields,
+  applyReviewedPatientChanges,
+  mergeSyncablePatient,
+} from './patientSyncPolicy';
 import { hasCompatibleSourceDocumentType } from './censusPatientIdentityIndex';
 import {
   clinicalCribDocumentIdentity,
   hasRegisteredClinicalCribRut,
   withClinicalCribDefaults,
 } from './clinicalCribPlacementPolicy';
-
-interface ClinicalCribCandidate {
-  encounter: RayenEncounter;
-  mapped: MappedPatient;
-  maternalAssociationConflict?: 'ambiguous' | 'unmatched' | 'location-mismatch';
-  usesMaternalRun?: boolean;
-  maternalAssociationBedId?: string;
-}
 
 interface CurrentClinicalCribRef {
   parentBedId: string;
@@ -36,25 +32,24 @@ const preserveExistingCribIdentity = (
   identityStatus: hasRegisteredClinicalCribRut(current) ? current.identityStatus : 'provisional',
 });
 
-const diffClinicalCribFields = (current: PatientData, incoming: PatientData) => {
+// Compare once. Only build a replacement when a synchronized field or the crib identity changed.
+const existingCribChanges = (
+  current: PatientData,
+  incoming: PatientData
+): CensusImportDiff['updates'][number]['changes'] => {
   const changes = diffSyncablePatientFields(current, incoming);
-  if (current.bedId !== incoming.bedId)
-    changes.push({ field: 'bedId', from: current.bedId, to: incoming.bedId });
-  if (incoming.identityStatus && current.identityStatus !== incoming.identityStatus) {
-    changes.push({
-      field: 'identityStatus',
-      from: current.identityStatus,
-      to: incoming.identityStatus,
-    });
-  }
-  return changes;
+  if (
+    !changes.length &&
+    current.bedId === incoming.bedId &&
+    (!incoming.identityStatus || incoming.identityStatus === current.identityStatus)
+  )
+    return [];
+  const to = applyReviewedPatientChanges(current, incoming, changes);
+  to.bedId = incoming.bedId;
+  if (incoming.identityStatus) to.identityStatus = incoming.identityStatus;
+  if (incoming.clinicalEpisodeId) to.clinicalEpisodeId = incoming.clinicalEpisodeId;
+  return [{ field: 'clinicalCrib', from: current, to }];
 };
-
-const mergeClinicalCrib = (current: PatientData, incoming: PatientData): PatientData => ({
-  ...mergeSyncablePatient(current, incoming),
-  bedId: incoming.bedId,
-  ...(incoming.identityStatus ? { identityStatus: incoming.identityStatus } : {}),
-});
 
 const indexCurrentClinicalCribs = (current: DailyRecord) => {
   const byEpisode = new Map<string, CurrentClinicalCribRef>();
@@ -70,13 +65,47 @@ const indexCurrentClinicalCribs = (current: DailyRecord) => {
   return { byEpisode, byDocument };
 };
 
+// Resolve identity before location. A maternal document can never identify the newborn by itself.
+const resolveCribIdentity = (
+  { mapped, encounter, usesMaternalRun }: MappedClinicalEncounter,
+  currentCribs: ReturnType<typeof indexCurrentClinicalCribs>
+) => {
+  const rawIncomingCrib = withClinicalCribDefaults(mapped.patient);
+  const documentMatch = usesMaternalRun
+    ? undefined
+    : currentCribs.byDocument.get(clinicalCribDocumentIdentity(rawIncomingCrib.rut));
+  const existingCrib =
+    currentCribs.byEpisode.get(encounter.encounterId) ??
+    (documentMatch && hasCompatibleSourceDocumentType(documentMatch.patient, encounter)
+      ? documentMatch
+      : undefined);
+  // While the RN has no RUN, HHR preserves the locally curated provisional name. Once Eloísa
+  // provides a RUN, Registro Civil identity becomes authoritative and all syncable demographics
+  // (including names and surnames) are refreshed from the official record.
+  const preserved =
+    existingCrib && (usesMaternalRun || !hasRegisteredClinicalCribRut(rawIncomingCrib))
+      ? preserveExistingCribIdentity(existingCrib.patient, rawIncomingCrib)
+      : rawIncomingCrib;
+  // The source number is not the RN's own (the mother's RUN, or a newborn's unusable number):
+  // a stored copy of it is dropped too, while a RUN entered in HHR stays.
+  const sourceRunIsNotOwn = usesMaternalRun || (!rawIncomingCrib.rut && Boolean(encounter.run));
+  const incomingCrib =
+    sourceRunIsNotOwn &&
+    (!existingCrib ||
+      clinicalCribDocumentIdentity(existingCrib.patient.rut) ===
+        clinicalCribDocumentIdentity(encounter.run))
+      ? { ...preserved, rut: '', identityStatus: 'provisional' as const }
+      : preserved;
+  return { existingCrib, incomingCrib };
+};
+
 /**
  * Reconciles occupied physical cribs as nested HHR clinical cribs.
  * It mutates only the supplied diff accumulator and never persists data.
  */
 export const reconcileClinicalCribs = (
   current: DailyRecord,
-  candidates: ClinicalCribCandidate[],
+  candidates: MappedClinicalEncounter[],
   diff: CensusImportDiff,
   confirmedPrincipalBedIds: ReadonlySet<string>,
   pendingDischargeIdentities: ReadonlySet<string> = new Set()
@@ -88,13 +117,8 @@ export const reconcileClinicalCribs = (
   }
   const reportedDuplicateParents = new Set<string>();
 
-  for (const {
-    encounter,
-    mapped,
-    maternalAssociationConflict,
-    usesMaternalRun,
-    maternalAssociationBedId,
-  } of candidates) {
+  for (const candidate of candidates) {
+    const { encounter, mapped, maternalAssociationConflict, maternalAssociationBedId } = candidate;
     if (maternalAssociationConflict) {
       diff.conflicts.push({
         bedId: mapped.bedId ?? '',
@@ -112,46 +136,24 @@ export const reconcileClinicalCribs = (
       });
       continue;
     }
-    const rawIncomingCrib = withClinicalCribDefaults(mapped.patient);
-    const documentMatch = usesMaternalRun
-      ? undefined
-      : currentCribs.byDocument.get(clinicalCribDocumentIdentity(rawIncomingCrib.rut));
-    const existingRef =
-      currentCribs.byEpisode.get(encounter.encounterId) ??
-      (documentMatch && hasCompatibleSourceDocumentType(documentMatch.patient, encounter)
-        ? documentMatch
-        : undefined);
-    // While the RN has no RUN, HHR preserves the locally curated provisional name. Once Eloísa
-    // provides a RUN, Registro Civil identity becomes authoritative and all syncable demographics
-    // (including names and surnames) are refreshed from the official record.
-    const preserved =
-      existingRef && (usesMaternalRun || !hasRegisteredClinicalCribRut(rawIncomingCrib))
-        ? preserveExistingCribIdentity(existingRef.patient, rawIncomingCrib)
-        : rawIncomingCrib;
-    // The source number is not the RN's own (the mother's RUN, or a newborn's unusable number):
-    // a stored copy of it is dropped too, while a RUN entered in HHR stays.
-    const sourceRunIsNotOwn = usesMaternalRun || (!rawIncomingCrib.rut && Boolean(encounter.run));
-    const incomingCrib =
-      sourceRunIsNotOwn &&
-      (!existingRef ||
-        clinicalCribDocumentIdentity(existingRef.patient.rut) ===
-          clinicalCribDocumentIdentity(encounter.run))
-        ? { ...preserved, rut: '', identityStatus: 'provisional' as const }
-        : preserved;
+    const { existingCrib, incomingCrib } = resolveCribIdentity(candidate, currentCribs);
     const retainedParentMove =
-      !encounter.clinicalCribParentBedId && existingRef?.parentBedId === mapped.bedId
+      !encounter.clinicalCribParentBedId && existingCrib?.parentBedId === mapped.bedId
         ? diff.moves.find(entry => entry.fromBedId === mapped.bedId)
         : undefined;
     const parentBedId = retainedParentMove?.toBedId ?? mapped.bedId;
     if (!parentBedId) continue;
+    const subject = {
+      bedId: parentBedId,
+      rut: incomingCrib.rut,
+      patientName: incomingCrib.patientName,
+    };
+    const conflict = { ...subject, scope: 'clinical-crib' as const };
     if ((claimsByParent.get(parentBedId) ?? 0) > 1) {
       if (reportedDuplicateParents.has(parentBedId)) continue;
       reportedDuplicateParents.add(parentBedId);
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         reason: `Dos recién nacidos de Rayen apuntan a la cuna RN de ${parentBedId}.`,
         source: encounter,
       });
@@ -161,15 +163,13 @@ export const reconcileClinicalCribs = (
     const movingParent = parentMove ? current.beds[parentMove.fromBedId] : undefined;
     const parentAdmission = diff.admissions.find(entry => entry.bedId === parentBedId);
     const currentParent = current.beds[parentBedId];
-    const incomingPrincipalConflict = [...diff.conflicts]
-      .reverse()
-      .find(
-        entry =>
-          entry.bedId === parentBedId &&
-          clinicalCribDocumentIdentity(entry.rut) !==
-            clinicalCribDocumentIdentity(incomingCrib.rut) &&
-          entry.source
-      );
+    const incomingPrincipalConflict = diff.conflicts.findLast(
+      entry =>
+        entry.bedId === parentBedId &&
+        clinicalCribDocumentIdentity(entry.rut) !==
+          clinicalCribDocumentIdentity(incomingCrib.rut) &&
+        entry.source
+    );
     const principalRut =
       parentAdmission?.patient.rut ??
       movingParent?.rut ??
@@ -184,14 +184,10 @@ export const reconcileClinicalCribs = (
         source: encounter,
       });
     };
-    const existingCrib = existingRef;
     const cribMovesWithParent = !!parentMove && existingCrib?.parentBedId === parentMove.fromBedId;
     if (existingCrib && existingCrib.parentBedId !== parentBedId && !cribMovesWithParent) {
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         neonatalAssociationReview: true,
         reason: `La cuna RN ya está asociada a ${existingCrib.parentBedId}; el cambio requiere revisión.`,
         source: encounter,
@@ -201,10 +197,7 @@ export const reconcileClinicalCribs = (
     if (!confirmedPrincipalBedIds.has(parentBedId)) {
       recordActiveCrib();
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         code: 'unconfirmed-principal-bed',
         reason: `La cama principal ${parentBedId} no fue confirmada en el censo activo de Rayen.`,
         source: encounter,
@@ -215,10 +208,7 @@ export const reconcileClinicalCribs = (
     const effectivePrincipal = parentAdmission?.patient ?? movingParent ?? currentParent;
     if (effectivePrincipal?.biologicalSex === 'Masculino') {
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         reason: `La cama principal ${parentBedId} no está ocupada por una madre compatible con la cuna RN.`,
         source: encounter,
       });
@@ -231,87 +221,58 @@ export const reconcileClinicalCribs = (
       !!outgoingParentMove &&
       (!!parentMove || !!parentAdmission) &&
       !cribMovesWithParent;
-    const outgoingParent = outgoingParentMove
-      ? current.beds[outgoingParentMove.fromBedId]
-      : undefined;
     const outgoingCribUpdate: CensusImportDiff['updates'][number] | undefined =
-      reparentsExistingCrib && isOccupied(outgoingParent)
+      reparentsExistingCrib && isOccupied(currentParent)
         ? {
             bedId: outgoingParentMove.toBedId,
-            rut: outgoingParent.rut,
-            patientName: outgoingParent.patientName,
+            rut: currentParent.rut,
+            patientName: currentParent.patientName,
             changes: [{ field: 'clinicalCrib', from: existingCrib.patient, to: undefined }],
-            patient: outgoingParent,
+            patient: currentParent,
             source: outgoingParentMove.source,
           }
         : undefined;
-    const reparentedCrib = existingCrib
-      ? {
-          ...mergeClinicalCrib(existingCrib.patient, incomingCrib),
-          bedId: parentBedId,
-          clinicalEpisodeId:
-            incomingCrib.clinicalEpisodeId || existingCrib.patient.clinicalEpisodeId,
-        }
-      : incomingCrib;
+    const updateParent = (
+      parent: PatientData,
+      changes: CensusImportDiff['updates'][number]['changes'],
+      clearLegacyFlag = parent.hasCompanionCrib
+    ) => {
+      if (clearLegacyFlag) changes.push({ field: 'hasCompanionCrib', from: true, to: false });
+      diff.updates.push({ ...subject, changes, patient: parent, source: encounter });
+    };
     if (existingCrib && !reparentsExistingCrib) {
       const existingParent = current.beds[existingCrib.parentBedId];
       if (!isOccupied(existingParent)) {
         diff.conflicts.push({
-          bedId: parentBedId,
-          rut: incomingCrib.rut,
-          patientName: incomingCrib.patientName,
-          scope: 'clinical-crib',
+          ...conflict,
           reason: `La cuna RN de ${parentBedId} no tiene una cama principal ocupada en HHR.`,
           source: encounter,
         });
         continue;
       }
-      const childChanges = diffClinicalCribFields(existingCrib.patient, incomingCrib);
-      const clearsLegacyFlag = existingParent.hasCompanionCrib === true;
-      if (childChanges.length === 0 && !clearsLegacyFlag) {
+      const changes = existingCribChanges(existingCrib.patient, incomingCrib);
+      const clearLegacyFlag = existingParent.hasCompanionCrib === true;
+      if (changes.length || clearLegacyFlag) {
+        updateParent(existingParent, changes, clearLegacyFlag);
+      } else {
         const identity = encounter.encounterId
           ? `episode:${encounter.encounterId}`
           : `document:${clinicalCribDocumentIdentity(incomingCrib.rut)}`;
-        if (!pendingDischargeIdentities.has(identity)) {
-          diff.unchangedCount += 1;
-        }
-      } else {
-        const mergedCrib = mergeClinicalCrib(existingCrib.patient, incomingCrib);
-        if (incomingCrib.clinicalEpisodeId) {
-          mergedCrib.clinicalEpisodeId = incomingCrib.clinicalEpisodeId;
-        }
-        diff.updates.push({
-          bedId: parentBedId,
-          rut: incomingCrib.rut,
-          patientName: incomingCrib.patientName,
-          changes: [
-            ...(childChanges.length > 0
-              ? [
-                  {
-                    field: 'clinicalCrib' as const,
-                    from: existingCrib.patient,
-                    to: mergedCrib,
-                  },
-                ]
-              : []),
-            ...(clearsLegacyFlag
-              ? [
-                  {
-                    field: 'hasCompanionCrib' as const,
-                    from: true,
-                    to: false,
-                  },
-                ]
-              : []),
-          ],
-          patient: existingParent,
-          source: encounter,
-        });
+        if (!pendingDischargeIdentities.has(identity)) diff.unchangedCount += 1;
       }
       recordActiveCrib();
       continue;
     }
 
+    const reparentedCrib = existingCrib
+      ? {
+          ...mergeSyncablePatient(existingCrib.patient, incomingCrib),
+          ...(incomingCrib.identityStatus ? { identityStatus: incomingCrib.identityStatus } : {}),
+          bedId: parentBedId,
+          clinicalEpisodeId:
+            incomingCrib.clinicalEpisodeId || existingCrib.patient.clinicalEpisodeId,
+        }
+      : incomingCrib;
     if (parentAdmission) {
       parentAdmission.patient = {
         ...parentAdmission.patient,
@@ -325,10 +286,7 @@ export const reconcileClinicalCribs = (
     const effectiveParent = parentMove ? movingParent : currentParent;
     if (!isOccupied(effectiveParent)) {
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         reason: `La cuna RN ${parentBedId} no tiene una cama principal ocupada en HHR.`,
         source: encounter,
       });
@@ -336,10 +294,7 @@ export const reconcileClinicalCribs = (
     }
     if (isOccupied(effectiveParent.clinicalCrib)) {
       diff.conflicts.push({
-        bedId: parentBedId,
-        rut: incomingCrib.rut,
-        patientName: incomingCrib.patientName,
-        scope: 'clinical-crib',
+        ...conflict,
         neonatalAssociationReview: true,
         reason: `La cuna RN de ${parentBedId} ya está ocupada por ${effectiveParent.clinicalCrib.patientName}.`,
         source: encounter,
@@ -347,25 +302,9 @@ export const reconcileClinicalCribs = (
       continue;
     }
     if (outgoingCribUpdate) diff.updates.push(outgoingCribUpdate);
-    diff.updates.push({
-      bedId: parentBedId,
-      rut: incomingCrib.rut,
-      patientName: incomingCrib.patientName,
-      changes: [
-        { field: 'clinicalCrib', from: effectiveParent.clinicalCrib, to: reparentedCrib },
-        ...(effectiveParent.hasCompanionCrib
-          ? [
-              {
-                field: 'hasCompanionCrib' as const,
-                from: true,
-                to: false,
-              },
-            ]
-          : []),
-      ],
-      patient: effectiveParent,
-      source: encounter,
-    });
+    updateParent(effectiveParent, [
+      { field: 'clinicalCrib', from: effectiveParent.clinicalCrib, to: reparentedCrib },
+    ]);
     recordActiveCrib();
   }
 };
