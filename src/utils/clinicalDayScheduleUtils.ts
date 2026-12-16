@@ -55,13 +55,14 @@ export const parseTimeMinutes = (value?: string): number | null => {
  * Whether a bare `HH:mm` falls in the day shift. Without a date it uses the business-day window
  * (08:00–19:59); a missing or unreadable time counts as day, like the legacy movements without one.
  */
-export const isWithinDayShift = (time?: string): boolean => {
-  if (!time || time.length < 5) return true;
-
+export const isWithinDayShift = (
+  time?: string,
+  startMinutes = BUSINESS_DAY_SHIFT_START_MINUTES
+): boolean => {
   const timeMinutes = parseTimeMinutes(time);
   if (timeMinutes === null) return true;
 
-  return timeMinutes >= BUSINESS_DAY_SHIFT_START_MINUTES && timeMinutes < NIGHT_SHIFT_START_MINUTES;
+  return timeMinutes >= startMinutes && timeMinutes < NIGHT_SHIFT_START_MINUTES;
 };
 
 export const isBusinessDay = (dateString: string): boolean => {

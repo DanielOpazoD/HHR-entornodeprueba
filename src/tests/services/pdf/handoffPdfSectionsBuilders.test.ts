@@ -7,6 +7,8 @@ import {
 import { buildMovementsSummaryTables } from '@/services/pdf/handoffPdfMovementsSummarySection';
 import { resolveStatusTextStyles } from '@/services/pdf/handoffPdfTableFormattingController';
 import { HANDOFF_PDF_PAGE_LAYOUT } from '@/services/pdf/handoffPdfPageLayout';
+import { EXTRA_BEDS } from '@/constants/beds';
+import { buildMovementsSummaryViewModel } from '@/features/handoff/controllers/movementsSummaryController';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const baseRecord: DailyRecord = {
@@ -94,6 +96,75 @@ const baseRecord: DailyRecord = {
 };
 
 describe('handoffPdf section builders', () => {
+  it('respeta el ingreso del turno, las cunas clínicas y las camas extra activas', () => {
+    const extra = EXTRA_BEDS[0].id;
+    const patient = baseRecord.beds.H1C1;
+    const record = {
+      ...baseRecord,
+      beds: {
+        H1C1: {
+          ...patient,
+          admissionDate: baseRecord.date,
+          admissionTime: '20:00',
+          clinicalCrib: { ...patient, patientName: 'Recién nacido' },
+        },
+        [extra]: { ...patient, patientName: 'Extra' },
+      },
+    };
+    expect(JSON.stringify(buildPatientTableBody(record, false, 'day'))).toContain(
+      'No hay pacientes'
+    );
+    expect(buildPatientTableBody(record, false, 'night')).toHaveLength(2);
+    expect(
+      buildPatientTableBody({ ...record, activeExtraBeds: [extra] }, false, 'night')
+    ).toHaveLength(3);
+    expect(buildPatientTableBody(record, true, 'day')).toHaveLength(3);
+  });
+
+  it('mantiene en PDF los mismos movimientos de enfermería que en pantalla al cambiar de día', () => {
+    const record = {
+      ...baseRecord,
+      date: '2026-03-13',
+      discharges: [
+        ['Inicio', '08:30', '2026-03-13'],
+        ['Noche', '20:00', '2026-03-13'],
+        ['Madrugada', '00:00', '2026-03-14'],
+        ['Sábado', '08:30', '2026-03-14'],
+        ['Antiguo', '', '2026-03-13'],
+      ].map(([patientName, time, movementDate], i) => ({
+        ...baseRecord.discharges[0],
+        id: String(i),
+        patientName,
+        time,
+        movementDate,
+        movementDateSource: 'official' as const,
+        rut: '',
+        isNested: i === 2,
+      })),
+      transfers: [
+        {
+          ...baseRecord.transfers[0],
+          time: '23:59',
+          receivingCenter: 'Otro',
+          receivingCenterOther: 'Hospital alternativo',
+        },
+      ],
+    };
+    for (const selectedShift of ['day', 'night'] as const) {
+      const screen = buildMovementsSummaryViewModel({ record, selectedShift });
+      const tables = buildMovementsSummaryTables(record, selectedShift);
+      const names =
+        selectedShift === 'day' ? ['Inicio', 'Antiguo'] : ['Noche', 'Madrugada', 'Sábado'];
+      expect(screen.discharges.items.map(d => d.patientName)).toEqual(names);
+      expect(tables[0].rows.map(row => row[1])).toEqual(names);
+      expect(tables[1].rows.map(row => row[3])).toEqual(
+        selectedShift === 'day' ? [] : ['Hospital alternativo']
+      );
+      expect(tables[2].rows).toHaveLength(screen.cma.items.length);
+    }
+    expect(buildMovementsSummaryTables(record)[0].rows).toHaveLength(5);
+  });
+
   it('arma filas de pacientes con dias y observacion correctos', () => {
     const rows = buildPatientTableBody(baseRecord, false, 'day');
     expect(rows).toHaveLength(1);

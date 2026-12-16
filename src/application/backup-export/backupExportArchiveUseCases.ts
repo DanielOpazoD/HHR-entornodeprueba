@@ -153,6 +153,7 @@ export const executeExportHandoffPdf = async (
       {
         kind: 'unknown',
         message: error instanceof Error ? error.message : 'Error al generar el PDF.',
+        userSafeMessage: 'Verifica la fecha y el turno de la entrega y vuelve a pulsar Imprimir.',
       },
     ]);
   }
@@ -292,19 +293,21 @@ export const executeBackupHandoffPdf = async (
       import('@/services/backup/pdfStorageService'),
     ]);
 
-    const schedule = getShiftSchedule(normalizedInput.record.date);
     const pdfBlob =
       printedPdf ??
       (await createHandoffPdfBlob(
         normalizedInput.record,
         false,
         normalizedInput.selectedShift,
-        schedule
+        getShiftSchedule(normalizedInput.record.date)
       ));
     session.check();
     if (input.canPrint && !input.canPrint())
       return createApplicationFailed(null, [
-        { kind: 'validation', message: 'La entrega cambió antes del respaldo.' },
+        {
+          kind: 'validation',
+          message: 'La entrega cambió antes del respaldo. Revisa el turno y vuelve a guardar.',
+        },
       ]);
     const pdfUploadResult = await uploadPdfWithResult(
       pdfBlob,
@@ -317,8 +320,8 @@ export const executeBackupHandoffPdf = async (
         'backup/pdf-upload-failed',
         pdfUploadResult,
         pdfUploadResult.status === 'permission_denied'
-          ? 'No tienes permisos para guardar el respaldo PDF.'
-          : 'No fue posible guardar el respaldo PDF.'
+          ? 'Sin permiso para respaldar el PDF. Puedes imprimir la entrega y pedir al administrador que revise tu acceso.'
+          : 'Comprueba tu conexión y vuelve a guardar el respaldo PDF.'
       );
       return createApplicationFailed(null, [issue], {
         reason: 'backup_handoff_pdf_storage_failed',
@@ -350,6 +353,8 @@ export const executeBackupHandoffPdf = async (
         normalizedInput.record
       );
       session.check();
+      if (input.canPrint && !input.canPrint())
+        throw new Error('Cambió la entrega antes del respaldo CUDYR.');
       const cudyrUploadResult = await uploadCudyrExcelWithResult(
         cudyrBlob,
         normalizedInput.record.date
@@ -359,8 +364,8 @@ export const executeBackupHandoffPdf = async (
           'backup/cudyr-upload-failed',
           cudyrUploadResult,
           cudyrUploadResult.status === 'permission_denied'
-            ? 'PDF guardado, pero no tienes permisos para guardar CUDYR.'
-            : 'PDF guardado, pero no fue posible guardar CUDYR.'
+            ? 'PDF guardado. Pide al administrador que revise tu permiso para respaldar CUDYR.'
+            : 'PDF guardado. Comprueba la conexión y vuelve a guardar la entrega de noche para respaldar CUDYR.'
         );
         return createApplicationPartial(
           {
@@ -390,6 +395,8 @@ export const executeBackupHandoffPdf = async (
         [
           {
             kind: 'unknown',
+            userSafeMessage:
+              'PDF guardado. Revisa la fecha y el turno y vuelve a guardar la entrega de noche para respaldar CUDYR.',
             message:
               error instanceof Error
                 ? `PDF guardado, CUDYR falló: ${error.message}`
@@ -403,6 +410,8 @@ export const executeBackupHandoffPdf = async (
       {
         kind: 'unknown',
         message: error instanceof Error ? error.message : 'Error al guardar el respaldo PDF',
+        userSafeMessage:
+          'Comprueba la conexión, revisa el turno y vuelve a guardar el respaldo PDF.',
       },
     ]);
   }

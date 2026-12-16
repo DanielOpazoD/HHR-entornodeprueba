@@ -90,7 +90,8 @@ describe('useExportManager handoff backup notices', () => {
         {
           kind: 'permission',
           message: 'permission denied',
-          userSafeMessage: 'PDF guardado, pero no tienes permisos para guardar CUDYR.',
+          userSafeMessage:
+            'PDF guardado. Pide al administrador que revise tu permiso para respaldar CUDYR.',
         },
       ],
     };
@@ -111,7 +112,7 @@ describe('useExportManager handoff backup notices', () => {
 
     expect(notificationApi.warning).toHaveBeenCalledWith(
       'PDF guardado; CUDYR pendiente',
-      'PDF guardado, pero no tienes permisos para guardar CUDYR.'
+      'PDF guardado. Pide al administrador que revise tu permiso para respaldar CUDYR.'
     );
     expect(result.current.isArchived).toBe(true);
   });
@@ -125,7 +126,8 @@ describe('useExportManager handoff backup notices', () => {
         {
           kind: 'permission',
           message: 'permission denied',
-          userSafeMessage: 'No tienes permisos para guardar el respaldo PDF.',
+          userSafeMessage:
+            'Sin permiso para respaldar el PDF. Puedes imprimir la entrega y pedir al administrador que revise tu acceso.',
         },
       ],
     };
@@ -141,7 +143,7 @@ describe('useExportManager handoff backup notices', () => {
 
     expect(notificationApi.error).toHaveBeenCalledWith(
       'No se guardó el respaldo PDF',
-      'No tienes permisos para guardar el respaldo PDF.'
+      'Sin permiso para respaldar el PDF. Puedes imprimir la entrega y pedir al administrador que revise tu acceso.'
     );
     expect(result.current.isArchived).toBe(false);
   });

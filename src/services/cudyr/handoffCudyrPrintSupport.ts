@@ -9,26 +9,6 @@ import {
   resolveValidImportedCudyrCategory,
 } from '@/domain/evaluationScales/importedCudyr';
 
-export const CUDYR_DEPENDENCY_COLUMNS = [
-  'Cuidados Cambio Ropa',
-  'Cuidados de Movilización',
-  'Cuidados de Alimentación',
-  'Cuidados de Eliminación',
-  'Apoyo Psicosocial y Emocional',
-  'Vigilancia',
-] as const;
-
-export const CUDYR_RISK_COLUMNS = [
-  'Medicición Signos Vitales',
-  'Balance Hìdrico',
-  'Cuidados de Oxigenoterapia',
-  'Cuidados diarios de Vía Aérea',
-  'Intervenciones Profesionales',
-  'Cuidados de la Piel y Curaciones',
-  'Administración Tto Farmacológico',
-  'Presencia Elem. Invasivos',
-] as const;
-
 export const buildCudyrPrintMetrics = (record: DailyRecord | null) => {
   if (!record) {
     return { occupied: 0, categorized: 0, index: 0 };
@@ -44,12 +24,6 @@ export const buildCudyrPrintMetrics = (record: DailyRecord | null) => {
 
 export const resolveResponsibleNightNurses = (record: DailyRecord) =>
   resolveNightShiftNurses(record).filter(nurse => nurse && nurse.trim() !== '');
-
-export const renderCudyrScore = (value?: number) => {
-  if (value === 0) return 0;
-  if (value === undefined || value === null) return '-';
-  return value;
-};
 
 export const resolveHandoffCudyrPrintDisplay = (
   recordDate: string,

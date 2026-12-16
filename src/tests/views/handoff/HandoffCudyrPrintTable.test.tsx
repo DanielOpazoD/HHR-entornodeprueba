@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { HandoffCudyrPrintTable } from '@/features/handoff/components/HandoffCudyrPrintTable';
-import { buildCudyrPrintMetrics } from '@/features/handoff/components/handoffCudyrPrintSupport';
+import { buildCudyrPrintMetrics } from '@/services/cudyr/handoffCudyrPrintSupport';
 
 describe('HandoffCudyrPrintTable', () => {
   it('prints an imported category and exclusion together without adding the patient to the denominator', () => {

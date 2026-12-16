@@ -3,22 +3,18 @@ import type { DailyRecordHandoffPdfState as HandoffPdfRecord } from '@/types/dom
 import { resolvePresentedNightShiftNurses } from '@/services/staff/dailyRecordStaffingPresentation';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { AutoTableFunction, CellHookData, JsPDFWithAutoTable } from './handoffPdfTypes';
-import { getCategorization } from '@/services/cudyr/CudyrScoreUtils';
+import { CUDYR_SCORE_FIELDS } from '@/domain/cudyr/cudyrScoreCompletion';
+import { resolveHandoffCudyrPrintDisplay } from '@/services/cudyr/handoffCudyrPrintSupport';
 import { buildDailyCudyrSummary, resolveVisibleCudyrBeds } from '@/services/cudyr/cudyrSummary';
 import {
   CUDYR_NIGHT_REFERENCE_TIME_LABEL,
-  isCudyrBedPatientEligible,
   resolveCudyrNightApplicationDate,
 } from '@/domain/cudyr/cudyrEligibility';
-import { resolveValidImportedCudyrCategory } from '@/domain/evaluationScales/importedCudyr';
 import {
   HANDOFF_PDF_PAGE_LAYOUT,
   getHandoffPdfTableMargin,
   type HandoffPdfPageMargin,
 } from './handoffPdfPageLayout';
-
-const renderPdfCudyrScore = (value?: number) =>
-  value === undefined || value === null ? '-' : value;
 
 export const addCudyrTable = (
   doc: jsPDF,
@@ -102,49 +98,27 @@ export const addCudyrTable = (
     const appendRow = (bedName: string, rowPatient?: typeof patient, isClinicalCrib = false) => {
       if (!rowPatient?.patientName) return;
 
-      const isEligible = isCudyrBedPatientEligible(record.date, rowPatient, {
-        bedId: bedDef.id,
-        isClinicalCrib,
-      });
-      const score = isEligible ? rowPatient.cudyr : undefined;
-      const calculated = getCategorization(score);
-      const normalizedImportedCategory = resolveValidImportedCudyrCategory(
-        isEligible ? rowPatient : undefined,
-        record.date
-      );
-      const imported = normalizedImportedCategory
-        ? { ...rowPatient.evaluationScores?.cudyr, category: normalizedImportedCategory }
-        : undefined;
-      const displayedScore = imported ? undefined : score;
-      const depScore = imported ? (imported.dependencyScore ?? '-') : calculated.depScore;
-      const riskScore = imported ? (imported.riskScore ?? '-') : calculated.riskScore;
-      const finalCat = imported?.category || calculated.finalCat;
+      const { isEligible, hasValidImportedCudyr, visibleScores, categorization } =
+        resolveHandoffCudyrPrintDisplay(record.date, rowPatient, {
+          bedId: bedDef.id,
+          isClinicalCrib,
+        });
+      const imported = hasValidImportedCudyr ? rowPatient.evaluationScores?.cudyr : undefined;
+      const depScore = imported ? (imported.dependencyScore ?? '-') : categorization.depScore;
+      const riskScore = imported ? (imported.riskScore ?? '-') : categorization.riskScore;
       const [firstPart = '', secondPart] = rowPatient.patientName.split(' ');
       const shortNameBase =
         secondPart !== undefined ? `${firstPart} ${secondPart.charAt(0)}.` : firstPart;
-      const shortName = isEligible ? shortNameBase : `${shortNameBase} (Bloq.)`;
+      const shortName = isEligible ? shortNameBase : `${shortNameBase} (Excluido CUDYR)`;
 
       body.push([
         bedName,
         shortName,
         rowPatient.rut || '-',
-        renderPdfCudyrScore(displayedScore?.changeClothes),
-        renderPdfCudyrScore(displayedScore?.mobilization),
-        renderPdfCudyrScore(displayedScore?.feeding),
-        renderPdfCudyrScore(displayedScore?.elimination),
-        renderPdfCudyrScore(displayedScore?.psychosocial),
-        renderPdfCudyrScore(displayedScore?.surveillance),
-        renderPdfCudyrScore(displayedScore?.vitalSigns),
-        renderPdfCudyrScore(displayedScore?.fluidBalance),
-        renderPdfCudyrScore(displayedScore?.oxygenTherapy),
-        renderPdfCudyrScore(displayedScore?.airway),
-        renderPdfCudyrScore(displayedScore?.proInterventions),
-        renderPdfCudyrScore(displayedScore?.skinCare),
-        renderPdfCudyrScore(displayedScore?.pharmacology),
-        renderPdfCudyrScore(displayedScore?.invasiveElements),
+        ...CUDYR_SCORE_FIELDS.map(field => visibleScores?.[field] ?? '-'),
         isEligible ? depScore : '-',
         isEligible ? riskScore : '-',
-        finalCat || '-',
+        categorization.finalCat || '-',
       ]);
     };
 
