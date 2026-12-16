@@ -5,11 +5,13 @@ const mocks = vi.hoisted(() => ({
   range: vi.fn(),
   month: vi.fn(),
   localRange: vi.fn(),
+  dates: vi.fn(),
   save: vi.fn(),
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsForMonth: mocks.month,
   getRecordsRange: mocks.localRange,
+  getRecordsForDates: mocks.dates,
 }));
 vi.mock('@/services/repositories/dailyRecordLocalCachePersistence', () => ({
   admitRemoteDailyRecords: mocks.save,
@@ -107,19 +109,20 @@ describe('record query local/remote boundary', () => {
     );
   });
 
-  it('re-checks saved days with one local range read, using the calendar rule', async () => {
-    const service = await import('@/services/records/recordQueryService');
-    mocks.localRange.mockResolvedValue([
-      day('2026-04-07', 'Synthetic'),
-      day('2026-04-10', '   '),
-      day('2026-04-14', 'Synthetic'),
-    ]);
-
-    expect(await service.doStoredDaysHavePatientData(['2026-04-14', '2026-04-07'])).toBe(true);
-    expect(mocks.localRange).toHaveBeenLastCalledWith('2026-04-07', '2026-04-14');
-    expect(await service.doStoredDaysHavePatientData(['2026-04-14', '2026-04-10'])).toBe(false);
-    expect(await service.doStoredDaysHavePatientData(['2026-04-21'])).toBe(false);
-    expect(mocks.localRange).toHaveBeenCalledTimes(3);
+  it('checks only distinct saved days and still rejects missing or empty records', async () => {
+    const { doStoredDaysHavePatientData } = await import('@/services/records/recordQueryService');
+    const first = day('2026-04-07', 'Synthetic');
+    const last = day('2026-04-14', 'Synthetic');
+    mocks.dates
+      .mockResolvedValueOnce([first, last])
+      .mockResolvedValueOnce([last, day('2026-04-10', '   ')])
+      .mockResolvedValueOnce([]);
+    expect(await doStoredDaysHavePatientData([last.date, first.date, last.date])).toBe(true);
+    expect(mocks.dates).toHaveBeenCalledWith([last.date, first.date]);
+    expect(await doStoredDaysHavePatientData([last.date, '2026-04-10'])).toBe(false);
+    expect(await doStoredDaysHavePatientData(['2026-04-21'])).toBe(false);
+    expect(mocks.dates).toHaveBeenCalledTimes(3);
+    expect(mocks.localRange).not.toHaveBeenCalled();
     expect(mocks.month).not.toHaveBeenCalled();
     expect(mocks.remoteLoaded).not.toHaveBeenCalled();
   });
@@ -127,6 +130,7 @@ describe('record query local/remote boundary', () => {
   it('does not read anything for an empty list of days', async () => {
     const service = await import('@/services/records/recordQueryService');
     expect(await service.doStoredDaysHavePatientData([])).toBe(true);
+    expect(mocks.dates).not.toHaveBeenCalled();
     expect(mocks.localRange).not.toHaveBeenCalled();
   });
 });

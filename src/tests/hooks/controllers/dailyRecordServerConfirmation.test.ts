@@ -50,6 +50,9 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
     return candidates.map(({ record }) => ({ date: record.date, status: 'admitted', record }));
   },
 }));
+vi.mock('@/services/storage/firestore/firestoreServerDocumentRead', () => ({
+  readFirestoreDocumentFromServer: async () => null,
+}));
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
   subscribeToRecord: mocks.subscribe,

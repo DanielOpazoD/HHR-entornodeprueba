@@ -39,7 +39,7 @@ export const CensusActionHeaderCell: React.FC<CensusActionHeaderCellProps> = ({
             ? 'Abrir explorador clínico'
             : 'Sin pacientes con RUT y episodio en este censo'
         }
-        className="mx-auto block rounded-md p-1 text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+        className="mx-auto grid size-6 place-items-center rounded-md text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
       >
         <Compass size={13} aria-hidden="true" />
       </button>

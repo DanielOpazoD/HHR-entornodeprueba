@@ -7,7 +7,7 @@ import React from 'react';
 import { ChevronDown, FileImage, FileUp, QrCode } from 'lucide-react';
 import clsx from 'clsx';
 import { ModuleType, NavItemConfig } from '@/constants/navigationConfig';
-import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
+import { useSystemItems } from '@/hooks/useNavbarNavigation';
 import { NavbarDropdown, NavbarMenuItem } from './navbar/NavbarDropdown';
 import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 import { useAuth } from '@/context/AuthContext';
@@ -20,7 +20,6 @@ interface NavbarMenuProps {
   // Module actions
   currentModule: ModuleType;
   setModule: (mod: ModuleType) => void;
-  censusViewMode: 'REGISTER' | 'ANALYTICS';
   visibleModules: readonly ModuleType[];
   onPrefetchModule?: (mod: ModuleType) => void;
 }
@@ -28,7 +27,6 @@ interface NavbarMenuProps {
 export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   currentModule,
   setModule,
-  censusViewMode,
   visibleModules,
   onPrefetchModule,
 }) => {
@@ -38,7 +36,7 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   const canSeePrescriptionsVisor = canViewPrescriptions(auth.role);
   const canSeePrescriptionsConfig = canConfigurePrescriptions(auth.role);
 
-  const { systemItems } = useNavbarNavigation(currentModule, visibleModules, censusViewMode);
+  const systemItems = useSystemItems(visibleModules);
   const hasPrescriptionLinks = canSeePrescriptionsVisor || canSeePrescriptionsConfig;
   const hasMenuItems = systemItems.length > 0 || hasPrescriptionLinks;
 
@@ -69,11 +67,9 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
         <div className="bg-white/[0.1] p-1 rounded-lg ring-1 ring-white/[0.08]">
           <img src="/images/logos/logo_HHR.svg" alt="HHR" className="w-6 h-6 object-contain" />
         </div>
-        <div className="hidden text-left sm:block">
-          <span className="block text-[13px] font-display font-semibold leading-tight tracking-tight text-white/95">
-            Hospital Hanga Roa
-          </span>
-        </div>
+        <span className="sr-only xl:not-sr-only xl:text-[13px] font-display font-semibold leading-tight tracking-tight text-white/95">
+          Hospital Hanga Roa
+        </span>
         {hasMenuItems && (
           <ChevronDown
             size={16}

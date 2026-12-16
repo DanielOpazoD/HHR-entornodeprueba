@@ -281,7 +281,7 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           aria-controls="rayen-connection-monitor"
           title={extension.message}
           data-testid="rayen-connection-monitor-trigger"
-          className="flex w-full min-w-0 items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+          className="flex min-h-6 -my-1 w-full min-w-0 items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
           <p className="census-toolbar-title text-slate-700">Eloísa</p>
           <span

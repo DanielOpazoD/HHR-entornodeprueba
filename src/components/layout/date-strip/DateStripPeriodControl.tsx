@@ -34,11 +34,11 @@ export const DateStripPeriodControl = ({
       type="button"
       onClick={onToggle}
       title={kind === 'year' ? 'Seleccionar año' : 'Seleccionar mes'}
-      className={
+      className={`mx-0.5 h-6 text-[11px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 ${
         kind === 'year'
-          ? 'mx-0.5 text-[11px] font-semibold text-slate-600 tabular-nums hover:text-slate-900 hover:bg-slate-50 rounded-md px-1 py-0.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600'
-          : 'mx-0.5 uppercase text-[11px] font-semibold text-slate-600 tracking-wide hover:text-slate-900 hover:bg-slate-50 rounded-md px-0.5 py-0.5 transition-colors min-w-[46px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600'
-      }
+          ? 'tabular-nums px-1'
+          : 'uppercase tracking-wide px-0.5 min-w-[46px] text-center'
+      }`}
     >
       {label}
     </button>

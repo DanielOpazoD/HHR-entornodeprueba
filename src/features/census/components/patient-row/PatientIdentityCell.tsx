@@ -169,7 +169,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
       type="button"
       onClick={onOpenDemographics}
       className={clsx(
-        'shrink-0 text-[11px] font-medium tabular-nums transition-colors',
+        'shrink-0 min-w-6 min-h-6 -my-1 text-[11px] font-medium tabular-nums transition-colors',
         hasAgeValidationError
           ? 'text-red-500 hover:text-red-600'
           : 'text-slate-600 hover:text-medical-700'

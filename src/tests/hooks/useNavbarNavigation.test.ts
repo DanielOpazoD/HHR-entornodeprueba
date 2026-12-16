@@ -33,78 +33,48 @@ vi.mock('@/constants/navigationConfig', () => ({
   ModuleType: {},
 }));
 
-import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
+import { useNavbarNavigation, useSystemItems } from '@/hooks/useNavbarNavigation';
 
 describe('useNavbarNavigation', () => {
-  type CurrentModuleArg = Parameters<typeof useNavbarNavigation>[0];
-  type VisibleModulesArg = Parameters<typeof useNavbarNavigation>[1];
-  type ViewModeArg = Parameters<typeof useNavbarNavigation>[2];
+  const visible = ['NURSING_HANDOFF', 'CENSUS', 'DATA'] as const;
+  const navigation = () =>
+    renderHook(() => ({
+      ...useNavbarNavigation('CENSUS', visible, 'REGISTER'),
+      systemItems: useSystemItems(visible),
+    })).result.current;
 
-  const useTestHook = (
-    currentModule: CurrentModuleArg,
-    visibleModules: VisibleModulesArg,
-    censusViewMode: ViewModeArg = 'REGISTER'
-  ) => useNavbarNavigation(currentModule, visibleModules, censusViewMode);
-
-  it('should categorize navigation items correctly', () => {
-    const { result } = renderHook(() =>
-      useTestHook(
-        'NURSING_HANDOFF',
-        ['NURSING_HANDOFF', 'CENSUS', 'DATA', 'BACKUP_FILES'],
-        'REGISTER'
-      )
-    );
-
-    expect(result.current.clinicalTabs.length).toBeGreaterThan(0);
-    expect(result.current.utilityItems.length).toBeGreaterThan(0);
-    expect(result.current.systemItems.length).toBeGreaterThan(0);
+  it('partitions items and identifies the active utility', () => {
+    const { clinicalTabs, utilityItems, systemItems, isUtilityActive } = navigation();
+    expect(clinicalTabs.map(item => item.id)).toEqual(['handoff', 'viewer']);
+    expect(utilityItems.map(item => item.id)).toEqual(['census']);
+    expect(systemItems.map(item => item.id)).toEqual(['admin']);
+    expect(isUtilityActive).toBe(true);
   });
 
-  it('should filter admin-only items for non-admin users', () => {
-    authState.role = 'nurse_hospital';
+  it('applies admin, role and route restrictions in both menus', () => {
+    authState.role = 'viewer';
     try {
-      const { result } = renderHook(() =>
-        useTestHook('NURSING_HANDOFF', ['NURSING_HANDOFF', 'DATA'], 'REGISTER')
-      );
-
-      expect(result.current.systemItems.map(item => item.id)).toEqual([]);
-      expect(result.current.clinicalTabs.map(item => item.id)).toContain('handoff');
+      const { clinicalTabs, systemItems } = navigation();
+      expect(systemItems).toEqual([]);
+      expect(clinicalTabs.map(item => item.id)).toEqual(['handoff']);
     } finally {
       authState.role = 'admin';
     }
   });
 
-  it('should detect utility active state', () => {
-    const { result } = renderHook(() =>
-      useTestHook('CENSUS', ['NURSING_HANDOFF', 'CENSUS'], 'REGISTER')
+  it('only includes history with the required module', () => {
+    const { result, rerender } = renderHook(
+      (includeHistory: boolean) =>
+        useNavbarNavigation(
+          'NURSING_HANDOFF',
+          includeHistory ? [...visible, 'BACKUP_FILES'] : visible,
+          'REGISTER'
+        ),
+      { initialProps: false }
     );
-
-    expect(result.current.isUtilityActive).toBe(true);
-  });
-
-  it('should filter items based on required module', () => {
-    // Without BACKUP_FILES in visible modules
-    const { result: result1 } = renderHook(() =>
-      useTestHook('NURSING_HANDOFF', ['NURSING_HANDOFF', 'CENSUS'], 'REGISTER')
-    );
-
-    const historyItem1 = [
-      ...result1.current.clinicalTabs,
-      ...result1.current.utilityItems,
-      ...result1.current.systemItems,
-    ].find(item => item.id === 'history');
-    expect(historyItem1).toBeUndefined();
-
-    // With BACKUP_FILES in visible modules
-    const { result: result2 } = renderHook(() =>
-      useTestHook('NURSING_HANDOFF', ['NURSING_HANDOFF', 'CENSUS', 'BACKUP_FILES'], 'REGISTER')
-    );
-
-    const historyItem2 = [
-      ...result2.current.clinicalTabs,
-      ...result2.current.utilityItems,
-      ...result2.current.systemItems,
-    ].find(item => item.id === 'history');
-    expect(historyItem2).toBeDefined();
+    expect(result.current.clinicalTabs.map(item => item.id)).not.toContain('history');
+    rerender(true);
+    expect(result.current.clinicalTabs.map(item => item.id)).toContain('history');
+    expect(result.current.isUtilityActive).toBe(false);
   });
 });

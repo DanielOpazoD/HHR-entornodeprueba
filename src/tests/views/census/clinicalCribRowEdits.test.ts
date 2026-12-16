@@ -108,6 +108,7 @@ describe('editing from the crib row (ID-03, ID-05)', () => {
     );
     ports.updatePartial.mockImplementation(async (date: string, patch: DailyRecordPatch) => {
       patches.push([date, patch]);
+      return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
     });
     const { result, dependencies } = renderCribRow(crib);
 
@@ -144,8 +145,9 @@ describe('editing from the crib row (ID-03, ID-05)', () => {
       ports.getForDate.mockImplementation(async (date: string) =>
         date === yesterday ? earlierDay : null
       );
-      ports.updatePartial.mockImplementation(async (_date: string, patch: DailyRecordPatch) => {
+      ports.updatePartial.mockImplementation(async (date: string, patch: DailyRecordPatch) => {
         earlierDay = applyPatches(earlierDay, patch);
+        return { date, state: 'confirmed', localCopy: 'current', savedHere: true };
       });
       const { result } = renderCribRow(own);
 
