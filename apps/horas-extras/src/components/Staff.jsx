@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Download, Plus } from 'lucide-react';
 import { dateLabel, HOLIDAYS, isNonBusiness, totals, periodInfo } from '../domain/overtime.mjs';
 import { ShiftList, Totals } from './Shared.jsx';
 
-export function Staff({ month, sheet, onAdd, onEdit, onAction, onExport, busy }) {
+export function Staff({ month, sheet, day, onSelectDay, onAdd, onEdit, onAction, onExport, busy }) {
   const calendar = periodInfo(month.period);
-  const [day, setDay] = useState(calendar.first);
   return (
     <section className="staff-page">
       <header className="page-heading staff-heading">
@@ -40,7 +38,7 @@ export function Staff({ month, sheet, onAdd, onEdit, onAction, onExport, busy })
                   key={date}
                   aria-label={`${dateLabel(date)}${HOLIDAYS.has(date) ? ', festivo' : ''}${hasShifts ? ', con horas extras' : ''}`}
                   aria-pressed={day === date}
-                  onClick={() => setDay(date)}
+                  onClick={() => onSelectDay(date)}
                   className={`${day === date ? 'selected' : ''} ${isNonBusiness(date) ? 'nonbusiness' : ''} ${hasShifts ? 'has-shifts' : ''}`}
                 >
                   {i + 1}

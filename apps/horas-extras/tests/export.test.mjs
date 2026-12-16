@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import { buildWorkbook } from '../src/export.mjs';
 import { initialMonth } from '../src/domain/month.mjs';
+import { makeShift, PERIOD } from '../src/domain/overtime.mjs';
 const template = JSON.parse(
   await readFile(new URL('../public/assets/planilla-hospitalizados.json', import.meta.url), 'utf8')
 );
@@ -46,17 +47,75 @@ test('empty staff are identified as without records; duplicate names keep separa
   assert.equal(new Set(book.worksheets.map(sheet => sheet.name)).size, 4);
 });
 
-test('personal Excel preserves the profession of a medical administrator', async () => {
+test('personal Excel opens on the institutional sheet, including for an empty medical month', async () => {
   const person = { ...initialMonth().sheets[1], group: 'Médico', adminRole: 'Jefatura' };
-  const book = await buildWorkbook(template, [person], ExcelJS);
-  const decoded = new ExcelJS.Workbook();
-  await decoded.xlsx.load(await book.xlsx.writeBuffer());
-  assert.equal(decoded.worksheets[1].getCell('D2').value, 'MÉDICO');
-  assert.equal(decoded.worksheets[1].getCell('C40').result, 13);
+  for (const shifts of [person.shifts, []]) {
+    const book = await buildWorkbook(template, [{ ...person, shifts }], ExcelJS, PERIOD, {
+      personal: true,
+    });
+    const decoded = new ExcelJS.Workbook();
+    await decoded.xlsx.load(await book.xlsx.writeBuffer());
+    assert.equal(decoded.worksheets.length, 1);
+    const [sheet] = decoded.worksheets;
+    assert.equal(sheet.getCell('D2').value, 'MÉDICO');
+    assert.equal(sheet.getCell('D4').value, 'HOSPITALIZADOS');
+    assert.equal(sheet.getCell('A6').value, `NOMBRE: ${person.name}`);
+    assert.equal(sheet.getCell('A9').value, 1);
+    assert.equal(sheet.getCell('C40').result, shifts.length ? 13 : 0);
+    assert.equal(sheet.pageSetup.printArea, 'A1:E47');
+  }
+});
+
+test('personal and team forms show multiple same-day segments in the same format', async () => {
+  const person = initialMonth().sheets[0];
+  const custom = (start, end, nextDay = false) =>
+    makeShift({ date: '2026-09-15', kind: 'custom', start, end, nextDay });
+  person.shifts = [
+    custom('22:00', '01:00', true),
+    custom('08:00', '10:00'),
+    custom('17:00', '18:30'),
+  ];
+
+  const team = await buildWorkbook(template, [person], ExcelJS);
+  const individual = await buildWorkbook(
+    template,
+    [{ ...person, group: 'Médico' }],
+    ExcelJS,
+    PERIOD,
+    { personal: true }
+  );
+  const [teamSheet, personalSheet] = await Promise.all(
+    [team, individual].map(async book => {
+      const decoded = new ExcelJS.Workbook();
+      await decoded.xlsx.load(await book.xlsx.writeBuffer());
+      return decoded.worksheets.at(-1);
+    })
+  );
+  assert.deepEqual(personalSheet.pageSetup, teamSheet.pageSetup);
+  assert.deepEqual(personalSheet.model.merges, teamSheet.model.merges);
+  for (const sheet of [personalSheet, teamSheet]) {
+    assert.equal(
+      sheet.getCell('B23').value,
+      [
+        'Horario parcial (08:00–10:00)',
+        'Horario parcial (17:00–18:30)',
+        'Horario parcial (22:00–01:00)',
+      ].join('\n')
+    );
+    assert.equal(sheet.getCell('B23').alignment.wrapText, true);
+    assert.ok(sheet.getRow(23).height >= 48);
+    for (const [cell, value] of [
+      ['C23', 6.5],
+      ['D23', 3.5],
+      ['E23', 3],
+    ]) {
+      assert.equal(sheet.getCell(cell).value, value);
+      assert.equal(sheet.getCell(`${cell[0]}40`).result, value);
+    }
+  }
 });
 
 test('calendar-sized exports keep day 31 in totals and hide invalid February dates', async () => {
-  const { makeShift } = await import('../src/domain/overtime.mjs');
   for (const [period, count] of [
     ['2026-10', 31],
     ['2027-02', 28],

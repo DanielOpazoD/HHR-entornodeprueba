@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Clock3, Moon, Sun } from 'lucide-react';
 import {
   calculate,
@@ -20,10 +20,14 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(initial?.note));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const draftId = useRef(initial?.id);
+  const startInput = useRef(null);
+  const canAddAnother = !initial && kind === 'custom';
   let shift, validation;
   try {
     if (date.slice(0, 7) !== period) throw new Error('Selecciona un día del mes elegido.');
-    shift = makeShift({ date, kind, start, end, nextDay, note, id: initial?.id });
+    if (kind !== 'custom' || (start && end))
+      shift = makeShift({ date, kind, start, end, nextDay, note });
   } catch (cause) {
     validation = cause.message;
   }
@@ -38,17 +42,21 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
         onSubmit={async event => {
           event.preventDefault();
           if (!shift || saving) return;
+          const keepOpen = canAddAnother && event.nativeEvent.submitter?.value === 'another';
+          draftId.current ??= crypto.randomUUID();
+          setError('');
           setSaving(true);
           try {
-            await onSave({
-              date,
-              kind,
-              start,
-              end,
-              nextDay,
-              note,
-              id: initial?.id || crypto.randomUUID(),
-            });
+            await onSave({ date, kind, start, end, nextDay, note, id: draftId.current }, keepOpen);
+            if (keepOpen) {
+              draftId.current = undefined;
+              setStart('');
+              setEnd('');
+              setNextDay(false);
+              setNote('');
+              setNoteOpen(false);
+              startInput.current?.focus();
+            }
           } catch (cause) {
             setError(cause.message);
           } finally {
@@ -97,9 +105,13 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
             <label>
               Entrada
               <input
+                ref={startInput}
                 type="time"
                 value={start}
-                onInput={event => setStart(event.currentTarget.value)}
+                onInput={event => {
+                  setStart(event.currentTarget.value);
+                  setError('');
+                }}
                 required
               />
             </label>
@@ -108,7 +120,10 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
               <input
                 type="time"
                 value={end}
-                onInput={event => setEnd(event.currentTarget.value)}
+                onInput={event => {
+                  setEnd(event.currentTarget.value);
+                  setError('');
+                }}
                 required
               />
             </label>
@@ -116,7 +131,10 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
               <input
                 type="checkbox"
                 checked={nextDay}
-                onChange={event => setNextDay(event.target.checked)}
+                onChange={event => {
+                  setNextDay(event.target.checked);
+                  setError('');
+                }}
               />{' '}
               Termina al día siguiente
             </label>
@@ -173,9 +191,14 @@ export function ShiftForm({ initial, initialDate, period, onSave, onCancel }) {
           </p>
         )}
         <div className="form-actions">
-          <button className="primary" disabled={!shift || saving}>
+          <button type="submit" className="primary" disabled={!shift || saving}>
             {saving ? 'Guardando…' : 'Guardar turno'}
           </button>
+          {canAddAnother && (
+            <button type="submit" value="another" className="secondary" disabled={!shift || saving}>
+              Guardar y agregar otro tramo
+            </button>
+          )}
           <button type="button" className="text-button" disabled={saving} onClick={onCancel}>
             Cancelar
           </button>
