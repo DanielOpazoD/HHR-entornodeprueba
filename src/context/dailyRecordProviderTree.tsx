@@ -52,7 +52,6 @@ export const DailyRecordStaffContext = createContext<
       tensDayShift: string[];
       tensNightShift: string[];
       staffingDetailsV1?: DailyRecordStaffingDetailsV1;
-      activeExtraBeds: string[];
     }
   | null
   | undefined

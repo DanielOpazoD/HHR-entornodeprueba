@@ -6,6 +6,7 @@ import {
   DailyRecordProvider,
   useDailyRecordBeds,
   useDailyRecordBootstrapPhase,
+  useDailyRecordMeta,
   useDailyRecordMovements,
   useDailyRecordRecord,
   useDailyRecordStaff,
@@ -26,12 +27,17 @@ const contextValue = (record: DailyRecord | null): DailyRecordContextType =>
 
 const mountProbe = () => {
   const counts = {
+    meta: vi.fn(),
     staff: vi.fn(),
     movements: vi.fn(),
     census: vi.fn(),
     beds: vi.fn(),
     record: vi.fn(),
   };
+  const Meta = memo(function Meta() {
+    counts.meta(useDailyRecordMeta());
+    return null;
+  });
   const Staff = memo(function Staff() {
     counts.staff(useDailyRecordStaff());
     return null;
@@ -54,6 +60,7 @@ const mountProbe = () => {
   });
   const children = (
     <>
+      <Meta />
       <Staff />
       <Movements />
       <Census />
@@ -95,17 +102,22 @@ describe('daily record fragment rendering with the real provider', () => {
     expect(counts.record.mock.lastCall?.[0].lastUpdated).toBe('2026-10-01T12:00:20Z');
   });
 
-  it.each([
-    'nursesDayShift',
-    'nursesNightShift',
-    'tensDayShift',
-    'tensNightShift',
-    'activeExtraBeds',
-  ] as const)('publishes changed %s without notifying movements', field => {
+  it.each(['nursesDayShift', 'nursesNightShift', 'tensDayShift', 'tensNightShift'] as const)(
+    'publishes changed %s without notifying movements',
+    field => {
+      const { counts, record, update } = mountProbe();
+      update({ ...record, [field]: ['changed'] });
+      expect(counts.staff.mock.lastCall?.[0][field]).toEqual(['changed']);
+      expect(counts.staff).toHaveBeenCalledTimes(2);
+      expect(counts.movements).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('publishes extra beds through metadata without refreshing staffing or movements', () => {
     const { counts, record, update } = mountProbe();
-    update({ ...record, [field]: ['changed'] });
-    expect(counts.staff.mock.lastCall?.[0][field]).toEqual(['changed']);
-    expect(counts.staff).toHaveBeenCalledTimes(2);
+    update({ ...record, activeExtraBeds: ['E1'] });
+    expect(counts.meta.mock.lastCall?.[0].activeExtraBeds).toEqual(['E1']);
+    expect(counts.staff).toHaveBeenCalledTimes(1);
     expect(counts.movements).toHaveBeenCalledTimes(1);
   });
 

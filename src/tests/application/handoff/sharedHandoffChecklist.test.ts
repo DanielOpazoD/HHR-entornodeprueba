@@ -27,7 +27,7 @@ const createRecord = () =>
 
 const editShared = (field: string, value: boolean | string) => {
   const patchRecord = vi.fn().mockResolvedValue(undefined);
-  const { result } = renderHook(() => useHandoffManagement(createRecord(), patchRecord));
+  const { result } = renderHook(() => useHandoffManagement(createRecord, patchRecord));
   notifyError.mockClear();
   result.current.updateHandoffChecklist('shared', field, value);
   return patchRecord;

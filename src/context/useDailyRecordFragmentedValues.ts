@@ -1,4 +1,3 @@
-import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import { useLayoutEffect, useMemo, useState } from 'react';
@@ -6,47 +5,15 @@ import type {
   DailyRecordActionsContextType,
   DailyRecordContextType,
   DailyRecordSyncStateSnapshot,
-  SyncStatus,
 } from '@/context/dailyRecordContextContracts';
-import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
 import {
   getActiveCma,
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
 
-import type { StabilityRules } from '@/hooks/useStabilityRules';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { DailyRecordMetaValue } from './dailyRecordProviderTree';
-
-interface UseDailyRecordFragmentedValuesResult {
-  bootstrapPhaseValue: DailyRecordBootstrapPhase;
-  syncValue: {
-    syncStatus: SyncStatus;
-    hasSaveException?: boolean;
-    lastSyncTime: Date | null;
-    bootstrapPhase: DailyRecordBootstrapPhase;
-  };
-  bedsValue: Record<string, PatientData> | null;
-  metaValue: DailyRecordMetaValue;
-  recordValue: DailyRecordContextType['record'];
-  movementsValue: {
-    discharges: DischargeData[];
-    transfers: TransferData[];
-    cma: CMAData[];
-  } | null;
-  stabilityValue: StabilityRules | null;
-  staffValue: {
-    date?: string;
-    nursesDayShift: string[];
-    nursesNightShift: string[];
-    tensDayShift: string[];
-    tensNightShift: string[];
-    staffingDetailsV1: NonNullable<DailyRecordContextType['record']>['staffingDetailsV1'];
-    activeExtraBeds: string[];
-  } | null;
-  actionsValue: DailyRecordActionsContextType;
-}
 
 const EMPTY_OVERRIDES: Record<string, string> = {};
 const DEFAULT_NURSES_SHIFT: string[] = ['', ''];
@@ -69,9 +36,7 @@ const createLatestDailyRecordReaders = (
   };
 };
 
-export const useDailyRecordFragmentedValues = (
-  value: DailyRecordContextType
-): UseDailyRecordFragmentedValuesResult => {
+export const useDailyRecordFragmentedValues = (value: DailyRecordContextType) => {
   const bootstrapPhaseValue: DailyRecordBootstrapPhase = value?.bootstrapPhase || 'local_only';
   const syncStatus = value?.syncStatus || 'idle';
   const hasSaveException = value?.hasSaveException;
@@ -94,7 +59,7 @@ export const useDailyRecordFragmentedValues = (
     [bootstrapPhaseValue, hasSaveException, syncStatus, value?.lastSyncTime]
   );
 
-  const bedsValue = useMemo(() => record?.beds || null, [record?.beds]);
+  const bedsValue = record?.beds ?? null;
 
   const hasRecord = !!record;
   const {
@@ -132,7 +97,7 @@ export const useDailyRecordFragmentedValues = (
     };
   }, [hasRecord, discharges, transfers, cma]);
 
-  const stabilityValue = useMemo(() => value?.stabilityRules || null, [value?.stabilityRules]);
+  const stabilityValue = value?.stabilityRules ?? null;
 
   const staffValue = useMemo(() => {
     if (!hasRecord) return null;
@@ -143,7 +108,6 @@ export const useDailyRecordFragmentedValues = (
       tensDayShift: tensDayShift || DEFAULT_TENS_SHIFT,
       tensNightShift: tensNightShift || DEFAULT_TENS_SHIFT,
       staffingDetailsV1,
-      activeExtraBeds: activeExtraBeds || EMPTY_EXTRA_BEDS,
     };
   }, [
     hasRecord,
@@ -153,7 +117,6 @@ export const useDailyRecordFragmentedValues = (
     tensDayShift,
     tensNightShift,
     staffingDetailsV1,
-    activeExtraBeds,
   ]);
 
   const actionsValue: DailyRecordActionsContextType = useMemo(

@@ -16,6 +16,7 @@ import type { ShiftType } from '@/types/domain/dailyRecord';
 const mockLogDebouncedEvent = vi.fn();
 const mockLogViewEvent = vi.fn();
 const mockLogHandoffNovedadesModified = vi.fn();
+const mockPatch = vi.fn().mockResolvedValue(undefined);
 const mockSuccess = vi.fn();
 const mockError = vi.fn();
 
@@ -41,6 +42,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
 }));
 
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
+  useDailyRecordRecordReader: () => useDailyRecordRecord,
   useDailyRecordBedActions: vi.fn(),
   useDailyRecordPersistenceActions: vi.fn(),
 }));
@@ -110,7 +112,7 @@ describe('useHandoffViewScreenModel', () => {
     vi.mocked(useDailyRecordBedActions).mockReturnValue(bedActions as unknown as BedActions);
     vi.mocked(useDailyRecordPersistenceActions).mockReturnValue({
       saveAndUpdate: vi.fn().mockResolvedValue(undefined),
-      patchRecord: vi.fn().mockResolvedValue(undefined),
+      patchRecord: mockPatch,
     });
   });
 
@@ -204,6 +206,37 @@ describe('useHandoffViewScreenModel', () => {
       undefined,
       30000
     );
+  });
+
+  it('ignores all handoff actions captured before switching census dates', async () => {
+    const { result, rerender } = renderScreen('day');
+    const old = result.current;
+    setRecord(
+      buildRecord({
+        date: '2025-01-03',
+        beds: {
+          R1: patient({
+            clinicalEvents: [
+              { id: 'evt-1', name: 'Evento', date: '2025-01-03', note: '', createdAt: '' },
+            ],
+          }),
+        },
+      })
+    );
+    rerender();
+    old.updateHandoffNovedades('day', 'Texto anterior');
+    old.updateHandoffChecklist('day', 'escalaBraden', true);
+    old.updateHandoffReceives('night', ['Turno previo']);
+    old.handleNursingNoteChange('R1', 'Nota anterior');
+    old.handleNursingNoteChange('R1', 'Nota anterior', true);
+    await old.clinicalEventActions.onAdd?.('R1', { name: 'Evento', date: '2025-01-02', note: '' });
+    old.clinicalEventActions.onUpdate?.('R1', 'evt-1', { note: 'Anterior' });
+    await old.clinicalEventActions.onDelete?.('R1', 'evt-1');
+    expect(mockPatch).not.toHaveBeenCalled();
+    expect(bedActions.updatePatientMultiple).not.toHaveBeenCalled();
+    expect(bedActions.updateClinicalCribMultiple).not.toHaveBeenCalled();
+    expect(mockLogDebouncedEvent).not.toHaveBeenCalled();
+    expect(mockLogHandoffNovedadesModified).not.toHaveBeenCalled();
   });
 
   it('adds and deletes clinical events, tells the person it worked and audits both', async () => {
