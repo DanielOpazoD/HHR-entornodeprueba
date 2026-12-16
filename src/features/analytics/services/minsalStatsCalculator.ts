@@ -1,13 +1,5 @@
-/**
- * MINSAL/DEIS statistics calculator - Facade
- */
-
-import type {
-  DailyStatsSnapshot,
-  MinsalCalculationOptions,
-  PatientTraceability,
-} from '@/types/domain/minsal';
-import { SpecialtyTraceabilityType } from '@/features/analytics/types/minsalTypes';
+import { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
+import type { DailyStatsSnapshot } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 
 // Re-exports
@@ -21,11 +13,8 @@ export {
   normalizeEvacuationMethodLabel,
   isFachEvacuationMethod,
 } from '@/services/calculations/minsal/normalization';
-export { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
-
-// Import internal logic for facade functions
-import { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
-import { buildSpecialtyTraceability as buildTraceability } from './minsal/traceability';
+export { calculateDailySnapshot };
+export { buildSpecialtyTraceability } from './minsal/traceability';
 
 /**
  * Generate daily trend data for charts
@@ -36,18 +25,4 @@ export function generateDailyTrend(records: MinsalDailyRecord[]): DailyStatsSnap
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/**
- * Build traceability list lazily for a specialty + indicator type.
- * Re-exported for backward compatibility.
- */
-export function buildSpecialtyTraceability(
-  records: MinsalDailyRecord[],
-  specialty: string,
-  type: SpecialtyTraceabilityType,
-  options?: MinsalCalculationOptions
-): PatientTraceability[] {
-  return buildTraceability(records, specialty, type, options);
-}
-
-// Re-export type
-export type { SpecialtyTraceabilityType };
+export type { SpecialtyTraceabilityType } from '@/features/analytics/types/minsalTypes';

@@ -15,10 +15,11 @@ vi.mock('@/context/UIContext', () => ({
   }),
 }));
 
+const auth = vi.hoisted(() => ({ role: 'admin' }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
-    role: 'admin',
-    currentUser: { role: 'admin' },
+    role: auth.role,
+    currentUser: auth,
     isAuthenticated: true,
   }),
 }));
@@ -92,18 +93,16 @@ vi.mock('@/features/analytics/hooks/useMinsalStats', () => ({
         ],
       },
     },
-    trendData: [
+    allRecords: [
       {
         date: '2026-03-31',
-        ocupadas: 13,
-        disponibles: 18,
-        bloqueadas: 0,
-        egresos: 0,
-        fallecidos: 0,
-        tasaOcupacion: 72.2,
+        beds: {},
+        discharges: [
+          { id: 'd-3', patientName: 'Demo 3', specialty: '' },
+          { id: 'd-2', patientName: 'Demo', specialty: 'Cirugía', admissionDate: '2026-04-01' },
+        ],
       },
     ],
-    allRecords: [],
     dateRange: { preset: 'currentMonth', currentYearMonth: 3 },
     setPreset: vi.fn(),
     setCustomRange: vi.fn(),
@@ -152,15 +151,6 @@ vi.mock('@/features/analytics/hooks/useMinsalStats', () => ({
         direction: 'up',
       },
     },
-    dataQualityIssues: [
-      {
-        id: 'issue-1',
-        severity: 'advertencia',
-        title: 'Egreso sin fecha explícita',
-        description: 'El cálculo usa fecha del censo.',
-        date: '2026-03-31',
-      },
-    ],
     reclassifications: [
       {
         date: '2026-03-31',
@@ -177,6 +167,9 @@ vi.mock('@/features/analytics/hooks/useMinsalStats', () => ({
   }),
 }));
 
+import * as calculator from '@/features/analytics/services/minsalStatsCalculator';
+import * as quality from '@/features/analytics/services/minsal/minsalStatsInsights';
+import * as specialties from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import { AnalyticsView } from '@/features/analytics/public';
 
 describe('AnalyticsView', () => {
@@ -232,7 +225,8 @@ describe('AnalyticsView', () => {
     const consoleSpies = suppressConsole(['error', 'warn']);
 
     try {
-      render(<AnalyticsView />);
+      const open = vi.fn();
+      render(<AnalyticsView onOpenCensusDate={open} />);
 
       expect(screen.getByRole('tab', { name: 'Resumen' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Hospitalización' })).toBeInTheDocument();
@@ -246,7 +240,9 @@ describe('AnalyticsView', () => {
       fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
 
       expect(screen.getByText('Calidad de datos')).toBeInTheDocument();
-      expect(screen.getByText('Egreso sin fecha explícita')).toBeInTheDocument();
+      expect(screen.getByText('Estadía imposible')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Ir al censo' }));
+      expect(open).toHaveBeenCalledWith('2026-03-31');
       expect(screen.getByText('Reclasificaciones vigentes')).toBeInTheDocument();
     } finally {
       restoreConsole(consoleSpies);
@@ -275,5 +271,46 @@ describe('AnalyticsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'UPC clínico' }));
 
     expect(screen.getByText('Sin pacientes UPC clasificables')).toBeInTheDocument();
+  });
+
+  it('only prepares each detail on its tab and hides issues with no action', () => {
+    const trend = vi.spyOn(calculator, 'generateDailyTrend');
+    const issues = vi.spyOn(quality, 'buildAnalyticsDataQualityIssues');
+    const rows = vi.spyOn(specialties, 'buildAnalyticsMovementReclassificationRows');
+    try {
+      render(<AnalyticsView />);
+      expect(trend).not.toHaveBeenCalled();
+      expect(issues).not.toHaveBeenCalled();
+      expect(rows).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('tab', { name: 'Hospitalización' }));
+      expect(trend).toHaveBeenCalled();
+      expect(issues).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      expect(issues).toHaveBeenCalled();
+      expect(screen.queryByText('Estadía imposible')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Ir al censo' })).not.toBeInTheDocument();
+      expect(rows).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
+      expect(rows).toHaveBeenCalled();
+    } finally {
+      trend.mockRestore();
+      issues.mockRestore();
+      rows.mockRestore();
+    }
+  });
+
+  it('does not offer statistical edits to a non-admin and keeps census navigation', () => {
+    auth.role = 'nurse_hospital';
+    try {
+      const open = vi.fn();
+      render(<AnalyticsView onOpenCensusDate={open} />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      expect(screen.queryByLabelText(/Reclasificar/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Paciente sin especialidad')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Ir al censo' }));
+      expect(open).toHaveBeenCalledWith('2026-03-31');
+    } finally {
+      auth.role = 'admin';
+    }
   });
 });

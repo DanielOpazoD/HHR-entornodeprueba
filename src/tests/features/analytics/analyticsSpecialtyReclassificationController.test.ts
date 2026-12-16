@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Specialty } from '@/types/domain/patientClassification';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
-  applySpecialtyReclassificationChange,
+  buildReclassificationRequest,
   buildAnalyticsMovementReclassificationRows,
 } from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
@@ -134,43 +134,36 @@ describe('analyticsSpecialtyReclassificationController', () => {
     ]);
   });
 
-  it('adds, replaces and removes a statistical reclassification without touching clinical source fields', () => {
-    const row = buildAnalyticsMovementReclassificationRows([buildRecord()], [])[0];
-
-    const added = applySpecialtyReclassificationChange(
-      [],
-      row,
-      Specialty.MEDICINA,
-      '2026-03-05T12:00:00.000Z'
-    );
-    expect(added).toEqual([
-      {
-        date: '2026-03-05',
+  it('sends only the selected movement and its new value or removal', () => {
+    const record = buildRecord();
+    const copy = structuredClone(record);
+    const [row] = buildAnalyticsMovementReclassificationRows([record], []);
+    for (const value of [Specialty.MEDICINA, Specialty.TRAUMATOLOGIA, '']) {
+      expect(buildReclassificationRequest(row, value)).toEqual({
+        date: record.date,
         movementKind: 'discharge',
         movementId: 'd-1',
-        specialty: Specialty.MEDICINA,
-        updatedAt: '2026-03-05T12:00:00.000Z',
-      },
-    ]);
+        reportingSpecialty: value || null,
+      });
+    }
+    expect(record).toEqual(copy);
+  });
 
-    const replaced = applySpecialtyReclassificationChange(
-      added,
-      row,
-      Specialty.TRAUMATOLOGIA,
-      '2026-03-05T12:05:00.000Z'
+  it('separates repeated movement keys by kind and day and retains the first eligible legacy rule', () => {
+    const record = buildRecord();
+    const next = { ...record, date: '2026-03-06' };
+    const key = { movementKind: 'discharge' as const, movementId: 'd-1' };
+    const rows = buildAnalyticsMovementReclassificationRows(
+      [next, record],
+      [
+        { ...key, movementKind: 'transfer', specialty: 'Otro' },
+        { ...key, date: record.date, specialty: 'Cirugía' },
+        { ...key, specialty: 'Pediatría' },
+        { ...key, date: next.date, specialty: 'Traumatología' },
+      ]
     );
-    expect(replaced).toHaveLength(1);
-    expect(replaced[0]).toMatchObject({
-      specialty: Specialty.TRAUMATOLOGIA,
-      updatedAt: '2026-03-05T12:05:00.000Z',
-    });
-
-    const removed = applySpecialtyReclassificationChange(
-      replaced,
-      row,
-      '',
-      '2026-03-05T12:10:00.000Z'
+    expect(rows.filter(r => r.movementKind === 'discharge').map(r => r.reportingSpecialty)).toEqual(
+      ['Cirugía', 'Pediatría']
     );
-    expect(removed).toEqual([]);
   });
 });

@@ -2,96 +2,53 @@ import { Specialty } from '@/types/domain/patientClassification';
 import type {
   MinsalCalculationOptions,
   MinsalMovementKind,
-  PatientTraceability,
+  SpecialtyReclassification,
 } from '@/types/domain/minsal';
 import { normalizeSpecialty } from './normalization';
 
-const KNOWN_REPORTING_SPECIALTIES = new Set<string>(
-  Object.values(Specialty)
-    .filter(Boolean)
-    .map(value => String(value))
-);
+const known = new Set<string>(Object.values(Specialty).filter(Boolean));
 
-interface ResolveReportingSpecialtyInput {
-  specialty?: string;
-  movementKind?: MinsalMovementKind;
-  movementId?: string;
-  date?: string;
-  options?: MinsalCalculationOptions;
-}
-
-interface ReportingSpecialtyResolution {
-  originalSpecialty: string;
-  reportingSpecialty: string;
-  reportingSpecialtySource: PatientTraceability['reportingSpecialtySource'];
-}
-
-const findManualReclassification = ({
-  movementKind,
-  movementId,
-  date,
-  options,
-}: ResolveReportingSpecialtyInput) => {
-  if (!movementKind || !movementId) {
-    return undefined;
+export function createReportingSpecialtyResolver(options: MinsalCalculationOptions) {
+  // Keep the input order for historical overrides without a date.
+  const byMovement = new Map<string, SpecialtyReclassification[]>();
+  for (const item of options.specialtyReclassifications ?? []) {
+    const key = item.movementKind + ':' + item.movementId;
+    const existing = byMovement.get(key);
+    if (existing) existing.push(item);
+    else byMovement.set(key, [item]);
   }
-
-  return options?.specialtyReclassifications?.find(item => {
-    if (item.movementKind !== movementKind || item.movementId !== movementId) {
-      return false;
-    }
-    return !item.date || !date || item.date === date;
-  });
-};
-
-const groupIfNeeded = (
-  specialty: string,
-  options: MinsalCalculationOptions | undefined
-): Pick<ReportingSpecialtyResolution, 'reportingSpecialty' | 'reportingSpecialtySource'> => {
-  if (
-    options?.specialtyGroupingMode === 'group-other' &&
-    specialty !== 'Sin Especialidad' &&
-    !KNOWN_REPORTING_SPECIALTIES.has(specialty)
-  ) {
-    return {
-      reportingSpecialty: Specialty.OTRO,
-      reportingSpecialtySource: 'grouped',
-    };
-  }
-
-  return {
-    reportingSpecialty: specialty,
-    reportingSpecialtySource: 'original',
-  };
-};
-
-export const resolveReportingSpecialty = (
-  input: ResolveReportingSpecialtyInput
-): ReportingSpecialtyResolution => {
-  const originalSpecialty = normalizeSpecialty(input.specialty);
-  const manual = findManualReclassification(input);
-
-  if (manual) {
+  return ({
+    specialty,
+    movementKind,
+    movementId,
+    date,
+  }: {
+    specialty?: string;
+    movementKind?: MinsalMovementKind;
+    movementId?: string;
+    date?: string;
+  }) => {
+    const originalSpecialty = normalizeSpecialty(specialty);
+    const manual =
+      movementKind && movementId && byMovement.size
+        ? byMovement
+            .get(movementKind + ':' + movementId)
+            ?.find(item => !item.date || !date || item.date === date)
+        : undefined;
+    if (manual)
+      return {
+        originalSpecialty,
+        reportingSpecialty: normalizeSpecialty(String(manual.specialty)),
+        reportingSpecialtySource: 'manual' as const,
+      };
+    const grouped =
+      options.specialtyGroupingMode === 'group-other' &&
+      originalSpecialty !== 'Sin Especialidad' &&
+      !known.has(originalSpecialty);
     return {
       originalSpecialty,
-      reportingSpecialty: normalizeSpecialty(String(manual.specialty)),
-      reportingSpecialtySource: 'manual',
+      reportingSpecialty: grouped ? Specialty.OTRO : originalSpecialty,
+      reportingSpecialtySource: grouped ? ('grouped' as const) : ('original' as const),
     };
-  }
-
-  return {
-    originalSpecialty,
-    ...groupIfNeeded(originalSpecialty, input.options),
   };
-};
-
-export const buildReportingSpecialtyTraceFields = (
-  resolution: ReportingSpecialtyResolution
-): Pick<
-  PatientTraceability,
-  'originalSpecialty' | 'reportingSpecialty' | 'reportingSpecialtySource'
-> => ({
-  originalSpecialty: resolution.originalSpecialty,
-  reportingSpecialty: resolution.reportingSpecialty,
-  reportingSpecialtySource: resolution.reportingSpecialtySource,
-});
+}

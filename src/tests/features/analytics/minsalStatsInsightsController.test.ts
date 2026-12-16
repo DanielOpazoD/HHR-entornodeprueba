@@ -152,15 +152,72 @@ describe('minsalStatsInsightsController', () => {
       expect.arrayContaining([
         'Paciente sin especialidad',
         'CMA/PMA sin tipo de intervención',
-        'Egreso sin fecha explícita',
-        'Traslado sin fecha explícita',
         'Estadía imposible',
-        'Duplicado por RUT y fecha',
-        'Especialidad libre agrupada como Otro',
+        'Posible duplicado',
       ])
     );
     expect(issues.every(issue => issue.date === '2026-03-10' || issue.date === undefined)).toBe(
       true
     );
+  });
+
+  it('respects episode, document and date evidence before calling two events duplicates', () => {
+    const date = '2026-03-10',
+      rut = '11.111.111-1';
+    const bed = {
+      patientName: 'Demo',
+      rut,
+      specialty: 'Medicina',
+      clinicalEpisodeId: 'ep_b',
+      admissionDate: date,
+      admissionTime: '14:00',
+    };
+    const exit = {
+      ...bed,
+      id: 'd',
+      rut: '111111111',
+      time: '08:00',
+      admissionDate: '2026-03-09',
+      clinicalEpisodeId: 'ep_a',
+    };
+    const duplicates = (change: Record<string, unknown>) =>
+      buildAnalyticsDataQualityIssues([
+        asStoredDailyRecordShape({ date, beds: { R1: bed }, discharges: [{ ...exit, ...change }] }),
+      ]).filter(issue => issue.title === 'Posible duplicado');
+    expect(duplicates({ rut })).toHaveLength(0);
+    expect(duplicates({ rut, clinicalEpisodeId: 'legacy_ep_1' })).toHaveLength(0);
+    expect(duplicates({ clinicalEpisodeId: 'ep_b' })).toHaveLength(1);
+    expect(
+      duplicates({ clinicalEpisodeId: 'ep_b', originalData: { documentType: 'Pasaporte' } })
+    ).toHaveLength(0);
+    expect(duplicates({ rut, clinicalEpisodeId: 'ep_b', deletedAt: date })).toHaveLength(0);
+  });
+  it('uses the reported specialty and ignores ordinary fallback dates and grouping', () => {
+    const date = '2026-03-10',
+      base = { id: 'day', patientName: 'Demo', specialty: '' };
+    const records = [
+      asStoredDailyRecordShape({
+        date,
+        beds: {},
+        discharges: [base],
+        transfers: [{ ...base, originalData: { specialty: 'Medicina' } }],
+        cma: [{ ...base, specialty: 'Libre', interventionType: 'Cirugía Mayor Ambulatoria' }],
+      }),
+    ];
+    const correction = {
+      date,
+      movementId: 'day',
+      movementKind: 'discharge' as const,
+      specialty: 'Cirugía',
+    };
+    const issues = (d: string) =>
+      buildAnalyticsDataQualityIssues(records, {
+        specialtyGroupingMode: 'group-other',
+        specialtyReclassifications: [{ ...correction, date: d }],
+      });
+    expect(issues(date)).toEqual([]);
+    expect(issues('2026-03-09')).toMatchObject([
+      { title: 'Paciente sin especialidad', movementId: 'day', movementKind: 'discharge' },
+    ]);
   });
 });

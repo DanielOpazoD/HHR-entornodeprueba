@@ -3,25 +3,17 @@
  */
 import { removeAccents } from '@/utils/stringUtils';
 
+const gynObstetricNames = new Set([
+  'obstetricia',
+  'ginecología',
+  'ginecologia',
+  'obstetricia y ginecología',
+  'ginecología y obstetricia',
+]);
+
 export function normalizeSpecialty(specialty: string | undefined): string {
-  if (!specialty) return 'Sin Especialidad';
-
-  const normalized = specialty.trim();
-
-  // Combine legacy gynecology/obstetrics names into unified specialty
-  const gynObstetricNames = [
-    'Obstetricia',
-    'Ginecología',
-    'Ginecologia',
-    'Obstetricia y Ginecología',
-    'Ginecología y Obstetricia',
-  ];
-
-  if (gynObstetricNames.some(name => normalized.toLowerCase() === name.toLowerCase())) {
-    return 'Ginecobstetricia';
-  }
-
-  return normalized || 'Sin Especialidad';
+  const normalized = specialty?.trim() || 'Sin Especialidad';
+  return gynObstetricNames.has(normalized.toLowerCase()) ? 'Ginecobstetricia' : normalized;
 }
 
 export const normalizeEvacuationMethodLabel = (value?: string): string =>

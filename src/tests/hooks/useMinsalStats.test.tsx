@@ -15,7 +15,6 @@ const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();
 const mockCalculateMinsalStats = vi.fn();
 const mockFilterRecordsByDateRange = vi.fn();
-const mockGenerateDailyTrend = vi.fn();
 const mockGetDateRangeFromPreset = vi.fn();
 const mockCallable = vi.fn();
 const mockGetFunctionsInstance = vi.fn();
@@ -30,7 +29,6 @@ vi.mock('@/services/records/recordQueryService', () => ({
 vi.mock('@/features/analytics/services/minsalStatsCalculator', () => ({
   calculateMinsalStats: (...args: unknown[]) => mockCalculateMinsalStats(...args),
   filterRecordsByDateRange: (...args: unknown[]) => mockFilterRecordsByDateRange(...args),
-  generateDailyTrend: (...args: unknown[]) => mockGenerateDailyTrend(...args),
   getDateRangeFromPreset: (...args: unknown[]) => mockGetDateRangeFromPreset(...args),
 }));
 
@@ -102,17 +100,6 @@ describe('useMinsalStats', () => {
       (records: DailyRecord[], startDate: string, endDate: string) =>
         records.filter(record => record.date >= startDate && record.date <= endDate)
     );
-    mockGenerateDailyTrend.mockReturnValue([
-      {
-        date: '2026-03-31',
-        ocupadas: 13,
-        disponibles: 18,
-        bloqueadas: 0,
-        egresos: 0,
-        fallecidos: 0,
-        tasaOcupacion: 72.2,
-      },
-    ]);
   });
 
   it('retains displayed statistics and reports a failed local refresh', async () => {
@@ -174,7 +161,7 @@ describe('useMinsalStats', () => {
     await waitFor(() => expect(result.current.stats).not.toBeNull());
 
     expect(result.current.stats?.tasaOcupacion).toBe(69.9);
-    expect(result.current.trendData).toHaveLength(1);
+    expect(result.current.allRecords).toHaveLength(1);
     expect(mockCalculateMinsalStats).toHaveBeenCalledWith(
       localRecords,
       '2026-03-01',
@@ -296,7 +283,6 @@ describe('useMinsalStats', () => {
     mockFetchRecordsRangeSorted.mockResolvedValue([]);
     mockSyncRecordsRange.mockResolvedValue([]);
     mockCalculateMinsalStats.mockReturnValue(null);
-    mockGenerateDailyTrend.mockReturnValue([]);
     mockCallable.mockResolvedValue({ data: remoteStats });
 
     const { result } = renderHook(() => useMinsalStats('lastMonth'), {
@@ -307,7 +293,7 @@ describe('useMinsalStats', () => {
 
     expect(result.current.stats?.tasaOcupacion).toBe(61.4);
     expect(result.current.stats?.pacientesActuales).toBe(11);
-    expect(result.current.trendData).toEqual([]);
+    expect(result.current.allRecords).toEqual([]);
   });
 
   it('refreshes the active local range when a local record changes inside that range', async () => {
