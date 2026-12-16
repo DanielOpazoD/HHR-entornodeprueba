@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { executeBedManagementAction } from '@/hooks/controllers/bedManagementDispatchController';
+import {
+  getSessionGeneration,
+  setSessionGeneration,
+} from '@/services/session/sessionStorageTransition';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 
@@ -86,6 +90,58 @@ describe('UPC evaluation persistence boundary', () => {
     expect(await executeBedManagementAction(input)).toBe(false);
     expect(input.patchRecord).not.toHaveBeenCalled();
   });
+  it('never splits a signed review or sends it as an unconfirmed field', async () => {
+    const input = setup();
+    expect(
+      await executeBedManagementAction({
+        ...input,
+        action: { ...input.action, fields: { ...input.action.fields, admissionTime: '14:21' } },
+      })
+    ).toBe(false);
+    expect(
+      await executeBedManagementAction({
+        ...input,
+        action: {
+          type: 'UPDATE_PATIENT',
+          bedId: 'R1',
+          field: 'upcChecklist',
+          value: input.action.fields.upcChecklist,
+        },
+      })
+    ).toBe(false);
+    expect(input.patchRecord).not.toHaveBeenCalled();
+  });
+
+  it.each(['confirmation', 'structural write'])(
+    'stops a mixed update if the user changes during %s',
+    async stage => {
+      const input = setup();
+      const previous = getSessionGeneration();
+      const switchSession = () => setSessionGeneration('synthetic-next');
+      if (stage === 'structural write')
+        input.patchRecord.mockImplementationOnce(async () => switchSession());
+      try {
+        const saved = await executeBedManagementAction({
+          ...input,
+          action: {
+            type: 'UPDATE_PATIENT_MULTIPLE',
+            bedId: 'R1',
+            fields: { admissionTime: '14:21', pathology: 'Diagnóstico de prueba' },
+          },
+          ensureStaleDayEditAllowed: async () => {
+            if (stage === 'confirmation') switchSession();
+            return true;
+          },
+        });
+        expect(saved).toBe(false);
+        expect(input.patchRecord).toHaveBeenCalledTimes(stage === 'confirmation' ? 0 : 1);
+        expect(input.bedAudit.auditPatientChange).not.toHaveBeenCalled();
+      } finally {
+        setSessionGeneration(previous);
+      }
+    }
+  );
+
   it('respects the existing historical-day edit guard', async () => {
     const input = setup();
     expect(

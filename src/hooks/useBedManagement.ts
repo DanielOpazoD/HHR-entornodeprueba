@@ -1,12 +1,12 @@
 import type { UpcRoundEvaluation } from '@/domain/upc/upcContracts';
 import type { PatientData } from '@/types/domain/patient';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import { PatientFieldValue } from '@/types/valueTypes';
-import { usePatientValidation } from './usePatientValidation';
+import { useLatestRef } from './useLatestRef';
 import { useBedAudit } from './useBedAudit';
 import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 import { executeBedManagementAction } from '@/hooks/controllers/bedManagementDispatchController';
@@ -115,12 +115,6 @@ export const createBedManagementActions = (
   };
 };
 
-const useMemoizedBedManagementActions = (
-  dispatch: BedManagementDispatch,
-  dispatchAndWait: BedManagementAsyncDispatch
-): BedManagementActions =>
-  useMemo(() => createBedManagementActions(dispatch, dispatchAndWait), [dispatch, dispatchAndWait]);
-
 export const useBedManagement = (
   record: DailyRecord | null,
   patchRecord: ApplyDailyRecordPatch,
@@ -128,33 +122,26 @@ export const useBedManagement = (
   // runtime). Optional so lower-level tests can render this hook without them.
   ensureStaleDayEditAllowed?: StaleDayEditGuard
 ): BedManagementActions => {
-  const validation = usePatientValidation();
   const bedAudit = useBedAudit(record);
-
-  const recordRef = useRef(record);
-  useEffect(() => {
-    recordRef.current = record;
-  }, [record]);
+  const recordRef = useLatestRef(record);
 
   const dispatchAndWait = useCallback(
     (action: BedAction): Promise<boolean> =>
       executeBedManagementAction({
         currentRecord: recordRef.current,
         action,
-        validation,
         bedAudit,
         patchRecord,
         ensureStaleDayEditAllowed,
       }),
-    [validation, patchRecord, bedAudit, ensureStaleDayEditAllowed]
+    [recordRef, patchRecord, bedAudit, ensureStaleDayEditAllowed]
   );
 
-  const dispatch = useCallback(
-    (action: BedAction) => {
-      void dispatchAndWait(action);
-    },
+  return useMemoizedBedManagementActions(dispatchAndWait);
+};
+
+const useMemoizedBedManagementActions = (dispatchAndWait: BedManagementAsyncDispatch) =>
+  useMemo(
+    () => createBedManagementActions(action => void dispatchAndWait(action), dispatchAndWait),
     [dispatchAndWait]
   );
-
-  return useMemoizedBedManagementActions(dispatch, dispatchAndWait);
-};

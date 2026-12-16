@@ -17,12 +17,10 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/dailyRecordAuthorityContract';
 import { resolveSpecialtyEdit } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
+import { processFieldValue } from './patientFieldValidation';
+
 export interface BedManagementValidationPort {
-  processFieldValue: (
-    field: keyof PatientData,
-    value: PatientFieldValue,
-    context?: Pick<PatientData, 'documentType'>
-  ) => { valid: boolean; value: PatientFieldValue; error?: string };
+  processFieldValue: typeof processFieldValue;
 }
 
 export interface BedManagementAuditPort {
@@ -40,7 +38,7 @@ export interface BedManagementAuditPort {
 interface ExecuteBedManagementActionInput {
   currentRecord: DailyRecord | null;
   action: BedAction;
-  validation: BedManagementValidationPort;
+  validation?: BedManagementValidationPort;
   bedAudit: BedManagementAuditPort;
   patchRecord: ApplyDailyRecordPatch;
   /**
@@ -102,48 +100,44 @@ const validateAction = (
   currentRecord: DailyRecord,
   validation: BedManagementValidationPort
 ): BedAction | null => {
-  if (action.type === 'UPDATE_PATIENT') {
-    const currentDocumentType = currentRecord.beds[action.bedId]?.documentType;
+  if (!('field' in action || 'fields' in action)) return action;
+  const bed = currentRecord.beds[action.bedId];
+  const isCrib =
+    action.type === 'UPDATE_CLINICAL_CRIB' || action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE';
+  const patient = isCrib ? bed?.clinicalCrib : bed;
+  const fields: Partial<PatientData> =
+    'fields' in action ? action.fields : { [action.field]: action.value };
+  // Signed reviews require an awaitable action for this exact day and bed.
+  const evaluation = fields.upcChecklist;
+  if (
+    evaluation?.evaluatedForDate &&
+    ('field' in action ||
+      evaluation.evaluatedForDate !== currentRecord.date ||
+      evaluation.evaluatedBedId !== action.bedId)
+  )
+    return null;
+  const documentType = fields.documentType ?? patient?.documentType;
+  const context = isCrib ? { documentType, isCrib } : { documentType };
+  const validated: Record<string, PatientFieldValue> = {};
+  for (const [key, raw] of Object.entries(fields)) {
+    const field = key as keyof PatientData;
+    const value = raw as PatientFieldValue;
     const result =
-      action.field === 'rut' && currentDocumentType
-        ? validation.processFieldValue(action.field, action.value, {
-            documentType: currentDocumentType,
-          })
-        : validation.processFieldValue(action.field, action.value);
+      isCrib || (field === 'rut' && documentType)
+        ? validation.processFieldValue(field, value, context)
+        : validation.processFieldValue(field, value);
     if (!result.valid) {
-      bedManagementDispatchLogger.warn(`Validation failed for ${action.field}`, result.error);
+      bedManagementDispatchLogger.warn(`Validation failed for ${field}`, result.error);
       return null;
     }
-
-    return {
-      ...action,
-      value: result.value,
-    };
+    // A full form may echo the original spelling from Eloísa. Only format edited values.
+    const unchanged =
+      value === patient?.[field] && (field !== 'rut' || documentType === patient?.documentType);
+    validated[field] = unchanged ? value : result.value;
   }
-
-  if (action.type === 'UPDATE_PATIENT_MULTIPLE') {
-    const effectiveDocumentType =
-      action.fields.documentType ?? currentRecord.beds[action.bedId]?.documentType;
-    const validatedFields: Partial<PatientData> = {};
-    for (const [key, value] of Object.entries(action.fields)) {
-      const result =
-        key === 'rut' && effectiveDocumentType
-          ? validation.processFieldValue(key as keyof PatientData, value as PatientFieldValue, {
-              documentType: effectiveDocumentType,
-            })
-          : validation.processFieldValue(key as keyof PatientData, value as PatientFieldValue);
-      if (result.valid) {
-        (validatedFields as Record<string, unknown>)[key] = result.value;
-      }
-    }
-
-    return {
-      ...action,
-      fields: validatedFields,
-    };
-  }
-
-  return action;
+  return 'field' in action
+    ? { ...action, value: validated[action.field] }
+    : { ...action, fields: validated };
 };
 
 const auditActionIntent = (
@@ -241,7 +235,7 @@ const auditActionIntent = (
 export const executeBedManagementAction = async ({
   currentRecord,
   action,
-  validation,
+  validation = { processFieldValue },
   bedAudit,
   patchRecord,
   ensureStaleDayEditAllowed,
@@ -249,20 +243,8 @@ export const executeBedManagementAction = async ({
   if (!currentRecord) {
     return false;
   }
-  if (
-    (action.type === 'UPDATE_PATIENT_MULTIPLE' ||
-      action.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE') &&
-    action.fields.upcChecklist?.evaluatedForDate &&
-    (action.fields.upcChecklist.evaluatedForDate !== currentRecord.date ||
-      action.fields.upcChecklist.evaluatedBedId !== action.bedId)
-  )
-    return false;
-
-  const roundSession = action.type === 'CONFIRM_UPC_ROUND' ? guardAuthoringSession() : undefined;
   const validatedAction = validateAction(action, currentRecord, validation);
-  if (!validatedAction) {
-    return false;
-  }
+  if (!validatedAction) return false;
 
   try {
     const originalPatch = bedManagementReducer(currentRecord, validatedAction);
@@ -281,13 +263,14 @@ export const executeBedManagementAction = async ({
 
     // Wrong-day guard: only after we know there is a real patch (no prompt on no-ops)
     // and before any local/remote mutation, so a cancel aborts cleanly.
+    const session = guardAuthoringSession();
     if (ensureStaleDayEditAllowed && !(await ensureStaleDayEditAllowed(currentRecord.date))) {
       return false;
     }
 
+    if (!session.isCurrent()) return false;
     try {
       if (validatedAction.type === 'CONFIRM_UPC_ROUND') {
-        if (!roundSession?.isCurrent()) return false;
         await patchRecord(patch, {
           consistency: 'remote_confirmed',
           requireAtomicCas: true,
@@ -341,30 +324,27 @@ export const executeBedManagementAction = async ({
           },
         });
       } else {
+        const signedReview =
+          'fields' in validatedAction && validatedAction.fields.upcChecklist?.evaluatedForDate;
         const mixedSplit = splitMixedClinicalStructuralPatch(patch);
         if (mixedSplit) {
-          // Estructural/identidad primero (ancla el episodio), clínico después.
-          // La cola por fecha serializa ambos comandos en orden.
+          // Never split a signed review into two independently recoverable commands.
+          if (
+            signedReview &&
+            Object.keys(mixedSplit.clinical).some(path => path.endsWith('.upcChecklist'))
+          )
+            return false;
           await patchRecord(mixedSplit.structural);
+          if (!session.isCurrent()) return false;
           await patchRecord(mixedSplit.clinical);
+        } else if (signedReview || specialtyIntent) {
+          await patchRecord(patch, {
+            consistency: 'remote_confirmed',
+            requireAtomicCas: true,
+            ...(specialtyIntent ? { specialtyIntent } : {}),
+          });
         } else {
-          const isUpcEvaluation =
-            (validatedAction.type === 'UPDATE_PATIENT_MULTIPLE' ||
-              validatedAction.type === 'UPDATE_CLINICAL_CRIB_MULTIPLE') &&
-            validatedAction.fields.upcChecklist?.evaluatedForDate;
-          if (isUpcEvaluation) {
-            // A completed daily review is never an optimistic/offline success.
-            // Do not auto-merge a stale journal over another signed evaluation.
-            await patchRecord(patch, { consistency: 'remote_confirmed', requireAtomicCas: true });
-          } else if (specialtyIntent) {
-            await patchRecord(patch, {
-              consistency: 'remote_confirmed',
-              requireAtomicCas: true,
-              specialtyIntent,
-            });
-          } else {
-            await patchRecord(patch);
-          }
+          await patchRecord(patch);
         }
       }
       try {
