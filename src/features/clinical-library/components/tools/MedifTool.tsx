@@ -1,14 +1,10 @@
-import React, { useContext, useMemo, useState } from 'react';
-import { AuthContext } from '@/context/AuthContext';
-import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
-import { useDailyRecordBeds, useDailyRecordMeta } from '@/context/DailyRecordContext';
-import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import React, { useMemo, useState } from 'react';
+import { useClinicalFormPatients, useClinicalFormSession } from './forms/useClinicalFormSession';
 import type { PdfSignaturePositionTarget } from '@/components/shared/PdfSignaturePositionerModal';
 import {
   normalizedBoxToPdfBottomLeftRect,
   type NormalizedSignaturePlacement,
 } from '@/utils/signaturePlacementUtils';
-import { buildClinicalFormPatientOptions } from '../../domain/forms/clinicalFormPatient';
 import { medifValuesFromClinicalPatient } from '../../domain/forms/clinicalFormMedif';
 import { downloadMedifPdf, printMedifPdf } from '../../services/medifDownload';
 import {
@@ -34,10 +30,7 @@ const MEDIF_POSITION_TARGET: PdfSignaturePositionTarget = {
 
 /** Read-only snapshot of the authorized census. MEDIF never writes back to beds. */
 export const MedifTool: React.FC<ToolComponentProps> = props => {
-  const user = useContext(AuthContext)?.currentUser;
-  const epoch = useSessionEpoch();
-  const uid = user?.uid && user.uid !== BOOTSTRAP_PLACEHOLDER_UID ? user.uid : null;
-  const sessionKey = `${uid}:${epoch}`;
+  const { uid, sessionKey } = useClinicalFormSession();
   return <MedifSessionView key={sessionKey} {...props} uid={uid} />;
 };
 
@@ -47,19 +40,16 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
   onClose,
   onDirtyChange,
 }) => {
-  const beds = useDailyRecordBeds();
-  const { date, activeExtraBeds } = useDailyRecordMeta();
+  const options = useClinicalFormPatients();
   const patients = useMemo(
     () =>
-      date && beds
-        ? buildClinicalFormPatientOptions({ date, beds, activeExtraBeds }).map(patient => ({
-            key: patient.key,
-            label: patient.label,
-            values: medifValuesFromClinicalPatient(patient),
-            sourceLabel: `${patient.values.cama_nombre}${patient.context.location === 'clinicalCrib' ? ' · Cuna clínica' : ''} · Censo ${patient.context.recordDate}`,
-          }))
-        : [],
-    [activeExtraBeds, beds, date]
+      options.map(patient => ({
+        key: patient.key,
+        label: patient.label,
+        values: medifValuesFromClinicalPatient(patient),
+        sourceLabel: `${patient.values.cama_nombre}${patient.context.location === 'clinicalCrib' ? ' · Cuna clínica' : ''} · Censo ${patient.context.recordDate}`,
+      })),
+    [options]
   );
   const signature = useSicSignature(uid);
   const [placement, setPlacement] = useState<NormalizedSignaturePlacement | null>(null);

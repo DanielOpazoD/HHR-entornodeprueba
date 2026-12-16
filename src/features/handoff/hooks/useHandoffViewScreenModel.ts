@@ -5,12 +5,14 @@
  * staffing of the day, so a staff change in the census shows here at once. Do not add
  * handoff-only staff lists.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { BEDS } from '@/constants/beds';
 import { useAuditContext } from '@/context/AuditContext';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import {
+  useDailyRecordRecordReader,
   useDailyRecordBedActions,
   useDailyRecordPersistenceActions,
 } from '@/context/useDailyRecordScopedActions';
@@ -54,23 +56,22 @@ export const useHandoffViewScreenModel = ({
 }: UseHandoffViewScreenModelParams) => {
   const { selectedShift, setSelectedShift } = ui;
   const record = useDailyRecordRecord();
+  const recordDate = record?.date;
+  const readRecord = useDailyRecordRecordReader();
+  const readHandoffDay = useCallback(() => {
+    const current = readRecord?.();
+    return current && current.date === recordDate ? current : null;
+  }, [readRecord, recordDate]);
   const { updatePatientMultiple, updateClinicalCribMultiple } = useDailyRecordBedActions();
   const { patchRecord } = useDailyRecordPersistenceActions();
   const { updateHandoffChecklist, updateHandoffNovedades, updateHandoffReceives } =
-    useHandoffManagement(record, patchRecord);
+    useHandoffManagement(readHandoffDay, patchRecord);
   const { nursesList } = useStaffContext();
   const { success } = useNotification();
   const { logViewEvent, logDebouncedEvent, userId } = useAuditContext();
-  const logViewEventRef = useRef(logViewEvent);
-  const recordRef = useRef(record);
-
-  useLayoutEffect(() => {
-    logViewEventRef.current = logViewEvent;
-    recordRef.current = record;
-  }, [logViewEvent, record]);
+  const logViewEventRef = useLatestRef(logViewEvent);
 
   const hasRecord = Boolean(record);
-  const recordDate = record?.date;
   const recordBeds = record?.beds;
   const activeExtraBeds = record?.activeExtraBeds;
   const rawTensList = selectedShift === 'day' ? record?.tensDayShift : record?.tensNightShift;
@@ -122,7 +123,7 @@ export const useHandoffViewScreenModel = ({
       return;
     }
 
-    const currentRecord = recordRef.current;
+    const currentRecord = readHandoffDay();
     if (!currentRecord) {
       return;
     }
@@ -138,7 +139,7 @@ export const useHandoffViewScreenModel = ({
       recordDate,
       authors
     );
-  }, [auditDescriptor, recordDate, selectedShift, userId]);
+  }, [auditDescriptor, logViewEventRef, readHandoffDay, recordDate, selectedShift, userId]);
 
   useEffect(() => {
     if (!documentTitle) {
@@ -152,9 +153,8 @@ export const useHandoffViewScreenModel = ({
   // ========== NURSING NOTE ==========
   const handleNursingNoteChange = useCallback(
     (bedId: string, value: string, isNested: boolean = false) => {
-      const currentRecord = recordRef.current;
+      const currentRecord = readHandoffDay();
       if (!currentRecord) return;
-      if (recordDate && currentRecord.date !== recordDate) return;
 
       const bed = currentRecord.beds[bedId];
       const patient = isNested ? bed?.clinicalCrib : bed;
@@ -186,7 +186,7 @@ export const useHandoffViewScreenModel = ({
     },
     [
       logDebouncedEvent,
-      recordDate,
+      readHandoffDay,
       selectedShift,
       updateClinicalCribMultiple,
       updatePatientMultiple,
@@ -196,7 +196,7 @@ export const useHandoffViewScreenModel = ({
   // ========== CLINICAL EVENTS ==========
   const handleClinicalEventAdd = useCallback(
     async (bedId: string, event: Omit<ClinicalEvent, 'id' | 'createdAt'>) => {
-      const currentRecord = recordRef.current;
+      const currentRecord = readHandoffDay();
       if (!currentRecord) return;
       const patient = currentRecord.beds[bedId];
       if (!patient) return;
@@ -232,12 +232,12 @@ export const useHandoffViewScreenModel = ({
 
       success(successFeedback.title, successFeedback.description);
     },
-    [logDebouncedEvent, success, updatePatientMultiple]
+    [logDebouncedEvent, readHandoffDay, success, updatePatientMultiple]
   );
 
   const handleClinicalEventUpdate = useCallback(
     (bedId: string, eventId: string, data: Partial<ClinicalEvent>) => {
-      const currentRecord = recordRef.current;
+      const currentRecord = readHandoffDay();
       if (!currentRecord) return;
       const patient = currentRecord.beds[bedId];
       if (!patient || !patient.clinicalEvents) return;
@@ -246,12 +246,12 @@ export const useHandoffViewScreenModel = ({
         clinicalEvents: updateClinicalEventList(patient, eventId, data),
       });
     },
-    [updatePatientMultiple]
+    [readHandoffDay, updatePatientMultiple]
   );
 
   const handleClinicalEventDelete = useCallback(
     async (bedId: string, eventId: string) => {
-      const currentRecord = recordRef.current;
+      const currentRecord = readHandoffDay();
       if (!currentRecord) return;
       const patient = currentRecord.beds[bedId];
       if (!patient || !patient.clinicalEvents) return;
@@ -279,7 +279,7 @@ export const useHandoffViewScreenModel = ({
         );
       }
     },
-    [logDebouncedEvent, updatePatientMultiple]
+    [logDebouncedEvent, readHandoffDay, updatePatientMultiple]
   );
 
   // Who may open this screen and edit it is decided once, by the router's access predicate

@@ -113,7 +113,7 @@ describe('useHandoffManagement', () => {
   });
 
   it('returns the three handoff actions', () => {
-    const { result } = renderHook(() => useHandoffManagement(createRecord(), vi.fn()));
+    const { result } = renderHook(() => useHandoffManagement(createRecord, vi.fn()));
 
     expect(Object.keys(result.current).sort()).toEqual([
       'updateHandoffChecklist',
@@ -124,7 +124,7 @@ describe('useHandoffManagement', () => {
 
   it.each(SAME_PATCH_AS_MAIN)('sends the same patch as main for the %s', (_name, act, patch) => {
     const patchRecord = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() => useHandoffManagement(createRecord(), patchRecord));
+    const { result } = renderHook(() => useHandoffManagement(createRecord, patchRecord));
 
     act(result.current);
 
@@ -138,7 +138,7 @@ describe('useHandoffManagement', () => {
     ['otro', '00123456'],
   ] as const)('refuses shared field %s = %s without writing, as main did', (field, value) => {
     const patchRecord = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() => useHandoffManagement(createRecord(), patchRecord));
+    const { result } = renderHook(() => useHandoffManagement(createRecord, patchRecord));
 
     result.current.updateHandoffChecklist('shared', field, value);
 
@@ -151,7 +151,7 @@ describe('useHandoffManagement', () => {
 
   it('writes nothing and says nothing without a day', () => {
     const patchRecord = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() => useHandoffManagement(null, patchRecord));
+    const { result } = renderHook(() => useHandoffManagement(() => null, patchRecord));
 
     result.current.updateHandoffChecklist('day', 'escalaBraden', true);
     result.current.updateHandoffNovedades('day', 'Texto');
@@ -163,7 +163,7 @@ describe('useHandoffManagement', () => {
 
   it('audits saved novedades with the previous text, as main did', async () => {
     const patchRecord = vi.fn().mockResolvedValue(undefined);
-    const { result } = renderHook(() => useHandoffManagement(createRecord(), patchRecord));
+    const { result } = renderHook(() => useHandoffManagement(createRecord, patchRecord));
 
     result.current.updateHandoffNovedades('day', 'Texto día');
     result.current.updateHandoffNovedades('night', 'Texto noche');
@@ -186,7 +186,7 @@ describe('useHandoffManagement', () => {
         .fn<(patch: DailyRecordPatch) => Promise<void>>()
         .mockRejectedValueOnce(new DailyRecordFreshnessGateError('Estamos verificando.'))
         .mockResolvedValue(undefined);
-      const { result } = renderHook(() => useHandoffManagement(createRecord(), patchRecord));
+      const { result } = renderHook(() => useHandoffManagement(createRecord, patchRecord));
 
       act(result.current);
       await flush();
@@ -200,20 +200,4 @@ describe('useHandoffManagement', () => {
       expect(patchRecord).toHaveBeenCalledTimes(2);
     }
   );
-
-  it('ignores a stale novedades callback captured before navigating to a different date', () => {
-    const patchRecord = vi.fn().mockResolvedValue(undefined);
-    let activeRecord = createRecord();
-    const { result, rerender } = renderHook(() => useHandoffManagement(activeRecord, patchRecord));
-    const staleUpdateNovedades = result.current.updateHandoffNovedades;
-
-    activeRecord = DataFactory.createMockDailyRecord('2026-11-21', {
-      handoffNovedadesDayShift: 'Día 21',
-    });
-    rerender();
-
-    staleUpdateNovedades('day', 'Texto viejo del día 20');
-
-    expect(patchRecord).not.toHaveBeenCalled();
-  });
 });

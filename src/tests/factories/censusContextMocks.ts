@@ -74,7 +74,6 @@ export const buildMockDailyRecordStaff = (
   nursesNightShift: [],
   tensDayShift: [],
   tensNightShift: [],
-  activeExtraBeds: [],
   ...overrides,
 });
 
