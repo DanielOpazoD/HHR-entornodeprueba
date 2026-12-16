@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { buildPatientRowSaveScopeKey } from '@/features/census/controllers/patientRowInputController';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Check, RotateCcw, X } from 'lucide-react';
@@ -64,14 +64,14 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   onMultipleUpdate,
 }) => {
   const saveState = usePatientRowSaveState(scopeKey);
-  const staffContext = useStaffContext();
-  const professionalsCatalog = staffContext.professionalsCatalog ?? [];
+  const { professionalsCatalog = [] } = useStaffContext();
   const popoverRef = useRef<HTMLDivElement>(null);
   const [author] = useState(() => guardAuthoringSession());
-  const [initial] = useState<ClinicalInitialBlockDraft>(() =>
-    buildClinicalInitialBlockDraft(data, professionalsCatalog)
+  const latest = useMemo(
+    () => buildClinicalInitialBlockDraft(data, professionalsCatalog),
+    [data, professionalsCatalog]
   );
-
+  const [initial, setInitial] = useState(latest);
   const [draft, setDraft] = useState(initial);
   const epoch = useSessionEpoch();
   const [openedAt] = useState(epoch);
@@ -82,14 +82,26 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     initial,
     draft
   );
-  const { dirty, offer } = recovery;
+  const { delta, offer } = recovery;
+  const dirty = !!delta;
   const online = useOnlineStatus();
-  const specialtyOffline = draft.specialtyTouched && !online;
-  const physician =
-    offer?.delta.treatingPhysicianKey ??
-    (draft.physicianTouched ? draft.treatingPhysicianKey : undefined);
-  const selected = physician && findProfessionalByCatalogKey(professionalsCatalog, physician);
-  const conflict = recovery.conflict || !!(physician && !selected);
+  const specialtyOffline =
+    !online &&
+    delta?.specialtySelection !== undefined &&
+    delta.specialtySelection !== latest.specialtySelection;
+  const physician = offer?.delta.treatingPhysicianKey ?? delta?.treatingPhysicianKey;
+  const selected = physician
+    ? findProfessionalByCatalogKey(professionalsCatalog, physician)
+    : undefined;
+  const concurrent: Partial<ClinicalInitialBlockDraft> = {};
+  if (delta && latest !== initial) {
+    for (const field of Object.keys(delta) as (keyof ClinicalInitialBlockDraft)[]) {
+      if (latest[field] !== initial[field] && latest[field] !== delta[field])
+        concurrent[field] = latest[field];
+    }
+  }
+  const overlap = Object.keys(concurrent).length > 0;
+  const conflict = overlap || recovery.conflict || !!(physician && !selected);
   const cannotSave = !!offer || conflict || specialtyOffline;
   useEffect(() => {
     if (epoch !== openedAt) onClose();
@@ -165,7 +177,14 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
 
   const saveDraft = async () => {
     if (readOnly || cannotSave || !author.isCurrent()) return;
-    const patch = buildClinicalInitialBlockPatch(draft, professionalsCatalog, data);
+    const patch = buildClinicalInitialBlockPatch(
+      delta ?? {},
+      latest,
+      professionalsCatalog,
+      data,
+      selected
+    );
+    if (!patch) return;
     if (Object.keys(patch).length === 0) return complete();
     if (await saveState.save(() => onMultipleUpdate?.(patch))) complete();
     else guard.finish(false);
@@ -273,7 +292,31 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
               </div>
             </div>
           )}
-          {!offer && conflict && (
+          {!offer && overlap && !recovery.conflict && (
+            <div role="alert" className="text-xs text-amber-800">
+              Estos datos cambiaron mientras editabas.
+              {concurrent.pathology !== undefined && (
+                <p>Diagnóstico actual · {data.pathology || 'Sin diagnóstico'}</p>
+              )}
+              {concurrent.specialtySelection !== undefined && (
+                <p>Especialidad actual · {data.specialty || 'Sin asignar'}</p>
+              )}
+              {concurrent.treatingPhysicianKey !== undefined && (
+                <p>Médico actual · {data.treatingPhysicianName || 'Sin asignar'}</p>
+              )}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  setInitial({ ...initial, ...concurrent });
+                  setDraft({ ...draft, ...concurrent });
+                }}
+              >
+                Usar datos actuales y mantener mis otros cambios
+              </button>
+            </div>
+          )}
+          {!offer && conflict && (!overlap || recovery.conflict) && (
             <p role="alert" className="text-xs text-amber-800">
               El registro cambió. Vuelve a abrirlo antes de guardar.
             </p>
@@ -296,10 +339,8 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                 setDraft(current => ({
                   ...current,
                   treatingPhysicianKey: key,
-                  physicianTouched: true,
                   ...(configuredSpecialty
                     ? {
-                        specialtyTouched: true,
                         specialtySelection: isKnownSpecialtyOption(configuredSpecialty)
                           ? configuredSpecialty
                           : 'Otro',
@@ -362,7 +403,6 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                 onChange={event =>
                   setDraft(current => ({
                     ...current,
-                    specialtyTouched: true,
                     specialtySelection: event.target.value,
                   }))
                 }
@@ -441,14 +481,10 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
 }) => {
   const triggerLabel = readOnly ? 'Ver diagnóstico' : 'Editar diagnóstico';
   const scopeKey = buildPatientRowSaveScopeKey(currentDateString, data);
-  const [isOpen, setIsOpen] = useState(false);
-  const [draftScopeKey, setDraftScopeKey] = useState(scopeKey);
-  if (draftScopeKey !== scopeKey) {
-    setDraftScopeKey(scopeKey);
-    setIsOpen(false);
-  }
+  const [openScope, setOpenScope] = useState<string>();
+  if (openScope !== undefined && openScope !== scopeKey) setOpenScope(undefined);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const handleClose = useCallback(() => setIsOpen(false), []);
+  const handleClose = useCallback(() => setOpenScope(undefined), []);
 
   return (
     <>
@@ -460,7 +496,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
         onClick={event => {
           event.preventDefault();
           event.stopPropagation();
-          setIsOpen(true);
+          setOpenScope(scopeKey);
         }}
       >
         <span className="sr-only">{triggerLabel} </span>
@@ -475,7 +511,7 @@ export const ClinicalInitialBlockEditor: React.FC<ClinicalInitialBlockEditorProp
         </span>
       </button>
 
-      {isOpen && (
+      {openScope === scopeKey && (
         <ClinicalInitialBlockPopover
           data={data}
           scopeKey={scopeKey}

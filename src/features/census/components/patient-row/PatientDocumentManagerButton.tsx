@@ -15,13 +15,15 @@ export const PatientDocumentManagerButton: React.FC<PatientDocumentManagerButton
   loading = false,
   onOpen,
 }) => {
-  const title = loading
-    ? `Cargando documentos de ${patientName}`
-    : count === null
-      ? `Abrir Gestor documental de ${patientName}; cantidad no disponible`
+  const quantity =
+    count === null
+      ? 'cantidad no disponible'
       : count === 0
-        ? `Abrir Gestor documental de ${patientName}; sin archivos`
-        : `Abrir Gestor documental de ${patientName}; ${count} ${count === 1 ? 'archivo' : 'archivos'}`;
+        ? 'sin archivos'
+        : String(count) + (count === 1 ? ' archivo' : ' archivos');
+  const title = loading
+    ? 'Cargando documentos de ' + patientName
+    : 'Abrir Gestor documental de ' + patientName + '; ' + quantity;
 
   return (
     <ClinicalActionButton

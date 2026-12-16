@@ -6,9 +6,7 @@ import type { AuthoringSessionGuard } from '@/services/session/authoringSession'
 import { openClinicalDraft } from '@/services/storage/indexeddb/clinicalDraftStorage';
 import type { PatientData } from '@/types/domain/patient';
 
-type Delta = Partial<
-  Pick<ClinicalInitialBlockDraft, 'pathology' | 'specialtySelection' | 'treatingPhysicianKey'>
->;
+type Delta = Partial<ClinicalInitialBlockDraft>;
 type Slot = Awaited<ReturnType<typeof openClinicalDraft<Delta>>>;
 
 function changedFields(initial: ClinicalInitialBlockDraft, draft: ClinicalInitialBlockDraft) {
@@ -137,15 +135,10 @@ export function useClinicalDraftRecovery(
     hasBackup.current = true;
     setRestored(true);
     setOffer(undefined);
-    return {
-      ...initial,
-      ...offer.delta,
-      specialtyTouched: offer.delta.specialtySelection !== undefined,
-      physicianTouched: offer.delta.treatingPhysicianKey !== undefined,
-    };
+    return { ...initial, ...offer.delta };
   };
   return {
-    dirty: !!delta,
+    delta,
     offer,
     remove,
     restore,

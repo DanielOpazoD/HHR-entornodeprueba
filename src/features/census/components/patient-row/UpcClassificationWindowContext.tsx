@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
 import { PanelModuleRetry, createRecoverablePanel } from './RecoverableClinicalPanelModule';
@@ -49,24 +49,20 @@ const UpcFallbackDialog: React.FC<{
 }> = ({ title, onClose, dataTestId, children }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    const firstFocusable = dialog?.querySelector<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    );
-    firstFocusable?.focus();
+    if (!dialog) return;
+    const selector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    dialog.querySelector<HTMLElement>(selector)?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
         return;
       }
-      if (event.key === 'Tab' && dialog) {
-        const focusables = Array.from(
-          dialog.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-          )
-        );
+      if (event.key === 'Tab') {
+        const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(selector));
         if (focusables.length === 0) return;
         event.preventDefault();
         const currentIndex = focusables.indexOf(document.activeElement as HTMLElement);
