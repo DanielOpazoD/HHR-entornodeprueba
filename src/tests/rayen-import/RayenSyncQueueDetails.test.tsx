@@ -34,7 +34,7 @@ it('keeps a baseless write for review while other failed writes can still retry'
   };
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 2, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 2, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[
         operation,
         { ...operation, id: 42, key: 'daily:2026-10-25', error: 'Invalid field' },
@@ -56,7 +56,7 @@ it('keeps a baseless write for review while other failed writes can still retry'
 it('requires one-step confirmation to discard a conflicted census write', () => {
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 0, conflict: 1, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 0, conflict: 1, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[
         {
           id: 43,
@@ -83,7 +83,7 @@ it('requires one-step confirmation to discard a conflicted census write', () => 
 it('offers one-step confirmed discard for a census blocked by permissions', () => {
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[
         {
           id: 51,
@@ -122,7 +122,7 @@ it.each([
     insideWindowOf20261022();
     render(
       <RayenSyncQueueDetails
-        stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+        stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
         operations={[
           {
             id: 61,
@@ -153,7 +153,7 @@ it.each([
 it('offers retirement with a backup, not a retry, for a census a closed session left unsent', () => {
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[
         {
           id: 44,
@@ -187,7 +187,7 @@ it('offers retirement with a backup, not a retry, for a census a closed session 
 it('never promises a resend for a released census that kept an earlier diagnosis', () => {
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[
         {
           id: 45,
@@ -230,7 +230,7 @@ const closedWindowSend: SyncQueueOperation = {
 const renderStopped = (operation: SyncQueueOperation, isAdmin?: boolean) =>
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 0, failed: 1, conflict: 0, retrying: 0, oldestPendingAgeMs: 0 }}
       operations={[operation]}
       working={false}
       refresh={vi.fn().mockResolvedValue(undefined)}
@@ -326,7 +326,7 @@ it('shows the raw refusal only to the administrator', () => {
 it('counts what will be sent apart from what stopped and waits for a decision', () => {
   render(
     <RayenSyncQueueDetails
-      stats={{ pending: 2, failed: 1, conflict: 1, retrying: 1, acked: 0, oldestPendingAgeMs: 0 }}
+      stats={{ pending: 2, failed: 1, conflict: 1, retrying: 1, oldestPendingAgeMs: 0 }}
       operations={[]}
       working={false}
       refresh={vi.fn().mockResolvedValue(undefined)}

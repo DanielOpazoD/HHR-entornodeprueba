@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSyncQueueTelemetry, listRecentSyncQueueOperations } from '@/services/storage/sync';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
@@ -21,43 +22,6 @@ export const SYNC_QUEUE_POLL_INTERVAL_MS = 4000;
 
 const isDocumentVisible = () =>
   typeof document === 'undefined' || document.visibilityState !== 'hidden';
-
-const areSyncQueueStatsEqual = (a: SyncQueueStats, b: SyncQueueStats): boolean =>
-  a.pending === b.pending &&
-  a.failed === b.failed &&
-  a.retrying === b.retrying &&
-  a.acked === b.acked &&
-  a.conflict === b.conflict &&
-  a.oldestPendingAgeMs === b.oldestPendingAgeMs &&
-  a.batchSize === b.batchSize &&
-  a.runtimeState === b.runtimeState &&
-  a.readState === b.readState &&
-  a.recentOperationsReadState === b.recentOperationsReadState;
-
-const areSyncQueueOperationsEqual = (
-  a: readonly SyncQueueOperation[],
-  b: readonly SyncQueueOperation[]
-): boolean => {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    const left = a[i];
-    const right = b[i];
-    if (!left || !right) return false;
-    if (
-      left.id !== right.id ||
-      left.status !== right.status ||
-      left.retryCount !== right.retryCount ||
-      left.timestamp !== right.timestamp ||
-      left.nextAttemptAt !== right.nextAttemptAt ||
-      left.error !== right.error ||
-      left.lastErrorCode !== right.lastErrorCode ||
-      left.lastErrorAt !== right.lastErrorAt
-    ) {
-      return false;
-    }
-  }
-  return true;
-};
 
 interface UseSyncQueueMonitorOptions {
   enabled?: boolean;
@@ -143,15 +107,10 @@ export const useSyncQueueMonitor = (
             : buildUnavailableSyncQueueStats(recentOperationsReadState);
         const nextOperations =
           operationsResult.status === 'fulfilled' ? operationsResult.value : [];
-        setSnapshot(prev => {
-          if (
-            prev.epoch === epoch &&
-            areSyncQueueStatsEqual(prev.stats, nextStats) &&
-            areSyncQueueOperationsEqual(prev.operations, nextOperations)
-          )
-            return prev;
-          return { epoch, stats: nextStats, operations: nextOperations };
-        });
+        const next = { epoch, stats: nextStats, operations: nextOperations };
+        // Recovery can change without a new timestamp or status. Compare the whole
+        // operational snapshot, never sharing a previous user's values.
+        setSnapshot(prev => (prev.epoch === epoch ? replaceEqualDeep(prev, next) : next));
       } catch (error) {
         if (!isMountedRef.current || requestId !== pendingRefreshIdRef.current) {
           return;
@@ -196,8 +155,10 @@ export const useSyncQueueMonitor = (
   }, [enabled, visible, refresh]);
 
   const hasQueueIssues = hasSyncQueueIssues(stats);
-  const interval =
-    operationLimit === 0 && !hasQueueIssues ? Math.max(30_000, pollIntervalMs) : pollIntervalMs;
+  // Stopped operations wait for a decision. Store events still refresh the closed panel immediately.
+  const idle =
+    !operationLimit && !stats.pending && !stats.retrying && stats.readState !== 'unavailable';
+  const interval = idle ? Math.max(30_000, pollIntervalMs) : pollIntervalMs;
   useEffect(() => {
     if (!enabled || !visible) return;
     return subscribeQueuePoll(event => {

@@ -152,6 +152,7 @@ const fingerprint = async () =>
     .update(JSON.stringify(await hospitalDB.syncQueue.orderBy('id').toArray()))
     .digest('hex');
 
+const measure = observeValues(asDexieDatabase(hospitalDB));
 beforeAll(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Synthetic test forbids fetch')));
@@ -193,8 +194,27 @@ it('observes actual values below Dexie caches and distinguishes key-only counts'
   }
 });
 
+it('counts stopped sends without reading any clinical payload', async () => {
+  enter('user:synthetic-owner-a');
+  await hospitalDB.syncQueue.bulkAdd(
+    OWNERS.flatMap((owner, i) => [
+      task(2 * i + 1, 'FAILED', owner),
+      task(2 * i + 2, 'CONFLICT', owner),
+    ])
+  );
+  const poll = await measure(getSyncQueueTelemetry);
+  expect(poll.result).toMatchObject({
+    failed: 3,
+    conflict: 3,
+    pending: 0,
+    orphanedTasks: 2,
+    readState: 'ok',
+  });
+  expect(poll.total).toBe(0);
+});
+
 it('keeps polling work bounded while retired tasks grow and survive reopening', async () => {
-  const measure = observeValues(asDexieDatabase(hospitalDB));
+  await hospitalDB.syncQueue.clear();
   const states: SyncTask['status'][] = [
     'PENDING',
     'PENDING',
@@ -232,7 +252,7 @@ it('keeps polling work bounded while retired tasks grow and survive reopening', 
     });
     expect(poll.retired).toBe(0);
     expect(poll.total).toBeGreaterThan(0);
-    expect(poll.total).toBeLessThanOrEqual(32);
+    expect(poll.total).toBeLessThanOrEqual(24);
     initialWork ??= poll.total;
     expect(poll.total).toBe(initialWork);
     expect(await fingerprint()).toBe(before);

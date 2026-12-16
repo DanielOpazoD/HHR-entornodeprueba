@@ -100,6 +100,41 @@ describe('sync queue monitor polling', () => {
     expect(mocks.operations).not.toHaveBeenCalled();
   });
 
+  it('uses the safety interval while only stopped sends remain and refreshes immediately on a change', async () => {
+    mocks.telemetry.mockResolvedValue({ ...telemetry, pending: 0, conflict: 1 });
+    const view = renderHook(() => useSyncQueueMonitor({ operationLimit: 0 }));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    await act(async () => vi.advanceTimersByTimeAsync(600_000));
+    expect(mocks.telemetry).toHaveBeenCalledTimes(21);
+    expect(view.result.current.stats.conflict).toBe(1);
+    mocks.telemetry.mockResolvedValue(telemetry);
+    await act(async () => {
+      window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+    });
+    expect(view.result.current.stats.pending).toBe(2);
+    await act(async () => vi.advanceTimersByTimeAsync(4000));
+    expect(mocks.telemetry).toHaveBeenCalledTimes(23);
+  });
+
+  it('updates recovery actions even when the same row keeps its status and timestamp', async () => {
+    const row = {
+      id: 1,
+      status: 'FAILED',
+      type: 'UPDATE_DAILY_RECORD',
+      timestamp: 1,
+      retryCount: 0,
+    };
+    mocks.operations.mockResolvedValue([row]);
+    const view = renderHook(() => useSyncQueueMonitor());
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    const initial = view.result.current.operations;
+    await act(async () => view.result.current.refresh());
+    expect(view.result.current.operations).toBe(initial);
+    mocks.operations.mockResolvedValue([{ ...row, projectionReleased: true }]);
+    await act(async () => view.result.current.refresh());
+    expect(view.result.current.operations[0]?.projectionReleased).toBe(true);
+  });
+
   it('keeps conflicts visible without polling details until the panel opens', async () => {
     const view = renderHook((limit: number) => useSyncQueueMonitor({ operationLimit: limit }), {
       initialProps: 0,

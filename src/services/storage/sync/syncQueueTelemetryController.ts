@@ -7,11 +7,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import type { OperationalRuntimeState } from '@/shared/observability/operationalRuntimeState';
 import type { OperationalTelemetryStatus } from '@/shared/observability/operationalTelemetryTypes';
 import { sanitizeSyncContractForOperationalSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
-import {
-  resolveSyncQueueBudgetState,
-  resolveSyncQueueRuntimeState,
-  SYNC_QUEUE_RUNTIME_THRESHOLDS,
-} from '@/services/storage/sync/syncQueueOperationalBudgets';
+import { resolveSyncQueueBudgets } from '@/services/storage/sync/syncQueueOperationalBudgets';
 
 export type SyncQueueSelectedTruth =
   | 'authority_intent_invariants'
@@ -30,66 +26,35 @@ export interface SyncQueueTruthSelectionTelemetryInput {
 export const buildSyncQueueTelemetryFromRows = <T extends SyncQueueTelemetryRow>(
   rows: readonly T[],
   now: number,
-  batchSize: number
+  batchSize: number,
+  stopped = { failed: 0, conflict: 0 }
 ): SyncQueueTelemetry => {
-  const pendingRows = rows.filter(row => row.status === 'PENDING' || row.status === 'PROCESSING');
-  const directQueueRows = pendingRows.filter(row => row.origin === 'direct_queue');
-  const pendingBudgetState = resolveSyncQueueBudgetState(
-    pendingRows.length,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningPendingTasks,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalPendingTasks
-  );
-  const oldestTimestamp = pendingRows.reduce<number>(
-    (acc, row) => (row.timestamp < acc ? row.timestamp : acc),
-    Infinity
-  );
-  const oldestPendingAgeMs =
-    Number.isFinite(oldestTimestamp) && oldestTimestamp > 0
-      ? Math.max(0, now - oldestTimestamp)
-      : 0;
-  const oldestDirectQueueTimestamp = directQueueRows.reduce<number>(
-    (acc, row) => (row.timestamp < acc ? row.timestamp : acc),
-    Infinity
-  );
-  const oldestDirectQueueAgeMs =
-    Number.isFinite(oldestDirectQueueTimestamp) && oldestDirectQueueTimestamp > 0
-      ? Math.max(0, now - oldestDirectQueueTimestamp)
-      : 0;
-  const retrying = pendingRows.filter(row => row.retryCount > 0).length;
-  const oldestPendingBudgetState = resolveSyncQueueBudgetState(
-    oldestPendingAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalOldestPendingAgeMs
-  );
-  const retryingBudgetState = resolveSyncQueueBudgetState(
-    retrying,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningRetryingSyncTasks,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks
-  );
-  const directQueueBudgetState = resolveSyncQueueBudgetState(
-    oldestDirectQueueAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalOldestPendingAgeMs
-  );
-  const runtimeState = resolveSyncQueueRuntimeState(
-    pendingRows.length,
-    oldestPendingAgeMs,
-    retrying
-  );
-
+  let { failed, conflict } = stopped;
+  let pending = 0,
+    retrying = 0,
+    oldest = Infinity,
+    oldestDirect = Infinity;
+  for (const row of rows) {
+    if (row.status === 'FAILED') failed++;
+    if (row.status === 'CONFLICT') conflict++;
+    if (row.status !== 'PENDING' && row.status !== 'PROCESSING') continue;
+    pending++;
+    if (row.retryCount > 0) retrying++;
+    if (row.timestamp < oldest) oldest = row.timestamp;
+    if (row.origin === 'direct_queue' && row.timestamp < oldestDirect) oldestDirect = row.timestamp;
+  }
+  const age = (time: number) => (time > 0 ? Math.max(0, now - time) : 0);
+  const oldestPendingAgeMs = age(oldest);
+  const oldestDirectQueueAgeMs = age(oldestDirect);
   return {
-    pending: pendingRows.length,
-    failed: rows.filter(row => row.status === 'FAILED').length,
-    conflict: rows.filter(row => row.status === 'CONFLICT').length,
+    pending,
+    failed,
+    conflict,
     retrying,
     oldestPendingAgeMs,
     oldestDirectQueueAgeMs,
     batchSize,
-    pendingBudgetState,
-    oldestPendingBudgetState,
-    directQueueBudgetState,
-    retryingBudgetState,
-    runtimeState: directQueueBudgetState === 'critical' ? 'blocked' : runtimeState,
+    ...resolveSyncQueueBudgets(pending, oldestPendingAgeMs, retrying, oldestDirectQueueAgeMs),
   };
 };
 

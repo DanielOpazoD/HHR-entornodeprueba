@@ -180,6 +180,8 @@ export interface SyncQueueStorePort {
   ): Promise<boolean>;
   readTelemetryInputs(ownerKey: string | null): Promise<{
     rows: SyncQueueTelemetryRow[];
+    failed: number;
+    conflict: number;
     foreignCount: number;
   }>;
   /** Index-only fast path for alert badges: counts FAILED and CONFLICT tasks without reading full payloads when empty. */

@@ -15,7 +15,7 @@ import {
 import { classifySyncError } from '@/services/storage/syncErrorCatalog';
 import {
   resolveSyncQueueBudgetState,
-  resolveSyncQueueRuntimeState,
+  resolveSyncQueueBudgets,
   SYNC_QUEUE_RUNTIME_THRESHOLDS,
 } from '@/services/storage/sync/syncQueueOperationalBudgets';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -147,12 +147,14 @@ describe('syncQueueOperationalBudgets', () => {
   });
 
   it('escalates runtime state based on oldest pending age and retry counts', () => {
-    expect(resolveSyncQueueRuntimeState(0, 0, 0)).toBe('ok');
+    expect(resolveSyncQueueBudgets(0, 0, 0, 0).runtimeState).toBe('ok');
     expect(
-      resolveSyncQueueRuntimeState(0, SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs, 0)
+      resolveSyncQueueBudgets(0, SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs, 0, 0)
+        .runtimeState
     ).toBe('degraded');
     expect(
-      resolveSyncQueueRuntimeState(0, 0, SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks)
+      resolveSyncQueueBudgets(0, 0, SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks, 0)
+        .runtimeState
     ).toBe('blocked');
   });
 });

@@ -11,6 +11,7 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 const useSyncQueueMonitor = vi.hoisted(() => vi.fn());
 vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({ useSyncQueueMonitor }));
 
@@ -30,6 +31,18 @@ describe('RayenImportButton feedback', () => {
       operations: [],
       refresh: vi.fn(),
     });
+  });
+
+  it('refreshes the standalone queue and stops reading details on close', async () => {
+    const { LocalSyncQueueModal } =
+      await import('@/features/rayen-import/components/LocalSyncQueueModal');
+    const refresh = vi.fn();
+    useSyncQueueMonitor.mockReturnValue({ stats: EMPTY_SYNC_QUEUE_STATS, operations: [], refresh });
+    const view = render(<LocalSyncQueueModal isOpen onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(refresh).toHaveBeenCalledOnce();
+    view.rerender(<LocalSyncQueueModal isOpen={false} onClose={vi.fn()} />);
+    expect(useSyncQueueMonitor).toHaveBeenLastCalledWith({ enabled: false, operationLimit: 0 });
   });
 
   it('shows failed CUDYR archive sends in the Eloísa panel without a floating queue chip', async () => {
@@ -159,12 +172,12 @@ describe('RayenImportButton feedback', () => {
       expect(screen.getByText('Censo del 22-10-2026')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Descartar envío' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Ver más envíos' })).not.toBeInTheDocument();
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ operationLimit: 13 });
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ operationLimit: 25 });
-      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ operationLimit: 37 });
+      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 13 });
+      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 25 });
+      expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 37 });
       expect(mocks.triggerImport).not.toHaveBeenCalled();
       fireEvent.pointerDown(document.body);
-      expect(useSyncQueueMonitor).toHaveBeenLastCalledWith({ operationLimit: 0 });
+      expect(useSyncQueueMonitor).toHaveBeenLastCalledWith({ enabled: true, operationLimit: 0 });
     }
   );
 

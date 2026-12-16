@@ -5,7 +5,6 @@ export interface SyncQueueStats {
   pending: number;
   failed: number;
   retrying: number;
-  acked: number;
   conflict: number;
   /** Edad de la tarea pendiente más antigua; distingue el vuelo normal de un atasco. */
   oldestPendingAgeMs: number;
@@ -15,32 +14,12 @@ export interface SyncQueueStats {
   recentOperationsReadState?: 'ok' | 'unavailable';
 }
 
-export interface SyncQueueOperation {
-  id?: SyncQueueOperationSnapshot['id'];
-  type: SyncQueueOperationSnapshot['type'];
-  status: SyncQueueOperationSnapshot['status'];
-  retryCount: number;
-  timestamp: number;
-  nextAttemptAt?: number;
-  error?: string;
-  lastErrorCode?: SyncQueueOperationSnapshot['lastErrorCode'];
-  lastErrorCategory?: SyncQueueOperationSnapshot['lastErrorCategory'];
-  lastErrorSeverity?: SyncQueueOperationSnapshot['lastErrorSeverity'];
-  lastErrorAction?: SyncQueueOperationSnapshot['lastErrorAction'];
-  lastErrorAt?: SyncQueueOperationSnapshot['lastErrorAt'];
-  key?: string;
-  contexts?: SyncQueueOperationSnapshot['contexts'];
-  origin?: SyncQueueOperationSnapshot['origin'];
-  recoveryPolicy?: SyncQueueOperationSnapshot['recoveryPolicy'];
-  projectionReleased?: SyncQueueOperationSnapshot['projectionReleased'];
-  writerRole?: SyncQueueOperationSnapshot['writerRole'];
-}
+export type SyncQueueOperation = SyncQueueOperationSnapshot;
 
 export const EMPTY_SYNC_QUEUE_STATS: SyncQueueStats = {
   pending: 0,
   failed: 0,
   retrying: 0,
-  acked: 0,
   conflict: 0,
   oldestPendingAgeMs: 0,
 };
@@ -52,7 +31,6 @@ export const buildSyncQueueStats = (
   pending: telemetry.pending,
   failed: telemetry.failed,
   retrying: telemetry.retrying,
-  acked: 0,
   conflict: telemetry.conflict || 0,
   oldestPendingAgeMs: telemetry.oldestPendingAgeMs || 0,
   batchSize: telemetry.batchSize,

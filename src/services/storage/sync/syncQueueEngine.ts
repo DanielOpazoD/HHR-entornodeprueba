@@ -261,9 +261,9 @@ export const createSyncQueueEngine = ({
     });
   const getTelemetry = async (): Promise<SyncQueueTelemetry & { orphanedTasks: number }> => {
     const ownerKey = runtime.getOwnerKey();
-    const { rows, foreignCount } = await store.readTelemetryInputs(ownerKey);
+    const { rows, foreignCount, ...stopped } = await store.readTelemetryInputs(ownerKey);
     return {
-      ...buildSyncQueueTelemetryFromRows(rows, Date.now(), batchSize),
+      ...buildSyncQueueTelemetryFromRows(rows, Date.now(), batchSize, stopped),
       orphanedTasks: foreignCount,
     };
   };
