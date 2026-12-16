@@ -21,9 +21,12 @@ import {
   AnalyticsTraceabilityPanel,
 } from './internal/AnalyticsSummaryPanels';
 import {
-  applySpecialtyReclassificationChange,
+  buildReclassificationRequest,
+  type ReclassificationTarget,
   buildAnalyticsMovementReclassificationRows,
 } from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
+import { generateDailyTrend } from '../services/minsalStatsCalculator';
+import { buildAnalyticsDataQualityIssues } from '../services/minsal/minsalStatsInsights';
 import { resolveAnalyticsPresentationCopy } from '@/features/analytics/controllers/minsalAnalyticsPresentationController';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { useNotification } from '@/context/UIContext';
@@ -74,7 +77,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   );
   const {
     stats,
-    trendData,
     allRecords,
     dateRange,
     setPreset,
@@ -85,7 +87,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     error,
     refresh,
     comparison,
-    dataQualityIssues,
     reclassifications,
     reclassificationsError = null,
     remoteStatsWarning = null,
@@ -95,9 +96,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     isSavingReclassification,
   } = useMinsalStats('lastMonth', calculationOptions);
 
+  const trendData = React.useMemo(
+    () => (activeTab === 'hospitalization' ? generateDailyTrend(allRecords) : undefined),
+    [activeTab, allRecords]
+  );
   const reclassificationRows = React.useMemo(
-    () => buildAnalyticsMovementReclassificationRows(allRecords, reclassifications),
-    [allRecords, reclassifications]
+    () =>
+      activeTab === 'specialties'
+        ? buildAnalyticsMovementReclassificationRows(allRecords, reclassifications)
+        : [],
+    [activeTab, allRecords, reclassifications]
   );
   const specialtyTraceabilityOptions = React.useMemo(
     () => ({
@@ -107,31 +115,33 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     [reclassifications, specialtyGroupingMode]
   );
 
+  const dataQualityIssues = React.useMemo(
+    () =>
+      activeTab === 'traceability'
+        ? buildAnalyticsDataQualityIssues(allRecords, specialtyTraceabilityOptions)
+        : [],
+    [activeTab, allRecords, specialtyTraceabilityOptions]
+  );
   const handleReclassificationChange = React.useCallback(
-    async (row: Parameters<typeof applySpecialtyReclassificationChange>[1], specialty: string) => {
-      if (!isAdmin || !isReclassificationsVerified) return;
-      const next = applySpecialtyReclassificationChange(reclassifications, row, specialty).find(
-        item =>
-          item.date === row.date &&
-          item.movementKind === row.movementKind &&
-          item.movementId === row.movementId
-      );
+    async (row: ReclassificationTarget, specialty: string) => {
+      if (!isAdmin || !isReclassificationsVerified || isSavingReclassification) return;
       try {
-        await saveReclassification({
-          date: row.date,
-          movementKind: row.movementKind,
-          movementId: row.movementId,
-          reportingSpecialty: next?.specialty ? String(next.specialty) : null,
-        });
+        await saveReclassification(buildReclassificationRequest(row, specialty));
       } catch (err) {
         analyticsViewLogger.error('Error saving specialty reclassification', err);
         notifyError(
           'No se pudo confirmar la reclasificación',
-          'Ocurrió un error al guardar el cambio. Verifica el estado vigente en pantalla antes de exportar.'
+          'Revisa la especialidad guardada. Si falta el cambio, vuelve a seleccionarla.'
         );
       }
     },
-    [isAdmin, isReclassificationsVerified, notifyError, reclassifications, saveReclassification]
+    [
+      isAdmin,
+      isSavingReclassification,
+      isReclassificationsVerified,
+      notifyError,
+      saveReclassification,
+    ]
   );
 
   const handleExportExcel = async () => {
@@ -139,7 +149,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     try {
       const { exportMinsalToExcel } =
         await import('@/features/analytics/services/minsalExcelExporter');
-      const result = await exportMinsalToExcel(stats, trendData);
+      const result = await exportMinsalToExcel(stats, trendData ?? generateDailyTrend(allRecords));
       if (result.outcome === 'failed') {
         analyticsViewLogger.error(`MINSAL Excel rejected by validation: ${result.reason}`);
         notifyError('No se pudo generar el Excel MINSAL', result.userSafeMessage);
@@ -373,7 +383,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
               <h3 className="font-bold text-slate-700">{copy.trendTitle}</h3>
               <p className="text-xs text-slate-500 mt-1">{copy.trendSubtitle}</p>
             </div>
-            <OccupancyTrendChart data={trendData} />
+            <OccupancyTrendChart data={trendData ?? []} />
           </div>
 
           <div className="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
@@ -467,6 +477,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
       {activeTab === 'traceability' && (
         <AnalyticsTraceabilityPanel
           dataQualityIssues={dataQualityIssues}
+          hasRecords={allRecords.length > 0}
+          isSaving={isSavingReclassification}
+          onReclassify={
+            isAdmin && isReclassificationsVerified ? handleReclassificationChange : undefined
+          }
           reclassifications={reclassifications}
           reclassificationsError={reclassificationsError}
           isReclassificationsVerified={isReclassificationsVerified}

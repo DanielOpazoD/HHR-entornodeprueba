@@ -1,15 +1,8 @@
 import type { Specialty } from '@/types/domain/patientClassification';
-import type {
-  CmaStatistics,
-  MinsalCalculationOptions,
-  PatientTraceability,
-} from '@/types/domain/minsal';
+import type { CmaStatistics, PatientTraceability } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import { getActiveCma } from '@/domain/movements/movementTombstonePolicy';
-import {
-  buildReportingSpecialtyTraceFields,
-  resolveReportingSpecialty,
-} from './specialtyReporting';
+import { type createReportingSpecialtyResolver } from './specialtyReporting';
 
 type CmaBucket = {
   total: number;
@@ -37,7 +30,7 @@ export const createCmaStatsAccumulator = (): CmaStatsAccumulator => ({
 
 export const collectCmaStats = (
   record: MinsalDailyRecord,
-  options: MinsalCalculationOptions,
+  resolveReportingSpecialty: ReturnType<typeof createReportingSpecialtyResolver>,
   accumulator: CmaStatsAccumulator
 ): void => {
   getActiveCma(record.cma).forEach(item => {
@@ -46,7 +39,6 @@ export const collectCmaStats = (
       movementKind: 'cma',
       movementId: item.id,
       date: record.date,
-      options,
     });
     const specialty = specialtyResolution.reportingSpecialty;
     const existing = accumulator.cmaData.get(specialty) || createCmaBucket();
@@ -62,7 +54,7 @@ export const collectCmaStats = (
       movementId: item.id,
       interventionType: item.interventionType,
       eventTime: item.dischargeTime,
-      ...buildReportingSpecialtyTraceFields(specialtyResolution),
+      ...specialtyResolution,
     };
 
     existing.total++;
@@ -78,19 +70,9 @@ export const collectCmaStats = (
 };
 
 export const buildCmaStatistics = (accumulator: CmaStatsAccumulator): CmaStatistics => {
-  if (accumulator.cmaData.size === 0) {
-    return {
-      total: 0,
-      cirugiaMayorAmbulatoria: 0,
-      procedimientoMedicoAmbulatorio: 0,
-      porEspecialidad: [],
-      pacientesList: [],
-    };
-  }
-
   const buckets = Array.from(accumulator.cmaData.values());
   return {
-    total: buckets.reduce((sum, item) => sum + item.total, 0),
+    total: accumulator.cmaPatientsList.length,
     cirugiaMayorAmbulatoria: buckets.reduce((sum, item) => sum + item.cirugiaMayorAmbulatoria, 0),
     procedimientoMedicoAmbulatorio: buckets.reduce(
       (sum, item) => sum + item.procedimientoMedicoAmbulatorio,

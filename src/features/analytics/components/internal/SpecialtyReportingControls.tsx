@@ -19,11 +19,12 @@ interface SpecialtyReportingControlsProps {
   ) => void | Promise<void>;
 }
 
-const MOVEMENT_LABELS: Record<AnalyticsMovementReclassificationRow['movementKind'], string> = {
-  discharge: 'Alta',
-  transfer: 'Traslado',
-  cma: 'CMA',
-};
+export const MOVEMENT_LABELS: Record<AnalyticsMovementReclassificationRow['movementKind'], string> =
+  {
+    discharge: 'Alta',
+    transfer: 'Traslado',
+    cma: 'CMA',
+  };
 
 const buttonClass = (active: boolean): string =>
   [
@@ -109,22 +110,14 @@ export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProp
                     <td className="px-3 py-2 font-medium text-slate-800">{row.patientName}</td>
                     <td className="px-3 py-2 text-slate-600">{row.originalSpecialty}</td>
                     <td className="px-3 py-2">
-                      <select
-                        className="w-full min-w-40 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                      <SpecialtySelect
+                        patientName={row.patientName}
                         value={
                           row.reportingSpecialtySource === 'manual' ? row.reportingSpecialty : ''
                         }
-                        onChange={event => onReclassificationChange(row, event.target.value)}
+                        onChange={value => onReclassificationChange(row, value)}
                         disabled={!canEdit || isSaving}
-                        aria-label={`Reclasificar ${row.patientName}`}
-                      >
-                        <option value="">Sin cambio</option>
-                        {SPECIALTY_OPTIONS.map(option => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </td>
                   </tr>
                 ))}
@@ -142,3 +135,30 @@ export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProp
 );
 
 export default SpecialtyReportingControls;
+
+export const SpecialtySelect = ({
+  patientName,
+  value = '',
+  disabled,
+  onChange,
+}: {
+  patientName: string;
+  value?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) => (
+  <select
+    className="w-full min-w-40 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+    value={value}
+    onChange={event => onChange(event.target.value)}
+    disabled={disabled}
+    aria-label={`Reclasificar ${patientName}`}
+  >
+    <option value="">Sin cambio</option>
+    {SPECIALTY_OPTIONS.map(option => (
+      <option key={option} value={option}>
+        {option}
+      </option>
+    ))}
+  </select>
+);

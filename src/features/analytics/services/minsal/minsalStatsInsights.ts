@@ -4,9 +4,17 @@ import type {
   MinsalComparisonSummary,
 } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
-import { Specialty } from '@/types/domain/patientClassification';
+import {
+  getStatisticalDischarges,
+  getActiveTransfers,
+  getActiveCma,
+} from '@/domain/movements/movementTombstonePolicy';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { documentIdentityKey } from '@/utils/rutUtils';
+import { resolveMovementDocumentType } from '@/types/domain/movements';
+import { normalizeMovementReportingSnapshot } from '@/services/calculations/minsal/movementCompatibility';
+import { createReportingSpecialtyResolver } from '@/services/calculations/minsal/specialtyReporting';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
-import { normalizeSpecialty } from '@/services/calculations/minsal/normalization';
 
 export const resolvePreviousMinsalPeriod = (
   startDate: string,
@@ -72,248 +80,108 @@ export const buildMinsalComparisonSummary = (
   ),
 });
 
-const KNOWN_SPECIALTIES = new Set<string>(Object.values(Specialty).map(value => String(value)));
-
-const isActiveMovement = (movement: { deletedAt?: unknown }): boolean =>
-  !String(movement.deletedAt || '').trim();
-
-const hasText = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim().length > 0;
-
-const createIssue = (
-  title: string,
-  description: string,
-  issue: Omit<AnalyticsDataQualityIssue, 'id' | 'title' | 'description'>
-): AnalyticsDataQualityIssue => ({
-  id: [
-    title,
-    issue.date || 'sin-fecha',
-    issue.movementKind || 'registro',
-    issue.movementId || issue.rut || issue.patientName || 'item',
-  ].join('|'),
-  title,
-  description,
-  ...issue,
-});
-
-const pushSpecialtyIssues = ({
-  issues,
-  specialty,
-  date,
-  patientName,
-  rut,
-  movementKind,
-  movementId,
-  options,
-}: {
-  issues: AnalyticsDataQualityIssue[];
-  specialty: unknown;
-  date: string;
-  patientName?: string;
-  rut?: string;
-  movementKind?: AnalyticsDataQualityIssue['movementKind'];
-  movementId?: string;
-  options: MinsalCalculationOptions;
-}) => {
-  const normalized = normalizeSpecialty(hasText(specialty) ? specialty : undefined);
-  if (normalized === 'Sin Especialidad') {
-    issues.push(
-      createIssue('Paciente sin especialidad', 'Registro clínico sin especialidad informada.', {
-        severity: 'advertencia',
-        date,
-        patientName,
-        rut,
-        movementKind,
-        movementId,
-      })
-    );
-    return;
-  }
-
-  if (options.specialtyGroupingMode === 'group-other' && !KNOWN_SPECIALTIES.has(normalized)) {
-    issues.push(
-      createIssue(
-        'Especialidad libre agrupada como Otro',
-        `La especialidad "${normalized}" se agrupa como Otro para estadística.`,
-        {
-          severity: 'info',
-          date,
-          patientName,
-          rut,
-          movementKind,
-          movementId,
-        }
-      )
-    );
-  }
-};
-
 export const buildAnalyticsDataQualityIssues = (
   records: MinsalDailyRecord[],
   options: MinsalCalculationOptions = {}
 ): AnalyticsDataQualityIssue[] => {
+  const resolveReportingSpecialty = createReportingSpecialtyResolver(options);
   const issues: AnalyticsDataQualityIssue[] = [];
-  const rutDateCounts = new Map<string, { count: number; date: string; rut: string }>();
-
-  const registerPatientDate = (date: string, rut?: string) => {
-    if (!hasText(rut)) return;
-    const key = `${rut}|${date}`;
-    const existing = rutDateCounts.get(key);
-    rutDateCounts.set(key, { count: (existing?.count ?? 0) + 1, date, rut });
-  };
-
-  records.forEach(record => {
-    Object.values(record.beds || {}).forEach(bed => {
-      if (!hasText(bed?.patientName)) return;
-      registerPatientDate(record.date, bed.rut);
-      pushSpecialtyIssues({
-        issues,
-        specialty: bed.specialty,
-        date: record.date,
-        patientName: bed.patientName,
-        rut: bed.rut,
-        movementKind: 'bed',
-        movementId: bed.bedId || bed.bedName,
-        options,
+  for (const record of records) {
+    const { date } = record;
+    const seen = new Map<string, { id?: string; admission?: string }[]>();
+    const flagged = new Set<string>();
+    function review(
+      movementKind: NonNullable<AnalyticsDataQualityIssue['movementKind']>,
+      movementId: string,
+      person: {
+        patientName?: string;
+        rut?: string;
+        clinicalEpisodeId?: string;
+        admissionDate?: string;
+        specialty?: string;
+      },
+      documentType?: 'RUT' | 'Pasaporte'
+    ) {
+      const { patientName, rut, specialty, admissionDate } = person;
+      const base = { date, movementKind, movementId, patientName, rut };
+      const add = (
+        title: string,
+        description: string,
+        severity: AnalyticsDataQualityIssue['severity'] = 'critico'
+      ) => {
+        const issue: AnalyticsDataQualityIssue = {
+          ...base,
+          id: [date, movementKind, movementId, title].join('|'),
+          severity,
+          title,
+          description,
+        };
+        issues.push(issue);
+        return issue;
+      };
+      const key = documentIdentityKey(rut, documentType);
+      if (key && !flagged.has(key)) {
+        const events = seen.get(key) ?? [];
+        const id = resolveAccreditedClinicalEpisodeId(person);
+        // A discharge and a new admission can legitimately share a census day.
+        const repeats = events.some(previous =>
+          id && previous.id
+            ? id === previous.id
+            : !admissionDate || !previous.admission || admissionDate === previous.admission
+        );
+        if (repeats) {
+          flagged.add(key);
+          add(
+            'Posible duplicado',
+            'Revisa si los movimientos corresponden al mismo ingreso.',
+            'advertencia'
+          );
+        }
+        events.push({ id, admission: admissionDate });
+        seen.set(key, events);
+      }
+      const resolution = resolveReportingSpecialty({
+        specialty: typeof specialty === 'string' ? specialty : undefined,
+        movementKind: movementKind === 'bed' ? undefined : movementKind,
+        movementId,
+        date,
       });
-    });
-
-    (record.discharges || []).filter(isActiveMovement).forEach(discharge => {
-      registerPatientDate(record.date, discharge.rut);
-      pushSpecialtyIssues({
-        issues,
-        specialty: discharge.specialty,
-        date: record.date,
-        patientName: discharge.patientName,
-        rut: discharge.rut,
-        movementKind: 'discharge',
-        movementId: discharge.id,
-        options,
-      });
-      if (!hasText(discharge.movementDate)) {
-        issues.push(
-          createIssue(
-            'Egreso sin fecha explícita',
-            'El cálculo usa la fecha del censo como fecha de egreso.',
-            {
-              severity: 'advertencia',
-              date: record.date,
-              patientName: discharge.patientName,
-              rut: discharge.rut,
-              movementKind: 'discharge',
-              movementId: discharge.id,
-            }
-          )
+      if (resolution.reportingSpecialty === 'Sin Especialidad') {
+        const issue = add(
+          'Paciente sin especialidad',
+          'Falta la especialidad para el informe.',
+          'advertencia'
         );
+        if (movementKind !== 'bed' && movementId)
+          issue.reclassify = { date, movementKind, movementId };
       }
-      if (
-        hasText(discharge.admissionDate) &&
-        calculateDischargeStayDays(
-          discharge.admissionDate,
-          discharge.movementDate || record.date
-        ) === null
-      ) {
-        issues.push(
-          createIssue('Estadía imposible', 'La fecha de ingreso ocurre después del egreso.', {
-            severity: 'critico',
-            date: record.date,
-            patientName: discharge.patientName,
-            rut: discharge.rut,
-            movementKind: 'discharge',
-            movementId: discharge.id,
-          })
-        );
-      }
-    });
-
-    (record.transfers || []).filter(isActiveMovement).forEach(transfer => {
-      registerPatientDate(record.date, transfer.rut);
-      pushSpecialtyIssues({
-        issues,
-        specialty: transfer.specialty,
-        date: record.date,
-        patientName: transfer.patientName,
-        rut: transfer.rut,
-        movementKind: 'transfer',
-        movementId: transfer.id,
-        options,
-      });
-      if (!hasText(transfer.movementDate)) {
-        issues.push(
-          createIssue(
-            'Traslado sin fecha explícita',
-            'El cálculo usa la fecha del censo como fecha de traslado.',
-            {
-              severity: 'advertencia',
-              date: record.date,
-              patientName: transfer.patientName,
-              rut: transfer.rut,
-              movementKind: 'transfer',
-              movementId: transfer.id,
-            }
-          )
-        );
-      }
-      if (
-        hasText(transfer.admissionDate) &&
-        calculateDischargeStayDays(transfer.admissionDate, transfer.movementDate || record.date) ===
-          null
-      ) {
-        issues.push(
-          createIssue('Estadía imposible', 'La fecha de ingreso ocurre después del traslado.', {
-            severity: 'critico',
-            date: record.date,
-            patientName: transfer.patientName,
-            rut: transfer.rut,
-            movementKind: 'transfer',
-            movementId: transfer.id,
-          })
-        );
-      }
-    });
-
-    (record.cma || []).filter(isActiveMovement).forEach(item => {
-      registerPatientDate(record.date, item.rut);
-      pushSpecialtyIssues({
-        issues,
-        specialty: item.specialty,
-        date: record.date,
-        patientName: item.patientName,
-        rut: item.rut,
-        movementKind: 'cma',
-        movementId: item.id,
-        options,
-      });
-      if (!hasText(item.interventionType)) {
-        issues.push(
-          createIssue(
-            'CMA/PMA sin tipo de intervención',
-            'El evento no distingue Cirugía Mayor Ambulatoria de Procedimiento Médico Ambulatorio.',
-            {
-              severity: 'critico',
-              date: record.date,
-              patientName: item.patientName,
-              rut: item.rut,
-              movementKind: 'cma',
-              movementId: item.id,
-            }
-          )
-        );
-      }
-    });
-  });
-
-  rutDateCounts.forEach(({ count, date, rut }) => {
-    if (count > 1) {
-      issues.push(
-        createIssue('Duplicado por RUT y fecha', 'Hay más de un evento para el mismo RUT y día.', {
-          severity: 'advertencia',
-          date,
-          rut,
-        })
-      );
+      return add;
     }
-  });
-
+    for (const [bedId, bed] of Object.entries(record.beds ?? {})) {
+      if (bed?.patientName?.trim() && !bed.isBlocked) review('bed', bedId, bed, bed.documentType);
+    }
+    for (const [kind, movements] of [
+      ['discharge', getStatisticalDischarges(record.discharges)],
+      ['transfer', getActiveTransfers(record.transfers)],
+    ] as const) {
+      for (const movement of movements) {
+        const snapshot = normalizeMovementReportingSnapshot(movement);
+        const add = review(kind, movement.id, snapshot, resolveMovementDocumentType(movement));
+        if (
+          snapshot.admissionDate &&
+          calculateDischargeStayDays(snapshot.admissionDate, movement.movementDate || date) === null
+        )
+          add('Estadía imposible', 'Revisa la fecha de ingreso y la fecha de salida.');
+      }
+    }
+    for (const item of getActiveCma(record.cma)) {
+      const add = review('cma', item.id, item, resolveMovementDocumentType(item));
+      if (!item.interventionType?.trim())
+        add(
+          'CMA/PMA sin tipo de intervención',
+          'Revisa si corresponde a una cirugía o a un procedimiento ambulatorio.'
+        );
+    }
+  }
   return issues;
 };

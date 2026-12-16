@@ -174,6 +174,11 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
 
     await waitFor(() => expect(mockDownloadBlob).toHaveBeenCalledTimes(1));
     const blob = mockDownloadBlob.mock.calls[0]?.[0] as Blob;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlobAsBuffer(blob));
+    const series = workbook.getWorksheet('Serie Temporal');
+    expect(series?.getCell('A2').value).toBe(recordDate);
+    expect(series?.getCell('F2').value).toBe(1);
     await expect(readSpecialtyDischargeRows(blob)).resolves.toEqual([['Cirugía', 1]]);
   });
 
@@ -601,5 +606,43 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+
+  it('corrects a missing specialty from traceability and clears the issue after verification', async () => {
+    const source = {
+      ...syntheticRecord,
+      discharges: syntheticRecord.discharges.map(d => ({ ...d, specialty: '' })),
+    };
+    mockFetchRecordsRangeSorted.mockResolvedValue([source]);
+    mockFetchReclassifications.mockResolvedValue([]);
+    mockSaveReclassification.mockImplementationOnce(async () => {
+      mockFetchReclassifications.mockResolvedValue([syntheticReclassification]);
+    });
+    renderAnalyticsView();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Trazabilidad' }));
+    const select = await screen.findByRole('combobox', { name: /Reclasificar Paciente Sintético/ });
+    fireEvent.change(select, { target: { value: 'Cirugía' } });
+    await waitFor(() =>
+      expect(mockSaveReclassification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: recordDate,
+          movementKind: 'discharge',
+          movementId: 'd-synthetic-1',
+          reportingSpecialty: 'Cirugía',
+        })
+      )
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Paciente sin especialidad')).not.toBeInTheDocument()
+    );
+    expect(await screen.findByText('Cirugía')).toBeInTheDocument();
+    expect(source.discharges[0].specialty).toBe('');
+    const button = screen.getByRole('button', { name: /Exportar Excel/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(mockDownloadBlob).toHaveBeenCalledTimes(1));
+    await expect(readSpecialtyDischargeRows(mockDownloadBlob.mock.calls[0][0])).resolves.toEqual([
+      ['Cirugía', 1],
+    ]);
   });
 });

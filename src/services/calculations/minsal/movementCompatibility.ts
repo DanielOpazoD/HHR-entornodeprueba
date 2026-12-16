@@ -11,7 +11,7 @@ export interface ReportingMovementSnapshot {
   };
 }
 
-const resolveTraceabilityDiagnosis = (value: unknown): string | undefined => {
+export const resolveTraceabilityDiagnosis = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;
   const diagnosis = value.trim();
   return diagnosis || undefined;

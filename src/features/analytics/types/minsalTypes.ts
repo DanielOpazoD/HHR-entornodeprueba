@@ -39,6 +39,7 @@ export interface AnalyticsSpecialtyReclassificationRecord {
 export type AnalyticsDataQualityIssueSeverity = 'critico' | 'advertencia' | 'info';
 
 export interface AnalyticsDataQualityIssue {
+  reclassify?: { date: string; movementId: string; movementKind: MinsalMovementKind };
   id: string;
   severity: AnalyticsDataQualityIssueSeverity;
   title: string;

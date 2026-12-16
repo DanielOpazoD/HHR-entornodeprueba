@@ -7,10 +7,7 @@ import { useMemo, useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
 import type { SaveAnalyticsSpecialtyReclassificationRequest } from '@/features/analytics/services/analyticsSpecialtyReclassificationService';
-import {
-  calculateMinsalStats as calculateMinsalStatsLocal,
-  generateDailyTrend,
-} from '@/features/analytics/services/minsalStatsCalculator';
+import { calculateMinsalStats as calculateMinsalStatsLocal } from '@/features/analytics/services/minsalStatsCalculator';
 import { resolveDisplayedMinsalStats } from '@/features/analytics/controllers/minsalAnalyticsPresentationController';
 import {
   isRemoteStatsQueryVerified,
@@ -19,19 +16,14 @@ import {
   resolveRemoteStatsWarning,
 } from '@/features/analytics/controllers/minsalStatsVerificationController';
 import { fetchRemoteMinsalStatsSnapshot } from '@/features/analytics/controllers/minsalStatsQueryController';
-import {
-  buildAnalyticsDataQualityIssues,
-  buildMinsalComparisonSummary,
-} from '@/features/analytics/services/minsal/minsalStatsInsights';
+import { buildMinsalComparisonSummary } from '@/features/analytics/services/minsal/minsalStatsInsights';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import type {
-  DailyStatsSnapshot,
   MinsalCalculationOptions,
   MinsalStatistics,
   SpecialtyReclassification,
 } from '@/types/domain/minsal';
 import {
-  AnalyticsDataQualityIssue,
   DateRangeConfig,
   DateRangePreset,
   MinsalComparisonSummary,
@@ -42,7 +34,6 @@ import { useMinsalSpecialtyReclassifications } from './useMinsalSpecialtyReclass
 
 interface UseMinsalStatsResult {
   stats: MinsalStatistics | null;
-  trendData: DailyStatsSnapshot[];
   allRecords: DailyRecord[];
   dateRange: DateRangeConfig;
   setPreset: (preset: DateRangePreset) => void;
@@ -53,7 +44,6 @@ interface UseMinsalStatsResult {
   error: string | null;
   refresh: () => Promise<void>;
   comparison: MinsalComparisonSummary | null;
-  dataQualityIssues: AnalyticsDataQualityIssue[];
   reclassifications: SpecialtyReclassification[];
   reclassificationsError: string | null;
   remoteStatsWarning: string | null;
@@ -65,9 +55,11 @@ interface UseMinsalStatsResult {
   isSavingReclassification: boolean;
 }
 
+const defaultOptions: MinsalCalculationOptions = {};
+
 export function useMinsalStats(
   initialPreset: DateRangePreset = 'lastMonth',
-  calculationOptions: MinsalCalculationOptions = {}
+  calculationOptions: MinsalCalculationOptions = defaultOptions
 ): UseMinsalStatsResult {
   const queryClient = useQueryClient();
   const hospitalId = getActiveHospitalId();
@@ -162,11 +154,6 @@ export function useMinsalStats(
     [allPeriodReclassifications, calculationOptions]
   );
 
-  const trendData = useMemo(
-    () => (currentRangeRecords.length === 0 ? [] : generateDailyTrend(currentRangeRecords)),
-    [currentRangeRecords]
-  );
-
   const localRangeStats = useMemo(
     () =>
       currentRangeRecords.length === 0
@@ -200,9 +187,9 @@ export function useMinsalStats(
     () =>
       resolveDisplayedMinsalStats({
         localStats: localRangeStats,
-        remoteStats: remoteStats ?? localFallbackStats,
+        remoteStats,
       }),
-    [localFallbackStats, localRangeStats, remoteStats]
+    [localRangeStats, remoteStats]
   );
 
   const error = useMemo(
@@ -300,11 +287,6 @@ export function useMinsalStats(
     [previousLocalStats, stats]
   );
 
-  const dataQualityIssues = useMemo(
-    () => buildAnalyticsDataQualityIssues(currentRangeRecords, effectiveCalculationOptions),
-    [currentRangeRecords, effectiveCalculationOptions]
-  );
-
   const refresh = useCallback(async () => {
     if (manualRefreshKeysRef.current.has(remoteStatsKeyHash)) return;
     requestServerRefresh();
@@ -329,7 +311,6 @@ export function useMinsalStats(
 
   return {
     stats,
-    trendData,
     allRecords: currentRangeRecords,
     dateRange,
     setPreset,
@@ -343,7 +324,6 @@ export function useMinsalStats(
     isRefreshing,
     refresh,
     comparison,
-    dataQualityIssues,
     reclassifications,
     reclassificationsError,
     remoteStatsWarning,
