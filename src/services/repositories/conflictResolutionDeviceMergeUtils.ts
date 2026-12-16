@@ -1,3 +1,4 @@
+import { isPlainObject } from '@/utils/recordGuards';
 import { ConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
 
 export type DeviceDetailsLike = Record<string, { removalDate?: unknown } | undefined>;
@@ -20,10 +21,11 @@ const resolveLocallyRetiredDevices = (
   localDeviceHistory: DeviceHistoryLike | undefined
 ): Set<string> => {
   const retired = new Set<string>();
-  devices.forEach(device => {
+  new Set(devices).forEach(device => {
     const removalDate = localDeviceDetails?.[device]?.removalDate;
     if (String(removalDate || '').trim()) {
       retired.add(device);
+      return;
     }
 
     const historyForDevice = (localDeviceHistory || []).filter(item => item?.type === device);
@@ -39,6 +41,20 @@ const resolveLocallyRetiredDevices = (
   return retired;
 };
 
+export const explicitPatientDevices = (
+  local: string[],
+  path: string,
+  traceContext?: ConflictResolutionTraceContext
+): string[] => {
+  traceContext?.add({
+    path,
+    strategy: 'copy_local_value',
+    winner: 'local',
+    reason: 'explicit_local_active_devices',
+  });
+  return normalizeDeviceList(local);
+};
+
 export const mergePatientDevices = (
   remote: string[] = [],
   local: string[] = [],
@@ -49,26 +65,14 @@ export const mergePatientDevices = (
   path = '',
   isExplicitlyChangedDeviceList = false
 ): string[] => {
+  if (isExplicitlyChangedDeviceList) return explicitPatientDevices(local, path, traceContext);
   const localDevices = normalizeDeviceList(local);
-
-  if (isExplicitlyChangedDeviceList) {
-    traceContext?.add({
-      path,
-      strategy: 'copy_local_value',
-      winner: 'local',
-      reason: 'explicit_local_active_devices',
-    });
-    return localDevices;
-  }
-
   const remoteDevices = normalizeDeviceList(remote);
   const retiredDevices = resolveLocallyRetiredDevices(
     [...remoteDevices, ...localDevices],
     localDeviceDetails,
     localDeviceHistory
   );
-  const activeRemoteDevices = remoteDevices.filter(device => !retiredDevices.has(device));
-  const activeLocalDevices = localDevices.filter(device => !retiredDevices.has(device));
 
   traceContext?.add({
     path,
@@ -81,5 +85,16 @@ export const mergePatientDevices = (
         : 'active_devices_prefer_remote_snapshot',
   });
 
-  return preferLocal ? activeLocalDevices : activeRemoteDevices;
+  return (preferLocal ? localDevices : remoteDevices).filter(device => !retiredDevices.has(device));
+};
+
+export const filterDeviceDetailsToActiveOrRetired = (patient: Record<string, unknown>): void => {
+  if (!isPlainObject(patient.deviceDetails)) return;
+  const active = new Set(Array.isArray(patient.devices) ? patient.devices.map(String) : []);
+  patient.deviceDetails = Object.fromEntries(
+    Object.entries(patient.deviceDetails).filter(
+      ([device, details]) =>
+        active.has(device) || (isPlainObject(details) && String(details.removalDate || '').trim())
+    )
+  );
 };

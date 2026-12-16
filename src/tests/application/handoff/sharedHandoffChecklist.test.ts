@@ -7,8 +7,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import { parseDailyRecordWithDefaults, safeParseDailyRecord } from '@/schemas/zodSafeParsers';
 import { addStaffAndChecklist, addNovedadesSection } from '@/services/pdf/handoffPdfLayoutSections';
-import { createConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
-import { mergeRecordObjectFields } from '@/services/repositories/conflictResolutionRecordObjectMergeUtils';
+import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 
 const notifyError = vi.hoisted(() => vi.fn());
 vi.mock('@/context/UIContext', () => ({ useNotification: () => ({ error: notifyError }) }));
@@ -110,12 +109,7 @@ describe('shared nursing handoff checklist', () => {
     const local = createDailyRecordFixture({
       handoffSharedChecklist: { crashCartCode: shared.crashCartCode },
     });
-    const result = mergeRecordObjectFields(
-      remote,
-      local,
-      true,
-      createConflictResolutionTraceContext()
-    );
+    const result = resolveDailyRecordConflict(remote, local);
     expect(result.handoffSharedChecklist).toEqual(shared);
   });
 

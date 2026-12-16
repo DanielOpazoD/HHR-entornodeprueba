@@ -3,8 +3,7 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { applyPatches } from '@/utils/patchUtils';
 import {
   CONFLICT_RESOLUTION_POLICY_VERSION,
-  RECORD_STRUCTURAL_FIELDS,
-  decideScalarByPolicy,
+  mergeRayenSyncHistory,
 } from '@/services/repositories/conflictResolutionPolicy';
 import {
   getValueAtPath,
@@ -17,24 +16,25 @@ import {
   ConflictResolutionTrace,
   ConflictResolutionTraceContext,
   createConflictResolutionTraceContext,
-  traceFromScalarDecision,
+  resolveScalarWithTrace,
 } from '@/services/repositories/conflictResolutionTrace';
 import {
-  ID_BASED_ARRAY_FIELDS,
-  UNIQUE_ARRAY_FIELDS,
+  mergeObject,
   mergeArrayById,
   mergeBeds,
   mergeUniquePrimitiveArray,
   mergePatientData,
 } from '@/services/repositories/conflictResolutionMergeUtils';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
-import { mergeRecordObjectFields } from '@/services/repositories/conflictResolutionRecordObjectMergeUtils';
-import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
-import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
 import {
+  isMovementField,
+  type MovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import { buildCompatibleDayShiftStaffingMirror } from '@/services/staff/dailyRecordStaffing';
+import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
+import {
+  type StaffingField,
   STAFFING_SLOT_ARRAY_FIELDS,
-  buildMergedDayShiftStaffingMirror,
-  resolveCanonicalDayShiftNurses,
   resolveStaffingSlotArray,
 } from '@/services/repositories/conflictResolutionStaffingMergeUtils';
 import { resolvePathValueWithMatrix } from '@/services/repositories/conflictResolutionPathMatrix';
@@ -70,7 +70,11 @@ export const resolveDailyRecordConflictWithTrace = (
       ? resolveWholeRecord(remote, local, traceContext)
       : resolveByChangedPaths(remote, local, changedPaths, traceContext);
   return {
-    record: adoptRemoteClinicalDerivedState(remote, resolved, traceContext),
+    record: adoptRemoteClinicalDerivedState(
+      remote,
+      normalizeMovementBedConsistency(resolved).record,
+      traceContext
+    ),
     trace: {
       policyVersion: CONFLICT_RESOLUTION_POLICY_VERSION,
       entries: traceContext.entries,
@@ -100,6 +104,17 @@ const adoptRemoteClinicalDerivedState = (
   return adopted;
 };
 
+const HANDOFF_OBJECT_FIELDS = [
+  'handoffSharedChecklist',
+  'handoffDayChecklist',
+  'handoffNightChecklist',
+  'medicalHandoffBySpecialty',
+  'medicalSignature',
+  'medicalSignatureByScope',
+  'medicalHandoffSentAtByScope',
+  'medicalSignatureLinkTokenByScope',
+] as const;
+
 const resolveWholeRecord = (
   remote: DailyRecord,
   local: DailyRecord,
@@ -110,57 +125,30 @@ const resolveWholeRecord = (
   const preferLocal = localTs >= remoteTs;
   const preferred = preferLocal ? local : remote;
   const secondary = preferLocal ? remote : local;
-  const resolvedNursesDayShift = resolveCanonicalDayShiftNurses(
-    remote,
-    local,
-    preferLocal,
-    traceContext
-  );
+  const staffing = (field: StaffingField) =>
+    resolveStaffingSlotArray(remote, local, field, preferLocal, traceContext);
+  const movements = <K extends MovementField>(field: K) =>
+    mergeMovementArrayById<DailyRecord[K][number]>(
+      remote[field],
+      local[field],
+      preferLocal,
+      traceContext,
+      field
+    );
+  const nursesDayShift = staffing('nursesDayShift');
 
-  const resolved: DailyRecord = {
-    ...secondary,
-    ...preferred,
+  const structural = {
     date: remote.date || local.date,
     beds: mergeBeds(remote.beds, local.beds, preferLocal, traceContext, 'beds'),
-    discharges: mergeMovementArrayById(
-      remote.discharges,
-      local.discharges,
-      preferLocal,
-      traceContext,
-      'discharges'
-    ),
-    transfers: mergeMovementArrayById(
-      remote.transfers,
-      local.transfers,
-      preferLocal,
-      traceContext,
-      'transfers'
-    ),
-    cma: mergeMovementArrayById(remote.cma, local.cma, preferLocal, traceContext, 'cma'),
-    // Keep legacy `nurses` only as a compatibility mirror of the canonical day shift array.
-    nurses: [...resolvedNursesDayShift],
-    nursesDayShift: resolvedNursesDayShift,
-    nursesNightShift: resolveStaffingSlotArray(
-      remote,
-      local,
-      'nursesNightShift',
-      preferLocal,
-      traceContext
-    ),
-    tensDayShift: resolveStaffingSlotArray(
-      remote,
-      local,
-      'tensDayShift',
-      preferLocal,
-      traceContext
-    ),
-    tensNightShift: resolveStaffingSlotArray(
-      remote,
-      local,
-      'tensNightShift',
-      preferLocal,
-      traceContext
-    ),
+    discharges: movements('discharges'),
+    transfers: movements('transfers'),
+    cma: movements('cma'),
+    // Legacy nurses mirrors the day shift without sharing its mutable array.
+    nurses: [...nursesDayShift],
+    nursesDayShift,
+    nursesNightShift: staffing('nursesNightShift'),
+    tensDayShift: staffing('tensDayShift'),
+    tensNightShift: staffing('tensNightShift'),
     activeExtraBeds: mergeUniquePrimitiveArray(
       remote.activeExtraBeds || [],
       local.activeExtraBeds || [],
@@ -175,25 +163,33 @@ const resolveWholeRecord = (
       traceContext,
       'rayenBedCollisionResolutions'
     ),
-    ...mergeRecordObjectFields(remote, local, preferLocal, traceContext),
+    ...Object.fromEntries(
+      HANDOFF_OBJECT_FIELDS.map(key => [
+        key,
+        mergeObject(remote[key], local[key], preferLocal, traceContext, key),
+      ])
+    ),
     lastUpdated: toIso(Math.max(remoteTs, localTs)),
   };
 
-  const scalarFields: Record<string, unknown> = {};
+  const resolved: DailyRecord & Record<string, unknown> = {
+    ...secondary,
+    ...preferred,
+    ...structural,
+  };
   const scalarKeys = new Set([...Object.keys(remote), ...Object.keys(local)]);
   scalarKeys.forEach(key => {
-    if (RECORD_STRUCTURAL_FIELDS.has(key)) return;
-    const decision = decideScalarByPolicy(
+    if (Object.hasOwn(structural, key)) return;
+    resolved[key] = resolveScalarWithTrace(
       key,
       readField(remote, key),
       readField(local, key),
-      preferLocal
+      preferLocal,
+      traceContext
     );
-    scalarFields[key] = decision.value;
-    traceContext.add(traceFromScalarDecision(key, decision));
   });
 
-  return normalizeMovementBedConsistency(Object.assign(resolved, scalarFields)).record;
+  return resolved;
 };
 
 const resolveByChangedPaths = (
@@ -205,15 +201,11 @@ const resolveByChangedPaths = (
   const patches: DailyRecordPatch = {};
 
   for (const path of changedPaths) {
-    if (path === '*') {
-      return resolveWholeRecord(remote, local, traceContext);
-    }
-
     const [root = '', second, third] = path.split('.');
 
     if (root === 'beds') {
       if (!second) {
-        (patches as Record<string, unknown>).beds = mergeBeds(
+        patches.beds = mergeBeds(
           remote.beds,
           local.beds,
           true,
@@ -232,7 +224,7 @@ const resolveByChangedPaths = (
       if (!third) {
         const remoteBed = remote.beds[second];
         const localBed = local.beds[second];
-        (patches as Record<string, unknown>)[`beds.${second}`] = mergePatientData(
+        patches[`beds.${second}`] = mergePatientData(
           remoteBed,
           localBed,
           true,
@@ -245,44 +237,43 @@ const resolveByChangedPaths = (
         continue;
       }
 
-      const patchValue = resolvePathValueWithMatrix(remote, local, path, traceContext);
-      (patches as Record<string, unknown>)[path] = patchValue;
+      patches[path] = resolvePathValueWithMatrix(remote, local, path, traceContext);
       continue;
     }
 
-    if (ID_BASED_ARRAY_FIELDS.has(root)) {
-      (patches as Record<string, unknown>)[root] = mergeMovementArrayById<unknown>(
-        remote[root],
-        local[root],
-        true,
-        traceContext,
-        root
-      );
+    if (isMovementField(root) || root === 'rayenBedCollisionResolutions') {
+      Object.assign(patches, {
+        [root]: mergeMovementArrayById<unknown>(
+          remote[root],
+          local[root],
+          true,
+          traceContext,
+          root
+        ),
+      });
       continue;
     }
 
     if (root === 'nurses' || root === 'nursesDayShift') {
-      Object.assign(
-        patches as Record<string, unknown>,
-        buildMergedDayShiftStaffingMirror(remote, local, traceContext)
-      );
-      continue;
-    }
-
-    if (STAFFING_SLOT_ARRAY_FIELDS.has(root)) {
-      (patches as Record<string, unknown>)[root] = resolveStaffingSlotArray(
+      const day = resolveStaffingSlotArray(
         remote,
         local,
-        root,
+        'nursesDayShift',
         true,
         traceContext,
         true
       );
+      Object.assign(patches, buildCompatibleDayShiftStaffingMirror(day));
+      continue;
+    }
+    const shift = STAFFING_SLOT_ARRAY_FIELDS.find(field => field === root);
+    if (shift) {
+      patches[shift] = resolveStaffingSlotArray(remote, local, shift, true, traceContext, true);
       continue;
     }
 
-    if (UNIQUE_ARRAY_FIELDS.has(root)) {
-      (patches as Record<string, unknown>)[root] = mergeUniquePrimitiveArray(
+    if (root === 'activeExtraBeds') {
+      patches[root] = mergeUniquePrimitiveArray(
         remote[root] || [],
         local[root] || [],
         true,
@@ -293,10 +284,7 @@ const resolveByChangedPaths = (
     }
 
     if (root === 'rayenSyncHistory') {
-      (patches as Record<string, unknown>)[root] = mergeRayenSyncHistory(
-        remote.rayenSyncHistory,
-        local.rayenSyncHistory
-      );
+      patches[root] = mergeRayenSyncHistory(remote.rayenSyncHistory, local.rayenSyncHistory);
       traceContext.add({
         path: root,
         strategy: 'merge_array_by_id',
@@ -306,17 +294,16 @@ const resolveByChangedPaths = (
       continue;
     }
 
-    const decision = decideScalarByPolicy(
+    patches[path] = resolveScalarWithTrace(
       path,
       getValueAtPath(remote, path),
       getValueAtPath(local, path),
-      true
+      true,
+      traceContext
     );
-    (patches as Record<string, unknown>)[path] = decision.value;
-    traceContext.add(traceFromScalarDecision(path, decision));
   }
 
   const merged = applyPatches(remote, patches);
   merged.lastUpdated = toIso(Math.max(toMillis(remote.lastUpdated), toMillis(local.lastUpdated)));
-  return normalizeMovementBedConsistency(merged).record;
+  return merged;
 };

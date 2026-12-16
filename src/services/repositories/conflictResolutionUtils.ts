@@ -1,4 +1,3 @@
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { isPlainObject } from '@/utils/recordGuards';
 
 export { isPlainObject };
@@ -90,6 +89,21 @@ export const hasSameValuesAtPaths = (
     hasSameComparableValue(getValueAtPath(source, path), expected)
   );
 
+// Map keeps each ID's first position and last value. Items without an ID use their full contents.
+export const indexItemsById = <T>(...lists: T[][]): Map<string, T> => {
+  const items = new Map<string, T>();
+  for (const list of lists) {
+    list.forEach(item => {
+      const id =
+        item && typeof item === 'object' && 'id' in item
+          ? String(item.id ?? JSON.stringify(item))
+          : JSON.stringify(item);
+      items.set(id, item);
+    });
+  }
+  return items;
+};
+
 export const normalizeChangedPaths = (changedPaths?: string[]): string[] => {
   if (!changedPaths || changedPaths.length === 0) return [];
   return Array.from(new Set(changedPaths.map(path => path.trim()).filter(Boolean)));
@@ -112,14 +126,3 @@ export const isPrimitive = (value: unknown): value is string | number | boolean 
  */
 export const readField = (source: object, key: string): unknown =>
   Reflect.get(Object(source), key, source);
-
-/**
- * Day-record fields merged by one rule. `has` narrows a run-time key to one of them, so the caller
- * reads the field with its declared type and a renamed field stops compiling.
- */
-export const dailyRecordFieldSet = <const Field extends keyof DailyRecord>(
-  fields: readonly Field[]
-) => {
-  const names: ReadonlySet<string> = new Set(fields);
-  return { has: (key: string): key is Field => names.has(key) };
-};

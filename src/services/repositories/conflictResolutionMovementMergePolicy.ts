@@ -1,22 +1,14 @@
 import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import type { ConflictResolutionTraceContext } from '@/services/repositories/conflictResolutionTrace';
-import { hasSameComparableValue } from '@/services/repositories/conflictResolutionUtils';
+import {
+  hasSameComparableValue,
+  indexItemsById,
+} from '@/services/repositories/conflictResolutionUtils';
 
-/** A movement's identity in its list: its id, or the whole item when it has none. */
-export const resolveItemId = (item: unknown): string => {
-  if (item && typeof item === 'object' && 'id' in item) {
-    return String((item as { id?: string | number }).id ?? JSON.stringify(item));
-  }
-  return JSON.stringify(item);
-};
-
-const indexMovementsByExplicitId = <T>(
-  raw: unknown
-): { byId: Map<string, T>; order: string[] } | null => {
+const indexMovementsByExplicitId = <T>(raw: unknown): Map<string, T> | null => {
   const items = raw == null ? [] : Array.isArray(raw) ? (raw as T[]) : null;
   if (!items) return null;
   const byId = new Map<string, T>();
-  const order: string[] = [];
   for (const item of items) {
     if (!item || typeof item !== 'object' || Array.isArray(item) || !('id' in item)) {
       return null;
@@ -30,9 +22,8 @@ const indexMovementsByExplicitId = <T>(
           : '';
     if (!id || byId.has(id)) return null;
     byId.set(id, item);
-    order.push(id);
   }
-  return { byId, order };
+  return byId;
 };
 
 /**
@@ -51,32 +42,23 @@ export const reconcileMovementListThreeWay = <T = Record<string, unknown>>(
   const incoming = indexMovementsByExplicitId<T>(incomingRaw);
   if (!base || !stored || !incoming) return null;
 
-  const unionOrder: string[] = [...stored.order];
-  for (const id of incoming.order) {
-    if (!stored.byId.has(id)) unionOrder.push(id);
-  }
-
+  const unionOrder = new Set([...stored.keys(), ...incoming.keys()]);
   const merged: T[] = [];
   for (const id of unionOrder) {
-    const baseItem = base.byId.get(id);
-    const storedItem = stored.byId.get(id);
-    const incomingItem = incoming.byId.get(id);
-    const incomingChanged = !hasSameComparableValue(incomingItem, baseItem);
-    const storedChanged = !hasSameComparableValue(storedItem, baseItem);
-
-    if (!incomingChanged) {
+    const baseItem = base.get(id);
+    const storedItem = stored.get(id);
+    const incomingItem = incoming.get(id);
+    // If both sides edited the same movement they must agree, including on removal.
+    if (
+      hasSameComparableValue(incomingItem, baseItem) ||
+      hasSameComparableValue(storedItem, incomingItem)
+    ) {
       if (storedItem !== undefined) merged.push(storedItem);
-      continue;
-    }
-    if (!storedChanged) {
+    } else if (hasSameComparableValue(storedItem, baseItem)) {
       if (incomingItem !== undefined) merged.push(incomingItem);
-      continue;
+    } else {
+      return null;
     }
-    if (hasSameComparableValue(storedItem, incomingItem)) {
-      if (storedItem !== undefined) merged.push(storedItem);
-      continue;
-    }
-    return null;
   }
 
   return merged;
@@ -89,46 +71,6 @@ const chooseMovementByPolicy = <T>(remote: T, local: T, preferLocal: boolean): T
   if (remoteDeleted && !localDeleted) return remote;
   if (localDeleted && !remoteDeleted) return local;
   return preferLocal ? local : remote;
-};
-
-const mergeMovementUnionById = <T>(
-  remote: T[] = [],
-  local: T[] = [],
-  preferLocal: boolean
-): T[] => {
-  const remoteById = new Map<string, T>();
-  const localById = new Map<string, T>();
-  const seen = new Set<string>();
-  const sequence: string[] = [];
-
-  const remember = (id: string) => {
-    if (!seen.has(id)) {
-      seen.add(id);
-      sequence.push(id);
-    }
-  };
-
-  remote.forEach(item => {
-    const id = resolveItemId(item);
-    remoteById.set(id, item);
-    remember(id);
-  });
-  local.forEach(item => {
-    const id = resolveItemId(item);
-    localById.set(id, item);
-    remember(id);
-  });
-
-  return sequence
-    .map(id => {
-      const remoteItem = remoteById.get(id);
-      const localItem = localById.get(id);
-      if (remoteItem && localItem) {
-        return chooseMovementByPolicy(remoteItem, localItem, preferLocal);
-      }
-      return (localItem ?? remoteItem) as T | undefined;
-    })
-    .filter((item): item is T => item !== undefined);
 };
 
 export const mergeMovementArrayById = <T>(
@@ -146,5 +88,14 @@ export const mergeMovementArrayById = <T>(
       ? 'local_changed_path_preserve_remote_tombstones'
       : 'remote_snapshot_priority_preserve_local_movements',
   });
-  return mergeMovementUnionById(remote, local, preferLocal);
+  // Collapse duplicates within each snapshot before deciding which side wins a deletion.
+  const merged = indexItemsById<T | undefined>(remote);
+  for (const [id, item] of indexItemsById(local)) {
+    const stored = merged.get(id);
+    merged.set(
+      id,
+      stored && item ? chooseMovementByPolicy(stored, item, preferLocal) : (item ?? stored)
+    );
+  }
+  return Array.from(merged.values()).filter((item): item is T => item !== undefined);
 };

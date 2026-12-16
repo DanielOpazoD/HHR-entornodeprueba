@@ -134,8 +134,3 @@ export const resolveDailyRecordSyncOwnership = (path: string): DailyRecordSyncOw
   const [root] = path.split('.');
   return ROOT_OWNERSHIP[root as keyof typeof ROOT_OWNERSHIP] ?? 'default';
 };
-
-export const hasPatientFieldSyncOwnership = (
-  field: string,
-  ownership: DailyRecordSyncOwnership
-): boolean => resolvePatientFieldSyncOwnership(field) === ownership;
