@@ -22,26 +22,9 @@ export const normalizePatientNameKey = (name?: string): string =>
     .replace(/\s+/g, ' ')
     .toLocaleLowerCase();
 
-const hasContiguousTokenSequence = (haystackKey: string, needleKey: string): boolean => {
-  const haystackTokens = haystackKey.split(' ').filter(Boolean);
-  const needleTokens = needleKey.split(' ').filter(Boolean);
-  if (needleTokens.length === 0 || needleTokens.length > haystackTokens.length) {
-    return false;
-  }
-  for (let start = 0; start <= haystackTokens.length - needleTokens.length; start += 1) {
-    let matches = true;
-    for (let offset = 0; offset < needleTokens.length; offset += 1) {
-      if (haystackTokens[start + offset] !== needleTokens[offset]) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches) {
-      return true;
-    }
-  }
-  return false;
-};
+// Keys are already trimmed and whitespace-normalized. Match complete tokens only.
+const hasContiguousTokenSequence = (name: string, part: string) =>
+  (' ' + name + ' ').includes(' ' + part + ' ');
 
 const stableSerializeValue = (value: unknown, seen = new WeakSet<object>()): string => {
   if (value === null || value === undefined) return 'null';
@@ -101,7 +84,7 @@ const serializeLegacySubjectRest = (subject: Partial<PatientData>): string => {
 };
 
 const serializeNameParts = (subject: Partial<PatientData>): string =>
-  stableSerializeValue([
+  JSON.stringify([
     subject.firstName?.trim() || '',
     subject.lastName?.trim() || '',
     subject.secondLastName?.trim() || '',
@@ -166,66 +149,12 @@ export const parseLegacyUpcSubjectTuple = (
 export const isLegacyUpcSubjectIdentity = (identity: string | null): boolean =>
   parseLegacyUpcSubjectTuple(identity) !== null;
 
-const hasAnyNamedPart = (namePartsJson: string): boolean => {
-  try {
-    const [first, last, secondLast] = JSON.parse(namePartsJson) as [
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    return Boolean(
-      normalizePatientNameKey(first) ||
-      normalizePatientNameKey(last) ||
-      normalizePatientNameKey(secondLast)
-    );
-  } catch {
-    return false;
-  }
-};
-
-const areNamedPartsConsistentWithNaming = (
-  expectedNamePartsJson: string,
-  currentNamePartsJson: string,
-  currentPatientName: string
-): boolean => {
-  try {
-    const [expectedFirst, expectedLast, expectedSecondLast] = JSON.parse(expectedNamePartsJson) as [
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    const [currentFirst, currentLast, currentSecondLast] = JSON.parse(currentNamePartsJson) as [
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    const normalizedCurrentName = normalizePatientNameKey(currentPatientName);
-    const pairs: Array<[string, string]> = [
-      [expectedFirst, currentFirst],
-      [expectedLast, currentLast],
-      [expectedSecondLast, currentSecondLast],
-    ];
-    for (const [expectedPart, currentPart] of pairs) {
-      const expectedKey = normalizePatientNameKey(expectedPart);
-      if (!expectedKey) continue;
-      const currentKey = normalizePatientNameKey(currentPart);
-      if (currentKey && currentKey !== expectedKey) {
-        return false;
-      }
-      if (!hasContiguousTokenSequence(normalizedCurrentName, expectedKey)) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
-    return false;
-  }
+// The last two entries describe the source and status, not names.
+const readNameParts = (json: string) => {
+  const parts: unknown = JSON.parse(json);
+  if (!Array.isArray(parts) || parts.length !== 5 || !parts.every(part => typeof part === 'string'))
+    return null;
+  return parts.slice(0, 3).map(normalizePatientNameKey);
 };
 
 export const isSameUpcCellSubjectIdentity = (
@@ -238,25 +167,29 @@ export const isSameUpcCellSubjectIdentity = (
   if (!expectedTuple || !currentTuple) {
     return false;
   }
-  const [
-    ,
-    expectedEpisode,
-    expectedDocType,
-    expectedRut,
-    expectedName,
-    expectedNameParts,
-    expectedRest,
-  ] = expectedTuple;
-  const [, currentEpisode, currentDocType, currentRut, currentName, currentNameParts, currentRest] =
-    currentTuple;
-  return (
-    expectedName === '' &&
-    currentName !== '' &&
-    (expectedEpisode !== '' || expectedRut !== '' || hasAnyNamedPart(expectedNameParts)) &&
-    expectedEpisode === currentEpisode &&
-    expectedDocType === currentDocType &&
-    expectedRut === currentRut &&
-    expectedRest === currentRest &&
-    areNamedPartsConsistentWithNaming(expectedNameParts, currentNameParts, currentName)
-  );
+  const [, episode, docType, rut, name, parts, rest] = expectedTuple;
+  const [, nextEpisode, nextDocType, nextRut, nextName, nextParts, nextRest] = currentTuple;
+  if (
+    name ||
+    !nextName ||
+    episode !== nextEpisode ||
+    docType !== nextDocType ||
+    rut !== nextRut ||
+    rest !== nextRest
+  )
+    return false;
+  try {
+    const previous = readNameParts(parts);
+    const currentParts = readNameParts(nextParts);
+    if (!previous || !currentParts || (!episode && !rut && !previous.some(Boolean))) return false;
+    const fullName = normalizePatientNameKey(nextName);
+    return previous.every(
+      (part, index) =>
+        !part ||
+        ((!currentParts[index] || currentParts[index] === part) &&
+          hasContiguousTokenSequence(fullName, part))
+    );
+  } catch {
+    return false;
+  }
 };

@@ -4,7 +4,6 @@ import { SPECIALTY_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import type { PatientRowPatientPatch } from '@/features/census/components/patient-row/patientRowContracts';
 import {
-  findProfessionalByCatalogKey,
   findProfessionalByRayenIdentity,
   professionalCatalogKey,
 } from '@/services/staff/treatingPhysicianCatalog';
@@ -16,10 +15,7 @@ import {
 export interface ClinicalInitialBlockDraft {
   pathology: string;
   treatingPhysicianKey: string;
-  physicianTouched: boolean;
   specialtySelection: string;
-  initialPathology: string;
-  specialtyTouched: boolean;
 }
 export const isKnownSpecialtyOption = (specialty: string): boolean =>
   specialty === '' || SPECIALTY_OPTIONS.includes(specialty as (typeof SPECIALTY_OPTIONS)[number]);
@@ -38,8 +34,6 @@ export const buildClinicalInitialBlockDraft = (
 
   return {
     pathology: data.pathology || '',
-    physicianTouched: false,
-    specialtyTouched: false,
     treatingPhysicianKey: storedPhysicianDismissed
       ? ''
       : matchingProfessional
@@ -50,22 +44,21 @@ export const buildClinicalInitialBlockDraft = (
             ? `stored-name:${encodeURIComponent(data.treatingPhysicianName)}`
             : '',
     specialtySelection: isKnownSpecialty ? specialty : 'Otro',
-    initialPathology: data.pathology || '',
   };
 };
 export const buildClinicalInitialBlockPatch = (
-  draft: ClinicalInitialBlockDraft,
+  changes: Partial<ClinicalInitialBlockDraft>,
+  latest: ClinicalInitialBlockDraft,
   professionalsCatalog: ProfessionalCatalogItem[],
-  data: PatientData
-): PatientRowPatientPatch => {
-  // Compare with the opening snapshot. Other fields may have changed remotely while editing.
+  data: PatientData,
+  selected: ProfessionalCatalogItem | undefined
+): PatientRowPatientPatch | null => {
   const patch: PatientRowPatientPatch = {};
-  if (draft.pathology !== draft.initialPathology) patch.pathology = draft.pathology;
-  if (draft.specialtyTouched)
-    patch.specialty = draft.specialtySelection as PatientData['specialty'];
-  if (!draft.physicianTouched) return patch;
-
-  const key = draft.treatingPhysicianKey;
+  const { pathology, specialtySelection, treatingPhysicianKey: key } = changes;
+  if (pathology !== undefined && pathology !== latest.pathology) patch.pathology = pathology;
+  if (specialtySelection !== undefined && specialtySelection !== latest.specialtySelection)
+    patch.specialty = specialtySelection as PatientData['specialty'];
+  if (key === undefined || key === latest.treatingPhysicianKey) return patch;
   if (!key) {
     if (!data.treatingPhysicianId && !data.treatingPhysicianName) return patch;
     const current = findProfessionalByRayenIdentity(
@@ -82,13 +75,9 @@ export const buildClinicalInitialBlockPatch = (
     };
   }
 
-  const selected = findProfessionalByCatalogKey(professionalsCatalog, key);
-  patch.treatingPhysicianId = selected
-    ? selected.rayenPractitionerId
-    : key.startsWith('rayen:')
-      ? key.slice('rayen:'.length)
-      : data.treatingPhysicianId;
-  patch.treatingPhysicianName = selected?.name ?? data.treatingPhysicianName;
+  if (!selected) return null;
+  patch.treatingPhysicianId = selected.rayenPractitionerId;
+  patch.treatingPhysicianName = selected.name;
   if (isDismissedTreatingPhysician(data, { ...data, ...patch })) {
     patch.dismissedTreatingPhysician = undefined;
   }
