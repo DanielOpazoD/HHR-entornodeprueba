@@ -15,8 +15,8 @@ export interface SyncQueueFailureDecision {
   recoveryPolicy: SyncTask['recoveryPolicy'];
   error: string;
   lastErrorCode?: string;
-  lastErrorCategory?: string;
-  lastErrorSeverity?: string;
+  lastErrorCategory?: SyncTask['lastErrorCategory'];
+  lastErrorSeverity?: SyncTask['lastErrorSeverity'];
   lastErrorAction?: string;
   lastErrorAt: number;
   shouldLogPermanentFailure: boolean;
@@ -143,23 +143,8 @@ export const resolveSyncQueueFailureDecision = ({
   // En enlaces satelitales intermitentes el navegador puede creerse online
   // mientras las solicitudes vencen por red: nunca quemar presupuesto ni dejar
   // trabajo clínico en FAILED por cortes transitorios de conectividad.
-  if (isTransientConnectivityError(classification)) {
-    return {
-      status: 'PENDING',
-      retryCount: newRetryCount,
-      nextAttemptAt:
-        now +
-        computeBackoffMs(newRetryCount, baseRetryDelayMs, maxRetryDelayMs) *
-          Math.max(1, domainProfile.delayMultiplier),
-      contexts,
-      recoveryPolicy,
-      shouldLogPermanentFailure: false,
-      ...errorMeta,
-    };
-  }
-
   const retryBudget = Math.min(maxRetries, domainProfile.retryBudget);
-  if (newRetryCount >= retryBudget) {
+  if (!isTransientConnectivityError(classification) && newRetryCount >= retryBudget) {
     return {
       status: 'FAILED',
       retryCount: newRetryCount,

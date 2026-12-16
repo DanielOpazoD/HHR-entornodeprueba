@@ -14,6 +14,7 @@ vi.mock('firebase/firestore', async () => {
 
   return {
     ...actual,
+    updateDoc: vi.fn(),
     collection: vi.fn((...args: unknown[]) => ({ kind: 'collection', args })),
     doc: vi.fn((...args: unknown[]) => ({ kind: 'doc', args })),
     runTransaction: (db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
@@ -117,6 +118,24 @@ describe('updateRecordPartiallyAtomically', () => {
 
     expect(tx.set).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
+  });
+
+  it('never falls back to an unguarded plain update when the day is missing', async () => {
+    const tx = makeTx({ exists: () => false });
+    mockRunTransaction.mockImplementation((_db, fn) => fn(tx));
+    const { updateDoc } = await import('firebase/firestore');
+    await expect(
+      updateRecordPartiallyAtomically(
+        {} as never,
+        { handoffNovedadesDayShift: 'texto' },
+        '2026-07-14T10:00:00.000Z',
+        'conflict',
+        'partial update',
+        { resolvePlainPatch: () => ({}) }
+      )
+    ).rejects.toMatchObject({ code: 'not-found' });
+    expect(tx.update).not.toHaveBeenCalled();
+    expect(updateDoc).not.toHaveBeenCalled();
   });
 
   it('rejects a missing remote record instead of recreating it from an incomplete patch', async () => {
@@ -249,7 +268,7 @@ describe('updateRecordPartiallyAtomically committed base', () => {
     expect(committedAttempt.update).toHaveBeenCalledOnce();
   });
 
-  it('commits the reconciled payload returned by acceptsOtherVersion when another version wins', async () => {
+  it('commits the reconciled payload returned by resolvePlainPatch when another version wins', async () => {
     const stored = {
       lastUpdated: '2026-07-14T10:01:00.000Z',
       discharges: [
@@ -283,7 +302,7 @@ describe('updateRecordPartiallyAtomically committed base', () => {
       'partial update',
       {
         historyPolicy: 'skip',
-        acceptsOtherVersion: () => reconciled,
+        resolvePlainPatch: () => reconciled,
       }
     );
 

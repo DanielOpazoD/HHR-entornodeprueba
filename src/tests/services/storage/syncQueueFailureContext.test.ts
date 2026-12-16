@@ -30,14 +30,14 @@ const task = (overrides: Partial<SyncTask> = {}): SyncTask => ({
   syncContract: { changedPaths: ['beds.R1.pathology'], clinicalEpisodeKeys: ['synthetic-A'] },
   ...overrides,
 });
-const fail = async (captured: SyncTask) => {
+const runFailure = async (captured: SyncTask, stillOwned = true) => {
   let first = true;
   const current = { beds: { R1: patient('synthetic-B') } };
   const readCurrent = vi.fn(async () => current);
   const options = {
     store: {
       claimReadyPending: async () => (first ? ((first = false), [captured]) : []),
-      updateClaimed: async () => true,
+      updateClaimed: async (_id: number, patch: Partial<SyncTask>) => !patch.status || stillOwned,
       getDailyRecord: readCurrent,
     },
     runtime: { isOnline: () => true, onOnline: () => {}, getOwnerKey: () => null },
@@ -54,6 +54,18 @@ const fail = async (captured: SyncTask) => {
   };
   vi.mocked(saveErrorLog).mockClear();
   await createSyncQueueEngine(options as unknown as CreateSyncQueueEngineOptions).processQueue();
+  expect(readCurrent).not.toHaveBeenCalled();
+};
+it('does not report a permanent failure after another tab claimed the send', async () => {
+  await runFailure(task(), false);
+  expect(
+    vi
+      .mocked(saveErrorLog)
+      .mock.calls.some(([item]) => item.message === 'Sync task permanently failed')
+  ).toBe(false);
+});
+const fail = async (captured: SyncTask) => {
+  await runFailure(captured);
   const log = await vi.waitFor(() => {
     const entry = vi
       .mocked(saveErrorLog)
@@ -62,7 +74,6 @@ const fail = async (captured: SyncTask) => {
     expect(entry).toBeDefined();
     return entry!;
   });
-  expect(readCurrent).not.toHaveBeenCalled();
   return log;
 };
 afterEach(() => {

@@ -17,7 +17,7 @@ import {
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
 import {
   getValueAtPath,
-  hasSameValuesAtPaths,
+  hasSameComparableValue,
   normalizeChangedPaths,
 } from '@/services/repositories/conflictResolutionUtils';
 import {
@@ -52,7 +52,6 @@ import {
   assertKnownWholeRecordBase,
   assertNursingHandoffRecoveryBase,
   assertSyncQueueConcurrency,
-  buildFreshRebaseBase,
   getRemoteLastUpdated,
   isWholeRecordTask,
   validateMergedRecord,
@@ -66,8 +65,7 @@ interface ResolvedSyncRecordForTask {
   acceptedVersion?: string;
   /** Stored day this resolution read; undefined when the day does not exist yet. */
   storedData?: Record<string, unknown>;
-  /** Eligibility checked against the original task, before stripping notes or stale occupant edits. */
-  canRebasePatch?: boolean;
+  freshBase?: Pick<NonNullable<SyncTask['syncContract']>, 'expectedVersion' | 'baseRevision'>;
   /** Task narrowed after stripping edits for a bed or crib whose occupant changed. */
   stripped?: StrippedOccupantWork;
   /** Task narrowed to unapplied plain day fields for per-field replay. */
@@ -97,7 +95,7 @@ const resolveRecordForSyncTask = async (
   queuedTask: SyncTask,
   queuedRecord: DailyRecord,
   runtime: FirestoreServiceRuntimePort,
-  checks?: ReplayChecks
+  checks: ReplayChecks
 ): Promise<ResolvedSyncRecordForTask> => {
   let task = queuedTask;
   let record = queuedRecord;
@@ -108,7 +106,7 @@ const resolveRecordForSyncTask = async (
       throw new ConcurrencyError('La entrega retenida requiere revisar el censo que falta.');
     assertKnownWholeRecordBase(task);
     return {
-      record: checks?.keepStoredNoteFields(task, record, undefined) ?? record,
+      record: checks.keepStoredNoteFields(task, record, undefined) ?? record,
       resolution: 'accepted',
       acceptedVersion: record.lastUpdated,
     };
@@ -122,26 +120,24 @@ const resolveRecordForSyncTask = async (
   const contract = task.syncContract;
   const compacted = contract?.mutationIds?.some(id => id !== contract.mutationId);
   const changedPaths = contract?.changedPaths ?? [];
-  const allCompactedValuesApplied =
-    changedPaths.length > 0 &&
-    !changedPaths.includes('*') &&
-    hasSameValuesAtPaths(
-      remoteData,
-      Object.fromEntries(changedPaths.map(path => [path, getValueAtPath(record, path)]))
-    );
+  const remoteRecord = docToRecord(remoteData, record.date);
   const alreadyApplied = (): ResolvedSyncRecordForTask => ({
-    record: docToRecord(remoteData, record.date),
+    record: remoteRecord,
     resolution: 'already_applied',
     acceptedVersion: remoteLastUpdated,
     storedData: remoteData,
   });
   // Edits written for a patient who left the bed or crib never reach the next occupant (ID-05).
-  const stripped =
-    checks?.stripStaleOccupantPaths(task, record, docToRecord(remoteData, record.date)) ??
-    undefined;
+  const stripped = checks.stripStaleOccupantPaths(task, record, remoteRecord) ?? undefined;
   if (
     hasRemoteAppliedMutation(task, remoteData.meta as Record<string, unknown> | undefined) &&
-    (!compacted || allCompactedValuesApplied)
+    (!compacted ||
+      (changedPaths.length > 0 &&
+        changedPaths.every(
+          path =>
+            path !== '*' &&
+            hasSameComparableValue(getValueAtPath(remoteData, path), getValueAtPath(record, path))
+        )))
   ) {
     return alreadyApplied();
   }
@@ -173,7 +169,6 @@ const resolveRecordForSyncTask = async (
     }
   }
 
-  const remoteRecord = docToRecord(remoteData, record.date);
   const applied = assertUnchangedReplayPatchBase(task, remoteData, remoteRecord, record, ownTask);
   if (applied.length) {
     // The server already holds these fields as the edit wants them, a lost ACK included: the
@@ -205,7 +200,7 @@ const resolveRecordForSyncTask = async (
   const rebasedPart = withoutUnchangedPlainDayFields(ownTask, remoteRecord, queuedRecord);
   const canRebasePatch =
     !stripped &&
-    Boolean(rebasedPart && checks?.hasUnchangedPatchBase(rebasedPart, remoteRecord, queuedRecord));
+    Boolean(rebasedPart && checks.hasUnchangedPatchBase(rebasedPart, remoteRecord, queuedRecord));
   if (task.nursingHandoffRecovery) {
     record = resolveDailyRecordConflict(remoteRecord, record, {
       changedPaths: task.syncContract?.changedPaths,
@@ -213,14 +208,14 @@ const resolveRecordForSyncTask = async (
   }
   // Note fields outside this write's changed paths keep the stored day's values, before either
   // acceptance or conflict merging.
-  record = checks?.keepStoredNoteFields(task, record, remoteRecord) ?? record;
+  record = checks.keepStoredNoteFields(task, record, remoteRecord) ?? record;
   if (
     !stripped &&
     !shouldRevalidateAgainstRemote(remoteLastUpdated, task.syncContract?.expectedVersion) &&
     (!canRebasePatch ||
       contract?.baseRevision === undefined ||
       contract.baseRevision === resolveRecordBaseRevision(remoteRecord)) &&
-    !checks?.hasOtherOccupantInUntouchedBed(task, record, remoteRecord)
+    !checks.hasOtherOccupantInUntouchedBed(task, record, remoteRecord)
   ) {
     // When expectedVersion already matched remoteLastUpdated (and revision matched above) on a
     // granular patch task, server state has not advanced; keep the conservative wall-clock drift
@@ -262,7 +257,13 @@ const resolveRecordForSyncTask = async (
     acceptedVersion: revalidatedRecord.lastUpdated,
     storedData: remoteData,
     stripped,
-    canRebasePatch,
+    freshBase:
+      canRebasePatch && !task.nursingHandoffRecovery
+        ? {
+            expectedVersion: remoteLastUpdated,
+            baseRevision: resolveRecordBaseRevision(remoteRecord),
+          }
+        : undefined,
   };
 };
 
@@ -334,13 +335,7 @@ const syncDailyRecord = async (
 
       assertResolvedClinicalAuthority(task, resolved);
 
-      const freshBase = buildFreshRebaseBase(
-        task,
-        resolved.resolution,
-        resolved.storedData,
-        resolved.canRebasePatch,
-        recordToWrite.date
-      );
+      const { freshBase } = resolved;
       // When a compacted task's newest mutationId already landed via a direct write while an
       // earlier compacted edit remains unapplied, give the remainder its own deterministic
       // mutationId so server-side idempotency never short-circuits the unapplied work.

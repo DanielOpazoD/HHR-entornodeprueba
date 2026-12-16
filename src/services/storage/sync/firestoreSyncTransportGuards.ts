@@ -1,6 +1,5 @@
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import {
   ConcurrencyError,
   createDailyRecordBaseReviewError,
@@ -12,11 +11,7 @@ import {
   recordClinicalConsistencyTelemetry,
 } from '@/services/repositories/dailyRecordClinicalConsistencyCheck';
 import { nursingHandoffPaths } from './nursingHandoffTasks';
-import {
-  resolveOptionalBaseRevision,
-  resolveRecordBaseRevision,
-  UNKNOWN_SERVER_VERSION,
-} from './syncTaskContractPolicy';
+import { resolveOptionalBaseRevision, UNKNOWN_SERVER_VERSION } from './syncTaskContractPolicy';
 
 const STRICT_REMOTE_DRIFT_TOLERANCE_MS = 0;
 
@@ -182,17 +177,3 @@ export const validateMergedRecord = (
 
   return consistency.record;
 };
-
-export const buildFreshRebaseBase = (
-  task: SyncTask,
-  resolution: NonNullable<SyncTask['syncContract']>['resolution'],
-  storedData: Record<string, unknown> | undefined,
-  canRebasePatch: boolean | undefined,
-  date: string
-) =>
-  !task.nursingHandoffRecovery && resolution === 'merged' && storedData && canRebasePatch
-    ? {
-        expectedVersion: getRemoteLastUpdated(storedData),
-        baseRevision: resolveRecordBaseRevision(docToRecord(storedData, date)),
-      }
-    : undefined;

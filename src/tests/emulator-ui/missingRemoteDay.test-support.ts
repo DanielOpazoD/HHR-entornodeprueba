@@ -41,8 +41,11 @@ vi.mock('firebase/firestore', async importOriginal => {
       db: Parameters<typeof actual.runTransaction>[0],
       callback: (transaction: import('firebase/firestore').Transaction) => Promise<T>,
       options?: Parameters<typeof actual.runTransaction>[2]
-    ) =>
-      actual.runTransaction(
+    ) => {
+      // Inject the same transport failures at the transaction boundary, before the SDK retries.
+      transport.attempts++;
+      if (transport.reject) return Promise.reject({ code: transport.reject });
+      return actual.runTransaction(
         db,
         async transaction => {
           transport.transactionAttempts++;
@@ -53,11 +56,7 @@ vi.mock('firebase/firestore', async importOriginal => {
           return callback(transaction);
         },
         options
-      ),
-    updateDoc: (...args: Parameters<typeof actual.updateDoc>) => {
-      transport.attempts++;
-      if (transport.reject) return Promise.reject({ code: transport.reject });
-      return actual.updateDoc(...args);
+      );
     },
   };
 });

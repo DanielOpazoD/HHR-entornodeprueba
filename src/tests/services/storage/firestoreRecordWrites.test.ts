@@ -117,7 +117,7 @@ describe('firestoreRecordWrites', () => {
       '2026-03-14T10:00:00.000Z',
       'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
       'partial update',
-      { historyPolicy: 'skip', acceptsOtherVersion: expect.any(Function) }
+      { historyPolicy: 'skip', resolvePlainPatch: expect.any(Function) }
     );
     expect(updateDoc).not.toHaveBeenCalled();
 
