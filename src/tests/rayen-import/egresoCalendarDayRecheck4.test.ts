@@ -217,7 +217,7 @@ it('A/B de orden por episodio en el censo y el historial, en ambas permutaciones
   };
   type Winner = (p: EgresoReportRow[]) => EgresoReportRow | undefined;
   const censusWinner: Winner = (p: EgresoReportRow[]) =>
-    Array.from(selectReportRowsByEpisode(p, () => episode.encounterId).primaryByRun.values())[0];
+    Array.from(selectReportRowsByEpisode(p, () => episode.encounterId).values())[0];
   const historicalWinner = (p: EgresoReportRow[]) =>
     latestReportRowsByEpisode(p).get(episode.encounterId);
   let firm = 0;

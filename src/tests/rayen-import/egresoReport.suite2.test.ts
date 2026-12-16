@@ -12,52 +12,58 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { describe, expect, it } from 'vitest';
 
+const base = rayenToPatientData(
+  {
+    encounterId: 'S',
+    run: '11.111.111-1',
+    firstGivenName: 'S',
+    firstFamilyName: 'P',
+    birthDate: '1980-01-01',
+    service: 'Área Médico Quirúrgica Indiferenciada',
+    room: 'H5',
+    bed: 'C1',
+    admissionDatetime: '2026-07-01T10:00:00-06:00',
+  },
+  new Date('2026-07-08T20:00:00Z')
+).patient;
+const person = (rut: string, name: string, ep?: string, bedId = 'H5C1'): PatientData => ({
+  ...base,
+  bedId,
+  rut,
+  patientName: name,
+  clinicalEpisodeId: ep,
+  admissionDate: '2026-07-01',
+  admissionTime: '10:00',
+});
+const rec = (beds: Record<string, PatientData>, extra: Partial<DailyRecord> = {}): DailyRecord =>
+  ({
+    date: '2026-07-08',
+    beds,
+    discharges: [],
+    transfers: [],
+    cma: [],
+    lastUpdated: '',
+    activeExtraBeds: [],
+    ...extra,
+  }) as DailyRecord;
+const row = (
+  run: string,
+  ep?: string,
+  bedLabel = 'H5C1',
+  fecha = '08-07-2026 12:00'
+): EgresoReportRow => ({
+  run,
+  ...(ep ? { encounterId: ep } : {}),
+  patientName: 'REPORTE',
+  bedLabel,
+  fechaEgreso: fecha,
+  servicio: '',
+  edad: '',
+  destino: 'Domicilio',
+  motivo: 'Alta',
+});
+
 describe('egresoReportPassportDigits', () => {
-  const base = rayenToPatientData(
-    {
-      encounterId: 'S',
-      run: '11.111.111-1',
-      firstGivenName: 'S',
-      firstFamilyName: 'P',
-      birthDate: '1980-01-01',
-      service: 'Área Médico Quirúrgica Indiferenciada',
-      room: 'H5',
-      bed: 'C1',
-      admissionDatetime: '2026-07-01T10:00:00-06:00',
-    },
-    new Date('2026-07-08T20:00:00Z')
-  ).patient;
-  const person = (rut: string, name: string, ep?: string, bedId = 'H5C1'): PatientData => ({
-    ...base,
-    bedId,
-    rut,
-    patientName: name,
-    clinicalEpisodeId: ep,
-    admissionDate: '2026-07-01',
-    admissionTime: '10:00',
-  });
-  const rec = (beds: Record<string, PatientData>, extra: Partial<DailyRecord> = {}): DailyRecord =>
-    ({
-      date: '2026-07-08',
-      beds,
-      discharges: [],
-      transfers: [],
-      cma: [],
-      lastUpdated: '',
-      activeExtraBeds: [],
-      ...extra,
-    }) as DailyRecord;
-  const row = (run: string, ep?: string): EgresoReportRow => ({
-    run,
-    ...(ep ? { encounterId: ep } : {}),
-    patientName: 'REPORTE',
-    bedLabel: 'H5C1',
-    fechaEgreso: '08-07-2026 12:00',
-    servicio: '',
-    edad: '',
-    destino: 'Domicilio',
-    motivo: 'Alta',
-  });
   const otherPersonsDischarge = {
     id: 'other',
     bedId: 'H5C4',
@@ -151,22 +157,7 @@ describe('egresoReportPavilionRecovery', () => {
   });
 
   const makeDiff = (over: Partial<CensusImportDiff> = {}): CensusImportDiff => ({
-    admissions: [],
-    updates: [],
-    moves: [],
-    discharges: [],
-    pendingAdministrativeDischarges: [],
-    conflicts: [],
-    unchangedCount: 0,
-    summary: {
-      admissions: 0,
-      updates: 0,
-      moves: 0,
-      discharges: 0,
-      pendingAdministrativeDischarges: 0,
-      conflicts: 0,
-      unchanged: 0,
-    },
+    ...createEmptyCensusImportDiff(false),
     ...over,
   });
 
@@ -243,56 +234,6 @@ describe('egresoReportPavilionRecovery', () => {
 });
 
 describe('egresoReportResolvedCollision', () => {
-  const base = rayenToPatientData(
-    {
-      encounterId: 'S',
-      run: '11.111.111-1',
-      firstGivenName: 'S',
-      firstFamilyName: 'P',
-      birthDate: '1980-01-01',
-      service: 'Área Médico Quirúrgica Indiferenciada',
-      room: 'H5',
-      bed: 'C1',
-      admissionDatetime: '2026-07-01T10:00:00-06:00',
-    },
-    new Date('2026-07-08T20:00:00Z')
-  ).patient;
-  const person = (rut: string, name: string, ep?: string, bedId = 'H5C1'): PatientData => ({
-    ...base,
-    bedId,
-    rut,
-    patientName: name,
-    clinicalEpisodeId: ep,
-    admissionDate: '2026-07-01',
-    admissionTime: '10:00',
-  });
-  const rec = (beds: Record<string, PatientData>, extra: Partial<DailyRecord> = {}): DailyRecord =>
-    ({
-      date: '2026-07-08',
-      beds,
-      discharges: [],
-      transfers: [],
-      cma: [],
-      lastUpdated: '',
-      activeExtraBeds: [],
-      ...extra,
-    }) as DailyRecord;
-  const row = (
-    run: string,
-    ep?: string,
-    bedLabel = 'H5C1',
-    fecha = '08-07-2026 12:00'
-  ): EgresoReportRow => ({
-    run,
-    ...(ep ? { encounterId: ep } : {}),
-    patientName: 'REPORTE',
-    bedLabel,
-    fechaEgreso: fecha,
-    servicio: '',
-    edad: '',
-    destino: 'Domicilio',
-    motivo: 'Alta',
-  });
   const mv = (rut: string, bedId: string, extra = {}) => ({
     id: `m-${rut}`,
     bedId,
@@ -472,25 +413,6 @@ describe('egresoReportResolvedCollision', () => {
 });
 
 describe('egresoReportSameDayReadmission', () => {
-  const emptyDiff = (): CensusImportDiff => ({
-    admissions: [],
-    updates: [],
-    moves: [],
-    discharges: [],
-    pendingAdministrativeDischarges: [],
-    conflicts: [],
-    unchangedCount: 0,
-    summary: {
-      admissions: 0,
-      updates: 0,
-      moves: 0,
-      discharges: 0,
-      pendingAdministrativeDischarges: 0,
-      conflicts: 0,
-      unchanged: 0,
-    },
-  });
-
   describe('reingreso el mismo día', () => {
     const readmission = (
       discharges: unknown[],
@@ -539,9 +461,31 @@ describe('egresoReportSameDayReadmission', () => {
       bedId: 'R2',
     };
 
+    it.each([true, false])(
+      'un alta anterior confirmada se registra solo una vez, sin egresar el reingreso (lectura completa %s)',
+      complete => {
+        const report = row('01-11-2026 11:55', {
+          encounterId: applied.clinicalEpisodeId,
+          exactEpisodeVerification: 'verified',
+        });
+        for (const recorded of [false, true]) {
+          const result = applyEgresoReport(
+            createEmptyCensusImportDiff(complete),
+            [report, report],
+            readmission(recorded ? [applied] : [])
+          );
+          expect(result.discharges).toEqual([]);
+          expect(result.conflicts).toEqual([]);
+          expect(result.reportEgresos?.map(entry => entry.encounterId) ?? []).toEqual(
+            recorded ? [] : [applied.clinicalEpisodeId]
+          );
+        }
+      }
+    );
+
     it('no reabre un alta ya aplicada anterior al episodio activo', () => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [row('01-11-2026 11:55')],
         readmission([applied])
       );
@@ -561,7 +505,7 @@ describe('egresoReportSameDayReadmission', () => {
       'no reabre un traslado ya aplicado anterior al reingreso del mismo día (%s)',
       (_label, censusDay, fechaEgreso, transferTime) => {
         const result = selectEligibleEgresoRows(
-          emptyDiff(),
+          createEmptyCensusImportDiff(false),
           [row(fechaEgreso, { destino: 'Otro establecimiento', motivo: 'Traslado' })],
           readmission([], {
             date: censusDay,
@@ -584,7 +528,7 @@ describe('egresoReportSameDayReadmission', () => {
 
     it('no reabre una salida CMA ya aplicada anterior al reingreso del mismo día', () => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [row('01-11-2026 14:15')],
         readmission([], {
           cma: [
@@ -605,7 +549,7 @@ describe('egresoReportSameDayReadmission', () => {
 
     it('reconoce traslado nocturno con cruce de medianoche continental previo al reingreso de madrugada', () => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [row('11-09-2026 00:30', { destino: 'Otro establecimiento', motivo: 'Traslado' })],
         readmission([], {
           date: '2026-09-10',
@@ -626,7 +570,7 @@ describe('egresoReportSameDayReadmission', () => {
 
     it('preserva la etiqueta unverified-report-row del segundo egreso cuando el primero ya fue aplicado', () => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [
           row('01-11-2026 16:13', { destino: 'Otro establecimiento', motivo: 'Traslado' }),
           row('01-11-2026 23:30'),
@@ -667,7 +611,7 @@ describe('egresoReportSameDayReadmission', () => {
       ],
     ])('pide revisión en traslado si %s', (_case, fechaEgreso, transfers) => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [row(fechaEgreso, { destino: 'Otro establecimiento', motivo: 'Traslado' })],
         readmission([], { transfers })
       );
@@ -703,7 +647,7 @@ describe('egresoReportSameDayReadmission', () => {
       ],
     ])('pide revisión si %s', (_case, fechaEgreso, discharges) => {
       const result = selectEligibleEgresoRows(
-        emptyDiff(),
+        createEmptyCensusImportDiff(false),
         [row(fechaEgreso)],
         readmission(discharges)
       );

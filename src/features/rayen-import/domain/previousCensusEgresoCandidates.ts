@@ -6,7 +6,7 @@ import { normalizePatientRut } from './censusPatientIdentityIndex';
 import type { EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { EgresoReportRow } from '../contracts/egresoReport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { correctedStamp } from './egresoReportPolicy';
+import { reportRowStamp } from './egresoReportPolicy';
 import { neonatalMaternalLookupRut } from './neonatalMaternalLookupIdentity';
 
 export interface PreviousCensusEgresoCandidate extends EgresoLookupTarget {
@@ -38,8 +38,7 @@ export const previousCensusEgresoIdentity = (
 };
 
 export const previousCensusEgresoRowIdentity = (row: EgresoReportRow): string => {
-  const day =
-    correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime).correctedDay ?? '';
+  const day = reportRowStamp(row).correctedDay ?? '';
   return previousCensusEgresoIdentity(row.run, row.patientName, day);
 };
 
@@ -74,7 +73,7 @@ export const previousCensusEgresoCandidates = (
 ): PreviousCensusEgresoCandidate[] => {
   if (!previous || ![reportDate, getPreviousDay(reportDate)].includes(previous.date)) return [];
   const eligibleRows = rows.filter(row => {
-    const day = correctedStamp(row.fechaEgreso, row.correctedDay, row.correctedTime).correctedDay;
+    const day = reportRowStamp(row).correctedDay;
     // A later discharge can prove yesterday's presence. This is exact-episode discovery only;
     // the movement planner still owns the discharge's actual clinical day.
     return previous.date === reportDate
@@ -194,11 +193,7 @@ export const previousCensusEgresoCandidates = (
     if (!row) return [];
     const rowIdentity = previousCensusEgresoRowIdentity(row);
     if (!rowIdentity || rowIdentityCount.get(rowIdentity) !== 1) return [];
-    const dischargeDay = correctedStamp(
-      row.fechaEgreso,
-      row.correctedDay,
-      row.correctedTime
-    ).correctedDay;
+    const dischargeDay = reportRowStamp(row).correctedDay;
     if (!dischargeDay) return [];
     return [
       {
