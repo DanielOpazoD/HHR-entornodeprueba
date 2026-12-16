@@ -7,31 +7,24 @@ import {
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListSupport';
 
-interface CensusEmailRecipientsSectionProps {
-  canManageGlobalRecipientLists?: boolean;
-  recipients: string[];
-  onRecipientsChange: (recipients: string[]) => void;
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientListId: string;
-  onActiveRecipientListChange: (listId: string) => void;
-  onCreateRecipientList: (name: string) => Promise<void>;
-  onRenameRecipientList: (name: string) => Promise<void>;
-  onDeleteRecipientList: (listId: string) => Promise<void>;
-  recipientsSource: 'firebase' | 'local' | 'default';
-  isRecipientsSyncing: boolean;
-  recipientsSyncError: string | null;
+import type { CensusEmailRecipients } from '@/context/CensusContext';
+
+interface CensusEmailRecipientsSectionProps extends CensusEmailRecipients {
+  canManageGlobalRecipientLists: boolean;
+  activeRecipientList?: GlobalEmailRecipientList;
 }
 
 export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSectionProps> = ({
-  canManageGlobalRecipientLists = true,
+  canManageGlobalRecipientLists,
+  activeRecipientList,
   recipients,
-  onRecipientsChange,
+  setRecipients,
   recipientLists,
   activeRecipientListId,
-  onActiveRecipientListChange,
-  onCreateRecipientList,
-  onRenameRecipientList,
-  onDeleteRecipientList,
+  setActiveRecipientListId,
+  createRecipientList,
+  renameActiveRecipientList,
+  deleteRecipientList,
   recipientsSource,
   isRecipientsSyncing,
   recipientsSyncError,
@@ -62,11 +55,10 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
     toggleShowAllRecipients,
   } = useCensusEmailRecipientsEditor({
     recipients,
-    onRecipientsChange,
+    onRecipientsChange: setRecipients,
   });
 
   const listSelectId = useId();
-  const activeRecipientList = recipientLists.find(list => list.id === activeRecipientListId);
   const [listDraft, setListDraft] = useState<{ action: 'rename' | 'create'; name: string } | null>(
     null
   );
@@ -104,7 +96,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             id={listSelectId}
             disabled={!recipientLists.length}
             value={activeRecipientListId}
-            onChange={event => onActiveRecipientListChange(event.target.value)}
+            onChange={event => setActiveRecipientListId(event.target.value)}
             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30"
           >
             {!recipientLists.length && (
@@ -150,7 +142,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             </button>
             <button
               type="button"
-              onClick={() => void onDeleteRecipientList(activeRecipientListId)}
+              onClick={() => void deleteRecipientList(activeRecipientListId)}
               disabled={!activeRecipientList || recipientLists.length <= 1}
               className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-[10px] font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -173,7 +165,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
               type="button"
               disabled={!listDraft.name.trim()}
               onClick={() =>
-                void (renaming ? onRenameRecipientList : onCreateRecipientList)(listDraft.name)
+                void (renaming ? renameActiveRecipientList : createRecipientList)(listDraft.name)
               }
               className="inline-flex items-center justify-center gap-1 rounded-md bg-teal-700 px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-teal-800"
             >

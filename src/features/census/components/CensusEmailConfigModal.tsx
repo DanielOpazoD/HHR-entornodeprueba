@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Mail } from 'lucide-react';
 import { buildCensusEmailBody } from '@/constants/email';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -7,27 +7,18 @@ import { CensusEmailMessageSection } from '@/features/census/components/email-co
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
 import { areGlobalEmailRecipientsEqual } from '@/services/email/emailRecipientListSupport';
 
-import type { RecipientReview } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+import type { CensusEmailRecipients, UseCensusEmailReturn } from '@/context/CensusContext';
 
-interface Props extends Omit<
-  React.ComponentProps<typeof CensusEmailRecipientsSection>,
-  'canManageGlobalRecipientLists'
-> {
-  isOpen: boolean;
-  onClose: () => void;
-  onKeepLocal?: () => void;
-  recipientReview?: RecipientReview;
-  message: string;
-  onMessageChange: (message: string) => void;
-  onResetMessage?: () => void;
-  date: string;
-  nursesSignature?: string;
-  isAdminUser: boolean;
-  testModeEnabled: boolean;
-  onTestModeChange: (enabled: boolean) => void;
-  testRecipient: string;
-  onTestRecipientChange: (value: string) => void;
-}
+type Props = CensusEmailRecipients &
+  React.ComponentProps<typeof CensusEmailTestModeSection> &
+  Pick<UseCensusEmailReturn, 'message' | 'onMessageChange'> & {
+    isOpen: boolean;
+    onClose: () => void;
+    onKeepLocal?: () => void;
+    onResetMessage?: () => void;
+    date: string;
+    nursesSignature?: string;
+  };
 
 export const CensusEmailConfigModal: React.FC<Props> = ({
   isOpen,
@@ -41,9 +32,9 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
   nursesSignature,
   isAdminUser,
   testModeEnabled,
-  onTestModeChange,
+  setTestModeEnabled,
   testRecipient,
-  onTestRecipientChange,
+  setTestRecipient,
   ...recipientProps
 }) => {
   const {
@@ -53,19 +44,8 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
     isRecipientsSyncing,
     recipientsSyncError,
   } = recipientProps;
-  const defaultMessage = useMemo(
-    () => buildCensusEmailBody(date, nursesSignature),
-    [date, nursesSignature]
-  );
-
-  const handleResetMessage = () => {
-    if (onResetMessage) {
-      onResetMessage();
-      return;
-    }
-
-    onMessageChange(defaultMessage);
-  };
+  const handleResetMessage =
+    onResetMessage ?? (() => onMessageChange(buildCensusEmailBody(date, nursesSignature)));
 
   const activeList = recipientLists.find(list => list.id === activeRecipientListId);
   const retry =
@@ -144,6 +124,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
               <CensusEmailRecipientsSection
                 {...recipientProps}
                 canManageGlobalRecipientLists={isAdminUser}
+                activeRecipientList={activeList}
                 key={`${activeRecipientListId}:${recipientReview ? 'review' : 'edit'}`}
                 recipientsSyncError={recipientReview ? 'Borrador sin guardar' : recipientsSyncError}
               />
@@ -151,9 +132,9 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
               <CensusEmailTestModeSection
                 isAdminUser={isAdminUser}
                 testModeEnabled={testModeEnabled}
-                onTestModeChange={onTestModeChange}
+                setTestModeEnabled={setTestModeEnabled}
                 testRecipient={testRecipient}
-                onTestRecipientChange={onTestRecipientChange}
+                setTestRecipient={setTestRecipient}
               />
             </fieldset>
           </div>

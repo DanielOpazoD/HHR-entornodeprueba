@@ -46,27 +46,7 @@ function LegacyAccess() {
 }
 
 function LegacyPermissions() {
-  const {
-    roles,
-    loading,
-    email,
-    setEmail,
-    selectedRole,
-    setSelectedRole,
-    editingEmail,
-    processing,
-    message,
-    setMessage,
-    deleteConfirm,
-    setDeleteConfirm,
-    isValidEmail,
-    loadRoles,
-    handleSubmit,
-    handleEdit,
-    resetForm,
-    handleDeleteClick,
-    confirmDelete,
-  } = useRoleManagement();
+  const { form, table, deletion, message, dismissMessage, loadRoles } = useRoleManagement();
 
   return (
     <>
@@ -75,10 +55,10 @@ function LegacyPermissions() {
       </p>
       <button
         onClick={loadRoles}
-        disabled={loading}
+        disabled={table.loading}
         className="flex items-center gap-2 px-3 py-1.5 bg-white border border-slate-100 rounded-xl text-slate-400 font-bold text-[11px] hover:bg-slate-50 transition-all active:scale-95"
       >
-        <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+        <RefreshCw size={12} className={table.loading ? 'animate-spin' : ''} />
         Actualizar Lista
       </button>
       {/* Notifications */}
@@ -93,7 +73,7 @@ function LegacyPermissions() {
           {message.type === 'success' ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
           <span className="flex-1 font-bold text-xs tracking-tight">{message.text}</span>
           <button
-            onClick={() => setMessage(null)}
+            onClick={dismissMessage}
             className="p-1 hover:bg-black/5 rounded-full transition-transform active:scale-90"
             aria-label="Cerrar"
           >
@@ -105,19 +85,9 @@ function LegacyPermissions() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* FORM COLUMN */}
         <div className="xl:col-span-4 space-y-4">
-          <RoleForm
-            email={email}
-            setEmail={setEmail}
-            selectedRole={selectedRole}
-            setSelectedRole={setSelectedRole}
-            editingEmail={editingEmail}
-            processing={processing}
-            isValidEmail={isValidEmail}
-            onReset={resetForm}
-            onSubmit={handleSubmit}
-          />
+          <RoleForm {...form} />
 
-          <RoleAccessPreview role={selectedRole} />
+          <RoleAccessPreview role={form.selectedRole} />
 
           <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/60 shadow-inner">
             <div className="flex gap-3">
@@ -140,25 +110,11 @@ function LegacyPermissions() {
 
         {/* TABLE COLUMN */}
         <div className="xl:col-span-8">
-          <RoleTable
-            roles={roles}
-            loading={loading}
-            editingEmail={editingEmail}
-            onEdit={handleEdit}
-            onDelete={handleDeleteClick}
-          />
+          <RoleTable {...table} />
         </div>
       </div>
 
-      {/* Confirmation Modal */}
-      {Boolean(deleteConfirm) && (
-        <DeleteRoleModal
-          email={deleteConfirm}
-          processing={processing}
-          onClose={() => setDeleteConfirm(null)}
-          onConfirm={confirmDelete}
-        />
-      )}
+      {deletion.email && <DeleteRoleModal {...deletion} />}
     </>
   );
 }

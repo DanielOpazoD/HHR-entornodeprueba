@@ -3,17 +3,17 @@ import React from 'react';
 interface CensusEmailTestModeSectionProps {
   isAdminUser: boolean;
   testModeEnabled: boolean;
-  onTestModeChange: (enabled: boolean) => void;
+  setTestModeEnabled: (enabled: boolean) => void;
   testRecipient: string;
-  onTestRecipientChange: (value: string) => void;
+  setTestRecipient: (value: string) => void;
 }
 
 export const CensusEmailTestModeSection: React.FC<CensusEmailTestModeSectionProps> = ({
   isAdminUser,
   testModeEnabled,
-  onTestModeChange,
+  setTestModeEnabled,
   testRecipient,
-  onTestRecipientChange,
+  setTestRecipient,
 }) => {
   if (!isAdminUser) {
     return null;
@@ -32,7 +32,7 @@ export const CensusEmailTestModeSection: React.FC<CensusEmailTestModeSectionProp
           <input
             type="checkbox"
             checked={testModeEnabled}
-            onChange={event => onTestModeChange(event.target.checked)}
+            onChange={event => setTestModeEnabled(event.target.checked)}
             className="sr-only peer"
           />
           <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
@@ -44,7 +44,7 @@ export const CensusEmailTestModeSection: React.FC<CensusEmailTestModeSectionProp
             type="email"
             placeholder="correo.prueba@hospital.cl"
             value={testRecipient}
-            onChange={event => onTestRecipientChange(event.target.value)}
+            onChange={event => setTestRecipient(event.target.value)}
             className="w-full border border-blue-200 rounded-lg px-2.5 py-1.5 text-[10px] focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white shadow-inner"
           />
         </div>

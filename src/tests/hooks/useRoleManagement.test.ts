@@ -37,91 +37,99 @@ describe('useRoleManagement', () => {
 
     const { result } = renderHook(() => useRoleManagement());
 
-    expect(result.current.loading).toBe(true);
+    expect(result.current.table.loading).toBe(true);
 
     await waitFor(() => {
-      expect(result.current.loading).toBe(false);
+      expect(result.current.table.loading).toBe(false);
     });
 
-    expect(result.current.roles).toEqual({ 'test@email.com': 'admin' });
+    expect(result.current.table.roles).toEqual({ 'test@email.com': 'admin' });
   });
 
   it('should validate email format', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
-    expect(result.current.isValidEmail).toBe(false);
-
-    act(() => {
-      result.current.setEmail('invalid-email');
-    });
-    expect(result.current.isValidEmail).toBe(false);
+    expect(result.current.form.isValidEmail).toBe(false);
 
     act(() => {
-      result.current.setEmail('valid@email.com');
+      result.current.form.setEmail('invalid-email');
     });
-    expect(result.current.isValidEmail).toBe(true);
+    expect(result.current.form.isValidEmail).toBe(false);
+
+    act(() => {
+      result.current.form.setEmail('valid@email.com');
+    });
+    expect(result.current.form.isValidEmail).toBe(true);
   });
 
   it('should reset form correctly', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.setEmail('test@email.com');
-      result.current.setSelectedRole('admin');
+      result.current.form.setEmail('test@email.com');
+      result.current.form.setSelectedRole('admin');
     });
 
     act(() => {
-      result.current.resetForm();
+      result.current.form.onReset();
     });
 
-    expect(result.current.email).toBe('');
-    expect(result.current.selectedRole).toBe('viewer');
+    expect(result.current.form.email).toBe('');
+    expect(result.current.form.selectedRole).toBe('viewer');
   });
 
   it('should handle edit mode', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.handleEdit('user@email.com', 'admin');
+      result.current.table.onEdit('user@email.com', 'admin');
     });
 
-    expect(result.current.email).toBe('user@email.com');
-    expect(result.current.selectedRole).toBe('admin');
-    expect(result.current.editingEmail).toBe('user@email.com');
+    expect(result.current.form.email).toBe('user@email.com');
+    expect(result.current.form.selectedRole).toBe('admin');
+    expect(result.current.form.editingEmail).toBe('user@email.com');
   });
 
   it('should block editing for legacy roles that are no longer assignable', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.handleEdit('legacy@email.com', 'editor');
+      result.current.table.onEdit('legacy@email.com', 'editor');
     });
 
-    expect(result.current.editingEmail).toBeNull();
+    expect(result.current.form.editingEmail).toBeNull();
     expect(result.current.message).toEqual({
       type: 'error',
       text: 'Este rol legacy ya no es editable. Quita el acceso y reasigna un rol canónico.',
     });
   });
 
-  it('should handle delete click', async () => {
+  it('removes only the confirmed role after a cancellation', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.handleDeleteClick('delete@email.com');
+      result.current.table.onDelete('delete@email.com');
     });
 
-    expect(result.current.deleteConfirm).toBe('delete@email.com');
+    expect(result.current.deletion.email).toBe('delete@email.com');
+    act(() => result.current.deletion.onClose());
+    expect(result.current.deletion.email).toBeNull();
+    expect(roleService.removeRole).not.toHaveBeenCalled();
+    act(() => result.current.table.onDelete('second@example.test'));
+    await act(() => result.current.deletion.onConfirm());
+    expect(roleService.removeRole).toHaveBeenCalledTimes(1);
+    expect(roleService.removeRole).toHaveBeenCalledWith('second@example.test');
+    expect(result.current.deletion.email).toBeNull();
   });
 
   it('should handle role service error gracefully', async () => {
@@ -130,7 +138,7 @@ describe('useRoleManagement', () => {
     const { result } = renderHook(() => useRoleManagement());
 
     await waitFor(() => {
-      expect(result.current.loading).toBe(false);
+      expect(result.current.table.loading).toBe(false);
     });
 
     expect(result.current.message?.type).toBe('error');
@@ -139,15 +147,15 @@ describe('useRoleManagement', () => {
   it('should sync custom claims after saving a role', async () => {
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.setEmail('admin@hospital.cl');
-      result.current.setSelectedRole('admin');
+      result.current.form.setEmail('admin@hospital.cl');
+      result.current.form.setSelectedRole('admin');
     });
 
     await act(async () => {
-      await result.current.handleSubmit({
+      await result.current.form.onSubmit({
         preventDefault: vi.fn(),
       } as unknown as React.FormEvent);
     });
@@ -161,15 +169,15 @@ describe('useRoleManagement', () => {
     vi.mocked(roleService.forceSyncUser).mockRejectedValue(new Error('sync failed'));
     const { result } = renderHook(() => useRoleManagement());
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.table.loading).toBe(false));
 
     act(() => {
-      result.current.setEmail('doctor@hospital.cl');
-      result.current.setSelectedRole('doctor_urgency');
+      result.current.form.setEmail('doctor@hospital.cl');
+      result.current.form.setSelectedRole('doctor_urgency');
     });
 
     await act(async () => {
-      await result.current.handleSubmit({
+      await result.current.form.onSubmit({
         preventDefault: vi.fn(),
       } as unknown as React.FormEvent);
     });
