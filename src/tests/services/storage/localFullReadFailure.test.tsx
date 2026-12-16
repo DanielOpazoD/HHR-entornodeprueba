@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto';
 import { act, render, renderHook, screen, waitFor, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import * as core from '@/services/storage/indexeddb/indexedDbCore';
 import { getAllRecords } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { exportDataJSONWithResult } from '@/services/exporters/exportService';
@@ -37,10 +38,14 @@ vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
 }));
 vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ saveDiscoveredStaff: mocks.save }));
 
-const failRead = () =>
-  vi
-    .spyOn(core.hospitalDB.dailyRecords, 'toArray')
-    .mockRejectedValue(new Error('synthetic local failure'));
+const failRead = () => {
+  vi.spyOn(core.hospitalDB.dailyRecords, 'toCollection').mockImplementation(() => {
+    throw new Error('synthetic local failure');
+  });
+  vi.spyOn(core.hospitalDB.dailyRecords, 'toArray').mockRejectedValue(
+    new Error('synthetic local failure')
+  );
+};
 
 describe('full local read consumers', () => {
   beforeEach(async () => {
@@ -57,6 +62,32 @@ describe('full local read consumers', () => {
     act(() => result.current.handleExportJSON());
     await waitFor(() => expect(mocks.success).toHaveBeenCalled(), { timeout: 10000 });
     expect(mocks.download).toHaveBeenCalledTimes(1);
+  });
+  it('scans a year offline without loading all days into an array', async () => {
+    const dates = Array.from({ length: 365 }, (_, i) =>
+      new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10)
+    );
+    await core.hospitalDB.dailyRecords.bulkPut(
+      dates.map(
+        date =>
+          ({
+            date,
+            beds:
+              date === dates[45]
+                ? { R1: { rut: '11111111-1', patientName: 'Paciente sintético' } }
+                : {},
+          }) as DailyRecord
+      )
+    );
+    const all = vi.spyOn(core.hospitalDB.dailyRecords, 'toArray');
+    const { loadPatientHistoryRecords } =
+      await import('@/features/census/services/patientHistoryRecordLoader');
+    const result = await loadPatientHistoryRecords('11111111-1', {
+      forceFullRemoteHydration: true,
+    });
+    expect(result.source).toBe('local');
+    expect(result.records.map(day => day.date)).toEqual([dates[45]]);
+    expect(all).not.toHaveBeenCalled();
   });
   it('reports export failure without a download or success notification', async () => {
     failRead();

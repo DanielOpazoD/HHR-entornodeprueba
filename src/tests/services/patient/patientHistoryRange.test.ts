@@ -6,7 +6,8 @@ const { allLocal, rangeLocal, allRemote, rangeRemote } = vi.hoisted(() => ({
   rangeRemote: vi.fn(),
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getAllRecords: allLocal,
+  visitLocalRecords: async (visit: (record: unknown) => void) =>
+    Object.values(await allLocal()).forEach(visit),
   getRecordsRange: rangeLocal,
 }));
 vi.mock('@/services/storage/firestore', () => ({

@@ -27,15 +27,15 @@ const recordOf = (
     name,
     practitionerId,
   }: Pick<EloisaStaffIdentity, 'key' | 'role' | 'name' | 'practitionerId'>
-): EloisaStaffIdentity | undefined =>
-  practitionerId
-    ? records.get(key)
-    : [...records.values()].find(
-        record =>
-          !record.practitionerId &&
-          record.role === role &&
-          staffNameKey(record.name) === staffNameKey(name)
-      );
+): EloisaStaffIdentity | undefined => {
+  if (practitionerId) return records.get(key);
+  const normalized = staffNameKey(name);
+  for (const record of records.values()) {
+    if (!record.practitionerId && record.role === role && staffNameKey(record.name) === normalized)
+      return record;
+  }
+  return undefined;
+};
 
 /** A new person's key: one an older fold already gave another person («ana franca») stays theirs. */
 const freeKey = (records: Map<string, EloisaStaffIdentity>, key: string): string =>

@@ -67,7 +67,6 @@ function collectPatientMovementHistory(
   rut: string,
   records: PatientHistoryRecord[]
 ): PatientHistoryResult | null {
-  const byDate = new Map(records.map(record => [record.date, record]));
   const movements: PatientMovement[] = [];
   let lastSeen = '';
   let patientName = '';
@@ -81,8 +80,8 @@ function collectPatientMovementHistory(
     active.lastSeenDate = date;
   };
 
-  for (const [date, record] of [...byDate].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    if (!record.beds.length && !record.discharges.length && !record.transfers.length) continue;
+  for (const record of records.sort((a, b) => a.date.localeCompare(b.date))) {
+    const { date } = record;
     const exits: PatientMovement[] = [];
     for (const { status, dischargeType, ...m } of record.discharges) {
       exits.push({

@@ -313,16 +313,14 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
             ),
           keyName
         ),
-      startsWith: (prefix: string) => {
-        const matching = () =>
-          Array.from(store.values()).filter(item =>
-            String(readField(item, keyName) ?? '').startsWith(prefix)
-          );
-        return {
-          toArray: () => Promise.resolve(matching()),
-          count: () => Promise.resolve(matching().length),
-        };
-      },
+      startsWith: (prefix: string) =>
+        buildWhereCollection(
+          () =>
+            getSortedEntries(keyName).filter(([, item]) =>
+              String(readField(item, keyName) ?? '').startsWith(prefix)
+            ),
+          keyName
+        ),
       between: (
         lower: IndexableType,
         upper: IndexableType,

@@ -3,7 +3,8 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 const mocks = vi.hoisted(() => ({ pages: vi.fn(), local: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({ getRecordPagesFromFirestore: mocks.pages }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getAllRecords: mocks.local,
+  visitLocalRecords: async (visit: (record: unknown) => void) =>
+    Object.values(await mocks.local()).forEach(visit),
 }));
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 import { getPatientMovementHistoryDetailed } from '@/features/census/services/patientHistoryService';
@@ -17,6 +18,21 @@ const record = (date: string) =>
   });
 describe('complete paged patient history', () => {
   beforeEach(() => vi.resetAllMocks());
+  it('counts every day read but only retains dates matching the patient, including corrections', async () => {
+    const days = Array.from({ length: 365 }, (_, i) => ({
+      date: new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10),
+      beds: {},
+    }));
+    const progress = vi.fn();
+    mocks.pages.mockImplementation(async function* () {
+      yield [record(days[0].date), ...days.slice(1)];
+      yield [days[0], record('2026-01-01')];
+    });
+    const { records } = await loadPatientHistoryRecords('synthetic-1', { onProgress: progress });
+    expect(progress.mock.calls).toEqual([[365], [367]]);
+    expect(records.map(day => day.date)).toEqual(['2026-01-01']);
+  });
+
   it('preserves episode transitions across pages and ignores tombstoned departures', async () => {
     const a = record('2026-01-01');
     const b = record('2026-01-02');

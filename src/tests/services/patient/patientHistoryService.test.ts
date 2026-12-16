@@ -18,7 +18,8 @@ const {
 }));
 
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getAllRecords,
+  visitLocalRecords: async (visit: (record: unknown) => void) =>
+    Object.values(await getAllRecords()).forEach(visit),
   getRecordsRange,
 }));
 
