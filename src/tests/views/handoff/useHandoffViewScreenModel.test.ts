@@ -251,7 +251,13 @@ describe('useHandoffViewScreenModel', () => {
     });
 
     expect(bedActions.updatePatientMultiple).toHaveBeenCalledWith('R1', {
-      clinicalEvents: [expect.objectContaining({ name: 'Broncoscopía' })],
+      clinicalEvents: [
+        expect.objectContaining({
+          name: 'Broncoscopía',
+          id: expect.any(String),
+          createdAt: expect.any(String),
+        }),
+      ],
     });
     expect(mockSuccess).toHaveBeenCalledWith(
       'Evento agregado',
@@ -363,7 +369,7 @@ describe('useHandoffViewScreenModel', () => {
     const inactiveIds = inactive.current.visibleBeds.map(bed => bed.id);
     expect(inactiveIds).toContain('R1');
     expect(inactiveIds).not.toContain('E1');
-    expect(inactive.current.hasAnyPatients).toBe(true);
+    expect(inactive.current.shouldShowPatient('R1')).toBe(true);
 
     setRecord(buildRecord({ activeExtraBeds: ['E1'] }));
     const { result: active } = renderScreen('day');
@@ -372,7 +378,7 @@ describe('useHandoffViewScreenModel', () => {
     setRecord(null);
     const { result: empty } = renderScreen('day');
     expect(empty.current.visibleBeds).toEqual([]);
-    expect(empty.current.hasAnyPatients).toBe(false);
+    expect(empty.current.shouldShowPatient('R1')).toBe(false);
     expect(empty.current.deliversList).toEqual([]);
     expect(empty.current.tensList).toEqual([]);
   });
@@ -458,5 +464,23 @@ describe('useHandoffViewScreenModel', () => {
     rerender();
 
     expect(result.current.shouldShowPatient).toBe(shouldShowBeforeNovedades);
+  });
+
+  it('edits only the selected event immutably and skips writes for events already removed', async () => {
+    const event = { id: 'one', name: 'Control', date: '2025-01-02', createdAt: '', note: 'Antes' };
+    const other = { ...event, id: 'two' };
+    const clinicalEvents = [event, other];
+    setRecord(buildRecord({ beds: { R1: patient({ clinicalEvents }) } }));
+    const { result } = renderScreen('day');
+    const actions = result.current.clinicalEventActions;
+    actions.onUpdate?.('R1', 'one', { note: 'Después' });
+    expect(bedActions.updatePatientMultiple).toHaveBeenCalledWith('R1', {
+      clinicalEvents: [{ ...event, note: 'Después' }, other],
+    });
+    expect(event.note).toBe('Antes');
+    actions.onUpdate?.('R1', 'removed', { note: 'Sin cambio' });
+    await actions.onDelete?.('R1', 'removed');
+    expect(bedActions.updatePatientMultiple).toHaveBeenCalledTimes(1);
+    expect(mockLogDebouncedEvent).not.toHaveBeenCalled();
   });
 });

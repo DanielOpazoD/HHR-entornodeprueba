@@ -478,4 +478,70 @@ describe('DemographicsModal', () => {
       })
     );
   });
+
+  it('keeps both time controls aligned through partial typing, clearing and selecting midnight', () => {
+    const onSave = vi.fn();
+    render(
+      <DemographicsModal
+        isOpen
+        onClose={vi.fn()}
+        data={{ ...createEmptyDemographics(), admissionTime: '03:07' }}
+        bedId="R1"
+        recordDate="2026-05-01"
+        onSave={onSave}
+      />
+    );
+    const time = screen.getByLabelText('Hora de ingreso');
+    const hours = screen.getByLabelText('Hora de ingreso - horas');
+    const minutes = screen.getByLabelText('Hora de ingreso - minutos');
+    expect(hours).toHaveValue('03');
+    expect(minutes).toHaveValue('07');
+    fireEvent.change(time, { target: { value: '14:' } });
+    expect(time).toHaveValue('14:');
+    expect(hours).toHaveValue('');
+    fireEvent.change(time, { target: { value: '14:15' } });
+    expect(minutes).toHaveValue('15');
+    fireEvent.change(hours, { target: { value: '' } });
+    expect(time).toHaveValue('');
+    expect(minutes).toHaveValue('15');
+    fireEvent.change(hours, { target: { value: '00' } });
+    expect(time).toHaveValue('00:15');
+    fireEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ admissionTime: '00:15' }));
+  });
+
+  it('saves a provisional newborn without leaking official identity fields or diagnosis', () => {
+    const onSave = vi.fn();
+    render(
+      <DemographicsModal
+        isOpen
+        isClinicalCribPatient
+        onClose={vi.fn()}
+        bedId="R1"
+        recordDate="2026-05-01"
+        onSave={onSave}
+        data={{
+          ...createEmptyDemographics(),
+          identityStatus: 'provisional',
+          patientName: 'RN   Prueba',
+          firstName: 'Anterior',
+          rut: '-',
+          pathology: 'Ejemplo',
+        }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientName: 'RN Prueba',
+        identityStatus: 'provisional',
+        firstName: '',
+        lastName: '',
+        secondLastName: '',
+        rut: '',
+        documentType: 'RUT',
+      })
+    );
+    expect(Object.keys(onSave.mock.calls[0][0]).filter(isClinicalAuthorityBedField)).toEqual([]);
+  });
 });

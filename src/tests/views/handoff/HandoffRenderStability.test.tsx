@@ -99,7 +99,6 @@ describe('Handoff render stability across unrelated record updates', () => {
           onNoteChange={onNoteChange}
           tableHeaderClass="bg-slate-50"
           readOnly={false}
-          hasAnyPatients={true}
           shouldShowPatient={shouldShowPatient}
           clinicalEventActions={clinicalEventActions}
           selectedShift="day"

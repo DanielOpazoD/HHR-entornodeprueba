@@ -33,7 +33,6 @@ describe('HandoffPatientTable', () => {
     },
     tableHeaderClass: 'bg-slate-50',
     readOnly: false,
-    hasAnyPatients: true,
     shouldShowPatient: () => true,
   };
 
@@ -74,5 +73,15 @@ describe('HandoffPatientTable', () => {
     expect(screen.getByText('BLOQUEADA:')).toBeInTheDocument();
     expect(screen.getByText(/Aislamiento/)).toBeInTheDocument();
     expect(screen.getByText('Paciente visible')).toBeInTheDocument();
+  });
+  it('uses the same visibility decision for the rows and empty shift message', () => {
+    const visible = vi.fn(() => false);
+    const { rerender } = render(
+      <HandoffPatientTable {...defaultProps} shouldShowPatient={visible} />
+    );
+    expect(screen.getByText(/No hay pacientes registrados/)).toBeInTheDocument();
+    expect(screen.queryByText('Patient 1')).not.toBeInTheDocument();
+    rerender(<HandoffPatientTable {...defaultProps} shouldShowPatient={id => id === 'R1'} />);
+    expect(screen.queryByText(/No hay pacientes registrados/)).not.toBeInTheDocument();
   });
 });

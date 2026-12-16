@@ -1,29 +1,10 @@
 import React from 'react';
 import clsx from 'clsx';
 import { resolveAdmissionDateOptions } from '@/features/census/domain/admissionDateOptions';
-import {
-  resolveAdmissionTimePickerModel,
-  resolveAdmissionTimeValue,
-} from '@/features/census/domain/admissionTimeOptions';
+import { resolveAdmissionTimePickerModel } from '@/features/census/domain/admissionTimeOptions';
 import { LocalDemographicsState, Origin } from './types';
 import { DemographicsAdmissionOriginField } from './DemographicsAdmissionOriginField';
 import { DemographicsSexField } from './DemographicsSexField';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
-
-const resolveDraftAdmissionTime = (
-  admissionTime?: string
-): {
-  hour: string;
-  minute: string;
-} => {
-  const [hour = '', minute = ''] = admissionTime?.split(':') ?? [];
-
-  return {
-    hour: /^\d{2}$/.test(hour) ? hour : '',
-    minute: /^\d{2}$/.test(minute) ? minute : '',
-  };
-};
-
 const ADMISSION_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 interface DemographicsOriginSectionProps {
@@ -48,71 +29,32 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
     () => resolveAdmissionDateOptions(recordDate, localData.admissionDate),
     [localData.admissionDate, recordDate]
   );
-  const admissionTimeModel = React.useMemo(
-    () => resolveAdmissionTimePickerModel({ admissionTime: localData.admissionTime }),
-    [localData.admissionTime]
-  );
-  const [draftAdmissionTime, setDraftAdmissionTime] = React.useState(() =>
-    resolveDraftAdmissionTime(localData.admissionTime)
-  );
-  const [draftAdmissionTimeText, setDraftAdmissionTimeText] = React.useState(
-    localData.admissionTime || ''
-  );
-
-  if (useChangedOnRender([localData.admissionTime])) {
-    setDraftAdmissionTime(resolveDraftAdmissionTime(localData.admissionTime));
-    setDraftAdmissionTimeText(localData.admissionTime || '');
-  }
-
+  const admissionTimeModel = React.useMemo(() => resolveAdmissionTimePickerModel(), []);
+  // Only incomplete input belongs here. A complete time always comes from the form.
+  const [partial, setPartial] = React.useState({ text: '', hour: '', minute: '' });
+  const time = localData.admissionTime;
+  const [hour = '', minute = ''] = time.split(':');
+  const updateTime = (admissionTime: string) =>
+    setLocalData(current => ({ ...current, admissionTime }));
+  const updateAdmissionTimeText = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const text = event.target.value.trim();
+    const valid = ADMISSION_TIME_PATTERN.test(text);
+    setPartial({ text: valid ? '' : text, hour: '', minute: '' });
+    updateTime(valid ? text : '');
+  };
   const updateAdmissionTimePart =
     (part: 'hour' | 'minute') => (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const nextDraftAdmissionTime = {
-        ...draftAdmissionTime,
+      const next = {
+        ...(time
+          ? { hour: /^\d{2}$/.test(hour) ? hour : '', minute: /^\d{2}$/.test(minute) ? minute : '' }
+          : partial),
+        text: '',
         [part]: event.target.value,
       };
-      const nextAdmissionTime =
-        nextDraftAdmissionTime.hour && nextDraftAdmissionTime.minute
-          ? resolveAdmissionTimeValue({
-              hour: nextDraftAdmissionTime.hour,
-              minute: nextDraftAdmissionTime.minute,
-            })
-          : '';
-
-      setDraftAdmissionTime(nextDraftAdmissionTime);
-      setDraftAdmissionTimeText(nextAdmissionTime);
-      setLocalData(current => ({
-        ...current,
-        admissionTime: nextAdmissionTime,
-      }));
+      const complete = next.hour && next.minute;
+      setPartial(complete ? { text: '', hour: '', minute: '' } : next);
+      updateTime(complete ? `${next.hour}:${next.minute}` : '');
     };
-
-  const updateAdmissionTimeText = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const nextAdmissionTimeText = event.target.value.trim();
-    const match = nextAdmissionTimeText.match(ADMISSION_TIME_PATTERN);
-
-    setDraftAdmissionTimeText(nextAdmissionTimeText);
-
-    if (!match) {
-      setDraftAdmissionTime(resolveDraftAdmissionTime());
-      setLocalData(current => ({
-        ...current,
-        admissionTime: '',
-      }));
-      return;
-    }
-
-    const [, hour, minute] = match;
-    if (!hour || !minute) {
-      return;
-    }
-    const nextAdmissionTime = resolveAdmissionTimeValue({ hour, minute });
-
-    setDraftAdmissionTime({ hour, minute });
-    setLocalData(current => ({
-      ...current,
-      admissionTime: nextAdmissionTime,
-    }));
-  };
 
   const updateAdmissionDate = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const nextAdmissionDate = event.target.value;
@@ -229,7 +171,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                   'w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[13px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
-                value={draftAdmissionTimeText}
+                value={time || partial.text}
                 onChange={updateAdmissionTimeText}
               />
               <select
@@ -241,7 +183,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                   'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
-                value={draftAdmissionTime.hour}
+                value={time ? hour : partial.hour}
                 onChange={updateAdmissionTimePart('hour')}
               >
                 <option value="">--</option>
@@ -260,7 +202,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                   'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
                   isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
                 )}
-                value={draftAdmissionTime.minute}
+                value={time ? minute : partial.minute}
                 onChange={updateAdmissionTimePart('minute')}
               >
                 <option value="">--</option>

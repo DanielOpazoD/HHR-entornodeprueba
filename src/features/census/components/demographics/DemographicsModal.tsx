@@ -10,20 +10,19 @@ import { DemographicsOriginSection } from './DemographicsOriginSection';
 
 export type { DemographicSubset } from './types';
 
-export const DemographicsModal: React.FC<DemographicsModalProps> = ({
-  isOpen,
-  onClose,
-  onCancel,
-  onEmptySave,
-  data,
-  onSave,
-  bedId,
-  recordDate,
-  isClinicalCribPatient = false,
-  requiresCompleteDemographics = false,
-  canUseArbitraryAdmissionDate = false,
-  onImportEloisaCode,
-}) => {
+export const DemographicsModal: React.FC<DemographicsModalProps> = props => {
+  const {
+    isOpen,
+    onClose,
+    onCancel,
+    data,
+    bedId,
+    recordDate,
+    isClinicalCribPatient = false,
+    requiresCompleteDemographics = false,
+    canUseArbitraryAdmissionDate = false,
+    onImportEloisaCode,
+  } = props;
   const {
     localData,
     setLocalData,
@@ -33,20 +32,9 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = ({
     displayName,
     displayRut,
     handleSave,
-    requiredCompletion,
+    missingFields,
     requiredCompletionMessage,
-  } = useDemographicsLogic({
-    data,
-    isClinicalCribPatient,
-    isOpen,
-    bedId,
-    recordDate,
-    onSave,
-    onClose,
-    onEmptySave,
-    requiresCompleteDemographics,
-  });
-
+  } = useDemographicsLogic(props);
   const handleCancel = React.useCallback(() => {
     onCancel?.();
     onClose();
@@ -82,23 +70,19 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = ({
             isProvisionalRnMode={isProvisionalRnMode}
             error={error}
             setError={setError}
-            missingRequiredFields={
-              requiresCompleteDemographics ? requiredCompletion.missingFields : []
-            }
+            missingRequiredFields={missingFields}
           />
           <DemographicsOriginSection
             localData={localData}
             setLocalData={setLocalData}
             recordDate={recordDate}
             canUseArbitraryAdmissionDate={canUseArbitraryAdmissionDate}
-            missingRequiredFields={
-              requiresCompleteDemographics ? requiredCompletion.missingFields : []
-            }
+            missingRequiredFields={missingFields}
           />
         </div>
 
         <div className="sticky bottom-0 bg-white/95 backdrop-blur pt-2 mt-1 border-t border-slate-100">
-          {requiresCompleteDemographics && !requiredCompletion.isComplete ? (
+          {missingFields.length > 0 ? (
             <div
               role="status"
               aria-live="polite"
@@ -127,7 +111,7 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = ({
             </button>
             <button
               onClick={handleSave}
-              disabled={requiresCompleteDemographics && !requiredCompletion.isComplete}
+              disabled={missingFields.length > 0}
               className={buttonClassName('primary')}
             >
               <svg
