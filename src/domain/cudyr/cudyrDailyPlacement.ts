@@ -3,7 +3,11 @@ import {
   reviewedNeonatalHospitalAdmission,
 } from './cudyrReviewedNeonatalPlacement';
 import { resolveCudyrHospitalAdmission, sourceCudyrModality } from './cudyrHospitalAdmission';
-import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
+import {
+  CUDYR_MIN_HOSPITALIZATION_MS,
+  CUDYR_NIGHT_REFERENCE_TIME,
+  isOvernightCudyrAdmission,
+} from './cudyrEligibility';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { calendarStampInClinicalTimeZone, readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 import {
@@ -22,14 +26,15 @@ import {
 export const cudyrReferenceInstant = (censusDate: string): string | null => {
   if (cudyrSourceInstant(`${censusDate}T00:00:00Z`) === null) return null;
   const nextDay = getNextDay(censusDate);
-  const nominal = Date.parse(`${nextDay}T01:00:00Z`);
+  const nominal = Date.parse(`${nextDay}T${CUDYR_NIGHT_REFERENCE_TIME}:00Z`);
   if (!Number.isFinite(nominal)) return null;
   // IANA timezone conversion, including half/quarter-hour offsets; require a unique wall instant.
   const matches: string[] = [];
   for (let offset = -14 * 60; offset <= 14 * 60; offset += 15) {
     const candidate = new Date(nominal + offset * 60_000);
     const stamp = calendarStampInClinicalTimeZone(candidate);
-    if (stamp.iso === nextDay && stamp.hhmm === '01:00') matches.push(candidate.toISOString());
+    if (stamp.iso === nextDay && stamp.hhmm === CUDYR_NIGHT_REFERENCE_TIME)
+      matches.push(candidate.toISOString());
   }
   return matches.length === 1 ? (matches[0] ?? null) : null;
 };
@@ -125,23 +130,20 @@ export const resolveCudyrDailyPlacement = (
           ).values(),
         ]
       : validDailyContexts;
+  const hospitalOnly =
+    contexts.length > 0 && contexts.every(context => cudyrModality(context) === 'hospitalizacion');
+  const censusAdmission =
+    input.useCensusAdmission && hospitalOnly
+      ? { date: input.admissionDate || '', time: input.admissionTime || '' }
+      : undefined;
   let admission = resolveCudyrHospitalAdmission(
     input.clinicalEpisodeId || '',
     input.sourcePlacements,
     cutoffAt || '',
     true,
-    input.useCensusAdmission &&
-      contexts.length > 0 &&
-      contexts.every(context => cudyrModality(context) === 'hospitalizacion')
-      ? { date: input.admissionDate || '', time: input.admissionTime || '' }
-      : undefined
+    censusAdmission
   );
-  if (
-    reviewedCandidate &&
-    source.status !== 'conflicto' &&
-    contexts.length &&
-    contexts.every(context => cudyrModality(context) === 'hospitalizacion')
-  ) {
+  if (reviewedCandidate && source.status !== 'conflicto' && hospitalOnly) {
     admission = reviewedNeonatalHospitalAdmission(
       input.clinicalEpisodeId || '',
       reviewedCandidate.admissionAt,
@@ -155,23 +157,19 @@ export const resolveCudyrDailyPlacement = (
   if (
     !admission.at &&
     cutoffAt &&
-    input.useCensusAdmission &&
-    input.admissionDate === getNextDay(input.date) &&
-    /^([01]\d|2[0-3]):[0-5]\d$/.test(input.admissionTime || '') &&
-    (input.admissionTime || '') >= '01:00' &&
-    resolveClinicalDayForDateTime(input.admissionDate, input.admissionTime) === input.date &&
-    contexts.length > 0 &&
-    contexts.every(context => cudyrModality(context) === 'hospitalizacion')
+    censusAdmission &&
+    censusAdmission.time >= CUDYR_NIGHT_REFERENCE_TIME &&
+    isOvernightCudyrAdmission(input.date, censusAdmission.date, censusAdmission.time)
   ) {
     // A broad reference only resolves the timestamp. Eligibility still uses the original 01:00.
     const candidate = resolveCudyrHospitalAdmission(
       input.clinicalEpisodeId || '',
       input.sourcePlacements,
-      new Date(Date.parse(cutoffAt) + 8 * 60 * 60 * 1000).toISOString(),
+      new Date(cutoffInstant + 8 * 60 * 60 * 1000).toISOString(),
       true,
-      { date: input.admissionDate, time: input.admissionTime || '' }
+      censusAdmission
     );
-    if (candidate.at && Date.parse(candidate.at) >= Date.parse(cutoffAt)) admission = candidate;
+    if (candidate.at && Date.parse(candidate.at) >= cutoffInstant) admission = candidate;
   }
   const stamp = admission.at ? readClinicalTimestamp(admission.at) : null;
   const resolved = resolveCudyrDailyEligibility({
@@ -187,7 +185,7 @@ export const resolveCudyrDailyPlacement = (
     if (!admission.at || !cutoffAt) {
       eligibility = { ...resolved, eligibility: 'por_revisar', reason: admission.source };
     } else {
-      const meetsMinimum = Date.parse(cutoffAt) - Date.parse(admission.at) >= 8 * 60 * 60 * 1000;
+      const meetsMinimum = cutoffInstant - Date.parse(admission.at) >= CUDYR_MIN_HOSPITALIZATION_MS;
       eligibility = {
         ...resolved,
         eligibility: meetsMinimum ? 'elegible' : 'no_elegible',

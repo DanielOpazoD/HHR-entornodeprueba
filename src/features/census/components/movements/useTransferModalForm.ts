@@ -3,7 +3,7 @@ import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMove
 import { isTransferEscortOption } from '@/constants/clinicalMovementConstants';
 import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
 import {
-  resolveMovementEditorInitialDate,
+  resolveMovementDateForRecordShift,
   resolveMovementDateTimeBounds,
 } from '@/features/census/controllers/clinicalShiftCalendarController';
 import {
@@ -91,7 +91,7 @@ export const useTransferModalForm = ({
 
   const resolveInitialState = useCallback(
     (): TransferModalLocalFormState => ({
-      transferDate: resolveMovementEditorInitialDate(recordDate, initialMovementDate, initialTime),
+      transferDate: resolveMovementDateForRecordShift(recordDate, initialMovementDate, initialTime),
       transferTime: resolveValidHourMinuteOrFallback(initialTime, resolveDefaultTimeRef.current()),
     }),
     [initialMovementDate, initialTime, recordDate, resolveDefaultTimeRef]

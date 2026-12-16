@@ -6,7 +6,7 @@ import {
   getActiveDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
-import { collectDailyRecordPatientsForMasterSync } from './dailyRecordClinicalDomainService';
+import { collectIdentifiedPatients } from './dailyRecordClinicalDomainService';
 import {
   mergeMasterEntry,
   normalizeMasterPatientRut,
@@ -28,7 +28,7 @@ const event = (
 
 export const buildConsolidatedMasterSyncEntries = (record: DailyRecord): MasterSyncEntry[] => {
   const entries = new Map<string, MasterSyncEntry>();
-  for (const patient of collectDailyRecordPatientsForMasterSync(record)) {
+  for (const { patient } of collectIdentifiedPatients(record)) {
     const {
       rut,
       patientName,

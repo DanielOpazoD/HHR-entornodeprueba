@@ -1,77 +1,19 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PatientData } from '@/types/domain/patient';
+import { collectIdentifiedPatients } from './dailyRecordClinicalDomainService';
 import {
   AdmissionDatePolicyViolationError,
-  resolveAdmissionDateMutationViolation,
-  resolveAdmissionDateWindowViolation,
+  type AdmissionDatePersistenceViolation,
+  resolveAdmissionDateViolation,
 } from '@/domain/clinical-episode/admissionDatePolicy';
 import { normalizeDateOnly } from '@/utils/clinicalDayUtils';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 
-interface RecordPatientEntry {
-  path: string;
-  patient: PatientData;
-}
-
-interface AdmissionDatePersistencePolicyOptions {
-  changedPaths?: string[];
-}
-
-const hasPatientIdentity = (patient?: PatientData): patient is PatientData =>
-  Boolean(patient?.patientName?.trim() && patient?.rut?.trim());
-
-const hasStableAdmissionAnchor = (
-  currentPatient?: PatientData,
-  nextPatient?: PatientData
-): boolean =>
-  normalizeDateOnly(currentPatient?.admissionDate) ===
-    normalizeDateOnly(nextPatient?.admissionDate) &&
-  normalizeDateOnly(currentPatient?.firstSeenDate) ===
-    normalizeDateOnly(nextPatient?.firstSeenDate);
-
-const collectRecordPatients = (record: DailyRecord): RecordPatientEntry[] => {
-  const entries: RecordPatientEntry[] = [];
-
-  Object.entries(record.beds || {}).forEach(([bedId, patient]) => {
-    if (hasPatientIdentity(patient)) {
-      entries.push({ path: `beds.${bedId}`, patient });
-    }
-
-    if (hasPatientIdentity(patient.clinicalCrib)) {
-      entries.push({ path: `beds.${bedId}.clinicalCrib`, patient: patient.clinicalCrib });
-    }
-  });
-
-  return entries;
-};
+type RecordPatientEntry = ReturnType<typeof collectIdentifiedPatients>[number];
 
 const isChangedPathRelatedToEntry = (entryPath: string, changedPath: string): boolean => {
-  if (changedPath === entryPath) {
-    return true;
-  }
-
-  if (entryPath.startsWith(`${changedPath}.`)) {
-    return true;
-  }
-
-  if (!changedPath.startsWith(`${entryPath}.`)) {
-    return false;
-  }
-
+  if (changedPath === entryPath || entryPath.startsWith(`${changedPath}.`)) return true;
+  if (!changedPath.startsWith(`${entryPath}.`)) return false;
   return !/^beds\.[^.]+$/.test(entryPath) || !changedPath.startsWith(`${entryPath}.clinicalCrib`);
-};
-
-const filterEntriesByChangedPaths = (
-  entries: RecordPatientEntry[],
-  changedPaths?: string[]
-): RecordPatientEntry[] => {
-  if (!changedPaths || changedPaths.length === 0) {
-    return entries;
-  }
-
-  return entries.filter(entry =>
-    changedPaths.some(changedPath => isChangedPathRelatedToEntry(entry.path, changedPath))
-  );
 };
 
 const resolvePreviousEntry = (
@@ -93,51 +35,32 @@ export const assertAdmissionDatePersistencePolicy = (
   date: string,
   nextRecord: DailyRecord,
   previousRecord?: DailyRecord | null,
-  options: AdmissionDatePersistencePolicyOptions = {}
+  { changedPaths }: { changedPaths?: string[] } = {}
 ): void => {
-  const nextEntries = filterEntriesByChangedPaths(
-    collectRecordPatients(nextRecord),
-    options.changedPaths
-  );
-  const previousEntries = previousRecord ? collectRecordPatients(previousRecord) : [];
+  const recordDay = normalizeDateOnly(date) ?? '';
+  const previous = previousRecord ? collectIdentifiedPatients(previousRecord) : [];
+  const violations: AdmissionDatePersistenceViolation[] = [];
+  const mutations: AdmissionDatePersistenceViolation[] = [];
 
-  const violations = nextEntries
-    .map(entry => {
-      const currentEntry = resolvePreviousEntry(entry, previousEntries);
-      if (currentEntry && hasStableAdmissionAnchor(currentEntry.patient, entry.patient)) {
-        return null;
-      }
-
-      return resolveAdmissionDateWindowViolation({
-        recordDate: date,
-        path: entry.path,
-        patient: entry.patient,
-      });
-    })
-    .filter((violation): violation is NonNullable<typeof violation> => Boolean(violation));
-
-  if (previousRecord) {
-    nextEntries.forEach(entry => {
-      const currentEntry = resolvePreviousEntry(entry, previousEntries);
-      const mutationViolation = resolveAdmissionDateMutationViolation({
-        recordDate: date,
-        path: entry.path,
-        currentPatient: currentEntry?.patient,
-        nextPatient: entry.patient,
-      });
-      if (mutationViolation) {
-        violations.push(mutationViolation);
-      }
-    });
+  for (const entry of collectIdentifiedPatients(nextRecord)) {
+    if (
+      changedPaths?.length &&
+      !changedPaths.some(key => isChangedPathRelatedToEntry(entry.path, key))
+    )
+      continue;
+    const current = resolvePreviousEntry(entry, previous)?.patient;
+    const violation = resolveAdmissionDateViolation(recordDay, entry, current);
+    if (!violation) continue;
+    if (violation.firstSeenDate === recordDay) violations.push(violation);
+    else mutations.push(violation);
   }
 
-  const [firstViolation] = violations;
-  if (!firstViolation) {
-    return;
-  }
-
-  throw new AdmissionDatePolicyViolationError(
-    `${firstViolation.message} (${firstViolation.patientName} · ${firstViolation.rut})`,
-    violations
-  );
+  // Preserve the first error shown to the user, even on mixed writes.
+  violations.push(...mutations);
+  const [first] = violations;
+  if (first)
+    throw new AdmissionDatePolicyViolationError(
+      `${first.message} (${first.patientName} · ${first.rut})`,
+      violations
+    );
 };

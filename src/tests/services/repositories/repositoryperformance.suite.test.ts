@@ -12,7 +12,10 @@ import {
   createCopyPatientToDateCommand,
   createDeleteDayCommand,
 } from '@/services/repositories/contracts/dailyRecordLifecycleCommands';
-import { createDailyRecordAggregate } from '@/services/repositories/dailyRecordAggregate';
+import {
+  resolveDayShiftNurses,
+  resolveNightShiftNurses,
+} from '@/services/staff/dailyRecordStaffing';
 import { resolveDailyRecordReadConsistency } from '@/services/repositories/dailyRecordConsistencyPolicy';
 import {
   DAILY_RECORD_DELETE_OUTBOX_POLICY,
@@ -156,19 +159,14 @@ describe('repositoryPoliciesAndContracts', () => {
     });
   });
 
-  describe('dailyRecordAggregate', () => {
-    it('exposes canonical staffing facets with legacy-compatible fallbacks', () => {
-      const aggregate = createDailyRecordAggregate(
-        buildRecord({
-          nurses: ['Legacy A', 'Legacy B'],
-          nursesDayShift: ['', ''],
-          nursesNightShift: ['Noche 1', ''],
-        })
-      );
-
-      expect(aggregate.staffing.nursesDay).toEqual(['Legacy A', 'Legacy B']);
-      expect(aggregate.staffing.nursesNight).toEqual(['Noche 1']);
+  it('uses legacy nurses only for shifts without a named team', () => {
+    const record = buildRecord({
+      nurses: ['Legacy A', 'Legacy B'],
+      nursesDayShift: ['', ''],
+      nursesNightShift: ['Noche 1', ''],
     });
+    expect(resolveDayShiftNurses(record)).toEqual(['Legacy A', 'Legacy B']);
+    expect(resolveNightShiftNurses(record)).toEqual(['Noche 1']);
   });
 
   describe('dailyRecordConsistencyPolicy', () => {

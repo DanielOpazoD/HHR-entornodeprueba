@@ -4,6 +4,22 @@ import { resolveAdmissionDateOptions } from '@/features/census/domain/admissionD
 import { resolveAdmissionTimePickerModel } from '@/features/census/domain/admissionTimeOptions';
 
 describe('admission date and time options', () => {
+  it.each([
+    ['2026-02-13', '08:59', '2026-02-14'],
+    ['2026-02-13', '09:00', '2026-02-13'],
+    ['2026-02-15', '07:59', '2026-02-16'],
+    ['2026-02-15', '08:00', '2026-02-15'],
+  ])(
+    'keeps the picker and admission audit aligned for %s at %s',
+    (recordDate, admissionTime, expected) => {
+      const audit = resolveAdmissionDateAudit({ recordDate, admissionTime });
+      expect(audit.candidateDates).toEqual(
+        resolveAdmissionDateOptions(recordDate).map(option => option.value)
+      );
+      expect(audit.suggestedAdmissionDate).toBe(expected);
+    }
+  );
+
   it('suggests the current clinical day window for suspicious admissions', () => {
     const audit = resolveAdmissionDateAudit({
       recordDate: '2026-03-10',

@@ -1,4 +1,5 @@
-import { getNextDay, getPreviousDay, normalizeDateOnly } from '@/utils/clinicalDayUtils';
+import { resolveAllowedAdmissionDates } from '@/domain/clinical-episode/admissionDatePolicy';
+import { normalizeDateOnly } from '@/utils/clinicalDayUtils';
 
 export interface AdmissionDateOption {
   value: string;
@@ -9,19 +10,6 @@ export interface AdmissionDateOption {
 const formatAdmissionDateOptionLabel = (value: string) => {
   const [year, month, day] = value.split('-');
   return `${day}-${month}-${year}`;
-};
-
-export const resolveAllowedAdmissionDates = (recordDate: string): string[] => {
-  const normalizedRecordDate = normalizeDateOnly(recordDate);
-  if (!normalizedRecordDate) {
-    return [];
-  }
-
-  return [
-    getPreviousDay(normalizedRecordDate),
-    normalizedRecordDate,
-    getNextDay(normalizedRecordDate),
-  ];
 };
 
 export const resolveAdmissionDateOptions = (

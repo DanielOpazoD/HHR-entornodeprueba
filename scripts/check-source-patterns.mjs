@@ -48,7 +48,6 @@ const RULES = [
         'src/domain/staff/dailyRecordStaffingCompatibility.ts',
         'src/schemas/',
         'src/services/repositories/dataMigration.ts',
-        'src/services/repositories/dailyRecordAggregate.ts',
         'src/services/staff/dailyRecordStaffing.ts',
         'src/tests/',
         'src/types/domain/dailyRecord.ts'

@@ -6,7 +6,6 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
 import { clonePatient, createEmptyPatient } from '@/domain/patient/patientFactory';
 import { parsePatientDataWithDefaults } from '@/schemas/zodSchemas';
-import { createDailyRecordAggregate } from '@/services/repositories/dailyRecordAggregate';
 import {
   inheritPatientHandoffNotes,
   inheritPatientMedicalHandoff,
@@ -72,10 +71,9 @@ export const buildClinicalBedsFromPreviousRecord = (
   prevRecord: DailyRecord
 ): Record<string, PatientData> => {
   const nextBeds = { ...initialBeds };
-  const aggregate = createDailyRecordAggregate(prevRecord);
 
   BEDS.forEach(bed => {
-    const prevPatient = aggregate.clinical.getPatient(bed.id);
+    const prevPatient = prevRecord.beds[bed.id];
     if (!prevPatient) return;
 
     if (shouldClonePreviousPatient(prevPatient)) {
@@ -97,20 +95,18 @@ export const buildClinicalBedsFromPreviousRecord = (
   return nextBeds;
 };
 
-export const collectDailyRecordPatientsForMasterSync = (record: DailyRecord): PatientData[] => {
-  const patientsToSync: PatientData[] = [];
-
-  createDailyRecordAggregate(record).clinical.forEachPatient(patient => {
-    if (patient.patientName?.trim() && patient.rut?.trim()) {
-      patientsToSync.push(patient);
-    }
-
-    if (patient.clinicalCrib?.patientName?.trim() && patient.clinicalCrib.rut?.trim()) {
-      patientsToSync.push(patient.clinicalCrib);
-    }
-  });
-
-  return patientsToSync;
+// Admission checks and master sync both require a name and a document.
+// A crib can qualify independently of its parent.
+export const collectIdentifiedPatients = (record: DailyRecord) => {
+  const entries: { path: string; patient: PatientData }[] = [];
+  const add = (path: string, patient?: PatientData) => {
+    if (patient?.patientName?.trim() && patient.rut?.trim()) entries.push({ path, patient });
+  };
+  for (const [id, patient] of Object.entries(record.beds ?? {})) {
+    add(`beds.${id}`, patient);
+    if (patient.clinicalCrib) add(`beds.${id}.clinicalCrib`, patient.clinicalCrib);
+  }
+  return entries;
 };
 
 const getTouchedBedIds = (patch: DailyRecordPatch): string[] =>
