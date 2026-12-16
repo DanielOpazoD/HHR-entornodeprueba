@@ -82,7 +82,6 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
   onOpenDemographics,
 }) => {
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied'>('idle');
-  const { professionalsCatalog = [] } = useStaffContext();
 
   const { fullName, displayName, canEditInlineName } = resolveNameInputState({
     data,
@@ -129,15 +128,6 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
     specialtyScopeBedId,
     isSubRow
   );
-  const matchedPhysician = findProfessionalByRayenIdentity(
-    professionalsCatalog,
-    data.treatingPhysicianId,
-    data.treatingPhysicianName
-  );
-  const visibleTreatingPhysicianName =
-    isDismissedTreatingPhysician(data, data) || !matchedPhysician?.specialty?.trim()
-      ? ''
-      : matchedPhysician.name.trim();
   const handleSpecialtyAssign = (value: string) =>
     onMultipleUpdate?.({ specialty: value as PatientRowPatientPatch['specialty'] });
 
@@ -355,34 +345,13 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                     : undefined
                 }
               />
-              {visibleTreatingPhysicianName && (
-                <span className="group/physician inline-flex min-w-0 items-center gap-0.5">
-                  <span
-                    className="max-w-28 truncate text-[9px] font-medium text-slate-400"
-                    title={`Médico tratante: ${visibleTreatingPhysicianName}`}
-                  >
-                    · {visibleTreatingPhysicianName}
-                  </span>
-                  {!physicianReadOnly && onMultipleUpdate && data.clinicalEpisodeId?.trim() && (
-                    <button
-                      type="button"
-                      className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 group-hover/physician:opacity-100"
-                      aria-label={`Quitar médico tratante ${visibleTreatingPhysicianName}`}
-                      title={`Quitar médico tratante ${visibleTreatingPhysicianName}`}
-                      onClick={() =>
-                        onMultipleUpdate(
-                          dismissTreatingPhysician(data, {
-                            practitionerId: matchedPhysician?.rayenPractitionerId,
-                            name: visibleTreatingPhysicianName,
-                          })
-                        )
-                      }
-                    >
-                      <X size={12} aria-hidden="true" />
-                    </button>
-                  )}
-                </span>
-              )}
+              {(data.treatingPhysicianId || data.treatingPhysicianName) &&
+                !isDismissedTreatingPhysician(data, data) && (
+                  <TreatingPhysician
+                    data={data}
+                    onMultipleUpdate={physicianReadOnly ? undefined : onMultipleUpdate}
+                  />
+                )}
             </span>
           </div>
         )}
@@ -390,3 +359,47 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
     </td>
   );
 };
+
+// Catalog updates only affect the physician label, not every identity cell in the census.
+function TreatingPhysician({
+  data,
+  onMultipleUpdate,
+}: Pick<PatientIdentityCellProps, 'data' | 'onMultipleUpdate'>) {
+  const { professionalsCatalog = [] } = useStaffContext();
+  const physician = findProfessionalByRayenIdentity(
+    professionalsCatalog,
+    data.treatingPhysicianId,
+    data.treatingPhysicianName
+  );
+  if (!physician?.specialty?.trim()) return null;
+  const name = physician.name.trim();
+  if (!name) return null;
+  return (
+    <span className="group/physician inline-flex min-w-0 items-center gap-0.5">
+      <span
+        className="max-w-28 truncate text-[9px] font-medium text-slate-400"
+        title={`Médico tratante: ${name}`}
+      >
+        · {name}
+      </span>
+      {onMultipleUpdate && data.clinicalEpisodeId?.trim() && (
+        <button
+          type="button"
+          className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 group-hover/physician:opacity-100"
+          aria-label={`Quitar médico tratante ${name}`}
+          title={`Quitar médico tratante ${name}`}
+          onClick={() =>
+            onMultipleUpdate(
+              dismissTreatingPhysician(data, {
+                practitionerId: physician.rayenPractitionerId,
+                name,
+              })
+            )
+          }
+        >
+          <X size={12} aria-hidden="true" />
+        </button>
+      )}
+    </span>
+  );
+}
