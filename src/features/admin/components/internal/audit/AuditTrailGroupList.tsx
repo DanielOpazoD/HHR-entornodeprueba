@@ -16,7 +16,7 @@ import {
   formatAuditTrailMoment,
   pluralize,
 } from './auditTrailDisplay';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 
 interface AuditTrailGroupListProps {
   groups: AuditTrailGroup[];
@@ -46,7 +46,7 @@ const sessionSummary = (group: AuditTrailGroup, multiDay: boolean): string | und
 const GroupSection: React.FC<
   Omit<AuditTrailGroupListProps, 'groups'> & { group: AuditTrailGroup }
 > = ({ group, preferences, multiDay, onSelectActor, onSelectPatient }) => {
-  const [expanded, setExpanded] = React.useState(preferences.expandGroups);
+  const [expanded, setExpanded] = useDraftValue(preferences.expandGroups);
   const bodyId = React.useId();
   const lines = React.useMemo(
     () => (expanded ? buildAuditTrailLines(group.events) : []),
@@ -61,8 +61,6 @@ const GroupSection: React.FC<
         : undefined;
   const sessionText = sessionSummary(group, multiDay);
   const isOpenSession = group.session?.end === 'open';
-
-  if (useChangedOnRender([preferences.expandGroups])) setExpanded(preferences.expandGroups);
 
   return (
     <section className="border-b border-slate-100 last:border-b-0">

@@ -22,14 +22,13 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
   onEdit,
 }) => {
   const ui = useOptionalUI();
-  const [localBookmarks, setLocalBookmarks] = useState<Bookmark[]>([]);
+  const [order, setOrder] = useState<Bookmark[]>();
   const [isSaving, setIsSaving] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
-
-  if (useChangedOnRender([isOpen, initialBookmarks]) && isOpen) {
-    setLocalBookmarks([...initialBookmarks]);
-    setHasChanges(false);
-  }
+  if (useChangedOnRender([isOpen, initialBookmarks], 'updatesOnly')) setOrder(undefined);
+  const localBookmarks = order ?? initialBookmarks;
+  const hasChanges = localBookmarks.some(
+    (bookmark, index) => bookmark.id !== initialBookmarks[index]?.id
+  );
 
   const handleMove = (index: number, direction: 'up' | 'down') => {
     const newBookmarks = [...localBookmarks];
@@ -44,15 +43,13 @@ export const BookmarkManagerModal: React.FC<BookmarkManagerModalProps> = ({
     newBookmarks[index] = target;
     newBookmarks[newIndex] = current;
 
-    setLocalBookmarks(newBookmarks);
-    setHasChanges(true);
+    setOrder(newBookmarks);
   };
 
   const handleSaveOrder = async () => {
     setIsSaving(true);
     try {
       await reorderBookmarks(localBookmarks);
-      setHasChanges(false);
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark order', error);

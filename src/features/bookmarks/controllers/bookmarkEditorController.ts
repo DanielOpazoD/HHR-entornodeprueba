@@ -11,23 +11,12 @@ export const DEFAULT_BOOKMARK_ICON = '🔗';
 
 export const createBookmarkEditorInitialState = (
   initialData?: Bookmark
-): BookmarkEditorFormState => {
-  if (!initialData) {
-    return {
-      name: '',
-      url: '',
-      icon: DEFAULT_BOOKMARK_ICON,
-      notes: '',
-    };
-  }
-
-  return {
-    name: initialData.name,
-    url: initialData.url,
-    icon: initialData.icon || DEFAULT_BOOKMARK_ICON,
-    notes: initialData.notes || '',
-  };
-};
+): BookmarkEditorFormState => ({
+  name: initialData?.name ?? '',
+  url: initialData?.url ?? '',
+  icon: initialData?.icon || DEFAULT_BOOKMARK_ICON,
+  notes: initialData?.notes || '',
+});
 
 export const normalizeBookmarkUrl = (value: string): string => {
   const trimmed = value.trim();

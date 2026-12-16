@@ -77,7 +77,8 @@ const resolveLoginInitialAuthError = (
 function App({ openingDay }: { openingDay: string }) {
   const bootstrapState = useAppBootstrapState(openingDay);
   const [loginCompletionPending, setLoginCompletionPending] = React.useState(false);
-  if (useChangedOnRender([bootstrapState.auth.sessionState])) setLoginCompletionPending(false);
+  if (useChangedOnRender([bootstrapState.auth.sessionState], 'updatesOnly'))
+    setLoginCompletionPending(false);
   markPerf('app:first-render');
   React.useEffect(() => {
     if (bootstrapState.status === 'authenticated') {

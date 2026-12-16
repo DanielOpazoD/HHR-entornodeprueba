@@ -54,5 +54,7 @@ describe('BookmarkManagerModal', () => {
         .map(row => row.textContent)
     ).toEqual(['Doshttps://example.test', 'Unohttps://example.test']);
     expect(screen.getByRole('button', { name: 'Guardar Orden' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: direction + ' marcador ' + blocked }));
+    expect(screen.queryByRole('button', { name: 'Guardar Orden' })).not.toBeInTheDocument();
   });
 });

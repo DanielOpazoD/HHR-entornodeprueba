@@ -8,7 +8,7 @@ export const usePatientRowSaveState = (scopeKey: string) => {
   const [status, setStatus] = useState<'ready' | 'saving' | 'failed'>('ready');
 
   // A new scope starts ready; a save still running for the old one no longer reports here.
-  if (useChangedOnRender([scopeKey])) setStatus('ready');
+  if (useChangedOnRender([scopeKey], 'updatesOnly')) setStatus('ready');
   useLayoutEffect(() => {
     activeRef.current = { scopeKey, saving: false };
     return () => {
