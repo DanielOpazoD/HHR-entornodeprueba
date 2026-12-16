@@ -14,37 +14,10 @@
 import type { NursingActivitySource } from '../contracts/nursingShiftInference';
 import { buildSortableLocalTimestamp } from './localTimestamp';
 import { absoluteInstantInRapaNui, encounterWallClockInRapaNui } from './encounterWallClock';
-
-export const FICHA_MEDICO_HISTORY_TIME_ZONE = 'America/Santiago';
+import { clinicalWallTimestamp, mainlandWallClockInstant } from '@/utils/clinicalTimeFormat';
 
 /** A mainland wall clock without offset, as the history JSON writes it. */
 const NAIVE_STAMP = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
-
-const mainland = new Intl.DateTimeFormat('en-CA', {
-  timeZone: FICHA_MEDICO_HISTORY_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
-const mainlandOffsetMs = (instant: number): number => {
-  const parts = mainland.formatToParts(instant);
-  const value = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find(part => part.type === type)?.value ?? 0);
-  const wall = Date.UTC(
-    value('year'),
-    value('month') - 1,
-    value('day'),
-    value('hour'),
-    value('minute'),
-    value('second')
-  );
-  return wall - Math.floor(instant / 1000) * 1000;
-};
 
 const fromMainlandWallClock = (
   year: number,
@@ -56,9 +29,8 @@ const fromMainlandWallClock = (
 ): string | null => {
   if (!buildSortableLocalTimestamp(year, month, day, hour, minute, second)) return null;
   const wall = Date.UTC(year, month - 1, day, hour, minute, second);
-  const first = wall - mainlandOffsetMs(wall);
-  const instant = wall - mainlandOffsetMs(first);
-  return absoluteInstantInRapaNui(new Date(instant).toISOString());
+  const instant = mainlandWallClockInstant(wall);
+  return clinicalWallTimestamp(instant);
 };
 
 /**

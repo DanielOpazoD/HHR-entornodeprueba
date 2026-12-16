@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@/constants/export';
 import React, { useState } from 'react';
 import { Download, FileJson, Info, Upload } from 'lucide-react';
 import {
@@ -9,6 +10,8 @@ import { DataMaintenanceExportCard } from './DataMaintenanceExportCard';
 import { DataMaintenanceImportCard } from './DataMaintenanceImportCard';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 
+const months = MONTH_NAMES.map((label, index) => ({ value: index + 1, label }));
+
 interface DataMaintenancePanelProps {
   onDailyExport?: () => void;
   onDailyImport?: () => void;
@@ -18,7 +21,6 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
   onDailyExport,
   onDailyImport,
 }) => {
-  const [isExporting, setIsExporting] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportWarning, setExportWarning] = useState<string | null>(null);
@@ -31,23 +33,8 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
   const [selectedMonth, setSelectedMonth] = useState(Number(today.slice(5, 7)));
 
   const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
-  const months = [
-    { value: 1, label: 'Enero' },
-    { value: 2, label: 'Febrero' },
-    { value: 3, label: 'Marzo' },
-    { value: 4, label: 'Abril' },
-    { value: 5, label: 'Mayo' },
-    { value: 6, label: 'Junio' },
-    { value: 7, label: 'Julio' },
-    { value: 8, label: 'Agosto' },
-    { value: 9, label: 'Septiembre' },
-    { value: 10, label: 'Octubre' },
-    { value: 11, label: 'Noviembre' },
-    { value: 12, label: 'Diciembre' },
-  ];
 
   const handleExport = async (scope: 'month' | 'year') => {
-    setIsExporting(true);
     setExportingScope(scope);
     setExportError(null);
     setExportWarning(null);
@@ -76,7 +63,6 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
     } catch (err) {
       setExportError(err instanceof Error ? err.message : 'Error desconocido al exportar');
     } finally {
-      setIsExporting(false);
       setExportingScope(null);
     }
   };
@@ -85,7 +71,7 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
     <div className="space-y-6 animate-fade-in">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <DataMaintenanceExportCard
-          isExporting={isExporting}
+          isExporting={exportingScope !== null}
           exportError={exportError}
           exportWarning={exportWarning}
           exportSuccess={exportSuccess}

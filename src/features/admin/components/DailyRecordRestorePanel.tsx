@@ -19,13 +19,13 @@ type State =
   | { kind: 'restoring' }
   | { kind: 'failed'; message: string }
   | { kind: 'restored'; value: DailyRestoreResult };
-const stamp = (value: string) =>
-  new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    hourCycle: 'h23',
-  }).format(new Date(value));
+const stampFormatter = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CLINICAL_TIME_ZONE,
+  dateStyle: 'short',
+  timeStyle: 'medium',
+  hourCycle: 'h23',
+});
+const stamp = (value: string) => stampFormatter.format(new Date(value));
 const Comparison = ({ title, value }: { title: string; value: DailyRestoreSummary }) => (
   <section className="min-w-0 rounded border p-3">
     <h3 className="font-bold">{title}</h3>

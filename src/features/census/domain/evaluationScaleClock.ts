@@ -1,4 +1,4 @@
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { clinicalWallTimestamp, mainlandWallClockInstant } from '@/utils/clinicalTimeFormat';
 
 /*
  * Braden and Downton applications keep the clock Eloísa printed, mainland Chile (TIME-02), because
@@ -7,36 +7,6 @@ import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
  * `DD-MM-YYYY H:MM:SS ±HH:MM` with its offset. Screens and cadences read them here, on the hospital
  * clock. The history JSON itself is read by rayen-import's fichaMedicoHistoryClock.
  */
-const wallClock = (timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
-const MAINLAND = wallClock('America/Santiago');
-const RAPA_NUI = wallClock(CLINICAL_TIME_ZONE);
-
-const format = (clock: Intl.DateTimeFormat, instant: number): string => {
-  const part = Object.fromEntries(
-    clock.formatToParts(instant).map(item => [item.type, item.value])
-  );
-  return `${part.year}-${part.month}-${part.day}T${part.hour}:${part.minute}:${part.second}`;
-};
-
-/** The instant of a mainland wall clock; the second pass settles a change of time. */
-const mainlandInstant = (stamp: string): number => {
-  const target = Date.parse(`${stamp}Z`);
-  let instant = target;
-  for (let pass = 0; pass < 2; pass += 1)
-    instant += target - Date.parse(`${format(MAINLAND, instant)}Z`);
-  return instant;
-};
-
 /** Rapa Nui wall clock (`YYYY-MM-DDTHH:MM:SS`) of a stored application, or null. */
 export const evaluationScaleStampInRapaNui = (recordedAt: string | undefined): string | null => {
   const value = (recordedAt ?? '').trim();
@@ -49,7 +19,7 @@ export const evaluationScaleStampInRapaNui = (recordedAt: string | undefined): s
           `${repYear}-${repMonth}-${repDay}T${repHour.padStart(2, '0')}:${repMinSec}${repSignHr}:${repTzMin}`
         )
       : naiveStamp
-        ? mainlandInstant(naiveStamp)
+        ? mainlandWallClockInstant(Date.parse(`${naiveStamp}Z`))
         : NaN;
-  return Number.isFinite(instant) ? format(RAPA_NUI, instant) : null;
+  return Number.isFinite(instant) ? clinicalWallTimestamp(instant) : null;
 };

@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@/constants/export';
 /**
  * DateRangeSelector Component
  * Allows selection of predefined date ranges or custom date range
@@ -62,20 +63,7 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
   const currentYear = Number(today.slice(0, 4));
   const maxAvailableMonth = Number(today.slice(5, 7));
   const selectedCurrentYearMonth = currentYearMonth ?? maxAvailableMonth;
-  const monthOptions = [
-    'Enero',
-    'Febrero',
-    'Marzo',
-    'Abril',
-    'Mayo',
-    'Junio',
-    'Julio',
-    'Agosto',
-    'Septiembre',
-    'Octubre',
-    'Noviembre',
-    'Diciembre',
-  ].slice(0, maxAvailableMonth);
+  const monthOptions = MONTH_NAMES.slice(0, maxAvailableMonth);
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
