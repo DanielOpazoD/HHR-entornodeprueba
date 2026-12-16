@@ -284,6 +284,29 @@ describe('an offline edit resent by the queue', () => {
     return queued.length;
   };
 
+  it('confirms an identical second writer without advancing the server version', async () => {
+    const patch = { handoffNovedadesDayShift: 'MISMO TEXTO' };
+    const other = await offlineB();
+    await writeOnA(patch);
+    await other.enableNetwork();
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    const before = await admin.doc(dayPath).get();
+    const receipt = await actor('B', () =>
+      writes.updateRecordPartial(date, patch, baseRecord().lastUpdated, {
+        baseRecord: baseRecord(),
+        returnCommittedRecord: true,
+      })
+    );
+    const latest = await read();
+    await actor('B', () =>
+      writes.updateRecordPartial(date, patch, latest.lastUpdated, { baseRecord: latest })
+    );
+    const after = await admin.doc(dayPath).get();
+    expect(after.updateTime?.isEqual(before.updateTime!)).toBe(true);
+    expect(receipt?.recordState?.record?.handoffNovedadesDayShift).toBe('MISMO TEXTO');
+    expect(receipt?.recordState?.lastUpdated).toBe((await read()).lastUpdated);
+  });
+
   it('keeps both changes when the other device changed another field, without a notice', async () => {
     const tasks = await offlineEditThenReconnect(
       [{ handoffNovedadesDayShift: 'OFFLINE B' }, { activeExtraBeds: ['E1'] }],

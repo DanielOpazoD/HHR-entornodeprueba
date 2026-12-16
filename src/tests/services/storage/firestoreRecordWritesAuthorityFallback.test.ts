@@ -65,7 +65,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
 
 vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   ConcurrencyError: class ConcurrencyError extends Error {},
-  asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
   updateRecordPartiallyAtomically: mockUpdateRecordPartiallyAtomically,

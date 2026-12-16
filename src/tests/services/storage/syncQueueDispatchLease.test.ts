@@ -5,10 +5,14 @@ import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueu
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
-const createEngine = (run: (task: SyncTask) => Promise<void>) =>
+const createEngine = (
+  run: (task: SyncTask) => Promise<void>,
+  isOnline = () => true,
+  owner: string | null = null
+) =>
   createSyncQueueEngine({
     store: createDexieSyncQueueStore(),
-    runtime: { isOnline: () => true, getOwnerKey: () => null, onOnline: () => undefined },
+    runtime: { isOnline, getOwnerKey: () => owner, onOnline: () => undefined },
     transport: { run },
     batchSize: 25,
     maxPendingTasks: 100,
@@ -37,6 +41,82 @@ describe('sync queue dispatch ownership', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('leaves unsent work available immediately if the connection drops during a batch', async () => {
+    await seedTasks();
+    let online = true;
+    const sent: string[] = [];
+    const worker = createEngine(
+      async task => {
+        sent.push(task.opId!);
+        online = false;
+      },
+      () => online
+    );
+    await worker.processQueue();
+    expect(sent).toEqual(['dispatch-1']);
+    expect(await hospitalDB.syncQueue.toArray()).toMatchObject([
+      { opId: 'dispatch-2', status: 'PENDING', retryCount: 0 },
+    ]);
+    online = true;
+    await worker.processQueue();
+    expect(sent).toEqual(['dispatch-1', 'dispatch-2']);
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+  it('does not automatically claim or send work while offline', async () => {
+    await seedTasks();
+    const run = vi.fn();
+    createEngine(run, () => false).triggerProcessing();
+    expect(run).not.toHaveBeenCalled();
+    expect(await hospitalDB.syncQueue.where('status').equals('PENDING').count()).toBe(2);
+  });
+
+  it('keeps a reclaimed task owned by the other tab when the first tab goes offline', async () => {
+    let online = true;
+    await seedTasks();
+    const engine = createEngine(
+      async () => {
+        const later = Date.now() + 60000;
+        await createDexieSyncQueueStore().claimReadyPending(later, 2, null, {
+          leaseOwner: 'other',
+          leaseUntil: later + 30000,
+          attemptId: 'second',
+        });
+        online = false;
+      },
+      () => online
+    );
+    await engine.processQueue();
+    const tasks = await hospitalDB.syncQueue.toArray();
+    expect(tasks).toHaveLength(2);
+    for (const task of tasks)
+      expect(task).toMatchObject({
+        status: 'PROCESSING',
+        leaseOwner: 'other',
+        attemptId: 'second',
+      });
+  });
+
+  it('picks up a general wakeup received during a nursing-only flush', async () => {
+    await seedTasks();
+    await hospitalDB.syncQueue.toCollection().modify({ ownerKey: 'user:demo' });
+    const [first] = await hospitalDB.syncQueue.toArray();
+    await hospitalDB.syncQueue.update(first.id!, {
+      syncContract: { changedPaths: ['handoffNovedadesDayShift'] },
+    });
+    const sent: string[] = [];
+    const engine = createEngine(
+      async task => {
+        sent.push(task.opId!);
+        if (sent.length === 1) engine.triggerProcessing();
+      },
+      () => true,
+      'user:demo'
+    );
+    await engine.processQueue({ nursingHandoffOnly: true });
+    await vi.waitFor(async () => expect(await hospitalDB.syncQueue.count()).toBe(0));
+    expect(sent).toEqual(['dispatch-1', 'dispatch-2']);
   });
 
   it('renews the lease of each unstarted task after a slow preceding transport', async () => {

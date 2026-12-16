@@ -1,32 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-const mockRunTransaction = vi.fn();
-
-vi.mock('firebase/firestore', async () => {
-  const actual = await vi.importActual('firebase/firestore');
-
-  class MockTimestamp {
-    static now = vi.fn(() => new MockTimestamp());
-    toDate() {
-      return new Date('2026-02-20T00:00:00.000Z');
-    }
-  }
-
-  return {
-    ...actual,
-    collection: vi.fn((...args: unknown[]) => ({ kind: 'collection', args })),
-    doc: vi.fn((...args: unknown[]) => ({ kind: 'doc', args })),
-    getDoc: vi.fn(),
-    runTransaction: (db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
-      mockRunTransaction(db, fn),
-    setDoc: vi.fn(),
-    Timestamp: MockTimestamp,
-  };
-});
-
-const { mockCreateOperationalError, mockRecordOperationalErrorTelemetry } = vi.hoisted(() => ({
-  mockCreateOperationalError: vi.fn((payload: unknown) => payload),
-  mockRecordOperationalErrorTelemetry: vi.fn(),
+vi.mock('firebase/firestore', () => ({
+  doc: (...args: unknown[]) => ({ kind: 'doc', args }),
 }));
 
 vi.mock('@/constants/firestorePaths', () => ({
@@ -35,43 +10,14 @@ vi.mock('@/constants/firestorePaths', () => ({
   getActiveHospitalId: vi.fn(() => 'hospital-1'),
 }));
 
-vi.mock('@/services/firebase-runtime/firestoreRuntime', () => ({
-  defaultFirestoreRuntime: { db: { runtime: 'db' } },
-}));
-
-vi.mock('@/services/observability/operationalError', () => ({
-  createOperationalError: (payload: unknown) => mockCreateOperationalError(payload),
-}));
-
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: (
-    source: unknown,
-    action: unknown,
-    error: unknown,
-    fallback: unknown
-  ) => mockRecordOperationalErrorTelemetry(source, action, error, fallback),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreShared', () => ({
-  getRecordDocRef: vi.fn((date: string) => ({ kind: 'recordDocRef', date })),
-}));
-
 vi.mock('@/services/storage/firestore/firestoreServiceRuntime', () => ({
   defaultFirestoreServiceRuntime: { getDb: () => ({ kind: 'db' }) },
 }));
 
-import {
-  asFirestoreUpdatePayload,
-  createDeletedRecordRef,
-} from '@/services/storage/firestore/firestoreWriteSupport';
+import { createDeletedRecordRef } from '@/services/storage/firestore/firestoreWriteSupport';
 
 describe('firestoreWriteSupport', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('exposes deleted record ref and payload helper builders', () => {
+  it('builds the trash reference for a deleted day', () => {
     expect(createDeletedRecordRef('2026-03-23')).toEqual(expect.objectContaining({ kind: 'doc' }));
-    expect(asFirestoreUpdatePayload({ status: 'ok' })).toEqual({ status: 'ok' });
   });
 });

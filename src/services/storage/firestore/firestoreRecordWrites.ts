@@ -19,16 +19,17 @@ import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/da
 import {
   getValueAtPath,
   hasSameComparableValue,
+  hasSameValuesAtPaths,
 } from '@/services/repositories/conflictResolutionUtils';
 import { reconcileMovementListThreeWay } from '@/services/repositories/conflictResolutionMovementMergePolicy';
 import { findActiveMovementLineageConflicts } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import {
-  asFirestoreUpdatePayload,
   ConcurrencyError,
   createDeletedRecordRef,
   updateRecordPartiallyAtomically,
 } from '@/services/storage/firestore/firestoreWriteSupport';
 import {
+  createDirectFirestoreWriteReceipt,
   resolveAtomicPartialCommitReceipt,
   type DirectFirestoreWriteReceipt,
 } from '@/services/storage/firestore/firestoreAtomicCommitReceipt';
@@ -266,7 +267,7 @@ export const updateRecordPartial = async (
           () =>
             updateRecordPartiallyAtomically(
               docRef,
-              asFirestoreUpdatePayload(sanitizedData),
+              sanitizedData,
               expectedLastUpdated,
               isStaffingPatch
                 ? 'El censo cambió. Este cambio de dotación no se guardó. Recarga el censo y revisa la dotación antes de volver a guardar.'
@@ -304,20 +305,25 @@ export const updateRecordPartial = async (
       // authority callable above checks them (ID-01).
       const { baseRecord } = options;
       const changedPaths = Object.keys(sanitizedPatch);
-      let committedPayload: DocumentData = asFirestoreUpdatePayload(sanitizedData);
-      let reconciledOverOtherVersion = false;
-      const acceptsOtherVersion = (stored: DocumentData): boolean | DocumentData => {
-        const current = docToRecord(stored, date);
-        // Explicitly unguarded writes have no expected version; any version mismatch with an
-        // expected version must pass the per-field check regardless of clock skew (never trust
-        // `current.lastUpdated <= expectedLastUpdated` to skip conflict detection).
-        if (!expectedLastUpdated) {
-          committedPayload = asFirestoreUpdatePayload(sanitizedData);
-          reconciledOverOtherVersion = false;
-          return true;
+      let committedPayload: DocumentData | undefined = sanitizedData;
+      const resolvePlainPatch = (
+        stored: DocumentData,
+        sameVersion: boolean
+      ): false | 'unchanged' | DocumentData => {
+        // The SDK can repeat this callback. Only the final attempt decides the receipt.
+        committedPayload = sanitizedData;
+        if (expectedLastUpdated && !sameVersion && !baseRecord) return false;
+        // Compare stored values before hydration. Defaults do not prove a field was saved.
+        if (
+          changedPaths.length &&
+          stored.lastUpdated &&
+          hasSameValuesAtPaths(stored, sanitizedPatch)
+        ) {
+          committedPayload = undefined;
+          return 'unchanged';
         }
-        if (!baseRecord) return false;
-
+        if (sameVersion || !expectedLastUpdated) return sanitizedData;
+        const current = docToRecord(stored, date);
         let mergedPayload: Record<string, unknown> | null = null;
         for (const path of changedPaths) {
           const storedValue = getValueAtPath(current, path);
@@ -339,11 +345,7 @@ export const updateRecordPartial = async (
           return false;
         }
 
-        if (!mergedPayload) {
-          committedPayload = asFirestoreUpdatePayload(sanitizedData);
-          reconciledOverOtherVersion = false;
-          return true;
-        }
+        if (!mergedPayload) return sanitizedData;
         const projectedMovements = {
           discharges: (mergedPayload.discharges ??
             current.discharges ??
@@ -356,39 +358,44 @@ export const updateRecordPartial = async (
         if (findActiveMovementLineageConflicts(projectedMovements).length > 0) {
           return false;
         }
-        committedPayload = asFirestoreUpdatePayload(mergedPayload);
-        reconciledOverOtherVersion = true;
+        committedPayload = mergedPayload;
         return committedPayload;
       };
       try {
         const committedBase = await withRetry(
-          () => {
-            committedPayload = asFirestoreUpdatePayload(sanitizedData);
-            reconciledOverOtherVersion = false;
-            return updateRecordPartiallyAtomically(
+          () =>
+            updateRecordPartiallyAtomically(
               docRef,
-              asFirestoreUpdatePayload(sanitizedData),
+              sanitizedData,
               expectedLastUpdated,
               'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
               'partial update',
               {
                 historyPolicy: 'skip',
-                acceptsOtherVersion,
+                resolvePlainPatch,
                 assertCanCommit: options.assertCanPublish,
               }
-            );
-          },
+            ),
           {
             onRetry: (err: unknown, attempt: number) =>
               logFirestoreWriteRetry('partialUpdate', date, attempt, err),
             shouldRetry: unlessSessionChanged(options, shouldRetryWrite),
           }
         );
-        // An empty base is the not-stored-yet branch: no read to project the committed record on.
-        return (options.returnCommittedRecord || reconciledOverOtherVersion) &&
-          Object.keys(committedBase).length
-          ? await resolveAtomicPartialCommitReceipt(docRef, date, committedBase, committedPayload)
-          : undefined;
+        if (
+          !options.returnCommittedRecord &&
+          (!committedPayload || committedPayload === sanitizedData)
+        )
+          return;
+        if (committedPayload)
+          return await resolveAtomicPartialCommitReceipt(
+            docRef,
+            date,
+            committedBase,
+            committedPayload
+          );
+        const confirmed = docToRecord(committedBase, date);
+        return createDirectFirestoreWriteReceipt(confirmed, new Date(confirmed.lastUpdated));
       } catch (error) {
         // Only a field of this edit holding another writer's value refuses it here.
         if (error instanceof ConcurrencyError) throw createFieldChangedElsewhereError();

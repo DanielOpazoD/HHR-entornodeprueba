@@ -198,21 +198,13 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
         .sort((a, b) => a.timestamp - b.timestamp || (a.id ?? 0) - (b.id ?? 0))
         .slice(0, limit);
 
-      const claimedTasks: SyncTask[] = [];
-      for (const task of readyTasks) {
-        if (!task.id) continue;
-        const claimedTask: SyncTask = {
-          ...task,
-          status: 'PROCESSING',
-          leaseOwner: claim.leaseOwner,
-          leaseUntil: claim.leaseUntil,
-          attemptId: claim.attemptId,
-          processingStartedAt: now,
-        };
-        await hospitalDB.syncQueue.put(claimedTask);
-        claimedTasks.push(claimedTask);
-      }
-
+      const claimedTasks = readyTasks.map((task): SyncTask => ({
+        ...task,
+        ...claim,
+        status: 'PROCESSING',
+        processingStartedAt: now,
+      }));
+      if (claimedTasks.length) await hospitalDB.syncQueue.bulkPut(claimedTasks);
       return claimedTasks;
     });
   },

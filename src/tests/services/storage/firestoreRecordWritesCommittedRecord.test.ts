@@ -66,7 +66,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async () => ({
 }));
 vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   ConcurrencyError: class ConcurrencyError extends Error {},
-  asFirestoreUpdatePayload: vi.fn((payload: Record<string, unknown>) => payload),
   assertFirestoreConcurrency: vi.fn(),
   updateRecordPartiallyAtomically: vi.fn(),
 }));
@@ -281,7 +280,7 @@ describe('updateRecordPartial committed record receipt', () => {
     let committedPayload: Record<string, unknown> | undefined;
     atomicCommit.mockImplementationOnce(
       async (_docRef, partialData, _expected, _msg, _ctx, opts) => {
-        verdict = opts?.acceptsOtherVersion?.(storedAfterWriterA);
+        verdict = opts?.resolvePlainPatch?.(storedAfterWriterA, false);
         committedPayload =
           typeof verdict === 'object' && verdict
             ? (verdict as Record<string, unknown>)
@@ -400,7 +399,7 @@ describe('updateRecordPartial committed record receipt', () => {
       let verdict: unknown;
       atomicCommit.mockImplementationOnce(
         async (_docRef, _partial, _expected, _msg, _ctx, opts) => {
-          verdict = opts?.acceptsOtherVersion?.(stored);
+          verdict = opts?.resolvePlainPatch?.(stored, false);
           return stored;
         }
       );
@@ -431,7 +430,7 @@ describe('updateRecordPartial committed record receipt', () => {
     };
     let verdict: unknown;
     atomicCommit.mockImplementationOnce(async (_docRef, _partial, _expected, _msg, _ctx, opts) => {
-      verdict = opts?.acceptsOtherVersion?.(serverWrittenEarlierOnRealClock);
+      verdict = opts?.resolvePlainPatch?.(serverWrittenEarlierOnRealClock, false);
       return serverWrittenEarlierOnRealClock;
     });
 

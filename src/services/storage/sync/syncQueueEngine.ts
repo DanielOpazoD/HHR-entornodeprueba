@@ -1,6 +1,5 @@
 import { isAuthoringSessionCurrent } from '@/services/session/authoringSession';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { ErrorSeverity } from '@/services/logging/errorLogTypes';
 import { logError } from '@/services/utils/errorService';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type {
@@ -10,7 +9,6 @@ import type {
   SyncQueueTelemetry,
   SyncTransportResult,
 } from '@/services/storage/sync/syncQueuePorts';
-import type { SyncErrorCategory } from '@/services/storage/syncErrorCatalog';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
 import {
   buildSyncQueueFailureContext,
@@ -50,6 +48,21 @@ export interface ProcessSyncQueueOptions {
 
 const SYNC_QUEUE_LEASE_MS = 30_000;
 
+// Promise.race also observes a late rejection if the sender is still finishing at logout.
+const waitForSend = async (sending: Promise<SyncTransportResult | void>, signal: AbortSignal) => {
+  let cancel!: () => void;
+  const aborted = new Promise<void>(resolve => {
+    cancel = resolve;
+  });
+  if (signal.aborted) cancel();
+  else signal.addEventListener('abort', cancel, { once: true });
+  try {
+    return await Promise.race([sending, aborted]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+};
+
 export const createSyncQueueEngine = ({
   store,
   runtime,
@@ -81,22 +94,26 @@ export const createSyncQueueEngine = ({
   const updateClaimedTaskState = async (
     task: SyncTask,
     patch: Partial<SyncTask> & { status: SyncTask['status'] }
-  ): Promise<void> => {
-    if (!task.id) return;
+  ): Promise<boolean> => {
     const claim = buildTaskClaim(task);
-    if (!claim) return;
-    const updated = await store.updateClaimed(task.id, patch, claim);
-    if (!updated) {
-      recordSyncQueueStaleClaimTelemetry(task, 'update');
-    }
+    if (!task.id || !claim) return false;
+    const updated = await store.updateClaimed(
+      task.id,
+      {
+        ...patch,
+        leaseOwner: undefined,
+        leaseUntil: undefined,
+        attemptId: undefined,
+        processingStartedAt: undefined,
+      },
+      claim
+    );
+    if (!updated) recordSyncQueueStaleClaimTelemetry(task, 'update');
+    return updated;
   };
 
   const handleTaskFailure = async (task: SyncTask, error: unknown): Promise<void> => {
-    if (!task.id) {
-      return;
-    }
-
-    const decision = resolveSyncQueueFailureDecision({
+    const { shouldLogPermanentFailure, ...decision } = resolveSyncQueueFailureDecision({
       task,
       error,
       maxRetries,
@@ -104,25 +121,8 @@ export const createSyncQueueEngine = ({
       maxRetryDelayMs,
     });
 
-    await updateClaimedTaskState(task, {
-      status: decision.status,
-      retryCount: decision.retryCount,
-      nextAttemptAt: decision.nextAttemptAt,
-      contexts: decision.contexts,
-      recoveryPolicy: decision.recoveryPolicy,
-      error: decision.error,
-      lastErrorCode: decision.lastErrorCode,
-      lastErrorCategory: decision.lastErrorCategory as SyncErrorCategory | undefined,
-      lastErrorSeverity: decision.lastErrorSeverity as ErrorSeverity | undefined,
-      lastErrorAction: decision.lastErrorAction,
-      lastErrorAt: decision.lastErrorAt,
-      leaseOwner: undefined,
-      leaseUntil: undefined,
-      attemptId: undefined,
-      processingStartedAt: undefined,
-    });
-
-    if (decision.shouldLogPermanentFailure) {
+    if (!(await updateClaimedTaskState(task, { nextAttemptAt: undefined, ...decision }))) return;
+    if (shouldLogPermanentFailure) {
       logError('Sync task permanently failed', error instanceof Error ? error : undefined, {
         ...buildSyncQueueFailureContext(task),
         taskId: task.id,
@@ -313,6 +313,9 @@ export const createSyncQueueEngine = ({
 
   const processQueue = async (options: ProcessSyncQueueOptions = {}): Promise<void> => {
     if (isProcessing || isFenced()) return;
+    // Explicit drains may probe connectivity. Automatic passes only start online.
+    const startedOnline = runtime.isOnline();
+    const lostConnection = () => startedOnline && !runtime.isOnline();
     isProcessing = true;
     const owner = runtime.getOwnerKey();
     const generation = runtime.getSessionGeneration?.();
@@ -327,7 +330,7 @@ export const createSyncQueueEngine = ({
         'syncQueue.process',
         async () => {
           while (true) {
-            if (stopped()) return;
+            if (stopped() || lostConnection()) return;
             pendingWakeup = false;
             const now = Date.now();
             const readyTasks = await store.claimReadyPending(
@@ -342,7 +345,8 @@ export const createSyncQueueEngine = ({
               // Claiming is an exit: asked per task inside the claim's transaction, so a task is
               // taken only while this tab still acts for the owner this pass began with.
               (task: SyncTask) =>
-                owner === runtime.getOwnerKey() &&
+                !stopped() &&
+                !lostConnection() &&
                 (!options.nursingHandoffOnly ||
                   (task.ownerKey === owner && hasPendingNursingHandoff(task)))
             );
@@ -350,7 +354,18 @@ export const createSyncQueueEngine = ({
               return;
             }
 
-            for (const task of readyTasks) {
+            // Only release work that never reached the transport. Each update checks the
+            // original lease, so a task reclaimed by another tab remains untouched.
+            const pauseOffline = async (index: number) => {
+              await Promise.all(
+                readyTasks
+                  .slice(index)
+                  .map(unsent => updateClaimedTaskState(unsent, { status: 'PENDING' }))
+              );
+            };
+            for (const [index, task] of readyTasks.entries()) {
+              if (stopped()) return;
+              if (lostConnection()) return pauseOffline(index);
               if (!task.id) continue;
 
               try {
@@ -372,6 +387,7 @@ export const createSyncQueueEngine = ({
                 }
                 // Checked here, after the last wait: the very next step is the send.
                 if (stopped()) return;
+                if (lostConnection()) return pauseOffline(index);
                 Object.assign(task, stored, { leaseUntil });
                 const actorChanged = () =>
                   hasPendingNursingHandoff(task) &&
@@ -381,47 +397,25 @@ export const createSyncQueueEngine = ({
                   if (stopped() || actorChanged()) throw new Error('La sesión del envío cambió.');
                 };
                 assertCanPublish();
-                let cancelWait: (() => void) | undefined;
-                let response: SyncTransportResult | void;
-                const runPromise = transport.run(task, assertCanPublish);
-                // Suppress unhandled rejections if the caller aborts while transport.run is pending;
-                // non-aborted rejections still propagate through Promise.race into the catch block.
-                void runPromise.catch(() => undefined);
-                try {
-                  response = await Promise.race([
-                    runPromise,
-                    new Promise<void>(resolve => {
-                      if (options.signal?.aborted) {
-                        resolve();
-                        return;
-                      }
-                      cancelWait = () => resolve();
-                      options.signal?.addEventListener('abort', cancelWait, { once: true });
-                    }),
-                  ]);
-                } finally {
-                  if (cancelWait) options.signal?.removeEventListener('abort', cancelWait);
-                }
-                const result: Partial<SyncTransportResult> = response || {};
+                const sending = transport.run(task, assertCanPublish);
+                const result = options.signal
+                  ? await waitForSend(sending, options.signal)
+                  : await sending;
                 // Its ACK would write a day the failed logout cleared; the cleanup retry decides.
                 if (stopped()) return;
-                const claim = buildTaskClaim(task);
-                if (claim) {
-                  const deleted = await store.deleteClaimed(
-                    task.id,
-                    claim,
-                    result.authoritativeRecord
-                  );
-                  if (!deleted) {
-                    recordSyncQueueStaleClaimTelemetry(task, 'delete');
-                  }
-                }
+                const deleted = await store.deleteClaimed(
+                  task.id,
+                  { ...dispatchClaim, leaseUntil },
+                  result?.authoritativeRecord
+                );
+                if (!deleted) recordSyncQueueStaleClaimTelemetry(task, 'delete');
               } catch (error) {
                 if (stopped()) return;
                 await handleTaskFailure(task, error);
               }
             }
 
+            if (pendingWakeup && options.nursingHandoffOnly) return;
             if (readyTasks.length < batchSize && !pendingWakeup) {
               return;
             }
@@ -441,11 +435,7 @@ export const createSyncQueueEngine = ({
       }
     }
   };
-  const ensureOnlineListener = (): void => {
-    runtime.onOnline(() => {
-      triggerProcessing();
-    });
-  };
+  const ensureOnlineListener = (): void => runtime.onOnline(triggerProcessing);
   return {
     queueTask,
     queueDailyRecordTaskWithLocalRecord,
