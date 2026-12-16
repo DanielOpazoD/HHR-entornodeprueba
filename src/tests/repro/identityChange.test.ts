@@ -15,13 +15,6 @@ vi.mock('../../context/AuditContext', () => ({
   }),
 }));
 
-// Mock hook dependencies
-vi.mock('../../hooks/usePatientValidation', () => ({
-  usePatientValidation: () => ({
-    processFieldValue: (_field: string, value: unknown) => ({ valid: true, value }),
-  }),
-}));
-
 describe('Manual identity edits preserve clinical data', () => {
   let mockRecord: DailyRecord;
   let patchRecord: ApplyDailyRecordPatch;
@@ -99,5 +92,53 @@ describe('Manual identity edits preserve clinical data', () => {
       expect(call[0]).not.toHaveProperty(`beds.R1.clinicalEvents`);
       expect(call[0]).not.toHaveProperty(`bedTypeOverrides.R1`);
     }
+  });
+
+  it.each(['updatePatientMultiple', 'updateClinicalCribMultiple'] as const)(
+    'rejects all fields of %s when one cannot be saved',
+    async method => {
+      mockRecord.beds.R1.clinicalCrib = DataFactory.createMockPatient('R1', { bedMode: 'Cuna' });
+      const { result } = renderHook(() => useBedManagement(mockRecord, patchRecord));
+      await expect(
+        result.current[method]('R1', { age: '1', admissionDate: '2999-01-01' })
+      ).resolves.toBe(false);
+      expect(patchRecord).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not reformat unedited names when a form resends the census identity', async () => {
+    const bed = mockRecord.beds.R1;
+    bed.patientName = 'ANA DEL MAR';
+    bed.clinicalCrib = DataFactory.createMockPatient('R1', {
+      bedMode: 'Cuna',
+      patientName: 'RN DEL MAR',
+    });
+    const { result } = renderHook(() => useBedManagement(mockRecord, patchRecord));
+    await expect(
+      result.current.updatePatientMultiple('R1', { patientName: bed.patientName })
+    ).resolves.toBe(true);
+    await expect(
+      result.current.updateClinicalCribMultiple('R1', { patientName: bed.clinicalCrib.patientName })
+    ).resolves.toBe(true);
+    expect(patchRecord).not.toHaveBeenCalled();
+  });
+
+  it('uses the crib document type and skips unchanged single fields', async () => {
+    mockRecord.beds.R1.clinicalCrib = DataFactory.createMockPatient('R1', {
+      bedMode: 'Cuna',
+      documentType: 'Pasaporte',
+      rut: 'P1',
+      age: '1',
+    });
+    const { result } = renderHook(() => useBedManagement(mockRecord, patchRecord));
+    await act(async () => {
+      result.current.updateClinicalCrib('R1', 'age', '1');
+      result.current.updateClinicalCrib('R1', 'admissionDate', '2999-01-01');
+      result.current.updateClinicalCrib('R1', 'rut', ' 123456785 ');
+    });
+    expect(patchRecord).toHaveBeenCalledTimes(1);
+    expect(patchRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ 'beds.R1.clinicalCrib.rut': '123456785' })
+    );
   });
 });

@@ -45,7 +45,6 @@ export const filterUnchangedBedFieldPatches = (
   const fieldPrefix = `beds.${bedId}.`;
   const overridePath = `bedTypeOverrides.${bedId}`;
   const currentPatient = state.beds[bedId];
-  const currentFields = new Map<string, unknown>(Object.entries(currentPatient ?? {}));
   const filtered: Record<string, unknown> = {};
 
   Object.entries(patches).forEach(([path, value]) => {
@@ -60,7 +59,7 @@ export const filterUnchangedBedFieldPatches = (
       filtered[path] = value;
       return;
     }
-    if (!arePatchValuesDeepEqual(value, currentFields.get(field))) {
+    if (!arePatchValuesDeepEqual(value, currentPatient[field as keyof PatientData])) {
       filtered[path] = value;
     }
   });
@@ -270,13 +269,11 @@ export const buildClinicalCribMultipleFieldPatches = (
   // viaja lo que realmente cambia respecto de la cuna vigente. Sin cuna aún,
   // todo es cambio.
   const currentCrib = state.beds[bedId]?.clinicalCrib;
-  const currentCribFields = currentCrib
-    ? new Map<string, unknown>(Object.entries(currentCrib))
-    : undefined;
   const patches: Record<string, unknown> = {};
   let diagnosisEdited = false;
   Object.entries(fields).forEach(([key, value]) => {
-    if (currentCribFields && arePatchValuesDeepEqual(value, currentCribFields.get(key))) return;
+    if (currentCrib && arePatchValuesDeepEqual(value, currentCrib[key as keyof PatientData]))
+      return;
     patches[`beds.${bedId}.clinicalCrib.${key}`] = value;
     diagnosisEdited ||= isDiagnosisField(key);
   });
@@ -404,27 +401,5 @@ export const buildUpdateClinicalCribPatches = (
   field: keyof PatientData,
   value: PatientFieldValue
 ): DailyRecordPatch => {
-  const currentCrib = state.beds[bedId]?.clinicalCrib;
-  const update = { [field]: value } as Partial<PatientData>;
-  const patches: Record<string, unknown> = {
-    [`beds.${bedId}.clinicalCrib.${field}`]: value,
-  };
-  if (
-    field === 'diagnosisManualOverrideBase' &&
-    currentCrib?.diagnosisManualOverride === true &&
-    arePatchValuesDeepEqual(value, currentCrib.diagnosisManualOverrideBase)
-  )
-    return {};
-  if (isDiagnosisField(field))
-    markManualDiagnosis(patches, `beds.${bedId}.clinicalCrib`, currentCrib);
-  if (
-    editsPatientDocumentIdentity(currentCrib, update) &&
-    currentCrib?.documentManualOverride !== true
-  ) {
-    patches[`beds.${bedId}.clinicalCrib.documentManualOverride`] = true;
-  }
-  if (editsEloisaNameParts(currentCrib, update)) {
-    patches[`beds.${bedId}.clinicalCrib.namePartsSource`] = undefined;
-  }
-  return patches as DailyRecordPatch;
+  return buildClinicalCribMultipleFieldPatches(state, bedId, { [field]: value });
 };
