@@ -109,22 +109,27 @@ export const reconcileCensus = (
   const discharged = activeScope.dischargedEncounters.filter(verified);
   diff.activeClinicalEpisodeIds = activeScope.activeClinicalEpisodeIds;
   activeScope.ignoredLocalBedIds.forEach(bedId => consumedBedIds.add(bedId));
-  const activeMapped = prepareActiveClinicalPlacements(
-    current,
-    active,
-    snapshot.encounters,
-    reference,
-    findCurrent,
-    findCurrentCrib
-  );
-  const activePrincipals = activeMapped.filter(item =>
-    shouldReconcileAsPrincipal(item, findCurrent, wasDischargedInHhr)
-  );
-  const eligibleActivePrincipals = activePrincipals.filter(
-    ({ encounter }) =>
-      Boolean(findCurrent(encounter)) ||
-      (!admittedAfterCensusDay(encounter, censusDay) && !wasDischargedInHhr(encounter))
-  );
+  const mapPlacements = (encounters: RayenEncounter[]) =>
+    prepareActiveClinicalPlacements(
+      current,
+      encounters,
+      snapshot.encounters,
+      reference,
+      findCurrent,
+      findCurrentCrib
+    );
+  const eligibleForAdmission = (encounter: RayenEncounter) =>
+    !admittedAfterCensusDay(encounter, censusDay) && !wasDischargedInHhr(encounter);
+  const activeMapped = mapPlacements(active);
+  const eligibleActivePrincipals: typeof activeMapped = [];
+  const activeCribs: typeof activeMapped = [];
+  for (const item of activeMapped) {
+    const { encounter, mapped } = item;
+    if (shouldReconcileAsPrincipal(item, findCurrent, wasDischargedInHhr)) {
+      if (findCurrent(encounter) || eligibleForAdmission(encounter))
+        eligibleActivePrincipals.push(item);
+    } else if (mapped.isClinicalCrib && eligibleForAdmission(encounter)) activeCribs.push(item);
+  }
   // Remove a disputed move before computing chains. Its origin cannot be
   // promised to another patient until the team has confirmed the new location.
   const retainReviewedBed = (
@@ -139,11 +144,10 @@ export const reconcileCensus = (
       reportedBedId === bedId ||
       !episode ||
       !review ||
-      !patient ||
       !reviewApplies(patient, review, current.date) ||
       review.confirmedBedId !== bedId ||
       review.episode !== episode ||
-      patient?.clinicalEpisodeId !== episode
+      patient.clinicalEpisodeId !== episode
     )
       return false;
     (diff.reviewedBedDifferences ??= []).push({ bedId, encounterId: episode, reportedBedId });
@@ -311,7 +315,6 @@ export const reconcileCensus = (
       }
       continue;
     }
-    if (admittedAfterCensusDay(encounter, censusDay)) continue;
     tryAdmit(encounter, patient, bedId, mapped.isCma);
   }
   for (const { sourceBedId, targetBedId, patient, source } of assignments) {
@@ -325,69 +328,48 @@ export const reconcileCensus = (
     }
   }
   // Clinical closure never vacates a bed; Gestión de Camas must confirm statistical discharge.
-  const closedMapped = prepareActiveClinicalPlacements(
-    current,
-    discharged,
-    snapshot.encounters,
-    reference,
-    findCurrent,
-    findCurrentCrib
-  );
-  for (const item of closedMapped) {
+  const retainClosedCrib = (
+    item: (typeof activeMapped)[number],
+    existing: ReturnType<typeof findCurrentCrib>
+  ) => {
     const { encounter, mapped, maternalAssociationConflict, usesMaternalRun } = item;
-    const promotedMatch = findCurrent(encounter);
-    const existingCribMatch = findCurrentCrib(encounter);
-    const isPromotedPrincipal = promotedMatch?.patient.bedMode === 'Cuna';
-    if (mapped.isClinicalCrib || existingCribMatch) {
-      if (!isPromotedPrincipal) {
-        if (wasDischargedInHhr(encounter)) continue;
-        if (admittedAfterCensusDay(encounter, censusDay)) continue;
-        if (maternalAssociationConflict) {
-          retainedClosedCribs.push({
-            encounter,
-            mapped,
-            maternalAssociationConflict,
-            usesMaternalRun,
-          });
-          continue;
-        }
-        const priorParentBedId = existingCribMatch?.bedId;
-        const outgoingParentMove = priorParentBedId
-          ? diff.moves.find(entry => entry.fromBedId === priorParentBedId)
-          : undefined;
-        const parentBedId = mapped.bedId ?? outgoingParentMove?.toBedId ?? priorParentBedId;
-        const parent = parentBedId ? current.beds[parentBedId] : undefined;
-        const parentAdmission = diff.admissions.find(entry => entry.bedId === parentBedId);
-        const parentMove = diff.moves.find(entry => entry.toBedId === parentBedId);
-        const movingParent = parentMove ? current.beds[parentMove.fromBedId] : undefined;
-        const effectiveParent = parentAdmission?.patient ?? movingParent ?? parent;
-        if (parentBedId && (existingCribMatch || isOccupied(effectiveParent))) {
-          const retainedMapped = {
-            ...mapped,
-            bedId: parentBedId,
-            isClinicalCrib: true,
-            patient: {
-              ...mapped.patient,
-              bedId: parentBedId,
-              bedMode: 'Cuna' as const,
-            },
-          };
-          retainedClosedCribs.push({
-            encounter,
-            mapped: retainedMapped,
-            maternalAssociationConflict,
-            usesMaternalRun,
-          });
-          trackClinicalClosure(
-            parentBedId,
-            existingCribMatch?.patient ?? mapped.patient,
-            encounter
-          );
-        }
-        continue;
-      }
+    if (!eligibleForAdmission(encounter)) return;
+    const crib = { encounter, mapped, maternalAssociationConflict, usesMaternalRun };
+    if (maternalAssociationConflict) {
+      retainedClosedCribs.push(crib);
+      return;
     }
+    const prior = existing?.bedId;
+    const moved = prior ? diff.moves.find(m => m.fromBedId === prior) : undefined;
+    const bedId = mapped.bedId ?? moved?.toBedId ?? prior;
+    if (!bedId) return;
+    if (!existing) {
+      const admission = diff.admissions.find(a => a.bedId === bedId);
+      const incoming = diff.moves.find(m => m.toBedId === bedId);
+      const parent =
+        admission?.patient ??
+        (incoming ? current.beds[incoming.fromBedId] : undefined) ??
+        current.beds[bedId];
+      if (!isOccupied(parent)) return;
+    }
+    crib.mapped = {
+      ...mapped,
+      bedId,
+      isClinicalCrib: true,
+      patient: { ...mapped.patient, bedId, bedMode: 'Cuna' },
+    };
+    retainedClosedCribs.push(crib);
+    trackClinicalClosure(bedId, existing?.patient ?? mapped.patient, encounter);
+  };
+  const closedMapped = mapPlacements(discharged);
+  for (const item of closedMapped) {
+    const { encounter, mapped } = item;
     const match = findCurrent(encounter);
+    const crib = findCurrentCrib(encounter);
+    if ((mapped.isClinicalCrib || crib) && match?.patient.bedMode !== 'Cuna') {
+      retainClosedCrib(item, crib);
+      continue;
+    }
     if (match) {
       if (consumedBedIds.has(match.bedId)) continue;
       consumedBedIds.add(match.bedId);
@@ -445,16 +427,7 @@ export const reconcileCensus = (
   // Resolve cribs after principals so provisional admissions can receive their newborn.
   reconcileClinicalCribs(
     current,
-    [
-      ...activeMapped.filter(
-        item =>
-          item.mapped.isClinicalCrib &&
-          !shouldReconcileAsPrincipal(item, findCurrent, wasDischargedInHhr) &&
-          !wasDischargedInHhr(item.encounter) &&
-          !admittedAfterCensusDay(item.encounter, censusDay)
-      ),
-      ...retainedClosedCribs,
-    ],
+    [...activeCribs, ...retainedClosedCribs],
     diff,
     confirmedPrincipalBedIds,
     pendingClinicalCribDischargeIdentities(retainedClosedCribs)

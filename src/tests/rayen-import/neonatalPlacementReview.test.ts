@@ -388,6 +388,30 @@ describe('explicit RN placement review', () => {
     expect(saved.beds.NEO1.patientName).toBe('');
   });
 
+  it('leaves the original plan and census intact when a later choice fails and the team retries', () => {
+    const { record, diff } = prepare();
+    const before = structuredClone({ record, diff });
+    const choice = {
+      episodeId: 'NEWBORN',
+      kind: 'mother' as const,
+      bedId: 'H5C1',
+      parentEpisodeId: 'MOTHER',
+    };
+    expect(() =>
+      resolveNeonatalPlacements(
+        record,
+        diff,
+        [choice, { ...choice, episodeId: 'STALE' }],
+        at,
+        'Nurse'
+      )
+    ).toThrow('La ubicación del RN cambió');
+    expect({ record, diff }).toStrictEqual(before);
+    const retried = resolveNeonatalPlacements(record, diff, [choice], at, 'Nurse');
+    expect({ record, diff }).toStrictEqual(before);
+    expect(apply(record, retried).beds.H5C1.clinicalCrib?.clinicalEpisodeId).toBe('NEWBORN');
+  });
+
   it('rejects a stale occupied destination, duplicate choices and an unknown mother', () => {
     const { record, diff } = prepare();
     const choices = [
