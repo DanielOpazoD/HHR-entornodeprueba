@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import * as z from 'zod/mini';
@@ -33,9 +34,7 @@ interface RecordedOutcomeSubject {
 }
 
 type RecordedOutcome =
-  | DailyRecord['discharges'][number]
-  | DailyRecord['cma'][number]
-  | DailyRecord['transfers'][number];
+  DailyRecord['discharges'][number] | DailyRecord['cma'][number] | DailyRecord['transfers'][number];
 
 /** Reads legacy episode provenance behind the single governed historical compatibility boundary. */
 export const recordedOutcomeEpisodeId = (movement: RecordedOutcome): string | undefined =>
@@ -259,7 +258,7 @@ export const appendMissingFichaSignals = (
   for (const bedId of occupiedBedIds) {
     if (consumedBedIds.has(bedId)) continue;
     const patient = current.beds[bedId];
-    if (!patient?.patientName?.trim() || patient.isBlocked) continue;
+    if (!isOccupied(patient)) continue;
     diff.pendingAdministrativeDischarges.push({
       bedId,
       rut: patient.rut,

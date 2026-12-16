@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { PatientData } from '@/types/domain/patient';
 
@@ -13,7 +14,6 @@ import {
   buildHistoricalAdmissionDiagnosisPatch,
 } from './historicalAdmissionPatch';
 import { applyCrossDayDiff, type CrossDayEntry } from './applyCrossDayDiff';
-import { isOccupied } from './applyCensusImportDiff';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
 import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';

@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { AdmissionEntry, ConflictEntry, MoveEntry } from '../contracts/censusImportDiff';
@@ -5,6 +6,8 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { ActivePrincipalPlacement } from './bedOccupancyCollisionPolicy';
 import {
+  hasCompatibleSourceDocumentType,
+  normalizePatientRut,
   hasUnverifiedCmaAliasIdentity,
   type CurrentPatientRef,
 } from './censusPatientIdentityIndex';
@@ -29,40 +32,50 @@ export const activePrincipalBedPlacementIntents = (
 /**
  * Resolves which source beds are guaranteed to be vacated by a batch of principal-patient moves.
  * Chains and swaps are valid; a chain ending in an occupant that does not move is rejected from
- * the tail backwards. Duplicate destination claims are never considered feasible.
+ * the tail backwards. Duplicate source or destination claims are never considered feasible.
  */
 export const feasiblePrincipalMoveSourceBedIds = (
   intents: PrincipalBedPlacementIntent[],
-  occupiedBedIds: ReadonlySet<string>
+  beds: DailyRecord['beds']
 ): ReadonlySet<string> => {
+  if (!intents.length) return new Set();
   const targetCounts = new Map<string, number>();
-  for (const intent of intents) {
-    targetCounts.set(intent.targetBedId, (targetCounts.get(intent.targetBedId) ?? 0) + 1);
+  const sourceCounts = new Map<string, number>();
+  for (const { sourceBedId, targetBedId } of intents) {
+    targetCounts.set(targetBedId, (targetCounts.get(targetBedId) ?? 0) + 1);
+    if (sourceBedId) sourceCounts.set(sourceBedId, (sourceCounts.get(sourceBedId) ?? 0) + 1);
   }
-
-  let candidates = intents.filter(
-    (intent): intent is Required<PrincipalBedPlacementIntent> =>
-      !!intent.sourceBedId &&
-      intent.sourceBedId !== intent.targetBedId &&
-      targetCounts.get(intent.targetBedId) === 1
-  );
-
-  let changed = true;
-  while (changed) {
-    changed = false;
-    const sources = new Set(candidates.map(intent => intent.sourceBedId));
-    const next = candidates.filter(
-      intent => !occupiedBedIds.has(intent.targetBedId) || sources.has(intent.targetBedId)
-    );
-    if (next.length !== candidates.length) changed = true;
-    candidates = next;
+  const destinations = new Map<string, string>();
+  for (const { sourceBedId, targetBedId } of intents) {
+    if (
+      sourceBedId &&
+      sourceBedId !== targetBedId &&
+      sourceCounts.get(sourceBedId) === 1 &&
+      targetCounts.get(targetBedId) === 1
+    ) {
+      destinations.set(sourceBedId, targetBedId);
+    }
   }
-
-  return new Set(candidates.map(intent => intent.sourceBedId));
+  let size: number;
+  do {
+    size = destinations.size;
+    for (const [from, to] of destinations) {
+      if (beds[to]?.isBlocked || (isOccupied(beds[to]) && !destinations.has(to)))
+        destinations.delete(from);
+    }
+  } while (size !== destinations.size);
+  return new Set(destinations.keys());
 };
 
-const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
+export const matchesBedMoveSource = (patient: PatientData, move: MoveEntry): boolean => {
+  if (patient.clinicalEpisodeId) return patient.clinicalEpisodeId === move.source.encounterId;
+  const rut = normalizePatientRut(patient.rut);
+  return (
+    !!rut &&
+    rut === normalizePatientRut(move.rut) &&
+    hasCompatibleSourceDocumentType(patient, move.source)
+  );
+};
 
 export const unverifiedCmaAliasConflict = (
   bedId: string,
@@ -83,6 +96,15 @@ export const occupiedLocalBedConflict = (
   source: RayenEncounter
 ): ConflictEntry | null => {
   const occupant = current.beds[bedId];
+  if (occupant?.isBlocked)
+    return {
+      bedId,
+      rut: patient.rut,
+      patientName: patient.patientName,
+      source,
+      code: 'unconfirmed-principal-bed',
+      reason: `La cama ${bedId} está bloqueada. Revisa su disponibilidad en el censo.`,
+    };
   return isOccupied(occupant)
     ? {
         bedId,
@@ -143,48 +165,4 @@ export const finalizeAdmissionsAgainstAcceptedMoves = (
     return false;
   });
   return { admissions: safeAdmissions, conflicts };
-};
-
-export interface VerifiedClosedBedMovePlan {
-  retainedBedId: string;
-  move?: MoveEntry;
-  conflict?: ConflictEntry;
-}
-
-export const planVerifiedClosedBedMove = ({
-  current,
-  encounter,
-  patient,
-  sourceBedId,
-  targetBedId,
-  targetClaimed,
-  feasibleMoveSourceBedIds,
-}: {
-  current: DailyRecord;
-  encounter: RayenEncounter;
-  patient: PatientData;
-  sourceBedId: string;
-  targetBedId: string | null;
-  targetClaimed: boolean;
-  feasibleMoveSourceBedIds: ReadonlySet<string>;
-}): VerifiedClosedBedMovePlan => {
-  if (!targetBedId || targetBedId === sourceBedId || !targetClaimed) {
-    return { retainedBedId: sourceBedId };
-  }
-  if (!feasibleMoveSourceBedIds.has(sourceBedId)) {
-    return {
-      retainedBedId: sourceBedId,
-      conflict: blockedPrincipalMoveConflict(current, sourceBedId, targetBedId, patient, encounter),
-    };
-  }
-  return {
-    retainedBedId: targetBedId,
-    move: {
-      fromBedId: sourceBedId,
-      toBedId: targetBedId,
-      rut: patient.rut,
-      patientName: patient.patientName,
-      source: encounter,
-    },
-  };
 };

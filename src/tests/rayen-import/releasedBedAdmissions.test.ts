@@ -95,6 +95,52 @@ const egresoRow = () => ({
 });
 
 describe('released bed admissions', () => {
+  it.each(['occupied', 'blocked', 'replaced', 'duplicated', 'valid', 'swap'])(
+    'checks the whole chain before releasing either source (%s)',
+    scenario => {
+      const current = currentRecord();
+      const second = encounter({ encounterId: 'second', run: '333333333', room: 'H1', bed: 'C1' });
+      current.beds.H1C1 = { ...rayenToPatientData(second, REFERENCE).patient, bedId: 'H1C1' };
+      const target = scenario === 'swap' ? 'NEO1' : 'H2C2';
+      const plan = reconcileCensus(
+        current,
+        {
+          ...snapshot(),
+          encounters: [],
+          activeBedAssignments: [
+            { encounterId: 'old-episode', bedId: 'H1C1' },
+            { encounterId: 'second', bedId: target },
+          ],
+        },
+        { reference: REFERENCE }
+      );
+      expect(plan.moves).toHaveLength(2);
+      if (scenario === 'occupied' || scenario === 'blocked') {
+        current.beds.H2C2 = {
+          ...blockedAdmission().patient,
+          bedId: 'H2C2',
+          ...(scenario === 'blocked' ? { patientName: '', isBlocked: true } : {}),
+        };
+      }
+      if (scenario === 'replaced') current.beds.H1C1.clinicalEpisodeId = 'readmission';
+      if (scenario === 'duplicated') plan.moves.push({ ...plan.moves[1], toBedId: 'H2C1' });
+      const result = applyCensusImportDiff(current, plan, {
+        idFactory: () => 'id',
+        now: REFERENCE,
+        syncRunId: 'sim',
+      });
+      if (scenario === 'valid' || scenario === 'swap') {
+        expect(result.applied.moves).toBe(2);
+        expect(result.record.beds.H1C1.clinicalEpisodeId).toBe('old-episode');
+        expect(result.record.beds[target].clinicalEpisodeId).toBe('second');
+      } else {
+        expect(result.applied.moves).toBe(0);
+        expect(result.record.beds).toEqual(current.beds);
+        expect(result.skipped).toHaveLength(plan.moves.length);
+      }
+    }
+  );
+
   it('applies an authoritative egreso and the blocked same-bed admission in one diff', () => {
     const current = currentRecord();
     const initialDiff = reconcileCensus(current, snapshot(), { reference: REFERENCE });

@@ -1,3 +1,5 @@
+import { feasiblePrincipalMoveSourceBedIds, matchesBedMoveSource } from './principalBedMovePlan';
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 /** Applies a reviewed census diff without overwriting occupied beds; pure and deterministic. */
@@ -71,8 +73,6 @@ const buildImportedMovementStamp = (
 };
 
 const BED_DEF = new Map(BEDS.map(bed => [bed.id, bed]));
-export const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
 const hhmm = (now: Date): string => calendarStampInClinicalTimeZone(now).hhmm;
 
@@ -257,9 +257,8 @@ export const applyCensusImportDiff = (
       collisionApply.isDischargeOverriddenByCollisionReview(effectiveDiff, entry, collisionReceipts)
     )
       continue;
-    const patient = isOccupied(current.beds[entry.bedId]) ? current.beds[entry.bedId] : undefined;
-    const subject = patient ?? undefined;
-    if (!subject) continue; // nothing to discharge (already gone)
+    const subject = current.beds[entry.bedId];
+    if (!isOccupied(subject)) continue; // nothing to discharge (already gone)
     if (!matchesDischargeSubject(subject, entry)) {
       skipped.push({
         kind: 'discharge',
@@ -357,26 +356,42 @@ export const applyCensusImportDiff = (
     applied.discharges += 1;
   }
 
-  // 2) Moves: capture sources from the ORIGINAL record, free them, then place targets.
-  const moveOps = effectiveDiff.moves.flatMap(move => {
-    const source = current.beds[move.fromBedId];
-    return isOccupied(source) ? [{ move, source }] : [];
+  // Recheck against the beds left by actual discharges and reviewed decisions.
+  // A failed link must invalidate its predecessors before any source is cleared.
+  const intents = effectiveDiff.moves.map(move => {
+    const source = nextBeds[move.fromBedId];
+    const matches = isOccupied(source) && matchesBedMoveSource(source, move);
+    return {
+      sourceBedId: matches ? move.fromBedId : undefined,
+      targetBedId: move.toBedId,
+      move,
+      source,
+    };
   });
-  for (const { move } of moveOps) delete nextBeds[move.fromBedId];
-  for (const { move, source } of moveOps) {
-    if (isOccupied(nextBeds[move.toBedId])) {
-      skipped.push({ kind: 'move', bedId: move.toBedId, reason: 'Cama destino ocupada.' });
-      nextBeds[move.fromBedId] = source; // restore, do not lose the patient
+  const safeSources = feasiblePrincipalMoveSourceBedIds(intents, nextBeds);
+  for (const bedId of safeSources) delete nextBeds[bedId];
+  for (const { sourceBedId, targetBedId, move, source } of intents) {
+    if (!source || !sourceBedId || !safeSources.has(sourceBedId)) {
+      skipped.push({
+        kind: 'move',
+        bedId: targetBedId,
+        reason: 'Revisa el origen y el destino del traslado en el censo.',
+      });
       continue;
     }
-    nextBeds[move.toBedId] = patientAfterBedMove(source, move, ctx.now);
+    nextBeds[targetBedId] = patientAfterBedMove(source, move, ctx.now);
     applied.moves += 1;
   }
 
   // 3) Admissions: only into a free bed.
   for (const entry of effectiveDiff.admissions) {
-    if (isOccupied(nextBeds[entry.bedId])) {
-      skipped.push({ kind: 'admission', bedId: entry.bedId, reason: 'Cama ocupada.' });
+    const target = nextBeds[entry.bedId];
+    if (target?.isBlocked || isOccupied(target)) {
+      skipped.push({
+        kind: 'admission',
+        bedId: entry.bedId,
+        reason: target.isBlocked ? 'Cama bloqueada.' : 'Cama ocupada.',
+      });
       continue;
     }
     nextBeds[entry.bedId] = entry.patient;
@@ -385,6 +400,19 @@ export const applyCensusImportDiff = (
 
   // 4) Updates: merge only the changed Rayen-sourced fields, preserving app-managed data.
   for (const entry of effectiveDiff.updates) {
+    // A crib or other dependent change must not follow a failed placement onto another occupant.
+    if (
+      skipped.some(
+        op => op.bedId === entry.bedId && (op.kind === 'move' || op.kind === 'admission')
+      )
+    ) {
+      skipped.push({
+        kind: 'update',
+        bedId: entry.bedId,
+        reason: 'Vuelve a sincronizar tras confirmar la cama.',
+      });
+      continue;
+    }
     const existing = nextBeds[entry.bedId];
     if (!isOccupied(existing)) {
       skipped.push({ kind: 'update', bedId: entry.bedId, reason: 'Sin paciente en la cama.' });

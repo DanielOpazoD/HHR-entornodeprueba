@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import {
@@ -86,7 +87,7 @@ export const hasRecordedMovement = (
 export const occupiedBedsByRun = (record: DailyRecord): Map<string, OccupiedBedEvidence> => {
   const byRun = new Map<string, OccupiedBedEvidence>();
   for (const [bedId, patient] of Object.entries(record.beds)) {
-    if (!patient?.patientName?.trim() || patient.isBlocked) continue;
+    if (!isOccupied(patient)) continue;
     const run = documentKeyBeforeLetterRule(patient.rut);
     const key = patient.clinicalEpisodeId ? `episode:${patient.clinicalEpisodeId}` : run;
     if (key)
@@ -120,7 +121,7 @@ export const occupiedClinicalCribsByRun = (
   const byRun = new Map<string, OccupiedClinicalCrib>();
   for (const [parentBedId, parent] of Object.entries(record.beds)) {
     const patient = parent?.clinicalCrib;
-    if (!patient?.patientName?.trim() || patient.isBlocked) continue;
+    if (!isOccupied(patient)) continue;
     const run = documentKeyBeforeLetterRule(patient.rut);
     const key = patient.clinicalEpisodeId
       ? `episode:${patient.clinicalEpisodeId}`
