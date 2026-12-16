@@ -319,6 +319,31 @@ describe('dailyRecordAdmissionDateWritePolicy', () => {
     });
 
   describe('dailyRecordAdmissionDateWritePolicy carryover episodes', () => {
+    it('checks only the edited slot and keeps window errors first on mixed writes', () => {
+      const date = '2026-05-09';
+      const parent = buildPatient('R1', { clinicalEpisodeId: 'parent' });
+      const previous = buildRecord(date, { R1: parent });
+      const next = buildRecord(date, {
+        R1: {
+          ...parent,
+          admissionDate: '2026-05-02',
+          clinicalCrib: buildPatient('R1', { clinicalEpisodeId: 'crib', firstSeenDate: date }),
+        },
+      });
+      const check = (changedPaths?: string[]) =>
+        assertAdmissionDatePersistencePolicy(date, next, previous, { changedPaths });
+      expect(() => check(['beds.R1.admissionDate'])).toThrow('solo puede modificarse');
+      expect(() => check(['beds.R1.clinicalCrib.admissionDate'])).toThrow('primera aparición');
+      expect(() => check()).toThrow(
+        expect.objectContaining({
+          violations: [
+            expect.objectContaining({ path: 'beds.R1.clinicalCrib' }),
+            expect.objectContaining({ path: 'beds.R1' }),
+          ],
+        })
+      );
+    });
+
     it('validates a moved episode against its source, not the former occupant of its destination', () => {
       const moved = buildPatient('H4C2', {
         clinicalEpisodeId: 'episode-moving',

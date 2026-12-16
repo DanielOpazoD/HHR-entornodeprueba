@@ -2,16 +2,11 @@ import type { ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { cudyrNameKey, isEloisaCudyr } from './cudyrMonthlyProjection';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
-import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
+import { isOvernightCudyrAdmission } from '@/domain/cudyr/cudyrEligibility';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 
 export { parseCudyrCensusSource } from './cudyrCensusParser';
 
-const overnightAdmission = (row: CudyrReportRow, date: string) =>
-  !row.admissionEvidenceConflict &&
-  row.admissionDate === getNextDay(date) &&
-  /^([01]\d|2[0-3]):[0-5]\d$/.test(row.admissionTime || '') &&
-  resolveClinicalDayForDateTime(row.admissionDate, row.admissionTime) === date;
 const activeSource = (source?: ArchivedCudyrCensus) =>
   source?.source.patients.filter(p => !p.discharged && !p.transferred && !p.deceased) || [];
 const counts = (names: string[]) => {
@@ -103,7 +98,8 @@ export const applyCudyrCensusEvidence = (
         // Appearance on D+1 alone is not enough: daily admission must prove ownership of night D.
         if (
           !expectedCounts.has(name) &&
-          overnightAdmission(row, day.date) &&
+          !row.admissionEvidenceConflict &&
+          isOvernightCudyrAdmission(day.date, row.admissionDate, row.admissionTime) &&
           nextCounts.get(name) === 1
         ) {
           nightShiftMatched++;

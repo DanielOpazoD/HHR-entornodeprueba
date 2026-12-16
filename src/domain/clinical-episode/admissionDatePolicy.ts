@@ -1,10 +1,5 @@
-import {
-  getNextDay,
-  getPreviousDay,
-  normalizeDateOnly,
-  parseTimeMinutes,
-  resolveClinicalDayBounds,
-} from '@/utils/clinicalDayUtils';
+import { getNextDay, getPreviousDay, normalizeDateOnly } from '@/utils/clinicalDayUtils';
+import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 export interface AdmissionDatePolicyInput {
   recordDate: string;
@@ -21,9 +16,9 @@ export interface AdmissionDateAuditResolution {
   message?: string;
 }
 
-export interface AdmissionDateValidationPatient {
-  patientName?: string;
-  rut?: string;
+interface AdmissionDateValidationPatient {
+  patientName: string;
+  rut: string;
   admissionDate?: string;
   admissionTime?: string;
   firstSeenDate?: string;
@@ -49,25 +44,9 @@ export class AdmissionDatePolicyViolationError extends Error {
   }
 }
 
-const hasIdentity = (
-  patient?: AdmissionDateValidationPatient
-): patient is Required<Pick<AdmissionDateValidationPatient, 'patientName' | 'rut'>> &
-  AdmissionDateValidationPatient => Boolean(patient?.patientName?.trim() && patient?.rut?.trim());
-
-export const resolveAdmissionDateSuggestion = (
-  baseDate?: string,
-  admissionTime?: string
-): string => {
-  const normalizedBaseDate = normalizeDateOnly(baseDate);
-  if (!normalizedBaseDate) return '';
-
-  const timeMinutes = parseTimeMinutes(admissionTime);
-  if (timeMinutes === null) {
-    return normalizedBaseDate;
-  }
-
-  const { nightEndMinutes } = resolveClinicalDayBounds(normalizedBaseDate);
-  return timeMinutes < nightEndMinutes ? getNextDay(normalizedBaseDate) : normalizedBaseDate;
+export const resolveAllowedAdmissionDates = (recordDate: string): string[] => {
+  const day = normalizeDateOnly(recordDate);
+  return day ? [getPreviousDay(day), day, getNextDay(day)] : [];
 };
 
 export const resolveAdmissionDateAudit = ({
@@ -86,116 +65,64 @@ export const resolveAdmissionDateAudit = ({
     };
   }
 
-  const candidateDates = Array.from(
-    new Set([getPreviousDay(baseDate), baseDate, getNextDay(baseDate)])
-  );
-  const suggestedAdmissionDate =
-    resolveAdmissionDateSuggestion(baseDate, admissionTime) || baseDate;
+  const candidateDates = resolveAllowedAdmissionDates(baseDate);
+  const suggestedAdmissionDate = calendarDateForMovement(baseDate, admissionTime);
   const normalizedAdmissionDate = normalizeDateOnly(admissionDate);
   const isSuspicious =
     normalizedAdmissionDate !== undefined && !candidateDates.includes(normalizedAdmissionDate);
 
-  if (!isSuspicious) {
-    return {
-      baseDate,
-      candidateDates,
-      suggestedAdmissionDate,
-      isSuspicious: false,
-    };
-  }
-
+  const result = { baseDate, candidateDates, suggestedAdmissionDate, isSuspicious };
+  if (!isSuspicious) return result;
   const allowedDatesLabel = candidateDates.join(' / ');
   const message = firstSeenDate
     ? `La fecha no coincide con la primera aparición observada. Revisa ${allowedDatesLabel}.`
     : `La fecha no coincide con la ventana esperada para ingreso nuevo (${allowedDatesLabel}).`;
-
-  return {
-    baseDate,
-    candidateDates,
-    suggestedAdmissionDate,
-    isSuspicious: true,
-    message,
-  };
+  return { ...result, message };
 };
 
-export const resolveAdmissionDateWindowViolation = ({
-  recordDate,
-  path,
-  patient,
-}: {
-  recordDate: string;
-  path: string;
-  patient?: AdmissionDateValidationPatient;
-}): AdmissionDatePersistenceViolation | null => {
-  if (!hasIdentity(patient) || !normalizeDateOnly(patient.firstSeenDate)) {
-    return null;
-  }
+// The first observed day checks the date window. Later days protect the stored admission.
+export const resolveAdmissionDateViolation = (
+  recordDay: string,
+  { path, patient }: { path: string; patient: AdmissionDateValidationPatient },
+  previous?: AdmissionDateValidationPatient
+): AdmissionDatePersistenceViolation | null => {
+  const firstSeenDate = normalizeDateOnly(patient.firstSeenDate || previous?.firstSeenDate);
+  if (!firstSeenDate) return null;
+  const attemptedAdmissionDate = normalizeDateOnly(patient.admissionDate);
+  const previousDate = normalizeDateOnly(previous?.admissionDate);
+  const isFirstDay = recordDay === firstSeenDate;
+  let message: string;
 
-  const normalizedRecordDate = normalizeDateOnly(recordDate);
-  const normalizedFirstSeenDate = normalizeDateOnly(patient.firstSeenDate);
-  if (normalizedRecordDate !== normalizedFirstSeenDate) {
-    return null;
-  }
-
-  const audit = resolveAdmissionDateAudit({
-    recordDate,
-    admissionDate: patient.admissionDate,
-    admissionTime: patient.admissionTime,
-    firstSeenDate: patient.firstSeenDate,
-  });
-
-  if (!audit.isSuspicious) {
-    return null;
+  if (isFirstDay) {
+    // An unchanged, previously saved date must not block unrelated edits.
+    if (
+      !patient.firstSeenDate ||
+      (previousDate === attemptedAdmissionDate &&
+        normalizeDateOnly(previous?.firstSeenDate) === firstSeenDate)
+    )
+      return null;
+    const audit = resolveAdmissionDateAudit({
+      recordDate: recordDay,
+      admissionDate: patient.admissionDate,
+      admissionTime: patient.admissionTime,
+      firstSeenDate,
+    });
+    if (!audit.isSuspicious) return null;
+    message = audit.message || 'La fecha de ingreso no coincide con la ventana permitida.';
+  } else {
+    if (!previousDate || !attemptedAdmissionDate || previousDate === attemptedAdmissionDate)
+      return null;
+    message =
+      'La fecha de ingreso solo puede modificarse durante el primer día observado del episodio.';
   }
 
   return {
     path,
     patientName: patient.patientName.trim(),
     rut: patient.rut.trim(),
-    message: audit.message || 'La fecha de ingreso no coincide con la ventana permitida.',
-    currentAdmissionDate: normalizeDateOnly(patient.admissionDate),
-    attemptedAdmissionDate: normalizeDateOnly(patient.admissionDate),
-    firstSeenDate: normalizeDateOnly(patient.firstSeenDate),
-  };
-};
-
-export const resolveAdmissionDateMutationViolation = ({
-  recordDate,
-  path,
-  currentPatient,
-  nextPatient,
-}: {
-  recordDate: string;
-  path: string;
-  currentPatient?: AdmissionDateValidationPatient;
-  nextPatient?: AdmissionDateValidationPatient;
-}): AdmissionDatePersistenceViolation | null => {
-  if (!hasIdentity(currentPatient) || !hasIdentity(nextPatient)) {
-    return null;
-  }
-
-  const firstSeenDate = normalizeDateOnly(
-    nextPatient.firstSeenDate || currentPatient.firstSeenDate
-  );
-  if (!firstSeenDate || normalizeDateOnly(recordDate) === firstSeenDate) {
-    return null;
-  }
-
-  const currentAdmissionDate = normalizeDateOnly(currentPatient.admissionDate);
-  const nextAdmissionDate = normalizeDateOnly(nextPatient.admissionDate);
-
-  if (!currentAdmissionDate || !nextAdmissionDate || currentAdmissionDate === nextAdmissionDate) {
-    return null;
-  }
-
-  return {
-    path,
-    patientName: nextPatient.patientName.trim(),
-    rut: nextPatient.rut.trim(),
-    message:
-      'La fecha de ingreso solo puede modificarse durante el primer día observado del episodio.',
-    currentAdmissionDate,
-    attemptedAdmissionDate: nextAdmissionDate,
+    message,
+    currentAdmissionDate: isFirstDay ? attemptedAdmissionDate : previousDate,
+    attemptedAdmissionDate,
     firstSeenDate,
   };
 };

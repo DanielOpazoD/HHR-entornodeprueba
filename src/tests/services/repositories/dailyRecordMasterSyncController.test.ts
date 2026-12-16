@@ -50,6 +50,19 @@ const admission = {
   bedName: 'R1',
 };
 describe('dailyRecordMasterSyncController', () => {
+  it('includes an identified crib even when its parent lacks a document', () => {
+    const record = day({
+      beds: {
+        R1: {
+          ...bed,
+          rut: ' ',
+          clinicalCrib: { ...bed, patientName: 'RN', clinicalEpisodeId: 'crib' },
+        },
+      },
+    });
+    expect(prepare(record).map(entry => entry.fullName)).toEqual(['RN']);
+  });
+
   it('merges demographics and episode into one admission', () => {
     expect(
       prepare(

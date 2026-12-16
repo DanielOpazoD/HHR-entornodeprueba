@@ -1,3 +1,4 @@
+import { CUDYR_MIN_HOSPITALIZATION_MS } from '@/domain/cudyr/cudyrEligibility';
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
 import type { CudyrReportRow, CudyrReportDataset } from '@/types/domain/cudyrReport';
@@ -65,7 +66,8 @@ export const applyCudyrFirstNightRecovery = (
       const referenceAt = cudyrReferenceInstant(source.date);
       if (!referenceAt) return [];
       const eligible =
-        Date.parse(referenceAt) - Date.parse(context.hospitalStayAdmissionAt) >= 8 * 3600000;
+        Date.parse(referenceAt) - Date.parse(context.hospitalStayAdmissionAt) >=
+        CUDYR_MIN_HOSPITALIZATION_MS;
       const candidate: CudyrReportRow = {
         ...context,
         key: `${source.date}:${context.clinicalEpisodeId}:first-night`,

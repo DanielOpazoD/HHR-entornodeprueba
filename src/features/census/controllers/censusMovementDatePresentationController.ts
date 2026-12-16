@@ -3,16 +3,7 @@ import { resolveMovementDateForRecordShift } from '@/features/census/controllers
 
 export const MOVEMENT_TIME_FALLBACK = '--:--';
 
-/**
- * Resolves the effective calendar date for a movement entry.
- * Movements between 00:00 and configured night end (08:00 or 09:00) are
- * considered madrugada of the next day for display purposes.
- */
-export const resolveMovementDisplayDate = (
-  recordDate: string,
-  movementDate?: string,
-  movementTime?: string
-): string => resolveMovementDateForRecordShift(recordDate, movementDate, movementTime);
+export const resolveMovementDisplayDate = resolveMovementDateForRecordShift;
 
 export const resolveMovementDisplayDateLabel = (
   recordDate: string,

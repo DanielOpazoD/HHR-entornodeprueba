@@ -1,3 +1,4 @@
+import { CUDYR_MIN_HOSPITALIZATION_MS } from '@/domain/cudyr/cudyrEligibility';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
@@ -66,7 +67,8 @@ export const applyCudyrCensusContinuity = (
         const referenceAt = cutoffs.get(date);
         if (
           !referenceAt ||
-          Date.parse(referenceAt) - Date.parse(before.hospitalStayAdmissionAt) < 8 * 3600000
+          Date.parse(referenceAt) - Date.parse(before.hospitalStayAdmissionAt) <
+            CUDYR_MIN_HOSPITALIZATION_MS
         )
           continue;
         rows.push({

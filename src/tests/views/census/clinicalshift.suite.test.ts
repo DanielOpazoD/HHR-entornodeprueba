@@ -5,7 +5,6 @@ import {
   resolveMovementDateForRecordShift,
   resolveMovementDateTimeBounds,
   resolveMovementDateTimeValidationError,
-  resolveMovementEditorInitialDate,
   resolveMovementTimeInputMax,
 } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { fail, failWithCode, ok } from '@/features/census/controllers/controllerResult';
@@ -115,7 +114,7 @@ describe('clinicalShiftCalendarController', () => {
     });
 
     it('keeps explicit movement date on editor initialization', () => {
-      expect(resolveMovementEditorInitialDate('2024-12-11', '2024-12-11', '02:00')).toBe(
+      expect(resolveMovementDateForRecordShift('2024-12-11', '2024-12-11', '02:00')).toBe(
         '2024-12-11'
       );
     });

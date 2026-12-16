@@ -6,7 +6,7 @@ import type { DischargeStatus } from '@/constants/clinicalMovementConstants';
 import type { DischargeType } from '@/types/domain/movements';
 import { validateDischargeExecutionInput } from '@/features/census/validation/censusActionValidation';
 import type { DischargeModalConfirmPayload, DischargeTarget } from '@/types/movements';
-import { resolveMovementEditorInitialDate } from '@/features/census/controllers/clinicalShiftCalendarController';
+import { resolveMovementDateForRecordShift } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
 
 export interface DischargeModalFieldErrors {
@@ -58,7 +58,7 @@ export const buildInitialDischargeFormState = ({
   dischargeType: (initialType as DischargeType) || DEFAULT_DISCHARGE_TYPE,
   otherDetails: initialOtherDetails || '',
   dischargeTime: resolveValidHourMinuteOrFallback(initialTime, defaultTime),
-  movementDate: resolveMovementEditorInitialDate(recordDate, initialMovementDate, initialTime),
+  movementDate: resolveMovementDateForRecordShift(recordDate, initialMovementDate, initialTime),
   localTarget: dischargeTarget,
 });
 
