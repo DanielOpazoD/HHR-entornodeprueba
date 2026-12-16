@@ -148,7 +148,7 @@ export const PrescriptionRepository = {
       patientReassignedBy: patch.reassignedBy,
     });
 
-    const next = await this.get(prescriptionId, hospitalId);
+    const next = await PrescriptionRepository.get(prescriptionId, hospitalId);
     if (!next) {
       throw new Error('No se encontró la receta después de actualizar la asignación.');
     }
@@ -174,7 +174,7 @@ export const PrescriptionRepository = {
       typeUpdatedBy: patch.updatedBy,
     });
 
-    const next = await this.get(prescriptionId, hospitalId);
+    const next = await PrescriptionRepository.get(prescriptionId, hospitalId);
     if (!next) {
       throw new Error('No se encontró la receta después de actualizar el tipo.');
     }
@@ -188,7 +188,8 @@ export const PrescriptionRepository = {
   ): Promise<void> {
     if (!isFirestoreEnabled()) return;
     const resolvedPaths =
-      imagePaths ?? (await this.get(prescriptionId, hospitalId).catch(() => null))?.image;
+      imagePaths ??
+      (await PrescriptionRepository.get(prescriptionId, hospitalId).catch(() => null))?.image;
     await Promise.all([
       deleteStorageBlobBestEffort(resolvedPaths?.storagePath),
       deleteStorageBlobBestEffort(resolvedPaths?.thumbnailStoragePath),

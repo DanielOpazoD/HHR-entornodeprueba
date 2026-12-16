@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultPrescriptionPort } from '@/features/prescriptions/use-cases/prescriptionPort';
 import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 
 vi.mock('@/services/storage/firestore', () => ({
@@ -251,4 +252,20 @@ describe('PrescriptionRepository.delete', () => {
     await PrescriptionRepository.delete('rx-1', 'hhr');
     expect(firestoreDb.deleteDoc).toHaveBeenCalledWith('hospitals/hhr/prescriptions', 'rx-1');
   });
+});
+
+it('refreshes the prescription in the same hospital when updateType is passed as a callback', async () => {
+  vi.clearAllMocks();
+  vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+  const updatedAt = '2026-05-05T08:00:00.000Z';
+  const record = buildRecord('rx-1', updatedAt);
+  vi.mocked(firestoreDb.getDoc).mockResolvedValueOnce(record);
+  const { updateType } = defaultPrescriptionPort;
+  const result = await updateType(
+    'rx-1',
+    { prescriptionType: 'comun', updatedBy: 'u1', updatedAt },
+    'hhr'
+  );
+  expect(result).toEqual(record);
+  expect(firestoreDb.getDoc).toHaveBeenCalledWith('hospitals/hhr/prescriptions', 'rx-1');
 });

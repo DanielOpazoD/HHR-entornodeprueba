@@ -3,14 +3,15 @@ import type { PatientData } from '@/types/domain/patient';
 import type { PatientFieldValue } from '@/types/valueTypes';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useConfirmDialog } from '@/context/UIContext';
-import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import { derivePatientRowState } from '../../controllers/patientRowStateController';
-import {
-  buildPatientRowBindings,
-  type PatientRowBindingsInput,
-} from '../../controllers/patientRowBindingsController';
+import { buildPatientRowBindings } from '../../controllers/patientRowBindingsController';
 import type { PatientRowSaveResult } from './inputCellTypes';
-import type { PatientRowPatientField, PatientRowPatientPatch } from './patientRowContracts';
+import type {
+  PatientRowProps,
+  PatientActionMenuIndicators,
+  PatientRowPatientField,
+  PatientRowPatientPatch,
+} from './patientRowContracts';
 import type {
   PatientRowBindings,
   PatientRowInputHandlers,
@@ -135,27 +136,10 @@ export const usePatientRowEditingHandlers = ({
   );
 };
 
-export interface UsePatientRowModelParams extends PatientRowBindingsInput {
-  getRecordLastUpdated?: () => string | undefined;
-  onAction: (action: PatientRowAction, bedId: string, patient: PatientData) => void;
-}
-
-export const usePatientRowModel = ({
-  bed,
-  bedType,
-  data,
-  currentDateString,
-  getRecordLastUpdated,
-  onAction,
-  readOnly,
-  clinicalEditingDisabled,
-  actionMenuAlign,
-  isSubRow,
-  role,
-  accessProfile,
-  indicators,
-  style,
-}: UsePatientRowModelParams): PatientRowBindings => {
+export const usePatientRowModel = (
+  props: PatientRowProps & { indicators?: PatientActionMenuIndicators }
+): PatientRowBindings => {
+  const { bed, data, currentDateString, getRecordLastUpdated, onAction, isSubRow = false } = props;
   const {
     updatePatient,
     updatePatientMultiple,
@@ -218,37 +202,5 @@ export const usePatientRowModel = ({
     ]
   );
 
-  return useMemo(
-    () =>
-      buildPatientRowBindings({
-        bed,
-        bedType,
-        data,
-        currentDateString,
-        readOnly,
-        clinicalEditingDisabled,
-        actionMenuAlign,
-        isSubRow,
-        role,
-        accessProfile,
-        indicators,
-        style,
-        runtime,
-      }),
-    [
-      accessProfile,
-      actionMenuAlign,
-      bed,
-      bedType,
-      clinicalEditingDisabled,
-      currentDateString,
-      data,
-      indicators,
-      isSubRow,
-      readOnly,
-      role,
-      runtime,
-      style,
-    ]
-  );
+  return useMemo(() => buildPatientRowBindings({ ...props, runtime }), [props, runtime]);
 };

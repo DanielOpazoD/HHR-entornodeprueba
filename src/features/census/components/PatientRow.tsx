@@ -14,24 +14,16 @@ const LazyPatientRowModals = lazyWithRetry(() =>
   }))
 );
 
-const PatientRowComponent: React.FC<PatientRowProps> = ({
-  bed,
-  data,
-  currentDateString,
-  getRecordLastUpdated,
-  onAction,
-  readOnly = false,
-  clinicalEditingDisabled = false,
-  actionMenuAlign = 'top',
-  isSubRow = false,
-  bedType,
-  role,
-  accessProfile = 'default',
-  wasDischargedSameDay,
-  style,
-  isPendingClear = false,
-  clinicalDocumentCount,
-}) => {
+const PatientRowComponent: React.FC<PatientRowProps> = props => {
+  const {
+    bed,
+    data,
+    currentDateString,
+    isSubRow = false,
+    wasDischargedSameDay,
+    isPendingClear = false,
+    clinicalDocumentCount,
+  } = props;
   const { firstSeenDate, admissionDate, admissionTime } = data ?? {};
   const hasClinicalDocument = (clinicalDocumentCount ?? 0) > 0;
   const indicators = React.useMemo(
@@ -55,22 +47,15 @@ const PatientRowComponent: React.FC<PatientRowProps> = ({
       wasDischargedSameDay,
     ]
   );
-  const bindings = usePatientRowModel({
-    bed,
-    bedType,
-    data,
-    currentDateString,
-    getRecordLastUpdated,
-    onAction,
-    readOnly,
-    clinicalEditingDisabled,
-    actionMenuAlign,
-    isSubRow,
-    role,
-    accessProfile,
-    style,
-    indicators,
-  });
+  const modelInput = React.useMemo(
+    () => ({
+      ...props,
+      accessProfile: props.accessProfile ?? 'default',
+      indicators,
+    }),
+    [props, indicators]
+  );
+  const bindings = usePatientRowModel(modelInput);
 
   // EARLY RETURN ONLY AFTER ALL HOOKS
   if (!data) return null;
