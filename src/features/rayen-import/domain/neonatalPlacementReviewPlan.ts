@@ -27,13 +27,17 @@ export const plannedCribOccupied = (diff: CensusImportDiff, bedId: string): bool
         u.changes.some(c => c.field === 'clinicalCrib' && occupied(c.to as PatientData | undefined))
     )
   );
+
+const bedIds = BEDS.map(b => b.id);
+
 export const prepareNeonatalPlacementReviews = (
   current: DailyRecord,
   diff: CensusImportDiff,
   candidates: MappedClinicalEncounter[]
 ): NeonatalPlacementReview[] => {
+  const beds = Object.entries(current.beds);
   const known = new Set(
-    Object.values(current.beds).flatMap(p =>
+    beds.flatMap(([, p]) =>
       [p.clinicalEpisodeId, p.clinicalCrib?.clinicalEpisodeId].filter(Boolean)
     )
   );
@@ -42,7 +46,7 @@ export const prepareNeonatalPlacementReviews = (
       !c.mapped.isClinicalCrib &&
       c.mapped.bedId &&
       (!isDischargedEncounter(c.encounter) ||
-        Object.values(current.beds).some(p => p.clinicalEpisodeId === c.encounter.encounterId))
+        beds.some(([, p]) => p.clinicalEpisodeId === c.encounter.encounterId))
   );
   const reserved = new Set([
     ...principals.map(c => c.mapped.bedId),
@@ -66,186 +70,146 @@ export const prepareNeonatalPlacementReviews = (
         ...(occupiedByEpisodeId ? { occupiedByEpisodeId } : {}),
       };
     });
-  const existingIndependent = candidates.flatMap(c => {
-    const match = Object.entries(current.beds).find(
-      ([, p]) =>
-        p.clinicalEpisodeId === c.encounter.encounterId &&
-        (p.bedMode === 'Cama' || p.bedMode === 'Cuna')
+  const reviews: NeonatalPlacementReview[] = [];
+  const needsReview = (episodeId: string) =>
+    diff.conflicts.some(f => f.neonatalAssociationReview && f.source?.encounterId === episodeId);
+  const unavailable = (except?: string) =>
+    bedIds.filter(id => id !== except && (occupied(current.beds[id]) || reserved.has(id)));
+
+  candidates.forEach(candidate => {
+    const { encounter, mapped } = candidate;
+    const episodeId = encounter.encounterId;
+    const match = beds.find(
+      ([, p]) => p.clinicalEpisodeId === episodeId && (p.bedMode === 'Cama' || p.bedMode === 'Cuna')
     );
-    const misplacedStandaloneCrib =
-      match?.[1].bedMode === 'Cuna' && c.maternalAssociationConflict === 'location-mismatch';
-    if (
-      misplacedStandaloneCrib &&
-      !diff.conflicts.some(
-        f => f.neonatalAssociationReview && f.source?.encounterId === c.encounter.encounterId
-      )
-    )
+    if (!match) return;
+    const [bedId, patient] = match;
+    const misplaced =
+      patient.bedMode === 'Cuna' && candidate.maternalAssociationConflict === 'location-mismatch';
+    if (misplaced && !needsReview(episodeId))
       diff.conflicts.push({
-        bedId: match[0],
-        rut: match[1].rut,
-        patientName: match[1].patientName,
+        bedId,
+        rut: patient.rut,
+        patientName: patient.patientName,
         scope: 'clinical-crib',
         neonatalAssociationReview: true,
-        source: c.encounter,
-        reason: `Eloísa: cuna C-${match[0]}. Madre: cama ${c.maternalAssociationBedId}. Confirma si el RN debe acompañar a su madre y actualiza Gestión de Camas.`,
+        source: encounter,
+        reason: `Eloísa: cuna C-${bedId}. Madre: cama ${candidate.maternalAssociationBedId}. Confirma si el RN debe acompañar a su madre y actualiza Gestión de Camas.`,
       });
-    return c.originatedAsClinicalCrib &&
-      match &&
-      ((!c.mapped.isClinicalCrib && match[1].bedMode === 'Cama') || misplacedStandaloneCrib) &&
-      (!match[1].neonatalPlacementDecision ||
-        diff.conflicts.some(
-          f => f.neonatalAssociationReview && f.source?.encounterId === c.encounter.encounterId
-        ))
-      ? [
-          {
-            episodeId: c.encounter.encounterId,
-            existingBedId: match[0],
-            existingKind: misplacedStandaloneCrib
-              ? ('standalone-crib' as const)
-              : ('independent' as const),
-            patient: mergeSyncablePatient(match[1], withClinicalCribDefaults(c.mapped.patient)),
-            source: c.encounter,
-            mothers,
-            independentBeds: BEDS.map(b => b.id),
-            unavailableIndependentBeds: BEDS.map(b => b.id).filter(
-              id => id !== match[0] && (occupied(current.beds[id]) || reserved.has(id))
-            ),
-          },
-        ]
-      : [];
+    const independent = !mapped.isClinicalCrib && patient.bedMode === 'Cama';
+    if (!candidate.originatedAsClinicalCrib || !(independent || misplaced)) return;
+    if (patient.neonatalPlacementDecision && !needsReview(episodeId)) return;
+    reviews.push({
+      episodeId,
+      existingBedId: bedId,
+      existingKind: misplaced ? 'standalone-crib' : 'independent',
+      patient: mergeSyncablePatient(patient, withClinicalCribDefaults(mapped.patient)),
+      source: encounter,
+      mothers,
+      independentBeds: [...bedIds],
+      unavailableIndependentBeds: unavailable(bedId),
+    });
   });
-  const existingNested = candidates.flatMap(c => {
-    const parent = Object.entries(current.beds).find(
-      ([, p]) => p.clinicalCrib?.clinicalEpisodeId === c.encounter.encounterId
-    );
-    if (
-      !parent ||
-      ((c.mapped.isClinicalCrib || c.mapped.patient.bedMode === 'Cuna') &&
-        !c.maternalAssociationConflict &&
-        !diff.conflicts.some(
-          f => f.neonatalAssociationReview && f.source?.encounterId === c.encounter.encounterId
-        ))
-    )
-      return [];
-    const parentMove = diff.moves.find(
-      m => m.fromBedId === parent[0] && m.source.encounterId === parent[1].clinicalEpisodeId
-    );
-    const currentMother =
-      parent[1].clinicalEpisodeId && isMaternalCandidatePatient(parent[1])
-        ? [
-            {
-              bedId: parentMove?.toBedId || parent[0],
-              episodeId: parent[1].clinicalEpisodeId,
-              name: parent[1].patientName,
-            },
-          ]
-        : [];
+
+  candidates.forEach(({ encounter, mapped, maternalAssociationConflict }) => {
+    const episodeId = encounter.encounterId;
+    const parent = beds.find(([, p]) => p.clinicalCrib?.clinicalEpisodeId === episodeId);
+    if (!parent) return;
+    const disputed = maternalAssociationConflict || needsReview(episodeId);
+    if (!disputed && (mapped.isClinicalCrib || mapped.patient.bedMode === 'Cuna')) return;
+    const [bedId, patient] = parent;
+    const parentId = patient.clinicalEpisodeId;
+    const options = disputed ? mothers.filter(m => m.episodeId !== parentId) : [];
+    if (disputed && parentId && isMaternalCandidatePatient(patient)) {
+      const move = diff.moves.find(m => m.fromBedId === bedId && m.source.encounterId === parentId);
+      options.push({
+        bedId: move?.toBedId || bedId,
+        episodeId: parentId,
+        name: patient.patientName,
+      });
+    }
     // A principal source assignment cannot create a second copy of an already nested RN.
-    diff.admissions = diff.admissions.filter(
-      a => a.source?.encounterId !== c.encounter.encounterId
-    );
-    return [
-      {
-        episodeId: c.encounter.encounterId,
-        existingBedId: parent[0],
-        existingKind: 'mother' as const,
-        patient: mergeSyncablePatient(
-          parent[1].clinicalCrib!,
-          withClinicalCribDefaults(c.mapped.patient)
-        ),
-        source: c.encounter,
-        mothers:
-          c.maternalAssociationConflict ||
-          diff.conflicts.some(
-            f => f.neonatalAssociationReview && f.source?.encounterId === c.encounter.encounterId
-          )
-            ? [
-                ...mothers.filter(m => m.episodeId !== parent[1].clinicalEpisodeId),
-                ...currentMother,
-              ]
-            : [],
-        independentBeds: BEDS.map(b => b.id),
-        unavailableIndependentBeds: BEDS.map(b => b.id).filter(
-          id =>
-            occupied(current.beds[id]) ||
-            diff.admissions.some(a => a.bedId === id) ||
-            diff.moves.some(m => m.toBedId === id)
-        ),
-      },
-    ];
+    diff.admissions = diff.admissions.filter(a => a.source?.encounterId !== episodeId);
+    reviews.push({
+      episodeId,
+      existingBedId: bedId,
+      existingKind: 'mother',
+      patient: mergeSyncablePatient(
+        patient.clinicalCrib!,
+        withClinicalCribDefaults(mapped.patient)
+      ),
+      source: encounter,
+      mothers: options,
+      independentBeds: [...bedIds],
+      unavailableIndependentBeds: bedIds.filter(
+        id =>
+          occupied(current.beds[id]) ||
+          diff.admissions.some(a => a.bedId === id) ||
+          diff.moves.some(m => m.toBedId === id)
+      ),
+    });
   });
-  const reviews: NeonatalPlacementReview[] = [
-    ...existingIndependent,
-    ...existingNested,
-    ...candidates
-      .filter(
-        c =>
-          !known.has(c.encounter.encounterId) &&
-          diff.conflicts.some(
-            f =>
-              f.neonatalAssociationReview === true &&
-              f.source?.encounterId === c.encounter.encounterId
-          )
-      )
-      .map(c => ({
-        episodeId: c.encounter.encounterId,
-        patient: c.mapped.patient,
-        source: c.encounter,
-        mothers,
-        independentBeds: BEDS.map(b => b.id),
-        unavailableIndependentBeds: BEDS.map(b => b.id).filter(
-          id => occupied(current.beds[id]) || reserved.has(id)
-        ),
-      })),
-  ];
-  const planned = reviews.map(review => {
+
+  for (const { encounter, mapped } of candidates) {
+    const episodeId = encounter.encounterId;
+    if (known.has(episodeId) || !needsReview(episodeId)) continue;
+    reviews.push({
+      episodeId,
+      patient: mapped.patient,
+      source: encounter,
+      mothers,
+      independentBeds: [...bedIds],
+      unavailableIndependentBeds: unavailable(),
+    });
+  }
+  const automatic = new Set<string>();
+  reviews.forEach(review => {
     const candidate = candidates.find(c => c.encounter.encounterId === review.episodeId);
-    const mothers = review.mothers.filter(
+    if (
+      candidate?.maternalAssociationConflict !== 'location-mismatch' ||
+      !candidate.mapped.isClinicalCrib ||
+      review.patient.bedMode !== 'Cuna' ||
+      review.existingKind === 'independent'
+    )
+      return;
+    const [mother, alternative] = review.mothers.filter(
       m =>
         Boolean(m.episodeId.trim()) &&
-        m.bedId === candidate?.maternalAssociationBedId &&
+        m.bedId === candidate.maternalAssociationBedId &&
         (!m.occupiedByEpisodeId || m.occupiedByEpisodeId === review.episodeId)
     );
-    const soleMother = mothers.length === 1 ? mothers[0] : undefined;
-    return candidate?.maternalAssociationConflict === 'location-mismatch' &&
-      candidate.mapped.isClinicalCrib &&
-      review.patient.bedMode === 'Cuna' &&
-      review.existingKind !== 'independent' &&
-      soleMother !== undefined &&
-      candidates.filter(
-        c => c.originatedAsClinicalCrib && c.maternalAssociationBedId === soleMother.bedId
-      ).length === 1
-      ? { ...review, automaticMother: { bedId: soleMother.bedId, episodeId: soleMother.episodeId } }
-      : review;
+    if (!mother || alternative) return;
+    const { bedId, episodeId } = mother;
+    const cribs = candidates.filter(
+      c => c.originatedAsClinicalCrib && c.maternalAssociationBedId === bedId
+    );
+    if (cribs.length !== 1) return;
+    review.automaticMother = { bedId, episodeId };
+    automatic.add(review.episodeId);
   });
-  const automatic = new Set(planned.filter(r => r.automaticMother).map(r => r.episodeId));
   diff.conflicts = diff.conflicts.filter(
     c => !(c.neonatalAssociationReview && c.source && automatic.has(c.source.encounterId))
   );
   diff.neonatalSourceChanges = diff.neonatalSourceChanges?.filter(c => !automatic.has(c.episodeId));
-  return planned;
+  return reviews;
 };
 
 /** The proven crib rule supersedes old form choices; confirmation still validates identity/CAS. */
 export const includeAutomaticMaternalChoices = (
   reviews: NeonatalPlacementReview[],
   choices: NeonatalPlacementResolution[]
-): NeonatalPlacementResolution[] => [
-  ...choices.filter(
-    choice =>
-      !reviews.some(review => review.episodeId === choice.episodeId && review.automaticMother)
-  ),
-  ...reviews.flatMap(review => {
-    const mother = review.automaticMother;
-    return mother
-      ? [
-          {
-            episodeId: review.episodeId,
-            kind: 'mother' as const,
-            bedId: mother.bedId,
-            parentEpisodeId: mother.episodeId,
-          },
-        ]
-      : [];
-  }),
-];
+): NeonatalPlacementResolution[] => {
+  const result = choices.filter(
+    c => !reviews.some(r => r.episodeId === c.episodeId && r.automaticMother)
+  );
+  for (const { episodeId, automaticMother } of reviews) {
+    if (automaticMother)
+      result.push({
+        episodeId,
+        kind: 'mother',
+        bedId: automaticMother.bedId,
+        parentEpisodeId: automaticMother.episodeId,
+      });
+  }
+  return result;
+};
