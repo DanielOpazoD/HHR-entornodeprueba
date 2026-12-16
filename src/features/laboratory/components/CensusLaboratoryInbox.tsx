@@ -31,15 +31,15 @@ interface Props {
 }
 const buttonClass =
   'min-h-9 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50';
-const stamp = (value: string) =>
-  new Intl.DateTimeFormat('es-CL', {
-    timeZone: CLINICAL_TIME_ZONE,
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(value));
+const stampFormatter = new Intl.DateTimeFormat('es-CL', {
+  timeZone: CLINICAL_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const stamp = (value: string) => stampFormatter.format(new Date(value));
 const statuses = {
   queued: 'En cola',
   running: 'En curso',

@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@/constants/export';
 import type { Workbook, Worksheet } from 'exceljs';
 import type { CudyrReportTotals } from '@/types/domain/cudyrReport';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
@@ -69,21 +70,6 @@ export const CATEGORIES: CudyrCategory[] = [
   'D1',
   'D2',
   'D3',
-];
-
-export const MONTHS_ES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
 ];
 
 const DAILY_SHEET_CATEGORY_START_ROW = 4;
@@ -283,7 +269,7 @@ export const addMonthlySummarySheet = (
   summarySheet.columns = [{ width: 22 }, { width: 10 }, { width: 10 }, { width: 10 }];
 
   summarySheet.getCell('A1').value =
-    `Resumen CUDYR mensual - ${MONTHS_ES[month - 1]} ${year} (${buildMonthlyCutoffLabel(year, month, endDate)})`;
+    `Resumen CUDYR mensual - ${MONTH_NAMES[month - 1]} ${year} (${buildMonthlyCutoffLabel(year, month, endDate)})`;
   summarySheet.getCell('A1').font = { bold: true, size: 14 };
   summarySheet.mergeCells('A1:D1');
 

@@ -13,19 +13,9 @@ import {
   listScannedDocuments,
   type ScannedDocumentQueueRecord,
 } from '../services/documentScannerQueueService';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatShortClinicalInstant } from '@/utils/clinicalTimeFormat';
 
-const formatCreatedAt = (value: string): string => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat('es-CL', {
-        timeZone: CLINICAL_TIME_ZONE,
-        dateStyle: 'short',
-        timeStyle: 'short',
-        hourCycle: 'h23',
-      }).format(date);
-};
+const formatCreatedAt = (value: string) => formatShortClinicalInstant(value) ?? value;
 
 export const DocumentScannerQueueView: React.FC = () => {
   const [documents, setDocuments] = React.useState<ScannedDocumentQueueRecord[]>([]);

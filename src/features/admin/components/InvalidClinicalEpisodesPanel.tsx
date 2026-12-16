@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { formatShortClinicalInstant } from '@/utils/clinicalTimeFormat';
 import {
   listInvalidClinicalEpisodes,
   removeInvalidClinicalEpisodeMark,
@@ -12,14 +12,7 @@ type State =
   | { kind: 'ready'; marks: InvalidClinicalEpisodeRecord[] };
 
 const stamp = (value: string | null) =>
-  value
-    ? new Intl.DateTimeFormat('es-CL', {
-        timeZone: CLINICAL_TIME_ZONE,
-        dateStyle: 'short',
-        timeStyle: 'short',
-        hourCycle: 'h23',
-      }).format(new Date(value))
-    : 'pendiente';
+  value ? (formatShortClinicalInstant(value) ?? 'Sin fecha') : 'pendiente';
 
 /** Admin review of the episodes marked «paciente no válido», with undo. */
 export const InvalidClinicalEpisodesPanel: React.FC = () => {

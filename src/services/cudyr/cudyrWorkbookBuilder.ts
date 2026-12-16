@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@/constants/export';
 import type { Workbook, Worksheet } from 'exceljs';
 import { createWorkbook, BORDER_THIN } from '@/services/exporters/excelUtils';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
@@ -6,7 +7,6 @@ import {
   buildComplianceFormulaCellValue,
   buildMonthlyCutoffLabel,
   CATEGORIES,
-  MONTHS_ES,
   resolveCudyrWorkbookLabels,
   sumBedGroupCounts,
   type CudyrWorkbookDaySummary,
@@ -183,6 +183,6 @@ export const buildCudyrWorkbook = async ({
 
   return {
     workbook,
-    fileName: `CUDYR_Mensual_${MONTHS_ES[month - 1]}_${year}_${buildMonthlyCutoffLabel(year, month, endDate).replaceAll(' ', '_')}.xlsx`,
+    fileName: `CUDYR_Mensual_${MONTH_NAMES[month - 1]}_${year}_${buildMonthlyCutoffLabel(year, month, endDate).replaceAll(' ', '_')}.xlsx`,
   };
 };

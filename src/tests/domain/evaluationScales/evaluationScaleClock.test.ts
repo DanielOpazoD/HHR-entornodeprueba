@@ -22,7 +22,14 @@ describe('stored Braden and Downton applications, read on the hospital clock', (
   });
 
   it('leaves stamps without a readable clock to the stored day', () => {
-    for (const stored of ['', '2026-10-01', '26-07-2026 16:16', 'sin fecha', undefined])
+    for (const stored of [
+      '',
+      '2026-10-01',
+      '26-07-2026 16:16',
+      'sin fecha',
+      '2026-13-40T90:99:00',
+      undefined,
+    ])
       expect(evaluationScaleStampInRapaNui(stored)).toBeNull();
   });
 });

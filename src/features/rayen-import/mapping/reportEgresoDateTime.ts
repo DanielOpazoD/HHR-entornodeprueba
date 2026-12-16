@@ -12,7 +12,8 @@
  */
 
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
+import { mainlandWallClockInstant } from '@/utils/clinicalTimeFormat';
+import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { buildSortableLocalTimestamp } from './localTimestamp';
 
 export interface StatisticalEgresoStamp {
@@ -28,69 +29,23 @@ export interface StatisticalEgresoStamp {
 
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
-const SOURCE_TIME_ZONE = 'America/Santiago';
 /** First calendar day whose bulk cells Gestión de Camas prints on the Rapa Nui clock. */
 const RAPA_NUI_CELLS_FROM = '2026-09-23';
 
-interface DateTimeParts {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-}
-
-const partsInZone = (date: Date, timeZone: string): DateTimeParts => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
-  const value = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find(part => part.type === type)?.value ?? 0);
+const egresoStamp = (calendarIso: string, hhmm: string): StatisticalEgresoStamp => {
+  const [year, month, day] = calendarIso.split('-');
   return {
-    year: value('year'),
-    month: value('month'),
-    day: value('day'),
-    hour: value('hour'),
-    minute: value('minute'),
+    iso: resolveClinicalDayForDateTime(calendarIso, hhmm) ?? calendarIso,
+    calendarIso,
+    hhmm,
+    text: `${day}-${month}-${year} ${hhmm}`,
   };
-};
-
-const mainlandWallClockInstant = (parts: DateTimeParts): Date => {
-  const target = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-  let instant = target;
-  // Two passes cover DST offset changes without depending on the computer's local zone.
-  for (let pass = 0; pass < 2; pass += 1) {
-    const observed = partsInZone(new Date(instant), SOURCE_TIME_ZONE);
-    const observedAsUtc = Date.UTC(
-      observed.year,
-      observed.month - 1,
-      observed.day,
-      observed.hour,
-      observed.minute
-    );
-    instant += target - observedAsUtc;
-  }
-  return new Date(instant);
 };
 
 const stampFromInstant = (date: Date): StatisticalEgresoStamp | null => {
   if (Number.isNaN(date.getTime())) return null;
-  const parts = partsInZone(date, CLINICAL_TIME_ZONE);
-  const calendarIso = `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
-  const hhmm = `${pad2(parts.hour)}:${pad2(parts.minute)}`;
-  const iso = resolveClinicalDayForDateTime(calendarIso, hhmm) ?? calendarIso;
-  return {
-    iso,
-    calendarIso,
-    hhmm,
-    text: `${pad2(parts.day)}-${pad2(parts.month)}-${parts.year} ${hhmm}`,
-  };
+  const { iso, hhmm } = calendarStampInClinicalTimeZone(date);
+  return egresoStamp(iso, hhmm);
 };
 
 export const parseStatisticalEgresoStamp = (fechaEgreso: string): StatisticalEgresoStamp | null => {
@@ -119,15 +74,11 @@ export const parseStatisticalEgresoStamp = (fechaEgreso: string): StatisticalEgr
   if (!isValid) return null;
 
   const calendarIso = `${year}-${pad2(month)}-${pad2(day)}`;
-  if (calendarIso < RAPA_NUI_CELLS_FROM)
-    return stampFromInstant(mainlandWallClockInstant({ year, month, day, hour, minute }));
-  const hhmm = `${pad2(hour)}:${pad2(minute)}`;
-  return {
-    iso: resolveClinicalDayForDateTime(calendarIso, hhmm) ?? calendarIso,
-    calendarIso,
-    hhmm,
-    text: `${pad2(day)}-${pad2(month)}-${year} ${hhmm}`,
-  };
+  if (calendarIso < RAPA_NUI_CELLS_FROM) {
+    const wall = Date.UTC(year, month - 1, day, hour, minute);
+    return stampFromInstant(new Date(mainlandWallClockInstant(wall)));
+  }
+  return egresoStamp(calendarIso, `${pad2(hour)}:${pad2(minute)}`);
 };
 
 /**

@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@/constants/export';
 import React, { useState, useEffect } from 'react';
 import { Key, RefreshCw, Calendar, CheckCircle2 } from 'lucide-react';
 import clsx from 'clsx';
@@ -38,21 +39,7 @@ export const ExportKeysPanel: React.FC = () => {
 
   const formatDateDisplay = (dateStr: string): string => {
     const [year = '', month = '', day = ''] = dateStr.split('-');
-    const monthNames = [
-      'Ene',
-      'Feb',
-      'Mar',
-      'Abr',
-      'May',
-      'Jun',
-      'Jul',
-      'Ago',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dic',
-    ];
-    return `${day} ${monthNames[parseInt(month, 10) - 1]} ${year} `;
+    return `${day} ${MONTH_NAMES[parseInt(month, 10) - 1]?.slice(0, 3)} ${year} `;
   };
 
   const copyToClipboard = async (password: string) => {
