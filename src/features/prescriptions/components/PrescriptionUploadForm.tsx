@@ -116,6 +116,13 @@ export const PrescriptionUploadForm: React.FC<PrescriptionUploadFormProps> = ({ 
     await submitForm();
   };
 
+  const viewer = isReadonlyViewerOpen && (
+    <PrescriptionUploadReadonlyViewer
+      isOpen
+      onClose={() => setIsReadonlyViewerOpen(false)}
+      accessPin={readonlyViewerAccessPin}
+    />
+  );
   if (phase === 'success' && lastResult) {
     return (
       <>
@@ -124,13 +131,7 @@ export const PrescriptionUploadForm: React.FC<PrescriptionUploadFormProps> = ({ 
           onReset={resetAfterSuccess}
           onOpenViewer={() => setIsReadonlyViewerOpen(true)}
         />
-        {isReadonlyViewerOpen && (
-          <PrescriptionUploadReadonlyViewer
-            isOpen
-            onClose={() => setIsReadonlyViewerOpen(false)}
-            accessPin={readonlyViewerAccessPin}
-          />
-        )}
+        {viewer}
       </>
     );
   }
@@ -375,13 +376,7 @@ export const PrescriptionUploadForm: React.FC<PrescriptionUploadFormProps> = ({ 
           )}
         </button>
       </form>
-      {isReadonlyViewerOpen && (
-        <PrescriptionUploadReadonlyViewer
-          isOpen
-          onClose={() => setIsReadonlyViewerOpen(false)}
-          accessPin={readonlyViewerAccessPin}
-        />
-      )}
+      {viewer}
     </>
   );
 };

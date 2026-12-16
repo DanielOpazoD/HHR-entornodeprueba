@@ -32,13 +32,11 @@ import type { PatientData } from '@/types/domain/patient';
 
 import type { PDFFont } from 'pdf-lib';
 
-import { openPdfPrintDialog } from '@/services/pdf/pdfBase';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { FIELD_COORDS, mapInsurance, mapSex, mapProcedencia } from './ieehPdfCoordinates';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
 import type { DischargeFormData } from './ieehPdfSupport';
 import {
-  buildIEEHFileName,
   calculateAge,
   calculateDaysOfStay,
   drawOptionalText,
@@ -306,18 +304,5 @@ export const fillIEEHForm = async (
   }
 
   // 4. Serialize and return
-  const filledPdf = await pdfDoc.save();
-  return filledPdf;
-};
-
-/**
- * Generate and open the browser print dialog for the filled IEEH form.
- */
-export const printIEEHForm = async (
-  patient: PatientData,
-  discharge: DischargeFormData = {},
-  printWindow?: Window | null
-): Promise<void> => {
-  const pdfBytes = await fillIEEHForm(patient, discharge);
-  await openPdfPrintDialog(pdfBytes, buildIEEHFileName(patient.patientName), printWindow);
+  return pdfDoc.save();
 };

@@ -165,6 +165,7 @@ export const createBookmarkService = (
       const colRef = getBookmarksCollection();
 
       bookmarks.forEach((bookmark, index) => {
+        if (bookmark.order === index) return;
         const docRef = doc(colRef, bookmark.id);
         batch.update(docRef, {
           order: index,

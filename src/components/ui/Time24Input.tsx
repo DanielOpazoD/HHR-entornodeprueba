@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import React from 'react';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 
 const VALID_24H_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -84,10 +84,7 @@ export const Time24Input: React.FC<Time24InputProps> = ({
   onBlur,
   ...rest
 }) => {
-  const [draft, setDraft] = useState(value);
-  if (useChangedOnRender([value])) {
-    setDraft(value);
-  }
+  const [draft, setDraft] = useDraftValue(value);
 
   const validateElement = (input: HTMLInputElement, candidate: string): void => {
     if (!candidate) {

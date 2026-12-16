@@ -193,8 +193,8 @@ describe('HandoffRow', () => {
     );
 
     const { rerender } = render(renderTree(baseRecord, 'saved'));
-    // Initial mount evaluates both occupied rows (useChangedOnRender settles on first render).
-    expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
+    // Initial mount evaluates each occupied row once.
+    expect(spy).toHaveBeenCalledTimes(2);
     spy.mockClear();
 
     // Sync tick + staff edit with unchanged beds: neither row should re-render.

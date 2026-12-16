@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AlertCircle, Clock3 } from 'lucide-react';
 import clsx from 'clsx';
 import type { ClinicalEvent, PatientData } from '@/types/domain/patient';
@@ -10,7 +10,7 @@ import { DebouncedTextarea } from '@/features/handoff/components/DebouncedTextar
 import { HandoffPatientCell } from './HandoffPatientCell';
 import { HandoffDiagnosisCell } from './HandoffDiagnosisCell';
 import { resolveHandoffRowReadOnly } from '@/features/handoff/controllers/handoffViewController';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 
 interface HandoffBedCellProps {
   bedName: string;
@@ -178,10 +178,7 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
   clinicalEventActions,
 }) {
   const stabilityRules = useDailyRecordStability();
-  const [showEvents, setShowEvents] = useState(false);
-
-  // Sync with global expansion
-  if (useChangedOnRender([forcedExpand])) setShowEvents(forcedExpand);
+  const [showEvents, setShowEvents] = useDraftValue(forcedExpand);
 
   const hasEvents = (patient.clinicalEvents?.length || 0) > 0;
 

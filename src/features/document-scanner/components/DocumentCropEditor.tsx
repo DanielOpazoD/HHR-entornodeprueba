@@ -4,7 +4,7 @@ import type {
   DocumentScanCorners,
   DocumentScanPoint,
 } from '../services/jscanifyDocumentScannerService';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 
 type CornerKey = keyof DocumentScanCorners;
 
@@ -51,22 +51,23 @@ export const DocumentCropEditor: React.FC<DocumentCropEditorProps> = ({
   onCancel,
   onApply,
 }) => {
-  const [corners, setCorners] = React.useState(initialCorners);
+  const [corners, setCorners] = useDraftValue(initialCorners);
   const frameRef = React.useRef<HTMLDivElement>(null);
 
-  if (useChangedOnRender([initialCorners])) setCorners(initialCorners);
-
-  const moveCorner = React.useCallback((key: CornerKey, clientX: number, clientY: number) => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    const bounds = frame.getBoundingClientRect();
-    const limits = CORNER_LIMITS[key];
-    const point: DocumentScanPoint = {
-      x: clamp((clientX - bounds.left) / bounds.width, limits.minX, limits.maxX),
-      y: clamp((clientY - bounds.top) / bounds.height, limits.minY, limits.maxY),
-    };
-    setCorners(current => ({ ...current, [key]: point }));
-  }, []);
+  const moveCorner = React.useCallback(
+    (key: CornerKey, clientX: number, clientY: number) => {
+      const frame = frameRef.current;
+      if (!frame) return;
+      const bounds = frame.getBoundingClientRect();
+      const limits = CORNER_LIMITS[key];
+      const point: DocumentScanPoint = {
+        x: clamp((clientX - bounds.left) / bounds.width, limits.minX, limits.maxX),
+        y: clamp((clientY - bounds.top) / bounds.height, limits.minY, limits.maxY),
+      };
+      setCorners(current => ({ ...current, [key]: point }));
+    },
+    [setCorners]
+  );
 
   const moveNearestCorner = React.useCallback(
     (clientX: number, clientY: number) => {

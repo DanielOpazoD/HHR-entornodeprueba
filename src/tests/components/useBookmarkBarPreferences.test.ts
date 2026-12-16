@@ -53,6 +53,13 @@ describe('useBookmarkBarPreferences', () => {
     vi.useFakeTimers();
 
     act(() => {
+      result.current.setAlignmentPreference('left');
+      result.current.setCustomOffsetPreference(25);
+      vi.advanceTimersByTime(500);
+    });
+    expect(mockSaveBookmarkPreferences).not.toHaveBeenCalled();
+
+    act(() => {
       result.current.setAlignmentPreference('right');
       vi.advanceTimersByTime(500);
     });

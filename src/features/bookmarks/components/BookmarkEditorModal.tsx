@@ -8,7 +8,6 @@ import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import {
   buildBookmarkInput,
   createBookmarkEditorInitialState,
-  DEFAULT_BOOKMARK_ICON,
 } from '@/features/bookmarks/controllers/bookmarkEditorController';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
@@ -45,25 +44,16 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
   initialData,
 }) => {
   const ui = useOptionalUI();
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [icon, setIcon] = useState(DEFAULT_BOOKMARK_ICON);
-  const [notes, setNotes] = useState('');
+  const [draft, setDraft] = useState(() => createBookmarkEditorInitialState(initialData));
   const [isSaving, setIsSaving] = useState(false);
-
-  if (useChangedOnRender([isOpen, initialData]) && isOpen) {
-    const initialState = createBookmarkEditorInitialState(initialData);
-    setName(initialState.name);
-    setUrl(initialState.url);
-    setIcon(initialState.icon);
-    setNotes(initialState.notes);
-  }
+  if (useChangedOnRender([isOpen, initialData], 'updatesOnly') && isOpen)
+    setDraft(createBookmarkEditorInitialState(initialData));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
     try {
-      await onSave(buildBookmarkInput({ name, url, icon, notes }));
+      await onSave(buildBookmarkInput(draft));
       onClose();
     } catch (error) {
       bookmarkLogger.error('Error saving bookmark from editor modal', error);
@@ -93,8 +83,8 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
               autoFocus
               required
               type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
+              value={draft.name}
+              onChange={e => setDraft({ ...draft, name: e.target.value })}
               placeholder="Ej: Fonasa"
               className="hhr-field"
             />
@@ -102,8 +92,8 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-600">Icono</label>
             <select
-              value={icon}
-              onChange={e => setIcon(e.target.value)}
+              value={draft.icon}
+              onChange={e => setDraft({ ...draft, icon: e.target.value })}
               className="hhr-field cursor-pointer"
             >
               {COMMON_EMOJIS.map(e => (
@@ -120,8 +110,8 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
           <input
             required
             type="text"
-            value={url}
-            onChange={e => setUrl(e.target.value)}
+            value={draft.url}
+            onChange={e => setDraft({ ...draft, url: e.target.value })}
             placeholder="ejemplo.cl"
             className="hhr-field"
           />
@@ -130,8 +120,8 @@ export const BookmarkEditorModal: React.FC<BookmarkEditorModalProps> = ({
         <div className="space-y-1">
           <label className="text-xs font-semibold text-slate-600">Notas o Referencia</label>
           <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
+            value={draft.notes}
+            onChange={e => setDraft({ ...draft, notes: e.target.value })}
             placeholder="Indicaciones de acceso o recordatorios (sin claves)..."
             rows={1}
             className="hhr-field resize-none"

@@ -10,7 +10,7 @@ import type {
 import { ClinicalDocumentIndicationsPanelHeader } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsPanelHeader';
 import { ClinicalDocumentIndicationsItems } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsItems';
 import { ClinicalDocumentIndicationsTabSettings } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 import { downloadBlob } from '@/utils/downloadBlob';
 
 interface ClinicalDocumentIndicationsPanelProps {
@@ -50,7 +50,7 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
   const [newTabLabel, setNewTabLabel] = useState('');
   const [isAddingIndication, setIsAddingIndication] = useState(false);
   const [isTabSettingsOpen, setIsTabSettingsOpen] = useState(false);
-  const [activeTabId, setActiveTabId] = useState(catalog.activeTabId);
+  const [activeTabId, setActiveTabId] = useDraftValue(catalog.activeTabId);
   const [editingTabId, setEditingTabId] = useState<string | null>(null);
   const [editingTabLabel, setEditingTabLabel] = useState('');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -62,8 +62,6 @@ export const ClinicalDocumentIndicationsPanel: React.FC<ClinicalDocumentIndicati
     catalog.tabs.find(tab => tab.id === catalog.activeTabId) ||
     catalog.tabs[0];
   const resolvedActiveTabId = activeTab?.id || 'general';
-
-  if (useChangedOnRender([catalog.activeTabId])) setActiveTabId(catalog.activeTabId);
 
   const handleAddCustomIndication = async () => {
     const wasSaved = await onAddCustomIndication(resolvedActiveTabId, customText);

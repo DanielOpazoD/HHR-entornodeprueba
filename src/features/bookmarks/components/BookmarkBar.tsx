@@ -1,20 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bookmark, BookmarkInput } from '@/features/bookmarks/types/bookmarks';
 import { Plus, Edit2 } from 'lucide-react';
 import { BookmarkEditorModal } from './BookmarkEditorModal';
 import { BookmarkManagerModal } from './BookmarkManagerModal';
 import { BookmarkBarActionsMenu } from './BookmarkBarActionsMenu';
 import clsx from 'clsx';
-import { useBookmarks } from '@/features/bookmarks/hooks/useBookmarks';
+import {
+  subscribeToBookmarks,
+  addBookmark,
+  updateBookmark,
+  exportBookmarksToJson,
+} from '@/features/bookmarks/services/bookmarkService';
 import { useBookmarkBarPreferences } from '@/features/bookmarks/hooks/useBookmarkBarPreferences';
 import { useBookmarkImport } from '@/features/bookmarks/hooks/useBookmarkImport';
 
 export const BookmarkBar: React.FC = () => {
-  const { bookmarks, saveBookmark, exportBookmarks } = useBookmarks();
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [isManagerOpen, setIsManagerOpen] = useState(false);
-  const [editingBookmark, setEditingBookmark] = useState<Bookmark | undefined>();
-  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  useEffect(() => subscribeToBookmarks(setBookmarks), []);
+  const [panel, setPanel] = useState<'menu' | 'manager' | 'new' | Bookmark>();
+  const editingBookmark = typeof panel === 'object' ? panel : undefined;
+  const close = () => setPanel(undefined);
   const {
     alignment,
     customOffset,
@@ -26,13 +31,8 @@ export const BookmarkBar: React.FC = () => {
   const { fileInputRef, handleFileChange, openFilePicker } = useBookmarkImport();
 
   const handleSave = async (input: BookmarkInput) => {
-    await saveBookmark(input, editingBookmark);
-  };
-
-  const handleEdit = (bookmark: Bookmark) => {
-    setEditingBookmark(bookmark);
-    setIsEditorOpen(true);
-    setIsActionsMenuOpen(false);
+    if (editingBookmark) await updateBookmark(editingBookmark.id, input);
+    else await addBookmark(input, bookmarks.length);
   };
 
   return (
@@ -67,7 +67,7 @@ export const BookmarkBar: React.FC = () => {
                 onClick={e => {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleEdit(bookmark);
+                  setPanel(bookmark);
                 }}
                 className="p-0.5 text-slate-300 hover:text-medical-600 bg-white border border-slate-100 rounded-full -mt-1 -mr-1 shadow-sm"
               >
@@ -84,8 +84,7 @@ export const BookmarkBar: React.FC = () => {
         <button
           onClick={e => {
             e.stopPropagation();
-            setEditingBookmark(undefined);
-            setIsEditorOpen(true);
+            setPanel('new');
           }}
           className="p-1 text-slate-400 hover:text-medical-600 hover:bg-slate-50 rounded transition-all"
           title="Agregar"
@@ -97,17 +96,14 @@ export const BookmarkBar: React.FC = () => {
           bookmarksCount={bookmarks.length}
           alignment={alignment}
           customOffset={customOffset}
-          isOpen={isActionsMenuOpen}
-          onToggle={() => setIsActionsMenuOpen(current => !current)}
-          onClose={() => setIsActionsMenuOpen(false)}
-          onOpenManager={() => {
-            setIsActionsMenuOpen(false);
-            setIsManagerOpen(true);
-          }}
+          isOpen={panel === 'menu'}
+          onToggle={() => setPanel(panel === 'menu' ? undefined : 'menu')}
+          onClose={close}
+          onOpenManager={() => setPanel('manager')}
           onImport={openFilePicker}
           onExport={() => {
-            exportBookmarks();
-            setIsActionsMenuOpen(false);
+            void exportBookmarksToJson();
+            close();
           }}
           onAlignmentChange={setAlignmentPreference}
           onCustomOffsetChange={setCustomOffsetPreference}
@@ -122,25 +118,16 @@ export const BookmarkBar: React.FC = () => {
         className="hidden"
       />
 
-      {isEditorOpen && (
+      {(panel === 'new' || editingBookmark) && (
         <BookmarkEditorModal
-          isOpen={isEditorOpen}
-          onClose={() => setIsEditorOpen(false)}
+          isOpen
+          onClose={close}
           onSave={handleSave}
           initialData={editingBookmark}
         />
       )}
-      {isManagerOpen && (
-        <BookmarkManagerModal
-          isOpen={isManagerOpen}
-          onClose={() => setIsManagerOpen(false)}
-          bookmarks={bookmarks}
-          onEdit={bookmark => {
-            setEditingBookmark(bookmark);
-            setIsManagerOpen(false);
-            setIsEditorOpen(true);
-          }}
-        />
+      {panel === 'manager' && (
+        <BookmarkManagerModal isOpen onClose={close} bookmarks={bookmarks} onEdit={setPanel} />
       )}
     </div>
   );

@@ -117,7 +117,7 @@ describe('Bookmark Service', () => {
           id: 'b1',
           name: 'First',
           url: 'https://a.test',
-          order: 2,
+          order: 1,
           createdAt: '2026-02-20T00:00:00.000Z',
           updatedAt: '2026-02-20T00:00:00.000Z',
         },
@@ -133,7 +133,7 @@ describe('Bookmark Service', () => {
           id: 'b3',
           name: 'Third',
           url: 'https://c.test',
-          order: 1,
+          order: 2,
           createdAt: '2026-02-20T00:00:00.000Z',
           updatedAt: '2026-02-20T00:00:00.000Z',
         },
@@ -141,7 +141,9 @@ describe('Bookmark Service', () => {
 
       const result = await reorderBookmarks(bookmarks);
 
-      expect(writeBatch).toHaveBeenCalled();
+      const batch = vi.mocked(writeBatch).mock.results[0]?.value;
+      expect(batch.update).toHaveBeenCalledTimes(2);
+      expect(batch.commit).toHaveBeenCalledOnce();
       expect(result).toBe(true);
     });
   });

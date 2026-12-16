@@ -228,7 +228,7 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
   const roleLabel = ROLE_LABELS[role];
   const activeCatalog = role === 'nurse' ? nursesList : tensList;
 
-  if (useChangedOnRender([detail, initialShift, isOpen]) && isOpen) {
+  if (useChangedOnRender([detail, initialShift, isOpen], 'updatesOnly') && isOpen) {
     setDraft(detail);
     setIsSaving(false);
     setActiveShift(initialShift);

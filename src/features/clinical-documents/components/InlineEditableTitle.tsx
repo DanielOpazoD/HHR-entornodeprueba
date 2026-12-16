@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { useDraftValue } from '@/hooks/useChangedOnRender';
 
 interface InlineEditableTitleProps {
   value: string;
@@ -22,9 +22,7 @@ export const InlineEditableTitle: React.FC<InlineEditableTitleProps> = ({
   onDeactivate,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [draftValue, setDraftValue] = useState(value);
-
-  if (useChangedOnRender([value])) setDraftValue(value);
+  const [draftValue, setDraftValue] = useDraftValue(value);
 
   const commit = () => {
     const normalized = draftValue.trim();

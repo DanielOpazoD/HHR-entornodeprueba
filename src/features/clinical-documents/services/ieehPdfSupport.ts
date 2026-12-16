@@ -2,7 +2,6 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { calculateAge, formatDateToCL, splitPatientName } from '@/utils/clinicalUtils';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
-import { getTodayISO } from '@/utils/dateCoreUtils';
 
 export interface DischargeFormData {
   dischargeDate?: string;
@@ -150,12 +149,4 @@ export const calculateDaysOfStay = (
   dischargeDate: string | undefined
 ): number => {
   return calculateDischargeStayDays(admissionDate, dischargeDate) ?? 0;
-};
-
-export const buildIEEHFileName = (patientName: string | undefined): string => {
-  const safeName = (patientName || 'paciente')
-    .replace(/[^a-zA-ZáéíóúñÁÉÍÓÚÑ\s]/g, '')
-    .trim()
-    .replace(/\s+/g, '_');
-  return `IEEH_${safeName}_${getTodayISO()}.pdf`;
 };
