@@ -1,9 +1,10 @@
+import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useReducer,
+  useState,
   useRef,
   type Dispatch,
   type SetStateAction,
@@ -32,10 +33,7 @@ export const useRayenSyncExecutionController = ({
   importState,
   setImportState,
 }: UseRayenSyncExecutionControllerInput) => {
-  const [execution, dispatchExecutionReducer] = useReducer(
-    rayenSyncExecutionReducer,
-    INITIAL_RAYEN_SYNC_EXECUTION_STATE
-  );
+  const [execution, setExecution] = useState(INITIAL_RAYEN_SYNC_EXECUTION_STATE);
   const protecting = !isRayenSyncExecutionSettled(execution.stage);
   useLayoutEffect(() => (protecting ? protectCensusDuringSync() : undefined), [protecting]);
   const executionRef = useRef(execution);
@@ -81,14 +79,15 @@ export const useRayenSyncExecutionController = ({
       clinicalRunIdRef.current = null;
     }
 
-    executionRef.current = nextExecution;
-    dispatchExecutionReducer(action);
+    if (actionWasAccepted) {
+      executionRef.current = nextExecution;
+      setExecution(nextExecution);
+    }
   }, []);
 
   useEffect(() => {
-    executionRef.current = execution;
     importStateRef.current = importState;
-  }, [execution, importState]);
+  }, [importState]);
 
   /** Keep reviewed payloads current for same-tick settlement and asynchronous callbacks. */
   const setImportStateCurrent = useCallback<Dispatch<SetStateAction<RayenImportState>>>(
@@ -145,10 +144,7 @@ export const useRayenSyncExecutionController = ({
       if (!effectiveRunId || clinicalRunIdRef.current !== effectiveRunId) return;
       clinicalRunIdRef.current = null;
       const importSettlement = importStateRef.current;
-      const structuralConflicts = Math.max(
-        importSettlement.diff?.conflicts.length ?? 0,
-        importSettlement.diff?.summary.conflicts ?? 0
-      );
+      const structuralConflicts = countStructuralConflicts(importSettlement.diff);
       const skippedItems = Math.max(
         importSettlement.result?.skipped.length ?? 0,
         Number(importSettlement.hasSkippedItems)

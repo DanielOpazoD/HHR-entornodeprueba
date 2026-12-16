@@ -40,13 +40,16 @@ export const matchesDischargeSubject = (patient: PatientData, entry: DischargeEn
       patient.admissionTime === expected.admissionTime
     );
   }
-  const entryEpisode = entry.encounterId ?? entry.source?.encounterId;
-  if (patient.clinicalEpisodeId || entryEpisode) {
-    return Boolean(
-      patient.clinicalEpisodeId && entryEpisode && patient.clinicalEpisodeId === entryEpisode
-    );
-  }
-  const patientRun = normalizeRut(patient.rut);
-  const entryRun = normalizeRut(entry.rut);
-  return Boolean(patientRun && entryRun && patientRun === entryRun);
+  return matchesDischargeEpisode(patient, entry);
+};
+
+/** A RUN alone identifies the occupant only when both records lack an episode. */
+export const matchesDischargeEpisode = (
+  patient: PatientData,
+  entry: Pick<DischargeEntry, 'encounterId' | 'source' | 'rut'>
+): boolean => {
+  const episode = entry.encounterId ?? entry.source?.encounterId;
+  if (patient.clinicalEpisodeId || episode) return patient.clinicalEpisodeId === episode;
+  const run = normalizeRut(patient.rut);
+  return !!run && run === normalizeRut(entry.rut);
 };

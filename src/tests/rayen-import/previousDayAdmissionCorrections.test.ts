@@ -28,6 +28,21 @@ describe('previous clinical-day admission corrections', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('keeps a blocked historical bed unavailable to both mother and newborn', async () => {
+    const blocked = { ...EMPTY_PATIENT, bedId: 'H4C1', isBlocked: true };
+    vi.mocked(repository.getForDate).mockResolvedValueOnce({
+      ...historicalRecord,
+      beds: { H4C1: blocked },
+    });
+    const plan = await computePreviousDayEdits(
+      repository,
+      motherAndNewbornDiff,
+      '2026-07-26',
+      false
+    );
+    expect(plan.edits).toEqual([]);
+  });
+
   it('does not plan a duplicate discharge already durable in the active outbox', async () => {
     vi.mocked(repository.getLocalForDateWithMeta).mockResolvedValue({
       record: {

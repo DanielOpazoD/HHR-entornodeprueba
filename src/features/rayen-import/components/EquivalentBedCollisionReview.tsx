@@ -1,66 +1,29 @@
 import React from 'react';
-import type {
-  BedOccupancyCollision,
-  BedOccupancyCollisionResolution,
-} from '../contracts/censusImportDiff';
+import type { BedOccupancyCollision } from '../contracts/censusImportDiff';
 import { SYNC_TONE, SYNC_TONE_ICON } from './syncTone';
-import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import type { CollisionDraft } from './rayenImportUpdatePresentation';
 
 const DecisionIcon = SYNC_TONE_ICON.action;
-
-interface CollisionDraft {
-  selectedEpisodeId: string;
-  action: '' | 'discharge' | 'transfer' | 'remove' | 'move';
-  targetBedId: string;
-}
 
 interface EquivalentBedCollisionReviewProps {
   collisions: BedOccupancyCollision[];
   reservedTargetBedIds?: string[];
-  onChange: (resolutions: BedOccupancyCollisionResolution[]) => void;
+  drafts: Record<string, CollisionDraft>;
+  onChange: (drafts: Record<string, CollisionDraft>) => void;
 }
-
-const toResolutions = (
-  collisions: BedOccupancyCollision[],
-  drafts: Record<string, CollisionDraft>
-): BedOccupancyCollisionResolution[] =>
-  collisions.flatMap(collision => {
-    const draft = drafts[collision.id];
-    if (!draft?.selectedEpisodeId || !draft.action) return [];
-    if (draft.action === 'move' && !draft.targetBedId) return [];
-    return [
-      {
-        collisionId: collision.id,
-        selectedEpisodeId: draft.selectedEpisodeId,
-        otherDisposition:
-          draft.action === 'move'
-            ? { kind: 'move' as const, targetBedId: draft.targetBedId }
-            : { kind: draft.action },
-      },
-    ];
-  });
 
 export const EquivalentBedCollisionReview: React.FC<EquivalentBedCollisionReviewProps> = ({
   collisions,
   reservedTargetBedIds = [],
+  drafts,
   onChange,
 }) => {
-  const [drafts, setDrafts] = React.useState<Record<string, CollisionDraft>>({});
-
-  if (useChangedOnRender([collisions, onChange])) setDrafts({});
-  // The parent's choices are its own state, so they are cleared after this render.
-  React.useEffect(() => {
-    onChange([]);
-  }, [collisions, onChange]);
-
   const updateDraft = (
     collisionId: string,
     current: CollisionDraft,
     change: Partial<CollisionDraft>
   ): void => {
-    const next = { ...drafts, [collisionId]: { ...current, ...change } };
-    setDrafts(next);
-    onChange(toResolutions(collisions, next));
+    onChange({ ...drafts, [collisionId]: { ...current, ...change } });
   };
 
   return collisions.map(collision => {

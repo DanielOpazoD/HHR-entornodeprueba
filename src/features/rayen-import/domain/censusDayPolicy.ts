@@ -10,15 +10,16 @@ export const censusNightCloseTimestamp = (censusDay: string): string => {
   return new Date(close - 1000).toISOString().slice(0, 19);
 };
 
-/** Extract a YYYY-MM-DD day from ISO or DD/MM/YYYY input. */
-export const toIsoCensusDay = (raw: string | undefined): string => {
-  const value = (raw ?? '').trim();
+/** Parse the literal date prefix. Report cells and census labels differ on leading spaces. */
+export const toIsoDay = (value: string): string => {
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   const dmy = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   const [, day, month, year] = dmy ?? [];
   return day && month && year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '';
 };
+
+export const toIsoCensusDay = (raw: string | undefined): string => toIsoDay((raw ?? '').trim());
 
 /** Clinical nursing day that owns the encounter admission in the Rapa Nui wall clock. */
 export const clinicalAdmissionDay = (encounter: RayenEncounter): string => {

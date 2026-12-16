@@ -7,7 +7,7 @@ import type { PatientData } from '@/types/domain/patient';
  * confirmation.
  */
 
-import { normalizeRut } from '@/utils/rutUtils';
+import { matchesDischargeEpisode } from './dischargeSubjectIdentity';
 
 import type { PendingAdministrativeDischargeEntry } from '../contracts/censusImportDiff';
 import { isOccupiedCensusPatient } from './censusReconciliationPredicates';
@@ -15,28 +15,6 @@ import { isOccupiedCensusPatient } from './censusReconciliationPredicates';
 type ClosureState = 'confirmed' | 'not-detected' | 'unknown';
 
 type StoredVerification = NonNullable<PatientData['dischargeVerification']>;
-
-/**
- * A pending entry only belongs to the current occupant with strong identity, following the same
- * rule as `matchesDischargeSubject`: the Rayen encounter whenever either side carries an episode
- * (a bed may have been reassigned, and the same RUN may be readmitted as a new episode the same
- * day), and the RUT only as a legacy fallback when no episode is available on either side.
- */
-const matchesOccupant = (
-  entry: PendingAdministrativeDischargeEntry,
-  patient: PatientData
-): boolean => {
-  const entryEpisode = entry.encounterId ?? entry.source?.encounterId;
-  if (patient.clinicalEpisodeId || entryEpisode) {
-    return Boolean(
-      patient.clinicalEpisodeId && entryEpisode && patient.clinicalEpisodeId === entryEpisode
-    );
-  }
-
-  const entryRut = normalizeRut(entry.rut);
-  const patientRut = normalizeRut(patient.rut);
-  return Boolean(entryRut && patientRut && entryRut === patientRut);
-};
 
 /**
  * Resolves one dimension across every observation of the same patient. A confirmation always wins
@@ -76,11 +54,10 @@ export const applyRayenDischargeVerification = (
     else entriesByBed.set(entry.bedId, [entry]);
   }
 
-  for (const [bedId, patient] of Object.entries(beds)) {
+  for (const [bedId, entries] of entriesByBed) {
+    const patient = beds[bedId];
     if (!isOccupiedCensusPatient(patient)) continue;
-
-    const bedEntries = entriesByBed.get(bedId) ?? [];
-    const ownEntries = bedEntries.filter(entry => matchesOccupant(entry, patient));
+    const ownEntries = entries.filter(entry => matchesDischargeEpisode(patient, entry));
     if (ownEntries.length === 0) continue;
 
     const stored = patient.dischargeVerification;

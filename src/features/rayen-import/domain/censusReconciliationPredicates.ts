@@ -6,6 +6,10 @@ import type { RayenEncounter } from '../contracts/rayenSnapshot';
 export const isOccupiedCensusPatient = (patient: PatientData | undefined): patient is PatientData =>
   !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
+export const isUnavailableForAdmission = (
+  patient: PatientData | undefined
+): patient is PatientData => !!patient?.isBlocked || isOccupiedCensusPatient(patient);
+
 export const isDischargedEncounter = (encounter: RayenEncounter): boolean =>
   !!encounter.hasMedicalDischarge ||
   !!encounter.hasNurseDischarge ||

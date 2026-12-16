@@ -1,3 +1,4 @@
+import { toIsoDay } from './censusDayPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoReportRow } from '../contracts/egresoReport';
@@ -16,12 +17,10 @@ import {
   findOccupiedClinicalCrib,
   findPlannedPatientByEpisode,
   hasRecordedMovement,
-  occupiedBedsByRun,
-  occupiedClinicalCribsByRun,
+  indexReportOccupancy,
   parsePrintedReportStamp,
   reportPredatesAdmission,
   resolveActiveEpisode,
-  toIsoDay,
   type OccupiedBedEvidence,
   type OccupiedClinicalCrib,
   type ReportEgresoStamp,
@@ -223,8 +222,7 @@ export const selectEligibleEgresoRows = (
 ) => {
   const recordDay = toIsoDay(record.date);
   const exactEpisodes = new Set<string>();
-  const occupied = occupiedBedsByRun(record);
-  const occupiedCribs = occupiedClinicalCribsByRun(record);
+  const { occupied, occupiedCribs } = indexReportOccupancy(record);
   const rows: EgresoReportRow[] = [];
   const sourceDocuments = new Map<EgresoReportRow, string>();
   let nextDiff = diff;

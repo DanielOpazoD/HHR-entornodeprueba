@@ -1,3 +1,4 @@
+import { withCensusSummary } from './censusImportDiffFactory';
 import { clinicalCribConflictBeds } from './clinicalCribConflictBeds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { CONFIRMED_HOSPITAL_DISCHARGE, type CensusImportDiff } from '../contracts/censusImportDiff';
@@ -34,7 +35,6 @@ import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cr
 import { resolveReportedOccupant } from './reportedOccupant';
 import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
-export { collectRecordedMovementRuns } from './egresoReportPolicy';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';
 export const applyEgresoReport = (
   diff: CensusImportDiff,
@@ -386,25 +386,18 @@ export const applyEgresoReport = (
       : isSameDocumentBeforeLetterRule(move.rut, entry.rut);
     return samePatient ? { ...entry, bedId: move.toBedId } : entry;
   });
-  return {
-    ...checkedDiff,
-    admissions: releasedBeds.admissions,
-    updates,
-    moves: releasedBeds.moves,
-    discharges: finalDischarges,
-    pendingAdministrativeDischarges: relocatedPendingDischarges,
-    conflicts: releasedBeds.conflicts,
-    reportEgresos,
-    unchangedCount: Math.max(0, checkedDiff.unchangedCount - overriddenUnchanged),
-    summary: {
-      ...checkedDiff.summary,
-      admissions: releasedBeds.admissions.length,
-      updates: updates.length,
-      moves: releasedBeds.moves.length,
-      discharges: finalDischarges.length,
-      pendingAdministrativeDischarges: relocatedPendingDischarges.length,
-      conflicts: releasedBeds.conflicts.length,
-      unchanged: Math.max(0, checkedDiff.summary.unchanged - overriddenUnchanged),
+  return withCensusSummary(
+    {
+      ...checkedDiff,
+      admissions: releasedBeds.admissions,
+      updates,
+      moves: releasedBeds.moves,
+      discharges: finalDischarges,
+      pendingAdministrativeDischarges: relocatedPendingDischarges,
+      conflicts: releasedBeds.conflicts,
+      reportEgresos,
+      unchangedCount: Math.max(0, checkedDiff.unchangedCount - overriddenUnchanged),
     },
-  };
+    Math.max(0, checkedDiff.summary.unchanged - overriddenUnchanged)
+  );
 };

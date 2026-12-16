@@ -6,7 +6,7 @@ import {
   isSameDocumentBeforeLetterRule,
   normalizeRut,
 } from '@/utils/rutUtils';
-import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
+import { recordedOutcomeEpisodeId, recordedOutcomes } from './censusDischargeHistory';
 
 export interface OccupiedBedEvidence {
   bedId: string;
@@ -45,7 +45,7 @@ export const hasRecordedDifferentEpisode = (
 ): boolean => {
   return (
     Boolean(activeEpisode) &&
-    [...(record.discharges ?? []), ...(record.cma ?? []), ...(record.transfers ?? [])].some(
+    recordedOutcomes(record).some(
       movement =>
         isSameDocumentBeforeLetterRule(movement.rut, run) &&
         Boolean(movement.clinicalEpisodeId) &&
@@ -54,28 +54,12 @@ export const hasRecordedDifferentEpisode = (
   );
 };
 
-export const collectRecordedMovementRuns = (record: DailyRecord): Set<string> => {
-  const runs = new Set<string>();
-  const add = (rut?: string): void => {
-    const run = normalizeRut(rut);
-    if (run) runs.add(run);
-  };
-  for (const movement of [
-    ...(record.discharges ?? []),
-    ...(record.cma ?? []),
-    ...(record.transfers ?? []),
-  ]) {
-    add(movement.rut);
-  }
-  return runs;
-};
-
 export const hasRecordedMovement = (
   record: DailyRecord,
   run: string,
   encounterId?: string
 ): boolean => {
-  return [...(record.discharges ?? []), ...(record.cma ?? []), ...(record.transfers ?? [])].some(
+  return recordedOutcomes(record).some(
     movement =>
       !movement.deletedAt &&
       (encounterId
@@ -84,24 +68,41 @@ export const hasRecordedMovement = (
   );
 };
 
-export const occupiedBedsByRun = (record: DailyRecord): Map<string, OccupiedBedEvidence> => {
-  const byRun = new Map<string, OccupiedBedEvidence>();
-  for (const [bedId, patient] of Object.entries(record.beds)) {
-    if (!isOccupied(patient)) continue;
-    const run = documentKeyBeforeLetterRule(patient.rut);
-    const key = patient.clinicalEpisodeId ? `episode:${patient.clinicalEpisodeId}` : run;
-    if (key)
-      byRun.set(key, {
-        bedId,
-        patientName: patient.patientName,
-        rut: patient.rut,
-        clinicalEpisodeId: patient.clinicalEpisodeId,
-        admissionDate: patient.admissionDate,
-        admissionTime: patient.admissionTime,
-        location: patient.location,
+const occupancyKey = (patient: DailyRecord['beds'][string]) =>
+  patient.clinicalEpisodeId
+    ? `episode:${patient.clinicalEpisodeId}`
+    : documentKeyBeforeLetterRule(patient.rut);
+
+export const indexReportOccupancy = (record: DailyRecord) => {
+  const occupied = new Map<string, OccupiedBedEvidence>();
+  const occupiedCribs = new Map<string, OccupiedClinicalCrib>();
+  for (const [bedId, parent] of Object.entries(record.beds)) {
+    // A crib may still be recorded even if the principal bed is now empty.
+    const patient = parent?.clinicalCrib;
+    if (isOccupied(patient)) {
+      occupiedCribs.set(occupancyKey(patient) || `parent:${bedId}`, {
+        parentBedId: bedId,
+        parent,
+        patient,
       });
+    }
+    if (!isOccupied(parent)) continue;
+    const key = occupancyKey(parent);
+    if (key) {
+      const { patientName, rut, clinicalEpisodeId, admissionDate, admissionTime, location } =
+        parent;
+      occupied.set(key, {
+        bedId,
+        patientName,
+        rut,
+        clinicalEpisodeId,
+        admissionDate,
+        admissionTime,
+        location,
+      });
+    }
   }
-  return byRun;
+  return { occupied, occupiedCribs };
 };
 
 export const findOccupiedBed = (
@@ -110,26 +111,12 @@ export const findOccupiedBed = (
   episodeId?: string
 ): OccupiedBedEvidence | undefined =>
   (episodeId ? index.get(`episode:${episodeId}`) : undefined) ??
-  [...index.values()].find(entry => episodeId && entry.clinicalEpisodeId === episodeId) ??
+  (episodeId
+    ? [...index.values()].find(entry => entry.clinicalEpisodeId === episodeId)
+    : undefined) ??
   (normalizeRut(run)
     ? [...index.values()].find(entry => isSameDocumentBeforeLetterRule(entry.rut, run))
     : undefined);
-
-export const occupiedClinicalCribsByRun = (
-  record: DailyRecord
-): Map<string, OccupiedClinicalCrib> => {
-  const byRun = new Map<string, OccupiedClinicalCrib>();
-  for (const [parentBedId, parent] of Object.entries(record.beds)) {
-    const patient = parent?.clinicalCrib;
-    if (!isOccupied(patient)) continue;
-    const run = documentKeyBeforeLetterRule(patient.rut);
-    const key = patient.clinicalEpisodeId
-      ? `episode:${patient.clinicalEpisodeId}`
-      : run || `parent:${parentBedId}`;
-    byRun.set(key, { parentBedId, parent, patient });
-  }
-  return byRun;
-};
 
 export const findOccupiedClinicalCrib = (
   index: ReadonlyMap<string, OccupiedClinicalCrib>,
@@ -138,12 +125,14 @@ export const findOccupiedClinicalCrib = (
   parentBedId?: string
 ): OccupiedClinicalCrib | undefined =>
   (episodeId ? index.get(`episode:${episodeId}`) : undefined) ??
-  [...index.values()].find(entry => episodeId && entry.patient.clinicalEpisodeId === episodeId) ??
+  (episodeId
+    ? [...index.values()].find(entry => entry.patient.clinicalEpisodeId === episodeId)
+    : undefined) ??
   (normalizeRut(run)
     ? [...index.values()].find(entry => isSameDocumentBeforeLetterRule(entry.patient.rut, run))
     : undefined) ??
   (parentBedId ? index.get(`parent:${parentBedId}`) : undefined) ??
-  [...index.values()].find(entry => parentBedId && entry.parentBedId === parentBedId);
+  (parentBedId ? [...index.values()].find(entry => entry.parentBedId === parentBedId) : undefined);
 
 export const unchangedClinicalCribEpisodes = (
   diff: CensusImportDiff,

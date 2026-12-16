@@ -1,4 +1,7 @@
-import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
+import {
+  isOccupiedCensusPatient as isOccupied,
+  isUnavailableForAdmission as hasBedState,
+} from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -8,9 +11,6 @@ import { mergePatientData } from '@/services/repositories/conflictResolutionMerg
 import { adoptStoredClinicalDerivedState } from '@/domain/clinical-derived/clinicalDerivedWriteHygiene';
 import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
 import { stableStringify } from './rayenStableStringify';
-
-const hasBedState = (patient: PatientData | undefined): patient is PatientData =>
-  Boolean(patient && (patient.isBlocked || patient.patientName?.trim()));
 
 const normalizeStableIdentifier = (value?: string): string =>
   String(value ?? '')

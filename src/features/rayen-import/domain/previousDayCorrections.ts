@@ -134,10 +134,7 @@ export const computePreviousDayEdits = async (
 
   const dischargeEdits = planPreviousDayEdits(diff, censusDay, {
     recordExists: day => !!records.get(day),
-    isSigned: day =>
-      Boolean(
-        (records.get(day) as { medicalSignature?: unknown } | null | undefined)?.medicalSignature
-      ),
+    isSigned: day => Boolean(records.get(day)?.medicalSignature),
     withinEditingWindow: day => canWriteCensusDay(day, isAdmin),
     alreadyDischarged: (day, rut, encounterId) => {
       if (!alreadyDischarged(day, rut, encounterId)) return false;
@@ -271,7 +268,7 @@ export const fileCrossDayCorrections = async (
   // Validate every target before the first write. This avoids partially filing an earlier day and
   // only then discovering that another affected record was signed after the preview.
   for (const [day, record] of records) {
-    if ((record as { medicalSignature?: unknown }).medicalSignature) {
+    if (record.medicalSignature) {
       throw new Error(
         `No se modificó el censo del ${day}: el registro fue firmado después de la revisión.`
       );

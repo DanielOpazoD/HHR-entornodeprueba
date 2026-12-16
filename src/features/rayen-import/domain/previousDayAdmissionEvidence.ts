@@ -1,3 +1,4 @@
+import { withCensusConflicts } from './censusImportDiffFactory';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
@@ -6,16 +7,11 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnapshot';
 import { assertPreviousCensusDate } from './rayenPlanningStop';
 import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
-import { clinicalAdmissionDay } from './censusDayPolicy';
 import {
   isDischargedEncounter,
   isOccupiedCensusPatient as isOccupied,
 } from './censusReconciliationPredicates';
-import {
-  isPatientPreviousNightRollover,
-  isPreviousNightRollover,
-  patientAdmissionDay,
-} from './previousDayAdmissionCorrections';
+import { previousNightAdmissionDays } from './previousDayAdmissionCorrections';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import {
   parsePatientFlowTimeline,
@@ -166,10 +162,8 @@ const candidatesFromSnapshot = (
       isCma: mapped.isCma,
       source: encounter,
     };
-    const cribRollover = Boolean(
-      patient.clinicalCrib && isPatientPreviousNightRollover(patient.clinicalCrib, censusDay)
-    );
-    return isPreviousNightRollover(candidate, censusDay) || cribRollover ? [candidate] : [];
+    const { principalDay, cribDay } = previousNightAdmissionDays(candidate, censusDay);
+    return principalDay || cribDay ? [candidate] : [];
   });
 };
 
@@ -204,12 +198,9 @@ const verifyCandidate = async (
   extractText: (buffer: ArrayBuffer) => Promise<string>
 ): Promise<VerificationResult> => {
   const source = admission.source;
-  const cribRollover = Boolean(
-    admission.patient.clinicalCrib &&
-    isPatientPreviousNightRollover(admission.patient.clinicalCrib, censusDay)
-  );
-  const needsEvidence = isPreviousNightRollover(admission, censusDay) || cribRollover;
-  if (!needsEvidence) return { admission };
+  const { principalDay, cribDay } = previousNightAdmissionDays(admission, censusDay);
+  const correctionDay = principalDay || cribDay;
+  if (!correctionDay) return { admission };
   // Failure to prove the preceding-night placement must fail closed only for the optional
   // historical correction. The current-day encounter is still authoritative evidence for the
   // current census and keeps its original admission date/time. `verifiedBedPlacement` remaining
@@ -225,10 +216,7 @@ const verifyCandidate = async (
     return deferredResult;
   }
   const admissionStamp = encounterWallClockInRapaNui(source.admissionDatetime);
-  const correctionDay = isPreviousNightRollover(admission, censusDay)
-    ? clinicalAdmissionDay(source)
-    : patientAdmissionDay(admission.patient.clinicalCrib as PatientData);
-  if (!admissionStamp || !correctionDay) {
+  if (!admissionStamp) {
     return deferredResult;
   }
   const { nextDay, nightEnd } = resolveClinicalDayBounds(correctionDay);
@@ -356,12 +344,10 @@ export const verifyPreviousDayAdmissionPlacements = async (
     ),
   ];
   return {
-    ...diff,
+    ...withCensusConflicts(diff, conflicts),
     admissions: admissions.slice(0, diff.admissions.length),
     previousDayAdmissionCandidates: admissions.slice(diff.admissions.length),
     deferredHistoricalAdmissionBedIds:
       deferredHistoricalAdmissionBedIds.length > 0 ? deferredHistoricalAdmissionBedIds : undefined,
-    conflicts,
-    summary: { ...diff.summary, conflicts: conflicts.length },
   };
 };

@@ -20,10 +20,7 @@ import {
   finalizeDischargePlan,
 } from '@/features/rayen-import/domain/dischargePlanInvariants';
 import { assertDocumentaryCudyrTarget } from '@/features/rayen-import/domain/documentaryCudyr';
-import {
-  occupiedBedsByRun,
-  occupiedClinicalCribsByRun,
-} from '@/features/rayen-import/domain/egresoReportPolicy';
+import { indexReportOccupancy } from '@/features/rayen-import/domain/egresoReportPolicy';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveReportedOccupant } from '@/features/rayen-import/domain/reportedOccupant';
@@ -100,8 +97,7 @@ describe('dischargePlanInvariants', () => {
     activeExtraBeds: [],
   };
 
-  const occupied = occupiedBedsByRun(record);
-  const occupiedCribs = occupiedClinicalCribsByRun(record);
+  const { occupied, occupiedCribs } = indexReportOccupancy(record);
 
   const discharge = (overrides: Partial<Discharge>): Discharge => ({
     bedId: 'H5C1',
@@ -139,14 +135,10 @@ describe('dischargePlanInvariants', () => {
           },
         },
       };
-      expect(
-        resolveReportedOccupant(
-          occupiedBedsByRun(promoted),
-          occupiedClinicalCribsByRun(promoted),
-          RUN,
-          '1002'
-        )?.bedId
-      ).toBe('H5C2');
+      const index = indexReportOccupancy(promoted);
+      expect(resolveReportedOccupant(index.occupied, index.occupiedCribs, RUN, '1002')?.bedId).toBe(
+        'H5C2'
+      );
     });
 
     it('sin episodio o con un episodio desconocido, conserva la resolución por RUN', () => {
