@@ -41,7 +41,7 @@ interface EpisodeBlockCardProps {
   lastSeenDate?: string | null;
   episodeDocuments: Record<string, EpisodeDocuments>;
   onLoadDocuments: (key: string, clinicalEpisodeId?: string) => void;
-  onDownloadPdf: (docId: string, docType: string) => Promise<void>;
+  onDownloadPdf: (docId: string) => Promise<void>;
   onOpenClinicalDocument?: (doc: ClinicalDocSummary) => void;
   onNavigateToDate?: (isoDate: string) => void;
 }

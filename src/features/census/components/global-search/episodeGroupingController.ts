@@ -1,4 +1,4 @@
-import type { HospitalizationEvent } from '@/types/domain/patientMaster';
+import type { MasterPatient, HospitalizationEvent } from '@/types/domain/patientMaster';
 import type { GroupedEpisode } from './globalSearchContracts';
 import type {
   PatientHistoryResult,
@@ -129,3 +129,24 @@ export const resolveEpisodeCensusTargetDate = (
   episode.lastSeenDate ||
   (episode.admission.type === 'Ingreso' && openEpisodeLastSeenDate) ||
   episode.admission.date;
+
+export const buildPatientEpisodes = (
+  patient: MasterPatient,
+  history: PatientHistoryResult | null
+): GroupedEpisode[] => {
+  const groupedEpisodes = groupEpisodesAsBlocks(patient.hospitalizations ?? [], history);
+  const latest = groupedEpisodes[0];
+  if (
+    latest?.admission.type === 'Ingreso' &&
+    !latest.clinicalEpisodeId &&
+    !latest.sharedAdmissionDate &&
+    (patient.lastAdmission ? latest.admission.date === patient.lastAdmission : !latest.discharge)
+  ) {
+    const id = resolveAccreditedClinicalEpisodeId({
+      clinicalEpisodeId: patient.lastClinicalEpisodeId,
+    });
+    if (id && !groupedEpisodes.some(episode => episode.clinicalEpisodeId === id))
+      latest.clinicalEpisodeId = id;
+  }
+  return groupedEpisodes;
+};

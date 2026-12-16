@@ -1,6 +1,8 @@
-import { resolveEpisodeCensusTargetDate } from '@/features/census/components/global-search/episodeGroupingController';
+import {
+  buildPatientEpisodes,
+  resolveEpisodeCensusTargetDate,
+} from '@/features/census/components/global-search/episodeGroupingController';
 import { describe, expect, it } from 'vitest';
-import { buildPatientEpisodeTimelineState } from '@/features/census/components/global-search/patientEpisodeTimelineController';
 import type { MasterPatient } from '@/types/domain/patientMaster';
 import type { PatientHistoryResult } from '@/features/census/services/patientHistoryService';
 
@@ -23,13 +25,12 @@ const basePatient: MasterPatient = {
   ],
 };
 
-describe('buildPatientEpisodeTimelineState', () => {
+describe('buildPatientEpisodes', () => {
   it('returns grouped episodes and count for an open episode without history', () => {
-    const state = buildPatientEpisodeTimelineState(basePatient, null);
+    const state = buildPatientEpisodes(basePatient, null);
 
-    expect(state.hasEpisodes).toBe(true);
-    expect(state.episodeCount).toBe(1);
-    expect(state.groupedEpisodes[0].discharge).toBeNull();
+    expect(state).toHaveLength(1);
+    expect(state[0].discharge).toBeNull();
   });
 
   it('reconciles grouped episodes with history before returning timeline state', () => {
@@ -58,11 +59,11 @@ describe('buildPatientEpisodeTimelineState', () => {
       ],
     };
 
-    const state = buildPatientEpisodeTimelineState(basePatient, history);
+    const state = buildPatientEpisodes(basePatient, history);
 
-    expect(state.episodeCount).toBe(1);
-    expect(state.groupedEpisodes[0].discharge?.type).toBe('Egreso');
-    expect(state.groupedEpisodes[0].discharge?.date).toBe('2026-04-15');
+    expect(state).toHaveLength(1);
+    expect(state[0].discharge?.type).toBe('Egreso');
+    expect(state[0].discharge?.date).toBe('2026-04-15');
   });
 
   it('reconstructs episodes from movement history when the master index lacks hospitalizations', () => {
@@ -100,18 +101,17 @@ describe('buildPatientEpisodeTimelineState', () => {
       ],
     };
 
-    const state = buildPatientEpisodeTimelineState(patientWithoutIndexedEpisodes, history);
+    const state = buildPatientEpisodes(patientWithoutIndexedEpisodes, history);
 
-    expect(state.hasEpisodes).toBe(true);
-    expect(state.episodeCount).toBe(1);
-    expect(state.groupedEpisodes[0].admission).toEqual(
+    expect(state).toHaveLength(1);
+    expect(state[0].admission).toEqual(
       expect.objectContaining({
         type: 'Ingreso',
         date: '2026-02-02',
         bedName: 'R3',
       })
     );
-    expect(state.groupedEpisodes[0].discharge).toEqual(
+    expect(state[0].discharge).toEqual(
       expect.objectContaining({
         type: 'Egreso',
         date: '2026-02-05',
@@ -177,17 +177,11 @@ describe('buildPatientEpisodeTimelineState', () => {
       ],
     };
 
-    const state = buildPatientEpisodeTimelineState(patientWithPartialIndex, history);
+    const state = buildPatientEpisodes(patientWithPartialIndex, history);
 
-    expect(state.episodeCount).toBe(2);
-    expect(state.groupedEpisodes.map(episode => episode.admission.date)).toEqual([
-      '2026-04-12',
-      '2026-03-26',
-    ]);
-    expect(state.groupedEpisodes.map(episode => episode.discharge?.date)).toEqual([
-      '2026-04-24',
-      '2026-04-06',
-    ]);
+    expect(state).toHaveLength(2);
+    expect(state.map(episode => episode.admission.date)).toEqual(['2026-04-12', '2026-03-26']);
+    expect(state.map(episode => episode.discharge?.date)).toEqual(['2026-04-24', '2026-04-06']);
   });
 
   const bed = { bedId: 'R1', bedName: 'R1', bedType: 'MEDIA' };
@@ -204,52 +198,50 @@ describe('buildPatientEpisodeTimelineState', () => {
     ],
   };
   it('never borrows another admission’s discharge, ID or last census', () => {
-    const [recent, older] = buildPatientEpisodeTimelineState(basePatient, history).groupedEpisodes;
+    const [recent, older] = buildPatientEpisodes(basePatient, history);
     expect(recent.discharge?.date).toBe(history.lastSeen);
     expect(older).toMatchObject({ discharge: null, clinicalEpisodeId: 'ep_A', daysOfStay: null });
     expect(resolveEpisodeCensusTargetDate(older, history.lastSeen)).toBe(history.firstSeen);
   });
   it('pairs a same-day transfer with its own stay even when the new bed is recorded first', () => {
-    const [recent, older] = buildPatientEpisodeTimelineState(basePatient, {
+    const [recent, older] = buildPatientEpisodes(basePatient, {
       ...history,
       movements: [
         ...history.movements.slice(0, 2),
         { ...bed, date: '2026-04-08', type: 'transfer', clinicalEpisodeId: 'ep_A' },
       ],
-    }).groupedEpisodes;
+    });
     expect(recent).toMatchObject({ clinicalEpisodeId: 'ep_B', discharge: null });
     expect(older.discharge?.type).toBe('Traslado');
   });
   it('does not promote a legacy key from the master', () => {
     expect(
-      buildPatientEpisodeTimelineState(
-        { ...basePatient, lastClinicalEpisodeId: 'legacy_ep_a' },
-        null
-      ).groupedEpisodes[0].clinicalEpisodeId
+      buildPatientEpisodes({ ...basePatient, lastClinicalEpisodeId: 'legacy_ep_a' }, null)[0]
+        .clinicalEpisodeId
     ).toBeUndefined();
   });
 
   it('does not copy an earlier stay ID from an outdated master onto a new admission', () => {
     const latest = { ...basePatient, lastAdmission: '2026-04-08', lastClinicalEpisodeId: 'ep_A' };
-    const state = buildPatientEpisodeTimelineState(latest, {
+    const state = buildPatientEpisodes(latest, {
       ...history,
       movements: [
         { ...bed, type: 'admission', date: '2026-04-07', clinicalEpisodeId: 'ep_A' },
         { ...bed, type: 'admission', date: '2026-04-08' },
       ],
     });
-    expect(state.groupedEpisodes[0].clinicalEpisodeId).toBeUndefined();
+    expect(state[0].clinicalEpisodeId).toBeUndefined();
   });
   it('avoids date-only document lookup when an unmatched exit belongs to a different stay that day', () => {
     const date = '2026-04-07';
-    const state = buildPatientEpisodeTimelineState(basePatient, {
+    const state = buildPatientEpisodes(basePatient, {
       ...history,
       movements: [
         { ...bed, type: 'admission', date, clinicalEpisodeId: 'ep_B' },
         { ...bed, type: 'discharge', date, clinicalEpisodeId: 'ep_A', admissionDate: date },
       ],
     });
-    expect(state.groupedEpisodes.find(e => e.clinicalEpisodeId === 'ep_B')).toMatchObject({
+    expect(state.find(e => e.clinicalEpisodeId === 'ep_B')).toMatchObject({
       discharge: null,
       sharedAdmissionDate: true,
     });

@@ -10,7 +10,8 @@ import React, { Suspense, useRef, useEffect, useCallback, useState } from 'react
 import { createPortal } from 'react-dom';
 import { Search, X, Loader2, Users } from 'lucide-react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { useGlobalPatientSearch } from '@/features/census/components/global-search/useGlobalPatientSearch';
+import { usePatientSelection } from './usePatientSelection';
+import { usePatientSearchQuery } from './usePatientSearchQuery';
 import { PatientSearchResultItem } from '@/features/census/components/global-search/PatientSearchResultItem';
 import { PatientEpisodeTimeline } from '@/features/census/components/global-search/PatientEpisodeTimeline';
 import { SearchResultsSkeleton } from '@/features/census/components/global-search/SearchResultsSkeleton';
@@ -52,10 +53,22 @@ interface ActiveClinicalDocumentsViewer {
 
 export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> = ({
   isOpen,
+  ...props
+}) => (isOpen ? <PatientSearchSession {...props} /> : null);
+
+const PatientSearchSession: React.FC<Omit<GlobalPatientSearchModalProps, 'isOpen'>> = ({
   onClose,
   onNavigateToDate,
 }) => {
-  const search = useGlobalPatientSearch();
+  const search = usePatientSearchQuery();
+  const {
+    selectedPatient,
+    clearSelection,
+    selectPatient,
+    episodeDocuments,
+    loadEpisodeDocuments,
+    downloadDocumentPdf,
+  } = usePatientSelection();
   const [activeClinicalDocumentsViewer, setActiveClinicalDocumentsViewer] =
     useState<ActiveClinicalDocumentsViewer | null>(null);
 
@@ -73,7 +86,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
   );
   const handleOpenClinicalDocument = useCallback(
     (doc: ClinicalDocSummary, episode?: GroupedEpisode) => {
-      const patient = search.selectedPatient?.master;
+      const patient = selectedPatient?.master;
       if (!patient) return;
       const admissionDate =
         episode?.admission.date ||
@@ -111,39 +124,25 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
         initialDocumentId: doc.id,
       });
     },
-    [search.selectedPatient]
+    [selectedPatient]
   );
   const inputRef = useRef<HTMLInputElement>(null);
-  const resetRef = useRef(search.reset);
   const { modalRef } = useBaseModalLifecycle({
-    isOpen,
+    isOpen: true,
     onClose: handleClose,
     initialFocusRef: inputRef,
     closeOnEscape: false,
   });
 
-  useEffect(() => {
-    resetRef.current = search.reset;
-  }, [search.reset]);
-
-  // Reset search state on close
-  useEffect(() => {
-    if (!isOpen) {
-      resetRef.current();
-    }
-  }, [isOpen]);
-
   // Handle Escape at document level so clicking non-focusable areas inside the dialog
   // (which moves focus to document.body) never breaks closing or stepping back.
   useEffect(() => {
-    if (!isOpen) return undefined;
-
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== 'Escape' || activeClinicalDocumentsViewer) return;
       event.preventDefault();
-      if (search.selectedPatient) {
+      if (selectedPatient) {
         setActiveClinicalDocumentsViewer(null);
-        search.clearSelection();
+        clearSelection();
       } else {
         handleClose();
       }
@@ -151,7 +150,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
 
     document.addEventListener('keydown', handleDocumentKeyDown);
     return () => document.removeEventListener('keydown', handleDocumentKeyDown);
-  }, [isOpen, activeClinicalDocumentsViewer, search, handleClose]);
+  }, [activeClinicalDocumentsViewer, selectedPatient, clearSelection, handleClose]);
 
   // ---- Keyboard navigation ----
   const handleKeyDown = useCallback(
@@ -159,7 +158,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
       if (activeClinicalDocumentsViewer) return;
 
       // Only navigate results when no patient is selected
-      if (search.selectedPatient) return;
+      if (selectedPatient) return;
 
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -170,10 +169,10 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
       } else if (e.key === 'Enter' && search.results.length > 0) {
         e.preventDefault();
         const patient = search.results[search.selectedIndex];
-        if (patient) search.selectPatient(patient);
+        if (patient) selectPatient(patient);
       }
     },
-    [activeClinicalDocumentsViewer, search]
+    [activeClinicalDocumentsViewer, search, selectedPatient, selectPatient]
   );
 
   // ---- Backdrop click ----
@@ -186,8 +185,6 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
     },
     [activeClinicalDocumentsViewer, handleClose]
   );
-
-  if (!isOpen) return null;
 
   return createPortal(
     <div
@@ -244,30 +241,23 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
         {/* Content area */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Detail view when a patient is selected */}
-          {search.selectedPatient && (
+          {selectedPatient && (
             <div className="p-3">
               <PatientEpisodeTimeline
-                patient={search.selectedPatient.master}
-                history={search.selectedPatient.history}
-                isLoadingHistory={search.selectedPatient.isLoadingHistory}
-                historyWarning={search.selectedPatient.historyWarning}
-                historyRecordsRead={search.selectedPatient.historyRecordsRead}
-                onRetryHistory={() => {
-                  if (search.selectedPatient) search.selectPatient(search.selectedPatient.master);
-                }}
-                timelineState={search.selectedPatient.timelineState}
-                episodeDocuments={search.episodeDocuments}
-                onLoadDocuments={search.loadEpisodeDocuments}
-                onDownloadPdf={search.downloadDocumentPdf}
+                {...selectedPatient}
+                onRetryHistory={() => selectPatient(selectedPatient.master)}
+                episodeDocuments={episodeDocuments}
+                onLoadDocuments={loadEpisodeDocuments}
+                onDownloadPdf={downloadDocumentPdf}
                 onOpenClinicalDocument={handleOpenClinicalDocument}
                 onNavigateToDate={onNavigateToDate ? handleNavigateToDate : undefined}
-                onBack={search.clearSelection}
+                onBack={clearSelection}
               />
             </div>
           )}
 
           {/* Results list */}
-          {!search.selectedPatient && (
+          {!selectedPatient && (
             <>
               {/* Empty state: initial */}
               {!search.hasSearched && !search.isSearching && search.query.length < 2 && (
@@ -310,7 +300,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
                       key={patient.rut}
                       patient={patient}
                       isSelected={index === search.selectedIndex}
-                      onClick={() => search.selectPatient(patient)}
+                      onClick={() => selectPatient(patient)}
                       searchQuery={search.query}
                     />
                   ))}
@@ -333,7 +323,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
         </div>
 
         {/* Footer */}
-        {!search.selectedPatient && (
+        {!selectedPatient && (
           <div className="flex items-center gap-4 px-4 py-2 border-t border-slate-100 bg-slate-50/80 text-[10px] text-slate-400">
             <span className="flex items-center gap-1">
               <kbd className="font-mono bg-slate-100 rounded px-1 py-0.5 border border-slate-200 text-[9px]">

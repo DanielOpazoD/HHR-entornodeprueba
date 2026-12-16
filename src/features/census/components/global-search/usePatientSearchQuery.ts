@@ -10,22 +10,8 @@ import { searchMasterPatients } from '@/features/census/use-cases/searchMasterPa
 import type { MasterPatient } from '@/types/domain/patientMaster';
 
 const DEBOUNCE_MS = 300;
-const SEARCH_LIMIT = 20;
 
-export interface UsePatientSearchQueryReturn {
-  query: string;
-  setQuery: (q: string) => void;
-  results: MasterPatient[];
-  isSearching: boolean;
-  hasSearched: boolean;
-  searchError: string | null;
-  retrySearch: () => void;
-  selectedIndex: number;
-  setSelectedIndex: (index: number) => void;
-  resetSearch: () => void;
-}
-
-export function usePatientSearchQuery(): UsePatientSearchQueryReturn {
+export function usePatientSearchQuery() {
   const [query, setQueryRaw] = useState('');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [results, setResults] = useState<MasterPatient[]>([]);
@@ -57,7 +43,7 @@ export function usePatientSearchQuery(): UsePatientSearchQueryReturn {
 
     debounceRef.current = setTimeout(async () => {
       try {
-        const outcome = await searchMasterPatients(trimmed, SEARCH_LIMIT);
+        const outcome = await searchMasterPatients(trimmed);
         if (currentId !== searchIdRef.current) return;
         if (outcome.status === 'success') {
           setResults(outcome.data);
@@ -78,27 +64,13 @@ export function usePatientSearchQuery(): UsePatientSearchQueryReturn {
     }, DEBOUNCE_MS);
   }, []);
 
-  const resetSearch = useCallback(() => {
-    setQueryRaw('');
-    setSearchError(null);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    setResults([]);
-    setIsSearching(false);
-    setHasSearched(false);
-    setSelectedIndex(0);
-    searchIdRef.current++;
-  }, []);
-
-  const invalidateSearch = useCallback(() => {
-    searchIdRef.current++;
-  }, []);
-
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      invalidateSearch();
-    };
-  }, [invalidateSearch]);
+      searchIdRef.current++;
+    },
+    []
+  );
 
   return {
     query,
@@ -110,6 +82,5 @@ export function usePatientSearchQuery(): UsePatientSearchQueryReturn {
     retrySearch: () => setQuery(query),
     selectedIndex,
     setSelectedIndex,
-    resetSearch,
   };
 }

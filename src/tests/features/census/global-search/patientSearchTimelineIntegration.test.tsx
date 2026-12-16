@@ -99,12 +99,8 @@ const PatientSelectionHarness = ({ patient }: { patient: MasterPatient }) => {
 
   return (
     <PatientEpisodeTimeline
-      patient={selection.selectedPatient.master}
-      history={selection.selectedPatient.history}
-      isLoadingHistory={selection.selectedPatient.isLoadingHistory}
-      historyWarning={selection.selectedPatient.historyWarning}
+      {...selection.selectedPatient}
       onRetryHistory={() => selection.selectPatient(patient)}
-      timelineState={selection.selectedPatient.timelineState}
       episodeDocuments={selection.episodeDocuments}
       onLoadDocuments={selection.loadEpisodeDocuments}
       onDownloadPdf={selection.downloadDocumentPdf}

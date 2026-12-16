@@ -226,15 +226,15 @@ describe('dailyRecordBackgroundMasterSyncController', () => {
       expect(send).toHaveBeenCalledTimes(2);
     });
 
-    it('sends a reverted change even when the intermediate save is still pending', async () => {
+    it.each(['resolved', 'failed'])('keeps a reversion after an older write %s', async outcome => {
       let finish!: () => void;
       const send = vi
         .spyOn(PatientMasterRepository, 'batchSyncMasterEntries')
         .mockResolvedValueOnce(undefined)
         .mockImplementationOnce(
           () =>
-            new Promise<void>(resolve => {
-              finish = resolve;
+            new Promise<void>((resolve, reject) => {
+              finish = () => (outcome === 'failed' ? reject(new Error('offline')) : resolve());
             })
         )
         .mockResolvedValue(undefined);

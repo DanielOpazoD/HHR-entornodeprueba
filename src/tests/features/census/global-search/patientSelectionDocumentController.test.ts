@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildPatientSelectionDocumentLookupKeys,
-  parsePatientSelectionEpisodeLookupKey,
-  summarizeClinicalDocuments,
-} from '@/features/census/components/global-search/patientSelectionDocumentController';
+  buildLegacyClinicalDocumentEpisodeLookupKeys,
+  parseLegacyClinicalEpisodeKey,
+} from '@/domain/clinical-episode/clinicalEpisode';
+import { summarizeClinicalDocuments } from '@/features/census/components/global-search/patientSelectionDocumentController';
 
 describe('patientSelectionDocumentController', () => {
   it('parses composite episode keys with optional admission time', () => {
-    expect(parsePatientSelectionEpisodeLookupKey('10.000.117-9__2026-04-15__08:30')).toEqual({
+    expect(parseLegacyClinicalEpisodeKey('10.000.117-9__2026-04-15__08:30')).toEqual({
       rut: '10.000.117-9',
       admissionDate: '2026-04-15',
       admissionTime: '08:30',
     });
-    expect(parsePatientSelectionEpisodeLookupKey('__2026-04-15')).toBeNull();
+    expect(parseLegacyClinicalEpisodeKey('__2026-04-15')).toBeNull();
   });
 
   it('builds de-duplicated document episode candidates around the admission date', () => {
     expect(
-      buildPatientSelectionDocumentLookupKeys({
+      buildLegacyClinicalDocumentEpisodeLookupKeys({
         rut: '10.000.117-9',
         admissionDate: '2026-04-15',
       })

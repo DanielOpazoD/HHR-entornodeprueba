@@ -17,19 +17,13 @@ const { doc } = vi.hoisted(() => ({
   } satisfies ClinicalDocSummary,
 }));
 
-vi.mock('@/features/census/components/global-search/useGlobalPatientSearch', () => ({
-  useGlobalPatientSearch: () => ({
-    query: '',
-    results: [],
-    isSearching: false,
-    hasSearched: false,
+vi.mock('@/features/census/components/global-search/usePatientSelection', () => ({
+  usePatientSelection: () => ({
     selectedPatient: {
       master: { fullName: 'PACIENTE SINTETICO', rut: '000000000' },
       history: null,
-      timelineState: { groupedEpisodes: [], episodeCount: 0, hasEpisodes: false },
+      episodes: [],
     },
-    reset: vi.fn(),
-    setQuery: vi.fn(),
   }),
 }));
 vi.mock('@/features/census/components/global-search/PatientEpisodeTimeline', () => ({

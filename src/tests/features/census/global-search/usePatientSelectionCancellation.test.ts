@@ -147,14 +147,15 @@ describe('patient history selection cancellation', () => {
           completions.push(resolve);
         })
     );
-    const { result } = renderHook(() => usePatientSelection());
+    const first = renderHook(() => usePatientSelection());
     act(() => {
-      void result.current.selectPatient(patient);
+      void first.result.current.selectPatient(patient);
     });
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     const signal = read.mock.calls[0][1].signal;
+    first.unmount();
+    const { result } = renderHook(() => usePatientSelection());
     act(() => {
-      result.current.resetSelection();
       void result.current.selectPatient(patient);
     });
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));

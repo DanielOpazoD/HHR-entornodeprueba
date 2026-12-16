@@ -5,48 +5,33 @@ import type { MasterSyncEntry } from './contracts/patientMasterContracts';
 import { PatientMasterRepository } from './PatientMasterRepository';
 import { buildConsolidatedMasterSyncEntries } from './dailyRecordMasterSyncController';
 
-// Session-scoped fingerprints of already-synced patient payloads so repeated saves of the same
-// census skip redundant writes. Cleared synchronously whenever the session changes.
-const syncedMasterEntryFingerprints = new Map<string, string>();
-const pending = new Map<string, { fingerprint: string }>();
-onSessionChange(() => {
-  pending.clear();
-  syncedMasterEntryFingerprints.clear();
-});
+// An identical payload is skipped both while pending and after confirmation.
+// Object identity distinguishes a retry from an earlier attempt with the same data.
+const latest = new Map<string, { fingerprint: string }>();
+onSessionChange(() => latest.clear());
 
-// Only the latest attempt for each patient can confirm a write. An older completion
-// cannot hide a reversion made while the intermediate value was still in flight.
 export const syncPatientsToMasterInBackground = (record: DailyRecord): void => {
   const { isCurrent } = guardAuthoringSession();
   setTimeout(async () => {
     if (!isCurrent()) return;
-    let committed = false;
-    const changed: Array<{ entry: MasterSyncEntry; fingerprint: string }> = [];
+    const changed: Array<{ entry: MasterSyncEntry; attempt: { fingerprint: string } }> = [];
     try {
       for (const entry of buildConsolidatedMasterSyncEntries(record)) {
         const fingerprint = JSON.stringify(entry);
-        if (
-          (pending.get(entry.rut)?.fingerprint ?? syncedMasterEntryFingerprints.get(entry.rut)) ===
-          fingerprint
-        )
-          continue;
-        const attempt = { entry, fingerprint };
-        pending.set(entry.rut, attempt);
-        syncedMasterEntryFingerprints.delete(entry.rut);
-        changed.push(attempt);
+        if (latest.get(entry.rut)?.fingerprint === fingerprint) continue;
+        const attempt = { fingerprint };
+        latest.set(entry.rut, attempt);
+        changed.push({ entry, attempt });
       }
-      if (!changed.length || !isCurrent()) return;
-      await PatientMasterRepository.batchSyncMasterEntries(changed.map(item => item.entry));
-      committed = isCurrent();
+      if (changed.length && isCurrent()) {
+        await PatientMasterRepository.batchSyncMasterEntries(changed.map(item => item.entry));
+        if (isCurrent()) return;
+      }
     } catch {
-      // The next save retries entries without a confirmed write.
-    } finally {
-      for (const attempt of changed) {
-        const rut = attempt.entry.rut;
-        if (pending.get(rut) !== attempt) continue;
-        pending.delete(rut);
-        if (committed) syncedMasterEntryFingerprints.set(rut, attempt.fingerprint);
-      }
+      // The next save retries only unconfirmed entries.
+    }
+    for (const { entry, attempt } of changed) {
+      if (latest.get(entry.rut) === attempt) latest.delete(entry.rut);
     }
   }, 1000);
 };

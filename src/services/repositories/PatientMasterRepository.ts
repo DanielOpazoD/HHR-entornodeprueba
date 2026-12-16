@@ -273,10 +273,4 @@ export const createPatientMasterRepository = (
 };
 
 export const PatientMasterRepository = createPatientMasterRepository();
-export const {
-  getPatientByRut,
-  batchSyncMasterEntries,
-  bulkUpsertPatients,
-  getPatientsPaginated,
-  searchPatients,
-} = PatientMasterRepository;
+export const { getPatientByRut, searchPatients } = PatientMasterRepository;
