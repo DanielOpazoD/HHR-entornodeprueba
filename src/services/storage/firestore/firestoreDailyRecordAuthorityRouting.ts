@@ -27,7 +27,7 @@ export interface DailyRecordPartialWriteOptions {
   requireAtomicCas?: boolean;
   /**
    * The writer's session check, from the queue's resend or the direct send: it runs before each
-   * attempt, the history copy and each retry, and inside the transaction right before it writes.
+   * attempt and retry, and inside the transaction right before it writes.
    * A throw stops the write.
    */
   assertCanPublish?: () => void;
@@ -37,9 +37,9 @@ export interface DailyRecordPartialWriteOptions {
    * its confirm-and-adopt path.
    */
   returnCommittedRecord?: boolean;
-  /** See PartialUpdateDailyRecordOptions.historyPolicy. Without it, copies follow the hourly cadence. */
+  /** Only the queue sets this after getDocFromServer for this day. The transaction still reads it. */
+  replayAfterServerRead?: boolean;
   historyPolicy?: 'snapshot' | 'skip';
-  /** Frozen Rayen run policy revalidated atomically with the legacy clinical write. */
   /** Explicit, CAS-protected request to replace exactly one occupied bed with an empty bed. */
   intentionalBedClear?: IntentionalBedClearRequest;
   /** Explicit create-only command whose empty Rayen fields must not overwrite server authority. */

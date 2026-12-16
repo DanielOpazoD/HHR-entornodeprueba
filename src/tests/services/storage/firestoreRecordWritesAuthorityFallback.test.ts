@@ -183,7 +183,7 @@ describe('firestoreRecordWrites authority fallback routing', () => {
       '2026-03-14T10:00:00.000Z',
       expect.any(String),
       'partial update',
-      expect.objectContaining({ historyPolicy: 'skip' })
+      expect.objectContaining({ resolvePlainPatch: expect.any(Function) })
     );
   });
 });

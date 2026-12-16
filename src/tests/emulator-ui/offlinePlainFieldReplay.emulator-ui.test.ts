@@ -8,6 +8,11 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
+import { getDoc } from 'firebase/firestore';
+vi.mock('firebase/firestore', async importOriginal => {
+  const sdk = await importOriginal<typeof import('firebase/firestore')>();
+  return { ...sdk, getDoc: vi.fn(sdk.getDoc) };
+});
 import * as writes from '@/services/storage/firestore/firestoreRecordWrites';
 import * as guards from '@/services/storage/firestore/firestoreWriteSupport';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';
@@ -88,7 +93,7 @@ describe('an offline edit resent by the queue', () => {
   let clients: Record<'A' | 'B', { db: unknown; uid: string; role: string }>;
   const calls = { authority: 0, fieldTransaction: 0 };
   /** Runs once when the per-field transaction is called, before it reads the day. */
-  let beforeFieldTransaction: (() => void) | undefined;
+  let beforeFieldTransaction: (() => void | Promise<void>) | undefined;
   const actor = <T>(id: 'A' | 'B', action: () => T): T => scope.run(clients[id], action);
   const read = async () => {
     const data = (await admin.doc(dayPath).get()).data();
@@ -251,7 +256,7 @@ describe('an offline edit resent by the queue', () => {
       calls.fieldTransaction++;
       const hook = beforeFieldTransaction;
       beforeFieldTransaction = undefined;
-      hook?.();
+      await hook?.();
       return fieldTransaction(...args);
     });
   });
@@ -280,6 +285,7 @@ describe('an offline edit resent by the queue', () => {
     calls.authority = calls.fieldTransaction = 0;
     await db.enableNetwork();
     Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    vi.mocked(getDoc).mockClear();
     await runQueueOnB();
     return queued.length;
   };
@@ -325,6 +331,8 @@ describe('an offline edit resent by the queue', () => {
       handoffNovedadesNightShift: 'NOCHE A',
     });
     expect(calls).toEqual({ authority: 0, fieldTransaction: tasks });
+    // Replay already read the day from the server. Keep the transactional read only.
+    expect(getDoc).not.toHaveBeenCalled();
   });
 
   it('ends without a conflict when the other device wrote the same value', async () => {
@@ -357,6 +365,21 @@ describe('an offline edit resent by the queue', () => {
     ]);
     expect(calls.fieldTransaction).toBe(0);
     expect((await read()).lastUpdated).toBe(writtenByA.lastUpdated);
+  });
+
+  it('keeps a conflicting edit that arrives after the replay read but before the transaction', async () => {
+    const db = await offlineB();
+    await editOnB({ handoffNovedadesDayShift: 'PENDIENTE B' });
+    await db.enableNetwork();
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+    beforeFieldTransaction = async () => {
+      await writeOnA({ handoffNovedadesDayShift: 'INTERMEDIA A' });
+    };
+    await runQueueOnB();
+    expect((await read()).handoffNovedadesDayShift).toBe('INTERMEDIA A');
+    expect(await queue()).toMatchObject([
+      { status: 'CONFLICT', payload: { handoffNovedadesDayShift: 'PENDIENTE B' } },
+    ]);
   });
 
   it('publishes an independent bed field through clinical authority', async () => {

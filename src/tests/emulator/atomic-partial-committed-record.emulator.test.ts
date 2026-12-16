@@ -277,7 +277,7 @@ describe('Firestore emulator atomic partial committed record', () => {
         BASE_VERSION,
         'conflict',
         'contention',
-        { historyPolicy: 'skip' },
+        {},
         { getDb: () => otherNurseDb as unknown as Firestore, ready: Promise.resolve() }
       ),
     ]);

@@ -96,32 +96,6 @@ const toIsoLastUpdated = (value: unknown): string | undefined => {
   return isTimestampLike(value) ? value.toDate().toISOString() : undefined;
 };
 
-const buildAtomicPartialCommitReceipt = (
-  date: string,
-  baseData: DocumentData,
-  payload: DocumentData
-): DirectFirestoreWriteReceipt | void => {
-  try {
-    const committedAt = payload.lastUpdated;
-    const record = docToRecord(projectFirestoreUpdate(baseData, payload), date);
-    if (
-      !isTimestampLike(committedAt) ||
-      record.date !== date ||
-      record.lastUpdated !== committedAt.toDate().toISOString()
-    ) {
-      reportCommittedRecordUnavailable(date, 'version_mismatch');
-      return;
-    }
-    return createDirectFirestoreWriteReceipt(record, committedAt.toDate());
-  } catch (error) {
-    if (error instanceof UnsupportedFirestoreUpdateProjectionError) {
-      reportCommittedRecordUnavailable(date, 'unsupported_payload', error.path);
-    } else {
-      reportCommittedRecordUnavailable(date, 'conversion_failed');
-    }
-  }
-};
-
 /**
  * Receipt for an atomic partial update: its payload projected onto the base the committing
  * attempt read, resolved with the authoritative server `lastUpdated` timestamp when written with
@@ -135,47 +109,27 @@ export const resolveAtomicPartialCommitReceipt = async (
   baseData: DocumentData,
   payload: DocumentData
 ): Promise<DirectFirestoreWriteReceipt | void> => {
-  if (isTimestampLike(payload.lastUpdated)) {
-    return buildAtomicPartialCommitReceipt(date, baseData, payload);
-  }
   try {
-    // Validate every non-timestamp field before spending a server readback.
-    projectFirestoreUpdate(baseData, { ...payload, lastUpdated: null });
-  } catch (error) {
-    if (error instanceof UnsupportedFirestoreUpdateProjectionError) {
-      reportCommittedRecordUnavailable(date, 'unsupported_payload', error.path);
-    } else {
-      reportCommittedRecordUnavailable(date, 'conversion_failed');
-    }
-    return;
-  }
-
-  let serverData: DocumentData | undefined;
-  try {
-    const serverSnap = await getDocFromServer(docRef);
-    serverData = serverSnap.exists() ? serverSnap.data() : undefined;
-  } catch {
-    reportCommittedRecordUnavailable(date, 'conversion_failed');
-    return;
-  }
-
-  const committedAt = serverData?.lastUpdated;
-  const previousLastUpdatedIso = toIsoLastUpdated(baseData.lastUpdated);
-  if (
-    !serverData ||
-    !isTimestampLike(committedAt) ||
-    (previousLastUpdatedIso && committedAt.toDate().toISOString() === previousLastUpdatedIso)
-  ) {
-    reportCommittedRecordUnavailable(date, 'version_mismatch');
-    return;
-  }
-
-  const resolvedPayload: DocumentData = { ...payload, lastUpdated: committedAt };
-  try {
-    const projected = projectFirestoreUpdate(baseData, resolvedPayload);
-    if (!isSameFirestoreProjectedValue(projected, serverData)) {
-      reportCommittedRecordUnavailable(date, 'version_mismatch');
-      return;
+    // Project once. A serverTimestamp sentinel cannot be projected until the readback
+    // supplies its value. The projection owns its copy, never the transaction snapshot.
+    let committedAt = payload.lastUpdated;
+    const projected = projectFirestoreUpdate(baseData, {
+      ...payload,
+      lastUpdated: isTimestampLike(committedAt) ? committedAt : null,
+    });
+    if (!isTimestampLike(committedAt)) {
+      const snapshot = await getDocFromServer(docRef);
+      const stored = snapshot.exists() ? snapshot.data() : undefined;
+      committedAt = stored?.lastUpdated;
+      projected.lastUpdated = committedAt;
+      if (
+        !isTimestampLike(committedAt) ||
+        committedAt.toDate().toISOString() === toIsoLastUpdated(baseData.lastUpdated) ||
+        !isSameFirestoreProjectedValue(projected, stored)
+      ) {
+        reportCommittedRecordUnavailable(date, 'version_mismatch');
+        return;
+      }
     }
     const record = docToRecord(projected, date);
     if (record.date !== date || record.lastUpdated !== committedAt.toDate().toISOString()) {

@@ -37,7 +37,6 @@ export const updateRecordPartiallyAtomically = async (
     resolvePlainPatch,
     assertCanCommit,
   }: {
-    historyPolicy?: 'snapshot' | 'skip';
     resolvePlainPatch?: (
       stored: DocumentData,
       sameVersion: boolean

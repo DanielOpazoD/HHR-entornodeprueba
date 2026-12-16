@@ -152,7 +152,7 @@ describe('updateRecordPartial committed record receipt', () => {
     const payload = atomicCommit.mock.calls[0][1];
     expect(serverTimestamp).toHaveBeenCalled();
     expect(payload.lastUpdated).toMatchObject(mockServerTimestampToken);
-    expect(atomicCommit.mock.calls[0][5]).toEqual({ historyPolicy: 'skip' });
+    expect(mockGetDocFromServer).toHaveBeenCalledOnce();
     const resolvedPayload = { ...payload, lastUpdated: serverCommittedTimestamp };
     expect(mockDocToRecord).toHaveBeenCalledWith(
       projectFirestoreUpdate(remoteBase, resolvedPayload),
@@ -244,7 +244,7 @@ describe('updateRecordPartial committed record receipt', () => {
         requireAtomicCas: true,
       })
     ).resolves.toBeUndefined();
-    expect(atomicCommit.mock.calls[0][5]).toEqual({ historyPolicy: undefined });
+    expect(mockGetDocFromServer).not.toHaveBeenCalled();
     expect(mockDocToRecord).not.toHaveBeenCalled();
     expect(mockRecordTelemetry).not.toHaveBeenCalled();
   });
