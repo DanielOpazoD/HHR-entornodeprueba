@@ -15,3 +15,7 @@ export const RAYEN_OWNED_CLINICAL_FIELDS = [
 ] as const satisfies readonly (keyof PatientData)[];
 
 export type RayenOwnedClinicalField = (typeof RAYEN_OWNED_CLINICAL_FIELDS)[number];
+
+const ownedFields = new Set<string>(RAYEN_OWNED_CLINICAL_FIELDS);
+export const isRayenOwnedClinicalField = (field: string): field is RayenOwnedClinicalField =>
+  ownedFields.has(field);

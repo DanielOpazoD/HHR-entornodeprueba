@@ -2,15 +2,18 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { MovementClassification } from '@/types/domain/movements';
 
-const MOVEMENT_KEYS = ['discharges', 'transfers', 'cma'] as const;
-
-type MovementKey = (typeof MOVEMENT_KEYS)[number];
-
-const classificationByKey: Record<MovementKey, MovementClassification> = {
+const classificationByKey = {
   discharges: 'discharge',
   transfers: 'transfer',
   cma: 'cma',
-};
+} as const satisfies Partial<Record<keyof DailyRecord, MovementClassification>>;
+
+export type MovementField = keyof typeof classificationByKey;
+export const MOVEMENT_FIELDS: readonly MovementField[] = Object.keys(
+  classificationByKey
+) as MovementField[];
+export const isMovementField = (path: string | undefined): path is MovementField =>
+  typeof path === 'string' && Object.hasOwn(classificationByKey, path);
 
 interface MovementLike {
   id?: unknown;
@@ -37,21 +40,21 @@ export const isMovementReclassificationPatch = (patch: DailyRecordPatch): boolea
   const movementRoots = new Set(
     Object.keys(patch)
       .map(path => path.split('.')[0])
-      .filter((path): path is MovementKey => MOVEMENT_KEYS.includes(path as MovementKey))
+      .filter(isMovementField)
   );
 
   return movementRoots.size >= 2;
 };
 
 export const findActiveMovementLineageConflicts = (
-  record: Pick<DailyRecord, MovementKey>
+  record: Pick<DailyRecord, MovementField>
 ): ActiveMovementLineageConflict[] => {
   const activeByLineage = new Map<
     string,
     Array<{ classification: MovementClassification; movementId: string }>
   >();
 
-  MOVEMENT_KEYS.forEach(key => {
+  MOVEMENT_FIELDS.forEach(key => {
     const movements: readonly MovementLike[] = Array.isArray(record[key]) ? record[key] : [];
     movements.filter(isActive).forEach(movement => {
       const lineageId = String(movement.movementProvenance?.lineageId || '').trim();

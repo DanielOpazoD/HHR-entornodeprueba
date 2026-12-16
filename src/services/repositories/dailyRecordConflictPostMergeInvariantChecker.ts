@@ -1,3 +1,7 @@
+import {
+  MOVEMENT_FIELDS,
+  type MovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   applyDailyRecordClinicalConsistencyCheck,
@@ -10,9 +14,7 @@ import { isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
 import { finalizeCudyrCompletion } from '@/domain/cudyr/cudyrCompletion';
 import { collectClosedCudyrInvariantViolations } from '@/services/repositories/dailyRecordCudyrPostMergeInvariantChecker';
 
-const MOVEMENT_FIELDS = ['discharges', 'transfers', 'cma'] as const;
 const HANDOFF_NOTE_FIELDS = ['handoffNoteDayShift', 'handoffNoteNightShift'] as const;
-type MovementField = (typeof MOVEMENT_FIELDS)[number];
 type HandoffNoteField = (typeof HANDOFF_NOTE_FIELDS)[number];
 
 export type DailyRecordConflictPostMergeInvariantViolationType =

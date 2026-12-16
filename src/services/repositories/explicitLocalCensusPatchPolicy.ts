@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
+import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
 import { documentIdentityKey } from '@/utils/rutUtils';
 
 const normalizeEpisodeScalar = (value: unknown): string =>
@@ -24,41 +25,40 @@ export const isSameEpisodeForExplicitCensusPatch = (
   // a deterministic legacy_ep_* id. Fall through to the tuple comparison so
   // explicit field edits do not flicker away.
 
-  const remoteDocumentKey = documentIdentityKey(remotePatient.rut, remotePatient.documentType);
-  const localDocumentKey = documentIdentityKey(localPatient.rut, localPatient.documentType);
-  if (remoteDocumentKey || localDocumentKey) {
-    if (!remoteDocumentKey || !localDocumentKey || remoteDocumentKey !== localDocumentKey) {
-      return false;
-    }
-    const remoteAnchor = normalizeEpisodeScalar(
-      remotePatient.firstSeenDate || remotePatient.admissionDate
-    );
-    const localAnchor = normalizeEpisodeScalar(
-      localPatient.firstSeenDate || localPatient.admissionDate
-    );
-    if (!remoteAnchor || !localAnchor || remoteAnchor !== localAnchor) {
-      return false;
-    }
-    const remoteTime = normalizeEpisodeScalar(remotePatient.admissionTime);
-    const localTime = normalizeEpisodeScalar(localPatient.admissionTime);
-    return !remoteTime && !localTime ? true : remoteTime === localTime;
-  }
+  const anchor = normalizeEpisodeScalar(remotePatient.firstSeenDate || remotePatient.admissionDate);
+  if (
+    !anchor ||
+    anchor !== normalizeEpisodeScalar(localPatient.firstSeenDate || localPatient.admissionDate)
+  )
+    return false;
+  if (
+    normalizeEpisodeScalar(remotePatient.admissionTime) !==
+    normalizeEpisodeScalar(localPatient.admissionTime)
+  )
+    return false;
 
-  const remoteName = normalizeEpisodeScalar(remotePatient.patientName);
-  const localName = normalizeEpisodeScalar(localPatient.patientName);
-  const remoteAnchor = normalizeEpisodeScalar(
-    remotePatient.firstSeenDate || remotePatient.admissionDate
-  );
-  const localAnchor = normalizeEpisodeScalar(
-    localPatient.firstSeenDate || localPatient.admissionDate
-  );
-  return Boolean(
-    normalizeEpisodeScalar(remotePatient.admissionTime) ===
-      normalizeEpisodeScalar(localPatient.admissionTime) &&
-    remoteName &&
-    localName &&
-    remoteName === localName &&
-    remoteAnchor &&
-    remoteAnchor === localAnchor
+  const remoteDocument = documentIdentityKey(remotePatient.rut, remotePatient.documentType);
+  const localDocument = documentIdentityKey(localPatient.rut, localPatient.documentType);
+  if (remoteDocument || localDocument) return remoteDocument === localDocument;
+
+  const name = normalizeEpisodeScalar(remotePatient.patientName);
+  return !!name && name === normalizeEpisodeScalar(localPatient.patientName);
+};
+
+/** A crib edit belongs to both the bed episode and the attached newborn's episode. */
+export const hasSameEpisodeAtPath = (
+  path: string,
+  previous: DailyRecord,
+  next: DailyRecord
+): boolean => {
+  if (!path.startsWith('beds')) return true;
+  const [root, bedId, field] = path.split('.');
+  if (root !== 'beds' || !bedId) return false;
+  const left = previous.beds[bedId];
+  const right = next.beds[bedId];
+  return (
+    hasSamePatientEpisodeIdentity(left, right) &&
+    (field !== 'clinicalCrib' ||
+      hasSamePatientEpisodeIdentity(left?.clinicalCrib, right?.clinicalCrib))
   );
 };

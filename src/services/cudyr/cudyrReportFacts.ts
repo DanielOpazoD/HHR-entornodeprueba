@@ -1,3 +1,7 @@
+import {
+  MOVEMENT_FIELDS,
+  isMovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import type { PatientData } from '@/types/domain/patient';
 import type { CudyrHistoryObservation } from '@/types/domain/cudyrHistory';
@@ -168,7 +172,7 @@ export const collectCudyrDailyFacts = (record: DailyRecordCudyrExportState): Cud
     add(patient, { ...patient, bedId, section: 'census' }, bedId);
     add(patient.clinicalCrib, { ...patient.clinicalCrib, bedId, section: 'crib' }, bedId + ':crib');
   }
-  for (const section of ['discharges', 'transfers', 'cma'] as const) {
+  for (const section of MOVEMENT_FIELDS) {
     for (const movement of record[section] ?? []) {
       if (movement.deletedAt) continue;
       const episode = movement.clinicalEpisodeId || movement.originalData?.clinicalEpisodeId;
@@ -239,7 +243,7 @@ export const collectCudyrArchiveFacts = (
       // An archived source event cannot establish a patient-day without its exact episode.
       // Raw versions/receipts remain in the dataset and workbook for review.
       if (!episode || context.clinicalEpisodeId !== episode) continue;
-      const movement = ['discharges', 'transfers', 'cma'].includes(context.section)
+      const movement = isMovementField(context.section)
         ? {
             clinicalEpisodeId: context.clinicalEpisodeId,
             censusDate: authorityDate,

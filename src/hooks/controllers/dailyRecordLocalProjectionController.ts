@@ -2,41 +2,19 @@ import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { flattenPlainObject as flattenObject } from '@/utils/objectFlatten';
-import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
+import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 import { applyPatches } from '@/utils/patchUtils';
-import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
+import { hasSameEpisodeAtPath } from '@/services/repositories/explicitLocalCensusPatchPolicy';
 import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
-
-const RAYEN_OWNED_FIELDS = new Set<string>(RAYEN_OWNED_CLINICAL_FIELDS);
 
 const isProjectionOnlyPath = (path: string): boolean => {
   const segments = path.split('.');
   return (
     path === 'lastUpdated' ||
     path === 'dateTimestamp' ||
-    path === 'meta' ||
-    path.startsWith('meta.') ||
-    segments.some(segment => RAYEN_OWNED_FIELDS.has(segment))
+    segments[0] === 'meta' ||
+    segments.some(isRayenOwnedClinicalField)
   );
-};
-
-const BED_SCOPED_PATH = /^beds\.([^.]+)(?:\.(clinicalCrib)(?:\.|$)|(?:\.|$))/;
-
-const canProjectPathOntoRecord = (
-  path: string,
-  confirmedRecord: DailyRecord,
-  newerRecord: DailyRecord
-): boolean => {
-  const match = BED_SCOPED_PATH.exec(path);
-  if (!match) return !path.startsWith('beds');
-  const [, bedId, clinicalCrib] = match;
-  if (!bedId) return false;
-  const confirmedBed = confirmedRecord.beds[bedId];
-  const newerBed = newerRecord.beds[bedId];
-  if (!hasSamePatientEpisodeIdentity(confirmedBed, newerBed)) return false;
-  return clinicalCrib
-    ? hasSamePatientEpisodeIdentity(confirmedBed?.clinicalCrib, newerBed?.clinicalCrib)
-    : true;
 };
 
 export const rebaseLocalProjectionOntoNewerRecord = (
@@ -47,16 +25,16 @@ export const rebaseLocalProjectionOntoNewerRecord = (
   const confirmed = flattenObject(confirmedRecord);
   const projection = flattenObject(localProjectionRecord);
   const paths = new Set([...Object.keys(confirmed), ...Object.keys(projection)]);
-  const projectionPatch = Array.from(paths).reduce<DailyRecordPatch>((patch, path) => {
+  const projectionPatch: DailyRecordPatch = {};
+  for (const path of paths) {
+    if (confirmed[path] === projection[path] || isProjectionOnlyPath(path)) continue;
     if (
-      !isProjectionOnlyPath(path) &&
-      canProjectPathOntoRecord(path, confirmedRecord, newerRecord) &&
+      hasSameEpisodeAtPath(path, confirmedRecord, newerRecord) &&
       !arePatchValuesDeepEqual(confirmed[path], projection[path])
     ) {
-      patch[path] = projection[path];
+      projectionPatch[path] = projection[path];
     }
-    return patch;
-  }, {});
+  }
   return applyPatches(newerRecord, projectionPatch);
 };
 
@@ -73,7 +51,6 @@ export const shouldPublishAuthoritativeConflictRecord = (
   optimisticRecord: DailyRecord | null | undefined,
   authoritativeRecord: DailyRecord
 ): boolean =>
-  !cachedRecord ||
-  cachedRecord === optimisticRecord ||
-  cachedRecord.lastUpdated === optimisticRecord?.lastUpdated ||
-  toRecordTimestamp(cachedRecord.lastUpdated) <= toRecordTimestamp(authoritativeRecord.lastUpdated);
+  shouldRollbackOptimisticDailyRecord(cachedRecord, optimisticRecord) ||
+  toRecordTimestamp(cachedRecord?.lastUpdated) <=
+    toRecordTimestamp(authoritativeRecord.lastUpdated);

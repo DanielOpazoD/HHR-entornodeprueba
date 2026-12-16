@@ -22,7 +22,10 @@ import {
   hasSameValuesAtPaths,
 } from '@/services/repositories/conflictResolutionUtils';
 import { reconcileMovementListThreeWay } from '@/services/repositories/conflictResolutionMovementMergePolicy';
-import { findActiveMovementLineageConflicts } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import {
+  findActiveMovementLineageConflicts,
+  isMovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import {
   ConcurrencyError,
   createDeletedRecordRef,
@@ -80,8 +83,6 @@ export {
   createDirectFirestoreWriteReceipt,
   type DirectFirestoreWriteReceipt,
 } from '@/services/storage/firestore/firestoreAtomicCommitReceipt';
-
-const MOVEMENT_LIST_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
 export const deleteRecordFromFirestore = async (date: string): Promise<void> => {
   try {
@@ -332,7 +333,7 @@ export const updateRecordPartial = async (
           ) {
             continue;
           }
-          if (MOVEMENT_LIST_PATHS.has(path)) {
+          if (isMovementField(path)) {
             const mergedList = reconcileMovementListThreeWay(baseValue, storedValue, incomingValue);
             if (!mergedList) return false;
             mergedPayload ??= { ...sanitizedData };

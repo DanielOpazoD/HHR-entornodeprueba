@@ -1,3 +1,5 @@
+import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
+import { pathsOverlap } from '@/utils/patchUtils';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
@@ -12,7 +14,6 @@ import {
   storedFieldWrites,
 } from './fieldWriteAttribution';
 
-const MERGEABLE_MOVEMENT_ARRAY_ROOTS = new Set(['discharges', 'transfers', 'cma']);
 const MEDICAL_HANDOFF_SUMMARY_PATH = 'medicalHandoffNovedades';
 const MEDICAL_HANDOFF_SPECIALTY_PREFIX = 'medicalHandoffBySpecialty.';
 const MEDICAL_HANDOFF_ENTRIES_PATH_PATTERN = /^beds\.([^.]+)\.medicalHandoffEntries$/;
@@ -21,24 +22,6 @@ const normalizeChangedPaths = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((path): path is string => typeof path === 'string' && path.trim().length > 0)
     : [];
-
-const pathsOverlap = (left: string, right: string): boolean =>
-  left === right || left.startsWith(`${right}.`) || right.startsWith(`${left}.`);
-
-const getPathRoot = (path: string): string => path.split('.')[0] || '';
-
-const isMergeableMovementArrayOverlap = (left: string, right: string): boolean => {
-  const leftRoot = getPathRoot(left);
-  const rightRoot = getPathRoot(right);
-  return (
-    leftRoot === rightRoot &&
-    MERGEABLE_MOVEMENT_ARRAY_ROOTS.has(leftRoot) &&
-    pathsOverlap(left, right)
-  );
-};
-
-const resolveMedicalHandoffEntryBedId = (path: string): string | undefined =>
-  path.match(MEDICAL_HANDOFF_ENTRIES_PATH_PATTERN)?.[1];
 
 const getMedicalHandoffEntryIds = (record: DailyRecord, bedId: string): Set<string> =>
   new Set(
@@ -50,28 +33,11 @@ const getMedicalHandoffEntryIds = (record: DailyRecord, bedId: string): Set<stri
       .filter(Boolean)
   );
 
-const hasIdOverlap = (left: Set<string>, right: Set<string>): boolean => {
-  for (const id of left) {
-    if (right.has(id)) return true;
-  }
-  return false;
-};
-
-const isMergeableMedicalHandoffEntriesOverlap = (
-  left: string,
-  right: string,
-  remoteRecord: DailyRecord,
-  localRecord: DailyRecord
-): boolean => {
-  const leftBedId = resolveMedicalHandoffEntryBedId(left);
-  const rightBedId = resolveMedicalHandoffEntryBedId(right);
-  if (!leftBedId || !rightBedId || leftBedId !== rightBedId) {
-    return false;
-  }
-
-  const remoteIds = getMedicalHandoffEntryIds(remoteRecord, leftBedId);
-  const localIds = getMedicalHandoffEntryIds(localRecord, leftBedId);
-  return remoteIds.size > 0 && localIds.size > 0 && !hasIdOverlap(remoteIds, localIds);
+// Both sides must identify what they changed before the two edits can be combined.
+const areDisjointChanges = (left: Set<string>, right: Set<string>): boolean => {
+  if (!left.size || !right.size) return false;
+  for (const key of left) if (right.has(key)) return false;
+  return true;
 };
 
 const extractMedicalHandoffSpecialties = (paths: string[]): Set<string> =>
@@ -82,63 +48,35 @@ const extractMedicalHandoffSpecialties = (paths: string[]): Set<string> =>
       .filter((specialty): specialty is string => Boolean(specialty))
   );
 
-const hasSpecialtyOverlap = (left: Set<string>, right: Set<string>): boolean => {
-  for (const specialty of left) {
-    if (right.has(specialty)) return true;
-  }
-  return false;
-};
-
-const isMergeableMedicalHandoffSummaryOverlap = (
-  left: string,
-  right: string,
-  leftPaths: string[],
-  rightPaths: string[]
-): boolean => {
-  if (left !== MEDICAL_HANDOFF_SUMMARY_PATH || right !== MEDICAL_HANDOFF_SUMMARY_PATH) {
-    return false;
-  }
-  const leftSpecialties = extractMedicalHandoffSpecialties(leftPaths);
-  const rightSpecialties = extractMedicalHandoffSpecialties(rightPaths);
-  return (
-    leftSpecialties.size > 0 &&
-    rightSpecialties.size > 0 &&
-    !hasSpecialtyOverlap(leftSpecialties, rightSpecialties)
-  );
-};
-
-const isAllowedOverlappingChangedPath = (
-  leftPath: string,
-  rightPath: string,
-  leftPaths: string[],
-  rightPaths: string[],
-  remoteRecord: DailyRecord,
-  localRecord: DailyRecord
-): boolean =>
-  isMergeableMovementArrayOverlap(leftPath, rightPath) ||
-  isMergeableMedicalHandoffSummaryOverlap(leftPath, rightPath, leftPaths, rightPaths) ||
-  isMergeableMedicalHandoffEntriesOverlap(leftPath, rightPath, remoteRecord, localRecord);
-
 const hasBlockingOverlappingChangedPath = (
-  left: string[],
-  right: string[],
+  remotePaths: string[],
+  localPaths: string[],
   remoteRecord: DailyRecord,
   localRecord: DailyRecord
-): boolean =>
-  left.some(leftPath =>
-    right.some(
-      rightPath =>
-        pathsOverlap(leftPath, rightPath) &&
-        !isAllowedOverlappingChangedPath(
-          leftPath,
-          rightPath,
-          left,
-          right,
-          remoteRecord,
-          localRecord
+): boolean => {
+  // Movements merge by ID. For handoff exceptions both writers must name the exact same field.
+  return remotePaths.some(remote => {
+    if (isMovementField(remote.split('.')[0])) return false;
+    return localPaths.some(local => {
+      if (!pathsOverlap(remote, local)) return false;
+      if (remote !== local) return true;
+      if (remote === MEDICAL_HANDOFF_SUMMARY_PATH) {
+        return !areDisjointChanges(
+          extractMedicalHandoffSpecialties(remotePaths),
+          extractMedicalHandoffSpecialties(localPaths)
+        );
+      }
+      const bedId = MEDICAL_HANDOFF_ENTRIES_PATH_PATTERN.exec(remote)?.[1];
+      return (
+        !bedId ||
+        !areDisjointChanges(
+          getMedicalHandoffEntryIds(remoteRecord, bedId),
+          getMedicalHandoffEntryIds(localRecord, bedId)
         )
-    )
-  );
+      );
+    });
+  });
+};
 
 export const hasRemoteAppliedMutation = (
   task: SyncTask,
@@ -198,8 +136,6 @@ export const assertNoSamePathRemoteMutation = (
     path => !appliedPaths.includes(path)
   );
   if (
-    remoteChangedPaths.length > 0 &&
-    localChangedPaths.length > 0 &&
     hasBlockingOverlappingChangedPath(
       remoteChangedPaths,
       localChangedPaths,

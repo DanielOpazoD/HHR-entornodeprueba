@@ -1,3 +1,4 @@
+import { isPathWithin } from '@/utils/patchUtils';
 import { ConflictResolutionTraceEntry } from '@/services/repositories/conflictResolutionTrace';
 
 const REMOTE_PROTECTED_REASONS = new Set([
@@ -22,20 +23,15 @@ export interface ConflictResolutionAssessment {
 
 const dedupe = (items: string[]): string[] => Array.from(new Set(items));
 
-const isWildcard = (changedPaths: string[]): boolean =>
-  changedPaths.length === 0 || changedPaths.includes('*');
-
-const pathIsExplicitlyChanged = (path: string, changedPaths: string[]): boolean =>
-  isWildcard(changedPaths) ||
-  changedPaths.some(changedPath => path === changedPath || path.startsWith(`${changedPath}.`));
-
 export const assessConflictResolutionTrace = (
   changedPaths: string[],
   traceEntries: ConflictResolutionTraceEntry[]
 ): ConflictResolutionAssessment => {
-  const relevantEntries = traceEntries.filter(entry =>
-    pathIsExplicitlyChanged(entry.path, changedPaths)
-  );
+  const wildcard = changedPaths.includes('*');
+  const relevantEntries =
+    wildcard || !changedPaths.length
+      ? traceEntries
+      : traceEntries.filter(entry => changedPaths.some(path => isPathWithin(entry.path, path)));
   const remoteProtectedPaths = dedupe(
     relevantEntries
       .filter(entry => entry.winner === 'remote' && REMOTE_PROTECTED_REASONS.has(entry.reason))
@@ -47,22 +43,16 @@ export const assessConflictResolutionTrace = (
       .map(entry => entry.path)
   );
 
+  const protectedFields = remoteProtectedPaths.length > 0;
   const reviewReasons: string[] = [];
-  if (remoteProtectedPaths.length > 0) {
+  if (protectedFields) {
     reviewReasons.push('remote_protected_fields_preserved');
-  }
-  if (changedPaths.includes('*') && remoteProtectedPaths.length > 0) {
-    reviewReasons.push('wildcard_merge_with_remote_protected_fields');
-  }
-
-  let riskLevel: ConflictResolutionAssessment['riskLevel'] = 'low';
-  if (remoteProtectedPaths.length > 0) {
-    riskLevel = changedPaths.includes('*') ? 'high' : 'medium';
+    if (wildcard) reviewReasons.push('wildcard_merge_with_remote_protected_fields');
   }
 
   return {
-    riskLevel,
-    reviewRecommended: reviewReasons.length > 0,
+    riskLevel: !protectedFields ? 'low' : wildcard ? 'high' : 'medium',
+    reviewRecommended: protectedFields,
     reviewReasons,
     localDominantPaths,
     remoteProtectedPaths,

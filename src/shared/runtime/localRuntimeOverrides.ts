@@ -1,11 +1,10 @@
+import { isMovementField } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   isE2EDailyRecordAuthorityCallableForced,
   isE2ELocalOnlySyncForced,
   isE2ERuntimeEnabled,
 } from '@/shared/runtime/e2eRuntime';
-
-const MOVEMENT_LIST_PATHS = new Set(['discharges', 'transfers', 'cma']);
 
 export const hasLocalRecordOverride = (): boolean =>
   isE2ERuntimeEnabled() && typeof window !== 'undefined' && Boolean(window.__HHR_E2E_OVERRIDE__);
@@ -50,9 +49,7 @@ export const isRemoteTableConfigDisabled = (): boolean => {
 export const isForcedMovementAuthorityPatch = (patch: Record<string, unknown>): boolean => {
   const paths = Object.keys(patch).filter(path => path !== 'dateTimestamp');
   return (
-    isE2EDailyRecordAuthorityCallableForced() &&
-    paths.length > 0 &&
-    paths.every(path => MOVEMENT_LIST_PATHS.has(path))
+    isE2EDailyRecordAuthorityCallableForced() && paths.length > 0 && paths.every(isMovementField)
   );
 };
 

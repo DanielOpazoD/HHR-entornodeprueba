@@ -1,3 +1,4 @@
+import { isPathWithin, pathsOverlap, readPatchPath } from '@/utils/patchUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PendingDailyRecordSyncTaskSnapshot } from '@/services/storage/sync/syncQueuePorts';
@@ -6,16 +7,11 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
 import { RAYEN_BATCH_ONLY_CLINICAL_FIELDS } from '@/services/storage/dailyRecordAuthorityContract';
 import { hasSamePatientEpisodeIdentity } from '@/domain/clinical-episode/patientEpisodeIdentityPolicy';
+import { hasSameEpisodeAtPath } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isPlainObject } from '@/utils/recordGuards';
 
-const BED_SCOPED_PATH = /^beds\.([^.]+)(?:\.(clinicalCrib)(?:\.|$)|(?:\.|$))/;
-const BED_SLOT_METADATA_FIELDS = new Set(['isBlocked', 'blockedReason']);
+const BED_METADATA = /^beds\.[^.]+\.(?:isBlocked|blockedReason)(?:\.|$)/;
 const RAYEN_BATCH_ONLY_FIELDS = new Set<string>(RAYEN_BATCH_ONLY_CLINICAL_FIELDS);
-
-const readPath = (source: unknown, path: string): unknown =>
-  path.split('.').reduce<unknown>((current, segment) => {
-    if (!current || typeof current !== 'object') return undefined;
-    return (current as Record<string, unknown>)[segment];
-  }, source);
 
 const resolveOwnedPaths = (snapshot: PendingDailyRecordSyncTaskSnapshot): string[] => {
   const paths = Array.from(new Set(snapshot.changedPaths.filter(Boolean)));
@@ -27,47 +23,10 @@ const resolveOwnedPaths = (snapshot: PendingDailyRecordSyncTaskSnapshot): string
   return paths.sort((left, right) => left.split('.').length - right.split('.').length);
 };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const isSupersededByAppliedPatch = (path: string, appliedPaths: string[]): boolean =>
-  appliedPaths.some(appliedPath => path === appliedPath || path.startsWith(`${appliedPath}.`));
-
-const isAffectedByAppliedPatch = (path: string, appliedPaths: string[]): boolean =>
-  appliedPaths.some(
-    appliedPath =>
-      path === appliedPath ||
-      path.startsWith(`${appliedPath}.`) ||
-      appliedPath.startsWith(`${path}.`)
+const occupantChanged = () =>
+  new ConcurrencyError(
+    'La cama o la cuna cambió de paciente mientras existía una sincronización local pendiente. Recargue el censo antes de continuar.'
   );
-
-const hasSamePatientOwnerAtPath = (
-  path: string,
-  pendingRecord: DailyRecord,
-  authoritativeRecord: DailyRecord,
-  appliedPaths: string[]
-): boolean => {
-  const match = BED_SCOPED_PATH.exec(path);
-  if (!match) return !path.startsWith('beds');
-  const [, bedId, clinicalCrib] = match;
-  if (!bedId) return false;
-  const segments = path.split('.');
-  if (!clinicalCrib && segments[2] && BED_SLOT_METADATA_FIELDS.has(segments[2])) return true;
-  const pendingBed = pendingRecord.beds[bedId];
-  const authoritativeBed = authoritativeRecord.beds[bedId];
-  if (!hasSamePatientEpisodeIdentity(pendingBed, authoritativeBed)) return false;
-  if (clinicalCrib) {
-    return hasSamePatientEpisodeIdentity(pendingBed?.clinicalCrib, authoritativeBed?.clinicalCrib);
-  }
-  if (segments.length === 2) {
-    const cribPath = `beds.${bedId}.clinicalCrib`;
-    return (
-      isAffectedByAppliedPatch(cribPath, appliedPaths) ||
-      hasSamePatientEpisodeIdentity(pendingBed?.clinicalCrib, authoritativeBed?.clinicalCrib)
-    );
-  }
-  return true;
-};
 
 const buildSafePendingPatch = ({
   authoritativeRecord,
@@ -79,33 +38,26 @@ const buildSafePendingPatch = ({
   alreadyAppliedPatch: DailyRecordPatch;
 }): DailyRecordPatch => {
   const appliedPaths = Object.keys(alreadyAppliedPatch);
-  return resolveOwnedPaths(pendingTask).reduce<DailyRecordPatch>((patch, path) => {
-    if (isSupersededByAppliedPatch(path, appliedPaths)) return patch;
-    if (!hasSamePatientOwnerAtPath(path, pendingTask.record, authoritativeRecord, appliedPaths)) {
-      throw new ConcurrencyError(
-        'La cama o la cuna cambió de paciente mientras existía una sincronización local pendiente. Recargue el censo antes de continuar.'
-      );
+  const pending = pendingTask.record;
+  const patch: DailyRecordPatch = {};
+  for (const path of resolveOwnedPaths(pendingTask)) {
+    if (appliedPaths.some(applied => isPathWithin(path, applied))) continue;
+    if (!BED_METADATA.test(path) && !hasSameEpisodeAtPath(path, pending, authoritativeRecord)) {
+      throw occupantChanged();
     }
-    const pendingValue = readPath(pendingTask.record, path);
-    const rootBedId = /^beds\.([^.]+)$/.exec(path)?.[1];
-    if (
-      rootBedId &&
-      isObject(pendingValue) &&
-      isAffectedByAppliedPatch(`beds.${rootBedId}.clinicalCrib`, appliedPaths) &&
-      !hasSamePatientEpisodeIdentity(
-        pendingTask.record.beds[rootBedId]?.clinicalCrib,
-        authoritativeRecord.beds[rootBedId]?.clinicalCrib
-      )
-    ) {
-      patch[path] = {
-        ...pendingValue,
-        clinicalCrib: authoritativeRecord.beds[rootBedId]?.clinicalCrib,
-      };
-      return patch;
+    const value = readPatchPath(pending, path);
+    patch[path] = value;
+    // A whole bed also carries its crib. Only a confirmed crib change can replace a different newborn.
+    const bedId = /^beds\.([^.]+)$/.exec(path)?.[1];
+    if (!bedId) continue;
+    const crib = authoritativeRecord.beds[bedId]?.clinicalCrib;
+    if (hasSamePatientEpisodeIdentity(pending.beds[bedId]?.clinicalCrib, crib)) continue;
+    if (!appliedPaths.some(applied => pathsOverlap(`${path}.clinicalCrib`, applied))) {
+      throw occupantChanged();
     }
-    patch[path] = pendingValue;
-    return patch;
-  }, {});
+    if (isPlainObject(value)) patch[path] = { ...value, clinicalCrib: crib };
+  }
+  return patch;
 };
 
 const buildAuthoritativeClinicalFieldProtection = (
@@ -132,8 +84,8 @@ const buildAuthoritativeClinicalFieldProtection = (
     }
   });
   return Array.from(protectedFields).reduce<DailyRecordPatch>((patch, [rootPath, fields]) => {
-    const authoritativePatient = readPath(authoritativeRecord, rootPath);
-    if (!isObject(authoritativePatient)) return patch;
+    const authoritativePatient = readPatchPath(authoritativeRecord, rootPath);
+    if (!isPlainObject(authoritativePatient)) return patch;
     fields.forEach(field => {
       patch[`${rootPath}.${field}`] = Object.prototype.hasOwnProperty.call(
         authoritativePatient,
@@ -177,7 +129,7 @@ export const rebasePendingDailyRecordWrite = ({
   // identidad. La protección clínica autoritativa tampoco es un cambio: fija los
   // valores que el registro base ya tiene.
   const replacementChangedPaths = Object.keys(mergedPatches).filter(path =>
-    isAffectedByAppliedPatch(path, pendingPaths)
+    pendingPaths.some(pending => pathsOverlap(path, pending))
   );
   return {
     record,

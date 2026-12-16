@@ -1,3 +1,7 @@
+import {
+  MOVEMENT_FIELDS,
+  type MovementField,
+} from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { isPlainObject } from '@/utils/recordGuards';
 import type {
@@ -28,12 +32,10 @@ import type { ClinicalDerivedDayRestore } from '@/services/exporters/clinicalDer
 
 type PlainObject = Record<string, unknown>;
 
-const MOVEMENT_LISTS = ['discharges', 'transfers', 'cma'] as const;
-
 /** Where an episode lives in a day. */
 type HolderLocation =
   | { kind: ClinicalDerivedTarget; bedId: string }
-  | { kind: 'movement'; list: (typeof MOVEMENT_LISTS)[number]; index: number };
+  | { kind: 'movement'; list: MovementField; index: number };
 
 /** Each episode's only holder in a day, or `ambiguous` when more than one carries its id. */
 type EpisodeHolders = Map<string, { location: HolderLocation; holder: unknown } | 'ambiguous'>;
@@ -63,7 +65,7 @@ const holdersByEpisode = (record: DailyRecord): EpisodeHolders => {
     add(clinicalEpisodeId, { kind: target, bedId }, holder);
   });
   duplicateEpisodeIds.forEach(episodeId => holders.set(episodeId, 'ambiguous'));
-  MOVEMENT_LISTS.forEach(list => {
+  MOVEMENT_FIELDS.forEach(list => {
     const movements: unknown = record[list];
     (Array.isArray(movements) ? movements : []).forEach((movement: unknown, index) => {
       const live = liveSnapshotOf(movement);
