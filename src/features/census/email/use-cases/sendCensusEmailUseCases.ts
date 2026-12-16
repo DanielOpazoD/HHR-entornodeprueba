@@ -1,12 +1,11 @@
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { resolvePrimaryApplicationIssueMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { censusDatesThrough, censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { formatDateDDMMYYYY as formatDate } from '@/utils/dateDisplayUtils';
 import { resolveSendingRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
 import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
-import {
-  buildCensusEmailConfirmationText,
-  resolveFinalCensusEmailMessage,
-} from '@/features/census/email/controllers/censusEmailSendController';
+import { buildCensusEmailBody } from '@/constants/email';
 import {
   createApplicationFailed,
   createApplicationPartial,
@@ -55,21 +54,23 @@ export const resolveSendCensusConfirmation = (
     'currentDateString' | 'recipients' | 'testModeEnabled' | 'testRecipient' | 'isAdminUser'
   >
 ): { ok: true; message: string } | { ok: false; error: string } => {
-  const recipientsResult = resolveSendingRecipients({
+  const shouldUseTestMode = input.isAdminUser && input.testModeEnabled;
+  const result = resolveSendingRecipients({
     recipients: input.recipients,
-    shouldUseTestMode: input.isAdminUser && input.testModeEnabled,
+    shouldUseTestMode,
     testRecipient: input.testRecipient,
   });
-
-  if (!recipientsResult.ok) return recipientsResult;
+  if (!result.ok) return result;
   return {
     ok: true,
-    message: buildCensusEmailConfirmationText({
-      currentDateString: input.currentDateString,
-      recipients: recipientsResult.recipients,
-      shouldUseTestMode: input.isAdminUser && input.testModeEnabled,
-      formatDate,
-    }),
+    message: [
+      `Enviar correo de censo del ${formatDate(input.currentDateString)}?`,
+      `Destinatarios: ${result.recipients.join(', ')}`,
+      shouldUseTestMode ? '(Modo prueba activo - solo se enviará al destinatario indicado)' : '',
+      '¿Confirmas el envío?',
+    ]
+      .filter(Boolean)
+      .join('\n'),
   };
 };
 
@@ -99,8 +100,6 @@ export const executeSendCensusEmail = async (
     return createApplicationFailed(null, [{ kind: 'validation', message: recipientsResult.error }]);
   }
 
-  const issues: Array<{ kind: 'unknown'; message: string }> = [];
-
   try {
     const session = guardAuthoringSession();
     const throughDate = input.currentDateString;
@@ -120,49 +119,36 @@ export const executeSendCensusEmail = async (
         },
       ]);
     }
+    const readMonth = () =>
+      dailyRecordReadPort.getMonthRecords(input.selectedYear, input.selectedMonth, throughDate);
     session.check();
-    const firstMonthRead = await dailyRecordReadPort.getMonthRecords(
-      input.selectedYear,
-      input.selectedMonth,
-      throughDate
-    );
-    const presentDates = new Set(firstMonthRead.map(record => record.date));
-    let missingAny = false;
-    for (let index = 0; index < integrityDates.length; index += 1) {
-      const date = integrityDates[index];
-      if (!date || presentDates.has(date)) continue;
+    let monthRecords = await readMonth();
+    const presentDates = new Set(monthRecords.map(record => record.date));
+    let initialized = false;
+    const issues: Array<{ kind: 'unknown'; message: string }> = [];
+    for (const [index, date] of integrityDates.entries()) {
+      if (presentDates.has(date)) continue;
       session.check();
-      missingAny = true;
-      const previousDate = index > 0 ? integrityDates[index - 1] : undefined;
       try {
-        await dailyRecordReadPort.initializeDay(date, previousDate, {
+        initialized = true;
+        await dailyRecordReadPort.initializeDay(date, integrityDates[index - 1], {
           requireConfirmedAbsence: true,
         });
-      } catch (errorOnInitialize) {
+      } catch (error) {
         issues.push({
           kind: 'unknown',
           message:
-            errorOnInitialize instanceof Error
-              ? `No se pudo inicializar ${date}: ${errorOnInitialize.message}`
-              : `No se pudo inicializar ${date}.`,
+            error instanceof Error
+              ? `No se pudo inicializar ${date}: ${error.message}`
+              : 'No se pudo inicializar ' + date + '.',
         });
       }
     }
-
-    if (issues.length > 0) return createApplicationFailed(null, issues);
-
-    const finalMessage = resolveFinalCensusEmailMessage({
-      message: input.message,
-      currentDateString: input.currentDateString,
-      nurseSignature: input.nurseSignature,
-    });
-    const monthRecords = missingAny
-      ? await dailyRecordReadPort.getMonthRecords(
-          input.selectedYear,
-          input.selectedMonth,
-          throughDate
-        )
-      : firstMonthRead;
+    if (issues.length) return createApplicationFailed(null, issues);
+    if (initialized) monthRecords = await readMonth();
+    const finalMessage = input.message?.trim()
+      ? input.message
+      : buildCensusEmailBody(throughDate, input.nurseSignature);
     session.check();
     const coverageError = censusMonthBlockReason(monthRecords, throughDate);
     if (coverageError)
@@ -190,56 +176,27 @@ export const executeSendCensusEmail = async (
       });
     }
 
-    let backupUploaded = true;
+    const recipients = recipientsResult.recipients;
     try {
-      session.check();
-      const workbookPlan = buildCensusWorkbookPlan({
-        monthRecords: filteredRecords,
-        currentDateString: throughDate,
-        now: new Date(sendResult.data ?? fallbackCutoffMs),
-      });
-      const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
-      session.check();
-      const binary = await buildCensusMasterBinary(workbookPlan.records, {
-        sheetDescriptors: workbookPlan.sheetDescriptors,
-      });
-      const excelBlob = new Blob([binary], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      });
-
-      session.check();
-      const backupResult = await censusEmailDeliveryPort.uploadBackupWithResult(
-        excelBlob,
-        input.currentDateString
+      await uploadCensusBackup(
+        censusEmailDeliveryPort,
+        filteredRecords,
+        throughDate,
+        sendResult.data ?? fallbackCutoffMs,
+        session.check
       );
-      if (backupResult.status !== 'success') {
-        throw new Error(
-          backupResult.issues[0]?.userSafeMessage ||
-            backupResult.issues[0]?.message ||
-            'No se pudo respaldar la copia en la nube.'
-        );
-      }
-    } catch (backupError) {
-      backupUploaded = false;
-      issues.push({
-        kind: 'unknown',
-        message:
-          backupError instanceof Error
-            ? `No se pudo respaldar la copia en la nube: ${backupError.message}`
-            : 'No se pudo respaldar la copia en la nube.',
-      });
+      return createApplicationSuccess({ recipients, backupUploaded: true });
+    } catch (error) {
+      return createApplicationPartial({ recipients, backupUploaded: false }, [
+        {
+          kind: 'unknown',
+          message:
+            error instanceof Error
+              ? `No se pudo respaldar la copia en la nube: ${error.message}`
+              : 'No se pudo respaldar la copia en la nube.',
+        },
+      ]);
     }
-
-    const output = {
-      recipients: recipientsResult.recipients,
-      backupUploaded,
-    };
-
-    if (issues.length > 0) {
-      return createApplicationPartial(output, issues);
-    }
-
-    return createApplicationSuccess(output);
   } catch (error) {
     return createApplicationFailed(null, [
       {
@@ -249,3 +206,37 @@ export const executeSendCensusEmail = async (
     ]);
   }
 };
+
+async function uploadCensusBackup(
+  censusEmailDeliveryPort: CensusEmailDeliveryPort,
+  filteredRecords: DailyRecord[],
+  throughDate: string,
+  cutoff: number,
+  check: () => void
+) {
+  check();
+  const workbookPlan = buildCensusWorkbookPlan({
+    monthRecords: filteredRecords,
+    currentDateString: throughDate,
+    now: new Date(cutoff),
+  });
+  const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
+  check();
+  const binary = await buildCensusMasterBinary(workbookPlan.records, {
+    sheetDescriptors: workbookPlan.sheetDescriptors,
+  });
+  const excelBlob = new Blob([binary], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+
+  check();
+  const backupResult = await censusEmailDeliveryPort.uploadBackupWithResult(excelBlob, throughDate);
+  if (backupResult.status !== 'success') {
+    throw new Error(
+      resolvePrimaryApplicationIssueMessage(
+        backupResult.issues,
+        'No se pudo respaldar la copia en la nube.'
+      )
+    );
+  }
+}

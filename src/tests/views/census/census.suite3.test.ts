@@ -36,14 +36,13 @@ import {
 import { buildMovementRowActions } from '@/features/census/controllers/censusMovementRowActionsController';
 import { resolveMovementSectionState } from '@/features/census/controllers/censusMovementTableHeaders';
 import {
-  resolveAddRecipient,
+  resolveRecipientEdit,
   resolveBulkRecipients,
   resolveLegacyRecipients,
   resolveRemoveRecipient,
   resolveSafeRecipients,
   resolveSendingRecipients,
   resolveStoredRecipients,
-  resolveUpdateRecipient,
   resolveVisibleRecipients,
 } from '@/features/census/email/controllers/censusEmailRecipientsController';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -71,7 +70,7 @@ describe('censusEmailRecipientsController', () => {
     });
 
     it('adds recipient only when valid and unique', () => {
-      const success = resolveAddRecipient({
+      const success = resolveRecipientEdit({
         recipients: ['a@mail.com'],
         input: '  B@MAIL.COM ',
       });
@@ -81,7 +80,7 @@ describe('censusEmailRecipientsController', () => {
         expect(success.value.recipients).toEqual(['a@mail.com', 'b@mail.com']);
       }
 
-      const duplicate = resolveAddRecipient({
+      const duplicate = resolveRecipientEdit({
         recipients: ['a@mail.com'],
         input: 'A@MAIL.COM',
       });
@@ -113,7 +112,7 @@ describe('censusEmailRecipientsController', () => {
     });
 
     it('updates and removes recipients with explicit index validation', () => {
-      const updated = resolveUpdateRecipient({
+      const updated = resolveRecipientEdit({
         recipients: ['a@mail.com', 'b@mail.com'],
         index: 1,
         input: 'c@mail.com',
@@ -124,7 +123,7 @@ describe('censusEmailRecipientsController', () => {
         expect(updated.value.recipients).toEqual(['a@mail.com', 'c@mail.com']);
       }
 
-      const invalidUpdate = resolveUpdateRecipient({
+      const invalidUpdate = resolveRecipientEdit({
         recipients: ['a@mail.com'],
         index: 5,
         input: 'b@mail.com',
@@ -164,7 +163,7 @@ describe('censusEmailRecipientsController', () => {
         ok: true,
         recipients: full,
       });
-      expect(resolveAddRecipient({ recipients: full, input: extra })).toMatchObject({
+      expect(resolveRecipientEdit({ recipients: full, input: extra })).toMatchObject({
         ok: false,
         error: { code: 'TOO_MANY_RECIPIENTS' },
       });
@@ -189,8 +188,8 @@ describe('censusEmailRecipientsController', () => {
       'rejects a malformed address before any partial delivery (%s)',
       input => {
         const recipients = ['valid@example.invalid'];
-        expect(resolveAddRecipient({ recipients, input }).ok).toBe(false);
-        expect(resolveUpdateRecipient({ recipients, input, index: 0 }).ok).toBe(false);
+        expect(resolveRecipientEdit({ recipients, input }).ok).toBe(false);
+        expect(resolveRecipientEdit({ recipients, input, index: 0 }).ok).toBe(false);
         expect(resolveBulkRecipients({ rawInput: input }).ok).toBe(false);
         expect(
           resolveSendingRecipients({

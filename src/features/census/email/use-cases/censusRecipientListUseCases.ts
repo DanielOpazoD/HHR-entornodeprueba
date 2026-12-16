@@ -4,14 +4,16 @@ import {
   type GlobalEmailRecipientList,
 } from '@/services/email/emailRecipientListService';
 import { getSetting } from '@/services/storage/indexeddb/indexedDbSettingsService';
-import type { CensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import { resolveCensusRecipientsBootstrap } from '@/features/census/email/controllers/censusEmailRecipientsBootstrapController';
+import type { RecipientRuntimeState } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
+import {
+  resolveCensusRecipientsBootstrap,
+  type ResolveCensusRecipientsBootstrapParams,
+} from '@/features/census/email/controllers/censusEmailRecipientsBootstrapController';
 import {
   buildCreatedRecipientList,
-  buildRecipientListSavePayload,
   buildRecipientSyncPayload,
   resolveRecipientListForSelection,
-  resolveBootstrapRecipientSelection,
+  type DeferredRecipientSyncInput,
   resolveCreateRecipientListError,
   resolveDeleteRecipientListError,
   resolveRecipientListFallback,
@@ -21,7 +23,6 @@ import {
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
   resolveBootstrapRecipientFallbackMessage,
-  resolveBootstrapRecipientRuntimeState,
   resolveStoredRecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import {
@@ -68,22 +69,9 @@ interface RecipientListActor {
   email?: string | null;
 }
 
-interface LoadCensusRecipientRuntimeInput {
-  canReadGlobalRecipientLists?: boolean;
-  canManageGlobalRecipientLists: boolean;
-  browserRuntime: CensusEmailBrowserRuntime;
-  activeListStorageKey: string;
-  user: RecipientListActor | null;
-
-  enabled: boolean;
-  recipientsStorageKey: string;
-}
-
-export type CensusRecipientRuntimeState = ReturnType<typeof resolveStoredRecipientRuntimeState>;
-
 export const executeLoadCensusRecipientRuntimeState = async (
-  input: LoadCensusRecipientRuntimeInput
-): Promise<ApplicationOutcome<CensusRecipientRuntimeState>> => {
+  input: ResolveCensusRecipientsBootstrapParams & { enabled: boolean }
+): Promise<ApplicationOutcome<RecipientRuntimeState>> => {
   const canReadGlobalLists =
     input.canReadGlobalRecipientLists ?? input.canManageGlobalRecipientLists;
   const loadLocal = async (error: string | null = null) => {
@@ -96,13 +84,7 @@ export const executeLoadCensusRecipientRuntimeState = async (
   if (!canReadGlobalLists || !input.enabled) return loadLocal();
 
   try {
-    const bootstrap = await resolveCensusRecipientsBootstrap(input);
-    return createApplicationSuccess(
-      resolveBootstrapRecipientRuntimeState({
-        ...resolveBootstrapRecipientSelection(bootstrap),
-        syncError: bootstrap.syncError,
-      })
-    );
+    return createApplicationSuccess(await resolveCensusRecipientsBootstrap(input));
   } catch (error) {
     const failure = buildRecipientListUnknownFailure(
       null,
@@ -113,18 +95,8 @@ export const executeLoadCensusRecipientRuntimeState = async (
   }
 };
 
-export interface SyncCensusRecipientListInput {
-  canManageGlobalRecipientLists: boolean;
-  recipientsReady: boolean;
-  recipients: string[];
-  lastRemoteRecipients: string[] | null;
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientListId: string;
-  actor: RecipientListActor | null;
-}
-
 export const executeSyncCensusRecipientList = async (
-  input: SyncCensusRecipientListInput
+  input: DeferredRecipientSyncInput
 ): Promise<
   ApplicationOutcome<{
     skipped: boolean;
@@ -166,6 +138,20 @@ export const executeSyncCensusRecipientList = async (
   }
 };
 
+// Creating requires absence. Renaming requires the version originally selected.
+async function saveRecipientList(
+  list: GlobalEmailRecipientList,
+  expected: GlobalEmailRecipientList | null
+): Promise<ApplicationOutcome<GlobalEmailRecipientList | null>> {
+  const { id, name, description, recipients, updatedByUid, updatedByEmail } = list;
+  const result = await saveGlobalEmailRecipientListWithResult(
+    { listId: id, name, description: description ?? '', recipients, updatedByUid, updatedByEmail },
+    expected
+  );
+  if (result.status !== 'success') return buildRecipientListServiceFailure(null, result);
+  return createApplicationSuccess(result.data?.list ?? list);
+}
+
 export interface CreateCensusRecipientListInput {
   canManageGlobalRecipientLists: boolean;
   name: string;
@@ -193,20 +179,7 @@ export const executeCreateCensusRecipientList = async (
       input.actor
     );
 
-    const saveResult = await saveGlobalEmailRecipientListWithResult(
-      buildRecipientListSavePayload({
-        listId: createdList.id,
-        name: createdList.name,
-        description: createdList.description ?? '',
-        recipients: input.recipients,
-        actor: input.actor,
-      })
-    );
-    if (saveResult.status !== 'success') {
-      return buildRecipientListServiceFailure(null, saveResult);
-    }
-
-    return createApplicationSuccess(saveResult.data?.list ?? createdList);
+    return await saveRecipientList(createdList, null);
   } catch (error) {
     return buildRecipientListUnknownFailure(null, error, 'No se pudo crear la lista global.');
   }
@@ -233,30 +206,17 @@ export const executeRenameCensusRecipientList = async (
   }
 
   try {
-    const resolvedName = resolveRenamedRecipientListName(input.activeList.id, input.name);
-    const saveResult = await saveGlobalEmailRecipientListWithResult(
-      buildRecipientListSavePayload({
-        listId: input.activeList.id,
-        name: resolvedName,
-        description: input.activeList.description ?? '',
-        recipients: input.recipients,
-        actor: input.actor,
-      }),
-      input.activeList
-    );
-    if (saveResult.status !== 'success') {
-      return buildRecipientListServiceFailure(null, saveResult);
-    }
-
-    return createApplicationSuccess(
-      saveResult.data?.list ?? {
-        ...input.activeList,
-        name: resolvedName,
-        recipients: input.recipients,
+    const { activeList, actor, recipients } = input;
+    return await saveRecipientList(
+      {
+        ...activeList,
+        name: resolveRenamedRecipientListName(activeList.id, input.name),
+        recipients,
         updatedAt: new Date().toISOString(),
-        updatedByUid: input.actor?.uid ?? null,
-        updatedByEmail: input.actor?.email ?? null,
-      }
+        updatedByUid: actor?.uid ?? null,
+        updatedByEmail: actor?.email ?? null,
+      },
+      activeList
     );
   } catch (error) {
     return buildRecipientListUnknownFailure(
@@ -275,7 +235,7 @@ export interface DeleteCensusRecipientListInput {
 
 export const executeDeleteCensusRecipientList = async (
   input: DeleteCensusRecipientListInput
-): Promise<ApplicationOutcome<{ fallbackList: GlobalEmailRecipientList | null }>> => {
+): Promise<ApplicationOutcome<GlobalEmailRecipientList | null>> => {
   const validationError = resolveDeleteRecipientListError(
     input.canManageGlobalRecipientLists,
     input.recipientLists,
@@ -285,7 +245,7 @@ export const executeDeleteCensusRecipientList = async (
   const expected = resolveRecipientListForSelection(input.recipientLists, input.listId);
   if (validationError || !fallbackList || !expected) {
     return buildRecipientListValidationFailure(
-      { fallbackList: null },
+      null,
       validationError || 'No se encontró lista alternativa.'
     );
   }
@@ -293,14 +253,10 @@ export const executeDeleteCensusRecipientList = async (
   try {
     const deleteResult = await deleteGlobalEmailRecipientListWithResult(input.listId, expected);
     if (deleteResult.status !== 'success') {
-      return buildRecipientListServiceFailure({ fallbackList }, deleteResult);
+      return buildRecipientListServiceFailure(null, deleteResult);
     }
-    return createApplicationSuccess({ fallbackList });
+    return createApplicationSuccess(fallbackList);
   } catch (error) {
-    return buildRecipientListUnknownFailure(
-      { fallbackList },
-      error,
-      'No se pudo eliminar la lista global.'
-    );
+    return buildRecipientListUnknownFailure(null, error, 'No se pudo eliminar la lista global.');
   }
 };

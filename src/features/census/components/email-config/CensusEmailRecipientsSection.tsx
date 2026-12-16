@@ -29,34 +29,9 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
   isRecipientsSyncing,
   recipientsSyncError,
 }) => {
-  const {
-    safeRecipients,
-    visibleRecipients,
-    hiddenRecipientsCount,
-    maxVisibleRecipients,
-    newRecipient,
-    error,
-    showBulkEditor,
-    bulkRecipients,
-    editingIndex,
-    editingValue,
-    showAllRecipients,
-    setNewRecipient,
-    setBulkRecipients,
-    setEditingValue,
-    addRecipient,
-    toggleBulkEditor,
-    saveBulkRecipients,
-    cancelBulkEdit,
-    startEditRecipient,
-    saveEditedRecipient,
-    cancelEditRecipient,
-    removeRecipient,
-    toggleShowAllRecipients,
-  } = useCensusEmailRecipientsEditor({
-    recipients,
-    onRecipientsChange: setRecipients,
-  });
+  const editor = useCensusEmailRecipientsEditor({ recipients, onRecipientsChange: setRecipients });
+  const { safeRecipients, editing, error, showBulkEditor, saveEditedRecipient, addRecipient } =
+    editor;
 
   const listSelectId = useId();
   const [listDraft, setListDraft] = useState<{ action: 'rename' | 'create'; name: string } | null>(
@@ -178,17 +153,19 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
 
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-3">
-          {safeRecipients.length > maxVisibleRecipients && !showBulkEditor && (
+          {safeRecipients.length > editor.maxVisibleRecipients && !showBulkEditor && (
             <button
-              onClick={toggleShowAllRecipients}
+              onClick={editor.toggleShowAllRecipients}
               className="text-[10px] font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2"
             >
-              {showAllRecipients ? 'Ocultar lista' : `Mostrar todos (${safeRecipients.length})`}
+              {editor.showAllRecipients
+                ? 'Ocultar lista'
+                : `Mostrar todos (${safeRecipients.length})`}
             </button>
           )}
           {canManageGlobalRecipientLists && (
             <button
-              onClick={toggleBulkEditor}
+              onClick={editor.toggleBulkEditor}
               className="text-[10px] font-semibold text-slate-500 hover:text-slate-800"
             >
               {showBulkEditor ? '← Edición individual' : 'Edición masiva'}
@@ -200,21 +177,21 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
       {canManageGlobalRecipientLists && showBulkEditor ? (
         <div className="space-y-1.5">
           <textarea
-            value={bulkRecipients}
-            onChange={event => setBulkRecipients(event.target.value)}
+            value={editor.bulkRecipients}
+            onChange={event => editor.setBulkRecipients(event.target.value)}
             rows={3}
             className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30 bg-white"
             placeholder="ejemplo1@hospital.cl&#10;ejemplo2@hospital.cl"
           />
           <div className="flex gap-2 justify-end">
             <button
-              onClick={cancelBulkEdit}
+              onClick={editor.cancelBulkEdit}
               className="px-2 py-1 rounded-lg border border-slate-200 text-slate-600 text-[10px] font-semibold hover:bg-slate-50"
             >
               Cancelar
             </button>
             <button
-              onClick={saveBulkRecipients}
+              onClick={editor.saveBulkRecipients}
               className="px-2.5 py-1 rounded-md bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-semibold"
             >
               Guardar
@@ -229,16 +206,16 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                 No hay destinatarios configurados.
               </p>
             )}
-            {visibleRecipients.map((email, index) => (
+            {editor.visibleRecipients.map((email, index) => (
               <div
                 key={`${email}-${index}`}
                 className="flex items-center gap-1 bg-white border border-slate-200 rounded-full pl-2 pr-1 py-0.5 text-[10px] font-medium text-slate-700"
               >
-                {canManageGlobalRecipientLists && editingIndex === index ? (
+                {canManageGlobalRecipientLists && editing?.index === index ? (
                   <input
                     type="email"
-                    value={editingValue}
-                    onChange={event => setEditingValue(event.target.value)}
+                    value={editing.value}
+                    onChange={event => editor.setEditing({ ...editing, value: event.target.value })}
                     onBlur={saveEditedRecipient}
                     onKeyDown={event => {
                       if (event.key === 'Enter') {
@@ -248,7 +225,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                       if (event.key === 'Escape') {
                         event.stopPropagation();
                         event.preventDefault();
-                        cancelEditRecipient();
+                        editor.setEditing(null);
                       }
                     }}
                     autoFocus
@@ -257,7 +234,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                 ) : canManageGlobalRecipientLists ? (
                   <button
                     type="button"
-                    onClick={() => startEditRecipient(index)}
+                    onClick={() => editor.startEditRecipient(index, email)}
                     className="text-left focus:outline-none hover:text-teal-700 transition-colors truncate max-w-[108px]"
                     title={email}
                   >
@@ -270,7 +247,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                 )}
                 {canManageGlobalRecipientLists && (
                   <button
-                    onClick={() => removeRecipient(index)}
+                    onClick={() => editor.removeRecipient(index)}
                     className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all"
                     aria-label={`Eliminar ${email}`}
                   >
@@ -279,9 +256,9 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                 )}
               </div>
             ))}
-            {hiddenRecipientsCount > 0 && (
+            {editor.hiddenRecipientsCount > 0 && (
               <div className="text-[9px] text-slate-400 px-2 py-1 font-bold italic self-center">
-                + {hiddenRecipientsCount}
+                + {editor.hiddenRecipientsCount}
               </div>
             )}
           </div>
@@ -291,8 +268,8 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
               <input
                 type="email"
                 placeholder="Agregar correo…"
-                value={newRecipient}
-                onChange={event => setNewRecipient(event.target.value)}
+                value={editor.newRecipient}
+                onChange={event => editor.setNewRecipient(event.target.value)}
                 onKeyDown={event => event.key === 'Enter' && addRecipient()}
                 className="w-full border border-slate-200 rounded-lg pl-3 pr-9 py-1.5 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30 bg-white"
               />

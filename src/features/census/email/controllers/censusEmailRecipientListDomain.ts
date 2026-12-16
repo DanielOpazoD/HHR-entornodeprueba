@@ -12,25 +12,12 @@ interface RecipientListActor {
   email?: string | null;
 }
 
-interface BuildRecipientListPayloadInput {
-  listId: string;
-  name: string;
-  description: string;
-  recipients: string[];
-  actor: RecipientListActor | null;
-}
-
 export type CensusRecipientSelectionSource = 'firebase' | 'local' | 'default';
 
 export interface CensusRecipientSelectionState {
   recipients: string[];
   recipientsSource: CensusRecipientSelectionSource;
   activeRecipientListId: string;
-}
-
-export interface BootstrapRecipientSelectionState extends CensusRecipientSelectionState {
-  recipientLists: GlobalEmailRecipientList[];
-  lastRemoteRecipients: string[] | null;
 }
 
 export interface DeferredRecipientSyncInput {
@@ -108,21 +95,6 @@ export const buildCreatedRecipientList = (
   };
 };
 
-export const buildRecipientListSavePayload = ({
-  listId,
-  name,
-  description,
-  recipients,
-  actor,
-}: BuildRecipientListPayloadInput) => ({
-  listId,
-  name,
-  description,
-  recipients,
-  updatedByUid: actor?.uid ?? null,
-  updatedByEmail: actor?.email ?? null,
-});
-
 export const resolveRenamedRecipientListName = (
   activeListId: string,
   requestedName: string
@@ -136,7 +108,7 @@ export const resolveRecipientListFallback = (
   listId: string
 ): GlobalEmailRecipientList | null => recipientLists.find(list => list.id !== listId) ?? null;
 
-const upsertRecipientListState = (
+export const upsertRecipientListState = (
   previousLists: GlobalEmailRecipientList[],
   nextList: GlobalEmailRecipientList
 ): GlobalEmailRecipientList[] => {
@@ -160,35 +132,6 @@ export const resolveRecipientListsAfterDelete = (
   listId: string
 ): GlobalEmailRecipientList[] => recipientLists.filter(list => list.id !== listId);
 
-export const resolveRecipientListsAfterCreate = (
-  recipientLists: GlobalEmailRecipientList[],
-  nextList: GlobalEmailRecipientList
-): {
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientList: GlobalEmailRecipientList;
-} => ({
-  recipientLists: upsertRecipientListState(recipientLists, nextList),
-  activeRecipientList: nextList,
-});
-
-export const resolveRecipientListsAfterRename = (
-  recipientLists: GlobalEmailRecipientList[],
-  nextList: GlobalEmailRecipientList
-): GlobalEmailRecipientList[] => upsertRecipientListState(recipientLists, nextList);
-
-export const resolveRecipientSelectionAfterDelete = ({
-  recipientLists,
-  listId,
-  fallbackList,
-}: {
-  recipientLists: GlobalEmailRecipientList[];
-  listId: string;
-  fallbackList?: GlobalEmailRecipientList | null;
-}): { recipientLists: GlobalEmailRecipientList[]; activeRecipientListId: string | null } => ({
-  recipientLists: resolveRecipientListsAfterDelete(recipientLists, listId),
-  activeRecipientListId: fallbackList?.id ?? null,
-});
-
 export const resolveStoredRecipientSelection = (
   storedRecipients: string[] | null,
   storedActiveListId?: string | null
@@ -198,36 +141,6 @@ export const resolveStoredRecipientSelection = (
     recipients: resolvedStoredRecipients ?? CENSUS_DEFAULT_RECIPIENTS,
     recipientsSource: resolvedStoredRecipients ? 'local' : 'default',
     activeRecipientListId: storedActiveListId ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-  };
-};
-
-export const resolveBootstrapRecipientSelection = (input: {
-  recipientLists: GlobalEmailRecipientList[];
-  activeRecipientList: GlobalEmailRecipientList | null;
-  storedActiveListId?: string | null;
-  recipients: string[];
-  recipientsSource: CensusRecipientSelectionSource;
-  syncError: string | null;
-}): BootstrapRecipientSelectionState => {
-  if (input.activeRecipientList) {
-    return {
-      recipientLists: input.recipientLists,
-      recipients: input.activeRecipientList.recipients,
-      recipientsSource: 'firebase',
-      activeRecipientListId: input.activeRecipientList.id,
-      lastRemoteRecipients: input.activeRecipientList.recipients,
-    };
-  }
-
-  return {
-    recipientLists: input.recipientLists,
-    recipients: input.recipients,
-    recipientsSource: input.recipientsSource,
-    activeRecipientListId:
-      input.recipientLists[0]?.id ??
-      input.storedActiveListId ??
-      CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-    lastRemoteRecipients: null,
   };
 };
 
@@ -245,14 +158,14 @@ export const buildRecipientSyncPayload = (input: {
   activeList: GlobalEmailRecipientList;
   recipients: string[];
   actor: { uid?: string; email?: string | null } | null;
-}) =>
-  buildRecipientListSavePayload({
-    listId: input.activeList.id,
-    name: input.activeList.name,
-    description: input.activeList.description ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
-    recipients: input.recipients,
-    actor: input.actor,
-  });
+}) => ({
+  listId: input.activeList.id,
+  name: input.activeList.name,
+  description: input.activeList.description ?? CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.description,
+  recipients: input.recipients,
+  updatedByUid: input.actor?.uid ?? null,
+  updatedByEmail: input.actor?.email ?? null,
+});
 
 export const resolveDeferredRecipientSyncInput = (
   input: DeferredRecipientSyncInput

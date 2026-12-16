@@ -9,12 +9,11 @@ import {
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import {
   resolveDeferredRecipientSyncInput,
+  upsertRecipientListState,
+  resolveRecipientListsAfterDelete,
   resolveRecipientListForSelection,
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import {
-  buildCreateRecipientListMutationSpec,
-  buildDeleteRecipientListMutationSpec,
-  buildRenameRecipientListMutationSpec,
   resolveActiveRecipientRuntimeState,
   buildRecipientReview,
   type RecipientReview,
@@ -22,7 +21,8 @@ import {
   resolveStoredRecipientRuntimeState,
   withRecipientListUseCases,
   type CensusEmailBrowserRuntime,
-  type RecipientRuntimeMutationSpec,
+  type CensusRecipientListUseCasesModule,
+  type RecipientUseCaseResult,
   type RecipientRuntimeState,
 } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
 import { saveSettings } from '@/services/storage/indexeddb/indexedDbSettingsService';
@@ -357,45 +357,6 @@ export const useCensusEmailRecipientDeferredSyncEffect = ({
   return useCallback(() => pending.current?.(), []);
 };
 
-interface UseCensusEmailRecipientMutationActionsParams extends RecipientSelection {
-  runRecipientRuntimeMutation: <TData>(spec: RecipientRuntimeMutationSpec<TData>) => Promise<void>;
-}
-
-export const useCensusEmailRecipientMutationActions = ({
-  canManageGlobalRecipientLists,
-  recipients,
-  recipientLists,
-  activeRecipientListId,
-  user,
-  runRecipientRuntimeMutation,
-}: UseCensusEmailRecipientMutationActionsParams) => {
-  return useMemo(() => {
-    const lists = { canManageGlobalRecipientLists, recipientLists };
-    const selection = { ...lists, recipients, actor: user };
-    return {
-      createRecipientList: (name: string) =>
-        runRecipientRuntimeMutation(buildCreateRecipientListMutationSpec({ ...selection, name })),
-      renameActiveRecipientList: (name: string) =>
-        runRecipientRuntimeMutation(
-          buildRenameRecipientListMutationSpec({
-            ...selection,
-            activeRecipientListId,
-            name,
-          })
-        ),
-      deleteRecipientList: (listId: string) =>
-        runRecipientRuntimeMutation(buildDeleteRecipientListMutationSpec({ ...lists, listId })),
-    };
-  }, [
-    activeRecipientListId,
-    canManageGlobalRecipientLists,
-    recipientLists,
-    recipients,
-    runRecipientRuntimeMutation,
-    user,
-  ]);
-};
-
 export const useCensusEmailRecipientLists = ({
   canReadGlobalRecipientLists,
   canManageGlobalRecipientLists,
@@ -427,31 +388,75 @@ export const useCensusEmailRecipientLists = ({
     applyRecipientSyncState,
   } = useCensusEmailRecipientRuntimeState(`${epoch}:${uid ?? email ?? ''}:${canLoadGlobalLists}`);
 
-  const runRecipientRuntimeMutation = useCallback(
-    async <T>(spec: RecipientRuntimeMutationSpec<T>) => {
+  const actions = useMemo(() => {
+    const run = async (
+      execute: (
+        api: CensusRecipientListUseCasesModule
+      ) => Promise<RecipientUseCaseResult<GlobalEmailRecipientList | null>>,
+      fallback: string,
+      deletedId?: string
+    ) => {
       const session = guardAuthoringSession();
       setIsRecipientsSyncing(true);
       setRecipientsSyncError(null);
-
       try {
-        const result = await withRecipientListUseCases<T>(useCases => {
+        const result = await withRecipientListUseCases(api => {
           session.check();
-          return spec.execute(useCases);
+          return execute(api);
         });
         if (!session.isCurrent()) return;
-        if (result.status === 'success' && result.data != null) {
-          const nextState = spec.resolveRuntimeState(result.data);
-          if (nextState) applyRecipientMutation(nextState);
+        if (result.status !== 'success' || !result.data) {
+          setRecipientsSyncError(resolveApplicationOutcomeMessage(result, fallback));
           return;
         }
-
-        setRecipientsSyncError(resolveApplicationOutcomeMessage(result, spec.fallbackMessage));
+        const lists =
+          deletedId === undefined
+            ? upsertRecipientListState(recipientLists, result.data)
+            : resolveRecipientListsAfterDelete(recipientLists, deletedId);
+        applyRecipientMutation(resolveActiveRecipientRuntimeState(lists, result.data));
       } finally {
         if (session.isCurrent()) setIsRecipientsSyncing(false);
       }
-    },
-    [applyRecipientMutation, setIsRecipientsSyncing, setRecipientsSyncError]
-  );
+    };
+    const common = { canManageGlobalRecipientLists, recipients, actor: user };
+    return {
+      createRecipientList: (name: string) =>
+        run(
+          api => api.executeCreateCensusRecipientList({ ...common, name, recipientLists }),
+          'No se pudo crear la nueva lista global.'
+        ),
+      renameActiveRecipientList: (name: string) =>
+        run(
+          api =>
+            api.executeRenameCensusRecipientList({
+              ...common,
+              name,
+              activeList: resolveRecipientListForSelection(recipientLists, activeRecipientListId),
+            }),
+          'No se pudo actualizar el nombre de la lista global.'
+        ),
+      deleteRecipientList: (listId: string) =>
+        run(
+          api =>
+            api.executeDeleteCensusRecipientList({
+              canManageGlobalRecipientLists,
+              recipientLists,
+              listId,
+            }),
+          'No se pudo eliminar la lista global seleccionada.',
+          listId
+        ),
+    };
+  }, [
+    activeRecipientListId,
+    canManageGlobalRecipientLists,
+    recipientLists,
+    recipients,
+    user,
+    applyRecipientMutation,
+    setIsRecipientsSyncing,
+    setRecipientsSyncError,
+  ]);
 
   const deferredSyncHandlers = useMemo(
     () => ({
@@ -509,22 +514,32 @@ export const useCensusEmailRecipientLists = ({
     [flushRecipients, canLoadGlobalLists, setActiveRecipientListId]
   );
 
-  const actions = useCensusEmailRecipientMutationActions({
-    ...selection,
-    runRecipientRuntimeMutation,
-  });
-
-  return {
-    flushRecipients,
-    recipientReview,
-    recipients,
-    setRecipients,
-    recipientLists,
-    activeRecipientListId,
-    setActiveRecipientListId: selectActiveRecipientList,
-    ...actions,
-    recipientsSource,
-    isRecipientsSyncing,
-    recipientsSyncError,
-  };
+  return useMemo(
+    () => ({
+      flushRecipients,
+      recipientReview,
+      recipients,
+      setRecipients,
+      recipientLists,
+      activeRecipientListId,
+      setActiveRecipientListId: selectActiveRecipientList,
+      ...actions,
+      recipientsSource,
+      isRecipientsSyncing,
+      recipientsSyncError,
+    }),
+    [
+      flushRecipients,
+      recipientReview,
+      recipients,
+      setRecipients,
+      recipientLists,
+      activeRecipientListId,
+      selectActiveRecipientList,
+      actions,
+      recipientsSource,
+      isRecipientsSyncing,
+      recipientsSyncError,
+    ]
+  );
 };

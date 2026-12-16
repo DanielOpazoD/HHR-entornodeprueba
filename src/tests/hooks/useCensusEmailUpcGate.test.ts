@@ -48,7 +48,6 @@ const setup = (completed = true) => {
     testRecipient: '',
     isAdminUser: true,
     setStatus: vi.fn(),
-    setError: vi.fn(),
     confirm: vi.fn().mockResolvedValue(true),
     alert: vi.fn().mockResolvedValue(undefined),
   };
@@ -67,7 +66,7 @@ describe('UPC email confirmation gate', () => {
     const { result, params } = setup(false);
     await act(() => result.current.sendEmail());
     expect(params.confirm).not.toHaveBeenCalled();
-    expect(params.setError).toHaveBeenCalledWith(expect.stringContaining('R1'));
+    expect(params.setStatus).toHaveBeenCalledWith('error', expect.stringContaining('R1'));
     expect(execute).not.toHaveBeenCalled();
   });
   it.each(['pending', 'different-day'])(
@@ -95,7 +94,7 @@ describe('UPC email confirmation gate', () => {
         await sending;
       });
       expect(execute).not.toHaveBeenCalled();
-      expect(params.setStatus).toHaveBeenCalledWith('error');
+      expect(params.setStatus).toHaveBeenCalledWith('error', expect.any(String));
     }
   );
   it('ignores a double activation and allows a deliberate retry after cancelling', async () => {
@@ -115,5 +114,23 @@ describe('UPC email confirmation gate', () => {
     await act(() => result.current.sendEmail());
     expect(params.confirm).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ record: params.record }));
+  });
+
+  it('uses the latest selection at click time and sends only the recipients shown for confirmation', async () => {
+    const { result, params, rerender } = setup();
+    const send = result.current.sendEmail;
+    const recipients = ['updated@example.com'];
+    rerender({ ...params, recipients, message: 'Nuevo texto' });
+    vi.mocked(params.confirm).mockImplementationOnce(async () => {
+      rerender({ ...params, recipients: ['other@example.com'] });
+      return true;
+    });
+    await act(() => send());
+    expect(params.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining(recipients[0]) })
+    );
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ recipients, message: 'Nuevo texto' })
+    );
   });
 });

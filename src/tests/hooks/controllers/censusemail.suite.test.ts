@@ -1,19 +1,10 @@
 import {
   buildRecipientSyncPayload,
   resolveRecipientListForSelection,
-  resolveBootstrapRecipientSelection,
   resolveDeferredRecipientSyncInput,
   resolveStoredRecipientSelection,
   shouldSkipRecipientSync,
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
-import {
-  createInitialCensusMessageState,
-  createInitialCensusSendState,
-  resolveCensusEmailMessage,
-  resolveDateBoundSendState,
-  updateDateBoundErrorState,
-  updateDateBoundStatusState,
-} from '@/features/census/email/controllers/censusEmailStateController';
 import { readPreviousCensus } from '@/features/census/hooks/censusPromptController';
 import {
   appendClinicalEvent,
@@ -32,8 +23,6 @@ import {
   createDailyRecordQueryOptions,
   getDailyRecordQueryKey,
 } from '@/hooks/controllers/dailyRecordQueryController';
-import { CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST } from '@/services/email/emailRecipientListService';
-import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
 import {
   createDailyRecordReadResult,
   createUnavailableDailyRecordReadResult,
@@ -73,56 +62,8 @@ describe('censusEmailRecipientSelectionController', () => {
         activeRecipientListId: 'census-default',
       });
     });
-
-    it('prefers the active Firebase list and preserves last remote recipients during bootstrap', () => {
-      const activeRecipientList: GlobalEmailRecipientList = {
-        id: 'team-night',
-        name: 'Turno noche',
-        description: '',
-        recipients: ['noche@hospital.cl'],
-        scope: 'global',
-        updatedAt: new Date(0).toISOString(),
-        updatedByUid: null,
-        updatedByEmail: null,
-      };
-
-      expect(
-        resolveBootstrapRecipientSelection({
-          recipientLists: [activeRecipientList],
-          activeRecipientList,
-          recipients: [],
-          recipientsSource: 'default',
-          syncError: null,
-        })
-      ).toEqual({
-        recipientLists: [activeRecipientList],
-        recipients: ['noche@hospital.cl'],
-        recipientsSource: 'firebase',
-        activeRecipientListId: 'team-night',
-        lastRemoteRecipients: ['noche@hospital.cl'],
-      });
-    });
-
-    it('falls back to the default list id when bootstrap has no active Firebase list', () => {
-      expect(
-        resolveBootstrapRecipientSelection({
-          recipientLists: [],
-          activeRecipientList: null,
-          recipients: ['local@hospital.cl'],
-          recipientsSource: 'local',
-          syncError: 'sync error',
-        })
-      ).toEqual({
-        recipientLists: [],
-        recipients: ['local@hospital.cl'],
-        recipientsSource: 'local',
-        activeRecipientListId: CENSUS_GLOBAL_EMAIL_RECIPIENT_LIST.id,
-        lastRemoteRecipients: null,
-      });
-    });
   });
 });
-
 describe('censusEmailRecipientSyncController', () => {
   describe('censusEmailRecipientSyncController', () => {
     it('skips sync when user cannot manage or recipients did not change', () => {
@@ -198,60 +139,6 @@ describe('censusEmailRecipientSyncController', () => {
         recipientLists: [{ id: 'census-default', name: 'Base', description: null }],
         activeRecipientListId: 'census-default',
         actor: { uid: 'u1', email: 'admin@test.com' },
-      });
-    });
-  });
-});
-
-describe('censusEmailStateController', () => {
-  describe('censusEmailStateController', () => {
-    it('creates initial date-bound message state', () => {
-      expect(createInitialCensusMessageState('2025-01-08', 'Nurse')).toEqual({
-        key: '2025-01-08',
-        value: expect.stringContaining('Nurse'),
-        edited: false,
-      });
-    });
-
-    it('resolves generated message when state is stale or unedited', () => {
-      const staleState = { key: '2025-01-07', value: 'Old', edited: true };
-      expect(resolveCensusEmailMessage(staleState, '2025-01-08', 'Nurse')).toContain('Nurse');
-
-      const freshUneditedState = { key: '2025-01-08', value: 'Ignored', edited: false };
-      expect(resolveCensusEmailMessage(freshUneditedState, '2025-01-08', 'Nurse')).toContain(
-        'Nurse'
-      );
-    });
-
-    it('preserves manual edits for the active day', () => {
-      const editedState = { key: '2025-01-08', value: 'Manual edit', edited: true };
-      expect(resolveCensusEmailMessage(editedState, '2025-01-08', 'Nurse')).toBe('Manual edit');
-    });
-
-    it('updates date-bound send state without leaking old dates', () => {
-      const initial = createInitialCensusSendState('2025-01-08');
-      const loading = updateDateBoundStatusState(initial, '2025-01-08', 'loading');
-      expect(resolveDateBoundSendState(loading, '2025-01-08')).toEqual({
-        status: 'loading',
-        error: null,
-      });
-
-      expect(resolveDateBoundSendState(loading, '2025-01-09')).toEqual({
-        status: 'idle',
-        error: null,
-      });
-    });
-
-    it('updates date-bound errors while preserving current status', () => {
-      const loading = updateDateBoundStatusState(
-        createInitialCensusSendState('2025-01-08'),
-        '2025-01-08',
-        'loading'
-      );
-      expect(updateDateBoundErrorState(loading, '2025-01-08', 'Boom')).toEqual({
-        key: '2025-01-08',
-        status: 'loading',
-        error: 'Boom',
       });
     });
   });
