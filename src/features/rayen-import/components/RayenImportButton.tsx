@@ -8,8 +8,8 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
-import { useRayenImport } from '../hooks/useRayenImport';
-import { useRayenFillProgress } from '../hooks/useRayenFillStatus';
+import { useRayenImport, type UseRayenImportReturn } from '../hooks/useRayenImport';
+import { useRayenFillProgress, type RayenFillProgress } from '../hooks/useRayenFillStatus';
 import { useRayenExtensionHealth } from '../hooks/useRayenExtensionHealth';
 import { useRayenAutoStartSync } from '../hooks/useRayenAutoStartSync';
 import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealthBridge';
@@ -64,6 +64,39 @@ interface RayenImportButtonProps {
   onAutoStartHandled?: (requestId: number) => void;
 }
 
+// Progress follows the running capture. History and review always belong to the selected census.
+function syncDay(
+  selectedDate: string | undefined,
+  record: ReturnType<typeof useDailyRecordRecord>,
+  { execution, isPreviewOpen, diff, error, engineLoadFailed }: UseRayenImportReturn,
+  fill: RayenFillProgress,
+  canSync: boolean
+) {
+  const stage = execution?.stage;
+  const captureDate = stage ? rayenSyncExecutionDate(execution) : null;
+  const targetDate = captureDate ?? selectedDate ?? record?.date ?? null;
+  const historyTargetDate = record?.date ?? selectedDate ?? targetDate;
+  const persistedSync = record?.rayenSync;
+  const lastSync = persistedSync ? formatRayenLastSync(persistedSync) : null;
+  const settled =
+    !isPreviewOpen &&
+    stage?.type === 'needs_review' &&
+    stage.scope === 'post_commit' &&
+    persistedSync?.status === 'partial';
+  const flowStatus = {
+    canSync,
+    diff,
+    fill,
+    error: settled ? null : error,
+    engineLoadFailed,
+    hasPersistedSync: Boolean(lastSync),
+    persistedSync,
+    executionStage: settled ? null : stage,
+    targetDate,
+  };
+  return { historyTargetDate, lastSync, flowStatus };
+}
+
 export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   selectedDate,
   onReviewExit,
@@ -78,92 +111,61 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   );
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const sync = useRayenImport(selectedDate);
   const {
     policyStatus,
-    policyBlockReason,
-    execution,
-    diff,
     isPreviewOpen,
-    result,
-    error,
-    errorTechnicalDetail,
     isAdmin,
     staffingProposal,
     isStaffingProposalBusy,
     staffingProposalError,
-    refreshStaffingProposal,
     triggerImport,
-    confirm,
-    cancel,
-    confirmStaffingProposal,
-    dismissStaffingProposal,
-    engineHost,
-    preloadEngine,
-    engineLoadFailed,
-  } = useRayenImport(selectedDate);
-
-  // La política global llega por suscripción y parte en `loading`. Ningún intento puede
-  // consumirse antes de que esté confirmada: la compuerta de captura lo rechaza de inmediato,
-  // así que arrancar aquí sólo gasta la solicitud (el día recién creado quedaba con historial 0).
+  } = sync;
+  // Wait for the policy before consuming the automatic request for a newly created day.
   const policyReady = policyStatus === 'ready';
   const policyNotice =
-    policyBlockReason ?? (policyStatus === 'loading' ? 'La política aún se está cargando.' : null);
-
-  const record = useDailyRecordRecord();
+    sync.policyBlockReason ??
+    (policyStatus === 'loading' ? 'La política aún se está cargando.' : null);
+  const currentRecord = useDailyRecordRecord();
+  const selectedRecordIsCurrent = !selectedDate || currentRecord?.date === selectedDate;
+  const record = selectedRecordIsCurrent ? currentRecord : null;
   const fill = useRayenFillProgress();
   const extension = useRayenExtensionHealth();
   const refreshExtension = extension.refresh;
-  const selectedRecordIsCurrent = !selectedDate || record?.date === selectedDate;
-  const recordForSelectedDate = selectedRecordIsCurrent ? record : null;
-  const executionTargetDate = execution?.stage ? rayenSyncExecutionDate(execution) : null;
-  const targetDate = executionTargetDate ?? selectedDate ?? recordForSelectedDate?.date ?? null;
-  const historyTargetDate = recordForSelectedDate?.date ?? selectedDate ?? targetDate;
-
-  const lastSync = recordForSelectedDate?.rayenSync
-    ? formatRayenLastSync(recordForSelectedDate.rayenSync)
-    : null;
+  const checking = extension.connection === 'checking';
   const readyToStart =
     policyReady &&
     !policyNotice &&
     extension.canSync &&
-    extension.connection !== 'checking' &&
+    !checking &&
     !isPreviewOpen &&
     !isStaffingProposalBusy;
-  const canSync = readyToStart && !fill.running;
-  const settledReview =
-    !isPreviewOpen &&
-    execution?.stage?.type === 'needs_review' &&
-    execution.stage.scope === 'post_commit' &&
-    recordForSelectedDate?.rayenSync?.status === 'partial';
-  const flowStatus = {
-    canSync,
-    diff,
+  const { historyTargetDate, lastSync, flowStatus } = syncDay(
+    selectedDate,
+    record,
+    sync,
     fill,
-    error: settledReview ? null : error,
-    engineLoadFailed,
-    hasPersistedSync: Boolean(lastSync),
-    persistedSync: recordForSelectedDate?.rayenSync,
-    executionStage: settledReview ? null : execution?.stage,
-    targetDate,
-  };
+    readyToStart && !fill.running
+  );
+  const { targetDate, persistedSync } = flowStatus;
   const viewModel = buildRayenSyncBarViewModel(flowStatus);
   const mainWorking = viewModel.ariaBusy;
   // The shared single-flight lock can survive this view. It blocks duplicate writes without
   // rewriting a contextual terminal outcome as an active synchronization.
-  const captureBlocked = mainWorking || fill.running;
+  const syncBusy = mainWorking || checking;
   const syncProtected = useCensusSyncProtection();
-  const syncDisabled = !canSync || mainWorking || syncProtected;
-  const warmSync = syncDisabled ? undefined : preloadEngine;
-  const working = captureBlocked || isStaffingProposalBusy || syncProtected;
-  const history = recordForSelectedDate?.rayenSyncHistory ?? [];
-  const cases = React.useMemo(() => recoveryCases(recordForSelectedDate), [recordForSelectedDate]);
+  const syncDisabled = !flowStatus.canSync || mainWorking || syncProtected;
+  const warmSync = syncDisabled ? undefined : sync.preloadEngine;
+  const working = mainWorking || fill.running || isStaffingProposalBusy || syncProtected;
+  const history = record?.rayenSyncHistory ?? [];
+  const cases = React.useMemo(() => recoveryCases(record), [record]);
   const offerReview =
     cases.length > 0 &&
     !working &&
     !isPreviewOpen &&
     !staffingReviewOpen &&
     targetDate === historyTargetDate &&
-    execution?.stage?.type !== 'failed';
+    flowStatus.executionStage?.type !== 'failed';
   // Only warm the code when there is something to resolve. Opening still owns retry and errors.
   React.useEffect(() => {
     if (offerReview) void loadRecovery().catch(() => undefined);
@@ -233,16 +235,16 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
 
   useRayenAutoStartSync({
     autoStartRequestId,
-    canAutoStart: readyToStart && Boolean(recordForSelectedDate),
+    canAutoStart: readyToStart && Boolean(record),
     fill,
     onAutoStart: handleSync,
     onAutoStartHandled,
   });
-  const pendingChangeCount = countReviewChanges(diff);
+  const pendingChangeCount = isPreviewOpen && !sync.result ? countReviewChanges(sync.diff) : 0;
   const primaryActionLabel =
-    isPreviewOpen && !result && pendingChangeCount > 0
+    pendingChangeCount > 0
       ? `Revisar ${pendingChangeCount} cambio${pendingChangeCount === 1 ? '' : 's'}`
-      : isPreviewOpen && result
+      : isPreviewOpen && sync.result
         ? 'Revisar conflictos'
         : rayenPrimaryActionLabel(extension.connection, mainWorking);
 
@@ -250,10 +252,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   if (useChangedOnRender([staffingProposal]) && !staffingProposal) setStaffingReviewOpen(false);
 
   const handleConfirmStaffingProposal = async (): Promise<void> => {
-    if (await confirmStaffingProposal()) setStaffingReviewOpen(false);
+    if (await sync.confirmStaffingProposal()) setStaffingReviewOpen(false);
   };
   const handleDismissStaffingProposal = (): void => {
-    dismissStaffingProposal();
+    sync.dismissStaffingProposal();
     setStaffingReviewOpen(false);
   };
   const handleStaffingReview = async (): Promise<void> => {
@@ -271,7 +273,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         setConnectionMonitorOpen(true);
         return;
       }
-      const proposal = await refreshStaffingProposal();
+      const proposal = await sync.refreshStaffingProposal();
       if (proposal && current()) setStaffingReviewOpen(true);
     } finally {
       if (staffingCheck.current === attempt) staffingCheck.current = null;
@@ -327,11 +329,11 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
                   {...flowStatus}
                   viewModel={viewModel}
                   quietPartial={
-                    !!recordForSelectedDate?.rayenSync?.coverage?.issues?.length ||
-                    !!history.find(e => e.id === recordForSelectedDate?.rayenSync?.runId)
-                      ?.structuralReview?.issues?.length
+                    !!persistedSync?.coverage?.issues?.length ||
+                    !!history.find(e => e.id === persistedSync?.runId)?.structuralReview?.issues
+                      ?.length
                   }
-                  technicalDetail={isAdmin ? errorTechnicalDetail : null}
+                  technicalDetail={isAdmin ? sync.errorTechnicalDetail : null}
                   compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
                 />
               )}
@@ -401,24 +403,20 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             disabled={syncDisabled}
             onPointerEnter={warmSync}
             onFocus={warmSync}
-            aria-busy={mainWorking || extension.connection === 'checking'}
+            aria-busy={syncBusy}
             title={
-              // La política se antepone a la extensión: sin política confirmada
-              // la corrida no puede aplicar aunque Eloísa esté perfecta, y ese
-              // es el caso que gastaba la captura completa antes de fallar.
-              // `loading` también deshabilita, con su propio motivo: el clic
-              // prematuro sólo producía un error inmediato.
+              // Explain the policy block first, even when the extension is ready.
               policyNotice ??
               (fill.running && !mainWorking
                 ? 'Espera a que termine la lectura clínica en curso.'
-                : !extension.canSync && extension.connection !== 'checking'
+                : !extension.canSync && !checking
                   ? extension.message
                   : 'Sincronizar con Eloísa')
             }
             data-module="rayen-import"
             data-testid="rayen-import-button"
             className={`inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
-              mainWorking || extension.connection === 'checking'
+              syncBusy
                 ? 'disabled:cursor-progress'
                 : 'disabled:cursor-not-allowed disabled:opacity-70'
             }`}
@@ -426,11 +424,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             <RefreshCw
               size={13}
               strokeWidth={1.5}
-              className={
-                extension.connection === 'checking' && !mainWorking
-                  ? 'motion-safe:animate-spin'
-                  : undefined
-              }
+              className={checking && !mainWorking ? 'motion-safe:animate-spin' : undefined}
               aria-hidden="true"
             />
             {primaryActionLabel}
@@ -439,10 +433,10 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
       </div>
 
       <React.Suspense fallback={null}>
-        {reviewDay && recordForSelectedDate?.date === reviewDay && !isPreviewOpen && (
+        {reviewDay && record?.date === reviewDay && !isPreviewOpen && (
           <RayenRecoveryModal
             onReviewExit={onReviewExit}
-            record={recordForSelectedDate}
+            record={record}
             cases={cases}
             onClose={() => setReviewDay(null)}
           />
@@ -452,13 +446,13 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         <React.Suspense fallback={null}>
           <RayenImportPreviewModal
             isOpen
-            diff={diff}
-            stage={execution?.stage}
-            error={error}
-            isApplied={Boolean(result)}
+            diff={sync.diff}
+            stage={sync.execution?.stage}
+            error={sync.error}
+            isApplied={Boolean(sync.result)}
             targetDate={targetDate}
-            onConfirm={confirm}
-            onCancel={cancel}
+            onConfirm={sync.confirm}
+            onCancel={sync.cancel}
           />
         </React.Suspense>
       )}
@@ -471,7 +465,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             targetDate={historyTargetDate}
             onClose={closeHistory}
             onOpenDecisions={
-              recordForSelectedDate && !working
+              record && !working
                 ? () => {
                     closeHistory();
                     setReviewDay(historyTargetDate);
@@ -492,7 +486,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           />
         </React.Suspense>
       )}
-      {engineHost}
+      {sync.engineHost}
     </div>
   );
 };
