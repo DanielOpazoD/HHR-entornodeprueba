@@ -4,7 +4,10 @@ import {
   neonatalMaternalLookupRut,
   neonatalSourceRunIsMaternal,
 } from './neonatalMaternalLookupIdentity';
-import { isDischargedEncounter } from './censusReconciliationPredicates';
+import {
+  isDischargedEncounter,
+  isOccupiedCensusPatient as isOccupied,
+} from './censusReconciliationPredicates';
 import { Specialty } from '@/types/domain/patientClassification';
 import { isValidRut, normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -26,9 +29,6 @@ interface CurrentPatientRef {
 }
 
 type FindCurrentPatient = (encounter: RayenEncounter) => CurrentPatientRef | undefined;
-
-const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
 export const hasRegisteredClinicalCribRut = (patient: PatientData): boolean =>
   isValidRut(patient.rut ?? '');

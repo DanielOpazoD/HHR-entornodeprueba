@@ -43,33 +43,29 @@ const hasDistinctDischargedOccupant = (
 ): boolean => {
   const episode = String(identity.episodeId ?? '').trim();
   const run = normalizeRut(identity.run);
-  const comparisons = discharges.map(discharge => {
+  let distinct = false;
+  for (const discharge of discharges) {
     const dischargeEpisode = String(
       discharge.encounterId ?? discharge.source?.encounterId ?? ''
     ).trim();
-    if (episode && dischargeEpisode) return episode === dischargeEpisode ? 'same' : 'different';
-    // Un ocupante manual sin episodio (ingreso a mano) que egresa por el informe:
-    // el egreso no trae episodio y su ocupante esperado tampoco. Compararlo por
-    // RUN con el ingreso retenido (que sí trae episodio) es seguro solo si el apply
-    // podrá verificar esa identidad (RUN + sello de ingreso); antes quedaba
-    // «unknown» y el ingreso seguía bloqueado con la cama ya vacía (auditoría 02-09).
-    // Mismo RUN (readmisión a la cama que deja) sigue siendo 'same': el conflicto
-    // queda visible y el ingreso entra en la siguiente corrida, como antes.
-    if (episode || dischargeEpisode) {
-      if (!isVerifiableLegacyOccupant(discharge)) return 'unknown';
-      const expectedRun = normalizeRut(discharge.expectedOccupant?.rut);
+    if (episode && dischargeEpisode) {
+      if (episode === dischargeEpisode) return false;
+    } else {
       const dischargeRun = normalizeRut(discharge.rut);
-      // El reporte y la huella del ocupante deben identificar al mismo paciente.
-      // Ante una divergencia no inferimos que la cama quedó libre: el operador debe revisarla.
-      if (!expectedRun || !dischargeRun || expectedRun !== dischargeRun) return 'unknown';
-      if (!run) return 'unknown';
-      return run === expectedRun ? 'same' : 'different';
+      if (!run || !dischargeRun) continue;
+      // If only one episode is known, require the same manual admission stamp
+      // and document that apply can verify. Unknown evidence never frees a bed.
+      if (
+        (episode || dischargeEpisode) &&
+        (!isVerifiableLegacyOccupant(discharge) ||
+          normalizeRut(discharge.expectedOccupant?.rut) !== dischargeRun)
+      )
+        continue;
+      if (run === dischargeRun) return false;
     }
-    const dischargeRun = normalizeRut(discharge.rut);
-    if (!run || !dischargeRun) return 'unknown';
-    return run === dischargeRun ? 'same' : 'different';
-  });
-  return !comparisons.includes('same') && comparisons.includes('different');
+    distinct = true;
+  }
+  return distinct;
 };
 
 const isPlacementPatientDischarged = (
@@ -95,7 +91,7 @@ export const resolveReleasedBedPlacements = (
   discharges: DischargeEntry[],
   conflicts: ConflictEntry[]
 ): ReleasedBedPlacementResult => {
-  const claimedBeds = new Set([
+  const unavailable = new Set([
     ...admissions.map(entry => entry.bedId),
     ...moves.map(entry => entry.toBedId),
   ]);
@@ -105,83 +101,59 @@ export const resolveReleasedBedPlacements = (
     current.push(discharge);
     dischargesByBed.set(discharge.bedId, current);
   }
-  const candidatesByBed = new Map<string, ConflictEntry[]>();
-  const conflictsByBed = new Map<string, ConflictEntry[]>();
-  const canceledPlacements = new Set<ConflictEntry>();
+  const pending = new Map<string, ConflictEntry>();
+  const resolved = new Set<ConflictEntry>();
+  const released = new Set(moves.map(move => move.fromBedId));
   for (const conflict of conflicts) {
+    const { bedId } = conflict;
     const identity = identityOf(conflict);
+    // An episode already discharged no longer competes for the destination.
     if (identity && isPlacementPatientDischarged(identity, discharges)) {
-      // The administrative report is authoritative: an admission/move for the same episode is no
-      // longer pending placement and must not block another candidate for the released bed.
-      canceledPlacements.add(conflict);
+      resolved.add(conflict);
       continue;
     }
-    // Un conflicto de revisión (sin ingreso/traslado retenido) sobre el MISMO RUN que
-    // egresa de esa cama en este plan no veta la cama: el ocupante sale igual (p. ej. una
-    // fila válida y otra con fecha rota del mismo RUN). Sigue visible para el operador.
-    const reviewsDischargedOccupant =
-      !identity &&
-      Boolean(conflict.bedId) &&
-      (dischargesByBed.get(conflict.bedId ?? '') ?? []).some(
-        discharge =>
-          Boolean(normalizeRut(discharge.rut)) &&
-          isSameDocumentBeforeLetterRule(discharge.rut, conflict.rut)
-      );
-    if (conflict.bedId && !reviewsDischargedOccupant) {
-      const bedConflicts = conflictsByBed.get(conflict.bedId) ?? [];
-      bedConflicts.push(conflict);
-      conflictsByBed.set(conflict.bedId, bedConflicts);
-    }
+    if (!bedId || unavailable.has(bedId)) continue;
+    const departures = dischargesByBed.get(bedId) ?? [];
+    // A review for the departing occupant stays visible without blocking their replacement.
     if (
-      conflict.code !== 'occupied-local-bed' ||
-      !conflict.bedId ||
-      (!conflict.blockedAdmission && !conflict.blockedMove)
+      !identity &&
+      departures.some(
+        entry => normalizeRut(entry.rut) && isSameDocumentBeforeLetterRule(entry.rut, conflict.rut)
+      )
     )
       continue;
-    const current = candidatesByBed.get(conflict.bedId) ?? [];
-    current.push(conflict);
-    candidatesByBed.set(conflict.bedId, current);
+    // Any other conflict or second claimant vetoes this bed, regardless of order.
+    if (!identity || conflict.code !== 'occupied-local-bed' || pending.has(bedId)) {
+      pending.delete(bedId);
+      unavailable.add(bedId);
+      continue;
+    }
+    pending.set(bedId, conflict);
+    if (departures.length && hasDistinctDischargedOccupant(identity, departures))
+      released.add(bedId);
   }
 
-  const promoted = new Set<ConflictEntry>();
   const resolvedAdmissions = [...admissions];
-  const resolvedMoves = [...moves];
   const promotedMoves: MoveEntry[] = [];
-  const releasedByMove = new Set(moves.map(move => move.fromBedId));
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const [bedId, candidates] of candidatesByBed) {
-      const candidate = candidates.length === 1 ? candidates[0] : undefined;
-      if (!candidate || promoted.has(candidate)) continue;
-      const identity = identityOf(candidate);
-      const hasSiblingConflict = (conflictsByBed.get(bedId) ?? []).some(
-        conflict => conflict !== candidate
-      );
-      const released =
-        releasedByMove.has(bedId) ||
-        Boolean(
-          identity && hasDistinctDischargedOccupant(identity, dischargesByBed.get(bedId) ?? [])
-        );
-      if (!identity || hasSiblingConflict || claimedBeds.has(bedId) || !released) continue;
+  let previousCount: number;
+  do {
+    previousCount = promotedMoves.length;
+    for (const [bedId, candidate] of pending) {
+      if (!released.has(bedId)) continue;
       if (candidate.blockedAdmission) {
         resolvedAdmissions.push(candidate.blockedAdmission);
       } else if (candidate.blockedMove) {
-        resolvedMoves.push(candidate.blockedMove);
         promotedMoves.push(candidate.blockedMove);
-        releasedByMove.add(candidate.blockedMove.fromBedId);
-      } else continue;
-      claimedBeds.add(bedId);
-      promoted.add(candidate);
-      changed = true;
+        released.add(candidate.blockedMove.fromBedId);
+      }
+      pending.delete(bedId);
+      resolved.add(candidate);
     }
-  }
+  } while (promotedMoves.length !== previousCount);
   return {
     admissions: resolvedAdmissions,
-    moves: resolvedMoves,
+    moves: [...moves, ...promotedMoves],
     promotedMoves,
-    conflicts: conflicts.filter(
-      conflict => !promoted.has(conflict) && !canceledPlacements.has(conflict)
-    ),
+    conflicts: conflicts.filter(conflict => !resolved.has(conflict)),
   };
 };

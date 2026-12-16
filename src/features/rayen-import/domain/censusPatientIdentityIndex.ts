@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -28,9 +29,6 @@ export const matchesCensusEpisodeIdentity = (
         stored.admissionDate === incoming.admissionDate &&
         stored.admissionTime === incoming.admissionTime
       );
-
-const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
 export interface CurrentPatientRef {
   bedId: string;

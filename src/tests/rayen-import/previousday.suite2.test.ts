@@ -240,8 +240,8 @@ describe('principalBedMovePlan', () => {
       ).toEqual([admission]);
     });
 
+    const occupied = { NEO1: patientAt(encounter(), 'NEO1'), H2C2: patientAt(encounter(), 'H2C2') };
     it('supports a chain ending in a free bed and a closed swap', () => {
-      const occupied = new Set(['NEO1', 'H2C2']);
       expect(
         feasiblePrincipalMoveSourceBedIds(
           [
@@ -269,7 +269,7 @@ describe('principalBedMovePlan', () => {
             { sourceBedId: 'NEO1', targetBedId: 'H2C2' },
             { sourceBedId: 'H2C2', targetBedId: 'H2C1' },
           ],
-          new Set(['NEO1', 'H2C2', 'H2C1'])
+          { ...occupied, H2C1: patientAt(encounter(), 'H2C1') }
         )
       ).toEqual(new Set());
       expect(
@@ -278,7 +278,7 @@ describe('principalBedMovePlan', () => {
             { sourceBedId: 'NEO1', targetBedId: 'H2C2' },
             { sourceBedId: 'H2C1', targetBedId: 'H2C2' },
           ],
-          new Set(['NEO1', 'H2C1'])
+          { NEO1: occupied.NEO1, H2C1: patientAt(encounter(), 'H2C1') }
         )
       ).toEqual(new Set());
     });

@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { DischargeData, TransferData } from '@/types/domain/movements';
@@ -35,9 +36,6 @@ export interface CollisionApplyResult {
   resolutionReceipts: RayenBedCollisionResolutionReceipt[];
   consumedDischarges: DischargeEntry[];
 }
-
-const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  Boolean(patient?.patientName?.trim() && !patient.isBlocked);
 
 const isBlocked = (patient: PatientData | undefined): boolean => Boolean(patient?.isBlocked);
 

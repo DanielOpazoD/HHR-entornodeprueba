@@ -1,3 +1,4 @@
+import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
@@ -24,9 +25,6 @@ interface CurrentClinicalCribRef {
   parentBedId: string;
   patient: PatientData;
 }
-
-const isOccupied = (patient: PatientData | undefined): patient is PatientData =>
-  !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
 const preserveExistingCribIdentity = (
   current: PatientData,

@@ -134,6 +134,20 @@ describe('applyCensusImportDiff', () => {
       },
     });
     expect(result.record.beds.CH5C1).toBeUndefined();
+
+    // If the mother could not move, the newborn must not attach to the new occupant.
+    const original = makeRecord({ H1C2: { ...parent, bedId: 'H1C2' } });
+    const { diff: plan } = planRayenCensusImport({
+      current: original,
+      snapshot: snapshotOf([mother, newborn]),
+      reference: REFERENCE,
+    });
+    expect(plan.moves).toHaveLength(1);
+    expect(plan.updates).toHaveLength(1);
+    original.beds.H5C1 = { ...parent, clinicalEpisodeId: 'replacement' };
+    const stale = applyCensusImportDiff(original, plan, makeCtx());
+    expect(stale.record.beds).toEqual(original.beds);
+    expect(stale.skipped.map(op => op.kind)).toEqual(['move', 'update']);
   });
 
   it('applies a move, freeing the source bed', () => {
@@ -326,11 +340,12 @@ describe('applyCensusImportDiff', () => {
     expect(result.record.transfers[0]?.time).toBe('19:53');
   });
 
-  it('never overwrites an occupied bed (defensive skip)', () => {
+  it.each([false, true])('never overwrites an unavailable bed (blocked %s)', isBlocked => {
     const occupant: PatientData = {
       ...EMPTY_PATIENT,
       bedId: 'H1C2',
-      patientName: 'Ocupante',
+      patientName: isBlocked ? '' : 'Ocupante',
+      isBlocked,
       rut: '9.999.999-9',
     };
     const diff = makeDiff({
@@ -354,8 +369,10 @@ describe('applyCensusImportDiff', () => {
     });
     const result = applyCensusImportDiff(makeRecord({ H1C2: occupant }), diff, makeCtx());
     expect(result.applied.admissions).toBe(0);
-    expect(result.skipped).toEqual([{ kind: 'admission', bedId: 'H1C2', reason: 'Cama ocupada.' }]);
-    expect(result.record.beds.H1C2.patientName).toBe('Ocupante');
+    expect(result.skipped).toEqual([
+      { kind: 'admission', bedId: 'H1C2', reason: isBlocked ? 'Cama bloqueada.' : 'Cama ocupada.' },
+    ]);
+    expect(result.record.beds.H1C2).toEqual(occupant);
   });
 
   it('logs a never-synced report egreso into discharges[] without touching any bed', () => {

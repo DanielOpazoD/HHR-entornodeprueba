@@ -17,7 +17,6 @@ import {
   feasiblePrincipalMoveSourceBedIds,
   finalizeAdmissionsAgainstAcceptedMoves,
   occupiedLocalBedConflict,
-  planVerifiedClosedBedMove,
   unverifiedCmaAliasConflict,
 } from './principalBedMovePlan';
 import {
@@ -31,10 +30,7 @@ import {
   shouldReconcileAsPrincipal,
 } from './clinicalCribPlacementPolicy';
 import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
-import {
-  appendActiveBedPlacementIntents,
-  reconcileActiveBedAssignments,
-} from './gestionCamasActiveBedPolicy';
+import { activeBedPlacements } from './gestionCamasActiveBedPolicy';
 import { createEmptyCensusImportDiff } from './censusImportDiffFactory';
 import { preparePavilionRecoverySyncScope } from './pavilionRecoverySyncPolicy';
 import { mapRayenBed } from '../mapping/bedMapping';
@@ -69,7 +65,6 @@ export const reconcileCensus = (
   const consumedBedIds = new Set<string>();
   const confirmedPrincipalBedIds = new Set<string>();
   const claimedTargets = new Map<string, string>(); // incoming admission/transfer targets
-  let feasibleMoveSourceBedIds: ReadonlySet<string> = new Set();
   const claimTarget = (bedId: string, patientName: string, source: RayenEncounter): boolean => {
     const existing = claimedTargets.get(bedId);
     if (existing) {
@@ -84,25 +79,6 @@ export const reconcileCensus = (
       return false;
     }
     claimedTargets.set(bedId, patientName);
-    return true;
-  };
-  // CMA provenance remains available for first-sync review; it does not imply an egreso.
-  const tryAdmit = (
-    encounter: RayenEncounter,
-    patient: PatientData,
-    bedId: string,
-    isCmaSource: boolean
-  ): boolean => {
-    if (!claimTarget(bedId, patient.patientName, encounter)) return false;
-    const conflict = occupiedLocalBedConflict(current, bedId, patient, encounter);
-    if (conflict && !feasibleMoveSourceBedIds.has(bedId)) {
-      diff.conflicts.push({
-        ...conflict,
-        blockedAdmission: { bedId, patient, isCma: isCmaSource, source: encounter },
-      });
-      return false;
-    }
-    diff.admissions.push({ bedId, patient, isCma: isCmaSource, source: encounter });
     return true;
   };
   const activeScope = preparePavilionRecoverySyncScope(
@@ -214,16 +190,52 @@ export const reconcileCensus = (
       targetBedId: encounter.verifiedBedPlacement && mapped.bedId ? mapped.bedId : match.bedId,
     });
   }
-  appendActiveBedPlacementIntents(
-    current,
-    snapshotEpisodeIds,
-    activeBedByEpisode,
-    principalPlacementIntents
-  );
-  feasibleMoveSourceBedIds = feasiblePrincipalMoveSourceBedIds(
+  const assignments = activeBedPlacements(current, snapshotEpisodeIds, activeBedByEpisode);
+  principalPlacementIntents.push(...assignments);
+  const feasibleMoveSourceBedIds = feasiblePrincipalMoveSourceBedIds(
     principalPlacementIntents,
-    occupiedBedIds
+    current.beds
   );
+  const tryMove = (
+    fromBedId: string,
+    toBedId: string,
+    patient: PatientData,
+    source: RayenEncounter
+  ) => {
+    if (!claimTarget(toBedId, patient.patientName, source)) return false;
+    if (!feasibleMoveSourceBedIds.has(fromBedId)) {
+      diff.conflicts.push(
+        blockedPrincipalMoveConflict(current, fromBedId, toBedId, patient, source)
+      );
+      return false;
+    }
+    diff.moves.push({
+      fromBedId,
+      toBedId,
+      rut: patient.rut,
+      patientName: patient.patientName,
+      source,
+    });
+    confirmedPrincipalBedIds.add(toBedId);
+    return true;
+  };
+  // CMA provenance remains available for first-sync review; it does not imply an egreso.
+  const tryAdmit = (
+    source: RayenEncounter,
+    patient: PatientData,
+    bedId: string,
+    isCma: boolean
+  ) => {
+    if (!claimTarget(bedId, patient.patientName, source)) return;
+    const admission = { bedId, patient, isCma, source };
+    const conflict = occupiedLocalBedConflict(current, bedId, patient, source);
+    if (conflict && !feasibleMoveSourceBedIds.has(bedId)) {
+      diff.conflicts.push({ ...conflict, blockedAdmission: admission });
+      return;
+    }
+    diff.admissions.push(admission);
+    confirmedPrincipalBedIds.add(bedId);
+  };
   const retainedClosedCribs: typeof activeMapped = [];
   const trackClinicalClosure = (bedId: string, patient: PatientData, encounter: RayenEncounter) => {
     const documentType =
@@ -294,37 +306,24 @@ export const reconcileCensus = (
         }
       } else if (hasUnverifiedCmaAliasIdentity(match, bedId, patient)) {
         diff.conflicts.push(unverifiedCmaAliasConflict(match.bedId, patient, encounter));
-      } else if (claimTarget(bedId, patient.patientName, encounter)) {
-        if (!feasibleMoveSourceBedIds.has(match.bedId)) {
-          diff.conflicts.push(
-            blockedPrincipalMoveConflict(current, match.bedId, bedId, patient, encounter)
-          );
-          continue;
-        }
-        diff.moves.push({
-          fromBedId: match.bedId,
-          toBedId: bedId,
-          rut: patient.rut,
-          patientName: patient.patientName,
-          source: encounter,
-        });
-        confirmedPrincipalBedIds.add(bedId);
+      } else {
+        tryMove(match.bedId, bedId, patient, encounter);
       }
       continue;
     }
     if (admittedAfterCensusDay(encounter, censusDay)) continue;
-    if (tryAdmit(encounter, patient, bedId, mapped.isCma)) confirmedPrincipalBedIds.add(bedId);
+    tryAdmit(encounter, patient, bedId, mapped.isCma);
   }
-  reconcileActiveBedAssignments({
-    current,
-    snapshotEpisodeIds,
-    activeBedByEpisode,
-    consumedBedIds,
-    feasibleMoveSourceBedIds,
-    diff,
-    claimTarget,
-    confirmedPrincipalBedIds,
-  });
+  for (const { sourceBedId, targetBedId, patient, source } of assignments) {
+    if (consumedBedIds.has(sourceBedId)) continue;
+    consumedBedIds.add(sourceBedId);
+    if (sourceBedId !== targetBedId) {
+      tryMove(sourceBedId, targetBedId, patient, source);
+    } else if (claimTarget(targetBedId, patient.patientName, source)) {
+      confirmedPrincipalBedIds.add(targetBedId);
+      diff.unchangedCount += 1;
+    }
+  }
   // Clinical closure never vacates a bed; Gestión de Camas must confirm statistical discharge.
   const closedMapped = prepareActiveClinicalPlacements(
     current,
@@ -394,24 +393,12 @@ export const reconcileCensus = (
       consumedBedIds.add(match.bedId);
       const verifiedTargetBedId =
         encounter.verifiedBedPlacement && !retainedClosures.has(match.bedId) ? mapped.bedId : null;
-      const targetClaimed =
-        !!verifiedTargetBedId && verifiedTargetBedId !== match.bedId
-          ? claimTarget(verifiedTargetBedId, match.patient.patientName, encounter)
-          : false;
-      const placement = planVerifiedClosedBedMove({
-        current,
-        encounter,
-        patient: match.patient,
-        sourceBedId: match.bedId,
-        targetBedId: verifiedTargetBedId,
-        targetClaimed,
-        feasibleMoveSourceBedIds,
-      });
-      if (placement.move) {
-        diff.moves.push(placement.move);
-        confirmedPrincipalBedIds.add(placement.retainedBedId);
-      }
-      if (placement.conflict) diff.conflicts.push(placement.conflict);
+      const retainedBedId =
+        verifiedTargetBedId &&
+        verifiedTargetBedId !== match.bedId &&
+        tryMove(match.bedId, verifiedTargetBedId, match.patient, encounter)
+          ? verifiedTargetBedId
+          : match.bedId;
       // Old Ficha responses may omit room/bed on closure. An omitted location is compatible with
       // the matched local patient. A different location is accepted only when the official patient
       // flow report confirms it; otherwise the local placement stays review-gated.
@@ -419,7 +406,7 @@ export const reconcileCensus = (
         confirmedPrincipalBedIds.add(match.bedId);
       }
       const ownRut = newbornOwnRut(match.patient);
-      if (!placement.move && ownRut !== match.patient.rut) {
+      if (retainedBedId === match.bedId && ownRut !== match.patient.rut) {
         // A closed newborn keeps its bed but not a number that cannot be its own document.
         const patient = { ...match.patient, rut: ownRut };
         diff.updates.push({
@@ -431,7 +418,7 @@ export const reconcileCensus = (
           source: encounter,
         });
       }
-      trackClinicalClosure(placement.retainedBedId, match.patient, encounter);
+      trackClinicalClosure(retainedBedId, match.patient, encounter);
       continue;
     }
     // A movement already recorded in HHR remains an explicit local decision. Otherwise, restore
@@ -442,7 +429,7 @@ export const reconcileCensus = (
     if (bedId) {
       // Evidence belongs to the episode even when a replacement already occupies its old bed.
       trackClinicalClosure(bedId, patient, encounter);
-      if (tryAdmit(encounter, patient, bedId, mapped.isCma)) confirmedPrincipalBedIds.add(bedId);
+      tryAdmit(encounter, patient, bedId, mapped.isCma);
     }
   }
   const finalizedAdmissions = finalizeAdmissionsAgainstAcceptedMoves(

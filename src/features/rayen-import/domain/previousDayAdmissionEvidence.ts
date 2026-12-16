@@ -6,9 +6,11 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenCensusSnapshot, RayenEncounter } from '../contracts/rayenSnapshot';
 import { assertPreviousCensusDate } from './rayenPlanningStop';
 import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
-import { isOccupied } from './applyCensusImportDiff';
 import { clinicalAdmissionDay } from './censusDayPolicy';
-import { isDischargedEncounter } from './censusReconciliationPredicates';
+import {
+  isDischargedEncounter,
+  isOccupiedCensusPatient as isOccupied,
+} from './censusReconciliationPredicates';
 import {
   isPatientPreviousNightRollover,
   isPreviousNightRollover,
