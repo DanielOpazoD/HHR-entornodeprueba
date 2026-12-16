@@ -24,20 +24,13 @@ import { getAttributedAuthors } from '@/features/handoff/services/attributionSer
 import { resolveHandoffShiftStaff } from '@/services/staff/dailyRecordStaffing';
 import { resolveHandoffDocumentTitleLabel } from '@/shared/handoff/handoffPresentation';
 import type { BedDefinition } from '@/types/domain/beds';
-import type { ClinicalEvent } from '@/types/domain/patient';
 import { DEFAULT_SHIFT_SCHEDULE, getShiftSchedule } from '@/utils/clinicalDayUtils';
 import {
-  appendClinicalEvent,
-  buildAddedClinicalEvent,
-  buildClinicalEventAuditPayload,
-  buildClinicalEventSuccessFeedback,
   buildNursingNoteChange,
-  removeClinicalEventFromList,
   resolveHandoffAuditDescriptor,
   resolveHandoffTableHeaderClass,
   resolveHandoffTitle,
   resolveNursingNoteField,
-  updateClinicalEventList,
 } from '@/features/handoff/controllers/handoffViewController';
 import { getVisibleHandoffBeds, shouldShowHandoffPatient } from '@/domain/handoff/handoffReport';
 import type { HandoffClinicalEventActions } from '../components/handoffRowContracts';
@@ -95,22 +88,33 @@ export const useHandoffViewScreenModel = ({
         : false,
     [recordDate, recordBeds, selectedShift]
   );
-  const hasAnyPatients = useMemo(
-    () => visibleBeds.some(bed => shouldShowPatient(bed.id)),
-    [visibleBeds, shouldShowPatient]
+  const { nurses, nurseName, nursesDayShift, nursesNightShift, handoffNightReceives } =
+    record ?? {};
+  const { delivers: deliversList, receives: receivesList } = useMemo(
+    () =>
+      resolveHandoffShiftStaff(
+        hasRecord
+          ? {
+              nurses: nurses ?? EMPTY_STRING_ARRAY,
+              nurseName,
+              nursesDayShift,
+              nursesNightShift,
+              handoffNightReceives,
+            }
+          : null,
+        selectedShift
+      ),
+    [
+      hasRecord,
+      nurses,
+      nurseName,
+      nursesDayShift,
+      nursesNightShift,
+      handoffNightReceives,
+      selectedShift,
+    ]
   );
-  const resolvedShiftStaff = resolveHandoffShiftStaff(record, selectedShift);
-  const deliversKey = resolvedShiftStaff.delivers.join('\0');
-  const receivesKey = resolvedShiftStaff.receives.join('\0');
-  const deliversList = useMemo(
-    () => (deliversKey ? deliversKey.split('\0') : EMPTY_STRING_ARRAY),
-    [deliversKey]
-  );
-  const receivesList = useMemo(
-    () => (receivesKey ? receivesKey.split('\0') : EMPTY_STRING_ARRAY),
-    [receivesKey]
-  );
-  const tensList = useMemo(() => rawTensList || EMPTY_STRING_ARRAY, [rawTensList]);
+  const tensList = rawTensList || EMPTY_STRING_ARRAY;
   const auditDescriptor = useMemo(
     () => resolveHandoffAuditDescriptor(selectedShift),
     [selectedShift]
@@ -193,108 +197,53 @@ export const useHandoffViewScreenModel = ({
     ]
   );
 
-  // ========== CLINICAL EVENTS ==========
-  const handleClinicalEventAdd = useCallback(
-    async (bedId: string, event: Omit<ClinicalEvent, 'id' | 'createdAt'>) => {
-      const currentRecord = readHandoffDay();
-      if (!currentRecord) return;
-      const patient = currentRecord.beds[bedId];
-      if (!patient) return;
-
-      const newEvent = buildAddedClinicalEvent(
-        event,
-        () => crypto.randomUUID(),
-        () => new Date().toISOString()
-      );
-      const saved = await updatePatientMultiple(bedId, {
-        clinicalEvents: appendClinicalEvent(patient, newEvent),
-      });
-      if (!saved) return;
-
-      const auditPayload = buildClinicalEventAuditPayload(
-        'CLINICAL_EVENT_ADDED',
-        bedId,
-        event.name,
-        currentRecord.date
-      );
-      const successFeedback = buildClinicalEventSuccessFeedback(event.name);
-
-      logDebouncedEvent(
-        auditPayload.action,
-        auditPayload.entityType,
-        auditPayload.entityId,
-        auditPayload.details,
-        auditPayload.patientRut,
-        auditPayload.recordDate,
-        auditPayload.authors,
-        auditPayload.waitMs
-      );
-
-      success(successFeedback.title, successFeedback.description);
-    },
-    [logDebouncedEvent, readHandoffDay, success, updatePatientMultiple]
-  );
-
-  const handleClinicalEventUpdate = useCallback(
-    (bedId: string, eventId: string, data: Partial<ClinicalEvent>) => {
-      const currentRecord = readHandoffDay();
-      if (!currentRecord) return;
-      const patient = currentRecord.beds[bedId];
-      if (!patient || !patient.clinicalEvents) return;
-
-      void updatePatientMultiple(bedId, {
-        clinicalEvents: updateClinicalEventList(patient, eventId, data),
-      });
-    },
-    [readHandoffDay, updatePatientMultiple]
-  );
-
-  const handleClinicalEventDelete = useCallback(
-    async (bedId: string, eventId: string) => {
-      const currentRecord = readHandoffDay();
-      if (!currentRecord) return;
-      const patient = currentRecord.beds[bedId];
-      if (!patient || !patient.clinicalEvents) return;
-
-      const { nextEvents, deletedEvent } = removeClinicalEventFromList(patient, eventId);
-      const saved = await updatePatientMultiple(bedId, { clinicalEvents: nextEvents });
-      if (!saved) return;
-
-      if (deletedEvent) {
-        const auditPayload = buildClinicalEventAuditPayload(
-          'CLINICAL_EVENT_DELETED',
-          bedId,
-          deletedEvent.name,
-          currentRecord.date
-        );
-        logDebouncedEvent(
-          auditPayload.action,
-          auditPayload.entityType,
-          auditPayload.entityId,
-          auditPayload.details,
-          auditPayload.patientRut,
-          auditPayload.recordDate,
-          auditPayload.authors,
-          auditPayload.waitMs
-        );
-      }
-    },
-    [logDebouncedEvent, readHandoffDay, updatePatientMultiple]
-  );
-
-  // Who may open this screen and edit it is decided once, by the router's access predicate
-  // (`readOnly`); a read-only screen offers no clinical event actions.
-  const clinicalEventActions: HandoffClinicalEventActions = useMemo(
-    () =>
-      readOnly
-        ? {}
-        : {
-            onAdd: handleClinicalEventAdd,
-            onUpdate: handleClinicalEventUpdate,
-            onDelete: handleClinicalEventDelete,
-          },
-    [readOnly, handleClinicalEventAdd, handleClinicalEventDelete, handleClinicalEventUpdate]
-  );
+  const clinicalEventActions = useMemo<HandoffClinicalEventActions>(() => {
+    if (readOnly) return {};
+    const audit = (
+      action: 'CLINICAL_EVENT_ADDED' | 'CLINICAL_EVENT_DELETED',
+      bedId: string,
+      name: string,
+      date: string
+    ) =>
+      logDebouncedEvent(action, 'patient', bedId, { event: name }, bedId, date, undefined, 10000);
+    return {
+      async onAdd(bedId, event) {
+        const day = readHandoffDay();
+        if (!day) return;
+        const patient = day.beds[bedId];
+        if (!patient) return;
+        const added = { ...event, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+        const saved = await updatePatientMultiple(bedId, {
+          clinicalEvents: [...(patient.clinicalEvents ?? []), added],
+        });
+        if (!saved) return;
+        audit('CLINICAL_EVENT_ADDED', bedId, added.name, day.date);
+        success('Evento agregado', `Se ha registrado el evento: ${added.name}`);
+      },
+      onUpdate(bedId, eventId, data) {
+        const events = readHandoffDay()?.beds[bedId]?.clinicalEvents;
+        if (!events) return;
+        const index = events.findIndex(event => event.id === eventId);
+        const original = events[index];
+        if (!original) return;
+        const clinicalEvents = [...events];
+        clinicalEvents[index] = { ...original, ...data };
+        void updatePatientMultiple(bedId, { clinicalEvents });
+      },
+      async onDelete(bedId, eventId) {
+        const day = readHandoffDay();
+        if (!day) return;
+        const events = day.beds[bedId]?.clinicalEvents;
+        if (!events) return;
+        const deleted = events.find(event => event.id === eventId);
+        if (!deleted) return;
+        const saved = await updatePatientMultiple(bedId, {
+          clinicalEvents: events.filter(event => event.id !== eventId),
+        });
+        if (saved) audit('CLINICAL_EVENT_DELETED', bedId, deleted.name, day.date);
+      },
+    };
+  }, [readOnly, readHandoffDay, updatePatientMultiple, logDebouncedEvent, success]);
 
   return {
     record,
@@ -306,7 +255,6 @@ export const useHandoffViewScreenModel = ({
     deliversList,
     receivesList,
     tensList,
-    hasAnyPatients,
     visibleBeds,
     selectedShift,
     setSelectedShift,

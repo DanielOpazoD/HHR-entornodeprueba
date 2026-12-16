@@ -1,3 +1,4 @@
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { summarizeBackupImportOutcome } from '@/features/admin/services/dataMaintenanceService';
 import { resolveDisplayedMinsalStats } from '@/features/analytics/controllers/minsalAnalyticsPresentationController';
 import {
@@ -14,10 +15,7 @@ import {
   getDailyRecordQueryKey,
   prefetchPreviousDailyRecord,
 } from '@/hooks/controllers/dailyRecordQueryController';
-import {
-  buildBackupHandoffConfirmDescriptor,
-  formatBackupExportDate,
-} from '@/hooks/controllers/exportManagerConfirmController';
+import { buildBackupHandoffConfirmDescriptor } from '@/hooks/controllers/exportManagerActions';
 import {
   buildExportCsvNotification,
   buildExportJsonNotification,
@@ -93,9 +91,9 @@ describe('hookPolicyAndFeedbackControllers', () => {
     });
   });
 
-  describe('exportManagerConfirmController', () => {
+  describe('exportManagerActions', () => {
     it('reverses YYYY-MM-DD into DD-MM-YYYY', () => {
-      expect(formatBackupExportDate('2026-05-03')).toBe('03-05-2026');
+      expect(formatDateDDMMYYYY('2026-05-03')).toBe('03-05-2026');
     });
 
     it('builds the "Guardar" prompt for the first archive', () => {

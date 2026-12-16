@@ -185,7 +185,6 @@ describe('HandoffRow', () => {
           onNoteChange={onNoteChange}
           tableHeaderClass="bg-slate-50"
           readOnly={false}
-          hasAnyPatients={true}
           shouldShowPatient={shouldShowPatient}
           clinicalEventActions={{ onAdd: vi.fn(), onUpdate: vi.fn(), onDelete: vi.fn() }}
         />
@@ -257,7 +256,6 @@ describe('HandoffRow', () => {
             onNoteChange={onNoteChange}
             tableHeaderClass="bg-slate-50"
             readOnly={false}
-            hasAnyPatients={true}
             shouldShowPatient={shouldShowPatient}
           />
         </DailyRecordProvider>
@@ -325,7 +323,6 @@ describe('HandoffRow', () => {
             onNoteChange={onNoteChange}
             tableHeaderClass="bg-slate-50"
             readOnly={false}
-            hasAnyPatients={true}
             shouldShowPatient={shouldShowPatient}
           />
         </DailyRecordProvider>
@@ -383,7 +380,6 @@ describe('HandoffRow', () => {
             onNoteChange={onNoteChange}
             tableHeaderClass="bg-slate-50"
             readOnly={false}
-            hasAnyPatients={true}
             shouldShowPatient={() => true}
           />
         </DailyRecordProvider>
@@ -452,7 +448,6 @@ describe('HandoffRow', () => {
             onNoteChange={vi.fn()}
             tableHeaderClass="bg-slate-50"
             readOnly={false}
-            hasAnyPatients={true}
             shouldShowPatient={() => true}
           />
         </DailyRecordProvider>

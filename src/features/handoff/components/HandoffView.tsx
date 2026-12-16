@@ -139,7 +139,6 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
     deliversList,
     receivesList,
     tensList,
-    hasAnyPatients,
     visibleBeds,
     selectedShift,
     setSelectedShift,
@@ -188,7 +187,6 @@ const HandoffViewContent: React.FC<HandoffViewContentProps> = ({
         onNoteChange={handleNursingNoteChange}
         tableHeaderClass={tableHeaderClass}
         readOnly={effectiveReadOnly}
-        hasAnyPatients={hasAnyPatients}
         shouldShowPatient={shouldShowPatient}
         clinicalEventActions={clinicalEventActions}
         selectedShift={selectedShift}

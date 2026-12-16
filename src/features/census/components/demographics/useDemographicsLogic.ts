@@ -1,45 +1,20 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
 import { useAuditContext } from '@/context/AuditContext';
-import {
-  DemographicSubset,
-  LocalDemographicsState,
-  Insurance,
-  Origin,
-  BiologicalSex,
-} from './types';
+import type { DemographicsModalProps, LocalDemographicsState } from './types';
 import type { AdmissionOrigin } from '@/types/domain/patient';
 import {
   buildLocalData,
   composeFullName,
   calculateFormattedAge,
-  hasMeaningfulLocalDemographics,
-  resolveRequiredDemographicsCompletion,
+  hasMeaningfulDemographicSubset,
+  missingDemographics,
 } from './utils';
 import { normalizeNameSpacing } from '@/utils/legacyNameParts';
-import type { PatientData } from '@/types/domain/patient';
-
-interface UseDemographicsLogicProps {
-  data: DemographicSubset;
-  isClinicalCribPatient: boolean;
-  isOpen: boolean;
-  bedId: string;
-  recordDate: string;
-  onSave: (updatedFields: Partial<PatientData>) => void;
-  onClose: () => void;
-  onEmptySave?: () => void;
-  requiresCompleteDemographics?: boolean;
-}
-
-// El guardado demográfico es ESTRICTAMENTE estructural: nunca incluye campos
-// de autoridad clínica (pathology/diagnóstico, especialidad, etc.). Incluir
-// pathology mezclaba autoridades → la separación rechazaba TODO guardado
-// demográfico (409 sistemático) y el auto-merge posterior podía perder el
-// diagnóstico. El diagnóstico se edita solo en su campo del censo, por su
-// canal clínico.
+// Save structural fields only. Diagnosis and specialty use separate clinical writes.
 export const useDemographicsLogic = ({
   data,
-  isClinicalCribPatient,
+  isClinicalCribPatient = false,
   isOpen,
   bedId,
   recordDate,
@@ -47,7 +22,7 @@ export const useDemographicsLogic = ({
   onClose,
   onEmptySave,
   requiresCompleteDemographics = false,
-}: UseDemographicsLogicProps) => {
+}: DemographicsModalProps) => {
   const { logPatientView } = useAuditContext();
   const [localData, setLocalData] = useState<LocalDemographicsState>(() =>
     buildLocalData(data, isClinicalCribPatient)
@@ -62,47 +37,29 @@ export const useDemographicsLogic = ({
 
   const isProvisionalRnMode = isClinicalCribPatient && localData.identityStatus === 'provisional';
 
-  const displayName = useMemo(() => {
-    if (isProvisionalRnMode) {
-      return normalizeNameSpacing(localData.provisionalName) || 'RN provisional';
-    }
-    return (
-      composeFullName(localData.firstName, localData.lastName, localData.secondLastName) ||
-      normalizeNameSpacing(data.patientName || '') ||
-      'Paciente Nuevo'
-    );
-  }, [
-    data.patientName,
-    isProvisionalRnMode,
-    localData.firstName,
-    localData.lastName,
-    localData.provisionalName,
-    localData.secondLastName,
-  ]);
-
+  const patientName = isProvisionalRnMode
+    ? normalizeNameSpacing(localData.provisionalName)
+    : composeFullName(localData.firstName, localData.lastName, localData.secondLastName);
+  const displayName =
+    patientName ||
+    (isProvisionalRnMode
+      ? 'RN provisional'
+      : normalizeNameSpacing(data.patientName || '') || 'Paciente Nuevo');
   const displayRut = isProvisionalRnMode
     ? 'Sin RUT (RN provisional)'
     : localData.rut || 'RUT No especificado';
-
-  const requiredCompletion = useMemo(
-    () =>
-      requiresCompleteDemographics
-        ? resolveRequiredDemographicsCompletion(localData, isProvisionalRnMode)
-        : { isComplete: true, missingFields: [] },
-    [isProvisionalRnMode, localData, requiresCompleteDemographics]
-  );
-
-  const requiredCompletionMessage = requiredCompletion.missingFields.length
-    ? `Faltan ${requiredCompletion.missingFields.length}`
-    : null;
+  const missingFields = requiresCompleteDemographics
+    ? missingDemographics(localData, isProvisionalRnMode)
+    : [];
+  const requiredCompletionMessage = missingFields.length ? `Faltan ${missingFields.length}` : null;
 
   const handleSave = () => {
-    if (!requiredCompletion.isComplete) {
+    if (requiredCompletionMessage) {
       setError(requiredCompletionMessage);
       return;
     }
 
-    if (!hasMeaningfulLocalDemographics(localData)) {
+    if (!hasMeaningfulDemographicSubset(localData)) {
       onEmptySave?.();
       onClose();
       return;
@@ -116,70 +73,43 @@ export const useDemographicsLogic = ({
       }
     }
 
-    const age = localData.birthDate ? calculateFormattedAge(localData.birthDate) : data.age;
-
-    if (isProvisionalRnMode) {
-      const provisionalName = normalizeNameSpacing(localData.provisionalName);
-      const nameValidation = PatientInputSchema.shape.patientName.safeParse(provisionalName);
-      if (!nameValidation.success) {
-        setError(nameValidation.error.issues[0]?.message ?? 'Nombre inválido.');
-        return;
-      }
-
-      onSave({
-        identityStatus: 'provisional',
-        patientName: provisionalName,
-        firstName: '',
-        lastName: '',
-        secondLastName: '',
-        rut: '',
-        documentType: 'RUT',
-        birthDate: localData.birthDate,
-        admissionDate: localData.admissionDate,
-        admissionTime: localData.admissionTime,
-        insurance: localData.insurance as Insurance,
-        admissionOrigin: localData.admissionOrigin as AdmissionOrigin,
-        admissionOriginDetails: localData.admissionOriginDetails,
-        origin: localData.origin as Origin,
-        isRapanui: localData.isRapanui,
-        biologicalSex: localData.biologicalSex as BiologicalSex,
-        age,
-      });
-      onClose();
-      return;
-    }
-
-    const fullName = composeFullName(
-      localData.firstName,
-      localData.lastName,
-      localData.secondLastName
-    );
-    if (fullName) {
-      const nameValidation = PatientInputSchema.shape.patientName.safeParse(fullName);
+    if (isProvisionalRnMode || patientName) {
+      const nameValidation = PatientInputSchema.shape.patientName.safeParse(patientName);
       if (!nameValidation.success) {
         setError(nameValidation.error.issues[0]?.message ?? 'Nombre inválido.');
         return;
       }
     }
-
+    const identity = isProvisionalRnMode
+      ? ({
+          identityStatus: 'provisional',
+          firstName: '',
+          lastName: '',
+          secondLastName: '',
+          rut: '',
+          documentType: 'RUT',
+        } as const)
+      : ({
+          identityStatus: 'official',
+          firstName: normalizeNameSpacing(localData.firstName),
+          lastName: normalizeNameSpacing(localData.lastName),
+          secondLastName: normalizeNameSpacing(localData.secondLastName),
+          rut: localData.rut.trim(),
+          documentType: localData.documentType,
+        } as const);
     onSave({
-      identityStatus: 'official',
-      firstName: normalizeNameSpacing(localData.firstName),
-      lastName: normalizeNameSpacing(localData.lastName),
-      secondLastName: normalizeNameSpacing(localData.secondLastName),
-      patientName: fullName,
-      rut: localData.rut.trim(),
-      documentType: localData.documentType,
+      ...identity,
+      patientName,
       birthDate: localData.birthDate,
       admissionDate: localData.admissionDate,
       admissionTime: localData.admissionTime,
-      insurance: localData.insurance as Insurance,
+      insurance: localData.insurance,
       admissionOrigin: localData.admissionOrigin as AdmissionOrigin,
       admissionOriginDetails: localData.admissionOriginDetails,
-      origin: localData.origin as Origin,
+      origin: localData.origin,
       isRapanui: localData.isRapanui,
-      biologicalSex: localData.biologicalSex as BiologicalSex,
-      age,
+      biologicalSex: localData.biologicalSex,
+      age: localData.birthDate ? calculateFormattedAge(localData.birthDate) : data.age,
     });
     onClose();
   };
@@ -193,7 +123,7 @@ export const useDemographicsLogic = ({
     displayName,
     displayRut,
     handleSave,
-    requiredCompletion,
+    missingFields,
     requiredCompletionMessage,
   };
 };

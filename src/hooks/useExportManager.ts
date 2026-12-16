@@ -1,5 +1,5 @@
 import { usePrintGuard } from '@/hooks/usePrintGuard';
-import { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useState, useLayoutEffect, useMemo, useRef } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useBackupArchiveStatus } from '@/hooks/useBackupArchiveStatus';
@@ -61,109 +61,79 @@ export const useExportManager = ({
   });
 
   const beginPrint = usePrintGuard([currentDateString, currentModule, selectedShift].join('/'));
-  const buildPrepareContext = useCallback(
-    () => ({
-      currentDateString,
+  const actions = useMemo(() => {
+    const prepareContext = {
+      expectedDate: currentDateString,
       flushBeforeExport,
-      readRecord: () =>
-        getStableRecordForExport ? getStableRecordForExport() : currentRecordRef.current.record,
+      readRecord: getStableRecordForExport ?? (() => currentRecordRef.current.record),
       readDate: () => currentRecordRef.current.date,
       warning,
-    }),
-    [currentDateString, flushBeforeExport, getStableRecordForExport, warning]
-  );
-
-  const handleExportPDF = useCallback(async () => {
-    const isCurrent = beginPrint();
-    const { runExportHandoffPdfAction } = await loadExportManagerActions();
-    if (!isCurrent()) return;
-    await runExportHandoffPdfAction({
-      isCurrent,
-      prepareContext: buildPrepareContext(),
-      selectedShift,
-      currentModule,
-      notifications: { success, warning, error: notifyError },
-    });
-  }, [
-    beginPrint,
-    buildPrepareContext,
-    currentModule,
-    notifyError,
-    selectedShift,
-    success,
-    warning,
-  ]);
-
-  const handleBackupExcel = useCallback(async () => {
-    const isCurrent = beginPrint();
-    setIsBackingUp(true);
-    try {
-      const { runBackupCensusExcelAction } = await loadExportManagerActions();
-      if (!isCurrent()) return;
-      await runBackupCensusExcelAction({
-        isCurrent,
-        prepareContext: buildPrepareContext(),
-        selectedYear,
-        selectedMonth,
-        selectedDay,
-        currentDateString,
-        setIsArchived,
-        notifications: { success, warning, error: notifyError },
-      });
-    } finally {
-      setIsBackingUp(false);
-    }
-  }, [
-    beginPrint,
-    buildPrepareContext,
-    currentDateString,
-    notifyError,
-    selectedDay,
-    selectedMonth,
-    selectedYear,
-    setIsArchived,
-    success,
-    warning,
-  ]);
-
-  const handleBackupHandoff = useCallback(
-    async (mode?: 'print-and-backup') => {
+    };
+    const notifications = { success, warning, error: notifyError };
+    async function start() {
       const isCurrent = beginPrint();
-      const { runBackupHandoffPdfAction } = await loadExportManagerActions();
-      if (!isCurrent()) return;
-      await runBackupHandoffPdfAction({
-        isCurrent,
-        prepareContext: buildPrepareContext(),
-        selectedShift,
-        isArchived,
-        print: mode === 'print-and-backup',
-        confirm,
-        setIsBackingUp,
-        setIsArchived,
-        notifications: { success, warning, error: notifyError },
-      });
-    },
-    [
-      beginPrint,
-      buildPrepareContext,
-      confirm,
-      isArchived,
-      notifyError,
-      selectedShift,
-      setIsArchived,
-      success,
-      warning,
-    ]
-  );
-
+      const manager = await loadExportManagerActions();
+      return { manager, context: { isCurrent, prepareContext, notifications } };
+    }
+    return {
+      async handleExportPDF() {
+        const action = await start();
+        if (action.context.isCurrent())
+          await action.manager.runExportHandoffPdfAction({
+            ...action.context,
+            selectedShift,
+            currentModule,
+          });
+      },
+      async handleBackupExcel() {
+        setIsBackingUp(true);
+        try {
+          const action = await start();
+          if (action.context.isCurrent())
+            await action.manager.runBackupCensusExcelAction({
+              ...action.context,
+              selectedYear,
+              selectedMonth,
+              selectedDay,
+              setIsArchived,
+            });
+        } finally {
+          setIsBackingUp(false);
+        }
+      },
+      async handleBackupHandoff(mode?: 'print-and-backup') {
+        const action = await start();
+        if (action.context.isCurrent())
+          await action.manager.runBackupHandoffPdfAction({
+            ...action.context,
+            selectedShift,
+            isArchived,
+            print: mode === 'print-and-backup',
+            confirm,
+            setIsBackingUp,
+            setIsArchived,
+          });
+      },
+    };
+  }, [
+    currentDateString,
+    flushBeforeExport,
+    getStableRecordForExport,
+    warning,
+    success,
+    notifyError,
+    beginPrint,
+    selectedShift,
+    currentModule,
+    selectedYear,
+    selectedMonth,
+    selectedDay,
+    setIsArchived,
+    isArchived,
+    confirm,
+  ]);
   return useMemo(
-    () => ({
-      isArchived,
-      isBackingUp,
-      handleExportPDF,
-      handleBackupExcel,
-      handleBackupHandoff,
-    }),
-    [handleBackupExcel, handleBackupHandoff, handleExportPDF, isArchived, isBackingUp]
+    () => ({ isArchived, isBackingUp, ...actions }),
+    [actions, isArchived, isBackingUp]
   );
 };

@@ -7,14 +7,6 @@ import {
 } from '@/features/census/email/controllers/censusEmailRecipientListDomain';
 import { readPreviousCensus } from '@/features/census/hooks/censusPromptController';
 import {
-  appendClinicalEvent,
-  buildAddedClinicalEvent,
-  buildClinicalEventAuditPayload,
-  buildClinicalEventSuccessFeedback,
-  removeClinicalEventFromList,
-  updateClinicalEventList,
-} from '@/features/handoff/controllers/handoffViewController';
-import {
   buildClinicalCribPatch,
   resolveMotherLabel,
 } from '@/hooks/controllers/clinicalCribController';
@@ -34,7 +26,7 @@ import type {
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { readDailyRecordQuery } from '@/tests/utils/readDailyRecordQuery';
-import type { ClinicalEvent, PatientData } from '@/types/domain/patient';
+import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -207,83 +199,6 @@ describe('clinicalCribController', () => {
           'beds.R1.hasCompanionCrib': false,
         })
       );
-    });
-  });
-});
-
-describe('clinicalEventFeedbackController', () => {
-  describe('clinicalEventFeedbackController', () => {
-    it('builds a debounced audit payload for clinical event mutations', () => {
-      expect(
-        buildClinicalEventAuditPayload('CLINICAL_EVENT_ADDED', 'R1', 'Broncoscopía', '2026-03-17')
-      ).toEqual({
-        action: 'CLINICAL_EVENT_ADDED',
-        entityType: 'patient',
-        entityId: 'R1',
-        details: { event: 'Broncoscopía' },
-        patientRut: 'R1',
-        recordDate: '2026-03-17',
-        authors: undefined,
-        waitMs: 10000,
-      });
-    });
-
-    it('builds success feedback for added clinical events', () => {
-      expect(buildClinicalEventSuccessFeedback('Cultivo')).toEqual({
-        title: 'Evento agregado',
-        description: 'Se ha registrado el evento: Cultivo',
-      });
-    });
-  });
-});
-
-describe('clinicalEventMutationController', () => {
-  describe('clinicalEventMutationController', () => {
-    const existingEvent: ClinicalEvent = {
-      id: 'evt-1',
-      name: 'Cultivo',
-      date: '2026-03-17',
-      note: 'Inicial',
-      createdAt: '2026-03-17T10:00:00.000Z',
-    };
-
-    it('builds a clinical event with generated id and timestamp', () => {
-      expect(
-        buildAddedClinicalEvent(
-          { name: 'Broncoscopía', date: '2026-03-17', note: 'Sin incidentes' },
-          () => 'evt-2',
-          () => '2026-03-17T11:00:00.000Z'
-        )
-      ).toEqual({
-        id: 'evt-2',
-        name: 'Broncoscopía',
-        date: '2026-03-17',
-        note: 'Sin incidentes',
-        createdAt: '2026-03-17T11:00:00.000Z',
-      });
-    });
-
-    it('appends and updates clinical events immutably', () => {
-      const appended = appendClinicalEvent(
-        { clinicalEvents: [existingEvent] },
-        {
-          ...existingEvent,
-          id: 'evt-2',
-        }
-      );
-      expect(appended).toHaveLength(2);
-
-      const updated = updateClinicalEventList({ clinicalEvents: [existingEvent] }, 'evt-1', {
-        note: 'Actualizado',
-      });
-      expect(updated[0]?.note).toBe('Actualizado');
-    });
-
-    it('removes an event and reports the deleted entry', () => {
-      const result = removeClinicalEventFromList({ clinicalEvents: [existingEvent] }, 'evt-1');
-
-      expect(result.nextEvents).toEqual([]);
-      expect(result.deletedEvent?.id).toBe('evt-1');
     });
   });
 });

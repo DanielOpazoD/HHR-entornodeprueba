@@ -27,7 +27,6 @@ interface HandoffPatientTableProps {
   onNoteChange: (bedId: string, value: string, isNested: boolean) => void;
   tableHeaderClass: string;
   readOnly: boolean;
-  hasAnyPatients: boolean;
   shouldShowPatient: (bedId: string) => boolean;
   clinicalEventActions?: HandoffClinicalEventActions;
 }
@@ -119,7 +118,6 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
   onNoteChange,
   tableHeaderClass,
   readOnly,
-  hasAnyPatients,
   shouldShowPatient,
   clinicalEventActions,
 }) => {
@@ -181,33 +179,24 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
   const hasEventUpdate = Boolean(clinicalEventActions?.onUpdate);
   const hasEventDelete = Boolean(clinicalEventActions?.onDelete);
 
-  const rowPlans = useMemo(
-    () =>
-      visibleBeds.map(bed => {
-        const patient = record.beds[bed.id];
-        const shouldShowMainRow = Boolean(
-          patient && (patient.isBlocked || !patient.patientName || shouldShowPatient(bed.id))
-        );
-        const basePatient = shouldShowMainRow && patient ? patient : createEmptyPatient('');
-        return {
-          bed,
-          basePatient,
-          shouldRenderClinicalCrib:
-            shouldShowMainRow && Boolean(patient?.clinicalCrib?.patientName),
-        };
-      }),
-    [visibleBeds, record.beds, shouldShowPatient]
-  );
-
-  const visibleEpisodeKeys = useMemo(() => {
-    const keys: string[] = [];
-    for (const { basePatient } of rowPlans) {
+  const { rowPlans, visibleEpisodeKeys, hasAnyPatients } = useMemo(() => {
+    const visibleEpisodeKeys: string[] = [];
+    const rowPlans = visibleBeds.map(bed => {
+      const patient = record.beds[bed.id];
+      const basePatient =
+        patient && (patient.isBlocked || !patient.patientName || shouldShowPatient(bed.id))
+          ? patient
+          : createEmptyPatient('');
       const { rut, admissionDate, admissionTime } = basePatient;
-      if (!rut?.trim() || !admissionDate?.trim()) continue;
-      keys.push(buildClinicalEpisodeKey(rut, admissionDate, admissionTime));
-    }
-    return keys;
-  }, [rowPlans]);
+      if (rut?.trim() && admissionDate?.trim())
+        visibleEpisodeKeys.push(buildClinicalEpisodeKey(rut, admissionDate, admissionTime));
+      return { bed, basePatient };
+    });
+    const hasAnyPatients = rowPlans.some(
+      ({ basePatient }) => basePatient.isBlocked || basePatient.patientName
+    );
+    return { rowPlans, visibleEpisodeKeys, hasAnyPatients };
+  }, [visibleBeds, record.beds, shouldShowPatient]);
 
   const renderRow = (
     bed: BedDefinition,
@@ -304,13 +293,13 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
               </tr>
             </thead>
             <tbody>
-              {rowPlans.map(({ bed, basePatient, shouldRenderClinicalCrib }) => (
+              {rowPlans.map(({ bed, basePatient }) => (
                 <React.Fragment key={bed.id}>
                   {renderRow(bed, basePatient, {
                     isNested: false,
                     forcedExpand: allEventsExpanded,
                   })}
-                  {shouldRenderClinicalCrib && basePatient.clinicalCrib
+                  {basePatient.clinicalCrib?.patientName
                     ? renderRow(bed, basePatient.clinicalCrib, {
                         isNested: true,
                         forcedExpand: allEventsExpanded,

@@ -7,7 +7,6 @@ import {
   BiologicalSex,
 } from './types';
 import type { AdmissionOrigin } from '@/types/domain/patient';
-import { PatientIdentityStatus } from '@/types/domain/patient';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import {
   comparableName,
@@ -22,57 +21,30 @@ export const composeFullName = (
 ): string =>
   [firstName, lastName, secondLastName].map(normalizeNameSpacing).filter(Boolean).join(' ');
 
-export const inferIdentityStatus = (
-  data: DemographicSubset,
-  isClinicalCribPatient: boolean
-): PatientIdentityStatus => {
-  if (data.identityStatus) {
-    return data.identityStatus;
-  }
-
-  if (!isClinicalCribPatient) {
-    return 'official';
-  }
-
-  const hasSplitName = Boolean(
-    data.firstName?.trim() || data.lastName?.trim() || data.secondLastName?.trim()
-  );
-  const normalizedRut = (data.rut || '').trim();
-  const hasOfficialRut = normalizedRut.length > 0 && normalizedRut !== '-';
-
-  return hasSplitName || hasOfficialRut ? 'official' : 'provisional';
-};
-
 export const buildLocalData = (
   data: DemographicSubset,
   isClinicalCribPatient: boolean
 ): LocalDemographicsState => {
-  const explicitFullName = composeFullName(
-    data.firstName || '',
-    data.lastName || '',
-    data.secondLastName || ''
-  );
-  const hasExplicitNameParts = Boolean(explicitFullName);
-  const hasMismatchedExplicitNameParts =
-    hasExplicitNameParts &&
-    comparableName(explicitFullName) !== comparableName(data.patientName || '');
-
+  const firstName = data.firstName || '';
+  const lastName = data.lastName || '';
+  const secondLastName = data.secondLastName || '';
+  const patientName = data.patientName || '';
+  const rut = data.rut || '';
+  const explicitName = composeFullName(firstName, lastName, secondLastName);
   const initialNameParts =
-    hasExplicitNameParts && !hasMismatchedExplicitNameParts
-      ? {
-          firstName: data.firstName || '',
-          lastName: data.lastName || '',
-          secondLastName: data.secondLastName || '',
-        }
-      : resolveLegacyNameParts(data.patientName || '');
+    explicitName && comparableName(explicitName) === comparableName(patientName)
+      ? { firstName, lastName, secondLastName }
+      : resolveLegacyNameParts(patientName);
+  const hasOfficialRut = rut.trim() && rut.trim() !== '-';
+  const identityStatus =
+    data.identityStatus ||
+    (isClinicalCribPatient && !explicitName && !hasOfficialRut ? 'provisional' : 'official');
 
   return {
-    firstName: initialNameParts.firstName,
-    lastName: initialNameParts.lastName,
-    secondLastName: initialNameParts.secondLastName,
-    provisionalName: normalizeNameSpacing(data.patientName || ''),
-    identityStatus: inferIdentityStatus(data, isClinicalCribPatient),
-    rut: data.rut || '',
+    ...initialNameParts,
+    provisionalName: normalizeNameSpacing(patientName),
+    identityStatus,
+    rut,
     documentType: (data.documentType || 'RUT') as DocumentType,
     birthDate: data.birthDate || '',
     insurance: (data.insurance || 'Fonasa') as Insurance,
@@ -87,102 +59,58 @@ export const buildLocalData = (
   };
 };
 
-export const hasMeaningfulDemographicSubset = (data: DemographicSubset): boolean =>
-  Boolean(
-    normalizeNameSpacing(data.patientName || '') ||
-    normalizeNameSpacing(data.firstName || '') ||
-    normalizeNameSpacing(data.lastName || '') ||
-    normalizeNameSpacing(data.secondLastName || '') ||
-    (data.rut || '').trim() ||
-    (data.birthDate || '').trim() ||
-    (data.admissionOrigin || '').trim() ||
-    normalizeNameSpacing(data.admissionOriginDetails || '') ||
-    data.isRapanui ||
-    (data.biologicalSex && data.biologicalSex !== 'Indeterminado') ||
-    (data.insurance && data.insurance !== 'Fonasa') ||
-    (data.origin && data.origin !== 'Residente') ||
-    (data.documentType && data.documentType !== 'RUT') ||
-    (data.admissionDate || '').trim() ||
-    (data.admissionTime || '').trim() ||
-    normalizeNameSpacing(data.pathology || '')
+// Both the row and the edit draft use the same defaults to decide whether the bed is empty.
+export const hasMeaningfulDemographicSubset = (
+  data: DemographicSubset | LocalDemographicsState
+): boolean => {
+  const { biologicalSex, insurance, origin, documentType } = data;
+  return (
+    [
+      'provisionalName' in data ? data.provisionalName : data.patientName,
+      data.firstName,
+      data.lastName,
+      data.secondLastName,
+      data.rut,
+      data.birthDate,
+      data.admissionOrigin,
+      data.admissionOriginDetails,
+      data.admissionDate,
+      data.admissionTime,
+      data.pathology,
+    ].some(value => value?.trim()) ||
+    Boolean(
+      data.isRapanui ||
+      (biologicalSex && biologicalSex !== 'Indeterminado') ||
+      (insurance && insurance !== 'Fonasa') ||
+      (origin && origin !== 'Residente') ||
+      (documentType && documentType !== 'RUT')
+    )
   );
+};
 
-export const hasMeaningfulLocalDemographics = (localData: LocalDemographicsState): boolean =>
-  Boolean(
-    normalizeNameSpacing(localData.provisionalName) ||
-    normalizeNameSpacing(localData.firstName) ||
-    normalizeNameSpacing(localData.lastName) ||
-    normalizeNameSpacing(localData.secondLastName) ||
-    localData.rut.trim() ||
-    localData.birthDate.trim() ||
-    localData.admissionOrigin ||
-    normalizeNameSpacing(localData.admissionOriginDetails) ||
-    localData.isRapanui ||
-    localData.biologicalSex !== 'Indeterminado' ||
-    localData.insurance !== 'Fonasa' ||
-    localData.origin !== 'Residente' ||
-    localData.documentType !== 'RUT' ||
-    localData.admissionDate.trim() ||
-    localData.admissionTime.trim() ||
-    normalizeNameSpacing(localData.pathology)
+export const missingDemographics = (
+  data: LocalDemographicsState,
+  provisional: boolean
+): string[] => {
+  const fields: [string, string][] = provisional
+    ? [[data.provisionalName, 'nombre provisional']]
+    : [
+        [data.firstName, 'nombre'],
+        [data.lastName, 'apellido paterno'],
+        [data.secondLastName, 'apellido materno'],
+        [data.rut, 'documento'],
+      ];
+  fields.push(
+    [data.birthDate, 'fecha de nacimiento'],
+    [data.admissionDate, 'fecha de ingreso'],
+    [data.admissionTime, 'hora de ingreso'],
+    [data.admissionOrigin, 'procedencia']
   );
-
-export interface DemographicsCompletionStatus {
-  isComplete: boolean;
-  missingFields: string[];
-}
-
-export const resolveRequiredDemographicsCompletion = (
-  localData: LocalDemographicsState,
-  isProvisionalRnMode: boolean
-): DemographicsCompletionStatus => {
-  const missingFields: string[] = [];
-
-  if (isProvisionalRnMode) {
-    if (!normalizeNameSpacing(localData.provisionalName)) {
-      missingFields.push('nombre provisional');
-    }
-  } else {
-    if (!normalizeNameSpacing(localData.firstName)) {
-      missingFields.push('nombre');
-    }
-    if (!normalizeNameSpacing(localData.lastName)) {
-      missingFields.push('apellido paterno');
-    }
-    if (!normalizeNameSpacing(localData.secondLastName)) {
-      missingFields.push('apellido materno');
-    }
-    if (!localData.rut.trim()) {
-      missingFields.push('documento');
-    }
-  }
-
-  if (!localData.birthDate.trim()) {
-    missingFields.push('fecha de nacimiento');
-  }
-  if (!localData.admissionDate.trim()) {
-    missingFields.push('fecha de ingreso');
-  }
-  if (!localData.admissionTime.trim()) {
-    missingFields.push('hora de ingreso');
-  }
-  if (!localData.admissionOrigin) {
-    missingFields.push('procedencia');
-  }
-  if (
-    localData.admissionOrigin === 'Otro' &&
-    !normalizeNameSpacing(localData.admissionOriginDetails)
-  ) {
-    missingFields.push('detalle de procedencia');
-  }
-  if (localData.biologicalSex === 'Indeterminado') {
-    missingFields.push('sexo');
-  }
-
-  return {
-    isComplete: missingFields.length === 0,
-    missingFields,
-  };
+  const missing = fields.filter(([value]) => !value.trim()).map(([, label]) => label);
+  if (data.admissionOrigin === 'Otro' && !data.admissionOriginDetails.trim())
+    missing.push('detalle de procedencia');
+  if (data.biologicalSex === 'Indeterminado') missing.push('sexo');
+  return missing;
 };
 
 /** Age on the hospital calendar day; `dob` is a `YYYY-MM-DD` calendar day, not an instant. */

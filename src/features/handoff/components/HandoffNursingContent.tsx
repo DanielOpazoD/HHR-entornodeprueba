@@ -14,7 +14,6 @@ interface HandoffNursingContentProps {
   onNoteChange: (bedId: string, value: string, isNested: boolean) => void;
   tableHeaderClass: string;
   readOnly: boolean;
-  hasAnyPatients: boolean;
   shouldShowPatient: (bedId: string) => boolean;
   clinicalEventActions: HandoffClinicalEventActions;
   selectedShift: 'day' | 'night';
@@ -28,7 +27,6 @@ export const HandoffNursingContent: React.FC<HandoffNursingContentProps> = ({
   onNoteChange,
   tableHeaderClass,
   readOnly,
-  hasAnyPatients,
   shouldShowPatient,
   clinicalEventActions,
   selectedShift,
@@ -65,7 +63,6 @@ export const HandoffNursingContent: React.FC<HandoffNursingContentProps> = ({
         onNoteChange={onNoteChange}
         tableHeaderClass={tableHeaderClass}
         readOnly={readOnly}
-        hasAnyPatients={hasAnyPatients}
         shouldShowPatient={shouldShowPatient}
         clinicalEventActions={clinicalEventActions}
       />
