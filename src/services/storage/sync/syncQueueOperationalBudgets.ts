@@ -26,42 +26,46 @@ export const resolveSyncQueueBudgetState = (
   return 'ok';
 };
 
-export const resolveSyncQueueRuntimeState = (
+export const resolveSyncQueueBudgets = (
   pending: number,
   oldestPendingAgeMs: number,
-  retrying: number
-): SyncQueueRuntimeState => {
-  const pendingState = resolveSyncQueueBudgetState(
+  retrying: number,
+  oldestDirectQueueAgeMs: number
+) => {
+  const limits = SYNC_QUEUE_RUNTIME_THRESHOLDS;
+  const pendingBudgetState = resolveSyncQueueBudgetState(
     pending,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningPendingTasks,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalPendingTasks
+    limits.warningPendingTasks,
+    limits.criticalPendingTasks
   );
-  const oldestPendingState = resolveSyncQueueBudgetState(
+  const oldestPendingBudgetState = resolveSyncQueueBudgetState(
     oldestPendingAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningOldestPendingAgeMs,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalOldestPendingAgeMs
+    limits.warningOldestPendingAgeMs,
+    limits.criticalOldestPendingAgeMs
   );
-  const retryingState = resolveSyncQueueBudgetState(
+  const retryingBudgetState = resolveSyncQueueBudgetState(
     retrying,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.warningRetryingSyncTasks,
-    SYNC_QUEUE_RUNTIME_THRESHOLDS.criticalRetryingSyncTasks
+    limits.warningRetryingSyncTasks,
+    limits.criticalRetryingSyncTasks
+  );
+  const directQueueBudgetState = resolveSyncQueueBudgetState(
+    oldestDirectQueueAgeMs,
+    limits.warningOldestPendingAgeMs,
+    limits.criticalOldestPendingAgeMs
   );
 
-  if (
-    pendingState === 'critical' ||
-    oldestPendingState === 'critical' ||
-    retryingState === 'critical'
-  ) {
-    return 'blocked';
-  }
-
-  if (
-    pendingState === 'warning' ||
-    oldestPendingState === 'warning' ||
-    retryingState === 'warning'
-  ) {
-    return 'degraded';
-  }
-
-  return 'ok';
+  const states = [pendingBudgetState, oldestPendingBudgetState, retryingBudgetState];
+  const runtimeState: SyncQueueRuntimeState =
+    directQueueBudgetState === 'critical' || states.includes('critical')
+      ? 'blocked'
+      : states.includes('warning')
+        ? 'degraded'
+        : 'ok';
+  return {
+    pendingBudgetState,
+    oldestPendingBudgetState,
+    retryingBudgetState,
+    directQueueBudgetState,
+    runtimeState,
+  };
 };

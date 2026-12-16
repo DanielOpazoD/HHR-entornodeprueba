@@ -380,7 +380,6 @@ describe('sync dialogs rendered calm tone', () => {
           failed: 1,
           conflict: 1,
           retrying: 1,
-          acked: 0,
           oldestPendingAgeMs: 15_000,
           readState: 'unavailable',
         }}

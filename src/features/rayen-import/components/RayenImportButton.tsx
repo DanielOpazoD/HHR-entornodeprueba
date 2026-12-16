@@ -16,8 +16,7 @@ import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealt
 import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
 import { RayenImportToolbarModals } from './RayenImportToolbarModals';
-import { useSyncQueueMonitor } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
-import { getLocalSyncStatus } from './localSyncPresentation';
+import { useLocalSyncQueue } from './useLocalSyncQueue';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 import { RayenSyncStatusLine } from './RayenSyncStatusLine';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -42,8 +41,6 @@ const loadRecovery = () =>
   import('./RayenRecoveryModal').then(module => ({ default: module.RayenRecoveryModal }));
 const RayenRecoveryModal = lazyWithRetry(loadRecovery);
 
-const SYNC_QUEUE_PAGE_SIZE = 12;
-
 interface RayenImportButtonProps {
   onReviewExit?: import('../domain/rayenRecoveryCases').ReviewExit;
   selectedDate?: string;
@@ -61,12 +58,9 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const [reviewDay, setReviewDay] = React.useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
-  const [operationLimit, setOperationLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
-  // One extra row establishes whether another page exists, including sends already in flight.
-  const queue = useSyncQueueMonitor({
-    operationLimit: connectionMonitorOpen ? operationLimit + 1 : 0,
-  });
-  const { attention, hasDetails } = getLocalSyncStatus(queue.stats);
+  const { attention, hasDetails, details } = useLocalSyncQueue(
+    connectionMonitorOpen ? 'details' : 'summary'
+  );
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const {
@@ -288,17 +282,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           syncQueueDetail={
             hasDetails ? (
               <React.Suspense fallback={null}>
-                <RayenSyncQueueDetails
-                  stats={queue.stats}
-                  operations={queue.operations.slice(0, operationLimit)}
-                  refresh={queue.refresh}
-                  working={working}
-                  isAdmin={isAdmin}
-                  pagination={{
-                    hasMore: queue.operations.length > operationLimit,
-                    onShowMore: () => setOperationLimit(limit => limit + SYNC_QUEUE_PAGE_SIZE),
-                  }}
-                />
+                <RayenSyncQueueDetails {...details} working={working} isAdmin={isAdmin} />
               </React.Suspense>
             ) : null
           }

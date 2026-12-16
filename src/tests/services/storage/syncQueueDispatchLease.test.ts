@@ -21,9 +21,10 @@ const createEngine = (
     maxRetryDelayMs: 30_000,
   });
 
-const seedTasks = async () => {
+const seedTasks = async (ownerKey?: string) => {
   for (let index = 1; index <= 2; index += 1) {
     await hospitalDB.syncQueue.add({
+      ownerKey,
       type: 'UPDATE_DAILY_RECORD',
       payload: { date: `2026-09-0${index}` },
       timestamp: index,
@@ -41,6 +42,37 @@ describe('sync queue dispatch ownership', () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('drains a simulated 12-hour shift across two tabs, repeated cuts and a change of author', async () => {
+    let now = 100_000,
+      online = true,
+      owner = 'user:day';
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const sent: number[] = [];
+    const dispatch = async (task: SyncTask) => {
+      expect(task.ownerKey).toBe(owner);
+      sent.push(task.id!);
+      online = false;
+    };
+    const tab = () => createEngine(dispatch, () => online, owner);
+    for (const author of ['user:day', 'user:night']) {
+      owner = author;
+      const first = tab(),
+        second = tab();
+      for (let hour = 0; hour < 6; hour++) {
+        await seedTasks(owner);
+        online = true;
+        await first.processQueue();
+        expect((await second.getTelemetry()).pending).toBe(1);
+        online = true;
+        await Promise.all([first.processQueue(), second.processQueue()]);
+        expect(await hospitalDB.syncQueue.count()).toBe(0);
+        now += 3_600_000;
+      }
+    }
+    expect(sent).toHaveLength(24);
+    expect(new Set(sent).size).toBe(24);
   });
 
   it('leaves unsent work available immediately if the connection drops during a batch', async () => {

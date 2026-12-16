@@ -52,13 +52,6 @@ const retainForAuthor = async (task: SyncTask, { ownerKey }: AuthoringSession) =
   return 'retained_for_owner' as const;
 };
 
-const LIVE_STATUSES = Object.keys({
-  PENDING: true,
-  PROCESSING: true,
-  FAILED: true,
-  CONFLICT: true,
-} satisfies Record<Exclude<SyncTask['status'], 'RETIRED'>, true>).sort();
-
 const isReadyForClaim = (task: SyncTask, now: number): boolean => {
   // A released day write no longer has its edits on the stored day: it never publishes as is,
   // even if a tab from an older version requeued it.
@@ -131,7 +124,7 @@ const countVisibleByStatus = (
   return hospitalDB.transaction('r', queue, async () => {
     const total = (status: SyncTask['status']) => queue.where('status').equals(status).count();
     const totals = await Promise.all([total(first), total(second)]);
-    if (totals.every(count => count === 0)) return totals;
+    if (totals.every(count => count === 0)) return [0, 0, 0] as const;
 
     // Missing owners have no compound index entry. Subtract other owners so legacy
     // tasks with absent or empty keys stay visible, without loading any payload.
@@ -146,7 +139,8 @@ const countVisibleByStatus = (
       );
       return counts.reduce((remaining, n) => remaining - n, count);
     };
-    return Promise.all([visible(first, totals[0]), visible(second, totals[1])]);
+    const [a, b] = await Promise.all([visible(first, totals[0]), visible(second, totals[1])]);
+    return [a, b, totals[0] - a + totals[1] - b] as const;
   });
 };
 
@@ -446,29 +440,20 @@ export const createDexieSyncQueueStore = (): SyncQueueStorePort => ({
       mirrorTransactionalDailyRecordWrite(authoritativeRecord);
     return result.deleted;
   },
-  async readTelemetryInputs(ownerKey) {
-    const rows: SyncQueueTelemetryRow[] = [];
-    let foreignCount = 0;
-    const firstLiveStatus = LIVE_STATUSES[0] ?? 'CONFLICT';
-    const lastLiveStatus = LIVE_STATUSES[LIVE_STATUSES.length - 1] ?? 'PROCESSING';
-    const tasks = await hospitalDB.syncQueue
-      .where('status')
-      .between(firstLiveStatus, lastLiveStatus, true, true)
-      .toArray();
-    for (const task of tasks) {
-      if (matchesOwner(ownerKey, task.ownerKey)) {
-        rows.push({
-          status: task.status,
-          timestamp: task.timestamp,
-          origin: task.origin,
-          retryCount: task.retryCount,
-        });
-      } else {
-        foreignCount += 1;
+  readTelemetryInputs: ownerKey =>
+    hospitalDB.transaction('r', hospitalDB.syncQueue, async () => {
+      // Only active tasks need a timestamp, origin and retry count. Count stopped
+      // tasks by index in the same snapshot, including legacy tasks without an owner.
+      const [active, [failed, conflict, foreign]] = await Promise.all([
+        hospitalDB.syncQueue.where('status').between('PENDING', 'PROCESSING', true, true).toArray(),
+        countVisibleByStatus(ownerKey, ['FAILED', 'CONFLICT']),
+      ]);
+      const rows: SyncQueueTelemetryRow[] = [];
+      for (const { ownerKey: owner, status, timestamp, origin, retryCount } of active) {
+        if (matchesOwner(ownerKey, owner)) rows.push({ status, timestamp, origin, retryCount });
       }
-    }
-    return { rows, foreignCount };
-  },
+      return { rows, failed, conflict, foreignCount: foreign + active.length - rows.length };
+    }),
   async countAlertTasks(ownerKey) {
     const [failed, conflict] = await countVisibleByStatus(ownerKey, ['FAILED', 'CONFLICT']);
     return { failed, conflict };
