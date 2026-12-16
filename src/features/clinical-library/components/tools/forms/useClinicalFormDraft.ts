@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { formAgeAt } from '../../../domain/forms/clinicalFormDates';
 import { getClinicalForm } from '../../../domain/forms/clinicalFormCatalog';
 import {
   hasClinicalFormData,
@@ -24,8 +25,22 @@ interface Replacement {
   formId?: ClinicalFormId;
 }
 
+const iraAge = (source: ClinicalFormPatientOption): ClinicalFormValues => {
+  const birth = String(source.values.paciente_fecha_nacimiento ?? '');
+  const age = birth
+    ? formAgeAt(birth, source.context.recordDate)
+    : String(source.values.paciente_edad_texto ?? '');
+  const match = /^(\d{1,3})\s*(años?|mes(?:es)?|d[ií]as?)$/i.exec(age.trim());
+  if (!match?.[1] || !match[2]) return {};
+  const unit = match[2].toLowerCase()[0];
+  const part = unit === 'a' ? 'anios' : unit === 'm' ? 'meses' : 'dias';
+  return { [`ira_paciente_edad_${part}`]: match[1] };
+};
+
 const censusContextValues = (source: ClinicalFormPatientOption): ClinicalFormValues => ({
   ...source.values,
+  ...iraAge(source),
+  ira_procedencia_unidad: 'Hospitalizados',
   imagen_procedencia: 'hospitalizado',
   contraste_procedencia: 'hospitalizado',
   laboratorio_procedencia: 'hospitalizado',

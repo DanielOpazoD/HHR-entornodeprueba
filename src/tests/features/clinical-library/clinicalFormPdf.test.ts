@@ -54,10 +54,10 @@ const sample = (form: ClinicalFormDefinition): ClinicalFormValues =>
 describe('original clinical form print contracts', () => {
   it('covers every requested template and uses common variables consistently', () => {
     expect(CLINICAL_FORMS.map(form => form.id).sort()).toEqual([...CLINICAL_FORM_IDS].sort());
-    expect(CLINICAL_FORMS.flatMap(form => form.fields).length).toBe(613);
+    expect(CLINICAL_FORMS.flatMap(form => form.fields).length).toBe(677);
     const common = new Set(CLINICAL_VARIABLE_CATALOG.variables.map(variable => variable.id));
     const prefixes =
-      /^(imagen|contraste|consentimiento|laboratorio|transfusion|vdrl|serologia|tbc|traslado|vmi|braden|sic|diat)_/;
+      /^(imagen|contraste|consentimiento|laboratorio|transfusion|vdrl|serologia|tbc|traslado|vmi|braden|sic|diat|ira)_/;
     for (const form of CLINICAL_FORMS) {
       expect(new Set(form.fields.map(field => field.id)).size).toBe(form.fields.length);
       expect(form.catalogVersion).toBe(CLINICAL_VARIABLE_CATALOG.version);

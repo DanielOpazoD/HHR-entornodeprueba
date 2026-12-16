@@ -7,6 +7,7 @@ import laboratory from './solicitud-laboratorio-policlinico.json';
 import transfusion from './solicitud-transfusion-hemocomponentes.json';
 import vdrl from './solicitud-vdrl-mha-tp.json';
 import serology from './solicitud-serologia-hepatitis-chagas.json';
+import ira from './notificacion-ira-grave.json';
 import tuberculosis from './solicitud-tuberculosis.json';
 import braden from './pauta-braden-lpp.json';
 import transfer from './informe-traslado-hospital-salvador.json';
@@ -23,6 +24,7 @@ export const CLINICAL_FORMS: ReadonlyArray<ClinicalFormDefinition> = [
   contrast,
   consent,
   transfusion,
+  ira,
   tuberculosis,
   vdrl,
   serology,
