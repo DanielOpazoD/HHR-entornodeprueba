@@ -2,7 +2,6 @@ import { addCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { PENDING_DAILY_RECORD_PATCH_STORAGE_KEY } from '@/shared/storage/pendingDailyRecordPatchKey';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
-import type { SyncTask } from '../syncQueueTypes';
 
 export const LOCAL_DAILY_RECORD_RETENTION_DAYS = 120;
 export const LOCAL_DAILY_RECORD_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -17,20 +16,6 @@ const extractCalendarDates = (value: unknown): string[] => {
     return [trimmed];
   }
   return trimmed.split(/[^0-9-]+/).filter(token => token.length === 10 && isCalendarDate(token));
-};
-
-const collectProtectedDatesFromSyncTasks = (tasks: readonly SyncTask[]): Set<string> => {
-  const protectedDates = new Set<string>();
-  for (const task of tasks) {
-    for (const date of extractCalendarDates(task.key)) {
-      protectedDates.add(date);
-    }
-    const payloadDate = (task.payload as { date?: unknown } | undefined)?.date;
-    for (const date of extractCalendarDates(payloadDate)) {
-      protectedDates.add(date);
-    }
-  }
-  return protectedDates;
 };
 
 // If we cannot exclude pending changes, let the transaction abort and retry later.
@@ -120,22 +105,20 @@ export const pruneOldSyncedLocalDailyRecords = async (
         .where('date')
         .between('0000-01-01', cutoffDate, true, false)
         .uniqueKeys();
-      if (oldKeys.length === 0) return 0;
-
-      const queueTasks = await db.syncQueue.toArray();
-      const protectedDates = collectProtectedDatesFromSyncTasks(queueTasks);
-      for (const pendingDate of collectProtectedDatesFromPendingPatches()) {
-        protectedDates.add(pendingDate);
-      }
-      if (activeDate) {
-        protectedDates.add(activeDate);
-      }
-
-      const prunableDates = oldKeys.filter(
-        (date): date is string => typeof date === 'string' && !protectedDates.has(date)
+      const candidates = new Set(
+        oldKeys.filter((date): date is string => typeof date === 'string')
       );
-      await db.dailyRecords.bulkDelete(prunableDates);
-      return prunableDates.length;
+      if (activeDate) candidates.delete(activeDate);
+      if (!candidates.size) return 0;
+      // The key and payload can protect different days, even on retained or legacy tasks.
+      await db.syncQueue.toCollection().each(task => {
+        for (const date of extractCalendarDates(task.key)) candidates.delete(date);
+        for (const date of extractCalendarDates((task.payload as { date?: unknown } | null)?.date))
+          candidates.delete(date);
+      });
+      for (const date of collectProtectedDatesFromPendingPatches()) candidates.delete(date);
+      if (candidates.size) await db.dailyRecords.bulkDelete([...candidates]);
+      return candidates.size;
     });
     writeLastPruneTimestamp(nowMs);
     return count;

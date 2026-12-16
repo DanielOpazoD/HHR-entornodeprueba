@@ -29,4 +29,6 @@ export const nursingHandoffPaths = (task: SyncTask): string[] =>
     : [];
 
 export const hasPendingNursingHandoff = (task: SyncTask): boolean =>
-  task.status !== 'RETIRED' && nursingHandoffPaths(task).length > 0;
+  task.status !== 'RETIRED' &&
+  task.type === 'UPDATE_DAILY_RECORD' &&
+  Boolean(task.syncContract?.changedPaths?.some(isNursingHandoffPath));

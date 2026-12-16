@@ -120,6 +120,9 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
     getEntries: () => Array<[TKey, TItem]>,
     indexKeyPath?: string
   ): IndexedDbWhereCollectionLike<TItem> => ({
+    each: async visit => {
+      for (const [, item] of getEntries()) visit(item);
+    },
     first: () => Promise.resolve(getEntries().at(0)?.[1]),
     count: () => Promise.resolve(getEntries().length),
     toArray: () => Promise.resolve(getEntries().map(([, item]) => item)),

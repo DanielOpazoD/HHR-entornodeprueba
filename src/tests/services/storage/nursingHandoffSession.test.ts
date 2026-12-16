@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createDexieSyncQueueStore } from '@/services/storage/sync/dexieSyncQueueStore';
@@ -142,6 +143,32 @@ it('returns immediately offline and preserves the note with its staff label', as
       nursingHandoffOwnerLabel: 'Enfermera A',
     }),
   ]);
+});
+
+it('waits for a slow send once instead of restarting the worker while it is busy', async () => {
+  const id = await hospitalDB.syncQueue.add(task());
+  processQueue.mockImplementation(async () => {
+    await new Promise(resolve => setTimeout(resolve, 360));
+    await hospitalDB.syncQueue.delete(id);
+  });
+  expect(await attemptNursingHandoffLogout(owner, 'Enfermera A')).toBe(true);
+  expect(processQueue).toHaveBeenCalledOnce();
+});
+
+it('rechecks the queue on another tab’s confirmation and stops listening after logout', async () => {
+  const id = await hospitalDB.syncQueue.add(task({ status: 'PROCESSING' }));
+  processQueue.mockResolvedValue(undefined);
+  const listener = vi.spyOn(window, 'addEventListener');
+  const result = attemptNursingHandoffLogout(owner, 'Enfermera A');
+  await vi.waitFor(() =>
+    expect(listener).toHaveBeenCalledWith(DAILY_RECORD_STORE_CHANGED_EVENT, expect.any(Function))
+  );
+  await hospitalDB.syncQueue.delete(id);
+  window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+  expect(await result).toBe(true);
+  const calls = processQueue.mock.calls.length;
+  window.dispatchEvent(new Event(DAILY_RECORD_STORE_CHANGED_EVENT));
+  expect(processQueue).toHaveBeenCalledTimes(calls);
 });
 
 it('bounds a hung send at ten seconds, ignores its late ACK and permits a later owned retry', async () => {

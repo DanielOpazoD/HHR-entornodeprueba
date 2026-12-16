@@ -1,3 +1,4 @@
+import { pruneExcessLogs } from './indexedDbLogRetention';
 import type { UserRole } from '@/types/authRoleTypes';
 import { getSessionOwner, sessionEpochGuard } from '../../session/sessionStorageTransition';
 import { ErrorLog } from '@/services/logging/errorLogTypes';
@@ -8,26 +9,8 @@ import { canReadAllLocalDiagnostics } from '@/shared/access/operationalAccessPol
 
 export const MAX_LOCAL_ERROR_LOGS = 200;
 
-export const pruneExcessErrorLogs = async (
-  maxEntries: number = MAX_LOCAL_ERROR_LOGS
-): Promise<number> => {
-  if (typeof db.errorLogs.count !== 'function') return 0;
-  const total = await db.errorLogs.count();
-  if (total <= maxEntries) return 0;
-  const excess = total - maxEntries;
-  const ordered = db.errorLogs.orderBy('timestamp');
-  if (typeof ordered.limit === 'function' && typeof db.errorLogs.bulkDelete === 'function') {
-    const oldestKeys = (await ordered.limit(excess).primaryKeys()) as string[];
-    if (oldestKeys.length > 0) {
-      await db.errorLogs.bulkDelete(oldestKeys);
-    }
-    return oldestKeys.length;
-  }
-  const oldest = await ordered.toArray();
-  const toDelete = oldest.slice(0, excess);
-  await Promise.all(toDelete.map(entry => db.errorLogs.delete(entry.id)));
-  return toDelete.length;
-};
+export const pruneExcessErrorLogs = (maxEntries = MAX_LOCAL_ERROR_LOGS) =>
+  pruneExcessLogs(db.errorLogs, maxEntries);
 
 export const saveErrorLog = async (log: ErrorLog): Promise<void> => {
   const storedLog = { ...log, localOwnerKey: getSessionOwner() };
