@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { useStaffContext } from '@/context/StaffContext';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PatientIdentityCell } from '@/features/census/components/patient-row/PatientIdentityCell';
@@ -14,7 +15,7 @@ const mockedStaffContext = vi.hoisted(() => ({
 }));
 
 vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => mockedStaffContext,
+  useStaffContext: vi.fn(() => mockedStaffContext),
 }));
 
 const noopChange: DebouncedTextHandler = () => vi.fn();
@@ -133,6 +134,16 @@ describe('PatientIdentityCell', () => {
     expect(chip).toHaveTextContent('Med Interna');
     // Rendered after the "FI:" date within the same details line (separated by "/").
     expect(screen.getByText('FI:')).toBeInTheDocument();
+  });
+
+  it('skips the staff catalog for a row without a treating physician', () => {
+    renderCell({
+      data: DataFactory.createMockPatient('R1', {
+        treatingPhysicianId: undefined,
+        treatingPhysicianName: undefined,
+      }),
+    });
+    expect(useStaffContext).not.toHaveBeenCalled();
   });
 
   it('shows the treating physician name without an abbreviated title', () => {

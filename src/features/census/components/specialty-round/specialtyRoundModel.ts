@@ -26,19 +26,32 @@ export const roundPatient = (
   return scope.target === 'clinicalCrib' ? bed?.clinicalCrib : bed;
 };
 
+const pending = (patient: PatientData): boolean =>
+  Boolean(
+    patient.patientName?.trim() &&
+    !patient.isBlocked &&
+    !patient.specialty?.trim() &&
+    !patient.specialtyAssignment
+  );
+
+export const hasPendingSpecialty = (
+  beds: Record<string, PatientData> | null | undefined
+): boolean =>
+  Object.values(beds ?? {}).some(
+    bed => !bed.isBlocked && (pending(bed) || (bed.clinicalCrib && pending(bed.clinicalCrib)))
+  );
+
 export const isCurrentSpecialtyCandidate = (
   beds: Record<string, PatientData> | null | undefined,
   candidate: SpecialtyRoundCandidate
 ): boolean => {
   const patient = roundPatient(beds, candidate);
   return Boolean(
-    patient?.patientName?.trim() &&
-    !patient.isBlocked &&
+    patient &&
+    pending(patient) &&
     !beds?.[candidate.scope!.bedId]?.isBlocked &&
     patient.clinicalEpisodeId === candidate.scope?.episodeId &&
-    !patient.specialty?.trim() &&
-    !patient.specialtyAssignment &&
-    (patient.cie10Code ?? '').trim().toUpperCase().replace(/\s+/g, '') === candidate.cie10Code &&
+    normalizeDiagnosisCode(patient.cie10Code) === candidate.cie10Code &&
     (patient.cie10Description ?? '').trim() === candidate.cie10Description
   );
 };
@@ -49,14 +62,7 @@ export const buildSpecialtyRoundCandidates = (
 ): SpecialtyRoundCandidate[] =>
   Object.entries(beds ?? {}).flatMap(([bedId, bed]) => {
     const make = (patient: PatientData | undefined, target: SpecialtyTarget['target']) => {
-      if (
-        bed.isBlocked ||
-        patient?.isBlocked ||
-        !patient?.patientName?.trim() ||
-        patient.specialty?.trim() ||
-        patient.specialtyAssignment
-      )
-        return [];
+      if (!patient || bed.isBlocked || !pending(patient)) return [];
       const episodeId = patient.clinicalEpisodeId?.trim();
       return [
         {
@@ -65,7 +71,7 @@ export const buildSpecialtyRoundCandidates = (
           bedName:
             target === 'clinicalCrib' ? `${bed.bedName || bedId} · cuna` : bed.bedName || bedId,
           patientName: patient.patientName.trim(),
-          cie10Code: (patient.cie10Code ?? '').trim().toUpperCase().replace(/\s+/g, ''),
+          cie10Code: normalizeDiagnosisCode(patient.cie10Code),
           cie10Description: (patient.cie10Description ?? '').trim(),
           diagnosis: (patient.cie10Description || patient.pathology || '').trim(),
           decisionId: null,

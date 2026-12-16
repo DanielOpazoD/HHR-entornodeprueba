@@ -1,5 +1,6 @@
 import {
   buildSpecialtyRoundCandidates,
+  hasPendingSpecialty,
   isCurrentSpecialtyCandidate,
 } from '@/features/census/components/specialty-round/specialtyRoundModel';
 import { resolvePatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
@@ -489,6 +490,17 @@ describe('specialtyRoundModel', () => {
         ['R1:clinicalCrib', 'A09.0', 'episode-crib'],
       ]);
       expect(candidates[1].scope?.target).toBe('clinicalCrib');
+    });
+
+    it('checks eligibility without building the round or visiting beds after the first match', () => {
+      const bed = patient({ specialty: 'Cirugía', clinicalCrib: patient({}) });
+      const later = patient({});
+      const read = vi.fn(() => 'Test');
+      Object.defineProperty(later, 'patientName', { get: read });
+      expect(hasPendingSpecialty({ R1: bed, R2: later })).toBe(true);
+      expect(read).not.toHaveBeenCalled();
+      expect(hasPendingSpecialty({ R1: { ...bed, isBlocked: true } })).toBe(false);
+      expect(hasPendingSpecialty({ R1: { ...bed, clinicalCrib: undefined } })).toBe(false);
     });
 
     it('invalidates a proposal after episode, diagnosis, specialty or provenance changes', () => {

@@ -1,3 +1,6 @@
+import { useAuth } from '@/context/AuthContext';
+import { useFeatureFlag } from '@/features/census/hooks/useFeatureFlag';
+import { canPublishSpecialtyDecision } from '@/shared/access/operationalAccessPolicy';
 import type { SpecialtyDecisionMeta } from '@/types/domain/specialtyDecision';
 import {
   SPECIALTY_CHIP_FALLBACK,
@@ -59,31 +62,36 @@ export const SpecialtyMemoryControls = ({
   confirmMemory,
   onConfirmChange,
   onRemember,
-}: MemoryControlsProps) => (
-  <div className="mt-1 border-t border-slate-200 px-1.5 py-1 text-[11px]">
-    {confirmMemory ? (
-      <>
-        <p>¿Publicar una regla futura para el CIE-10 de este episodio?</p>
+}: MemoryControlsProps) => {
+  const { role } = useAuth();
+  const enabled = useFeatureFlag('SPECIALTY_RULES_MEMORY');
+  if (!enabled || !canPublishSpecialtyDecision(role)) return null;
+  return (
+    <div className="mt-1 border-t border-slate-200 px-1.5 py-1 text-[11px]">
+      {confirmMemory ? (
+        <>
+          <p>¿Publicar una regla futura para el CIE-10 de este episodio?</p>
+          <button
+            type="button"
+            onClick={onRemember}
+            disabled={busy}
+            className="mr-2 font-semibold text-teal-700 disabled:opacity-50"
+          >
+            Confirmar publicación
+          </button>
+          <button type="button" onClick={() => onConfirmChange(false)} disabled={busy}>
+            Cancelar
+          </button>
+        </>
+      ) : (
         <button
           type="button"
-          onClick={onRemember}
-          disabled={busy}
-          className="mr-2 font-semibold text-teal-700 disabled:opacity-50"
+          onClick={() => onConfirmChange(true)}
+          className="text-slate-600 hover:text-teal-700"
         >
-          Confirmar publicación
+          Recordar CIE-10 para futuras asignaciones
         </button>
-        <button type="button" onClick={() => onConfirmChange(false)} disabled={busy}>
-          Cancelar
-        </button>
-      </>
-    ) : (
-      <button
-        type="button"
-        onClick={() => onConfirmChange(true)}
-        className="text-slate-600 hover:text-teal-700"
-      >
-        Recordar CIE-10 para futuras asignaciones
-      </button>
-    )}
-  </div>
-);
+      )}
+    </div>
+  );
+};

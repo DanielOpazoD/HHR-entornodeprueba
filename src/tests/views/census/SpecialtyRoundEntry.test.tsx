@@ -4,14 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyRoundEntry } from '@/features/census/components/specialty-round/SpecialtyRoundEntry';
 
 const role = vi.hoisted(() => ({ value: 'admin' }));
-const enabled = vi.hoisted(() => ({ value: true }));
 const candidates = vi.hoisted(() => ({ count: 1 }));
 vi.mock('@/context/DailyRecordContext', () => ({ useDailyRecordBeds: () => ({}) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: role.value }) }));
-vi.mock('@/features/census/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => enabled.value }));
 vi.mock('@/utils/clinicalTimeZone', () => ({ getClinicalCalendarDateISO: () => '2026-09-24' }));
 vi.mock('@/features/census/components/specialty-round/specialtyRoundModel', () => ({
-  buildSpecialtyRoundCandidates: () => Array.from({ length: candidates.count }),
+  hasPendingSpecialty: () => candidates.count > 0,
 }));
 
 vi.mock('@/features/census/components/specialty-round/SpecialtyRulesWindow', () => ({
@@ -24,7 +22,6 @@ vi.mock('@/features/census/components/specialty-round/SpecialtyRulesWindow', () 
 
 describe('SpecialtyRoundEntry', () => {
   beforeEach(() => {
-    enabled.value = true;
     role.value = 'admin';
     candidates.count = 1;
   });
@@ -32,12 +29,7 @@ describe('SpecialtyRoundEntry', () => {
   it('offers the same admin actions as an icon and reports window lifetime', async () => {
     const onWindowChange = vi.fn();
     render(
-      <SpecialtyRoundEntry
-        date="2026-09-24"
-        disabled={false}
-        compact
-        onWindowChange={onWindowChange}
-      />
+      <SpecialtyRoundEntry date="2026-09-24" disabled={false} onWindowChange={onWindowChange} />
     );
     expect(screen.queryByText('Especialidades')).toBeNull();
     fireEvent.click(screen.getByTitle('Opciones de especialidades del censo'));
@@ -51,9 +43,9 @@ describe('SpecialtyRoundEntry', () => {
   it('shows one quiet menu with rules and round actions for an administrator', () => {
     render(<SpecialtyRoundEntry date="2026-09-24" disabled={false} />);
     const group = screen.getByTestId('specialty-actions');
-    expect(screen.getByText('Especialidades')).toBeInTheDocument();
+    expect(screen.getByTitle('Opciones de especialidades del censo')).toBeInTheDocument();
     expect(screen.queryByText(/especialidades pendientes en este censo/i)).not.toBeInTheDocument();
-    fireEvent.click(within(group).getByText('Especialidades'));
+    fireEvent.click(within(group).getByTitle('Opciones de especialidades del censo'));
     expect(group).toHaveAttribute('open');
     expect(within(group).getByRole('button', { name: 'Reglas automáticas' })).toBeEnabled();
     expect(within(group).getByRole('button', { name: 'Asignar especialidades' })).toBeEnabled();
@@ -62,7 +54,7 @@ describe('SpecialtyRoundEntry', () => {
   it('keeps the menu visible for nurses while blocking the round outside the current day', () => {
     role.value = 'nurse_hospital';
     render(<SpecialtyRoundEntry date="2026-09-23" disabled={false} />);
-    fireEvent.click(screen.getByText('Especialidades'));
+    fireEvent.click(screen.getByTitle('Opciones de especialidades del censo'));
     expect(screen.queryByRole('button', { name: 'Reglas automáticas' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Asignar especialidades' })).toBeDisabled();
   });
@@ -71,7 +63,7 @@ describe('SpecialtyRoundEntry', () => {
     role.value = 'nurse_hospital';
     candidates.count = 0;
     render(<SpecialtyRoundEntry date="2026-09-24" disabled={false} />);
-    fireEvent.click(screen.getByText('Especialidades'));
+    fireEvent.click(screen.getByTitle('Opciones de especialidades del censo'));
     expect(screen.getByRole('button', { name: 'Asignar especialidades' })).toBeDisabled();
     expect(screen.getByTitle('No hay pacientes pendientes de especialidad')).toBeInTheDocument();
   });
@@ -79,13 +71,13 @@ describe('SpecialtyRoundEntry', () => {
   it('blocks the administrator round outside the current day', () => {
     role.value = 'admin';
     render(<SpecialtyRoundEntry date="2026-09-23" disabled={false} />);
-    fireEvent.click(screen.getByText('Especialidades'));
+    fireEvent.click(screen.getByTitle('Opciones de especialidades del censo'));
     expect(screen.getByRole('button', { name: 'Asignar especialidades' })).toBeDisabled();
   });
 
   it('blocks rule editing and the round when census access is read-only', () => {
     render(<SpecialtyRoundEntry date="2026-09-24" disabled />);
-    fireEvent.click(screen.getByText('Especialidades'));
+    fireEvent.click(screen.getByTitle('Opciones de especialidades del censo'));
     expect(screen.getByRole('button', { name: 'Reglas automáticas' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Asignar especialidades' })).toBeDisabled();
   });

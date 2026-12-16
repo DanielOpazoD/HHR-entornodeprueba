@@ -1,22 +1,4 @@
-/**
- * SpecialtyChip — the patient's clinical specialty shown next to "FI:" in the identity cell.
- *
- * Rediseño 2026: each specialty gets its own color so the census reads at a glance. When a patient
- * has no specialty yet, it shows an amber "Pendiente asignar" chip; clicking either chip opens a
- * small popover to pick/change it. The value is written through the same field handler the diagnosis
- * editor uses (`onAssign` → onNameChange('specialty')). In episode mode the
- * server confirms an explicit, episode-bound decision before it is durable.
- */
-
-import React, {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PatientRowSaveResult } from './inputCellTypes';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import { createPortal } from 'react-dom';
@@ -31,13 +13,20 @@ import {
   SPECIALTY_CHIP_STYLES,
   SPECIALTY_CHIP_FALLBACK,
 } from '@/constants/clinicalSpecialtyConstants';
-import { canPublishSpecialtyDecision } from '@/shared/access/operationalAccessPolicy';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
-const SpecialtyRoundEntry = lazy(() =>
+const SpecialtyRoundEntry = lazyWithRetry(() =>
   import('../specialty-round/SpecialtyRoundEntry').then(module => ({
     default: module.SpecialtyRoundEntry,
   }))
 );
+
+const SpecialtyTools = (props: React.ComponentProps<typeof SpecialtyRoundEntry>) =>
+  useFeatureFlag('SPECIALTY_JEV_CONSULTATION') ? (
+    <Suspense fallback={null}>
+      <SpecialtyRoundEntry {...props} />
+    </Suspense>
+  ) : null;
 
 interface SpecialtyChipProps {
   censusDate?: string;
@@ -65,12 +54,9 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const memoryMode = useFeatureFlag('SPECIALTY_RULES_MEMORY');
-  const [canPublish, setCanPublish] = useState(false);
   const [confirmMemory, setConfirmMemory] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageTone, setMessageTone] = useState<'error' | 'success'>('error');
+  const [message, setMessage] = useState<'error' | 'success'>();
   const anchorRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const operationGenerationRef = useRef(0);
@@ -89,7 +75,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- focus must leave the popover before it closes
     setOpen(false);
     setToolsOpen(false);
-    setMessage('');
+    setMessage(undefined);
     setConfirmMemory(false);
     setBusy(false);
   }, [scopeKey]);
@@ -132,32 +118,11 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
     if (open) updatePosition();
   }, [open, updatePosition]);
 
-  useEffect(() => {
-    if (!memoryMode || !open) return;
-    let active = true;
-    void (async () => {
-      try {
-        const [{ defaultAuthRuntime }, { resolveFirebaseUserRole }] = await Promise.all([
-          import('@/services/firebase-runtime/authRuntime'),
-          import('@/services/auth/authAccessResolution'),
-        ]);
-        await defaultAuthRuntime.ready;
-        const user = defaultAuthRuntime.getCurrentUser();
-        const role = user ? await resolveFirebaseUserRole(user) : null;
-        if (active) setCanPublish(canPublishSpecialtyDecision(role ?? undefined));
-      } catch {
-        if (active) setCanPublish(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [memoryMode, open]);
-
   const toolsDate = scope?.date || censusDate;
   const trimmed = specialty.trim();
   const assigned = trimmed.length > 0;
   const canChoose = Boolean(scope?.episodeId);
+  const choiceDisabled = readOnly || busy || manualSave.isSaving || !canChoose;
 
   const select = async (value: string): Promise<void> => {
     if (!canChoose || readOnly) return;
@@ -165,20 +130,10 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
   };
 
   const remember = async (): Promise<void> => {
-    if (
-      readOnly ||
-      !scope ||
-      !assigned ||
-      !canPublish ||
-      !cie10Code ||
-      !decision?.decisionId ||
-      busy
-    )
-      return;
+    if (readOnly || !scope || !assigned || !cie10Code || !decision?.decisionId || busy) return;
     const generation = operationGenerationRef.current;
     setBusy(true);
-    setMessage('');
-    setMessageTone('error');
+    setMessage(undefined);
     try {
       const { publishSpecialtyMemory } =
         await import('@/features/census/services/specialtyJevClient');
@@ -190,16 +145,9 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
       );
       if (operationGenerationRef.current !== generation) return;
       setConfirmMemory(false);
-      setMessageTone('success');
-      setMessage(
-        'Memoria publicada. Se aplicará sólo si está habilitada y no hay reglas en conflicto.'
-      );
+      setMessage('success');
     } catch {
-      if (operationGenerationRef.current === generation) {
-        setMessage(
-          'No se publicó la regla. Revisa el código CIE-10, permisos y versión del catálogo.'
-        );
-      }
+      if (operationGenerationRef.current === generation) setMessage('error');
     } finally {
       if (operationGenerationRef.current === generation) setBusy(false);
     }
@@ -261,18 +209,15 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                 <p className="text-xs font-semibold text-slate-800">Especialidad del episodio</p>
                 <div className="flex items-center gap-1">
                   {toolsDate && (
-                    <Suspense fallback={null}>
-                      <SpecialtyRoundEntry
-                        date={toolsDate}
-                        disabled={readOnly}
-                        compact
-                        onWindowChange={active => {
-                          setToolsOpen(active);
-                          if (active) closePopover();
-                          else setOpen(!readOnly);
-                        }}
-                      />
-                    </Suspense>
+                    <SpecialtyTools
+                      date={toolsDate}
+                      disabled={readOnly}
+                      onWindowChange={active => {
+                        setToolsOpen(active);
+                        if (active) closePopover();
+                        else setOpen(!readOnly);
+                      }}
+                    />
                   )}
                   <button
                     type="button"
@@ -305,7 +250,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                   key={option}
                   type="button"
                   onClick={() => select(option)}
-                  disabled={readOnly || busy || manualSave.isSaving || !canChoose}
+                  disabled={choiceDisabled}
                   aria-pressed={option === trimmed}
                   className={clsx(
                     'flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:cursor-not-allowed disabled:opacity-50',
@@ -321,14 +266,15 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
               <button
                 type="button"
                 onClick={() => select('')}
-                disabled={readOnly || busy || manualSave.isSaving || !canChoose}
+                disabled={choiceDisabled}
                 className="min-h-8 rounded-md px-2 py-1 text-left text-xs text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Dejar sin asignar
               </button>
-              {memoryMode &&
-                canPublish &&
+              {open &&
                 assigned &&
+                trimmed !== 'Otro' &&
+                decision?.decisionId &&
                 ['manual', 'manual_ai'].includes(decision?.source ?? '') &&
                 scope &&
                 cie10Code && (
@@ -346,13 +292,15 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
               )}
               {message && (
                 <p
-                  role={messageTone === 'error' ? 'alert' : 'status'}
+                  role={message === 'error' ? 'alert' : 'status'}
                   className={clsx(
                     'px-1.5 py-1 text-[11px]',
-                    messageTone === 'success' ? 'text-emerald-700' : 'text-red-700'
+                    message === 'success' ? 'text-emerald-700' : 'text-red-700'
                   )}
                 >
-                  {message}
+                  {message === 'success'
+                    ? 'Memoria publicada. Se aplicará sólo si está habilitada y no hay reglas en conflicto.'
+                    : 'No se publicó la regla. Revisa el código CIE-10, permisos y versión del catálogo.'}
                 </p>
               )}
             </div>

@@ -4,8 +4,11 @@ import { createPortal } from 'react-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const access = vi.hoisted(() => ({ role: 'admin', tools: true, memory: false }));
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: access.role }) }));
 vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
-  useFeatureFlag: (name: string) => name !== 'SPECIALTY_RULES_MEMORY',
+  useFeatureFlag: (name: string) =>
+    name === 'SPECIALTY_RULES_MEMORY' ? access.memory : access.tools,
 }));
 
 vi.mock('@/features/census/components/specialty-round/SpecialtyRoundEntry', () => ({
@@ -52,6 +55,43 @@ const scope = {
 };
 
 describe('SpecialtyChip', () => {
+  it('shows memory only for enabled administrators and keeps manual assignment independent', () => {
+    access.memory = true;
+    access.tools = false;
+    try {
+      const chip = () => (
+        <SpecialtyChip
+          specialty="Med Interna"
+          scope={scope}
+          onAssign={vi.fn()}
+          cie10Code="A09"
+          decision={{
+            schemaVersion: 3,
+            episodeId: scope.episodeId,
+            decisionId: 'test',
+            recordDate: scope.date,
+            source: 'manual',
+            actorUid: 'synthetic',
+            decidedAt: scope.date,
+          }}
+        />
+      );
+      const { rerender } = render(chip());
+      fireEvent.click(screen.getByTitle('Especialidad: Med Interna'));
+      expect(screen.queryByText('Opciones de especialidades del censo')).toBeNull();
+      fireEvent.click(screen.getByText(/Recordar CIE-10/));
+      expect(screen.getByText('Confirmar publicación')).toBeEnabled();
+      access.role = 'nurse_hospital';
+      rerender(chip());
+      expect(screen.queryByText('Confirmar publicación')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Cirugía' })).toBeEnabled();
+    } finally {
+      access.memory = false;
+      access.tools = true;
+      access.role = 'admin';
+    }
+  });
+
   it('offers census options even before a legacy patient has an episode identifier', async () => {
     render(<SpecialtyChip specialty="Med Interna" censusDate="2026-09-23" onAssign={vi.fn()} />);
     fireEvent.click(screen.getByTitle('Especialidad: Med Interna'));

@@ -35,7 +35,9 @@ describe('useFeatureFlag', () => {
   it('should subscribe to flag changes on mount', () => {
     vi.mocked(featureFlags.isEnabled).mockReturnValue(false);
 
-    renderHook(() => useFeatureFlag('SPECIALTY_RULES_MEMORY'));
+    const { rerender } = renderHook(() => useFeatureFlag('SPECIALTY_RULES_MEMORY'));
+    rerender();
+    expect(featureFlags.subscribe).toHaveBeenCalledTimes(1);
 
     expect(featureFlags.subscribe).toHaveBeenCalledWith(
       'SPECIALTY_RULES_MEMORY',
