@@ -116,10 +116,6 @@ export const useRoleManagement = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleDeleteClick = useCallback((targetEmail: string) => {
-    setDeleteConfirm(targetEmail);
-  }, []);
-
   const confirmDelete = async () => {
     if (!deleteConfirm) return;
 
@@ -138,24 +134,26 @@ export const useRoleManagement = () => {
   };
 
   return {
-    roles,
-    loading,
-    email,
-    setEmail,
-    selectedRole,
-    setSelectedRole,
-    editingEmail,
-    processing,
-    message,
-    setMessage,
-    deleteConfirm,
-    setDeleteConfirm,
-    isValidEmail,
     loadRoles,
-    handleSubmit,
-    handleEdit,
-    resetForm,
-    handleDeleteClick,
-    confirmDelete,
+    message,
+    dismissMessage: () => setMessage(null),
+    form: {
+      email,
+      setEmail,
+      selectedRole,
+      setSelectedRole,
+      editingEmail,
+      processing,
+      isValidEmail,
+      onReset: () => resetForm(),
+      onSubmit: handleSubmit,
+    },
+    table: { roles, loading, editingEmail, onEdit: handleEdit, onDelete: setDeleteConfirm },
+    deletion: {
+      email: deleteConfirm,
+      processing,
+      onClose: () => setDeleteConfirm(null),
+      onConfirm: confirmDelete,
+    },
   };
 };

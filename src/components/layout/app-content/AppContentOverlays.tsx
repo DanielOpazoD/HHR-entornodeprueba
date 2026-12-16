@@ -54,28 +54,9 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
             isOpen
             onClose={() => censusEmail.setShowEmailConfig(false)}
             onKeepLocal={() => censusEmail.setShowEmailConfig(false, true)}
-            recipients={censusEmail.recipients}
-            onRecipientsChange={censusEmail.setRecipients}
-            recipientLists={censusEmail.recipientLists}
-            activeRecipientListId={censusEmail.activeRecipientListId}
-            onActiveRecipientListChange={censusEmail.setActiveRecipientListId}
-            onCreateRecipientList={censusEmail.createRecipientList}
-            onRenameRecipientList={censusEmail.renameActiveRecipientList}
-            onDeleteRecipientList={censusEmail.deleteRecipientList}
-            recipientsSource={censusEmail.recipientsSource}
-            isRecipientsSyncing={censusEmail.isRecipientsSyncing}
-            recipientReview={censusEmail.recipientReview}
-            recipientsSyncError={censusEmail.recipientsSyncError}
-            message={censusEmail.message}
-            onMessageChange={censusEmail.onMessageChange}
-            onResetMessage={censusEmail.onResetMessage}
+            {...censusEmail}
             date={currentDateString}
             nursesSignature={nurseSignature}
-            isAdminUser={censusEmail.isAdminUser}
-            testModeEnabled={censusEmail.testModeEnabled}
-            onTestModeChange={censusEmail.setTestModeEnabled}
-            testRecipient={censusEmail.testRecipient}
-            onTestRecipientChange={censusEmail.setTestRecipient}
           />
         </React.Suspense>
       )}

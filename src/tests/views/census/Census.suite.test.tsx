@@ -109,7 +109,7 @@ describe('CensusEmailConfigModal', () => {
     isOpen: true,
     onClose: vi.fn(),
     recipients: ['a@mail.com'],
-    onRecipientsChange: vi.fn(),
+    setRecipients: vi.fn(),
     recipientLists: [
       {
         id: 'census-default',
@@ -123,10 +123,10 @@ describe('CensusEmailConfigModal', () => {
       },
     ],
     activeRecipientListId: 'census-default',
-    onActiveRecipientListChange: vi.fn(),
-    onCreateRecipientList: vi.fn().mockResolvedValue(undefined),
-    onRenameRecipientList: vi.fn().mockResolvedValue(undefined),
-    onDeleteRecipientList: vi.fn().mockResolvedValue(undefined),
+    setActiveRecipientListId: vi.fn(),
+    createRecipientList: vi.fn().mockResolvedValue(undefined),
+    renameActiveRecipientList: vi.fn().mockResolvedValue(undefined),
+    deleteRecipientList: vi.fn().mockResolvedValue(undefined),
     recipientsSource: 'firebase' as const,
     isRecipientsSyncing: false,
     recipientsSyncError: null,
@@ -137,9 +137,9 @@ describe('CensusEmailConfigModal', () => {
     nursesSignature: 'Firma',
     isAdminUser: true,
     testModeEnabled: false,
-    onTestModeChange: vi.fn(),
+    setTestModeEnabled: vi.fn(),
     testRecipient: '',
-    onTestRecipientChange: vi.fn(),
+    setTestRecipient: vi.fn(),
   });
 
   describe('CensusEmailConfigModal', () => {
@@ -178,7 +178,7 @@ describe('CensusEmailConfigModal', () => {
       expect(screen.getByPlaceholderText('Agregar correo…')).toHaveValue('');
       fireEvent.click(screen.getByText('Edición masiva'));
       expect(screen.getByPlaceholderText(/ejemplo1@/)).toHaveValue(night.recipients[0]);
-      expect(props.onRecipientsChange).not.toHaveBeenCalled();
+      expect(props.setRecipients).not.toHaveBeenCalled();
     });
 
     it('keeps the rename draft bound to the selected list', () => {
@@ -203,8 +203,8 @@ describe('CensusEmailConfigModal', () => {
       expect(name).toHaveValue('');
       fireEvent.change(name, { target: { value: 'Guardia' } });
       fireEvent.click(screen.getByText('Crear'));
-      expect(props.onCreateRecipientList).toHaveBeenCalledWith('Guardia');
-      expect(props.onRenameRecipientList).not.toHaveBeenCalled();
+      expect(props.createRecipientList).toHaveBeenCalledWith('Guardia');
+      expect(props.renameActiveRecipientList).not.toHaveBeenCalled();
     });
     it('keeps the draft on a status refresh and resets it when reopening', () => {
       const props = buildProps();
@@ -220,7 +220,7 @@ describe('CensusEmailConfigModal', () => {
       expect(screen.queryByPlaceholderText(/ejemplo1@/)).toBeNull();
       fireEvent.click(screen.getByText('Edición masiva'));
       expect(screen.getByPlaceholderText(/ejemplo1@/)).toHaveValue(props.recipients[0]);
-      expect(props.onRecipientsChange).not.toHaveBeenCalled();
+      expect(props.setRecipients).not.toHaveBeenCalled();
     });
     it('does not offer renaming a reserved or missing list', () => {
       const props = buildProps();
@@ -240,7 +240,7 @@ describe('CensusEmailConfigModal', () => {
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
       expect(button.textContent).toBe('');
       fireEvent.click(button);
-      expect(props.onRecipientsChange).toHaveBeenCalledWith(['a@mail.com', 'b@example.test']);
+      expect(props.setRecipients).toHaveBeenCalledWith(['a@mail.com', 'b@example.test']);
     });
 
     it('adds recipient from single input and normalizes email', () => {
@@ -254,7 +254,7 @@ describe('CensusEmailConfigModal', () => {
       });
       fireEvent.keyDown(input, { key: 'Enter' });
 
-      expect(props.onRecipientsChange).toHaveBeenCalledWith(['a@mail.com', 'b@mail.com']);
+      expect(props.setRecipients).toHaveBeenCalledWith(['a@mail.com', 'b@mail.com']);
     });
 
     it('validates bulk editor input and shows error for invalid email', () => {
@@ -268,7 +268,7 @@ describe('CensusEmailConfigModal', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
       expect(screen.getByText(/correo inválido/i)).toBeInTheDocument();
-      expect(props.onRecipientsChange).not.toHaveBeenCalled();
+      expect(props.setRecipients).not.toHaveBeenCalled();
     });
 
     it('delegates reset message action', () => {
@@ -339,6 +339,24 @@ describe('CensusEmailConfigModal', () => {
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
+    it('allows list selection without exposing admin actions to a non-admin', () => {
+      const props = buildProps();
+      const second = { ...props.recipientLists[0], id: 'other', name: 'Otra lista' };
+      render(
+        <CensusEmailConfigModal
+          {...props}
+          isAdminUser={false}
+          recipientLists={[...props.recipientLists, second]}
+        />
+      );
+      fireEvent.change(screen.getByLabelText('Lista activa'), { target: { value: second.id } });
+      expect(props.setActiveRecipientListId).toHaveBeenCalledWith(second.id);
+      expect(props.setRecipients).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /crear lista/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /eliminar a@mail.com/i })).toBeNull();
+      expect(screen.queryByText('Modo Prueba')).toBeNull();
+    });
+
     it('creates a new named recipient list', async () => {
       const props = buildProps();
       render(<CensusEmailConfigModal {...props} />);
@@ -351,7 +369,7 @@ describe('CensusEmailConfigModal', () => {
         fireEvent.click(screen.getAllByRole('button', { name: /crear/i })[1]);
       });
 
-      expect(props.onCreateRecipientList).toHaveBeenCalledWith('Jefatura');
+      expect(props.createRecipientList).toHaveBeenCalledWith('Jefatura');
     });
   });
 });
