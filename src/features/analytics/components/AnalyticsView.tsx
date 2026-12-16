@@ -158,7 +158,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
       analyticsViewLogger.error('Error exporting analytics to Excel', err);
       notifyError(
         'Error al exportar Excel',
-        'No fue posible generar el archivo. Por favor intenta nuevamente.'
+        'Comprueba la conexión y vuelve a exportar. Si falla de nuevo, selecciona un período más corto.'
       );
     }
   };

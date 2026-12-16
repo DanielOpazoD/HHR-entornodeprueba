@@ -104,13 +104,14 @@ describe('minsalExcelExporter', () => {
     expect(headerValues.slice(1)).toEqual([
       'Especialidad',
       'Pacientes del último registro',
-      'Egresos del período',
-      'Fallecidos',
+      'Egresos sin traslados',
+      'Fallecidos incluidos',
       'Días-cama del período',
       'Contribución (%)',
       'Mortalidad del período (%)',
       'Estada media de egresos (días)',
       'Rango estada egresos',
+      'Traslados',
     ]);
 
     const lastRow = specialtySheet?.getRow((specialtySheet?.rowCount ?? 0) as number).values as
@@ -125,8 +126,13 @@ describe('minsalExcelExporter', () => {
       '5.3',
       '5.60',
       '2.0 - 10.0 días',
+      2,
     ]);
 
+    expect(specialtySheet?.getCell('J2').value).toBe(0);
+    expect(workbook.getWorksheet('Serie Temporal')?.getCell('F1').value).toBe(
+      'Salidas con traslados'
+    );
     const cmaSheet = workbook.getWorksheet('CMA');
     expect(cmaSheet).toBeDefined();
     const cmaHeaderValues = (cmaSheet?.getRow(1).values ?? []) as unknown[];

@@ -104,7 +104,7 @@ describe('SpecialtyBreakdownTable', () => {
     expect(screen.queryByText('Pacientes (Días-Cama del período)')).not.toBeInTheDocument();
     expect(screen.getByText('Estada media de egresos')).toBeInTheDocument();
     expect(screen.getByText('Rango estada egresos')).toBeInTheDocument();
-    expect(screen.getByText('Total')).toBeInTheDocument();
+    expect(screen.getByText('Total').nextElementSibling).toHaveTextContent('390');
   });
 
   it('shows diagnosis in the traceability dialog for period event details', () => {
@@ -505,6 +505,21 @@ describe('SpecialtyBreakdownTable', () => {
     const records = [day1, day2];
     const options = { specialtyGroupingMode: 'group-other' as const };
 
+    const stats = calculateMinsalStats(records, day1.date, day2.date, options);
+    const { unmount } = render(
+      <SpecialtyBreakdownTable data={stats.porEspecialidad} summary={stats} />
+    );
+    const row = screen.getByText('Otro').closest('tr')!;
+    fireEvent.click(within(row).getByTitle('Ver detalle Egresos'));
+    const exits = within(screen.getByRole('dialog'));
+    expect(exits.getByText('Paciente Reingreso')).toBeInTheDocument();
+    expect(exits.getByText('Paciente Fallecido')).toBeInTheDocument();
+    expect(exits.queryByText('Paciente Traslado Especial')).not.toBeInTheDocument();
+    unmount();
+
+    expect(
+      buildSpecialtyTraceability(records, Specialty.OTRO, 'egresos', options).map(p => p.movementId)
+    ).toEqual(['dis-1', 'dis-2']);
     const bedDays = buildSpecialtyTraceability(records, Specialty.OTRO, 'dias-cama', options);
     expect(bedDays).toEqual([
       expect.objectContaining({

@@ -3,12 +3,23 @@
  * Exports hospital statistics to Excel format compatible with DEIS reporting
  */
 
+import type { Worksheet } from 'exceljs';
 import type { MinsalStatistics, DailyStatsSnapshot } from '@/types/domain/minsal';
 import { createWorkbook } from '@/services/exporters/excelUtils';
 import {
   downloadWorkbookFile,
   type DownloadWorkbookOutcome,
 } from '@/features/analytics/services/excelFileDownload';
+
+function addHeader(sheet: Worksheet, headers: string[], argb: string) {
+  const row = sheet.addRow(headers);
+  row.height = 34;
+  row.eachCell(cell => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+}
 
 /**
  * Export MINSAL statistics to Excel workbook
@@ -88,25 +99,17 @@ export async function exportMinsalToExcel(
   const specialtyHeaders = [
     'Especialidad',
     'Pacientes del último registro',
-    'Egresos del período',
-    'Fallecidos',
+    'Egresos sin traslados',
+    'Fallecidos incluidos',
     'Días-cama del período',
     'Contribución (%)',
     'Mortalidad del período (%)',
     'Estada media de egresos (días)',
     'Rango estada egresos',
+    'Traslados',
   ];
 
-  const headerRow = specialtySheet.addRow(specialtyHeaders);
-  headerRow.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF0284C7' },
-    };
-    cell.alignment = { horizontal: 'center' };
-  });
+  addHeader(specialtySheet, specialtyHeaders, 'FF0284C7');
 
   // Data rows
   stats.porEspecialidad.forEach(spec => {
@@ -122,6 +125,7 @@ export async function exportMinsalToExcel(
       spec.promedioDiasEstadaMinima !== undefined && spec.promedioDiasEstadaMaxima !== undefined
         ? `${spec.promedioDiasEstadaMinima.toFixed(1)} - ${spec.promedioDiasEstadaMaxima.toFixed(1)} días`
         : '—',
+      spec.traslados,
     ]);
   });
 
@@ -131,25 +135,27 @@ export async function exportMinsalToExcel(
     stats.egresosVivos + stats.egresosFallecidos,
     stats.egresosFallecidos,
     stats.diasCamaOcupados,
-    '100.0',
+    stats.diasCamaOcupados ? '100.0' : '0.0',
     stats.mortalidadHospitalaria.toFixed(1),
     stats.promedioDiasEstada.toFixed(2),
     stats.promedioDiasEstadaMinima !== undefined && stats.promedioDiasEstadaMaxima !== undefined
       ? `${stats.promedioDiasEstadaMinima.toFixed(1)} - ${stats.promedioDiasEstadaMaxima.toFixed(1)} días`
       : '—',
+    stats.egresosTraslados,
   ]);
 
   // Column widths
   specialtySheet.columns = [
     { width: 20 },
     { width: 18 },
-    { width: 10 },
+    { width: 18 },
     { width: 12 },
     { width: 15 },
     { width: 15 },
     { width: 15 },
     { width: 18 },
     { width: 22 },
+    { width: 15 },
   ];
 
   // ===== Sheet 3: CMA / Hospitalización Diurna =====
@@ -160,16 +166,7 @@ export async function exportMinsalToExcel(
     'Cirugía Mayor Ambulatoria',
     'Procedimiento Médico Ambulatorio',
   ];
-  const cmaHeaderRow = cmaSheet.addRow(cmaHeaders);
-  cmaHeaderRow.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF0F766E' },
-    };
-    cell.alignment = { horizontal: 'center' };
-  });
+  addHeader(cmaSheet, cmaHeaders, 'FF0F766E');
 
   stats.cma?.porEspecialidad.forEach(row => {
     cmaSheet.addRow([
@@ -198,20 +195,11 @@ export async function exportMinsalToExcel(
     'Camas Disponibles',
     'Camas Bloqueadas',
     'Tasa Ocupación (%)',
-    'Egresos',
-    'Fallecidos',
+    'Salidas con traslados',
+    'Fallecidos incluidos',
   ];
 
-  const trendHeaderRow = trendSheet.addRow(trendHeaders);
-  trendHeaderRow.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF22C55E' },
-    };
-    cell.alignment = { horizontal: 'center' };
-  });
+  addHeader(trendSheet, trendHeaders, 'FF22C55E');
 
   trendData.forEach(day => {
     trendSheet.addRow([
@@ -231,8 +219,8 @@ export async function exportMinsalToExcel(
     { width: 18 },
     { width: 18 },
     { width: 18 },
-    { width: 10 },
-    { width: 12 },
+    { width: 18 },
+    { width: 18 },
   ];
 
   const fileName = `Estadisticas_MINSAL_${stats.periodStart}_${stats.periodEnd}.xlsx`;
