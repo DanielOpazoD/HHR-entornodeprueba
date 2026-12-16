@@ -85,20 +85,42 @@ describe('indexedDbLocalHygieneService', () => {
     }
   );
 
+  it('protects old dates without collecting an entire year of queued censuses in memory', async () => {
+    const days = Array.from({ length: 365 }, (_, i) =>
+      new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10)
+    );
+    await db.dailyRecords.bulkPut(days.map(date => ({ date, beds: {} }) as DailyRecord));
+    await db.syncQueue.bulkAdd(
+      days.slice(1).map(
+        date =>
+          ({
+            key: 'other',
+            status: 'RETIRED',
+            payload: { date, note: 'x'.repeat(4096) },
+          }) as unknown as SyncTask
+      )
+    );
+    const all = vi.spyOn(db.syncQueue, 'toArray');
+    expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
+    expect(await db.dailyRecords.count()).toBe(364);
+    expect(all).not.toHaveBeenCalled();
+  });
+
   it('preserves both the day and its task when a concurrent save follows the queue read', async () => {
     const date = '2025-01-01';
     await db.dailyRecords.put({ date, beds: {} } as DailyRecord);
-    const read = db.syncQueue.toArray.bind(db.syncQueue);
+    const collection = db.syncQueue.toCollection();
+    vi.spyOn(db.syncQueue, 'toCollection').mockReturnValueOnce(collection);
+    const read = collection.each.bind(collection);
     let save: Promise<void> | undefined;
-    vi.spyOn(db.syncQueue, 'toArray').mockImplementationOnce(async () => {
-      const snapshot = await read();
+    vi.spyOn(collection, 'each').mockImplementationOnce(async visit => {
+      await read(visit);
       save = Dexie.ignoreTransaction(() =>
         db.transaction('rw', db.dailyRecords, db.syncQueue, async () => {
           await db.dailyRecords.put({ date, beds: {}, lastUpdated: 'new' } as DailyRecord);
           await db.syncQueue.add({ key: 'daily:' + date, payload: { date } } as SyncTask);
         })
       );
-      return snapshot;
     });
     expect(await pruneOldSyncedLocalDailyRecords({ todayIso: '2026-12-03' })).toBe(1);
     await save;

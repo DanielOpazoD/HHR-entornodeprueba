@@ -37,6 +37,14 @@ describe('IndexedDB bounded log retention', () => {
     await hospitalDB.auditLogs.clear();
   });
 
+  it('counts a removed log only once when two tabs prune together', async () => {
+    await hospitalDB.auditLogs.bulkPut(Array.from({ length: 2100 }, (_, i) => buildAuditLog(i)));
+    const counts = await Promise.all([pruneExcessAuditLogs(), pruneExcessAuditLogs()]);
+    expect(counts[0] + counts[1]).toBe(100);
+    expect(await hospitalDB.auditLogs.count()).toBe(MAX_LOCAL_AUDIT_LOGS);
+    expect(await hospitalDB.auditLogs.get('audit-100')).toBeDefined();
+  });
+
   it('prunes oldest error logs beyond MAX_LOCAL_ERROR_LOGS while keeping newest entries', async () => {
     const seed = Array.from({ length: MAX_LOCAL_ERROR_LOGS }, (_, i) => buildErrorLog(i));
     await hospitalDB.errorLogs.bulkAdd(seed);

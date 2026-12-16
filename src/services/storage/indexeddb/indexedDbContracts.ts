@@ -39,6 +39,7 @@ export interface IndexedDbOrderedCollectionLike<TItem> {
 }
 
 export interface IndexedDbWhereCollectionLike<TItem> {
+  each(visit: (item: TItem) => void): Promise<void>;
   first(): Promise<TItem | undefined>;
   count(): Promise<number>;
   toArray(): Promise<TItem[]>;

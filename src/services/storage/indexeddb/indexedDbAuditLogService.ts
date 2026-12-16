@@ -1,3 +1,4 @@
+import { pruneExcessLogs } from './indexedDbLogRetention';
 import { AuditLogEntry } from '@/types/auditLogTypes';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
@@ -5,26 +6,8 @@ import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './ind
 
 export const MAX_LOCAL_AUDIT_LOGS = 2000;
 
-export const pruneExcessAuditLogs = async (
-  maxEntries: number = MAX_LOCAL_AUDIT_LOGS
-): Promise<number> => {
-  if (typeof db.auditLogs.count !== 'function') return 0;
-  const total = await db.auditLogs.count();
-  if (total <= maxEntries) return 0;
-  const excess = total - maxEntries;
-  const ordered = db.auditLogs.orderBy('timestamp');
-  if (typeof ordered.limit === 'function' && typeof db.auditLogs.bulkDelete === 'function') {
-    const oldestKeys = (await ordered.limit(excess).primaryKeys()) as string[];
-    if (oldestKeys.length > 0) {
-      await db.auditLogs.bulkDelete(oldestKeys);
-    }
-    return oldestKeys.length;
-  }
-  const oldest = await ordered.toArray();
-  const toDelete = oldest.slice(0, excess);
-  await Promise.all(toDelete.map(entry => db.auditLogs.delete(entry.id)));
-  return toDelete.length;
-};
+export const pruneExcessAuditLogs = (maxEntries = MAX_LOCAL_AUDIT_LOGS) =>
+  pruneExcessLogs(db.auditLogs, maxEntries);
 
 export const saveAuditLog = async (log: AuditLogEntry): Promise<void> => {
   try {
