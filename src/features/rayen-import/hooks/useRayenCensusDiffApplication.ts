@@ -126,7 +126,6 @@ export const useRayenCensusDiffApplication = ({
             const preserved = persistenceBase.beds[entry.bedId];
             if (preserved) result.record.beds[entry.bedId] = preserved;
           }
-          const stamped = applyRunToRecord(result.record, diff).record;
           const startedAt = Date.now();
           // applyCensusImportDiff stamps a new lastUpdated. CAS must keep the base record revision,
           // especially for a historical day, otherwise every legitimate save is 409.
@@ -138,8 +137,8 @@ export const useRayenCensusDiffApplication = ({
           let persistence: RayenCensusPersistencePayload;
           if (canUseMetadataCheckpoint) {
             const commitMetadataCheckpoint = async (base: DailyRecord) => {
-              const checkpointStamped = applyRunToRecord(base, diff).record;
               session.check();
+              const checkpointStamped = applyRunToRecord(base, diff).record;
               return checkpointRepository.updatePartial(
                 persistenceBase.date,
                 {
@@ -158,95 +157,76 @@ export const useRayenCensusDiffApplication = ({
             };
             const isVersionConflict = (error: unknown): boolean =>
               error instanceof Error && error.name === 'ConcurrencyError';
-            let checkpointResult: Awaited<ReturnType<typeof commitMetadataCheckpoint>> | null =
-              null;
-            let versionConflicted = false;
-            try {
-              // Fast path: attempt atomic CAS directly against the planned base (1 server read inside
-              // the transaction instead of 2). Only on a real version conflict do we reload and rebase.
-              checkpointResult = await commitMetadataCheckpoint(persistenceBase);
-              versionConflicted =
-                isDailyRecordWriteRejectedResult(checkpointResult) &&
-                (checkpointResult.concurrencyConflict === true ||
-                  isVersionConflict(checkpointResult.blockingError));
-            } catch (error) {
+            // Retry only a real version conflict. Newer audit events belong in the new stamp.
+            let checkpoint = await commitMetadataCheckpoint(persistenceBase).catch(error => {
               if (!isVersionConflict(error)) throw error;
-              versionConflicted = true;
-            }
-            if (versionConflicted || !checkpointResult) {
-              // The structural state may be unchanged while audit metadata advanced (for example,
-              // a failed run recorded after planning). Reload once, verify unchanged structure,
-              // and stamp onto the fresh server base so newer history is preserved.
-              const authoritativeCheckpointBase = await loadAuthoritativeRecord(
-                persistenceBase.date
-              );
-              if (!hasUnchangedRayenStructuralState(persistenceBase, authoritativeCheckpointBase)) {
-                const stalePlan = new Error(
-                  'El censo cambió mientras se preparaba el checkpoint de sincronización.'
+              return null;
+            });
+            if (
+              !checkpoint ||
+              (isDailyRecordWriteRejectedResult(checkpoint) &&
+                (checkpoint.concurrencyConflict || isVersionConflict(checkpoint.blockingError)))
+            ) {
+              session.check();
+              const fresh = await loadAuthoritativeRecord(persistenceBase.date);
+              if (!hasUnchangedRayenStructuralState(persistenceBase, fresh)) {
+                throw Object.assign(
+                  new Error(
+                    'El censo cambió mientras se preparaba el checkpoint de sincronización.'
+                  ),
+                  { name: 'ConcurrencyError' }
                 );
-                stalePlan.name = 'ConcurrencyError';
-                throw stalePlan;
               }
-              checkpointResult = await commitMetadataCheckpoint(authoritativeCheckpointBase);
-            }
-            let confirmedCheckpointRecord = checkpointResult.confirmedRecord ?? null;
-            const checkpointCommitted = !isDailyRecordWriteRejectedResult(checkpointResult);
-            if (checkpointCommitted && confirmedCheckpointRecord?.rayenSync?.runId !== run.id) {
-              // Defence only. The atomic checkpoint now returns the record its own
-              // transaction committed, run stamp included. Without that receipt the
-              // confirmation comes from a readback, which an attached listener can
-              // answer with the pre-commit version (seen live on 31-08: committed
-              // run, unstamped confirmation). A readback still at the base version
-              // now fails closed upstream and never reaches here, so this reread only
-              // covers a newer readback without the run stamp. It shares the listener
-              // exposure; the handoff guard re-validates the stamp and fails loudly.
-              confirmedCheckpointRecord = await loadAuthoritativeRecord(persistenceBase.date);
+              checkpoint = await commitMetadataCheckpoint(fresh);
             }
             persistence = {
-              record: confirmedCheckpointRecord ?? persistenceBase,
-              result: checkpointResult,
+              record: checkpoint.confirmedRecord ?? persistenceBase,
+              result: checkpoint,
             };
-            if (confirmedCheckpointRecord) {
-              markDailyRecordRemoteConfirmed(persistenceBase.date, {
-                source: 'write',
-                remoteLastUpdated: confirmedCheckpointRecord.lastUpdated,
-                previousRecord: persistenceBase,
-                confirmedRecord: confirmedCheckpointRecord,
-              });
-              await setRemoteConfirmedDailyRecordQueryData(
-                queryClient,
-                persistenceBase.date,
-                confirmedCheckpointRecord
-              );
-            }
           } else {
             session.check();
             persistence = await saveDailyRecord(
-              stamped,
+              applyRunToRecord(result.record, diff).record,
               record.lastUpdated,
               writeLease,
               persistenceBase
             );
-            // Paridad con la ruta checkpoint (#267): un guardado completo aceptado
-            // cuya confirmación llega sin el sello puede venir de una lectura
-            // anterior al commit; una única relectura autoritativa evita convertir
-            // una corrida commiteada en una revisión espuria.
-            if (
-              persistence.result &&
-              isRayenCensusWriteSettled(persistence.result) &&
-              persistence.record.rayenSync?.runId !== run.id
-            ) {
-              const reread = await loadAuthoritativeRecord(persistenceBase.date);
-              if (reread) persistence = { ...persistence, record: reread };
-            }
+          }
+          // Both routes require the server's stamp. A stale listener may return the pre-commit day.
+          session.check();
+          if (
+            persistence.result &&
+            isRayenCensusWriteSettled(persistence.result) &&
+            (persistence.record.rayenSync?.runId !== run.id ||
+              (canUseMetadataCheckpoint && !persistence.result.confirmedRecord))
+          ) {
+            const reread = await loadAuthoritativeRecord(persistenceBase.date);
+            session.check();
+            persistence = { ...persistence, record: reread };
           }
           const confirmedHandoff = resolveConfirmedRayenCensusHandoff(persistence, {
-            date: stamped.date,
+            date: persistenceBase.date,
             clinicalDay,
             runId: run.id,
             startedAt: run.startedAt,
             diff,
           });
+          if (canUseMetadataCheckpoint && persistence.result?.state === 'confirmed') {
+            const confirmedRecord = confirmedHandoff.record;
+            await setRemoteConfirmedDailyRecordQueryData(
+              queryClient,
+              persistenceBase.date,
+              confirmedRecord,
+              { stillCurrent: session.isCurrent }
+            );
+            session.check();
+            markDailyRecordRemoteConfirmed(persistenceBase.date, {
+              source: 'write',
+              remoteLastUpdated: confirmedRecord.lastUpdated,
+              previousRecord: persistenceBase,
+              confirmedRecord,
+            });
+          }
           const deferredEpisodes = new Set(
             deferredHistoricalDischarges.flatMap(entry => {
               const patient = persistenceBase.beds[entry.bedId];

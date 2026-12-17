@@ -145,7 +145,8 @@ export const finalizeRayenHistoricalDischarges = async (
           await setRemoteConfirmedDailyRecordQueryData(
             queryClient,
             fresh.date,
-            write.confirmedRecord
+            write.confirmedRecord,
+            { stillCurrent: session.isCurrent }
           );
         });
       }
@@ -209,13 +210,16 @@ export const finalizeRayenHistoricalDischarges = async (
         throw conflict();
       confirmed = write.confirmedRecord;
     }
+    await setRemoteConfirmedDailyRecordQueryData(queryClient, confirmed.date, confirmed, {
+      stillCurrent: session.isCurrent,
+    });
+    session.check();
     markDailyRecordRemoteConfirmed(confirmed.date, {
       source: 'write',
       remoteLastUpdated: confirmed.lastUpdated,
       previousRecord: result.record,
       confirmedRecord: confirmed,
     });
-    await setRemoteConfirmedDailyRecordQueryData(queryClient, confirmed.date, confirmed);
     // Keep the accepted episode allowlist: a concurrently admitted patient must not inherit this
     // run's clinical capture, and discharged episodes remain excluded after finalization.
     const handoff = {
