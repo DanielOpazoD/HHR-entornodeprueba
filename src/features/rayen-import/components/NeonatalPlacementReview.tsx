@@ -47,7 +47,7 @@ export const NeonatalPlacementReview: React.FC<{
       </h4>
       <p className="mt-1 text-xs text-slate-600">
         {manual
-          ? 'Cuna con su madre o cama independiente. Corrige también el tipo de cama en Gestión de Camas.'
+          ? 'Elige cuna con su madre o cama independiente. HHR recordará tu elección al confirmar.'
           : 'Actualiza la ubicación de la cuna en Gestión de Camas.'}
       </p>
       {reviews.map(review => {
@@ -68,6 +68,11 @@ export const NeonatalPlacementReview: React.FC<{
         return (
           <div key={review.episodeId} className="mt-3 space-y-2">
             <p className="text-sm font-medium">{review.patient.patientName}</p>
+            {choice?.kind === 'mother' && review.source.run && (
+              <p className="mb-1 text-xs text-slate-600" role="note">
+                Si el RN usa el RUN de la madre, revisa que esté bien escrito en Eloísa.
+              </p>
+            )}
             <label className="block text-xs">
               Ubicación de {review.patient.patientName}
               <select

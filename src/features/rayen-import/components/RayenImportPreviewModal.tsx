@@ -158,7 +158,14 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   const historicalConflicts = conflicts.filter(entry => entry.code === 'historical-reconstruction');
   const blockingConflicts = conflicts.filter(
     entry =>
-      entry.code !== 'historical-reconstruction' && entry.code !== 'cma-physical-bed-collision'
+      entry.code !== 'historical-reconstruction' &&
+      entry.code !== 'cma-physical-bed-collision' &&
+      !(
+        entry.neonatalAssociationReview &&
+        neonatalResolutions.some(
+          choice => choice.kind === 'mother' && choice.episodeId === entry.source?.encounterId
+        )
+      )
   );
   const needsCmaAdmissionAck = Boolean(diff?.admissions.some(entry => entry.isCma));
   const collisionResolutions = resolveCollisionDrafts(bedCollisions, collisionDrafts);

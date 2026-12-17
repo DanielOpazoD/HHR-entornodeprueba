@@ -52,10 +52,10 @@ describe('NeonatalPlacementReview', () => {
       }
     );
 
-    it('asks for mother or independent bed and shows one short source reminder', () => {
+    it('asks for mother or independent bed and explains when the choice is saved', () => {
       const change = vi.fn();
       render(<NeonatalPlacementReview reviews={[review]} choices={[]} onChange={change} />);
-      expect(screen.getByText(/Corrige también el tipo de cama/)).toBeDefined();
+      expect(screen.getByText(/HHR recordará tu elección al confirmar/)).toBeDefined();
       fireEvent.change(screen.getByLabelText('Ubicación de RN ejemplo'), {
         target: { value: 'mother:R3' },
       });

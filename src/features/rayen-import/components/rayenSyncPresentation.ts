@@ -289,7 +289,7 @@ export const presentRayenCoverageIssue = (issue: RayenSyncCoverageIssue): string
   const scope = issue.bedId === '*' ? 'General' : `Cama ${issue.bedId}`;
   if (isNewbornBedHistoryIssue(issue)) {
     return issue.cause === 'maternal_run_mismatch'
-      ? 'Revisa el RUN materno en Eloísa. Si está incorrecto, solicita la corrección y vuelve a sincronizar.'
+      ? 'Revisa si el RUN materno que identifica al RN en Eloísa es correcto antes de volver a sincronizar.'
       : 'Si el recién nacido usa RUN materno, revísalo en Eloísa y vuelve a sincronizar.';
   }
   if (issue.deviceConflict) return scope + ' · Dispositivos distintos de los confirmados en HHR.';
