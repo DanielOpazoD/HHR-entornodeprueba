@@ -2,9 +2,6 @@ import type { RayenOwnedClinicalField as RayenClinicalEnrichmentField } from '@/
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
 import { withClientRuntimeContractVersion } from '@/services/storage/clinicalAuthorityClientVersion';
-import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
-
-export const RAYEN_CLINICAL_ENRICHMENT_FIELDS = RAYEN_OWNED_CLINICAL_FIELDS;
 
 export const RAYEN_CLINICAL_ENRICHMENT_MAX_BATCH_BYTES = 500_000;
 export const RAYEN_CLINICAL_ENRICHMENT_MAX_TARGETS = 32;

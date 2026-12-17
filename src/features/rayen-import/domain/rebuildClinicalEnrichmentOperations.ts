@@ -1,3 +1,4 @@
+import { coalesceClinicalBatchOperations } from '../hooks/clinicalEnrichmentBatchExecutionSupport';
 import type { PatientData } from '@/types/domain/patient';
 
 import { clinicalValuesEqual } from './clinicalIncrementalSync';
@@ -59,34 +60,6 @@ const sameStoredValue = (
     withoutNullLeaves(right) as PatientData[CanonicalClinicalField]
   );
 
-const operationLogicalTargetKey = (operation: ClinicalFillPatchOperation): string =>
-  `${operation.target.clinicalEpisodeId}|${operation.target.clinicalCrib ? 'crib' : 'patient'}`;
-
-/** Mirrors the batch builder: one canonical operation per episode and patient/crib target. */
-const coalesceOperationsByLogicalTarget = (
-  operations: ClinicalFillPatchOperation[]
-): ClinicalFillPatchOperation[] => {
-  const byTarget = new Map<string, ClinicalFillPatchOperation>();
-  operations.forEach(operation => {
-    const key = operationLogicalTargetKey(operation);
-    const previous = byTarget.get(key);
-    if (!previous) {
-      byTarget.set(key, operation);
-      return;
-    }
-    if (previous.target.bedId !== operation.target.bedId) {
-      throw new Error('El lote clínico contiene un episodio ambiguo antes de reconstruirse.');
-    }
-    byTarget.set(key, {
-      target: previous.target,
-      patch: { ...previous.patch, ...operation.patch },
-      clinicalFieldCount: (previous.clinicalFieldCount ?? 0) + (operation.clinicalFieldCount ?? 0),
-      checkpointChanged: previous.checkpointChanged || operation.checkpointChanged,
-    });
-  });
-  return [...byTarget.values()];
-};
-
 /**
  * Revalidates deferred Rayen operations against a freshly read census.
  *
@@ -108,7 +81,7 @@ export const rebuildClinicalEnrichmentOperations = ({
   operations: ClinicalFillPatchOperation[];
   onFieldConflict?: (operation: ClinicalFillPatchOperation, error: Error) => void;
 }): ClinicalFillPatchOperation[] => {
-  const targets = coalesceOperationsByLogicalTarget(operations);
+  const targets = coalesceClinicalBatchOperations(operations);
   const conflicts: { operation: ClinicalFillPatchOperation; error: Error }[] = [];
   const rebuilt = targets.flatMap((operation): ClinicalFillPatchOperation[] => {
     const isCrib = operation.target.clinicalCrib === true;
