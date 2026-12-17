@@ -180,6 +180,37 @@ describe('replanRayenStructure', () => {
       }
     );
 
+    it('shares the D-1 read for a night admission and renews it on a new revision', async () => {
+      const overnight = {
+        ...encounter,
+        encounterId: '12345',
+        admissionDatetime: '2026-07-28T02:15:00-06:00',
+      };
+      const getAuthoritativeForDate = vi.fn().mockResolvedValue(null);
+      const fetchPatientFlowReport = vi.fn().mockResolvedValue({ base64: '' });
+      const dailyRecord = {
+        ...repository,
+        getAuthoritativeForDate,
+        getLocalForDateWithMeta: vi.fn().mockResolvedValue({ record: null }),
+      };
+      const evidence = {
+        sourceSnapshot: { ...snapshot, encounters: [overnight] },
+        egresoRows: [],
+        reportDate: '2026-07-28',
+        isHistoricalDay: false,
+        invalidEpisodeIds: new Set<string>(),
+      };
+      for (let i = 0; i < 2; i++) {
+        await replanRayenStructure(makeRecord({}), evidence, {
+          ...dependencies,
+          dailyRecord,
+          fetchPatientFlowReport,
+        });
+      }
+      expect(fetchPatientFlowReport).toHaveBeenCalledWith(overnight.encounterId);
+      expect(getAuthoritativeForDate.mock.calls).toEqual([['2026-07-27'], ['2026-07-27']]);
+    });
+
     it('rebuilds the plan against the fresh HHR revision using the same Rayen capture', async () => {
       const evidence = {
         sourceSnapshot: snapshot,

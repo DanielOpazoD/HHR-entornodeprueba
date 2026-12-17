@@ -183,33 +183,43 @@ export const replanRayenStructure = async (
   diff = applyPreviousCensusEgresoScope(diff, evidence.egresoRows);
   // Before any previous-day planning, so no correction is ever derived from a marked episode.
   diff = scrubInvalidEpisodesFromDiff(diff, invalidEpisodeIds);
+  // One authoritative read per day and plan. Failed optional reads can be retried.
+  // A new revision or a write always starts with a fresh read.
+  const { dailyRecord } = dependencies;
+  const days = new Map<string, Promise<DailyRecord | null>>();
+  const getAuthoritativeForDate = (day: string) => {
+    const found = days.get(day);
+    if (found) return found;
+    const pending = dailyRecord.getAuthoritativeForDate(day).catch(error => {
+      days.delete(day);
+      throw error;
+    });
+    days.set(day, pending);
+    return pending;
+  };
   diff = await measure(() =>
     verifyPreviousDayAdmissionPlacements(diff, evidence.reportDate, {
       fetchReport: dependencies.fetchPatientFlowReport,
-      loadHistoricalRecord: day => dependencies.dailyRecord.getAuthoritativeForDate(day),
+      loadHistoricalRecord: getAuthoritativeForDate,
       snapshot: evidenceSnapshot,
       currentRecord: record,
     })
   );
-  // Use one revision for continuity and corrections. Replans and writes still read afresh.
   const previousDate = getPreviousDay(evidence.reportDate);
-  const [previousRecord, previousDayPlan] = await measure(() => {
-    const { dailyRecord } = dependencies;
-    const previous = dailyRecord.getAuthoritativeForDate(previousDate);
-    return Promise.all([
-      previous,
+  const [previousRecord, previousDayPlan] = await measure(() =>
+    Promise.all([
+      getAuthoritativeForDate(previousDate),
       computePreviousDayEdits(
         {
-          getAuthoritativeForDate: day =>
-            day === previousDate ? previous : dailyRecord.getAuthoritativeForDate(day),
+          getAuthoritativeForDate,
           getLocalForDateWithMeta: day => dailyRecord.getLocalForDateWithMeta(day),
         },
         diff,
         evidence.reportDate,
         dependencies.isAdmin
       ),
-    ]);
-  });
+    ])
+  );
   assertPreviousCensusDate(previousDate, previousRecord);
   if (previousRecord) {
     diff = scrubInvalidEpisodesFromDiff(

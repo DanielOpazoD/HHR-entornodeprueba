@@ -295,7 +295,9 @@ export const persistRayenStructureThenClinical = async ({
             ),
         });
         // Give structural traffic priority. Only load code while saving, never start clinical reads.
-        void import('../clinicalFillRunner').then(loadClinicalFillTools).catch(() => undefined);
+        void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()]).catch(
+          () => undefined
+        );
         return persistence;
       }),
     persistenceOptions: {

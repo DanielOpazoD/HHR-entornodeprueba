@@ -46,6 +46,25 @@ describe('historical discharge lookup batching', () => {
     }
   );
 
+  it('reuses confirmed discharges only in this run and retries incomplete evidence', async () => {
+    const { client, counters } = setup();
+    const [a, b] = targets(2);
+    const confirmed = { ...a, encounterId: '101' };
+    const pending = { ...b, encounterId: '102' };
+    vi.mocked(requestEgresoLookup).mockImplementation(async batch => batch.map(resultFor));
+    vi.mocked(requestEgresoLookup)
+      .mockResolvedValueOnce([resultFor(confirmed)])
+      .mockResolvedValueOnce([]);
+    await client.lookupEgresos([confirmed, pending]);
+    const repeated = await client.lookupEgresos([pending, confirmed, confirmed]);
+    expect(repeated).toEqual([resultFor(pending), resultFor(confirmed), resultFor(confirmed)]);
+    expect(requestEgresoLookup).toHaveBeenCalledTimes(3);
+    expect(requestEgresoLookup).toHaveBeenLastCalledWith([pending]);
+    expect(counters.cacheHits).toBe(2);
+    await setup().client.lookupEgresos([confirmed]);
+    expect(requestEgresoLookup).toHaveBeenCalledTimes(4);
+  });
+
   it('recovers a month of episodes without sending one batch beyond the bridge deadline', async () => {
     vi.mocked(requestEgresoLookup).mockImplementation(async chunk =>
       chunk.length > 4 ? [] : chunk.map(resultFor)

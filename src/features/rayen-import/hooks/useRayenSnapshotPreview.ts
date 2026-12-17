@@ -155,16 +155,16 @@ export const useRayenSnapshotPreview = ({
       };
       let structuralPlan: Awaited<ReturnType<typeof prepareRayenStructuralPlan>>;
       try {
-        const [invalidEpisodeIds, previousCensus] = await metrics.measureEvidence(() =>
-          Promise.all([
-            readExclusions(),
-            evidence.isHistoricalDay
-              ? null
-              : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
-          ])
-        );
-        if (!ownsPlanning()) return;
-        const { prepareRayenStructuralPlan } = await import('./prepareRayenStructuralPlan');
+        const [invalidEpisodeIds, previousCensus, { prepareRayenStructuralPlan }] =
+          await metrics.measureEvidence(() =>
+            Promise.all([
+              readExclusions(),
+              evidence.isHistoricalDay
+                ? null
+                : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
+              import('./prepareRayenStructuralPlan'),
+            ])
+          );
         if (!ownsPlanning()) return;
         structuralPlan = await prepareRayenStructuralPlan({
           baseRecord: authoritativeBaseRecord,

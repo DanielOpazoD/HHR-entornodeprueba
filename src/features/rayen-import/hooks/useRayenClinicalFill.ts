@@ -9,7 +9,6 @@ import type {
 } from '../contracts/clinicalFillContracts';
 import type { ClinicalFillRequest, ClinicalStageResult } from '../contracts/clinicalStageResult';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
-import { collectClinicalFillCandidates } from '../domain/clinicalFillCandidates';
 import {
   buildClinicalRetryToken,
   mergeClinicalRetrySummary,
@@ -91,10 +90,16 @@ const executeClinicalFillPass = async ({
 }> => {
   const { check } = session;
   const { retryRequest, source, confirmedHandoff, record, allowedClinicalEpisodeIds } = resolved;
-  const { freshRecord, fillRecord, runPolicy, auditRunId, eligibleCount, loadDay, isSuperseded } =
-    revalidated;
+  const {
+    freshRecord,
+    fillRecord,
+    runPolicy,
+    auditRunId,
+    candidates: clinicalCandidates,
+    loadDay,
+    isSuperseded,
+  } = revalidated;
 
-  const clinicalCandidates = collectClinicalFillCandidates(fillRecord, allowedClinicalEpisodeIds);
   const historicalCudyrEpisodeIds = runner.collectDailyCudyrRecoveryEpisodes({
     acceptedRecord: record,
     currentRecord: fillRecord,
@@ -225,10 +230,10 @@ const executeClinicalFillPass = async ({
     reportRayenSyncWarning('clinical_fill_failed', {
       runId: auditRunId,
       errorKind: classifyRayenSyncError(error),
-      patientCount: eligibleCount,
+      patientCount: clinicalCandidates.length,
     });
     summary = {
-      total: eligibleCount,
+      total: clinicalCandidates.length,
       patched: 0,
       errors: [buildGlobalClinicalFillError('unexpected_fill_failure')],
     };
@@ -245,15 +250,16 @@ const executeClinicalFillPass = async ({
   );
 
   check();
-  summary = mergeClinicalRetrySummary(
-    retryRequest?.previousSummary,
-    summary,
-    new Set(clinicalCandidates.map(candidate => candidate.bedId)),
-    new Set([
-      ...clinicalCandidates.map(({ patient }) => patient.clinicalEpisodeId!),
-      ...historicalCudyrEpisodeIds,
-    ])
-  );
+  if (retryRequest?.previousSummary)
+    summary = mergeClinicalRetrySummary(
+      retryRequest.previousSummary,
+      summary,
+      new Set(clinicalCandidates.map(candidate => candidate.bedId)),
+      new Set([
+        ...clinicalCandidates.map(({ patient }) => patient.clinicalEpisodeId!),
+        ...historicalCudyrEpisodeIds,
+      ])
+    );
 
   return { summary, committedAuditRecord, historicalCudyrEpisodeIds };
 };
@@ -300,11 +306,11 @@ export const useRayenClinicalFill = ({
             });
             if (!revalidated.ok) return revalidated.result;
 
-            if (!beginRayenFill(revalidated.eligibleCount)) {
+            if (!beginRayenFill(revalidated.candidates.length)) {
               await completeRun(
                 revalidated.freshRecord,
                 {
-                  total: revalidated.eligibleCount,
+                  total: revalidated.candidates.length,
                   patched: 0,
                   errors: [buildGlobalClinicalFillError('clinical_fill_busy')],
                 },

@@ -111,7 +111,7 @@ export type RevalidateClinicalFillOutcome =
       fillRecord: DailyRecord;
       runPolicy: AvailableRunPolicy;
       auditRunId: string | undefined;
-      eligibleCount: number;
+      candidates: ReturnType<typeof collectClinicalFillCandidates>;
       loadDay: () => Promise<DailyRecord>;
       isSuperseded: (day: DailyRecord) => boolean;
     };
@@ -133,10 +133,6 @@ export const revalidateClinicalFillDay = async ({
   check: AuthoringSession['check'];
 }): Promise<RevalidateClinicalFillOutcome> => {
   const { source, confirmedHandoff, record, allowedClinicalEpisodeIds, requestedRunId } = resolved;
-  const requestedEligibleCount = runner.countClinicalFillEligiblePatients(
-    record,
-    allowedClinicalEpisodeIds
-  );
   // Immediate fills use the accepted record; queued fills revalidate at dequeue time.
   let freshRecord = record;
   // D10: what the fill reads and rebuilds from. On a split day it carries the episode
@@ -183,7 +179,7 @@ export const revalidateClinicalFillDay = async ({
     await completeRun(
       record,
       {
-        total: requestedEligibleCount,
+        total: runner.countClinicalFillEligiblePatients(record, allowedClinicalEpisodeIds),
         patched: 0,
         errors: [buildGlobalClinicalFillError('clinical_record_load_failed')],
       },
@@ -231,7 +227,7 @@ export const revalidateClinicalFillDay = async ({
     fillRecord,
     runPolicy,
     auditRunId: requestedRunId ?? freshRecord.rayenSync?.runId,
-    eligibleCount: runner.countClinicalFillEligiblePatients(freshRecord, allowedClinicalEpisodeIds),
+    candidates: collectClinicalFillCandidates(fillRecord, allowedClinicalEpisodeIds),
     loadDay,
     isSuperseded,
   };
