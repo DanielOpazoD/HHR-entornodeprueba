@@ -85,7 +85,7 @@ describe('clinicalFillRequestBudget', () => {
   describe('clinical census request budgets', () => {
     afterEach(() => vi.useRealTimers());
 
-    it.each([13, 30])(
+    it.each([13, 20, 30])(
       'keeps %i patients linear with bounded parallel reads in both protocols',
       async count => {
         vi.useFakeTimers();
@@ -129,13 +129,12 @@ describe('clinicalFillRequestBudget', () => {
               ).toEqual(expectedEpisodes);
             }
           }
-          for (const peak of peaks.values()) {
-            expect(peak).toBeGreaterThan(1);
-            expect(peak).toBeLessThanOrEqual(4);
-          }
+          const limit = bundled ? 5 : 4;
+          expect(peaks.size).toBe(bundled ? 1 : 3);
+          for (const peak of peaks.values()) expect(peak).toBe(limit);
           expect([...active.values()].every(value => value === 0)).toBe(true);
           // Virtual latency detects serialization without depending on the host CPU or live Eloisa.
-          expect(Date.now() - start).toBeLessThanOrEqual(Math.ceil(count / 4) * READ_MS);
+          expect(Date.now() - start).toBeLessThanOrEqual(Math.ceil(count / limit) * READ_MS);
           expect(vi.getTimerCount()).toBe(0);
         }
       }

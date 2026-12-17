@@ -43,6 +43,7 @@ interface ClinicalPatientReadInput {
   slots: { devices: ReadSlot; history: ReadSlot; forms: ReadSlot; bundle: ReadSlot };
 }
 
+const hasError = (value: ClinicalReadFailure) => Boolean(value.error || value.errorCode);
 const fulfilled = <T>(value: T): PromiseFulfilledResult<T> => ({ status: 'fulfilled', value });
 
 const settleOnce = async <T>(
@@ -82,7 +83,7 @@ const readPatientSources = async ({
     performance.recordRetries(1);
   };
   const toDeviceRead = async (report: DeviceReport): Promise<DeviceRead> => {
-    if (report.error || report.errorCode) {
+    if (hasError(report)) {
       performance.recordTimeout(report.errorCode ?? report.error);
       throw Object.assign(new Error(report.error || report.errorCode), {
         errorCode: report.errorCode,
@@ -137,49 +138,41 @@ const readPatientSources = async ({
   deps.signal?.throwIfAborted();
 
   if (!bundle) {
-    const selected = <T>(source: 'devices' | 'history' | 'forms', read: () => Promise<T>) =>
+    const selected = <T>(
+      source: 'devices' | 'history' | 'forms',
+      read: () => Promise<T>,
+      failed: (value: T) => boolean
+    ) =>
       needs(source)
-        ? settleOnce(read, deps.signal)
+        ? settleOnce(
+            () => retryClinicalReadOnce(read, failed, countRetry, deps.signal),
+            deps.signal
+          )
         : Promise.resolve({ status: 'skipped' } as const);
     const [devices, history, forms] = await Promise.all([
-      selected('devices', () =>
-        retryClinicalReadOnce(readDevices, () => false, countRetry, deps.signal)
-      ),
-      selected('history', () =>
-        retryClinicalReadOnce(
-          readHistory,
-          result => Boolean(result.error || result.errorCode),
-          countRetry,
-          deps.signal
-        )
-      ),
-      selected('forms', () =>
-        retryClinicalReadOnce(
-          readForms,
-          result => Boolean(result.error || result.errorCode),
-          countRetry,
-          deps.signal
-        )
-      ),
+      selected('devices', readDevices, () => false),
+      selected('history', readHistory, hasError),
+      selected('forms', readForms, hasError),
     ]);
     deps.signal?.throwIfAborted();
     // Alerts travel only in the bundle; without it the stored alerts stay as they are.
     return [devices, history, forms, undefined, undefined] as const;
   }
 
+  // Recovery shares the bundle budget, even when several sections fail together.
+  const recover = <T>(read: () => Promise<T>) => {
+    countRetry();
+    return settleOnce(() => slots.bundle(read), deps.signal);
+  };
   const devicesResult = (async (): Promise<PromiseSettledResult<DeviceRead>> => {
     // Transport success is not usable evidence until PDF/JSON normalization succeeds.
     // A failed parser gets the same single, isolated retry as a failed section.
     const first = await settleOnce(() => toDeviceRead(bundle.devices), deps.signal);
     if (first.status === 'fulfilled' || !canRetryClinicalRead(first.reason)) return first;
-    countRetry();
-    return settleOnce(readDevices, deps.signal);
+    return recover(readDevices);
   })();
-  const section = <T extends ClinicalReadFailure>(value: T, retry: () => Promise<T>) => {
-    if ((!value.error && !value.errorCode) || !canRetryClinicalRead(value)) return fulfilled(value);
-    countRetry();
-    return settleOnce(retry, deps.signal);
-  };
+  const section = <T extends ClinicalReadFailure>(value: T, retry: () => Promise<T>) =>
+    hasError(value) && canRetryClinicalRead(value) ? recover(retry) : fulfilled(value);
 
   const [devices, history, forms] = await Promise.all([
     devicesResult,
