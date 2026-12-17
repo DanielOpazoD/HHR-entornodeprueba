@@ -471,8 +471,7 @@ describe('clinicalFillBundleFailureBudget', () => {
     }
   ) => {
     const observed = observedConcurrency();
-    expect(observed.bundlePeak).toBeGreaterThan(1);
-    expect(observed.bundlePeak).toBeLessThanOrEqual(4);
+    expect(observed.bundlePeak).toBe(5);
     expect(observed.totalPeak).toBeLessThanOrEqual(5);
     expect(observed.activeBundles).toBe(0);
     expect(observed.activeReads).toBe(0);
@@ -482,7 +481,7 @@ describe('clinicalFillBundleFailureBudget', () => {
   describe('clinical bundle section failure budgets', () => {
     afterEach(() => vi.useRealTimers());
 
-    it.each([13, 30])(
+    it.each([13, 20, 30])(
       'retries only the failed device section once across %i bundled patients',
       async count => {
         vi.useFakeTimers({ loopLimit: 200 });
@@ -502,7 +501,7 @@ describe('clinicalFillBundleFailureBudget', () => {
       }
     );
 
-    it.each([13, 30])(
+    it.each([13, 20, 30])(
       'reports only the affected patient and source after a persistent failure in %i bundles',
       async count => {
         vi.useFakeTimers({ loopLimit: 200 });

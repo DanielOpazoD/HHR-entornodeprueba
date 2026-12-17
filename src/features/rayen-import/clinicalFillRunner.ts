@@ -72,7 +72,6 @@ const readFailure = (result: PromiseSettledResult<ClinicalReadFailure> | { statu
   return result.value.errorCode !== undefined ? result.value : result.value.error;
 };
 
-const READ_CONCURRENCY = 4;
 export { countClinicalFillEligiblePatients } from './domain/clinicalFillCandidates';
 export { createClinicalFillWatchdog } from './domain/clinicalFillWatchdog';
 export { retryFieldConflicts } from './hooks/clinicalFieldConflictRetry';
@@ -127,9 +126,8 @@ export const runClinicalFill = async (
     measure: performance.timeStage,
   });
   const nursingObservations: NursingActivityObservation[] = [];
-  const gate = () => createConcurrencyGate(READ_CONCURRENCY, deps.signal);
-  const [withDeviceReadSlot, withHistoryReadSlot] = [gate(), gate()];
-  const [withFormsReadSlot, withBundleReadSlot] = [gate(), gate()];
+  const gate = (limit = 4) => createConcurrencyGate(limit, deps.signal);
+  const slots = { devices: gate(), history: gate(), forms: gate(), bundle: gate(5) };
   const writes = createClinicalWriteCoordinator(
     summary.incremental!,
     performance.writeObserver,
@@ -216,12 +214,7 @@ export const runClinicalFill = async (
         clinicallyClosed,
         deps,
         performance,
-        slots: {
-          devices: withDeviceReadSlot,
-          history: withHistoryReadSlot,
-          forms: withFormsReadSlot,
-          bundle: withBundleReadSlot,
-        },
+        slots,
       });
     if (deviceResult.status === 'rejected') {
       reportPatientError('devices', rejectedFailure(deviceResult.reason));
