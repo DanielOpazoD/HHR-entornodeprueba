@@ -7,10 +7,7 @@ import {
   callRayenClinicalEnrichmentBatch,
   type RayenClinicalEnrichmentBatchPayload,
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
-import {
-  clinicalEnrichmentTargetKey,
-  summarizeClinicalEnrichmentSections,
-} from './clinicalEnrichmentBatchPayload';
+import { clinicalEnrichmentTargetKey } from './clinicalEnrichmentBatchPayload';
 
 const errorCode = (error: unknown): string =>
   String((error as { code?: unknown })?.code || '')
@@ -123,7 +120,8 @@ export const readPersistenceFailureEvidence = (
 
 export const assertCommittedResponse = (
   response: Awaited<ReturnType<typeof callRayenClinicalEnrichmentBatch>>,
-  payload: RayenClinicalEnrichmentBatchPayload
+  payload: RayenClinicalEnrichmentBatchPayload,
+  summary: ClinicalFillBatchEvidence
 ): ClinicalFillBatchEvidence => {
   if (
     response?.success !== true ||
@@ -133,7 +131,6 @@ export const assertCommittedResponse = (
   ) {
     throw new Error('El backend devolvió una confirmación inválida para el lote clínico.');
   }
-  const summary = summarizeClinicalEnrichmentSections(payload.patches, payload.checkpoints ?? []);
   const countsMatch =
     response.targetCount === summary.clinicalTargets + summary.checkpointOnlyTargets &&
     response.fieldCount === summary.requestedFields;

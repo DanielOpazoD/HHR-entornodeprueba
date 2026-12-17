@@ -81,7 +81,7 @@ const splitOperation = (
   };
 };
 
-export const summarizeClinicalEnrichmentSections = (
+const summarizeClinicalEnrichmentSections = (
   patches: RayenClinicalEnrichmentTarget[],
   checkpoints: RayenClinicalCheckpointTarget[]
 ): ClinicalFillBatchEvidence => {

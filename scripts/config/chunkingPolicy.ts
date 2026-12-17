@@ -316,6 +316,13 @@ export const chunkForModule = (
     return 'firestoreCatalogService';
   }
   if (SHARED_RUNTIME_LOADERS.some(has)) return 'shared-runtime-loaders';
+  // Share a single request for the small rules needed at capture time.
+  if (
+    has('/src/features/rayen-import/contracts/clinicalReadError.ts') ||
+    has('/src/features/rayen-import/domain/rayenSyncHistory.ts') ||
+    has('/src/features/rayen-import/domain/cmaAdmissionReview.ts')
+  )
+    return 'rayenSyncRules';
   if (
     has('/src/features/rayen-import/domain/enrichReportOnlyDischarges.ts') ||
     has('/src/features/rayen-import/domain/historicalReportEpisodeRecovery.ts') ||

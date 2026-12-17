@@ -1,4 +1,3 @@
-import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { useCallback, type Dispatch } from 'react';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
@@ -129,15 +128,6 @@ export const useRayenSnapshotPreview = ({
         stopPlanning({ error: evidence.error });
         return;
       }
-      // Load code while planning either path. Only a confirmed commit can start clinical reads.
-      void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()])
-        .then(() =>
-          Promise.all([
-            import('../services/cudyrArchiveQueue'),
-            import('@/services/storage/sync/enqueueStandaloneSyncTask'),
-          ])
-        )
-        .catch(() => undefined);
       const { snapshot: planningSnapshot, saveDiscoveries } =
         prepareTreatingPhysicianSnapshot(snapshot);
       recordRunPerformance(

@@ -1,3 +1,4 @@
+import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import {
   useCallback,
   useEffect,
@@ -320,6 +321,14 @@ export const useRayenImportCapture = ({
           error: null,
         }));
 
+        // Fetch code while the selected day loads. Only a confirmed census can start clinical reads.
+        void Promise.all([
+          import('@/services/storage/firestore/dailyRecordAuthorityTransport'),
+          import('../clinicalFillRunner'),
+          loadClinicalFillTools(),
+          import('../services/cudyrArchiveQueue'),
+          import('@/services/storage/sync/enqueueStandaloneSyncTask'),
+        ]).catch(() => undefined);
         let preparedContext: PreparedRayenSyncContext;
         try {
           preparedContext = await prepareRayenSyncTemporalContext({
@@ -373,10 +382,6 @@ export const useRayenImportCapture = ({
           run.id
         );
         const requestId = startCaptureRequest(preparedContext, run.id);
-        // Only load the transport code. A write still needs a validated plan and its turn.
-        void import('@/services/storage/firestore/dailyRecordAuthorityTransport').catch(
-          () => undefined
-        );
         dispatchExecution({
           type: 'activate',
           context: createRayenSyncExecutionContext(preparedContext, requestId, policy),
