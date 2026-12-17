@@ -166,6 +166,8 @@ describe('santiagoCallableRouter', () => {
       mode: 'enforced',
       patches: [],
     };
+    // The initial warm-up and the save use Santiago. An immediate repeat adds no third call.
+    await warmRayenClinicalEnrichmentBatch();
     await callRayenClinicalEnrichmentBatch(batchPayload);
     await warmRayenClinicalEnrichmentBatch();
 
