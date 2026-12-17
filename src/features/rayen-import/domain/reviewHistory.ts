@@ -1,15 +1,18 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenReviewAnswer } from '@/types/domain/rayenSync';
-import { collectClinicalFillCandidates, uniqueClinicalEpisodes } from './clinicalFillCandidates';
+import {
+  collectClinicalFillCandidates,
+  uniqueClinicalEpisodes,
+  type ClinicalFillCandidate,
+} from './clinicalFillCandidates';
 import {
   deviceEvidence,
   recoveryCases,
   recoveryCaseKey,
-  reviewField,
   type RecoveryCase,
 } from './rayenRecoveryCases';
-import { deviceSummary, snapshotAnswer, reviewApplies } from './reviewReceipt';
+import { reviewField, deviceSummary, snapshotAnswer, reviewApplies } from './reviewReceipt';
 
 type Row = RayenReviewAnswer & {
   title: string;
@@ -18,6 +21,48 @@ type Row = RayenReviewAnswer & {
   closed?: boolean;
 };
 const titles = { devices: 'Dispositivos', bed: 'Cama', identity: 'Identidad', discharge: 'Egreso' };
+// The history and the write guard use the same live episode, never a closed movement.
+function correctionFor(
+  record: DailyRecord,
+  pending: RecoveryCase[],
+  kind: RecoveryCase['kind'],
+  target: ClinicalFillCandidate | null | undefined
+): RecoveryCase | undefined {
+  if (!target) return;
+  const { bedId: bed, clinicalCrib: crib, patient } = target;
+  const review = patient[reviewField[kind]];
+  if (
+    !review ||
+    patient.isBlocked ||
+    record.beds[bed]?.isBlocked ||
+    !reviewApplies(patient, review, record.date) ||
+    (kind !== 'devices' && (crib || patient.clinicalCrib || patient.bedMode === 'Cuna')) ||
+    pending.some(p => p.episode === review.episode && (p.kind === kind || p.kind === 'identity'))
+  )
+    return;
+  const item: RecoveryCase = {
+    kind,
+    bed,
+    episode: review.episode,
+    crib,
+    patient,
+    runId: record.rayenSync?.runId ?? review.runId,
+    correctingAt: review.at,
+    guide: 'La respuesta anterior quedará en el historial.',
+    evidence: review.evidence,
+  };
+  if (kind === 'devices') {
+    item.evidence = deviceEvidence(patient);
+    item.sourceEvidence = patient.deviceReview?.sourceEvidence;
+  }
+  if (kind === 'identity' && patient.identityReview) {
+    const { sourceName, sourceDocument, localDocument } = patient.identityReview;
+    item.identity = { sourceName, sourceDocument, localDocument };
+    item.incoming = sourceName + ' · ' + sourceDocument;
+  }
+  return item;
+}
+
 export function reviewHistory(record: DailyRecord, pending = recoveryCases(record)) {
   const rows: Row[] = [];
   const candidates = collectClinicalFillCandidates(record);
@@ -36,37 +81,10 @@ export function reviewHistory(record: DailyRecord, pending = recoveryCases(recor
         identity: 'Identidad verificada',
       }[kind];
       const row: Row = { title, ...snapshotAnswer(review, fallback), closed };
-      const ids = patient.identityReview;
-      const canCorrect =
-        !closed &&
-        !patient.isBlocked &&
-        !record.beds[bed]?.isBlocked &&
-        reviewApplies(patient, review, record.date) &&
-        episodes.get(episode) &&
-        !pending.some(p => p.episode === episode && (p.kind === kind || p.kind === 'identity')) &&
-        (kind === 'devices' || (!crib && !patient.clinicalCrib && patient.bedMode !== 'Cuna'));
-      if (canCorrect)
-        row.correction = {
-          kind,
-          bed,
-          episode,
-          crib,
-          patient,
-          runId: record.rayenSync?.runId ?? review.runId,
-          correctingAt: review.at,
-          guide: 'La respuesta anterior quedará en el historial.',
-          evidence: kind === 'devices' ? deviceEvidence(patient) : review.evidence,
-          ...(kind === 'devices' && { sourceEvidence: patient.deviceReview?.sourceEvidence }),
-          ...(kind === 'identity' &&
-            ids && {
-              identity: {
-                sourceName: ids.sourceName,
-                sourceDocument: ids.sourceDocument,
-                localDocument: ids.localDocument,
-              },
-              incoming: ids.sourceName + ' · ' + ids.sourceDocument,
-            }),
-        };
+      if (!closed) {
+        const correction = correctionFor(record, pending, kind, episodes.get(episode));
+        if (correction) row.correction = correction;
+      }
       rows.push(
         row,
         ...(review.previous ?? []).map(answer => ({ ...answer, title, superseded: true }))
@@ -100,12 +118,12 @@ export function reviewHistory(record: DailyRecord, pending = recoveryCases(recor
   }
   return rows.sort((a, b) => b.at.localeCompare(a.at));
 }
-// Always check the latest record. Only a correction needs to rebuild the signed history.
+// Recheck only the requested correction. Closed movements and the timeline are display-only.
 export function canReviewCase(record: DailyRecord, item: RecoveryCase) {
   const key = recoveryCaseKey(item);
   const pending = recoveryCases(record);
   if (item.correctingAt === undefined) return pending.some(c => recoveryCaseKey(c) === key);
-  return reviewHistory(record, pending).some(
-    row => row.correction && recoveryCaseKey(row.correction) === key
-  );
+  const episodes = uniqueClinicalEpisodes(collectClinicalFillCandidates(record));
+  const correction = correctionFor(record, pending, item.kind, episodes.get(item.episode));
+  return !!correction && recoveryCaseKey(correction) === key;
 }

@@ -4,10 +4,10 @@ import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { RecoveryCase } from './rayenRecoveryCases';
-import { formatRut, isSameRut, isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { formatRut, hasNonRutLetter, isSameRut, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import { isNeonatalPatient } from './clinicalCribMaternalAssociation';
 import { fingerprint } from './clinicalIncrementalSync';
-import { reviewApplies, signReview } from './reviewReceipt';
+import { reviewApplies, signReview, reviewSubject } from './reviewReceipt';
 
 export const identityEvidence = (patient: PatientData, document: string, name: string) =>
   fingerprint([
@@ -60,26 +60,34 @@ export function identityConflict(patient: PatientData, encounter: RayenEncounter
   };
 }
 
-export function uniqueOwner(record: DailyRecord, patient: PatientData, documents = [patient.rut]) {
-  return (
-    !isNeonatalPatient(patient) &&
+// Scope the index to this record. Even a blocked bed or crib can make a document ambiguous.
+export function indexReviewOwners(record: DailyRecord) {
+  const owners = new Map<string, PatientData | null>();
+  const documentKey = (value: string) =>
+    hasNonRutLetter(value) ? value.trim().toUpperCase() : normalizeRut(value);
+  const add = (key: string, patient: PatientData) =>
+    owners.set(key, owners.has(key) ? null : patient);
+  for (const bed of Object.values(record.beds)) {
+    for (const patient of [bed, bed?.clinicalCrib]) {
+      if (!patient) continue;
+      if (patient.clinicalEpisodeId) add('episode:' + patient.clinicalEpisodeId, patient);
+      add('document:' + documentKey(patient.rut ?? ''), patient);
+    }
+  }
+  return (patient: PatientData, documents = [patient.rut]) =>
     !!patient.clinicalEpisodeId &&
     !!patient.rut?.trim() &&
-    Object.values(record.beds).every(bed =>
-      [bed, bed.clinicalCrib].every(
-        other =>
-          !other ||
-          other === patient ||
-          (other.clinicalEpisodeId !== patient.clinicalEpisodeId &&
-            !documents.some(
-              doc =>
-                isSameRut(doc, other.rut) ||
-                doc.trim().toUpperCase() === other.rut?.trim().toUpperCase()
-            ))
-      )
-    )
-  );
+    !isNeonatalPatient(patient) &&
+    owners.get('episode:' + patient.clinicalEpisodeId) === patient &&
+    documents.every(doc => {
+      const key = 'document:' + documentKey(doc);
+      return !owners.has(key) || owners.get(key) === patient;
+    });
 }
+
+export const matchesReviewDocument = (ids: NonNullable<RecoveryCase['identity']>, value: string) =>
+  isValidRut(value) &&
+  (isSameRut(ids.localDocument, value) || isSameRut(ids.sourceDocument, value));
 
 export function canConfirmIdentity(record: DailyRecord, item: RecoveryCase) {
   const p = record.beds[item.bed];
@@ -92,12 +100,11 @@ export function canConfirmIdentity(record: DailyRecord, item: RecoveryCase) {
     !p.isBlocked &&
     !item.crib &&
     !p.clinicalCrib &&
-    !isNeonatalPatient(p) &&
     p.documentType !== 'Pasaporte' &&
     isValidRut(ids.localDocument) &&
     isValidRut(ids.sourceDocument) &&
     [ids.localDocument, ids.sourceDocument].some(doc => isSameRut(doc, p.rut)) &&
-    uniqueOwner(record, p, [ids.localDocument, ids.sourceDocument])
+    indexReviewOwners(record)(p, [ids.localDocument, ids.sourceDocument])
   );
 }
 
@@ -108,14 +115,9 @@ export function identityPatch(
   receipt: RayenManualReview
 ): DailyRecordPatch {
   const ids = item.identity;
-  if (
-    !ids ||
-    !canConfirmIdentity(record, item) ||
-    !isValidRut(typed) ||
-    ![ids.localDocument, ids.sourceDocument].some(doc => isSameRut(doc, typed))
-  )
+  if (!ids || !canConfirmIdentity(record, item) || !matchesReviewDocument(ids, typed))
     throw new Error('Identidad sin verificar');
-  const p = record.beds[item.bed]!;
+  const p = reviewSubject(record, item, receipt);
   const rut = formatRut(normalizeRut(typed));
   const prefix = 'beds.' + item.bed + '.';
   const signed = signReview(

@@ -7,6 +7,8 @@ import type { PatientData } from '@/types/domain/patient';
 import {
   manualWithdrawals,
   validDeviceName,
+  validWithdrawalDate,
+  deviceNameKey,
   installedDevices,
   type DeviceDecision,
   type Installation,
@@ -64,31 +66,24 @@ export function RayenDeviceReview({
   );
   const invalidDate = correctedWithdrawals.some(
     ({ date, index }) =>
-      date !== 'unknown' &&
-      (!isCalendarDate(date) ||
-        date > max ||
-        date < patient.deviceInstanceHistory![index]!.installationDate)
+      !validWithdrawalDate(date, patient.deviceInstanceHistory![index]!.installationDate, max)
   );
   const unknown = rows.some(row => answers[row.index]?.choice === 'No lo sé');
   const answered = rows.every(row => {
     const answer = answers[row.index];
     return (
       answer?.choice === 'Sí' ||
-      (answer?.choice === 'No' &&
-        (answer.date === 'unknown' ||
-          (!!answer.date &&
-            isCalendarDate(answer.date) &&
-            answer.date >= row.installationDate &&
-            answer.date <= max)))
+      (answer?.choice === 'No' && validWithdrawalDate(answer.date ?? '', row.installationDate, max))
     );
   });
-  const active = [...rows.filter(row => answers[row.index]?.choice === 'Sí'), ...additions];
+  const kept = rows.filter(row => answers[row.index]?.choice === 'Sí');
+  const active = [...kept, ...additions];
+  const names = new Set(active.map(row => deviceNameKey(row.type)));
   const name = type === 'other' ? custom.trim() : type;
-  const taken = (value: string) =>
-    active.some(row => row.type.toLowerCase() === value.toLowerCase());
+  const taken = (value: string) => names.has(deviceNameKey(value));
   const validName = validDeviceName(name) && !taken(name);
   const duplicate = additions.some(a =>
-    rows.some(row => row.type === a.type && answers[row.index]?.choice === 'Sí')
+    kept.some(row => deviceNameKey(row.type) === deviceNameKey(a.type))
   );
   const withdrawals = rows.flatMap(({ index }) =>
     answers[index]?.choice === 'No' ? [{ index, date: answers[index]?.date ?? '' }] : []
@@ -180,11 +175,7 @@ export function RayenDeviceReview({
                       type="button"
                       className={button}
                       aria-pressed={answer.customDate ? value === '' : withdrawal === value}
-                      disabled={
-                        !!value &&
-                        value !== 'unknown' &&
-                        (value > max || value < row.installationDate)
-                      }
+                      disabled={!!value && !validWithdrawalDate(value, row.installationDate, max)}
                       onClick={() => setWithdrawal(value!, value === '')}
                     >
                       {text}
@@ -202,11 +193,9 @@ export function RayenDeviceReview({
                     onChange={e => setWithdrawal(e.target.value, true)}
                   />
                 )}
-                {withdrawal &&
-                  withdrawal !== 'unknown' &&
-                  (withdrawal < row.installationDate || withdrawal > max) && (
-                    <p role="alert">Elige una fecha entre la instalación y el día del censo.</p>
-                  )}
+                {withdrawal && !validWithdrawalDate(withdrawal, row.installationDate, max) && (
+                  <p role="alert">Elige una fecha entre la instalación y el día del censo.</p>
+                )}
               </div>
             )}
           </fieldset>

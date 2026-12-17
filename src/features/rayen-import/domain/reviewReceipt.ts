@@ -1,6 +1,15 @@
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import type { RecoveryCase } from './rayenRecoveryCases';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview, RayenReviewAnswer } from '@/types/domain/rayenSync';
 import { fingerprint } from './clinicalIncrementalSync';
+
+export const reviewField = {
+  identity: 'identityReview',
+  devices: 'deviceReview',
+  bed: 'bedReview',
+  discharge: 'dischargeReview',
+} as const;
 
 export const ownerKey = (patient: PatientData) =>
   fingerprint([
@@ -23,6 +32,29 @@ export function reviewApplies(patient: PatientData, review: RayenManualReview, d
         review.day <= day
       : review.day === day)
   );
+}
+
+// Bed, identity and device answers must refer to the same question that was displayed.
+export function reviewSubject(record: DailyRecord, item: RecoveryCase, receipt: RayenManualReview) {
+  const bed = record.beds[item.bed];
+  const patient = item.crib ? bed?.clinicalCrib : bed;
+  const field = reviewField[item.kind];
+  const expected = item.correctingAt ?? item.patient[field]?.at;
+  if (
+    !patient ||
+    bed?.isBlocked ||
+    patient.isBlocked ||
+    patient.clinicalEpisodeId !== item.episode ||
+    patient[field]?.at !== expected ||
+    receipt.episode !== item.episode ||
+    receipt.day !== record.date ||
+    receipt.runId !== item.runId ||
+    (record.rayenSync?.runId && record.rayenSync.runId !== item.runId) ||
+    receipt.evidence !== item.evidence ||
+    ownerKey(patient) !== ownerKey(item.patient)
+  )
+    throw new Error('La situación cambió. Vuelve a revisar el censo.');
+  return patient;
 }
 
 export const snapshotAnswer = (

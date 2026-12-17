@@ -26,6 +26,12 @@ export const EquivalentBedCollisionReview: React.FC<EquivalentBedCollisionReview
     onChange({ ...drafts, [collisionId]: { ...current, ...change } });
   };
 
+  const reserved = new Set(reservedTargetBedIds);
+  const chosen = new Map<string, string | null>();
+  for (const [id, { action, targetBedId }] of Object.entries(drafts)) {
+    if (action === 'move' && targetBedId)
+      chosen.set(targetBedId, chosen.has(targetBedId) ? null : id);
+  }
   return collisions.map(collision => {
     const draft = drafts[collision.id] ?? {
       selectedEpisodeId: '',
@@ -35,17 +41,8 @@ export const EquivalentBedCollisionReview: React.FC<EquivalentBedCollisionReview
     const other = collision.candidates.find(
       candidate => candidate.clinicalEpisodeId !== draft.selectedEpisodeId
     );
-    const targetsSelectedElsewhere = new Set(
-      Object.entries(drafts).flatMap(([collisionId, candidateDraft]) =>
-        collisionId !== collision.id &&
-        candidateDraft.action === 'move' &&
-        candidateDraft.targetBedId
-          ? [candidateDraft.targetBedId]
-          : []
-      )
-    );
     const availableTargetBedIds = collision.availableAlternativeBedIds.filter(
-      bedId => !reservedTargetBedIds.includes(bedId) && !targetsSelectedElsewhere.has(bedId)
+      id => !reserved.has(id) && (!chosen.has(id) || chosen.get(id) === collision.id)
     );
     return (
       <div

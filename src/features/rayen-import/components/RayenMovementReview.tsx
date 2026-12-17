@@ -6,6 +6,12 @@ import { validDestination, type movementOptions } from '../domain/movementReview
 
 type Exit = Parameters<ReviewExit>[0];
 const labels = { discharge: 'Alta', transfer: 'Traslado a otro centro', cma: 'Egreso CMA' };
+const questions = {
+  swap: '¿Con quién intercambió cama?',
+  exit: '¿Qué tipo de egreso fue?',
+  move: '¿En qué cama está ahora?',
+  stay: '¿Confirmas que sigue en esta cama?',
+};
 const choice =
   'rounded-md border border-teal-700 bg-white px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50';
 
@@ -26,7 +32,7 @@ export function RayenMovementReview({
   onConfirm: (target: string, swapKey?: string) => void;
   onExit?: (action: Exit) => void;
 }) {
-  const [answer, setAnswer] = useState<'stay' | 'move' | 'exit' | 'swap'>();
+  const [answer, setAnswer] = useState<keyof typeof questions>();
   const [{ target, swapKey }, select] = useState<{ target: string; swapKey?: string }>({
     target: '',
   });
@@ -42,17 +48,11 @@ export function RayenMovementReview({
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md bg-slate-50 p-3">
       <p className="font-semibold text-slate-900">
-        {answer === 'swap'
-          ? '¿Con quién intercambió cama?'
-          : answer === 'exit'
-            ? '¿Qué tipo de egreso fue?'
-            : answer === 'move'
-              ? '¿En qué cama está ahora?'
-              : answer === 'stay'
-                ? '¿Confirmas que sigue en esta cama?'
-                : item.kind === 'bed'
-                  ? '¿Dónde está el paciente?'
-                  : '¿Sigue hospitalizado?'}
+        {answer
+          ? questions[answer]
+          : item.kind === 'bed'
+            ? '¿Dónde está el paciente?'
+            : '¿Sigue hospitalizado?'}
       </p>
       {!options ? (
         <p>Revisa la cama y la cuna por separado en las acciones del censo.</p>

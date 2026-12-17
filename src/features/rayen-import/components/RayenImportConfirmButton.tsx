@@ -59,23 +59,13 @@ export const RayenImportConfirmButton: React.FC<{
     }
     className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
     onClick={() => {
+      const beds = hasCollisions ? collisions : undefined;
+      const admissions = needsCma ? cma : undefined;
       if (neonatalSourceChanges.length)
-        onConfirm(
-          previousDays,
-          hasCollisions ? collisions : undefined,
-          needsCma ? cma : undefined,
-          neonatal,
-          neonatalSourceAcknowledgements
-        );
-      else if (neonatal.length)
-        onConfirm(
-          previousDays,
-          hasCollisions ? collisions : undefined,
-          needsCma ? cma : undefined,
-          neonatal
-        );
-      else if (needsCma) onConfirm(previousDays, hasCollisions ? collisions : undefined, cma);
-      else if (hasCollisions) onConfirm(previousDays, collisions);
+        onConfirm(previousDays, beds, admissions, neonatal, neonatalSourceAcknowledgements);
+      else if (neonatal.length) onConfirm(previousDays, beds, admissions, neonatal);
+      else if (admissions) onConfirm(previousDays, beds, admissions);
+      else if (beds) onConfirm(previousDays, beds);
       else onConfirm(previousDays);
     }}
   >

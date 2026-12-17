@@ -6,6 +6,15 @@ import type { RayenEncounter } from '../contracts/rayenSnapshot';
 export const isOccupiedCensusPatient = (patient: PatientData | undefined): patient is PatientData =>
   !!patient && !!patient.patientName?.trim() && !patient.isBlocked;
 
+// A partial bed (for example a crib without a principal name) is not a free destination.
+export const isFreeReviewBed = (p: PatientData) =>
+  !p.isBlocked &&
+  !p.patientName?.trim() &&
+  !p.rut?.trim() &&
+  !p.clinicalEpisodeId &&
+  !p.clinicalCrib &&
+  p.bedMode !== 'Cuna';
+
 export const isUnavailableForAdmission = (
   patient: PatientData | undefined
 ): patient is PatientData => !!patient?.isBlocked || isOccupiedCensusPatient(patient);

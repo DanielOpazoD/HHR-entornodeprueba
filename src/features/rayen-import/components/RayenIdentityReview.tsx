@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RecoveryCase } from '../domain/rayenRecoveryCases';
-import { canConfirmIdentity } from '../domain/identityReview';
-import { isSameRut, isValidRut } from '@/utils/rutUtils';
+import { canConfirmIdentity, matchesReviewDocument } from '../domain/identityReview';
 
 export function RayenIdentityReview({
   record,
@@ -20,13 +19,11 @@ export function RayenIdentityReview({
   const [typed, setTyped] = useState('');
   const [checked, setChecked] = useState(false);
   const ids = item.identity;
-  const valid =
-    ids &&
-    isValidRut(typed) &&
-    [ids.localDocument, ids.sourceDocument].some(doc => isSameRut(doc, typed));
+  const canConfirm = useMemo(() => canConfirmIdentity(record, item), [record, item]);
+  const valid = ids && matchesReviewDocument(ids, typed);
   return (
     <fieldset className="space-y-3 rounded-md bg-slate-50 p-3" disabled={disabled}>
-      {ids && canConfirmIdentity(record, item) ? (
+      {ids && canConfirm ? (
         <>
           <p>RUT en HHR al detectar la diferencia · {ids.localDocument}</p>
           <label className="block">

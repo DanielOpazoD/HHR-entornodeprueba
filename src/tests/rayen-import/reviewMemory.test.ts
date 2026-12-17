@@ -222,11 +222,34 @@ describe('Decisiones por episodio', () => {
         by: 'Turno dos',
       })
     );
+    expect(() => movementPatch(corrected, item, 'R1', sign(item))).toThrow();
     const answers = reviewHistory(corrected).filter(row => row.title.startsWith('Cama'));
     expect(answers.map(row => [row.actorId, !!row.correction])).toEqual([
       ['B', true],
       ['A', false],
     ]);
+  });
+  it('rechaza una firma de otro día, evidencia o sincronización', () => {
+    const r = make();
+    const item = recoveryCases(r).find(i => i.kind === 'bed')!;
+    for (const mismatch of [{ day: next }, { evidence: 'otra' }, { runId: 'otro' }]) {
+      expect(() => movementPatch(r, item, 'R1', { ...sign(item), ...mismatch })).toThrow();
+    }
+    r.rayenSync!.runId = 'posterior';
+    expect(() => movementPatch(r, item, 'R1', sign(item))).toThrow();
+  });
+  it('evita volver a instalar un dispositivo vigente con otro uso de mayúsculas', () => {
+    const p = patient();
+    expect(() =>
+      reviewDevices(
+        p,
+        { withdrawals: [], additions: [{ type: 'cup', installationDate: day }] },
+        day,
+        at,
+        'A'
+      )
+    ).toThrow();
+    expect(p.devices).toEqual(['CUP']);
   });
   it('impide usar una revisión de dispositivos para mover al paciente', () => {
     const r = make();
@@ -340,6 +363,7 @@ describe('Decisiones por episodio', () => {
       { isBlocked: true },
       { clinicalEpisodeId: 'another' },
       { bedReview: undefined },
+      { bedReview: { ...peer.bedReview!, runId: 'otra' } },
       { clinicalCrib: patient('R3') },
     ]) {
       saved.beds.R1 = { ...peer, ...change };

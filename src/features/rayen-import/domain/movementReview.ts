@@ -1,3 +1,4 @@
+import { isFreeReviewBed } from './censusReconciliationPredicates';
 import { REGULAR_BEDS } from '@/constants/beds';
 import { CensusManager } from '@/domain/CensusManager';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
@@ -6,8 +7,8 @@ import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
-import { signReview, ownerKey } from './reviewReceipt';
-import { uniqueOwner } from './identityReview';
+import { reviewSubject, signReview, ownerKey, reviewApplies } from './reviewReceipt';
+import { indexReviewOwners } from './identityReview';
 import { recoveryCases, type RecoveryCase, type ReviewExit } from './rayenRecoveryCases';
 
 export function movementExits(record: DailyRecord, item: RecoveryCase) {
@@ -38,12 +39,7 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase, cases?:
     return (
       id !== item.bed &&
       target &&
-      !target.isBlocked &&
-      !target.patientName?.trim() &&
-      !target.rut?.trim() &&
-      !target.clinicalEpisodeId &&
-      !target.clinicalCrib &&
-      target.bedMode !== 'Cuna' &&
+      isFreeReviewBed(target) &&
       CensusManager.validateMovement(
         { type: 'move', sourceBedId: item.bed, targetBedId: id },
         record
@@ -52,10 +48,9 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase, cases?:
   });
   const pending = cases ?? recoveryCases(record);
   const disputed = new Set(pending.filter(c => c.kind === 'identity').map(c => c.bed));
+  const uniqueOwner = indexReviewOwners(record);
   const swaps =
-    REGULAR_BEDS.some(b => b.id === item.bed) &&
-    uniqueOwner(record, patient) &&
-    !disputed.has(item.bed)
+    REGULAR_BEDS.some(b => b.id === item.bed) && uniqueOwner(patient) && !disputed.has(item.bed)
       ? REGULAR_BEDS.filter(({ id }) => {
           const peer = record.beds[id];
           return (
@@ -65,7 +60,7 @@ export function movementOptions(record: DailyRecord, item: RecoveryCase, cases?:
             !peer.isBlocked &&
             !peer.clinicalCrib &&
             peer.bedMode !== 'Cuna' &&
-            uniqueOwner(record, peer)
+            uniqueOwner(peer)
           );
         })
       : [];
@@ -103,30 +98,28 @@ export function reversibleMove(
   actor: string
 ) {
   const { from, to, episode, at, runId, peerKey } = move;
-  const occupant = record.beds[to];
-  const peer = record.beds[from];
-  const review = occupant?.bedReview;
-  if (
-    item.kind !== 'bed' ||
-    item.bed !== to ||
-    item.episode !== episode ||
-    item.correctingAt !== at ||
-    !review ||
-    review.at !== at ||
-    review.actorId !== actor ||
-    review.confirmedBedId !== to ||
-    review.day !== record.date ||
-    review.runId !== runId ||
-    (record.rayenSync?.runId && record.rayenSync.runId !== runId)
-  )
-    return false;
-  const options = movementOptions(record, item);
+  const signedMove = (bedId: string) => {
+    const patient = record.beds[bedId];
+    const review = patient?.bedReview;
+    return (
+      review &&
+      review.at === at &&
+      review.actorId === actor &&
+      review.confirmedBedId === bedId &&
+      review.day === record.date &&
+      review.runId === runId &&
+      reviewApplies(patient, review, record.date)
+    );
+  };
   return (
-    validDestination(options, from, peer, peerKey) &&
-    (!peerKey ||
-      (peer?.bedReview?.at === at &&
-        peer.bedReview.actorId === actor &&
-        peer.bedReview.confirmedBedId === from))
+    item.kind === 'bed' &&
+    item.bed === to &&
+    item.episode === episode &&
+    item.correctingAt === at &&
+    (!record.rayenSync?.runId || record.rayenSync.runId === runId) &&
+    !!signedMove(to) &&
+    (!peerKey || !!signedMove(from)) &&
+    validDestination(movementOptions(record, item), from, record.beds[from], peerKey)
   );
 }
 
@@ -170,7 +163,7 @@ export function movementPatch(
       confirmedBedId: to,
     };
   };
-  const patient = record.beds[item.bed]!;
+  const patient = reviewSubject(record, item, receipt);
   const dischargeReview =
     item.kind === 'discharge'
       ? {
