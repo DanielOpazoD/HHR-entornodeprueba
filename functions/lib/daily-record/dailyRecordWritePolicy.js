@@ -12,6 +12,7 @@ const {
   CLINICAL_AUTHORITY_BED_FIELDS,
   SERVER_ONLY_CLINICAL_PATCH_FIELDS,
   evaluateDailyRecordClinicalAuthority,
+  mergeRayenSyncHistory,
   findPatientErasures,
   findPersistedEpisodeDowngrades,
   isClinicalAuthorityBedScalarPath,
@@ -290,11 +291,9 @@ const assertNoRayenClinicalOwnedPatch = patch => {
 // rules allow. The Admin SDK skips those rules, so the day's date sets that midnight: never a
 // dateTimestamp, which the client sends and a full save stores as sent.
 /**
- * @param {string} date
- * @returns {boolean}
+ * @param {number} dayStart
  */
-const isWithinNurseEditingWindow = date => {
-  const dayStart = hospitalDayStart(date);
+const isWithinNurseEditingWindow = dayStart => {
   const now = Date.now();
   return now > dayStart - 86_400_000 && now < dayStart + 172_800_000;
 };
@@ -306,7 +305,7 @@ const isWithinNurseEditingWindow = date => {
  * @returns {void}
  */
 const assertNursePatchWindow = ({ date, role }) => {
-  if (isAdminRole(role) || isWithinNurseEditingWindow(date)) return;
+  if (isAdminRole(role) || isWithinNurseEditingWindow(hospitalDayStart(date))) return;
   throw new HttpsError(
     'permission-denied',
     'The nurse editing window for this daily record has closed.'
@@ -338,7 +337,7 @@ const assertStructuralPatchPolicy = ({ policySnapshot }) => {
 const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
   if (!snapshot.exists) {
     if (isAdminRole(role)) return;
-    if (isHospitalNurseRole(role) && isWithinNurseEditingWindow(date)) return;
+    if (isHospitalNurseRole(role) && isWithinNurseEditingWindow(hospitalDayStart(date))) return;
     throw new HttpsError(
       'permission-denied',
       isHospitalNurseRole(role)
@@ -351,7 +350,7 @@ const assertFullRecordWritePolicy = ({ date, snapshot, record, role }) => {
   if (
     isHospitalNurseRole(role) &&
     Number.isFinite(Number(record?.dateTimestamp)) &&
-    isWithinNurseEditingWindow(date)
+    isWithinNurseEditingWindow(hospitalDayStart(date))
   ) {
     return;
   }
@@ -458,7 +457,45 @@ const assertNoPersistedEpisodeDowngrades = ({ snapshot, record }) => {
   );
 };
 
+// Only this run may be supplied. Keep the other events from the exact version read here.
+/** @param {{date:string, snapshot:FirestoreDocumentSnapshotLike, role:string|null|undefined, patch:JsonRecord}} input */
+const rayenCheckpointPatch = ({ date, snapshot, role, patch }) => {
+  const { rayenSync: stamp, rayenSyncHistory: events } = patch;
+  const event = Array.isArray(events) && events.length === 1 && events[0];
+  const record = snapshot.data() || {};
+  const ts = record.dateTimestamp;
+  assertFullRecordWritePolicy({ date, snapshot, role, record });
+  if (
+    !isAdminRole(role) &&
+    (typeof ts !== 'number' ||
+      !Number.isSafeInteger(ts) ||
+      !isWithinNurseEditingWindow(ts) ||
+      new Date(ts).toISOString().slice(0, 10) !== date)
+  ) {
+    throw new HttpsError('permission-denied', 'Invalid daily record editing window.');
+  }
+  if (
+    record.date !== date ||
+    Object.keys(patch).length !== 2 ||
+    !isPlainObject(stamp) ||
+    !isPlainObject(event) ||
+    !event.id ||
+    event.id !== stamp.runId ||
+    event.sourceDate !== date ||
+    event.status !== 'applied' ||
+    stamp.status !== 'applied' ||
+    typeof event.startedAt !== 'string' ||
+    event.startedAt !== stamp.at ||
+    event.by !== stamp.by
+  ) {
+    throw new HttpsError('invalid-argument', 'Invalid Rayen synchronization checkpoint.');
+  }
+  const history = Array.isArray(record.rayenSyncHistory) ? record.rayenSyncHistory : [];
+  return { rayenSync: stamp, rayenSyncHistory: mergeRayenSyncHistory(history, [event]) };
+};
+
 module.exports = {
+  rayenCheckpointPatch,
   STRUCTURAL_DAILY_RECORD_PATCH_ROLES,
   assertAuthorizedDailyRecordWriter,
   assertClinicalAuthority,

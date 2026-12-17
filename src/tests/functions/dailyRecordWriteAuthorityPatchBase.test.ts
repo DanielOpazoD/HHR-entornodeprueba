@@ -11,7 +11,7 @@ import {
 const date = '2026-05-13';
 const currentVersion = '2026-05-13T12:00:00.000Z';
 const patch = { 'beds.R1.pathology': 'CAMBIO SINTETICO' };
-const setup = (remoteChanges: Record<string, unknown> = {}) => {
+const setup = (remoteChanges: Record<string, unknown> = {}, role = 'admin') => {
   const mock = createAdminMock({
     remoteData: {
       ...makeRecord(),
@@ -23,7 +23,7 @@ const setup = (remoteChanges: Record<string, unknown> = {}) => {
   const api = createDailyRecordWriteAuthorityFunctions({
     firestore: mock.admin.firestore(),
     Timestamp: mock.admin.firestore.Timestamp,
-    resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
+    resolveRoleForEmail: vi.fn().mockResolvedValue(role),
   });
   return {
     ...mock,
@@ -181,5 +181,86 @@ describe('ordinary authority patch requires a verifiable base', () => {
     });
     expect(timestampOnlyResponse.recordState?.record).toBeDefined();
     expect(timestampOnlyResponse.recordState?.delta).toBeUndefined();
+  });
+});
+
+describe('Rayen census checkpoint', () => {
+  const event = {
+    id: 'sync',
+    sourceDate: date,
+    startedAt: currentVersion,
+    by: 'test',
+    status: 'applied',
+  };
+  const rayenSync = { runId: event.id, at: event.startedAt, by: event.by, status: event.status };
+  const patch = { rayenSync, rayenSyncHistory: [event] };
+  const input = {
+    patch,
+    expectedLastUpdated: currentVersion,
+    responseMode: 'delta',
+    syncContract: { baseRevision: 2, mutationId: 'sync-stamp' },
+  };
+
+  it('commits only the stamp, keeps prior evidence and returns the exact delta for nursing', async () => {
+    const previous = {
+      ...event,
+      id: 'earlier',
+      startedAt: '2026-05-13T11:00:00.000Z',
+      status: 'complete',
+    };
+    const { write, update, historySet } = setup(
+      { dateTimestamp: Date.parse(date), rayenSyncHistory: [previous] },
+      'nurse_hospital'
+    );
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(currentVersion));
+    try {
+      const values = { rayenSync, rayenSyncHistory: [event, previous] };
+      await expect(write(input)).resolves.toMatchObject({
+        success: true,
+        revision: 3,
+        recordState: { delta: { baseRevision: 2, baseLastUpdated: currentVersion, values } },
+      });
+      expect(update).toHaveBeenCalledOnce();
+      expect(update.mock.calls[0][1]).toEqual({
+        ...values,
+        date,
+        lastUpdated: expect.anything(),
+        meta: expect.objectContaining({ revision: 3 }),
+      });
+      expect(historySet).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([
+    ['stale revision', { syncContract: { baseRevision: 1 } }],
+    ['missing revision', { syncContract: {} }],
+    ['future clock', { expectedLastUpdated: '2026-05-13T13:00:00.000Z' }],
+    ['stale date', { expectedLastUpdated: '2026-05-13T11:00:00.000Z' }],
+    ['mixed paths', { patch: { ...patch, 'beds.R1.pathology': 'blocked' } }],
+    [
+      'different day',
+      { patch: { ...patch, rayenSyncHistory: [{ ...event, sourceDate: '2026-05-12' }] } },
+    ],
+    ['extra history', { patch: { ...patch, rayenSyncHistory: [event, event] } }],
+    [
+      'terminal event',
+      { patch: { ...patch, rayenSyncHistory: [{ ...event, status: 'complete' }] } },
+    ],
+  ])('refuses %s without writing', async (_, change) => {
+    const { write, update } = setup();
+    await expect(write({ ...input, ...change })).rejects.toBeDefined();
+    expect(update).not.toHaveBeenCalled();
+  });
+  it.each(['doctor', 'nurse_hospital'])('keeps the day closed for %s', async role => {
+    const { write, update } = setup({ dateTimestamp: Date.parse(date) }, role);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-05-17'));
+    try {
+      await expect(write(input)).rejects.toMatchObject({ code: 'permission-denied' });
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

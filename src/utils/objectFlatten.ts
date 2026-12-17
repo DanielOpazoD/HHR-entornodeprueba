@@ -5,7 +5,7 @@
 export const flattenPlainObject = (
   obj: object,
   prefix = '',
-  isPreservedValue: (value: unknown) => boolean = value => value instanceof Date
+  isPreservedValue: (value: unknown, path: string) => boolean = value => value instanceof Date
 ): Record<string, unknown> => {
   const entries: [string, unknown][] = Object.entries(obj);
   if (entries.length === 0) {
@@ -13,11 +13,16 @@ export const flattenPlainObject = (
   }
 
   return entries.reduce((acc: Record<string, unknown>, [k, val]) => {
-    const pre = prefix.length ? `${prefix}.` : '';
-    if (typeof val === 'object' && val !== null && !Array.isArray(val) && !isPreservedValue(val)) {
-      Object.assign(acc, flattenPlainObject(val, pre + k, isPreservedValue));
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (
+      typeof val === 'object' &&
+      val !== null &&
+      !Array.isArray(val) &&
+      !isPreservedValue(val, path)
+    ) {
+      Object.assign(acc, flattenPlainObject(val, path, isPreservedValue));
     } else {
-      acc[pre + k] = val;
+      acc[path] = val;
     }
     return acc;
   }, {});

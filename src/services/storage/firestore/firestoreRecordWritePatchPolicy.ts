@@ -1,4 +1,3 @@
-import { isPathWithin } from '@/utils/patchUtils';
 import type { DailyRecordPartialWriteOptions } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
@@ -55,45 +54,6 @@ export const buildAuthorityPatchSyncContract = (
   };
 };
 
-/**
- * Aplana el parche SIN expandir los objetos de autoridad clínica: aplanar
- * `beds.X.upcChecklist` en sub-rutas de 4 segmentos hacía que dejaran de
- * clasificar como clínicas y la separación de autoridades rechazaba el
- * guardado completo («mezcla campos clínicos y estructurales», verificado en
- * vivo 31-08 con la clasificación UPC). Los objetos clínicos viajan atómicos,
- * igual que el envelope guardado de Rayen y los parches de especialista.
- */
-const flattenClinicalAwareDailyRecordPatch = (
-  partialData: Record<string, unknown>
-): Record<string, unknown> => {
-  const flattened = flattenObject(partialData);
-  const result: Record<string, unknown> = {};
-  const atomicRoots: string[] = [];
-  const walk = (value: unknown, parts: string[]): void => {
-    const path = parts.join('.');
-    if (isClinicalAuthorityCallablePatchPath(path)) {
-      atomicRoots.push(path);
-      result[path] = value;
-      return;
-    }
-    if (parts.length < 4 && isPlainObject(value)) {
-      for (const [key, nested] of Object.entries(value)) {
-        walk(nested, [...parts, ...key.split('.')]);
-      }
-    }
-  };
-  for (const [key, value] of Object.entries(partialData)) {
-    walk(value, key.split('.'));
-  }
-  if (atomicRoots.length === 0) return flattened;
-  for (const [path, value] of Object.entries(flattened)) {
-    if (!atomicRoots.some(root => isPathWithin(path, root))) {
-      result[path] = value;
-    }
-  }
-  return result;
-};
-
 export const prepareFirestorePartialData = ({
   partialData,
   clinicalEventsOnlyPatch,
@@ -107,7 +67,8 @@ export const prepareFirestorePartialData = ({
 }): Record<string, unknown> => {
   if (!intentionalBedClear) {
     if (clinicalEventsOnlyPatch) return partialData;
-    const flattenedData = flattenClinicalAwareDailyRecordPatch(partialData);
+    // Preserve clinical objects (including UPC checklists) at their authorized path in one pass.
+    const flattenedData = flattenObject(partialData, '', isClinicalAuthorityCallablePatchPath);
     return clinicalCribCreate
       ? stripServerOwnedFieldsFromClinicalCribCreates(partialData, flattenedData)
       : flattenedData;

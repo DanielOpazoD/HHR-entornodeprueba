@@ -48,8 +48,16 @@ export const sanitizeForFirestore = (obj: unknown): unknown => {
 
 export { ensureArray };
 
-export const flattenObject = (obj: object, prefix = ''): Record<string, unknown> =>
-  flattenPlainObject(obj, prefix, isFirestorePreservedValue);
+export const flattenObject = (
+  obj: object,
+  prefix = '',
+  atomic?: (path: string) => boolean
+): Record<string, unknown> =>
+  flattenPlainObject(
+    obj,
+    prefix,
+    (value, path) => isFirestorePreservedValue(value) || Boolean(atomic?.(path))
+  );
 
 export const docToRecord = (docData: Record<string, unknown>, docId: string): DailyRecord =>
   normalizeFirestoreDailyRecordDoc(docData, docId);

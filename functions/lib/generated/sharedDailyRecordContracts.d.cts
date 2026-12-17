@@ -114,3 +114,5 @@ export function sendGmailRestMessage(...args: any[]): Promise<any>;
 export const PRESCRIPTION_TYPES: readonly string[];
 export const PRESCRIPTION_ASSIGNMENT_SCOPES: readonly string[];
 export const PRESCRIPTION_RETENTION_DAYS: number;
+
+export function mergeRayenSyncHistory(current: unknown[], incoming: unknown[]): unknown[];

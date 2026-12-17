@@ -56,6 +56,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   isClinicalCribDischarge: () => isClinicalCribDischarge,
   isClinicalDerivedDocId: () => isClinicalDerivedDocId,
   meetsClinicalDerivedClientVersion: () => meetsClinicalDerivedClientVersion,
+  mergeRayenSyncHistory: () => mergeRayenSyncHistory,
   movementAccountsForBed: () => movementAccountsForBed,
   normalizeMovementReportingSnapshot: () => normalizeMovementReportingSnapshot,
   normalizeSpecialty: () => normalizeSpecialty,
@@ -1719,6 +1720,14 @@ var PRESCRIPTION_ASSIGNMENT_SCOPES = [
   "hospitalized_stock"
 ];
 var PRESCRIPTION_RETENTION_DAYS = 30;
+
+// src/types/domain/rayenSync.ts
+var MAX_RAYEN_SYNC_HISTORY = 8;
+var mergeRayenSyncHistory = (current, incoming) => {
+  const byId = new Map((current ?? []).map((event) => [event.id, event]));
+  for (const event of incoming ?? []) byId.set(event.id, event);
+  return Array.from(byId.values()).sort((left, right) => right.startedAt.localeCompare(left.startedAt)).slice(0, MAX_RAYEN_SYNC_HISTORY);
+};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   CLIENT_RUNTIME_CONTRACT_VERSION_FIELD,
@@ -1755,6 +1764,7 @@ var PRESCRIPTION_RETENTION_DAYS = 30;
   isClinicalCribDischarge,
   isClinicalDerivedDocId,
   meetsClinicalDerivedClientVersion,
+  mergeRayenSyncHistory,
   movementAccountsForBed,
   normalizeMovementReportingSnapshot,
   normalizeSpecialty,

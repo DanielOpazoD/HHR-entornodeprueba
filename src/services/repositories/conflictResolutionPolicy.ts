@@ -1,4 +1,3 @@
-import { MAX_RAYEN_SYNC_HISTORY, type RayenSyncEvent } from '@/types/domain/rayenSync';
 import { resolveConflictDomainContextForPath } from '@/services/repositories/conflictResolutionDomainPolicy';
 import {
   resolvePatientFieldSyncOwnership,
@@ -91,14 +90,4 @@ export const decideScalarByPolicy = (
   return { value: remote, winner: 'remote', reason: 'default_remote_priority' };
 };
 
-/** Merge append-only audit evidence against the freshest record without losing concurrent runs. */
-export const mergeRayenSyncHistory = (
-  current: RayenSyncEvent[] | null | undefined,
-  incoming: RayenSyncEvent[] | null | undefined
-): RayenSyncEvent[] => {
-  const byId = new Map((current ?? []).map(event => [event.id, event]));
-  for (const event of incoming ?? []) byId.set(event.id, event);
-  return Array.from(byId.values())
-    .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
-    .slice(0, MAX_RAYEN_SYNC_HISTORY);
-};
+export { mergeRayenSyncHistory } from '@/types/domain/rayenSync';
