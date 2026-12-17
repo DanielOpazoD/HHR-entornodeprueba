@@ -114,9 +114,7 @@ export const getForDateWithMeta = async (
     'dailyRecord.getForDate',
     async () => {
       assertDailyRecordDate(date, 'getForDate');
-      const { isCurrent, check } = guardAuthoringSession({
-        message: 'La sesión o la observación cambió.',
-      });
+      const { isCurrent, check } = guardAuthoringSession();
       const localOverride = readLocalRecordOverride(date);
       if (localOverride) {
         dailyRecordReadLogger.warn(`Using local override record for ${date}`);
@@ -157,8 +155,8 @@ export const getForDateWithMeta = async (
         if (!local) throw error;
         return createLocalRuntimeReadResult(date, local, 'retained');
       }
-      check();
-      // Admission failures must propagate. They are not network failures.
+      // Candidate admission checks the session inside its transaction. A miss or echo skips it.
+      if (!remote.record || remote.hasPendingWrites) check();
       return resolveRemoteGoldenPathReadResult({
         date,
         remoteReadResult: remote,
