@@ -117,6 +117,18 @@ describe('useCensusTransferCommand', () => {
     return { ...hook, addTransfer, updateTransfer, setTransferState, notifyError };
   };
 
+  it('closes a stale Resolver review without recording a movement', async () => {
+    const { result, addTransfer, updateTransfer, setTransferState, notifyError } = createHook({
+      reviewGuard: () => false,
+    });
+    await act(async () => result.current({ time: '11:00' }));
+    expect(addTransfer).not.toHaveBeenCalled();
+    expect(updateTransfer).not.toHaveBeenCalled();
+    expect(setTransferState).toHaveBeenCalledOnce();
+    expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ title: 'El censo cambió' }));
+    expect(mockRecordCriticalClinicalAction).not.toHaveBeenCalled();
+  });
+
   it('executes transfer directly in census and records telemetry with destination hospital', async () => {
     const { result, addTransfer, updateTransfer, setTransferState, notifyError } = createHook({
       receivingCenter: RECEIVING_CENTER_OTHER,

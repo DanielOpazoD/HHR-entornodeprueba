@@ -1,4 +1,4 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useState, useMemo } from 'react';
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import {
   DEFAULT_TRANSFER_ESCORT,
@@ -6,7 +6,6 @@ import {
   normalizeReceivingCenter,
 } from '@/constants/clinicalMovementConstants';
 import {
-  type ActionState,
   createInitialActionState,
   createInitialDischargeState,
   createInitialTransferState,
@@ -40,21 +39,10 @@ export const buildTransferEditState = (transfer: TransferData): TransferState =>
   diagnosis: transfer.diagnosis,
 });
 
-export interface CensusActionStateStore {
-  actionState: ActionState;
-  setActionState: Dispatch<SetStateAction<ActionState>>;
-  dischargeState: DischargeState;
-  setDischargeState: Dispatch<SetStateAction<DischargeState>>;
-  transferState: TransferState;
-  setTransferState: Dispatch<SetStateAction<TransferState>>;
-  handleEditDischarge: (discharge: DischargeData) => void;
-  handleEditTransfer: (transfer: TransferData) => void;
-}
-
-export const useCensusActionStateStore = (): CensusActionStateStore => {
-  const [actionState, setActionState] = useState<ActionState>(createInitialActionState);
-  const [dischargeState, setDischargeState] = useState<DischargeState>(createInitialDischargeState);
-  const [transferState, setTransferState] = useState<TransferState>(createInitialTransferState);
+export const useCensusActionStateStore = () => {
+  const [actionState, setActionState] = useState(createInitialActionState);
+  const [dischargeState, setDischargeState] = useState(createInitialDischargeState);
+  const [transferState, setTransferState] = useState(createInitialTransferState);
 
   const handleEditDischarge = useCallback((discharge: DischargeData) => {
     setDischargeState(buildDischargeEditState(discharge));
@@ -64,14 +52,17 @@ export const useCensusActionStateStore = (): CensusActionStateStore => {
     setTransferState(buildTransferEditState(transfer));
   }, []);
 
-  return {
-    actionState,
-    setActionState,
-    dischargeState,
-    setDischargeState,
-    transferState,
-    setTransferState,
-    handleEditDischarge,
-    handleEditTransfer,
-  };
+  const stateValue = useMemo(
+    () => ({
+      actionState,
+      setActionState,
+      dischargeState,
+      setDischargeState,
+      transferState,
+      setTransferState,
+    }),
+    [actionState, dischargeState, transferState]
+  );
+
+  return { stateValue, handleEditDischarge, handleEditTransfer };
 };

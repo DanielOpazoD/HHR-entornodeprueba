@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import { executeMoveOrCopyController } from '@/features/census/controllers/censusActionRuntimeController';
@@ -8,7 +7,7 @@ import {
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
-import { useSingleFlightAsyncCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
+import { useCensusModalCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import type { ActionState } from '@/domain/censusActionContracts';
 
 interface UseCensusMoveOrCopyCommandParams extends Pick<
@@ -26,48 +25,29 @@ export const useCensusMoveOrCopyCommand = ({
   copyPatientToDateRef,
   setActionState,
   notifyError,
-}: UseCensusMoveOrCopyCommandParams) => {
-  const { runSingleFlight: runMoveOrCopySingleFlight, isMounted } = useSingleFlightAsyncCommand();
-
-  return useCallback(
-    (targetDate?: string) => {
-      const started = runMoveOrCopySingleFlight(async () => {
-        try {
-          const result = await executeMoveOrCopyController({
-            actionState: actionStateRef.current,
-            record: recordRef.current,
-            targetDate,
-            actions: {
-              moveOrCopyPatient: moveOrCopyPatientRef.current,
-              copyPatientToDate: copyPatientToDateRef.current,
-            },
-          });
-
-          if (!isMounted()) return;
-
-          if (!result.ok) {
-            notifyError(buildMoveOrCopyErrorNotification(result.error.code, result.error.message));
-            return;
-          }
-
-          setActionState(result.value.nextActionState);
-        } catch {
-          if (!isMounted()) return;
-          notifyError(buildMoveOrCopyUnexpectedNotification());
-        }
+}: UseCensusMoveOrCopyCommandParams) =>
+  useCensusModalCommand<string>(async (targetDate, isMounted) => {
+    try {
+      const result = await executeMoveOrCopyController({
+        actionState: actionStateRef.current,
+        record: recordRef.current,
+        targetDate,
+        actions: {
+          moveOrCopyPatient: moveOrCopyPatientRef.current,
+          copyPatientToDate: copyPatientToDateRef.current,
+        },
       });
 
-      if (!started) return;
-    },
-    [
-      actionStateRef,
-      copyPatientToDateRef,
-      isMounted,
-      moveOrCopyPatientRef,
-      notifyError,
-      recordRef,
-      runMoveOrCopySingleFlight,
-      setActionState,
-    ]
-  );
-};
+      if (!isMounted()) return;
+
+      if (!result.ok) {
+        notifyError(buildMoveOrCopyErrorNotification(result.error.code, result.error.message));
+        return;
+      }
+
+      setActionState(result.value.nextActionState);
+    } catch {
+      if (!isMounted()) return;
+      notifyError(buildMoveOrCopyUnexpectedNotification());
+    }
+  });

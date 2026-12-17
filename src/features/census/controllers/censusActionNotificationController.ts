@@ -1,3 +1,4 @@
+import type { DischargeState, TransferState } from '@/domain/censusActionContracts';
 import type {
   CensusActionErrorCode,
   MoveOrCopyRuntimeErrorCode,
@@ -78,3 +79,13 @@ export const buildTransferErrorNotification = (
   title: getTransferErrorTitle(errorCode),
   message,
 });
+
+export const getStaleReviewNotification = (
+  state: DischargeState | TransferState
+): CensusActionNotification | null => {
+  if (state.recordId || !state.reviewGuard || state.reviewGuard()) return null;
+  return {
+    title: 'El censo cambió',
+    message: 'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
+  };
+};

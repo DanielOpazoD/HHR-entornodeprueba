@@ -6,7 +6,7 @@ import {
   isClosedNurseWindowRefusal,
   requiresDailyRecordBaseReview,
 } from '@/services/storage/sync/dailyRecordBaseReview';
-import { isAdmittedOwner } from '@/services/session/authoringSession';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 
 /**
  * Estados de cuarentena de la cola y sus operaciones de recuperación.
@@ -101,59 +101,40 @@ export const findReusableSyncTask = async (
   return rows.find(task => REUSABLE_TASK_STATES.has(task.status)) ?? null;
 };
 
-/**
- * Revive una tarea FAILED/CONFLICT como PENDING limpia. Es la única salida que reactiva trabajo de
- * la cola: `ownerKey` es el de quien inició la operación y solo se acepta si es quien esta pestaña
- * admite ahora (isAdmittedOwner) y no hay un cierre de sesión en curso; si no, la tarea queda tal cual.
- */
-export const requeueQuarantinedTask = (
+// Both actions belong to the original session, including across the transaction's read.
+const changeQuarantinedTask = (
+  action: 'retry' | 'discard',
   taskId: number,
   ownerKey?: string | null
-): Promise<boolean> =>
-  hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
-    if (!isAdmittedOwner(ownerKey)) return false;
+): Promise<boolean> => {
+  const { session, isCurrent } = guardAuthoringSession();
+  return hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
+    if ((ownerKey ?? null) !== session.ownerKey || !isCurrent()) return false;
     const task = await hospitalDB.syncQueue.get(taskId);
     if (
-      // Asked again after the read: a logout or another person may have begun meanwhile.
-      !isAdmittedOwner(ownerKey) ||
-      !task ||
-      !matchesOwner(ownerKey, task.ownerKey) ||
-      !QUARANTINED_TASK_STATES.has(task.status) ||
-      requiresDailyRecordBaseReview(task) ||
-      // Its edits are no longer on the stored day: only a review and retirement with backup remain.
-      task.projectionReleased
-    ) {
-      return false;
-    }
-    await hospitalDB.syncQueue.update(taskId, {
-      retryCount: 0,
-      ...clearSyncTaskRuntimeState(),
-    });
-    return true;
-  });
-
-/**
- * Elimina una tarea FAILED/CONFLICT; nunca toca tareas activas (acción explícita del usuario). Como
- * el reintento, solo vale para tareas de quien esta pestaña admite ahora y nunca durante un cierre.
- */
-export const discardQuarantinedTask = (
-  taskId: number,
-  ownerKey?: string | null
-): Promise<boolean> =>
-  hospitalDB.transaction('rw', hospitalDB.syncQueue, async () => {
-    if (!isAdmittedOwner(ownerKey)) return false;
-    const task = await hospitalDB.syncQueue.get(taskId);
-    if (
-      !isAdmittedOwner(ownerKey) ||
+      !isCurrent() ||
       !task ||
       !matchesOwner(ownerKey, task.ownerKey) ||
       !QUARANTINED_TASK_STATES.has(task.status)
-    ) {
+    )
       return false;
+
+    if (action === 'discard') {
+      await hospitalDB.syncQueue.delete(taskId);
+    } else {
+      // Released changes and missing bases need review and cannot be replayed.
+      if (requiresDailyRecordBaseReview(task) || task.projectionReleased) return false;
+      await hospitalDB.syncQueue.update(taskId, { retryCount: 0, ...clearSyncTaskRuntimeState() });
     }
-    await hospitalDB.syncQueue.delete(taskId);
     return true;
   });
+};
+
+export const requeueQuarantinedTask = (taskId: number, ownerKey?: string | null) =>
+  changeQuarantinedTask('retry', taskId, ownerKey);
+
+export const discardQuarantinedTask = (taskId: number, ownerKey?: string | null) =>
+  changeQuarantinedTask('discard', taskId, ownerKey);
 
 /**
  * SAVE-04 after the window: this person's census day sends the server refused once the nurse window

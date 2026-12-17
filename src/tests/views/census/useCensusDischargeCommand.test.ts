@@ -49,7 +49,11 @@ describe('useCensusDischargeCommand', () => {
     vi.clearAllMocks();
   });
 
-  const createHook = (overrides?: { canPerformActions?: boolean; recordId?: string }) => {
+  const createHook = (overrides?: {
+    canPerformActions?: boolean;
+    recordId?: string;
+    reviewGuard?: () => boolean;
+  }) => {
     const addDischarge = vi.fn();
     const updateDischarge = vi.fn();
     const setDischargeState = vi.fn();
@@ -63,6 +67,7 @@ describe('useCensusDischargeCommand', () => {
             isOpen: true,
             status: 'Vivo',
             recordId: overrides?.recordId,
+            reviewGuard: overrides?.reviewGuard,
           },
         },
         recordRef: {
@@ -94,6 +99,18 @@ describe('useCensusDischargeCommand', () => {
       notifyError,
     };
   };
+
+  it('closes a stale Resolver review without recording a movement', async () => {
+    const { result, addDischarge, updateDischarge, setDischargeState, notifyError } = createHook({
+      reviewGuard: () => false,
+    });
+    await act(async () => result.current());
+    expect(addDischarge).not.toHaveBeenCalled();
+    expect(updateDischarge).not.toHaveBeenCalled();
+    expect(setDischargeState).toHaveBeenCalledOnce();
+    expect(notifyError).toHaveBeenCalledWith(expect.objectContaining({ title: 'El censo cambió' }));
+    expect(mockRecordCriticalClinicalAction).not.toHaveBeenCalled();
+  });
 
   it('executes discharge directly and records critical action telemetry', async () => {
     const { result, addDischarge, setDischargeState } = createHook();
