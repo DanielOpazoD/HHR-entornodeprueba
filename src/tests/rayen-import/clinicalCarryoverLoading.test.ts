@@ -18,7 +18,7 @@ const sources = () =>
       .fn()
       .mockResolvedValue({ items: [], source: 'gestion_camas', historyAvailable: true }),
     applyPatch: vi.fn().mockResolvedValue(undefined),
-    archiveCudyrCapture: vi.fn().mockResolvedValue(undefined),
+    archiveCudyrCapture: vi.fn().mockResolvedValue('persisted'),
     now: () => new Date(`${DAY}T18:00:00Z`),
     createId: () => 'synthetic-id',
   }) satisfies ClinicalFillDeps;

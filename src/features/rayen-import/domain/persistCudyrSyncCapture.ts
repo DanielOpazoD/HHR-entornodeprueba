@@ -1,3 +1,4 @@
+import type { CudyrSourcePlacement } from '@/types/domain/cudyrPlacement';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
 import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
 import type { ArchiveCudyrHistoryRequest } from '@/types/domain/cudyrHistory';
@@ -24,92 +25,81 @@ export const persistCudyrSyncCapture = async (input: {
   source: ClinicalCudyrSource;
   write: CudyrCaptureWriter;
   signal?: AbortSignal;
-  recoverPlacements?: (
-    episode: string
-  ) => Promise<import('@/types/domain/cudyrPlacement').CudyrSourcePlacement[]>;
+  recoverPlacements?: (episode: string) => Promise<CudyrSourcePlacement[]>;
   onPlacementsArchived?: (episode: string) => void;
   measure?: ClinicalFillStageTimer;
 }): Promise<ClinicalFillError[]> => {
-  const gate = createConcurrencyGate(CUDYR_ARCHIVE_CONCURRENCY);
+  // Keep history reads grouped even when individual receipts finish at different times.
+  const read = createConcurrencyGate(CUDYR_ARCHIVE_CONCURRENCY, input.signal);
+  const write = createConcurrencyGate(CUDYR_ARCHIVE_CONCURRENCY, input.signal);
   const measure: ClinicalFillStageTimer = input.measure ?? ((_stage, operation) => operation());
+  const { recoverPlacements } = input;
   const errors = await Promise.all(
-    input.episodes.map(clinicalEpisodeId =>
-      gate(async () => {
-        let detail = '';
-        let failed = false;
-        let reason: ClinicalFillError['reason'] = 'historical_archive_failed';
-        const recoveryErrors: ClinicalFillError[] = [];
-        try {
-          input.signal?.throwIfAborted();
-          let recoveredPlacements:
-            | import('@/types/domain/cudyrPlacement').CudyrSourcePlacement[]
-            | undefined;
-          if (input.recoverPlacements) {
-            try {
-              const recovered = await measure('cudyrArchivePlacementReads', () =>
-                input.recoverPlacements!(clinicalEpisodeId)
-              );
-              recoveredPlacements = recovered;
-            } catch (error) {
-              input.signal?.throwIfAborted();
-              recoveryErrors.push(
-                buildClinicalFillError({
-                  bedId: '*',
-                  clinicalEpisodeId,
-                  source: 'bed_history',
-                  reason: classifyRayenSyncIssueReason('bed_history', error),
-                  error:
-                    'No se pudo recuperar el historial de movimientos de camas. El guardado del CUDYR se verifica por separado. Reintente la sincronización.',
-                })
-              );
-            }
+    input.episodes.map(async clinicalEpisodeId => {
+      const issues: ClinicalFillError[] = [];
+      const archiveFailure = (error: string) => [
+        ...issues,
+        buildClinicalFillError({
+          bedId: '*',
+          clinicalEpisodeId,
+          source: 'cudyr',
+          reason: 'historical_archive_failed',
+          error,
+        }),
+      ];
+      try {
+        let recoveredPlacements: CudyrSourcePlacement[] | undefined;
+        if (recoverPlacements) {
+          try {
+            recoveredPlacements = await read(() =>
+              measure('cudyrArchivePlacementReads', () => recoverPlacements(clinicalEpisodeId))
+            );
+          } catch (error) {
+            if (input.signal?.aborted) return [];
+            issues.push(
+              buildClinicalFillError({
+                bedId: '*',
+                clinicalEpisodeId,
+                source: 'bed_history',
+                reason: classifyRayenSyncIssueReason('bed_history', error),
+                error:
+                  'No se pudo recuperar el historial de movimientos de camas. El guardado del CUDYR se verifica por separado. Reintente la sincronización.',
+              })
+            );
           }
+        }
+        // Build one episode’s parts only when its write slot opens. Keep them in order.
+        return await write(async () => {
           const parts = buildCudyrCaptureParts({
             ...input,
             authorityDate: input.censusDate,
             clinicalEpisodeId,
             recoveredPlacements,
           });
-          let allPartsPersisted = parts.length > 0;
+          let pending = '';
           for (const part of parts) {
             input.signal?.throwIfAborted();
             const result = await measure('cudyrArchiveWrites', () => input.write(part));
-            if (result !== 'persisted') allPartsPersisted = false;
-            if (result === 'queued' && !failed) {
-              reason = 'historical_archive_failed';
-              detail =
+            if (result === 'failed') {
+              pending =
+                'No se pudo conservar la captura CUDYR; requiere reintentar la sincronización.';
+            } else if (result !== 'persisted') {
+              pending ||=
                 'La captura CUDYR está guardada localmente y pendiente de confirmación del servidor.';
             }
-            if (result === 'failed') {
-              failed = true;
-              reason = 'historical_archive_failed';
-              detail =
-                'No se pudo conservar la captura CUDYR; requiere reintentar la sincronización.';
-            }
           }
-          if (allPartsPersisted && recoveredPlacements?.length) {
+          if (pending) return archiveFailure(pending);
+          if (parts.length && recoveredPlacements?.length)
             input.onPlacementsArchived?.(clinicalEpisodeId);
-          }
-        } catch {
-          // The coordinator owns cancellation; no archive failure occurred for skipped work.
-          if (input.signal?.aborted) return [];
-          reason = 'historical_archive_failed';
-          detail = 'No se pudo confirmar el archivo permanente CUDYR de este episodio.';
-        }
-        return detail
-          ? [
-              ...recoveryErrors,
-              buildClinicalFillError({
-                bedId: '*',
-                clinicalEpisodeId,
-                source: 'cudyr',
-                reason,
-                error: detail,
-              }),
-            ]
-          : recoveryErrors;
-      })
-    )
+          return issues;
+        });
+      } catch {
+        // The coordinator owns cancellation; skipped work is not an archive failure.
+        return input.signal?.aborted
+          ? []
+          : archiveFailure('No se pudo confirmar el archivo permanente CUDYR de este episodio.');
+      }
+    })
   );
   return errors.flat();
 };

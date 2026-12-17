@@ -41,3 +41,13 @@ export const createConcurrencyGate = (limit: number, signal?: AbortSignal) => {
     }
   };
 };
+
+/** Preserve input order while independent official reports finish out of order. */
+export const mapWithConcurrency = <T, R>(
+  values: readonly T[],
+  limit: number,
+  worker: (value: T) => Promise<R>
+): Promise<R[]> => {
+  const run = createConcurrencyGate(limit);
+  return Promise.all(values.map(value => run(() => worker(value))));
+};

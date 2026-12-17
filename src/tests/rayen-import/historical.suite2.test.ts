@@ -422,6 +422,41 @@ describe('historicalLocalEgresoEvidence', () => {
       },
     ];
 
+    it('bounds concurrent proof reads and keeps each result with its original episode', async () => {
+      const rows = ['101', '102', '103', '104', '105'].map(encounterId => ({
+        ...occupant,
+        encounter: { ...occupant.encounter, encounterId },
+      }));
+      const lookup = async () =>
+        rows
+          .map(({ encounter: { encounterId } }) => ({
+            encounterId,
+            run: occupant.encounter.run,
+            egreso: { id: Number(encounterId), endPeriod: '2026-07-25T14:28:17-06:00' },
+          }))
+          .reverse();
+      let active = 0;
+      let peak = 0;
+      const result = await verifyLocalOccupantsByExactEgreso(rows, lookup, {
+        fetchDischargeReport: async id => {
+          peak = Math.max(peak, ++active);
+          await new Promise(resolve => setTimeout(resolve, id === '101' ? 15 : 0));
+          active--;
+          if (id === '102') throw new Error('sin informe');
+          return { base64: 'QQ==' };
+        },
+        extractText: async () => officialText,
+      });
+      expect(peak).toBe(4);
+      expect(result.verified.map(item => item.encounter.encounterId)).toEqual([
+        '101',
+        '103',
+        '104',
+        '105',
+      ]);
+      expect(result.unresolved).toEqual([rows[1]]);
+    });
+
     it('verifies sparse metadata using the exact official discharge PDF', async () => {
       const fetchReport = vi.fn().mockResolvedValue({ base64: 'QQ==' });
       const result = await verifyLocalOccupantsByExactEgreso([occupant], sparseLookup, {
