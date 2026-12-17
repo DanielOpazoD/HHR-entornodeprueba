@@ -1,3 +1,17 @@
+import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
+import { PatientDataSchema } from '@/schemas/zod/patient';
+import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
+import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import { requiresReview } from '@/features/rayen-import/domain/censusReconciliationPredicates';
+import { applyNeonatalReview, REVIEWED_AT } from './neonatalPlacementReview.fixtures';
+import {
+  encounter,
+  newborn,
+  recordWith,
+  seed,
+  snapshotOf,
+  REFERENCE,
+} from './clinicalCribDischargePromotion.fixtures';
 import type { ClinicalFillDeps } from '@/features/rayen-import/contracts/clinicalFillContracts';
 import { describe, expect, it, vi } from 'vitest';
 import { cudyrPlacementsFromPatientFlow } from '@/features/rayen-import/mapping/cudyrPatientFlowPlacements';
@@ -11,6 +25,66 @@ const flow = `Paciente: RN Ejemplo RUN Materno/progenitor(a): 11.111.111-1
 09/10/2026 16:23:14 Área médica indiferenciada Área Médica Pediátrica Cunas RN Cuna R3 Intermedia Cuna R3`;
 
 describe('CUDYR bed recovery for a newborn identified by parental RUN', () => {
+  it('remembers the exact confirmed pair across syncs when the parental header repeats the source typo', async () => {
+    const mother = encounter({ encounterId: '2001', run: '222222222' });
+    const child = {
+      ...newborn(),
+      encounterId: '1001',
+      firstGivenName: 'RN de Otra',
+      run: '111111111',
+    };
+    const current = { ...recordWith(mother, child), beds: { H5C1: seed(mother) } };
+    const reconcile = (record: ReturnType<typeof recordWith>) =>
+      reconcileCensus(record, snapshotOf([mother, child]), { reference: REFERENCE });
+    const first = reconcile(current);
+    expect(first.neonatalPlacementReviews).toHaveLength(1);
+    const reviewed = resolveNeonatalPlacements(
+      current,
+      first,
+      [{ episodeId: '1001', kind: 'mother', bedId: 'H5C1', parentEpisodeId: '2001' }],
+      REVIEWED_AT,
+      'Nurse'
+    );
+    const saved = applyNeonatalReview(current, reviewed);
+    saved.beds.H5C1 = PatientDataSchema.parse(saved.beds.H5C1);
+    expect(requiresReview(reconcile(saved))).toBe(false);
+    const record = buildInitializedDayRecord('2026-07-09', saved);
+    expect(reconcile(record).neonatalPlacementReviews).toEqual([]);
+    const archive = (text: string) =>
+      startCudyrSyncCapture({
+        record,
+        censusDate: record.date,
+        captureEpisodes: ['1001'],
+        needsRead: true,
+        deps: {
+          fetchCudyrCategories: async () => ({
+            items: [],
+            source: 'gestion_camas',
+            historyAvailable: true,
+            observedEpisodeIds: ['1001'],
+          }),
+          archiveCudyrCapture: vi.fn().mockResolvedValue('persisted'),
+          recoverCudyrPlacements: async (
+            ...args: Parameters<NonNullable<ClinicalFillDeps['recoverCudyrPlacements']>>
+          ) => cudyrPlacementsFromPatientFlow(text, ...args),
+          now: () => new Date(observedAt),
+          createId: () => 'capture',
+        } as unknown as ClinicalFillDeps,
+        trackRequest: operation => operation(),
+        recordTimeout: vi.fn(),
+      }).archive;
+    expect(await archive(flow)).toEqual([]);
+    expect(await archive(flow.replace('11.111.111-1', '22.222.222-2'))).toEqual([]);
+    expect(await archive(flow.replace('11.111.111-1', '33.333.333-3'))).toMatchObject([
+      { cause: 'maternal_run_mismatch' },
+    ]);
+    expect(
+      await archive(flow.replace('RUN Materno/progenitor(a): 11.111.111-1', 'RUN: 33.333.333-3'))
+    ).toMatchObject([{ source: 'bed_history' }]);
+    record.beds.H5C1.clinicalEpisodeId = '2002';
+    expect(await archive(flow)).toMatchObject([{ cause: 'maternal_run_mismatch' }]);
+  });
+
   it.each(
     ['11.111.111-1', '', '22.222.222-2'].flatMap(run =>
       [false, true, 'source' as const].map(independent => [run, independent] as const)

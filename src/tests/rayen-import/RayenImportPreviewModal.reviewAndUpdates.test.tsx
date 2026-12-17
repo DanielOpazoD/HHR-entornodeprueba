@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { prepareNeonatalReview } from './neonatalPlacementReview.fixtures';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
@@ -212,6 +213,26 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
 });
 
 describe('RayenImportPreviewModal update presentation', () => {
+  it('clears only the selected RN warning and restores it if the choice is deferred', () => {
+    const { diff } = prepareNeonatalReview();
+    render(
+      <RayenImportPreviewModal
+        isOpen
+        diff={diff}
+        error={null}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    const select = screen.getByRole('combobox', { name: /Ubicación de RN/i });
+    expect(screen.getByText(/Sin coincidencia materna/)).toBeVisible();
+    fireEvent.change(select, { target: { value: 'mother:H5C1' } });
+    expect(screen.queryByText(/Sin coincidencia materna/)).toBeNull();
+    expect(screen.getByText(/Si el RN usa el RUN de la madre/)).toBeVisible();
+    fireEvent.change(select, { target: { value: 'deferred:pending' } });
+    expect(screen.getByText(/Sin coincidencia materna/)).toBeVisible();
+  });
+
   it('shows a newly occupied crib once as a placement, separate from data updates', () => {
     const mother = { ...EMPTY_PATIENT, bedId: 'H5C1', patientName: 'Ana Perez' };
     const diff: CensusImportDiff = {

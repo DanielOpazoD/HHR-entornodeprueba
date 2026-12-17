@@ -27,6 +27,8 @@ const flowInstant = (local: string): string => {
 
 export interface CudyrPatientFlowIdentityOptions {
   allowManualDocumentOverride?: boolean;
+  /** Exact source identifier for the confirmed crib pair. Only a parental header can corroborate it. */
+  reviewedCribRun?: string;
 }
 
 /** Preserve complete episode evidence, never confuse Urgencias/CMA with a hospital entry. */
@@ -59,13 +61,12 @@ export const cudyrPlacementsFromPatientFlow = (
     !usesMaternalHeader &&
     Boolean(expectedRun) &&
     Boolean(reportRun);
-  if (usesMaternalHeader && reportRun && reportRun !== expectedRun) {
+  const matched =
+    Boolean(expectedRun && reportRun) &&
+    (reportRun === expectedRun || (usesMaternalHeader && reportRun === options?.reviewedCribRun));
+  if (usesMaternalHeader && reportRun && !matched)
     throw new MaternalRunMismatchError('RUN materno pendiente de verificación.');
-  }
-  if (
-    !/^\d+$/.test(episode) ||
-    (!birthReceiptOnly && !manualPersonalOverride && (!expectedRun || reportRun !== expectedRun))
-  )
+  if (!/^\d+$/.test(episode) || (!birthReceiptOnly && !manualPersonalOverride && !matched))
     throw new Error('El informe no corresponde al paciente del episodio solicitado.');
   const rows = parsePatientFlowTimeline(text);
   if (!rows?.length) throw new Error('Historial de camas incompleto.');

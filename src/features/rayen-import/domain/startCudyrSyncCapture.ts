@@ -95,14 +95,27 @@ export const startCudyrSyncCapture = (input: {
                             f.patient.documentManualOverride === true &&
                             Boolean(key(newbornOwnRut(f.patient)))
                         );
+                      const placement = facts.length === 1 ? facts[0]?.placement : undefined;
+                      const parent =
+                        placement?.section === 'crib'
+                          ? record.beds[placement.bedId ?? '']
+                          : undefined;
+                      const decision = parent?.clinicalCrib?.neonatalPlacementDecision;
+                      const linkedRun = linkedMaternalRut(parent, episode);
+                      const reviewedCribRun =
+                        linkedRun &&
+                        decision?.sourceRun &&
+                        key(decision.maternalRut ?? '') === key(linkedRun)
+                          ? key(decision.sourceRun)
+                          : undefined;
                       return deps.recoverCudyrPlacements!(
                         episode,
                         [...identities][0] ?? '',
                         observedAt,
                         maternal ? 'maternal' : 'patient',
                         maternal && parents.size === 1 ? [...parents][0] : undefined,
-                        ...(allowManualDocumentOverride
-                          ? [{ allowManualDocumentOverride: true }]
+                        ...(allowManualDocumentOverride || reviewedCribRun
+                          ? [{ allowManualDocumentOverride, reviewedCribRun }]
                           : [])
                       );
                     },

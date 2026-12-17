@@ -1,3 +1,4 @@
+import type { CudyrPatientFlowIdentityOptions } from '../mapping/cudyrPatientFlowPlacements';
 import type { ClinicalReadErrorCode } from '@/types/domain/rayenSync';
 
 import type { ClinicalReadSelection } from './clinicalReadSelection';
@@ -94,7 +95,7 @@ export interface ClinicalFillDeps {
     observedAt: string,
     identityKind?: 'patient' | 'maternal',
     maternalRut?: string,
-    options?: { allowManualDocumentOverride?: boolean }
+    options?: CudyrPatientFlowIdentityOptions
   ) => Promise<import('@/types/domain/cudyrPlacement').CudyrSourcePlacement[]>;
   /** Invoked only after the server confirms a receipt containing recovered bed history. */
   onCudyrPlacementsArchived?: (episode: string) => void;
