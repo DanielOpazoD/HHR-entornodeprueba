@@ -13,11 +13,7 @@ const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('../logging/redaction');
 const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
-const {
-  protectSpecialtyDecisions,
-  getPatient,
-  isValidSpecialtyDecisionId,
-} = require('../specialty/specialtyDecisionContract');
+const { protectSpecialtyDecisions, getPatient } = require('../specialty/specialtyDecisionContract');
 const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('../specialty/specialtyRules');
 const {
   assertTrustedSpecialtyAssignments,
@@ -202,21 +198,6 @@ const createPatchHandler =
         if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
         else assertExpectedVersion({ snapshot, expectedLastUpdated });
         assertExpectedRevision({ snapshot, syncContract });
-        // A manual decision uses its mutation ID. Start its audit lookup alongside the
-        // existing audits and defer its outcome until after the decision has been validated.
-        const manualDecisionAudit =
-          specialtyIntent?.kind === 'manual' &&
-          specialtyEnabled &&
-          isValidSpecialtyDecisionId(syncContract?.mutationId) &&
-          syncContract?.mutationId
-            ? Promise.allSettled([
-                assertUnusedSpecialtyDecisionIds({
-                  transaction,
-                  docRef,
-                  decisions: [{ decisionId: syncContract.mutationId }],
-                }),
-              ])
-            : null;
         await assertTrustedSpecialtyAssignments({
           transaction,
           hospitalRef,
@@ -369,12 +350,7 @@ const createPatchHandler =
               })
             : [];
         const decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];
-        if (manualDecisionAudit) {
-          const [check] = await manualDecisionAudit;
-          if (check.status === 'rejected') throw check.reason;
-        } else {
-          await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
-        }
+        await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
         assertNoPatientErasures({
           snapshot,
           record: patchedRecord,

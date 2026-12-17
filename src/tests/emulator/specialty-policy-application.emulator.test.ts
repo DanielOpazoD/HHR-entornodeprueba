@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp } from 'firebase/firestore';
+import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
@@ -45,11 +45,18 @@ const pendingRecord = (day = date) => ({
 });
 
 describe('specialty policy publication and current census transaction', () => {
+  const projectId = 'demo-hhr-specialty-policy-apply';
+  let server: Firestore;
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
     const config = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);
+    const host = process.env.FIRESTORE_EMULATOR_HOST;
+    if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host))
+      throw new Error('Local Firestore emulator required.');
+    // Seed and inspect with the client. Run callables with the same transaction API as Functions.
+    server = new Firestore({ projectId, host, ssl: false });
     environment = await initializeTestEnvironment({
-      projectId: 'demo-hhr-specialty-policy-apply',
+      projectId,
       firestore: {
         rules: fs.readFileSync(path.resolve(__dirname, '../../../firestore.rules'), 'utf8'),
         host: config.host,
@@ -67,6 +74,7 @@ describe('specialty policy publication and current census transaction', () => {
     delete process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT;
   });
   afterAll(async () => {
+    await server?.terminate();
     await environment?.cleanup();
   });
 
@@ -86,7 +94,7 @@ describe('specialty policy publication and current census transaction', () => {
       });
       await db.doc(recordPath).set(pendingRecord());
       const api = createSpecialtyPolicyFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
@@ -111,7 +119,7 @@ describe('specialty policy publication and current census transaction', () => {
       vi.setSystemTime(new Date(`${future}T12:00:00Z`));
       await db.doc(`${hospital}/dailyRecords/${future}`).set(pendingRecord(future));
       const writes = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
@@ -160,7 +168,7 @@ describe('specialty policy publication and current census transaction', () => {
         beds: { R1: { ...emptyMain, clinicalCrib: crib } },
       });
       const api = createSpecialtyPolicyFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
@@ -196,12 +204,12 @@ describe('specialty policy publication and current census transaction', () => {
       });
       await db.doc(recordPath).set(pendingRecord());
       const api = createSpecialtyPolicyFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
       const writes = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });
