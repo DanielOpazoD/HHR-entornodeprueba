@@ -59,8 +59,8 @@ const CHECKING_STATE: RayenExtensionHealthState = {
   canSync: false,
 };
 
-const isFreshReport = (report: RayenExtensionHealthReport, now: number): boolean => {
-  const age = now - Date.parse(report.checkedAt);
+export const isRayenHealthFresh = (checkedAt: string, now = Date.now()): boolean => {
+  const age = now - Date.parse(checkedAt);
   return age >= 0 && age < RAYEN_EXTENSION_HEALTH_LEASE_MS;
 };
 
@@ -70,7 +70,7 @@ export const expireRayenExtensionHealthState = (
 ): RayenExtensionHealthState => {
   const report = previous.report;
   if (!report || previous.connection === 'incompatible') return previous;
-  if (isFreshReport(report, now)) return previous;
+  if (isRayenHealthFresh(report.checkedAt, now)) return previous;
   const staleMessage =
     'La señal de la extensión Eloísa dejó de actualizarse. Comprueba la extensión y las pestañas abiertas.';
   return {
@@ -113,7 +113,7 @@ export const absorbTransientHealthFailure = (
   if (!isUnconfirmedSourceFailure(next)) return next;
   const previousReport = previous.report;
   if (!previousReport || previous.connection !== 'ready') return next;
-  return isFreshReport(previousReport, now) ? previous : next;
+  return isRayenHealthFresh(previousReport.checkedAt, now) ? previous : next;
 };
 
 const deriveHealthState = (

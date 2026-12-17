@@ -142,10 +142,12 @@ describe('D-1 departure absent from both live census and bulk report', () => {
       const plan = vi.spyOn(planner, 'planRayenCensusImport');
       try {
         const { diff, replanDiff } = await prepare(record(), snapshot, scenario === 'historical');
+        expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledOnce();
         expect(plan).toHaveBeenCalledOnce();
         if (scenario === 'recovered') expect(diff.reportEgresos).toHaveLength(1);
         const changed = { ...record(), lastUpdated: 'next-revision' };
         await replanDiff(changed);
+        expect(dailyRecord.getAuthoritativeForDate).toHaveBeenCalledTimes(2);
         expect(plan).toHaveBeenCalledTimes(2);
         expect(plan.mock.calls[1][0].current).toBe(changed);
       } finally {
@@ -470,9 +472,9 @@ No de Pasaporte u otro documento
     expect(apply(record(), diff).discharges).toEqual([]);
     expect(diff.conflicts).toEqual([]);
 
-    // One read for the source investigation, then one shared by corrections and continuity.
+    // The initial investigation, corrections and continuity share the same server revision.
     const read = vi.mocked(dailyRecord.getAuthoritativeForDate);
-    expect(read.mock.calls).toEqual([[previous.date], [previous.date]]);
+    expect(read.mock.calls).toEqual([[previous.date]]);
     expect(dailyRecord.getLocalForDateWithMeta).toHaveBeenCalledOnce();
 
     // A concurrent signature must be visible when replanning after a conflict.
@@ -484,7 +486,7 @@ No de Pasaporte u otro documento
     expect(next.previousDayEdits).toEqual([
       expect.objectContaining({ day: previous.date, isSigned: true }),
     ]);
-    expect(read).toHaveBeenCalledTimes(3);
+    expect(read).toHaveBeenCalledTimes(2);
     expect(dailyRecord.getLocalForDateWithMeta).toHaveBeenCalledTimes(2);
   });
 

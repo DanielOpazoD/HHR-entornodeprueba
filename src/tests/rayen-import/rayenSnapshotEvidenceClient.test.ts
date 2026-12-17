@@ -1,3 +1,4 @@
+import { RAYEN_EXTENSION_HEALTH_LEASE_MS } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
@@ -28,7 +29,7 @@ vi.mock('@/features/rayen-import/bridge/rayenImportBridge', () => ({
 const healthyReport: RayenExtensionHealthReport = {
   version: '5.0.0',
   protocolVersion: 5,
-  checkedAt: '2026-09-09T12:00:00.000Z',
+  checkedAt: new Date().toISOString(),
   fichaMedico: { status: 'ready', message: 'Conectado' },
   gestionCamas: { status: 'ready', message: 'Conectado' },
 };
@@ -52,6 +53,26 @@ describe('createRayenSnapshotEvidenceClient', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('uses only this capture’s live bridge check, then renews once for both reports', async () => {
+    vi.useFakeTimers();
+    const counters = { requests: 0, cacheHits: 0, timeouts: 0 };
+    const client = createRayenSnapshotEvidenceClient(false, counters, new Date().toISOString());
+    await Promise.all([
+      client.fetchPatientFlowReport('101'),
+      client.fetchStatisticalDischarge('101'),
+    ]);
+    expect(requestRayenExtensionHealth).not.toHaveBeenCalled();
+    expect(counters.requests).toBe(2);
+
+    vi.advanceTimersByTime(RAYEN_EXTENSION_HEALTH_LEASE_MS);
+    await Promise.all([
+      client.fetchPatientFlowReport('102'),
+      client.fetchStatisticalDischarge('102'),
+    ]);
+    expect(requestRayenExtensionHealth).toHaveBeenCalledOnce();
+    expect(counters.requests).toBe(5);
+  });
 
   it('shares one discharge PDF across concurrent and later stages of one run', async () => {
     let resolve!: (value: { base64: string }) => void;

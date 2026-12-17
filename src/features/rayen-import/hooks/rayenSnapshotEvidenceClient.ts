@@ -3,9 +3,9 @@ import { requestPatientFlowReport } from '../bridge/patientFlowBridge';
 import { requestStatisticalDischargeEvidence } from '../bridge/statisticalDischargeEvidenceBridge';
 import {
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
-  type RayenExtensionHealthCheck,
   requestRayenExtensionHealth,
 } from '../bridge/extensionHealthBridge';
+import { isRayenHealthFresh } from './useRayenExtensionHealth';
 import { createPatientFlowRequestCache } from '../domain/patientFlowRequestCache';
 import { isRayenTimeoutMessage } from '../domain/rayenSyncPerformance';
 import { hasNonRutLetter, isSameForeignDocument, normalizeRut } from '@/utils/rutUtils';
@@ -19,9 +19,14 @@ interface EvidenceCounters {
 
 export const createRayenSnapshotEvidenceClient = (
   isHistoricalDay: boolean,
-  counters: EvidenceCounters
+  counters: EvidenceCounters,
+  // A matched bundle already checked both connections at capture close. This only avoids
+  // a passive ping. The extension still authorizes each report for the exact episode.
+  captureCompletedAt = ''
 ) => {
-  const readExtensionHealth = async (): Promise<RayenExtensionHealthCheck> => {
+  let checkedAt = captureCompletedAt;
+  let probe: Promise<string | undefined> | undefined;
+  const readExtensionHealth = async () => {
     // Evidence reads are blocking sync work, not a passive status check. Share both attempts
     // across callers, but never interpret a missing/failed handshake as a missing capability.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -29,35 +34,27 @@ export const createRayenSnapshotEvidenceClient = (
       try {
         const health = await requestRayenExtensionHealth(RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS);
         if (isRayenTimeoutMessage(health.error)) counters.timeouts += 1;
-        if (health.report && !health.error) return health;
+        if (health.report && !health.error) {
+          checkedAt = health.report.checkedAt;
+          return;
+        }
       } catch (error) {
         if (isRayenTimeoutMessage(error)) counters.timeouts += 1;
       }
     }
-    return {
-      report: null,
-      error:
-        'La extensión Eloísa todavía no respondió a la comprobación tras dos intentos. Vuelve a sincronizar.',
-    };
-  };
-
-  let extensionHealth: ReturnType<typeof requestRayenExtensionHealth> | null = null;
-  const getExtensionHealth = () => {
-    if (!extensionHealth) {
-      extensionHealth = readExtensionHealth().then(health => {
-        // Keep the verified report for this run; a later stage may retry a failed handshake.
-        if (!health.report) extensionHealth = null;
-        return health;
-      });
-    }
-    return extensionHealth;
+    return 'La extensión Eloísa todavía no respondió a la comprobación tras dos intentos. Vuelve a sincronizar.';
   };
 
   const cachedReport = (read: (id: string) => ReturnType<typeof requestPatientFlowReport>) =>
     createPatientFlowRequestCache(
       async id => {
-        const health = await getExtensionHealth();
-        if (!health.report) return { base64: '', error: health.error };
+        if (!isRayenHealthFresh(checkedAt)) {
+          probe ??= readExtensionHealth().finally(() => {
+            probe = undefined;
+          });
+          const error = await probe;
+          if (error) return { base64: '', error };
+        }
         counters.requests += 1;
         const result = await read(id);
         if (isRayenTimeoutMessage(result.error)) counters.timeouts += 1;
