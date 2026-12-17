@@ -13,11 +13,7 @@ const { getHospitalRef } = require('../runtime/runtimeConfig');
 const { createClinicalDerivedStore } = require('./clinicalDerivedStore');
 const { sanitizeLogValue } = require('../logging/redaction');
 const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
-const {
-  protectSpecialtyDecisions,
-  getPatient,
-  isValidSpecialtyDecisionId,
-} = require('../specialty/specialtyDecisionContract');
+const { protectSpecialtyDecisions, getPatient } = require('../specialty/specialtyDecisionContract');
 const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('../specialty/specialtyRules');
 const {
   assertTrustedSpecialtyAssignments,
@@ -143,13 +139,15 @@ const createPatchHandler =
         txnAttempts += 1;
         pendingHistoryData = null;
         clinicalDerivedTelemetry = undefined;
-        const [snapshot, policySnapshot, specialtyPolicySnapshot, aiRequestSnapshot] =
-          await Promise.all([
-            transaction.get(docRef),
-            transaction.get(policyRef),
-            specialtyEpisodeEnabled() ? transaction.get(specialtyPolicyRef) : Promise.resolve(null),
-            aiRequestRef ? transaction.get(aiRequestRef) : Promise.resolve(null),
-          ]);
+        const specialtyEnabled = specialtyEpisodeEnabled();
+        const [snapshot, policySnapshot, ...optional] = await transaction.getAll(
+          docRef,
+          policyRef,
+          ...(specialtyEnabled ? [specialtyPolicyRef] : []),
+          ...(aiRequestRef ? [aiRequestRef] : [])
+        );
+        const specialtyPolicySnapshot = specialtyEnabled ? optional.shift() : null;
+        const [aiRequestSnapshot] = optional;
         if (!snapshot.exists) {
           throw new HttpsError(
             'failed-precondition',
@@ -200,27 +198,12 @@ const createPatchHandler =
         if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
         else assertExpectedVersion({ snapshot, expectedLastUpdated });
         assertExpectedRevision({ snapshot, syncContract });
-        // A manual decision uses its mutation ID. Start its audit lookup alongside the
-        // existing audits and defer its outcome until after the decision has been validated.
-        const manualDecisionAudit =
-          specialtyIntent?.kind === 'manual' &&
-          specialtyEpisodeEnabled() &&
-          isValidSpecialtyDecisionId(syncContract?.mutationId) &&
-          syncContract?.mutationId
-            ? Promise.allSettled([
-                assertUnusedSpecialtyDecisionIds({
-                  transaction,
-                  docRef,
-                  decisions: [{ decisionId: syncContract.mutationId }],
-                }),
-              ])
-            : null;
         await assertTrustedSpecialtyAssignments({
           transaction,
           hospitalRef,
           records: [remoteData],
         });
-        if (specialtyIntent && specialtyEpisodeEnabled() && !specialtyPolicySnapshot?.exists) {
+        if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
           throw new HttpsError(
             'failed-precondition',
             'Specialty policy must be published before clinical decisions.'
@@ -251,7 +234,7 @@ const createPatchHandler =
               ? /** @type {JsonRecord} */ (request.result)
               : null;
           if (
-            !specialtyEpisodeEnabled() ||
+            !specialtyEnabled ||
             process.env.HHR_JEV_CLINICAL_APPROVED !== 'enabled' ||
             !isCurrentRapaNuiDay(date) ||
             policy?.aiMode !== 'consultative' ||
@@ -335,19 +318,19 @@ const createPatchHandler =
         const specialtyDecisions = protectSpecialtyDecisions({
           remoteRecord: remoteData,
           candidate: patchedRecord,
-          intent: specialtyEpisodeEnabled() ? specialtyIntent : null,
+          intent: specialtyEnabled ? specialtyIntent : null,
           patch: authorizedPatch,
           actorUid: context.auth?.uid,
           mutationId: syncContract?.mutationId,
           now: new Date().toISOString(),
           aiDecision,
-          guardScalarChanges: specialtyEpisodeEnabled(),
+          guardScalarChanges: specialtyEnabled,
         });
-        if (!specialtyEpisodeEnabled() && specialtyIntent) {
+        if (!specialtyEnabled && specialtyIntent) {
           throw new HttpsError('failed-precondition', 'Specialty episode mode is disabled.');
         }
         const automaticSpecialtyDecisions =
-          specialtyEpisodeEnabled() && !specialtyIntent
+          specialtyEnabled && !specialtyIntent
             ? applyPendingSpecialtyRules({
                 catalogEnabled: isCurrentRapaNuiDay(date),
                 remoteRecord: remoteData,
@@ -367,12 +350,7 @@ const createPatchHandler =
               })
             : [];
         const decisions = [...specialtyDecisions, ...automaticSpecialtyDecisions];
-        if (manualDecisionAudit) {
-          const [check] = await manualDecisionAudit;
-          if (check.status === 'rejected') throw check.reason;
-        } else {
-          await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
-        }
+        await assertUnusedSpecialtyDecisionIds({ transaction, docRef, decisions });
         assertNoPatientErasures({
           snapshot,
           record: patchedRecord,

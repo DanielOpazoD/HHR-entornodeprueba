@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp } from 'firebase/firestore';
+import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolveFirestoreRulesEmulatorConfig } from '@/tests/security/firestoreRulesEmulatorConfig';
@@ -11,6 +11,8 @@ import {
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
 
 describe('specialty decision with real Firestore transactions', () => {
+  const projectId = 'demo-hhr-specialty-decision-test';
+  let server: Firestore;
   let environment: RulesTestEnvironment;
   const date = '2026-09-23';
   const recordPath = `hospitals/hanga_roa/dailyRecords/${date}`;
@@ -18,13 +20,19 @@ describe('specialty decision with real Firestore transactions', () => {
   beforeAll(async () => {
     const rules = fs.readFileSync(path.resolve(__dirname, '../../../firestore.rules'), 'utf8');
     const emulatorConfig = resolveFirestoreRulesEmulatorConfig(process.env.FIRESTORE_EMULATOR_HOST);
+    const host = process.env.FIRESTORE_EMULATOR_HOST;
+    if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host))
+      throw new Error('Local Firestore emulator required.');
+    // Seed and inspect with the client. Run callables with the same transaction API as Functions.
+    server = new Firestore({ projectId, host, ssl: false });
     environment = await initializeTestEnvironment({
-      projectId: 'demo-hhr-specialty-decision-test',
+      projectId,
       firestore: { rules, host: emulatorConfig.host, port: emulatorConfig.port },
     });
   });
 
   afterAll(async () => {
+    await server?.terminate();
     await environment?.cleanup();
   });
   // The nurse writes the day itself: freeze only Date at 2026-09-23 12:00 in Rapa Nui, inside
@@ -55,7 +63,7 @@ describe('specialty decision with real Firestore transactions', () => {
         memory: [],
       });
       const api = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
       });
@@ -119,7 +127,7 @@ describe('specialty decision with real Firestore transactions', () => {
         memory: [],
       });
       const api = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
       });
@@ -198,7 +206,7 @@ describe('specialty decision with real Firestore transactions', () => {
       };
       await db.doc(recordPath).set(base);
       const api = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('nurse_hospital'),
       });
@@ -318,7 +326,7 @@ describe('specialty decision with real Firestore transactions', () => {
         memory: [],
       });
       const api = createDailyRecordWriteAuthorityFunctions({
-        firestore: db,
+        firestore: server,
         Timestamp,
         resolveRoleForEmail: vi.fn().mockResolvedValue('admin'),
       });

@@ -99,6 +99,8 @@ export const createFakeFirestore = () => {
       writes.push(apply);
     };
     const transaction = {
+      getAll: (...refs: FakeDocRef[]): Promise<unknown[]> =>
+        Promise.all(refs.map(ref => transaction.get(ref))),
       get: async (ref: FakeDocRef) => {
         if (writes.length > 0) throw new Error('Firestore transactions require all reads first.');
         log.push({ op: 'get', path: ref.path });
