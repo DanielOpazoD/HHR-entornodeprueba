@@ -5,11 +5,12 @@
  * precached offline chunk outside `app-authenticated-shell`.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useMemo, type ReactNode } from 'react';
 import { StaffContext, useStaffContext, type StaffContextType } from './StaffContext';
 import type { EloisaStaffIdentity } from '@/services/staff/eloisaStaffIdentity';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import {
+  useDeferredToggle,
   useDeferredProviderBridge,
   type DeferredProviderComponent,
 } from './useDeferredProviderBridge';
@@ -47,41 +48,13 @@ export const DeferredStaffProvider: React.FC<DeferredStaffProviderProps> = ({
       ready,
     });
 
-  const [pendingShowNurseManager, setPendingShowNurseManager] = useState(false);
-  const [pendingShowTensManager, setPendingShowTensManager] = useState(false);
-  const pendingNurseManagerRef = useRef<boolean | null>(null);
-  const pendingTensManagerRef = useRef<boolean | null>(null);
-
-  useEffect(() => {
-    if (!loadedValue) return;
-    if (pendingNurseManagerRef.current !== null) {
-      const desired = pendingNurseManagerRef.current;
-      pendingNurseManagerRef.current = null;
-      loadedValue.setShowNurseManager(desired);
-    }
-    if (pendingTensManagerRef.current !== null) {
-      const desired = pendingTensManagerRef.current;
-      pendingTensManagerRef.current = null;
-      loadedValue.setShowTensManager(desired);
-    }
-  }, [loadedValue]);
-
-  const setDeferredShowNurseManager = useCallback(
-    (show: boolean) => {
-      pendingNurseManagerRef.current = show;
-      setPendingShowNurseManager(show);
-      if (show) requestEagerLoad();
-    },
-    [requestEagerLoad]
+  const [pendingShowNurseManager, setDeferredShowNurseManager] = useDeferredToggle(
+    requestEagerLoad,
+    loadedValue?.setShowNurseManager
   );
-
-  const setDeferredShowTensManager = useCallback(
-    (show: boolean) => {
-      pendingTensManagerRef.current = show;
-      setPendingShowTensManager(show);
-      if (show) requestEagerLoad();
-    },
-    [requestEagerLoad]
+  const [pendingShowTensManager, setDeferredShowTensManager] = useDeferredToggle(
+    requestEagerLoad,
+    loadedValue?.setShowTensManager
   );
 
   const fallbackValue = useMemo<StaffContextType>(

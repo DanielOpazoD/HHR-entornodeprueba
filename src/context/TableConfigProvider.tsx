@@ -25,30 +25,30 @@ import { TableConfigContext, type TableConfigContextType } from './TableConfigCo
 
 export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { remoteSyncStatus } = useAuth();
-  const [config, setConfig] = useState<TableConfig>(getInitialTableConfig);
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [{ config, pending }, setView] = useState(() => ({
+    config: getInitialTableConfig(),
+    pending: false,
+  }));
+  const [isEditMode, setEditMode] = useState(false);
   const [hasRemoteConfigSnapshot, setHasRemoteConfigSnapshot] = useState(false);
   const remoteTableConfigDisabled = isRemoteTableConfigDisabled();
 
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteEnabled = remoteSyncStatus === 'ready' && !remoteTableConfigDisabled;
   const localUpdateRef = useRef(false);
+  const receiveConfig = useCallback((next: TableConfig) => {
+    if (!localUpdateRef.current)
+      setView(current => (current.pending ? current : { config: next, pending: false }));
+    localUpdateRef.current = false;
+    setHasRemoteConfigSnapshot(true);
+  }, []);
 
   useEffect(() => {
-    setTableConfigFirestoreEnabled(remoteSyncStatus === 'ready' && !remoteTableConfigDisabled);
-
-    if (remoteSyncStatus !== 'ready' || remoteTableConfigDisabled) {
-      return;
-    }
-
+    setTableConfigFirestoreEnabled(remoteEnabled);
+    if (!remoteEnabled) return;
     let cancelled = false;
     void loadTableConfig()
       .then(loadedConfig => {
-        if (cancelled) return;
-        if (!localUpdateRef.current) {
-          setConfig(loadedConfig);
-        }
-        localUpdateRef.current = false;
-        setHasRemoteConfigSnapshot(true);
+        if (!cancelled) receiveConfig(loadedConfig);
       })
       .catch(error => {
         if (cancelled) return;
@@ -59,82 +59,56 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => {
       cancelled = true;
     };
-  }, [remoteSyncStatus, remoteTableConfigDisabled]);
+  }, [remoteEnabled, receiveConfig]);
 
   useEffect(() => {
-    if (remoteSyncStatus !== 'ready' || remoteTableConfigDisabled || !isEditMode) {
-      return;
-    }
+    if (!remoteEnabled || !isEditMode) return;
+    return subscribeToTableConfig(receiveConfig);
+  }, [remoteEnabled, isEditMode, receiveConfig]);
 
-    const unsubscribe = subscribeToTableConfig(newConfig => {
-      if (!localUpdateRef.current) {
-        setConfig(newConfig);
-      }
-      localUpdateRef.current = false;
-      setHasRemoteConfigSnapshot(true);
-    });
-
-    return () => unsubscribe();
-  }, [remoteSyncStatus, remoteTableConfigDisabled, isEditMode]);
-
-  const debouncedSave = useCallback((newConfig: TableConfig) => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    saveTimeoutRef.current = setTimeout(() => {
+  // Only debounce committed edits. Reset, import and unmount cancel an older resize.
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => {
       localUpdateRef.current = true;
-      saveTableConfig(newConfig).catch(error => {
+      setView(current => (current.config === config ? { config, pending: false } : current));
+      saveTableConfig(config).catch(error => {
+        localUpdateRef.current = false;
         tableConfigLogger.error('Failed to persist table config from debounce', error);
       });
     }, 500);
-  }, []);
+    return () => clearTimeout(timer);
+  }, [config, pending]);
 
-  useEffect(() => {
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-    };
-  }, []);
+  const edit = useCallback(
+    (update: (base: TableConfig) => TableConfig) => {
+      setView(current => ({
+        config: update(remoteSyncStatus === 'ready' ? current.config : getDefaultConfig()),
+        pending: true,
+      }));
+    },
+    [remoteSyncStatus]
+  );
 
   const updateColumnWidth = useCallback(
     (column: keyof TableColumnConfig, width: number) => {
-      setConfig(prev => {
-        const baseConfig = remoteSyncStatus === 'ready' ? prev : getDefaultConfig();
-        const newConfig = {
-          ...baseConfig,
-          columns: {
-            ...baseConfig.columns,
-            [column]: Math.max(24, Math.min(400, width)),
-          },
-        };
-        debouncedSave(newConfig);
-        return newConfig;
-      });
+      edit(base => ({
+        ...base,
+        columns: { ...base.columns, [column]: Math.max(24, Math.min(400, width)) },
+      }));
     },
-    [debouncedSave, remoteSyncStatus]
+    [edit]
   );
-
   const updatePageMargin = useCallback(
     (margin: number) => {
-      setConfig(prev => {
-        const baseConfig = remoteSyncStatus === 'ready' ? prev : getDefaultConfig();
-        const newConfig = {
-          ...baseConfig,
-          pageMargin: Math.max(0, Math.min(64, margin)),
-        };
-        debouncedSave(newConfig);
-        return newConfig;
-      });
+      edit(base => ({ ...base, pageMargin: Math.max(0, Math.min(64, margin)) }));
     },
-    [debouncedSave, remoteSyncStatus]
+    [edit]
   );
 
   const resetToDefaults = useCallback(() => {
     const newConfig = getDefaultConfig();
-    setConfig(newConfig);
+    setView({ config: newConfig, pending: false });
     saveTableConfig(newConfig).catch(error => {
       tableConfigLogger.error('Failed to reset table config to defaults', error);
     });
@@ -152,16 +126,12 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       const { importTableConfig } = await import('@/services/storage/tableConfigTransfer');
       const importedConfig = await importTableConfig(file);
-      setConfig(importedConfig);
+      setView({ config: importedConfig, pending: false });
       await saveTableConfig(importedConfig);
     } catch (error) {
       tableConfigLogger.error('Failed to import config', error);
       throw error;
     }
-  }, []);
-
-  const setEditMode = useCallback((enabled: boolean) => {
-    setIsEditMode(enabled);
   }, []);
 
   const defaultConfig = useMemo(() => getDefaultConfig(), []);

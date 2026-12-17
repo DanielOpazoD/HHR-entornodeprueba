@@ -1,86 +1,19 @@
-import { createContext } from 'react';
-import { useContext, useMemo } from 'react';
-import type {
-  DailyRecordActionsContextType,
-  DailyRecordBedActions,
-  DailyRecordDayActions,
-  DailyRecordPersistenceActions,
-} from '@/context/dailyRecordContextContracts';
+import { useContext } from 'react';
+import {
+  DayActionsContext,
+  PersistenceActionsContext,
+  BedActionsContext,
+  RecordReadersContext,
+  useRequiredDailyValue,
+} from './dailyRecordProviderTree';
 
-export const useDailyRecordDayActions = (): DailyRecordDayActions => {
-  const actions = useRequiredDailyRecordActionsContext('useDailyRecordDayActions');
-  return useMemo(
-    () => ({
-      createDay: actions.createDay,
-      resetDay: actions.resetDay,
-      refresh: actions.refresh,
-    }),
-    [actions.createDay, actions.refresh, actions.resetDay]
-  );
-};
+export const useDailyRecordDayActions = () =>
+  useRequiredDailyValue(DayActionsContext, 'useDailyRecordDayActions');
+export const useDailyRecordBedActions = () =>
+  useRequiredDailyValue(BedActionsContext, 'useDailyRecordBedActions');
+export const useDailyRecordPersistenceActions = () =>
+  useRequiredDailyValue(PersistenceActionsContext, 'useDailyRecordPersistenceActions');
 
-export const useDailyRecordPersistenceActions = (): DailyRecordPersistenceActions => {
-  const actions = useRequiredDailyRecordActionsContext('useDailyRecordPersistenceActions');
-  return useMemo(
-    () => ({
-      saveAndUpdate: actions.saveAndUpdate,
-      patchRecord: actions.patchRecord,
-    }),
-    [actions.patchRecord, actions.saveAndUpdate]
-  );
-};
-
-export const useOptionalDailyRecordPatch = () => useContext(DailyRecordActionsContext)?.patchRecord;
-
-export const useDailyRecordSyncStateReader = () =>
-  useContext(DailyRecordActionsContext)?.readSyncState;
-
-export const useDailyRecordRecordReader = () => useContext(DailyRecordActionsContext)?.readRecord;
-
-export const useDailyRecordBedActions = (): DailyRecordBedActions => {
-  const actions = useRequiredDailyRecordActionsContext('useDailyRecordBedActions');
-  return useMemo(
-    () => ({
-      updatePatient: actions.updatePatient,
-      confirmUpcRound: actions.confirmUpcRound,
-      updatePatientMultiple: actions.updatePatientMultiple,
-      updateClinicalCrib: actions.updateClinicalCrib,
-      updateClinicalCribMultiple: actions.updateClinicalCribMultiple,
-      clearPatient: actions.clearPatient,
-      clearAllBeds: actions.clearAllBeds,
-      moveOrCopyPatient: actions.moveOrCopyPatient,
-      toggleBlockBed: actions.toggleBlockBed,
-      updateBlockedReason: actions.updateBlockedReason,
-      toggleBedType: actions.toggleBedType,
-      copyPatientToDate: actions.copyPatientToDate,
-    }),
-    [
-      actions.clearAllBeds,
-      actions.clearPatient,
-      actions.copyPatientToDate,
-      actions.moveOrCopyPatient,
-      actions.toggleBedType,
-      actions.toggleBlockBed,
-      actions.updateBlockedReason,
-      actions.updateClinicalCrib,
-      actions.updateClinicalCribMultiple,
-      actions.updatePatient,
-      actions.confirmUpcRound,
-      actions.updatePatientMultiple,
-    ]
-  );
-};
-
-export const DailyRecordActionsContext = createContext<DailyRecordActionsContextType | undefined>(
-  undefined
-);
-
-export const useRequiredDailyRecordActionsContext = (
-  hookName: string
-): DailyRecordActionsContextType => {
-  const context = useContext(DailyRecordActionsContext);
-  if (context === undefined) {
-    throw new Error(`${hookName} must be used within a DailyRecordProvider`);
-  }
-  return context;
-};
+export const useOptionalDailyRecordPatch = () => useContext(PersistenceActionsContext)?.patchRecord;
+export const useDailyRecordSyncStateReader = () => useContext(RecordReadersContext)?.readSyncState;
+export const useDailyRecordRecordReader = () => useContext(RecordReadersContext)?.readRecord;

@@ -6,7 +6,7 @@
  * outside `app-authenticated-shell`.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import React, { useMemo, useState, type ReactNode } from 'react';
 import {
   getDefaultConfig,
   getInitialTableConfig,
@@ -20,6 +20,7 @@ import {
   type TableConfigContextType,
 } from './TableConfigContext';
 import {
+  useDeferredToggle,
   useDeferredProviderBridge,
   type DeferredProviderComponent,
 } from './useDeferredProviderBridge';
@@ -56,37 +57,14 @@ export const DeferredTableConfigProvider: React.FC<DeferredTableConfigProviderPr
       ready,
     });
   const [initialConfig] = useState<TableConfig>(getInitialTableConfig);
-  const [pendingEditMode, setPendingEditMode] = useState(false);
-  const pendingEditModeRef = useRef<boolean | null>(null);
-  const remoteTableConfigDisabled = isRemoteTableConfigDisabled();
-
-  useEffect(() => {
-    if (!loadedValue) return;
-    if (pendingEditModeRef.current !== null) {
-      const desired = pendingEditModeRef.current;
-      pendingEditModeRef.current = null;
-      loadedValue.setEditMode(desired);
-    }
-  }, [loadedValue]);
-
-  const setDeferredEditMode = useCallback(
-    (enabled: boolean) => {
-      pendingEditModeRef.current = enabled;
-      setPendingEditMode(enabled);
-      if (enabled) requestEagerLoad();
-    },
-    [requestEagerLoad]
+  const [pendingEditMode, setDeferredEditMode] = useDeferredToggle(
+    requestEagerLoad,
+    loadedValue?.setEditMode
   );
-
   const defaultConfig = useMemo(() => getDefaultConfig(), []);
-  const visibleFallbackConfig =
-    remoteSyncStatus === 'ready' || remoteSyncStatus === 'bootstrapping'
-      ? initialConfig
-      : defaultConfig;
-  const fallbackLoading =
-    !loadFailed &&
-    !remoteTableConfigDisabled &&
-    (remoteSyncStatus === 'bootstrapping' || remoteSyncStatus === 'ready');
+  const useCachedWidths = remoteSyncStatus === 'ready' || remoteSyncStatus === 'bootstrapping';
+  const visibleFallbackConfig = useCachedWidths ? initialConfig : defaultConfig;
+  const fallbackLoading = !loadFailed && useCachedWidths && !isRemoteTableConfigDisabled();
 
   const fallbackValue = useMemo<TableConfigContextType>(
     () => ({

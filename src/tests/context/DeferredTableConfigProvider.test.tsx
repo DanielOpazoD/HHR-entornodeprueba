@@ -102,6 +102,8 @@ describe('DeferredTableConfigProvider', () => {
 
     act(() => {
       latest?.setEditMode(true);
+      latest?.setEditMode(false);
+      latest?.setEditMode(true);
     });
     expect(latest?.isEditMode).toBe(true);
 
@@ -115,5 +117,6 @@ describe('DeferredTableConfigProvider', () => {
       expect(latest?.isEditMode).toBe(true);
     });
     expect(mountCount).toBe(1);
+    expect(loader).toHaveBeenCalledTimes(1);
   });
 });

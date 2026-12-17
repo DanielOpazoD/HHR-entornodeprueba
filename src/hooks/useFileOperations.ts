@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLatestRef } from './useLatestRef';
+import React, { useState, useCallback, useMemo } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useNotification } from '@/context/UIContext';
 
@@ -48,16 +49,12 @@ export const useFileOperations = (
     );
   }, [dispatchNotification]);
 
-  const recordRef = useRef(record);
-  useLayoutEffect(() => {
-    recordRef.current = record;
-  }, [record]);
-
+  const recordRef = useLatestRef(record);
   const handleExportCSV = useCallback(() => {
     void loadFileOperationsActions().then(({ runExportCsvAction }) =>
       runExportCsvAction(recordRef.current, dispatchNotification)
     );
-  }, [dispatchNotification]);
+  }, [dispatchNotification, recordRef]);
 
   const handleImportFile = useCallback(
     async (file: File) => {

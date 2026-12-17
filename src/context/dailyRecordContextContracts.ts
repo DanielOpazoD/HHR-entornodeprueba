@@ -1,4 +1,4 @@
-import type { UpcRoundEvaluation } from '@/domain/upc/upcContracts';
+import type { BedManagementActions } from '@/hooks/useBedManagement';
 import type { PatientData } from '@/types/domain/patient';
 
 import type {
@@ -8,7 +8,6 @@ import type {
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import type { CMAData } from '@/types/domain/movements';
-import type { PatientFieldValue } from '@/types/valueTypes';
 import type { PatientMovementActions } from '@/types/movements';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
@@ -17,31 +16,26 @@ import type {
   DetailedStaffingRole,
   DetailedStaffingShift,
 } from '@/types/domain/dailyRecordStaffingDetails';
-import type { ConfirmedBedOccupantIdentity } from '@/types/domain/intentionalBedClear';
 
 export type SyncStatus = 'idle' | 'saving' | 'saved' | 'local' | 'error';
 
-export interface UseDailyRecordSyncResult {
+export interface DailyRecordSyncStateSnapshot {
+  syncStatus: SyncStatus;
+  hasSaveException?: boolean;
+}
+
+export interface DailyRecordSyncState extends DailyRecordSyncStateSnapshot {
+  lastSyncTime: Date | null;
+  bootstrapPhase: DailyRecordBootstrapPhase;
+}
+
+export interface UseDailyRecordSyncResult
+  extends DailyRecordSyncState, DailyRecordPersistenceActions {
   record: DailyRecord | null;
   setRecord: (
     record: DailyRecord | null | ((prev: DailyRecord | null) => DailyRecord | null)
   ) => void;
-  syncStatus: SyncStatus;
-  hasSaveException?: boolean;
-  lastSyncTime: Date | null;
-  bootstrapPhase: DailyRecordBootstrapPhase;
-  saveAndUpdate: PersistDailyRecord;
-  patchRecord: ApplyDailyRecordPatch;
   refresh: () => void;
-}
-
-export interface DailyRecordDataContextType {
-  record: DailyRecord | null;
-  syncStatus: SyncStatus;
-  hasSaveException?: boolean;
-  lastSyncTime: Date | null;
-  bootstrapPhase: DailyRecordBootstrapPhase;
-  stabilityRules: StabilityRules;
 }
 
 export interface DailyRecordDayActions {
@@ -55,35 +49,19 @@ export interface DailyRecordPersistenceActions {
   patchRecord: ApplyDailyRecordPatch;
 }
 
-export interface DailyRecordBedActions {
-  confirmUpcRound: (evaluations: readonly UpcRoundEvaluation[]) => Promise<boolean>;
-  updatePatient: (bedId: string, field: keyof PatientData, value: PatientFieldValue) => void;
+// Some UI hosts handle multi-field edits synchronously. The dispatcher always awaits persistence.
+export interface DailyRecordBedActions extends Omit<
+  BedManagementActions,
+  'updatePatientMultiple' | 'updateClinicalCribMultiple'
+> {
   updatePatientMultiple: (
     bedId: string,
     fields: Partial<PatientData>
   ) => void | Promise<boolean | void>;
-  updateClinicalCrib: (
-    bedId: string,
-    field: keyof PatientData | 'create' | 'remove',
-    value?: PatientFieldValue,
-    confirmedLastUpdated?: string,
-    confirmedOccupant?: ConfirmedBedOccupantIdentity
-  ) => void | Promise<boolean>;
   updateClinicalCribMultiple: (
     bedId: string,
     fields: Partial<PatientData>
   ) => void | Promise<boolean | void>;
-  clearPatient: (
-    bedId: string,
-    confirmedLastUpdated?: string,
-    confirmedOccupant?: ConfirmedBedOccupantIdentity,
-    confirmedAssociatedCrib?: ConfirmedBedOccupantIdentity | null
-  ) => Promise<boolean>;
-  clearAllBeds: () => void;
-  moveOrCopyPatient: (type: 'move' | 'copy', sourceBedId: string, targetBedId: string) => void;
-  toggleBlockBed: (bedId: string, reason?: string) => void;
-  updateBlockedReason: (bedId: string, reason: string) => void;
-  toggleBedType: (bedId: string) => void;
   copyPatientToDate: (bedId: string, targetDate: string, targetBedId?: string) => Promise<void>;
 }
 
@@ -106,15 +84,12 @@ export interface DailyRecordMovementActions extends PatientMovementActions {
   convertCmaToTransfer: (id: string) => void;
 }
 
-export interface DailyRecordSyncStateSnapshot {
-  syncStatus: SyncStatus;
-  hasSaveException?: boolean;
+export interface DailyRecordContextType
+  extends
+    DailyRecordSyncState,
+    DailyRecordDayActions,
+    DailyRecordPersistenceActions,
+    DailyRecordBedActions {
+  record: DailyRecord | null;
+  stabilityRules: StabilityRules;
 }
-
-export interface DailyRecordActionsContextType
-  extends DailyRecordDayActions, DailyRecordPersistenceActions, DailyRecordBedActions {
-  readSyncState?: () => DailyRecordSyncStateSnapshot;
-  readRecord?: () => DailyRecord | null;
-}
-
-export type DailyRecordContextType = DailyRecordDataContextType & DailyRecordActionsContextType;

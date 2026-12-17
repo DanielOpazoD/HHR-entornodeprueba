@@ -126,4 +126,39 @@ describe('TableConfigProvider', () => {
     loadSpy.mockRestore();
     subscribeSpy.mockRestore();
   });
+
+  it('saves the last table choice once, even if reset follows a resize immediately', async () => {
+    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    const load = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValue(getDefaultConfig());
+    const save = vi.spyOn(tableConfigService, 'saveTableConfig').mockResolvedValue(undefined);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      vi.useFakeTimers();
+      act(() => {
+        result.current.updateColumnWidth('name', 172);
+        result.current.updatePageMargin(29);
+      });
+      expect(save).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0]).toMatchObject({ columns: { name: 172 }, pageMargin: 29 });
+      act(() => result.current.updateColumnWidth('name', 155));
+      act(() => result.current.resetToDefaults());
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(save.mock.calls[1][0]).toEqual(result.current.config);
+      expect(result.current.config.columns.name).toBe(DEFAULT_COLUMN_WIDTHS.name);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
 });
