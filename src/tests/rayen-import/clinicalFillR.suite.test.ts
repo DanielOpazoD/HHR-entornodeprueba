@@ -140,6 +140,43 @@ describe('clinicalFillRequestBudget', () => {
       }
     );
 
+    it('reads the last bed’s full history first without widening the other 19 requests', async () => {
+      vi.useFakeTimers();
+      const day = census(20);
+      for (const patient of Object.values(day.beds).slice(0, 19)) {
+        patient.clinicalSyncCheckpoint = {
+          version: 3,
+          fingerprintVersion: 1,
+          sources: {
+            staffing: {
+              lastFullValidationAt: DAY + 'T17:00:00Z',
+              lastFullValidationLookbackDays: 14,
+            },
+          },
+        };
+      }
+      const { deps } = makeSources(true);
+      const read = vi.mocked(deps.fetchPatientClinicalBundle!);
+      deps.fetchPatientClinicalBundle = async (id, date, options) => {
+        const result = await read(id, date, options);
+        if (options.lookbackDays === 14)
+          await new Promise(resolve => setTimeout(resolve, READ_MS * 3));
+        return result;
+      };
+      const start = Date.now();
+      const pending = runClinicalFill(day, DAY, deps);
+      await vi.runAllTimersAsync();
+      expect(await pending).toMatchObject({ total: 20, errors: [] });
+      expect(Date.now() - start).toBeLessThanOrEqual(5 * READ_MS);
+      expect(read.mock.calls.map(([id]) => id)).toEqual([
+        'test-episode-19',
+        ...Array.from({ length: 19 }, (_, i) => 'test-episode-' + i),
+      ]);
+      expect(read.mock.calls.map(([, , options]) => options.lookbackDays).filter(Boolean)).toEqual([
+        14,
+      ]);
+    });
+
     it('retries one failed source without rereading all patients or other sources', async () => {
       vi.useFakeTimers();
       const count = 13;

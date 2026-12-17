@@ -9,7 +9,7 @@ import type {
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { resolveClinicalHistoryReadPolicy } from '@/features/rayen-import/domain/clinicalHistoryReadPolicy';
+import { createClinicalHistoryReadPolicy } from '@/features/rayen-import/domain/clinicalHistoryReadPolicy';
 import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
 import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
@@ -347,21 +347,20 @@ describe('historicalSyncEvidencePolicy', () => {
     );
 
     it('keeps a repeated historical read wide enough after its successful baseline', () => {
-      const policy = resolveClinicalHistoryReadPolicy(
-        {
-          version: 2,
-          fingerprintVersion: 1,
-          sources: {
-            scales: {
-              facts: [],
-              lastFullValidationAt: '2026-10-15T17:00:00Z',
-              lastFullValidationLookbackDays: 100,
-            },
-          },
-        },
+      const policy = createClinicalHistoryReadPolicy(
         '2026-07-09',
         now
-      );
+      )({
+        version: 2,
+        fingerprintVersion: 1,
+        sources: {
+          scales: {
+            facts: [],
+            lastFullValidationAt: '2026-10-15T17:00:00Z',
+            lastFullValidationLookbackDays: 100,
+          },
+        },
+      });
       expect(
         policy.lookbackDays ??
           extension.HhrClinicalDayRuntime.historyLookbackDays('2026-07-09', now)
@@ -370,7 +369,7 @@ describe('historicalSyncEvidencePolicy', () => {
     });
 
     it('requests the actual date instead of silently truncating history at 180 days', () => {
-      expect(resolveClinicalHistoryReadPolicy(undefined, '2025-10-15', now)).toMatchObject({
+      expect(createClinicalHistoryReadPolicy('2025-10-15', now)()).toMatchObject({
         lookbackDays: 367,
         fullValidationAt: now.toISOString(),
       });
@@ -378,9 +377,7 @@ describe('historicalSyncEvidencePolicy', () => {
 
     it('uses the Rapa Nui calendar rather than UTC for historical coverage', () => {
       const evening = new Date('2026-10-16T02:00:00Z'); // still 15 October in Rapa Nui
-      expect(resolveClinicalHistoryReadPolicy(undefined, '2026-07-09', evening).lookbackDays).toBe(
-        100
-      );
+      expect(createClinicalHistoryReadPolicy('2026-07-09', evening)().lookbackDays).toBe(100);
     });
   });
 });
