@@ -15,6 +15,7 @@ import {
   associateClinicalCribsWithMothers,
   isNeonatalPatient,
   isMaternalCandidatePatient,
+  linkedMaternalRut,
   isUnusableNewbornRun,
   type MappedClinicalEncounter,
 } from './clinicalCribMaternalAssociation';
@@ -158,7 +159,9 @@ export const prepareActiveClinicalPlacements = (
         const sameEpisode = decision?.clinicalEpisodeId === candidate.encounter.encounterId;
         const reviewedMother = sameEpisode && decision?.kind === 'mother';
         const maternalRut =
-          (sameEpisode && decision?.maternalRut) || known.patient.neonatalMaternalRut;
+          linkedMaternalRut(parent, candidate.encounter.encounterId) ||
+          (sameEpisode && decision?.maternalRut) ||
+          known.patient.neonatalMaternalRut;
         if (
           parent &&
           (!isMaternalCandidatePatient(parent) ||

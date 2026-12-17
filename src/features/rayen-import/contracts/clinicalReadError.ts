@@ -1,5 +1,7 @@
 import { CLINICAL_READ_ERROR_CODES, type ClinicalReadErrorCode } from '@/types/domain/rayenSync';
 
+export class MaternalRunMismatchError extends Error {}
+
 /** Additive wire contract: messages are presentation; codes select recovery. */
 export { CLINICAL_READ_ERROR_CODES };
 

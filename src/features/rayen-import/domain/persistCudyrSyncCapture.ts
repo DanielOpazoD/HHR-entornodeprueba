@@ -1,5 +1,6 @@
 import type { CudyrSourcePlacement } from '@/types/domain/cudyrPlacement';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
+import { MaternalRunMismatchError } from '../contracts/clinicalReadError';
 import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
 import type { ArchiveCudyrHistoryRequest } from '@/types/domain/cudyrHistory';
 import {
@@ -62,6 +63,9 @@ export const persistCudyrSyncCapture = async (input: {
                 clinicalEpisodeId,
                 source: 'bed_history',
                 reason: classifyRayenSyncIssueReason('bed_history', error),
+                ...(error instanceof MaternalRunMismatchError
+                  ? { cause: 'maternal_run_mismatch' }
+                  : {}),
                 error:
                   'No se pudo recuperar el historial de movimientos de camas. El guardado del CUDYR se verifica por separado. Reintente la sincronización.',
               })

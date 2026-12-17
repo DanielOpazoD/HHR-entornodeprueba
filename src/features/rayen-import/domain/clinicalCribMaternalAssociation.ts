@@ -66,6 +66,22 @@ export const newbornOwnRut = (
 export const isMaternalCandidatePatient = (patient: PatientData): boolean =>
   !isNeonatalPatient(patient) && !patient.isBlocked && patient.biologicalSex !== 'Masculino';
 
+/** Only an established pair of episodes can supersede the previously recorded maternal RUN. */
+export const linkedMaternalRut = (parent: PatientData | undefined, episode: string) => {
+  const crib = parent?.clinicalCrib;
+  const link = crib?.neonatalPlacementDecision;
+  return parent?.clinicalEpisodeId &&
+    crib?.clinicalEpisodeId === episode &&
+    link?.kind === 'mother' &&
+    link.clinicalEpisodeId === episode &&
+    link.parentEpisodeId === parent.clinicalEpisodeId &&
+    isMaternalCandidatePatient(parent) &&
+    parent.documentType !== 'Pasaporte' &&
+    isValidRut(parent.rut)
+    ? parent.rut
+    : undefined;
+};
+
 export const associateClinicalCribsWithMothers = (
   candidates: MappedClinicalEncounter[],
   localNameFor: (candidate: MappedClinicalEncounter) => string | undefined,

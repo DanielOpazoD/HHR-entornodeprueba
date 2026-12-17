@@ -215,6 +215,11 @@ export const presentRayenDeferredHistoricalAdmissionNote = (
   return `El ingreso del día actual quedó sincronizado. HHR no modificó el día previo para ${bedLabel} porque Eloísa no permitió confirmar ${placementLabel}. Al volver a sincronizar, HHR lo comprobará nuevamente.`;
 };
 
+export const isNewbornBedHistoryIssue = (issue: RayenSyncCoverageIssue) =>
+  issue.source === 'bed_history' &&
+  issue.reason === 'source_unavailable' &&
+  (issue.cause === 'maternal_run_mismatch' || issue.diagnostic?.bedId?.startsWith('C-'));
+
 const partialReasons = (event: RayenSyncEvent): string[] => {
   const reasons = presentRayenStructuralReviewSummary(event.structuralReview);
   if (event.coverage?.errors) {
@@ -228,7 +233,11 @@ const partialReasons = (event: RayenSyncEvent): string[] => {
         issue => issue.reason === 'source_unavailable' || issue.reason === 'source_timeout'
       ))
   ) {
-    reasons.push('Fuente clínica incompleta');
+    reasons.push(
+      issues.length && issues.every(isNewbornBedHistoryIssue)
+        ? 'Historial de camas del recién nacido pendiente'
+        : 'Fuente clínica incompleta'
+    );
   }
   if (issues.some(issue => issue.reason === 'record_load_failed'))
     reasons.push('El censo de HHR todavía no se cargó');
@@ -278,6 +287,11 @@ const issueReasonLabel: Record<
 
 export const presentRayenCoverageIssue = (issue: RayenSyncCoverageIssue): string => {
   const scope = issue.bedId === '*' ? 'General' : `Cama ${issue.bedId}`;
+  if (isNewbornBedHistoryIssue(issue)) {
+    return issue.cause === 'maternal_run_mismatch'
+      ? 'Revisa el RUN materno en Eloísa. Si está incorrecto, solicita la corrección y vuelve a sincronizar.'
+      : 'Si el recién nacido usa RUN materno, revísalo en Eloísa y vuelve a sincronizar.';
+  }
   if (issue.deviceConflict) return scope + ' · Dispositivos distintos de los confirmados en HHR.';
   const detail = issue.source === 'cudyr' ? issue.cudyrRecovery : undefined;
   const label =

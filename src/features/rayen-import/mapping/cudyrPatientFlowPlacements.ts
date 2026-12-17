@@ -1,5 +1,6 @@
 import type { CudyrSourcePlacement } from '@/types/domain/cudyrPlacement';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
+import { MaternalRunMismatchError } from '../contracts/clinicalReadError';
 import { normalizeRut } from '@/utils/rutUtils';
 import { isCmaBedLabel, mapRayenBed } from './bedMapping';
 import {
@@ -58,6 +59,9 @@ export const cudyrPlacementsFromPatientFlow = (
     !usesMaternalHeader &&
     Boolean(expectedRun) &&
     Boolean(reportRun);
+  if (usesMaternalHeader && reportRun && reportRun !== expectedRun) {
+    throw new MaternalRunMismatchError('RUN materno pendiente de verificación.');
+  }
   if (
     !/^\d+$/.test(episode) ||
     (!birthReceiptOnly && !manualPersonalOverride && (!expectedRun || reportRun !== expectedRun))

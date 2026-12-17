@@ -134,11 +134,22 @@ describe('CUDYR bed recovery for a newborn identified by parental RUN', () => {
       );
     }
   );
-  it.each([false, true])(
-    'keeps stored maternal identity after bed reuse, reviewed=%s',
-    async reviewed => {
+  it.each([
+    ['replacement', false, '11.111.111-1'],
+    ['replacement', true, '11.111.111-1'],
+    ['original', true, '33.333.333-3'],
+  ] as const)(
+    'uses a corrected maternal RUN only for the same pair of episodes (%s, reviewed=%s)',
+    async (parentEpisode, reviewed, expected) => {
       const recover = vi.fn(async (episode, rut, at, identityKind, maternalRut) =>
-        cudyrPlacementsFromPatientFlow(flow, episode, rut, at, identityKind, maternalRut)
+        cudyrPlacementsFromPatientFlow(
+          flow.replace('11.111.111-1', expected),
+          episode,
+          rut,
+          at,
+          identityKind,
+          maternalRut
+        )
       );
       const write = vi.fn().mockResolvedValue('persisted');
       const { archive } = startCudyrSyncCapture({
@@ -146,7 +157,7 @@ describe('CUDYR bed recovery for a newborn identified by parental RUN', () => {
           date: '2026-10-09',
           beds: {
             R3: {
-              clinicalEpisodeId: 'replacement',
+              clinicalEpisodeId: parentEpisode,
               rut: '33.333.333-3',
               clinicalCrib: {
                 clinicalEpisodeId: '1001',
@@ -189,10 +200,10 @@ describe('CUDYR bed recovery for a newborn identified by parental RUN', () => {
       expect(await archive).toEqual([]);
       expect(recover).toHaveBeenCalledWith(
         '1001',
-        '111111111',
+        expected.replace(/[.-]/g, ''),
         observedAt,
         'maternal',
-        '111111111'
+        expected.replace(/[.-]/g, '')
       );
       expect(write.mock.calls[0][0].capture.sourcePlacements).toHaveLength(1);
     }
@@ -330,9 +341,14 @@ Sexo: Mujer Edad: 0 año(s)
       ]);
     });
     it('still leaves it pending when the report names a mother nobody can vouch for', async () => {
-      const { archive } = run(folioNewborn, flow);
-
-      expect(await archive).toMatchObject([{ source: 'bed_history', clinicalEpisodeId: '1001' }]);
+      const { archive, write } = run(folioNewborn, flow);
+      const errors = await archive;
+      expect(errors).toMatchObject([
+        { source: 'bed_history', clinicalEpisodeId: '1001', cause: 'maternal_run_mismatch' },
+      ]);
+      expect(presentRayenCoverageIssue(errors[0])).toContain('RUN materno');
+      expect(write).toHaveBeenCalledOnce();
+      expect(write.mock.calls[0][0].capture.sourcePlacements ?? []).toEqual([]);
     });
     it('never asks for the report of a patient without a document who is not a newborn', async () => {
       const { archive, recover } = run(
