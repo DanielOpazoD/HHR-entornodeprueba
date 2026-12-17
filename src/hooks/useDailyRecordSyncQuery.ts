@@ -5,6 +5,7 @@ import {
 } from '@/hooks/useCensusSyncProtection';
 import {
   captureAuthoringSession,
+  guardAuthoringSession,
   type AuthoringSession,
   isAuthoringSessionCurrent,
 } from '@/services/session/authoringSession';
@@ -18,6 +19,7 @@ import {
   recordDailyActionTiming,
 } from '@/services/observability/dailyActionTiming';
 
+import { executeSyncDailyRecord } from '@/application/daily-record/syncDailyRecordUseCase';
 import { useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   useDailyRecordQuery,
@@ -61,7 +63,6 @@ import {
 import {
   useDeferredRemoteHydration,
   usePostDeployRecentRecordRefresh,
-  useRemoteDailyRecordSync,
   useTodayEmptyDailyRecordRecovery,
 } from '@/hooks/useDailyRecordSyncQuerySupport';
 
@@ -138,7 +139,10 @@ export const useDailyRecordSyncQuery = (
     (date: string) => fetchRemoteDailyRecordQuery(queryClient, dailyRecord, date),
     [queryClient, dailyRecord]
   );
-  const runRemoteSync = useRemoteDailyRecordSync(readRemoteRecord);
+  const runRemoteSync = useCallback(
+    (date: string) => executeSyncDailyRecord({ date, read: readRemoteRecord }),
+    [readRemoteRecord]
+  );
 
   useTodayEmptyDailyRecordRecovery({
     bootstrapPhase,
@@ -325,12 +329,13 @@ export const useDailyRecordSyncQuery = (
 
   const refresh = useCallback(() => {
     const requestId = ++refreshRequestIdRef.current;
+    const session = guardAuthoringSession();
+    const isCurrent = () =>
+      isMountedRef.current && requestId === refreshRequestIdRef.current && session.isCurrent();
 
     void runRemoteSync(currentDateString)
       .then(outcome => {
-        if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {
-          return;
-        }
+        if (!isCurrent()) return;
 
         dailyRecordObservability.recordOutcome('refresh_daily_record', outcome, {
           date: currentDateString,
@@ -342,9 +347,7 @@ export const useDailyRecordSyncQuery = (
         });
       })
       .catch(error => {
-        if (!isMountedRef.current || requestId !== refreshRequestIdRef.current) {
-          return;
-        }
+        if (!isCurrent()) return;
 
         dailyRecordObservability.recordError(
           'refresh_daily_record',

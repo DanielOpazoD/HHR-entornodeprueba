@@ -86,6 +86,7 @@ export const useDailyRecordQuery = (
     refetchOnReconnect: 'always',
   });
 
+  const { refetch } = query;
   const hasConfirmedRemoteRead =
     query.isFetchedAfterMount && !!query.data?.record && isServerConfirmedRead(query.data);
 
@@ -111,10 +112,9 @@ export const useDailyRecordQuery = (
       return;
     }
 
-    void query.refetch();
-  }, [date, query, shouldSyncFromRemote, hasConfirmedRemoteRead]);
+    void refetch();
+  }, [date, refetch, shouldSyncFromRemote, hasConfirmedRemoteRead]);
 
-  const { refetch } = query;
   useEffect(() => {
     if (typeof window === 'undefined') return;
     // A stopped send released after the nurse window gave its fields back to this computer's copy

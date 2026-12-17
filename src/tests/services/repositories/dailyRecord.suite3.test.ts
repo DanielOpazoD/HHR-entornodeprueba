@@ -1,8 +1,7 @@
 import { mergeRayenSyncHistory } from '@/services/repositories/conflictResolutionPolicy';
 import {
   createDailyRecordReadResult,
-  createGetDailyRecordQuery,
-  createGetPreviousDayQuery,
+  assertDailyRecordDate,
 } from '@/services/repositories/contracts/dailyRecordQueries';
 import {
   buildInitializedDayRecord,
@@ -15,11 +14,9 @@ import {
 } from '@/services/repositories/dailyRecordMetadataDomainService';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import {
-  createLocalRuntimeReadCandidate,
   createLocalRuntimeReadResult,
   createNotFoundDailyRecordReadResult,
 } from '@/services/repositories/dailyRecordReadResultController';
-import { attemptRemoteGoldenPathRead } from '@/services/repositories/dailyRecordRemoteReadController';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
@@ -381,13 +378,17 @@ describe('dailyRecordQueries', () => {
 
   describe('dailyRecordQueries contracts', () => {
     it('validates ISO date for getForDate query', () => {
-      expect(() => createGetDailyRecordQuery('2026-02-19')).not.toThrow();
-      expect(() => createGetDailyRecordQuery('19-02-2026')).toThrow(/Invalid date format/);
+      expect(() => assertDailyRecordDate('2026-02-19', 'getForDate')).not.toThrow();
+      expect(() => assertDailyRecordDate('19-02-2026', 'getForDate')).toThrow(
+        /Invalid date format/
+      );
     });
 
     it('validates ISO date for getPreviousDay query', () => {
-      expect(() => createGetPreviousDayQuery('2026-02-19')).not.toThrow();
-      expect(() => createGetPreviousDayQuery('2026/02/19')).toThrow(/Invalid date format/);
+      expect(() => assertDailyRecordDate('2026-02-19', 'getPreviousDay')).not.toThrow();
+      expect(() => assertDailyRecordDate('2026/02/19', 'getPreviousDay')).toThrow(
+        /Invalid date format/
+      );
     });
 
     it('fails read result when record date mismatches query date', () => {
@@ -489,10 +490,10 @@ describe('dailyRecordReadResultController', () => {
   describe('dailyRecordReadResultController', () => {
     it('creates a local runtime read result from a migrated candidate', () => {
       const record = buildRecord('2026-04-15', '2026-04-15T12:00:00.000Z');
-      const candidate = createLocalRuntimeReadCandidate(record.date, record);
-
-      const result = createLocalRuntimeReadResult(record.date, candidate, 'indexeddb');
-
+      const result = createLocalRuntimeReadResult(record.date, record, 'previous');
+      expect(result.record).not.toBe(record);
+      expect(result.repairApplied).toBe(true);
+      expect(result.conflictSummary?.kind).toBe('repair_applied');
       expect(result.source).toBe('indexeddb');
       expect(result.record?.date).toBe('2026-04-15');
       expect(result.compatibilityTier).toBe('local_runtime');
@@ -504,50 +505,6 @@ describe('dailyRecordReadResultController', () => {
       expect(result.source).toBe('not_found');
       expect(result.record).toBeNull();
       expect(result.consistencyState).toBe('missing');
-    });
-  });
-});
-
-describe('dailyRecordRemoteReadController', () => {
-  const buildRecord = (date: string, lastUpdated: string): DailyRecord =>
-    ({
-      date,
-      beds: {},
-      discharges: [],
-      transfers: [],
-      cma: [],
-      lastUpdated,
-      nurses: [],
-      nursesDayShift: [],
-      nursesNightShift: [],
-      tensDayShift: [],
-      tensNightShift: [],
-      activeExtraBeds: [],
-      handoffDayChecklist: {},
-      handoffNightChecklist: {},
-      handoffNightReceives: [],
-      handoffNovedadesDayShift: '',
-      handoffNovedadesNightShift: '',
-      medicalHandoffNovedades: '',
-      schemaVersion: 1,
-    }) as DailyRecord;
-
-  describe('dailyRecordRemoteReadController', () => {
-    it('returns a recoverable local result when the remote loader fails', async () => {
-      const local = buildRecord('2026-03-19', '2026-03-19T08:00:00.000Z');
-      const onRemoteFetchFailure = vi.fn();
-
-      const result = await attemptRemoteGoldenPathRead({
-        date: '2026-03-19',
-        localCandidate: createLocalRuntimeReadCandidate('2026-03-19', local),
-        loadRemoteRecordWithFallback: vi.fn().mockRejectedValue(new Error('remote down')),
-        onRemoteFetchFailure,
-      });
-
-      expect(result.source).toBe('indexeddb');
-      expect(result.record?.lastUpdated).toBe(local.lastUpdated);
-      expect(result.retryability).toBe('automatic_retry');
-      expect(onRemoteFetchFailure).toHaveBeenCalledWith(expect.any(Error), '2026-03-19');
     });
   });
 });

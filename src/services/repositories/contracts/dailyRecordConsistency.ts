@@ -1,18 +1,10 @@
 export type DailyRecordSourceOfTruth = 'local' | 'remote' | 'none';
 
 export type DailyRecordRetryability =
-  | 'not_applicable'
-  | 'automatic_retry'
-  | 'manual_retry'
-  | 'manual_review'
-  | 'blocked';
+  'not_applicable' | 'automatic_retry' | 'manual_retry' | 'manual_review' | 'blocked';
 
 export type DailyRecordRecoveryAction =
-  | 'none'
-  | 'defer_remote_sync'
-  | 'queue_retry'
-  | 'auto_merge_and_queue'
-  | 'block_and_surface';
+  'none' | 'defer_remote_sync' | 'queue_retry' | 'auto_merge_and_queue' | 'block_and_surface';
 
 export type DailyRecordReadConsistencyState =
   | 'local_only'
@@ -43,8 +35,8 @@ export interface DailyRecordConflictSummary {
   message?: string;
 }
 
-export interface DailyRecordConsistencyMetadata<TState extends string> {
-  consistencyState: TState;
+export interface DailyRecordConsistencyMetadata {
+  consistencyState: DailyRecordReadConsistencyState;
   sourceOfTruth: DailyRecordSourceOfTruth;
   retryability: DailyRecordRetryability;
   recoveryAction: DailyRecordRecoveryAction;
@@ -54,9 +46,8 @@ export interface DailyRecordConsistencyMetadata<TState extends string> {
   repairApplied: boolean;
 }
 
-export const createConsistencyMetadata = <TState extends string>(
-  input: DailyRecordConsistencyMetadata<TState>
-): DailyRecordConsistencyMetadata<TState> => ({
-  ...input,
-  observabilityTags: Array.from(new Set(input.observabilityTags)),
-});
+export const toRecordTimestamp = (value: string | undefined): number => {
+  if (!value) return 0;
+  const millis = Date.parse(value);
+  return Number.isFinite(millis) ? millis : 0;
+};

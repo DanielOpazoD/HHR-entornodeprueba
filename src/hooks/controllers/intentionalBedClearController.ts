@@ -1,6 +1,6 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import { hasSameValuesAtPaths } from '@/services/repositories/conflictResolutionUtils';
 import type {
   ConfirmedBedOccupantIdentity,

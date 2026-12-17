@@ -1,3 +1,4 @@
+import { dailyRecordReadLogger } from '@/services/repositories/repositoryLoggers';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
@@ -119,4 +120,28 @@ it('B preserves the real read error when no local base exists', async () => {
     )
   ).rejects.toThrow('Synthetic network failure');
   expect(await hospitalDB.dailyRecords.get(date)).toBeUndefined();
+});
+
+it('keeps the exact stored day with retry metadata on a failed fetch', async () => {
+  const local = DataFactory.createMockDailyRecord(date, { schemaVersion: 1 });
+  await hospitalDB.dailyRecords.put(local);
+  const warn = vi.spyOn(dailyRecordReadLogger, 'warn');
+  wire.fail = true;
+  const result = await getForDateWithMeta(date);
+  expect(result.record).toEqual(local);
+  expect(result).toMatchObject({
+    source: 'indexeddb',
+    serverConfirmed: false,
+    consistencyState: 'local_authoritative',
+    retryability: 'automatic_retry',
+    recoveryAction: 'defer_remote_sync',
+    repairApplied: true,
+  });
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining(date), expect.any(Error));
+});
+
+it('does not return the previous session’s local fallback when the fetch fails after sign-out', async () => {
+  await hospitalDB.dailyRecords.put(DataFactory.createMockDailyRecord(date));
+  wire.changeOwner = wire.fail = true;
+  await expect(getForDateWithMeta(date)).rejects.toThrow(/sesión/);
 });

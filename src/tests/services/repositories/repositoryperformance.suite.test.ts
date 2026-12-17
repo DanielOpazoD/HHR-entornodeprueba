@@ -16,7 +16,6 @@ import {
   resolveDayShiftNurses,
   resolveNightShiftNurses,
 } from '@/services/staff/dailyRecordStaffing';
-import { resolveDailyRecordReadConsistency } from '@/services/repositories/dailyRecordConsistencyPolicy';
 import {
   DAILY_RECORD_DELETE_OUTBOX_POLICY,
   shouldQueueDailyRecordDeleteOutbox,
@@ -167,24 +166,6 @@ describe('repositoryPoliciesAndContracts', () => {
     });
     expect(resolveDayShiftNurses(record)).toEqual(['Legacy A', 'Legacy B']);
     expect(resolveNightShiftNurses(record)).toEqual(['Noche 1']);
-  });
-
-  describe('dailyRecordConsistencyPolicy', () => {
-    it('marks local record as authoritative when it is newer than remote', () => {
-      const local = buildRecord({ date: '2026-03-15', lastUpdated: '2026-03-15T10:00:00.000Z' });
-      const remote = buildRecord({ date: '2026-03-15', lastUpdated: '2026-03-15T08:00:00.000Z' });
-
-      const result = resolveDailyRecordReadConsistency({
-        localRecord: local,
-        remoteRecord: remote,
-        selectedRecord: local,
-        remoteAvailability: 'resolved',
-      });
-
-      expect(result.consistencyState).toBe('local_authoritative');
-      expect(result.recoveryAction).toBe('defer_remote_sync');
-      expect(result.conflictSummary?.kind).toBe('remote_stale');
-    });
   });
 
   describe('dailyRecordDeleteOutboxPolicy', () => {

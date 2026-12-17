@@ -1,5 +1,5 @@
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import { wouldReplacePendingDailyRecordIdentity } from './dailyRecordPendingPatchController';
 
 /** The read could not reach the day: its failure is shown, never taken as data or absence. */

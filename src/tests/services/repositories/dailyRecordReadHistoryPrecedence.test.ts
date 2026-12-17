@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
 import { resolveRemoteGoldenPathReadResult } from '@/services/repositories/dailyRecordRemoteReadController';
-import { createLocalRuntimeReadCandidate } from '@/services/repositories/dailyRecordReadResultController';
+import { createLocalRuntimeReadResult } from '@/services/repositories/dailyRecordReadResultController';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
 import { hospitalDB, isDatabaseInFallbackMode } from '@/services/storage/indexeddb/indexedDbCore';
 import {
@@ -99,7 +99,7 @@ const reopen = async () => {
   expect(isDatabaseInFallbackMode()).toBe(false);
   const stored = await getRecordForDateStrict(date);
   expect(stored).not.toBeNull();
-  return stored ? createLocalRuntimeReadCandidate(date, stored).record : null;
+  return stored ? createLocalRuntimeReadResult(date, stored, 'previous').record : null;
 };
 
 const seed = async (local: DailyRecord) => {
@@ -398,10 +398,11 @@ it('keeps original audit source records and arrays unchanged', async () => {
   await hospitalDB.open();
   await hospitalDB.dailyRecords.clear();
   await hospitalDB.syncQueue.clear();
-  const local = createLocalRuntimeReadCandidate(date, record({ rayenSyncHistory: [event()] }));
+  const local = record({ rayenSyncHistory: [event()] });
+  await seed(local);
   const remote = record({ lastUpdated: laterTime, rayenSyncHistory: [reviewedEvent()] });
-  const before = structuredClone([local.record, remote]);
-  for (const source of [local.record, remote]) {
+  const before = structuredClone([local, remote]);
+  for (const source of [local, remote]) {
     Object.freeze(source);
     if (source.rayenSyncHistory) {
       Object.freeze(source.rayenSyncHistory);
@@ -417,7 +418,7 @@ it('keeps original audit source records and arrays unchanged', async () => {
       remoteReadResult: remoteLoad(remote),
     });
     expect(result.record?.rayenSyncHistory).toEqual([reviewedEvent()]);
-    expect([local.record, remote]).toEqual(before);
+    expect([local, remote]).toEqual(before);
   } finally {
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();

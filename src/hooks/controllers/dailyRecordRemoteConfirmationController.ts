@@ -1,3 +1,4 @@
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   buildHydratedRemoteClinicalFieldLocks,
@@ -16,12 +17,6 @@ export interface DailyRecordRemoteConfirmationParams {
   previousRecord?: DailyRecord | null;
   confirmedRecord?: DailyRecord | null;
 }
-
-const toRecordTimestamp = (value: string | undefined): number => {
-  if (!value) return 0;
-  const millis = Date.parse(value);
-  return Number.isFinite(millis) ? millis : 0;
-};
 
 export const applyDailyRecordRemoteConfirmation = (
   state: DailyRecordRemoteConfirmationState,

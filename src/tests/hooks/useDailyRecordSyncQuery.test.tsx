@@ -288,7 +288,9 @@ describe('useDailyRecordSyncQuery', () => {
     await waitFor(() => expect(result.current.record).not.toBeNull());
 
     const updatedRecord = { ...mockRecord, lastUpdated: '2026-01-01T00:00:01.000Z' };
-    await result.current.saveAndUpdate(updatedRecord);
+    await act(async () => {
+      await result.current.saveAndUpdate(updatedRecord);
+    });
 
     expect(defaultDailyRecordRepositoryPort.save).toHaveBeenCalledWith(
       updatedRecord,
@@ -357,34 +359,52 @@ describe('useDailyRecordSyncQuery', () => {
     );
   });
 
-  it('ignores a refresh resolution after the hook unmounts', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult(mockRecord)
-    );
+  it.each(['unmount', 'owner change', 'same session'])(
+    'publishes refresh feedback only for an active session (%s)',
+    async transition => {
+      const { dailyRecordObservability } =
+        await import('@/services/repositories/dailyRecordOperationalTelemetry');
+      const report = vi.spyOn(dailyRecordObservability, 'recordOutcome');
+      const ownerKey = 'hhr_session_owner_v1';
+      const initial = localStorage.getItem(ownerKey);
+      try {
+        vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+          buildReadResult(mockRecord)
+        );
 
-    const deferredRefresh = createDeferred<{ success: boolean; data: unknown }>();
-    mockExecuteSyncDailyRecord.mockImplementationOnce(() => deferredRefresh.promise);
+        const deferredRefresh = createDeferred<{ success: boolean; data: unknown }>();
+        mockExecuteSyncDailyRecord.mockImplementationOnce(() => deferredRefresh.promise);
 
-    const { result, unmount } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
-      wrapper: createWrapper(),
-    });
+        const { result, unmount } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
+          wrapper: createWrapper(),
+        });
 
-    await waitFor(() => expect(result.current.record).not.toBeNull());
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
+        await waitFor(() => expect(result.current.record).not.toBeNull());
+        vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockClear();
 
-    result.current.refresh();
-    unmount();
+        result.current.refresh();
+        if (transition === 'unmount') unmount();
+        else if (transition === 'owner change') localStorage.setItem(ownerKey, 'user:second');
 
-    deferredRefresh.resolve({
-      success: true,
-      data: { date: mockDate, outcome: 'clean', record: mockRecord },
-    });
+        await act(async () => {
+          deferredRefresh.resolve({
+            success: true,
+            data: { date: mockDate, outcome: 'clean', record: mockRecord },
+          });
 
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).not.toHaveBeenCalled();
-  });
+          await deferredRefresh.promise;
+        });
+        expect(defaultDailyRecordRepositoryPort.getForDateWithMeta).not.toHaveBeenCalled();
+        expect(report.mock.calls.some(([name]) => name === 'refresh_daily_record')).toBe(
+          transition === 'same session'
+        );
+      } finally {
+        report.mockRestore();
+        if (initial === null) localStorage.removeItem(ownerKey);
+        else localStorage.setItem(ownerKey, initial);
+      }
+    }
+  );
 
   it('forces a recovery sync once when today loads as empty', async () => {
     // Simulate a state where no record is found but remote hasn't confirmed missing
