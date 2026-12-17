@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import { isEgresoReportRows } from '../contracts/egresoReport';
 import {
   matchesCensusCapture,
@@ -282,10 +283,12 @@ export const requestRayenSyncBundle = (dateStart: string, dateEnd: string): stri
   const requestId = `rayen-sync-${crypto.randomUUID()}`;
   if (typeof window === 'undefined') return requestId;
   if (activeSyncRequest) cancelRayenSyncBundleRequest(activeSyncRequest.requestId);
-  window.postMessage(
-    { type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE, requestId, dateStart, dateEnd },
-    window.location.origin
-  );
+  postExtensionMessage({
+    type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE,
+    requestId,
+    dateStart,
+    dateEnd,
+  });
   activeSyncRequest = { requestId, dateStart, dateEnd };
   window.addEventListener('message', onWindowMessage);
   return requestId;
@@ -298,10 +301,7 @@ export const cancelRayenSyncBundleRequest = (requestId: string): void => {
   if (typeof window === 'undefined') return;
   if (activeSyncRequest?.requestId === requestId) releaseCapture();
   try {
-    window.postMessage(
-      { type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId },
-      window.location.origin
-    );
+    postExtensionMessage({ type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId });
   } catch {
     // Local cancellation is definitive even if the relay disappeared.
   }
