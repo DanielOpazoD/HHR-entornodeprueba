@@ -23,11 +23,18 @@ import { setSessionGeneration } from '@/services/session/sessionStorageTransitio
 
 const CLINICAL_TODAY = '2026-09-10';
 
+const bootstrapArgs = [
+  expect.anything(),
+  expect.anything(),
+  { reviewRequirement: 'day_bootstrap', census: expect.any(Promise) },
+] as const;
+
 const mocks = vi.hoisted(() => ({
   screenModel: vi.fn(),
   dailyRecordData: vi.fn(),
   dailyRecordStatus: vi.fn(),
   triggerImport: vi.fn(),
+  readCensus: vi.fn(async (date: string) => ({ date })),
   refreshHealth: vi.fn(),
   extensionHealth: vi.fn(),
   rayenImport: vi.fn(),
@@ -36,6 +43,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/features/census/hooks/useCensusViewScreenModel', () => ({
   useCensusViewScreenModel: () => mocks.screenModel(),
 }));
+
+vi.mock('@/context/RepositoryContext', () => {
+  const dailyRecord = { getAuthoritativeForDate: mocks.readCensus };
+  return { useRepositories: () => ({ dailyRecord }) };
+});
 
 vi.mock('@/context', () => ({
   useAuth: () => ({
@@ -323,9 +335,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     await waitForRayenToolbar();
     expect(world.createDayCalls).toEqual([['2026-09-09']]);
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1), { timeout: 10000 });
-    expect(mocks.triggerImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(mocks.triggerImport).toHaveBeenCalledWith(...bootstrapArgs);
     expect(mocks.refreshHealth).toHaveBeenCalledTimes(1);
   });
 
@@ -343,9 +353,11 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     await waitForRayenToolbar();
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1), { timeout: 10000 });
     expect(world.createDayCalls).toEqual([['2026-07-08']]);
-    expect(mocks.triggerImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
+    expect(mocks.readCensus).toHaveBeenCalledExactlyOnceWith(historicalDay);
+    await expect(mocks.triggerImport.mock.calls[0][2].census).resolves.toEqual({
+      date: historicalDay,
     });
+    expect(mocks.triggerImport).toHaveBeenCalledWith(...bootstrapArgs);
   });
 
   it('does not create the day when the extension cannot sync', async () => {
@@ -403,9 +415,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     });
 
     await waitFor(() => expect(retriedTrigger).toHaveBeenCalledTimes(1));
-    expect(retriedTrigger).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(retriedTrigger).toHaveBeenCalledWith(...bootstrapArgs);
   });
 
   it('starts the copied day once the previous sync finishes its clinical reading', async () => {
@@ -440,9 +450,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     });
 
     await waitFor(() => expect(outcomes).toContain('started'));
-    expect(mocks.triggerImport).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(mocks.triggerImport).toHaveBeenLastCalledWith(...bootstrapArgs);
   });
 
   /** Lets the person look at yesterday, which has a census, and come back to the copied day. */
@@ -521,9 +529,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
 
     // Back on today, the request still belongs to it and starts once the earlier reading ends.
-    expect(mocks.triggerImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(mocks.triggerImport).toHaveBeenCalledWith(...bootstrapArgs);
   });
 
   it("starts the copied day's sync on return when the copy finished while the person was away", async () => {
@@ -567,9 +573,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
       view.rerender(away.show(CLINICAL_TODAY));
     });
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
-    expect(mocks.triggerImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(mocks.triggerImport).toHaveBeenCalledWith(...bootstrapArgs);
   });
 
   it("drops the copied day's sync when the session changes while another day is shown", async () => {
@@ -712,8 +716,6 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     });
 
     await waitFor(() => expect(startedFor).toEqual([CLINICAL_TODAY, SECOND_DAY]));
-    expect(mocks.triggerImport).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
-      reviewRequirement: 'day_bootstrap',
-    });
+    expect(mocks.triggerImport).toHaveBeenLastCalledWith(...bootstrapArgs);
   });
 });
