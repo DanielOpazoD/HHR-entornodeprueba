@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
-import type { ApplyResult } from '../domain/applyCensusImportDiff';
+import { applyCensusImportDiff, type ApplyResult } from '../domain/applyCensusImportDiff';
+import { buildRayenStructuralPersistenceBase } from '../domain/rayenStructuralPersistenceBase';
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncRun } from '../domain/rayenSyncHistory';
@@ -20,7 +21,7 @@ import {
 } from './rayenCensusPersistenceGuard';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { isDailyRecordWriteRejectedResult } from '@/services/repositories/contracts/dailyRecordResults';
-import { stableStringify } from '../domain/rayenStableStringify';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { QueryClient } from '@tanstack/react-query';
 import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
@@ -40,7 +41,7 @@ const structuralState = (record: DailyRecord) => ({
 export const hasUnchangedRayenStructuralState = (
   before: DailyRecord,
   after: DailyRecord
-): boolean => stableStringify(structuralState(before)) === stableStringify(structuralState(after));
+): boolean => arePatchValuesDeepEqual(structuralState(before), structuralState(after));
 
 export interface ConfirmedRayenCensusApplyResult extends ApplyResult {
   confirmedHandoff: ConfirmedRayenCensusHandoff;
@@ -88,13 +89,6 @@ export const useRayenCensusDiffApplication = ({
 }: RayenCensusDiffApplicationInput): ApplyRayenCensusDiff =>
   useCallback<ApplyRayenCensusDiff>(
     async (record, diff, clinicalDay = record.date, session) => {
-      // Download the structural apply modules before acquiring the exclusive per-date write lease
-      // so slow connections never stall unrelated saves for the same day.
-      const [{ buildRayenStructuralPersistenceBase }, { applyCensusImportDiff }] =
-        await Promise.all([
-          import('../domain/rayenStructuralPersistenceBase'),
-          import('../domain/applyCensusImportDiff'),
-        ]);
       session.check();
       return runExclusiveDailyRecordWrite(
         record.date,

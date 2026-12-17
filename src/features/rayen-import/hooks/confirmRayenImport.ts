@@ -11,7 +11,7 @@ import { applyCmaAdmissionResolutions } from '../domain/cmaAdmissionReview';
 import { getRayenImportErrorMessage } from './rayenImportState';
 import { toIsoReportDate } from './reportDateHelpers';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
-import { stableStringify } from '../domain/rayenStableStringify';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 
 const isVersionConflict = (error: unknown): boolean =>
   (error instanceof Error && error.name === 'ConcurrencyError') ||
@@ -65,8 +65,7 @@ export const areRayenStructuralPlansEquivalent = (
   left: CensusImportDiff,
   right: CensusImportDiff
 ): boolean =>
-  stableStringify(comparableStructuralPlan(left)) ===
-  stableStringify(comparableStructuralPlan(right));
+  arePatchValuesDeepEqual(comparableStructuralPlan(left), comparableStructuralPlan(right));
 
 /** Signals that a CAS replan changed what the operator had reviewed. */
 export class RayenStructuralPlanChangedError extends Error {

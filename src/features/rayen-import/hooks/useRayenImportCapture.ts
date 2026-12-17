@@ -373,6 +373,10 @@ export const useRayenImportCapture = ({
           run.id
         );
         const requestId = startCaptureRequest(preparedContext, run.id);
+        // Only load the transport code. A write still needs a validated plan and its turn.
+        void import('@/services/storage/firestore/dailyRecordAuthorityTransport').catch(
+          () => undefined
+        );
         dispatchExecution({
           type: 'activate',
           context: createRayenSyncExecutionContext(preparedContext, requestId, policy),

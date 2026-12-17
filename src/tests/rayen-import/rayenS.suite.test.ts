@@ -1,3 +1,4 @@
+import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { stableStringify } from '@/features/rayen-import/domain/rayenStableStringify';
 import { RayenHistoricalCorrectionAfterCommitError } from '@/features/rayen-import/hooks/confirmRayenImport';
@@ -280,6 +281,22 @@ describe('rayenStructuralCheckpoint', () => {
       } as DailyRecord;
 
       expect(hasUnchangedRayenStructuralState(before, after)).toBe(true);
+    });
+
+    it('compares nested clinical data and detects pending edits even with missing optional fields', () => {
+      const before = record();
+      before.beds.R1 = {
+        ...createEmptyPatient('R1'),
+        patientName: 'Demo',
+        clinicalEpisodeId: 'one',
+        devices: ['CVC'],
+      };
+      const after = structuredClone(before);
+      delete before.beds.R1.birthDate;
+      after.beds.R1 = { ...after.beds.R1!, birthDate: undefined };
+      expect(hasUnchangedRayenStructuralState(before, after)).toBe(true);
+      after.beds.R1.devices = ['CVC', 'CUP'];
+      expect(hasUnchangedRayenStructuralState(before, after)).toBe(false);
     });
 
     it('rejects a metadata checkpoint when an occupancy-only bed changes availability', () => {

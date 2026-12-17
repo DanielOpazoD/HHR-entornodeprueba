@@ -1,7 +1,6 @@
 import type { RayenPersistenceContext } from './rayenSnapshotPreviewContracts';
 import { protectCensusDuringSync } from '@/hooks/useCensusSyncProtection';
 import type { AuthoringSessionGuard } from '@/services/session/authoringSession';
-import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
 import { classifyRayenApplyFailureReason } from '../observability/rayenSyncDiagnostics';
@@ -277,7 +276,7 @@ export const persistRayenStructureThenClinical = async ({
       runSerializedPersistence(() => {
         const writePlan = plan;
         if (!isCurrent() || !writePlan) return Promise.resolve(null);
-        const persistence = applyConfirmedRayenImport({
+        return applyConfirmedRayenImport({
           ...writePlan,
           session,
           applyPreviousDays,
@@ -294,10 +293,6 @@ export const persistRayenStructureThenClinical = async ({
               runId
             ),
         });
-        // Without a preview, give the structural write priority over downloading clinical tools.
-        if (!afterReview)
-          void import('../clinicalFillRunner').then(loadClinicalFillTools).catch(() => undefined);
-        return persistence;
       }),
     persistenceOptions: {
       applyPreviousDays,

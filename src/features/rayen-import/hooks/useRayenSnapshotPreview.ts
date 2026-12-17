@@ -51,7 +51,7 @@ const createRayenSnapshotExecutionReporter = (
   },
 });
 
-const INVALID_EPISODE_LOAD_TIMEOUT_MS = 30_000;
+const PLANNING_INPUT_TIMEOUT_MS = 30_000;
 const INVALID_EPISODE_LOAD_ERROR =
   'La lista de pacientes no válidos todavía no se leyó. Revisa la conexión y vuelve a intentar.';
 
@@ -60,7 +60,6 @@ export const useRayenSnapshotPreview = ({
   clearSyncTimeout,
   getRun,
   loadInvalidEpisodeIds,
-  invalidEpisodeLoadTimeoutMs = INVALID_EPISODE_LOAD_TIMEOUT_MS,
 }: UseRayenSnapshotPreviewInput) => {
   const prepareTreatingPhysicianSnapshot = useTreatingPhysicianCatalogSync();
   return useCallback(
@@ -130,6 +129,15 @@ export const useRayenSnapshotPreview = ({
         stopPlanning({ error: evidence.error });
         return;
       }
+      // Load code while planning either path. Only a confirmed commit can start clinical reads.
+      void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()])
+        .then(() =>
+          Promise.all([
+            import('../services/cudyrArchiveQueue'),
+            import('@/services/storage/sync/enqueueStandaloneSyncTask'),
+          ])
+        )
+        .catch(() => undefined);
       const { snapshot: planningSnapshot, saveDiscoveries } =
         prepareTreatingPhysicianSnapshot(snapshot);
       recordRunPerformance(
@@ -145,11 +153,7 @@ export const useRayenSnapshotPreview = ({
       // Exclusions and yesterday's census are independent. Neither may be skipped on failure.
       const readExclusions = async () => {
         try {
-          return await raceWithTimeout(
-            loadInvalidEpisodeIds(),
-            invalidEpisodeLoadTimeoutMs,
-            () => new Error(INVALID_EPISODE_LOAD_ERROR)
-          );
+          return await loadInvalidEpisodeIds();
         } catch {
           throw new RayenPlanningStop(INVALID_EPISODE_LOAD_ERROR);
         }
@@ -158,13 +162,20 @@ export const useRayenSnapshotPreview = ({
       try {
         const [invalidEpisodeIds, previousCensus, { prepareRayenStructuralPlan }] =
           await metrics.measureEvidence(() =>
-            Promise.all([
-              readExclusions(),
-              evidence.isHistoricalDay
-                ? null
-                : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
-              import('./prepareRayenStructuralPlan'),
-            ])
+            raceWithTimeout(
+              Promise.all([
+                readExclusions(),
+                evidence.isHistoricalDay
+                  ? null
+                  : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
+                import('./prepareRayenStructuralPlan'),
+              ]),
+              PLANNING_INPUT_TIMEOUT_MS,
+              () =>
+                new RayenPlanningStop(
+                  'La lectura del censo tardó más de lo esperado. Revisa la conexión y vuelve a intentar.'
+                )
+            )
           );
         if (!ownsPlanning()) return;
         structuralPlan = await prepareRayenStructuralPlan({
@@ -237,10 +248,6 @@ export const useRayenSnapshotPreview = ({
         !selectedDateRef || selectedDateRef.current === executionIdentity.selectedDate;
       if (isExecutionDateVisible && ownsPlanning()) {
         setState({ diff, isPreviewOpen: true, result: null, hasSkippedItems: false, error: null });
-        // Only code while the user reviews the plan. Clinical reads require the committed day.
-        void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()]).catch(
-          () => undefined
-        );
       }
       const reviewStage = resolveRayenSnapshotPlanningStage(
         canSyncAutomatically,
@@ -255,13 +262,6 @@ export const useRayenSnapshotPreview = ({
       }
       execution.transition(reviewStage);
     },
-    [
-      persistence,
-      clearSyncTimeout,
-      getRun,
-      loadInvalidEpisodeIds,
-      invalidEpisodeLoadTimeoutMs,
-      prepareTreatingPhysicianSnapshot,
-    ]
+    [persistence, clearSyncTimeout, getRun, loadInvalidEpisodeIds, prepareTreatingPhysicianSnapshot]
   );
 };

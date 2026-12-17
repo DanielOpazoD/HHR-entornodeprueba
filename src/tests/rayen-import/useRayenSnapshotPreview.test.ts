@@ -357,6 +357,28 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
     );
   });
 
+  it('stops a stalled previous-day read and ignores its late response', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    let release!: (value: null) => void;
+    const previous = new Promise<null>(resolve => {
+      release = resolve;
+    });
+    const harness = renderPreview({
+      dailyRecord: createMockDailyRecordRepositoryPort({ getAuthoritativeForDate: () => previous }),
+    });
+    await act(async () => {
+      const pending = harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1');
+      await vi.advanceTimersByTimeAsync(30001);
+      expect(harness.failRun).toHaveBeenCalledWith('apply_failed', 'run-1');
+      release(null);
+      await pending;
+    });
+    expect(appliedState(harness.setState).error).toContain('vuelve a intentar');
+    expect(mocks.prepareRayenStructuralPlan).not.toHaveBeenCalled();
+    expect(mocks.applyConfirmedRayenImport).not.toHaveBeenCalled();
+    expect(harness.runClinicalStage).not.toHaveBeenCalled();
+  });
+
   it('skips the initial previous-day lookup during historical reconstruction', async () => {
     mocks.validateEvidence.mockReturnValueOnce({
       valid: true,

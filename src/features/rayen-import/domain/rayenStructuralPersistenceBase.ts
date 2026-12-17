@@ -12,6 +12,7 @@ import { mergePatientData } from '@/services/repositories/conflictResolutionMerg
 import { adoptStoredClinicalDerivedState } from '@/domain/clinical-derived/clinicalDerivedWriteHygiene';
 import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
 import { stableStringify } from './rayenStableStringify';
+import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 
 const normalizeStableIdentifier = (value?: string): string =>
   String(value ?? '')
@@ -51,7 +52,7 @@ const matchesAuthoritativeOccupant = (
 const haveSamePatientContent = (left: PatientData, right: PatientData): boolean => {
   const { bedId: _leftBedId, ...leftContent } = left;
   const { bedId: _rightBedId, ...rightContent } = right;
-  return stableStringify(leftContent) === stableStringify(rightContent);
+  return arePatchValuesDeepEqual(leftContent, rightContent);
 };
 
 const haveSameMovements = (
