@@ -1,3 +1,4 @@
+import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { useCallback, type Dispatch } from 'react';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
@@ -236,6 +237,10 @@ export const useRayenSnapshotPreview = ({
         !selectedDateRef || selectedDateRef.current === executionIdentity.selectedDate;
       if (isExecutionDateVisible && ownsPlanning()) {
         setState({ diff, isPreviewOpen: true, result: null, hasSkippedItems: false, error: null });
+        // Only code while the user reviews the plan. Clinical reads require the committed day.
+        void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()]).catch(
+          () => undefined
+        );
       }
       const reviewStage = resolveRayenSnapshotPlanningStage(
         hasNoApplicableChanges,
