@@ -39,5 +39,4 @@ export interface UseRayenSnapshotPreviewInput {
   getRun: (runId: string) => RayenSyncRun | undefined;
   /** Server read of the episodes marked «paciente no válido»; the run stops if it fails. */
   loadInvalidEpisodeIds: () => Promise<ReadonlySet<string>>;
-  invalidEpisodeLoadTimeoutMs?: number;
 }
