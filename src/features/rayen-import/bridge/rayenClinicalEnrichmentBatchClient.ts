@@ -79,39 +79,34 @@ export interface RayenClinicalEnrichmentBatchResponse {
 
 const SANTIAGO_CALLABLE_NAME = 'applyRayenClinicalEnrichmentBatchSantiago';
 
-export const callRayenClinicalEnrichmentBatch = async (
-  payload: RayenClinicalEnrichmentBatchPayload
-): Promise<RayenClinicalEnrichmentBatchResponse> => {
-  const { check } = guardAuthoringSession();
-  return invokeSantiagoCallable<
-    RayenClinicalEnrichmentBatchPayload,
-    RayenClinicalEnrichmentBatchResponse
-  >(withClientRuntimeContractVersion(payload), {
+// Only suppress speculative traffic in this session. Every real save goes to the server.
+let recentlyReady = () => false;
+
+const invokeBatch = async <T extends { success?: boolean; warmed?: boolean }>(
+  payload: RayenClinicalEnrichmentBatchPayload | { warmup: true }
+): Promise<T> => {
+  const { check, isCurrent } = guardAuthoringSession();
+  const response = await invokeSantiagoCallable<typeof payload, T>(payload, {
     name: SANTIAGO_CALLABLE_NAME,
     timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
     checkSession: check,
   });
+  if (response?.warmed || response?.success) {
+    const until = performance.now() + 60_000;
+    recentlyReady = () => performance.now() < until && isCurrent();
+  }
+  return response;
 };
 
-/**
- * Starts the callable's server instance and opens its Firestore connection when a synchronization
- * begins, so the clinical save at its end pays neither. Production: the first call of a run took
- * ~3.7 s more than a later one (W12-PERF3); a bare preflight removed the instance start but left
- * ~1.1 s of connection start in the save's first authorization (W17-PERF4).
- *
- * The warm-up is the callable itself with `{ warmup: true }`: the server only authorizes the
- * signed-in caller (the role read opens the connection) and answers. No patient data is sent, read
- * or written. A failed warm-up costs only the start the save already pays, so it is ignored.
- */
+export const callRayenClinicalEnrichmentBatch = (
+  payload: RayenClinicalEnrichmentBatchPayload
+): Promise<RayenClinicalEnrichmentBatchResponse> =>
+  invokeBatch<RayenClinicalEnrichmentBatchResponse>(withClientRuntimeContractVersion(payload));
+
+/** Open the server instance and Firestore connection during capture without sending patient data. */
 export const warmRayenClinicalEnrichmentBatch = async (): Promise<void> => {
   try {
-    await invokeSantiagoCallable<{ warmup: true }, unknown>(
-      { warmup: true },
-      {
-        name: SANTIAGO_CALLABLE_NAME,
-        timeoutMs: RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
-      }
-    );
+    if (!recentlyReady()) await invokeBatch({ warmup: true });
   } catch {
     // Expected when signed out, offline or on a server without the warm-up; the save is unaffected.
   }

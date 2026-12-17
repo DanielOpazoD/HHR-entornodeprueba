@@ -408,7 +408,8 @@ export const runClinicalFill = async (
       bedId,
       clinicalCrib
     );
-    if (Object.keys(patch).length === 0) return;
+    if (historicalCudyrPatched && clinicalFieldCount === 0) summary.patched += 1;
+    if (!clinicalFieldCount && !checkpointChanged) return;
 
     pendingBatch.push({
       patch,
@@ -421,7 +422,6 @@ export const runClinicalFill = async (
         ...(clinicalCrib ? { clinicalCrib: true as const } : {}),
       },
     });
-    if (historicalCudyrPatched && clinicalFieldCount === 0) summary.patched += 1;
   };
 
   await Promise.all(

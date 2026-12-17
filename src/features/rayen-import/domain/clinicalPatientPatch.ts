@@ -1,10 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
-
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import {
-  clinicalFieldValuesEqual,
-  type CanonicalClinicalField,
-} from './clinicalFieldCanonicalization';
+import { RAYEN_OWNED_CLINICAL_FIELDS } from '@/types/domain/rayenClinicalFields';
+import { clinicalFieldValuesEqual } from './clinicalFieldCanonicalization';
 
 interface ClinicalPatientPatchResult {
   patch: DailyRecordPatch;
@@ -21,27 +18,13 @@ export const buildClinicalPatientPatch = (
 ): ClinicalPatientPatchResult => {
   const patch: DailyRecordPatch = {};
   const prefix = `beds.${bedId}${clinicalCrib ? '.clinicalCrib' : ''}`;
-  const copyChanged = (field: CanonicalClinicalField): void => {
-    if (!clinicalFieldValuesEqual(field, merged[field], patient[field])) {
-      patch[`${prefix}.${field}`] = merged[field];
-    }
-  };
-  copyChanged('devices');
-  copyChanged('deviceDetails');
-  copyChanged('deviceInstanceHistory');
-  copyChanged('evaluationScores');
-  copyChanged('vitalSigns');
-  copyChanged('vitalSignsHistory');
-  copyChanged('clinicalSyncCheckpoint');
-  copyChanged('clinicalCarryover');
-  copyChanged('clinicalAlerts');
-  copyChanged('fluidBalance');
-
-  const checkpointPath = `${prefix}.clinicalSyncCheckpoint`;
-  const checkpointChanged = Object.prototype.hasOwnProperty.call(patch, checkpointPath);
-  return {
-    patch,
-    checkpointChanged,
-    clinicalFieldCount: Object.keys(patch).filter(path => path !== checkpointPath).length,
-  };
+  let checkpointChanged = false;
+  let clinicalFieldCount = 0;
+  for (const field of RAYEN_OWNED_CLINICAL_FIELDS) {
+    if (clinicalFieldValuesEqual(field, merged[field], patient[field])) continue;
+    patch[`${prefix}.${field}`] = merged[field];
+    if (field === 'clinicalSyncCheckpoint') checkpointChanged = true;
+    else clinicalFieldCount += 1;
+  }
+  return { patch, checkpointChanged, clinicalFieldCount };
 };

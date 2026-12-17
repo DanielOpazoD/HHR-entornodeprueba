@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLIENT_RUNTIME_CONTRACT_VERSION } from '@/constants/runtimeContracts';
 import {
   callRayenClinicalEnrichmentBatch,
+  warmRayenClinicalEnrichmentBatch,
   type RayenClinicalEnrichmentBatchPayload,
 } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 
@@ -42,6 +43,15 @@ describe('clinical batch regional client', () => {
   });
 
   afterEach(() => setSessionGeneration(null));
+
+  it('a recent save replaces only warm-up, never another mutation', async () => {
+    mocks.invoke.mockResolvedValue({ data: { success: true, authorityStatus: 'ok' } });
+    await callRayenClinicalEnrichmentBatch(payload);
+    await warmRayenClinicalEnrichmentBatch();
+    await callRayenClinicalEnrichmentBatch({ ...payload, mutationId: 'next' });
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    expect(mocks.invoke).toHaveBeenLastCalledWith(expect.objectContaining({ mutationId: 'next' }));
+  });
 
   it('does not send when runtime initialization crosses the session boundary', async () => {
     setSessionGeneration('session-a');

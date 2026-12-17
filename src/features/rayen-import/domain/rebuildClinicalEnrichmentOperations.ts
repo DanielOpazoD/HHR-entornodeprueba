@@ -3,28 +3,16 @@ import type { PatientData } from '@/types/domain/patient';
 import { clinicalValuesEqual } from './clinicalIncrementalSync';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalFillPatchOperation } from '../contracts/clinicalFillContracts';
+import { clinicalFieldValuesEqual } from './clinicalFieldCanonicalization';
 import {
-  clinicalFieldValuesEqual,
-  type CanonicalClinicalField,
-} from './clinicalFieldCanonicalization';
+  isRayenOwnedClinicalField,
+  type RayenOwnedClinicalField as CanonicalClinicalField,
+} from '@/types/domain/rayenClinicalFields';
 import {
   assertDocumentaryCudyrTarget,
   CUDYR_DOCUMENTARY_SOURCE,
   hasAcceptedCudyr,
 } from '@/features/rayen-import/domain/documentaryCudyr';
-
-const CLINICAL_FIELDS = new Set<CanonicalClinicalField>([
-  'devices',
-  'deviceDetails',
-  'deviceInstanceHistory',
-  'evaluationScores',
-  'vitalSigns',
-  'vitalSignsHistory',
-  'clinicalSyncCheckpoint',
-  'clinicalCarryover',
-  'clinicalAlerts',
-  'fluidBalance',
-]);
 
 interface LocatedClinicalPatient {
   bedId: string;
@@ -46,13 +34,6 @@ const findClinicalPatient = (
   return undefined;
 };
 
-const fieldFromPatchPath = (path: string): CanonicalClinicalField | undefined => {
-  const field = path.split('.').at(-1) as CanonicalClinicalField | undefined;
-  return field && CLINICAL_FIELDS.has(field) ? field : undefined;
-};
-
-const fieldValue = (patient: PatientData, field: CanonicalClinicalField) => patient[field];
-
 // The run's base can come from the local copy, which drops null leaves, while the write turn reads
 // the server copy, which keeps them. A leaf that is null on one side and absent on the other is the
 // same stored value, not a concurrent edit.
@@ -71,6 +52,7 @@ const sameStoredValue = (
   left: PatientData[CanonicalClinicalField],
   right: PatientData[CanonicalClinicalField]
 ): boolean =>
+  left === right ||
   clinicalFieldValuesEqual(
     field,
     withoutNullLeaves(left) as PatientData[CanonicalClinicalField],
@@ -141,8 +123,8 @@ export const rebuildClinicalEnrichmentOperations = ({
     const patch: ClinicalFillPatchOperation['patch'] = {};
     const patchFields: Record<string, unknown> = patch;
     for (const [path, desired] of Object.entries(operation.patch)) {
-      const field = fieldFromPatchPath(path);
-      if (!field) {
+      const field = path.split('.').at(-1);
+      if (!field || !isRayenOwnedClinicalField(field)) {
         throw new Error('El lote clínico contiene un campo que no puede reconstruirse.');
       }
       const desiredValue = desired as PatientData[CanonicalClinicalField];
@@ -165,8 +147,8 @@ export const rebuildClinicalEnrichmentOperations = ({
             throw new Error('El CUDYR ya fue registrado durante la recuperación mensual.');
         }
       }
-      const baseValue = fieldValue(base.patient, field);
-      const currentValue = fieldValue(current.patient, field);
+      const baseValue = base.patient[field];
+      const currentValue = current.patient[field];
       if (clinicalFieldValuesEqual(field, currentValue, desiredValue)) continue;
       const reviewChanged =
         (field === 'devices' || field === 'deviceDetails' || field === 'deviceInstanceHistory') &&

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RAYEN_CLINICAL_ENRICHMENT_TIMEOUT_MS,
   warmRayenClinicalEnrichmentBatch,
@@ -18,9 +19,29 @@ vi.mock('firebase/functions', () => ({ httpsCallable: mocks.httpsCallable }));
 
 describe('clinical batch warm-up', () => {
   beforeEach(() => {
+    setSessionGeneration('session-a');
     vi.resetAllMocks();
     mocks.getRegionalFunctions.mockResolvedValue(mocks.regionalInstance);
     mocks.httpsCallable.mockReturnValue(mocks.invoke);
+  });
+
+  afterEach(() => {
+    setSessionGeneration(null);
+    vi.useRealTimers();
+  });
+
+  it('skips only recent successful warm-ups in the same session', async () => {
+    vi.useFakeTimers();
+    mocks.invoke.mockResolvedValue({ data: { warmed: true } });
+    await warmRayenClinicalEnrichmentBatch();
+    await warmRayenClinicalEnrichmentBatch();
+    expect(mocks.invoke).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(60_000);
+    await warmRayenClinicalEnrichmentBatch();
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    setSessionGeneration('session-b');
+    await warmRayenClinicalEnrichmentBatch();
+    expect(mocks.invoke).toHaveBeenCalledTimes(3);
   });
 
   it('calls the clinical save callable with only the warm-up marker', async () => {
@@ -44,7 +65,9 @@ describe('clinical batch warm-up', () => {
     );
 
     await expect(warmRayenClinicalEnrichmentBatch()).resolves.toBeUndefined();
-    expect(mocks.invoke).toHaveBeenCalledOnce();
+    mocks.invoke.mockResolvedValue({ data: { warmed: true } });
+    await warmRayenClinicalEnrichmentBatch();
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
   });
 
   it('sends nothing when the Functions runtime is unavailable', async () => {
