@@ -250,6 +250,54 @@ describe('historical hospital admission from the official flow report', () => {
       ]);
     }
   );
+  it.each([false, true])(
+    'groups the next six histories while receipts await confirmation (abort=%s)',
+    async abort => {
+      const episodes = Array.from({ length: 12 }, (_, i) => String(1100 + i));
+      const read = vi.mocked(readCudyrEpisodeCaptures).mockImplementation(async query => ({
+        captures: query.clinicalEpisodeIds.map(clinicalEpisodeId => ({
+          capture: { clinicalEpisodeId, sourcePlacements: placements() },
+        })) as never,
+        nextCursor: null,
+      }));
+      const controller = new AbortController();
+      const { recoverCudyrPlacements: recover } = createClinicalFillReaders(controller.signal);
+      let release!: () => void;
+      const blocked = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const write = vi.fn(async () => {
+        await blocked;
+        return 'persisted' as const;
+      });
+      const pending = persistCudyrSyncCapture({
+        censusDate: '2026-10-08',
+        runId: 'run',
+        captureId: 'capture',
+        observedAt,
+        episodes,
+        signal: controller.signal,
+        source: { map: new Map(), historyAvailable: true },
+        write,
+        recoverPlacements: id =>
+          recover(id, '111111111', observedAt, 'patient', undefined, undefined),
+      });
+      try {
+        await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(6));
+        expect(read.mock.calls.map(([q]) => q.clinicalEpisodeIds)).toEqual([
+          episodes.slice(0, 6),
+          episodes.slice(6),
+        ]);
+      } finally {
+        if (abort) controller.abort();
+        release();
+      }
+      expect(await pending).toEqual([]);
+      expect(write).toHaveBeenCalledTimes(abort ? 6 : 12);
+      expect(requestPatientFlowReport).not.toHaveBeenCalled();
+    }
+  );
+
   it('shares the first archive page, then follows the cursor only for unresolved episodes', async () => {
     const read = vi.mocked(readCudyrEpisodeCaptures);
     const receipt = (clinicalEpisodeId: string) =>

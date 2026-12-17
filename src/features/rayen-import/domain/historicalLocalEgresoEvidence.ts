@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from './concurrencyGate';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import { isSameForeignDocument, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -144,17 +145,17 @@ export const verifyLocalOccupantsByExactEgreso = async (
     return { verified: [], unresolved: occupants };
   }
 
-  const verified: VerifiedLocalEgresoOccupant[] = [];
-  const verifiedEpisodes = new Set<string>();
-  for (const occupant of eligible) {
+  const dischargeTimes = await mapWithConcurrency(eligible, 4, occupant => {
     const result = results.find(
       candidate => candidate.encounterId === occupant.encounter.encounterId
     );
-    const dischargeAt = await exactVerifiedDischargeAt(occupant, result, proof);
-    if (!dischargeAt) continue;
-    verified.push({ ...occupant, exactEgresoVerified: true, dischargeAt });
-    verifiedEpisodes.add(occupant.encounter.encounterId);
-  }
+    return exactVerifiedDischargeAt(occupant, result, proof);
+  });
+  const verified = eligible.flatMap<VerifiedLocalEgresoOccupant>((occupant, index) => {
+    const dischargeAt = dischargeTimes[index];
+    return dischargeAt ? [{ ...occupant, exactEgresoVerified: true, dischargeAt }] : [];
+  });
+  const verifiedEpisodes = new Set(verified.map(item => item.encounter.encounterId));
   return {
     verified,
     unresolved: occupants.filter(occupant => !verifiedEpisodes.has(occupant.encounter.encounterId)),

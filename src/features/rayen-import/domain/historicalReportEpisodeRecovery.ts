@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from './concurrencyGate';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import {
   hasNonRutLetter,
@@ -166,16 +167,6 @@ export const recoverHistoricalReportEpisodes = async (
       return row;
     }
   };
-  const results = new Array<EgresoReportRow | null>(rows.length);
-  let cursor = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(2, rows.length) }, async () => {
-      while (cursor < rows.length) {
-        const index = cursor++;
-        const row = rows[index];
-        results[index] = row ? await recover(row) : null;
-      }
-    })
-  );
+  const results = await mapWithConcurrency(rows, 2, recover);
   return results.filter((row): row is EgresoReportRow => row !== null);
 };

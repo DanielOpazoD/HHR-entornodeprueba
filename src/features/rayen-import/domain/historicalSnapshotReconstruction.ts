@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from './concurrencyGate';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
 import type { ConflictEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -45,26 +46,7 @@ import { clinicalCribAtHistoricalParent } from './historicalEncounterFromLocal';
 import { readHistoricalPatientFlow } from './historicalFlowAuthorizationRecovery';
 
 const MAX_PARALLEL_REPORTS = 4;
-const mapWithConcurrency = async <T, R>(
-  values: T[],
-  worker: (value: T) => Promise<R>
-): Promise<R[]> => {
-  const results = new Array<R>(values.length);
-  const entries = values.map((value, index) => ({ value, index }));
-  let cursor = 0;
-  const runners = Array.from(
-    { length: Math.min(MAX_PARALLEL_REPORTS, values.length) },
-    async () => {
-      while (cursor < entries.length) {
-        const entry = entries[cursor++];
-        if (!entry) break;
-        results[entry.index] = await worker(entry.value);
-      }
-    }
-  );
-  await Promise.all(runners);
-  return results;
-};
+
 type ReconstructionEntry =
   { encounter: RayenEncounter; conflict?: never } | { encounter?: never; conflict: ConflictEntry };
 
@@ -262,7 +244,7 @@ export const reconstructHistoricalSnapshotAtClose = async (
   }
 
   const extractText = dependencies.extractText ?? extractPdfTextFromBuffer;
-  const entries = await mapWithConcurrency(eligible, async candidate => {
+  const entries = await mapWithConcurrency(eligible, MAX_PARALLEL_REPORTS, async candidate => {
     const { encounter } = candidate;
     try {
       const report: PatientFlowReportResult = await readHistoricalPatientFlow(
