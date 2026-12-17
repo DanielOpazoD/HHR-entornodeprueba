@@ -1,3 +1,4 @@
+import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 /**
  * Page side of the Eloísa extension's silent Exalab reconnection. The extension answers only
  * booleans and outcomes; Exalab cookies travel from the extension straight to the bridge.
@@ -8,12 +9,7 @@ export interface ExalabExtensionStatus {
   session: boolean;
 }
 export type ExalabAutoConnectOutcome =
-  | 'connected'
-  | 'needs_consent'
-  | 'no_session'
-  | 'rejected'
-  | 'network'
-  | 'unavailable';
+  'connected' | 'needs_consent' | 'no_session' | 'rejected' | 'network' | 'unavailable';
 const OUTCOMES = new Set<ExalabAutoConnectOutcome>([
   'connected',
   'needs_consent',
@@ -22,43 +18,38 @@ const OUTCOMES = new Set<ExalabAutoConnectOutcome>([
   'network',
 ]);
 
-/** Null when no extension answers (not installed, outdated or another browser). */
+const cancelled = (): never => {
+  throw new DOMException('Conexión cancelada.', 'AbortError');
+};
+
+/** Manual consent answers with opened, unlike the silent operations that return result. */
+export const openExalabConnection = (pair: string, signal: AbortSignal) =>
+  requestViaBridgeChannel({
+    requestType: 'HHR_EXALAB_CONNECT_REQUEST',
+    resultType: 'HHR_EXALAB_CONNECT_RESULT',
+    payload: { pair },
+    signal,
+    timeoutMs: 3000,
+    onAbort: cancelled,
+    onTimeout: () => null,
+    mapResult: data => data.opened === true,
+  });
+
 const askExtension = (
   type: string,
-  signal: AbortSignal,
-  extra: Record<string, unknown> = {},
+  signal?: AbortSignal,
+  payload: Record<string, unknown> = {},
   timeoutMs = 3000
 ): Promise<unknown> =>
-  new Promise((resolve, reject) => {
-    const reqId = crypto.randomUUID();
-    const cleanup = () => {
-      window.removeEventListener('message', listener);
-      signal.removeEventListener('abort', abort);
-      clearTimeout(timer);
-    };
-    const abort = () => {
-      cleanup();
-      reject(new DOMException('Conexión cancelada.', 'AbortError'));
-    };
-    const listener = (event: MessageEvent) => {
-      if (
-        event.source !== window ||
-        event.origin !== window.location.origin ||
-        event.data?.type !== `${type}_RESULT` ||
-        event.data.reqId !== reqId
-      )
-        return;
-      cleanup();
-      resolve(event.data.result ?? null);
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      resolve(null);
-    }, timeoutMs);
-    if (signal.aborted) return abort();
-    window.addEventListener('message', listener);
-    signal.addEventListener('abort', abort, { once: true });
-    window.postMessage({ type, reqId, ...extra }, window.location.origin);
+  requestViaBridgeChannel({
+    requestType: type,
+    resultType: `${type}_RESULT`,
+    payload,
+    timeoutMs,
+    signal,
+    onAbort: cancelled,
+    onTimeout: () => null,
+    mapResult: data => data.result ?? null,
   });
 
 export const readExalabExtensionStatus = async (
@@ -88,7 +79,7 @@ export const askExalabAutoConnect = async (
 
 /** Best effort: an extension that does not answer keeps nothing to forget. */
 export const forgetExalabAutoConnect = (): void => {
-  void askExtension('HHR_EXALAB_FORGET', new AbortController().signal).catch(() => undefined);
+  void askExtension('HHR_EXALAB_FORGET').catch(() => undefined);
 };
 
 /** The extension announces (without values) that Exalab got a new session in this browser. */

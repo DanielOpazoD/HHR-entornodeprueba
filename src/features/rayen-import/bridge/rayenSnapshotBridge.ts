@@ -225,26 +225,11 @@ type ImportErrorHandler = (
 
 const handlers = new Set<SnapshotHandler>();
 const errorHandlers = new Set<ImportErrorHandler>();
-let windowListenerAttached = false;
 let activeSyncRequest: { requestId: string; dateStart: string; dateEnd: string } | null = null;
 
-const detachWindowListenerIfUnused = (): void => {
-  if (
-    handlers.size === 0 &&
-    errorHandlers.size === 0 &&
-    windowListenerAttached &&
-    typeof window !== 'undefined'
-  ) {
-    window.removeEventListener('message', onWindowMessage);
-    windowListenerAttached = false;
-  }
-};
-
-const attachWindowListener = (): void => {
-  if (!windowListenerAttached && typeof window !== 'undefined') {
-    window.addEventListener('message', onWindowMessage);
-    windowListenerAttached = true;
-  }
+const releaseCapture = () => {
+  activeSyncRequest = null;
+  window.removeEventListener('message', onWindowMessage);
 };
 
 const onWindowMessage = (event: MessageEvent): void => {
@@ -257,7 +242,7 @@ const onWindowMessage = (event: MessageEvent): void => {
     return;
   const { requestId } = activeSyncRequest;
   if (event.data.type === RAYEN_IMPORT_ERROR_MESSAGE_TYPE && typeof event.data.error === 'string') {
-    activeSyncRequest = null;
+    releaseCapture();
     const timeoutStage =
       event.data.timeoutStage === 'ficha_main_relay' ||
       event.data.timeoutStage === 'ficha_tab_relay'
@@ -273,39 +258,36 @@ const onWindowMessage = (event: MessageEvent): void => {
     return;
   }
   if (!isRayenImportMessage(event.data, activeSyncRequest)) return;
-  activeSyncRequest = null;
+  releaseCapture();
   handlers.forEach(handler =>
     handler(event.data.snapshot, event.data.bundle, event.data.requestId)
   );
 };
 
-export const subscribeToRayenSnapshots = (handler: SnapshotHandler): (() => void) => {
+export const subscribeToRayenSnapshots = (handler: SnapshotHandler) => {
   handlers.add(handler);
-  attachWindowListener();
   return () => {
     handlers.delete(handler);
-    detachWindowListenerIfUnused();
   };
 };
 
-export const subscribeToRayenImportErrors = (handler: ImportErrorHandler): (() => void) => {
+export const subscribeToRayenImportErrors = (handler: ImportErrorHandler) => {
   errorHandlers.add(handler);
-  attachWindowListener();
   return () => {
     errorHandlers.delete(handler);
-    detachWindowListenerIfUnused();
   };
 };
 
 export const requestRayenSyncBundle = (dateStart: string, dateEnd: string): string => {
   const requestId = `rayen-sync-${crypto.randomUUID()}`;
-  activeSyncRequest = null;
   if (typeof window === 'undefined') return requestId;
+  if (activeSyncRequest) cancelRayenSyncBundleRequest(activeSyncRequest.requestId);
   window.postMessage(
     { type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE, requestId, dateStart, dateEnd },
     window.location.origin
   );
   activeSyncRequest = { requestId, dateStart, dateEnd };
+  window.addEventListener('message', onWindowMessage);
   return requestId;
 };
 
@@ -313,8 +295,8 @@ export const RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE = 'HHR_RAYEN_CANCEL_SYNC_BUND
 
 /** Drops the local correlation and tells the extension to discard the capture in flight. */
 export const cancelRayenSyncBundleRequest = (requestId: string): void => {
-  if (activeSyncRequest?.requestId === requestId) activeSyncRequest = null;
   if (typeof window === 'undefined') return;
+  if (activeSyncRequest?.requestId === requestId) releaseCapture();
   try {
     window.postMessage(
       { type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId },

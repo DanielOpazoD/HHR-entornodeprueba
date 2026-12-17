@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuditDocumentsView } from '@/features/audit-documents/components/AuditDocumentsView';
 import {
+  requestAuditDocuments,
   AUDIT_DOCUMENTS_ACK_TIMEOUT_MS,
   AUDIT_DOCUMENTS_IDLE_TIMEOUT_MS,
   AUDIT_DOCUMENTS_CANCEL_TYPE,
@@ -320,3 +321,26 @@ describe('Documentos para auditoría', () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 });
+
+it.each(['start', 'cancel', 'timeout'])(
+  'finishes even when the relay throws during %s',
+  async stage => {
+    vi.useFakeTimers();
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(message => {
+      if (stage === 'start' || message.type === AUDIT_DOCUMENTS_CANCEL_TYPE)
+        throw new Error('relay unavailable');
+    });
+    try {
+      const run = requestAuditDocuments({ patients: [], documentTypes: [], onProgress: vi.fn() });
+      if (stage === 'timeout') vi.advanceTimersByTime(AUDIT_DOCUMENTS_ACK_TIMEOUT_MS);
+      else if (stage === 'cancel') run.cancel();
+      expect(await run.result).toMatchObject({ ok: false, error: expect.any(String) });
+      run.cancel();
+      expect(post).toHaveBeenCalledTimes(stage === 'start' ? 1 : 2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      post.mockRestore();
+      vi.useRealTimers();
+    }
+  }
+);

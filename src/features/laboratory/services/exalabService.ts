@@ -4,6 +4,7 @@ import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import type { ExalabExam } from '@/types/domain/labExamTypes';
 import {
   askExalabAutoConnect,
+  openExalabConnection,
   forgetExalabAutoConnect,
   readExalabExtensionStatus,
   type ExalabAutoConnectOutcome,
@@ -140,40 +141,11 @@ export const autoConnectExalab = async (signal: AbortSignal): Promise<ExalabAuto
 };
 export const connectExalab = async (signal: AbortSignal): Promise<void> => {
   const pair = await requestExalabPair(signal);
-  await new Promise<void>((resolve, reject) => {
-    const reqId = crypto.randomUUID();
-    const cleanup = () => {
-      window.removeEventListener('message', listener);
-      signal.removeEventListener('abort', abort);
-      clearTimeout(timer);
-    };
-    const abort = () => {
-      cleanup();
-      reject(new DOMException('Conexión cancelada.', 'AbortError'));
-    };
-    const listener = (event: MessageEvent) => {
-      if (
-        event.source !== window ||
-        event.origin !== window.location.origin ||
-        event.data?.type !== 'HHR_EXALAB_CONNECT_RESULT' ||
-        event.data.reqId !== reqId
-      )
-        return;
-      cleanup();
-      if (event.data.opened === true) resolve();
-      else
-        reject(new ExalabRequestError('Actualiza la extensión Eloísa y vuelve a conectar Exalab.'));
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(
-        new ExalabRequestError(
-          'Para conectar Exalab, usa Chrome en este PC con la extensión Eloísa actualizada y recarga HHR.'
-        )
-      );
-    }, 3000);
-    window.addEventListener('message', listener);
-    signal.addEventListener('abort', abort, { once: true });
-    window.postMessage({ type: 'HHR_EXALAB_CONNECT_REQUEST', reqId, pair }, window.location.origin);
-  });
+  const opened = await openExalabConnection(pair, signal);
+  if (opened === null)
+    throw new ExalabRequestError(
+      'Para conectar Exalab, usa Chrome en este PC con la extensión Eloísa actualizada y recarga HHR.'
+    );
+  if (!opened)
+    throw new ExalabRequestError('Actualiza la extensión Eloísa y vuelve a conectar Exalab.');
 };

@@ -4,7 +4,10 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: vi.fn(async () => ({ Authorization: 'Bearer synthetic' })),
 }));
 import { autoConnectExalab, disconnectExalab } from '@/features/laboratory/services/exalabService';
-import { onExalabSessionAvailable } from '@/features/laboratory/services/exalabExtensionBridge';
+import {
+  openExalabConnection,
+  onExalabSessionAvailable,
+} from '@/features/laboratory/services/exalabExtensionBridge';
 
 const pair = 'P'.repeat(43);
 type Reply = (message: { type: string; reqId: string; pair?: string }) => unknown;
@@ -40,6 +43,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const signal = () => new AbortController().signal;
+
+it('requires a matching manual consent response instead of a silent connection result', async () => {
+  vi.useFakeTimers();
+  const post = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+  const pending = openExalabConnection(pair, signal());
+  const { reqId } = post.mock.calls[0][0];
+  expect(post).toHaveBeenCalledWith(
+    { type: 'HHR_EXALAB_CONNECT_REQUEST', pair, reqId },
+    window.location.origin
+  );
+  for (const type of ['HHR_EXALAB_AUTO_CONNECT_RESULT', 'HHR_EXALAB_CONNECT_RESULT']) {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: window,
+        origin: window.location.origin,
+        data: { type, reqId, opened: type === 'HHR_EXALAB_CONNECT_RESULT' },
+      })
+    );
+  }
+  await expect(pending).resolves.toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 describe('Exalab silent reconnection from HHR', () => {
   it('pairs and asks the extension to reconnect only when consent and an Exalab session exist', async () => {

@@ -382,8 +382,24 @@ describe('useLabViewer', () => {
       expect(copied).toBe(true);
     });
 
-    expect(mockFetchSyslabExamDetails).toHaveBeenCalledWith([MOCK_EXAM.link]);
+    expect(mockFetchSyslabExamDetails).toHaveBeenCalledWith([MOCK_EXAM.link], {
+      signal: expect.any(AbortSignal),
+    });
     expect(mockWriteClipboardText).toHaveBeenCalledWith('Laboratorio (06/04/2026 13:08): Hb 14');
+  });
+
+  it('aborts the pending report on unmount and ignores a late summary', async () => {
+    const { result, unmount } = renderHook(() => useLabViewer(PATIENTS), {
+      wrapper: createWrapper(),
+    });
+    mockFetchSyslabExamDetails.mockResolvedValueOnce({ success: true, data: [] });
+    const copy = result.current.copyExamSummary(MOCK_EXAM);
+    const { signal } = mockFetchSyslabExamDetails.mock.lastCall![1];
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
+    expect(await copy).toBe(false);
+    expect(mockWriteClipboardText).not.toHaveBeenCalled();
   });
 
   it('setAnalysisView changes active tab', () => {

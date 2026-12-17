@@ -60,10 +60,14 @@ export const useLabViewerAnalysis = ({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisData, setAnalysisData] = useState<LabAnalysisData | null>(null);
   const [analysisView, setAnalysisView] = useState<AnalysisViewTab>('trends');
-  const progressRef = useRef<ProgressState | null>(null);
-  const mountedRef = useRef(true);
-  const selectionVersion = useRef(0);
-  const analysisVersion = useRef(0);
+  const hasProgress = progress !== null;
+  const selection = useRef<AbortController | null>(null);
+  const analysis = useRef<AbortController | null>(null);
+  const cancelReads = useCallback(() => {
+    selection.current?.abort();
+    analysis.current?.abort();
+    selection.current = null;
+  }, []);
 
   // Invalidate at commit time, before a stale promise can resume after selection changes.
   if (useChangedOnRender([selectedRut])) {
@@ -71,40 +75,23 @@ export const useLabViewerAnalysis = ({
     setAnalysisData(null);
     setAnalysisView('trends');
   }
-  useLayoutEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      selectionVersion.current += 1;
-    };
-  }, [selectedRut]);
-
-  useEffect(() => {
-    progressRef.current = progress;
-  }, [progress]);
+  useLayoutEffect(() => cancelReads, [selectedRut, cancelReads]);
 
   if (useChangedOnRender([isLoading, isAnalyzing]) && !isAnalyzing && isLoading) {
     setProgress(SEARCH_STEPS[0] ?? null);
   }
   useEffect(() => {
-    if (isAnalyzing) return;
-    const active = isLoading;
+    if (isAnalyzing || isLoading || !hasProgress) return;
+    const timeoutId = setTimeout(() => setProgress(null), 600);
+    return () => clearTimeout(timeoutId);
+  }, [isLoading, isAnalyzing, hasProgress]);
 
-    if (!active) {
-      if (progressRef.current) {
-        // Analysis reports its own completion; do not label failures as completed.
-        const timeoutId = setTimeout(() => setProgress(null), 600);
-        return () => clearTimeout(timeoutId);
-      }
-
-      return;
-    }
-
-    const steps = SEARCH_STEPS;
+  useEffect(() => {
+    if (isAnalyzing || !isLoading) return;
     let stepIndex = 1;
 
     const intervalId = setInterval(() => {
-      const nextStep = steps[stepIndex];
+      const nextStep = SEARCH_STEPS[stepIndex];
       if (nextStep) {
         setProgress(nextStep);
         stepIndex += 1;
@@ -130,21 +117,18 @@ export const useLabViewerAnalysis = ({
       return;
     }
 
-    const selection = selectionVersion.current;
-    const analysis = ++analysisVersion.current;
-    const isCurrent = () =>
-      mountedRef.current &&
-      selection === selectionVersion.current &&
-      analysis === analysisVersion.current;
+    analysis.current?.abort();
+    analysis.current = new AbortController();
+    const { signal } = analysis.current;
     setIsAnalyzing(true);
     setAnalysisData(null);
     setError(null);
 
     try {
       const data = await fetchSyslabExamDetails(links, {
-        isCurrent,
+        signal,
         onProgress: ({ completed, total, status }) => {
-          if (isCurrent())
+          if (!signal.aborted)
             setProgress({
               pct: total ? Math.round((completed / total) * 80) : 0,
               text:
@@ -154,7 +138,7 @@ export const useLabViewerAnalysis = ({
             });
         },
       });
-      if (!isCurrent()) {
+      if (signal.aborted) {
         return;
       }
 
@@ -169,7 +153,7 @@ export const useLabViewerAnalysis = ({
       const readPdfText = (link: string) => {
         const existing = pdfTexts.get(link);
         if (existing) return existing;
-        const reading = fetchSyslabPdfArrayBuffer(link).then(extractPdfText);
+        const reading = fetchSyslabPdfArrayBuffer(link, signal).then(extractPdfText);
         pdfTexts.set(link, reading);
         return reading;
       };
@@ -178,13 +162,13 @@ export const useLabViewerAnalysis = ({
         examList,
         readPdfText
       );
-      if (!isCurrent()) return;
+      if (signal.aborted) return;
       const enrichedDetails = await enrichUrineRatioDetailsFromPdf(
         microbiologyEnrichedDetails,
         examList,
         readPdfText
       );
-      if (!isCurrent()) {
+      if (signal.aborted) {
         return;
       }
 
@@ -196,14 +180,14 @@ export const useLabViewerAnalysis = ({
       if (enrichedDetails.length)
         saveLabResults(selectedRut, patientName, enrichedDetails, examList);
     } catch (error) {
-      if (!isCurrent()) {
+      if (signal.aborted) {
         return;
       }
 
       setProgress(null);
       setError(resolveLabViewerAnalysisErrorMessage(error));
     } finally {
-      if (isCurrent()) {
+      if (!signal.aborted) {
         setIsAnalyzing(false);
       }
     }
@@ -216,13 +200,13 @@ export const useLabViewerAnalysis = ({
         return false;
       }
 
-      const selection = selectionVersion.current;
-      const isCurrent = () => mountedRef.current && selection === selectionVersion.current;
+      selection.current ??= new AbortController();
+      const { signal } = selection.current;
       setError(null);
 
       try {
-        const data = await fetchSyslabExamDetails([exam.link]);
-        if (!isCurrent()) {
+        const data = await fetchSyslabExamDetails([exam.link], { signal });
+        if (signal.aborted) {
           return false;
         }
 
@@ -248,7 +232,7 @@ export const useLabViewerAnalysis = ({
         await writeClipboardText(summary);
         return true;
       } catch (error) {
-        if (!isCurrent()) {
+        if (signal.aborted) {
           return false;
         }
 
@@ -259,20 +243,16 @@ export const useLabViewerAnalysis = ({
     [setError]
   );
 
-  const resetAnalysis = useCallback(() => {
-    selectionVersion.current += 1;
-    setProgress(null);
-    setIsAnalyzing(false);
-    setAnalysisData(null);
-    setAnalysisView('trends');
-  }, []);
-
   const closeAnalysis = useCallback(() => {
-    selectionVersion.current += 1;
+    cancelReads();
     setIsAnalyzing(false);
     setAnalysisData(null);
     setAnalysisView('trends');
-  }, []);
+  }, [cancelReads]);
+  const resetAnalysis = useCallback(() => {
+    closeAnalysis();
+    setProgress(null);
+  }, [closeAnalysis]);
 
   return {
     progress,

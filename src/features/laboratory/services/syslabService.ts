@@ -275,16 +275,18 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
 export const searchSyslabExams = async (rut: string): Promise<SyslabSearchResponse> => {
   const cleanRut = cleanRutForSyslab(rut);
   if (!/^\d{5,9}$/.test(cleanRut)) throw new Error('El RUT seleccionado no es válido para Syslab.');
-  const useExtension = usesAutomaticSyslab()
-    ? Boolean(await preferredExtensionStatus())
-    : !usesRemoteSyslab();
-  const extensionResult = useExtension ? await searchSyslabThroughExtension(rut) : null;
+  const networkProbe = usesAutomaticSyslab() ? await preferredExtensionStatus() : null;
+  const extensionResult = networkProbe
+    ? await searchSyslabThroughExtension(rut, networkProbe)
+    : usesRemoteSyslab()
+      ? null
+      : await searchSyslabThroughExtension(rut);
   if (extensionResult?.bridgeAvailable) {
     if (extensionResult.error) throw new Error(extensionResult.error);
     if (extensionResult.data) return extensionResult.data;
     throw new Error('La extensión Eloísa respondió sin resultados reconocibles.');
   }
-  if (usesAutomaticSyslab() && useExtension) {
+  if (networkProbe) {
     throw new Error(
       'La conexión local de Syslab dejó de responder. Actualiza el visor para comprobarla de nuevo.'
     );
@@ -325,15 +327,10 @@ export const fetchSyslabExamDetails = async (
     const { readRemoteSyslabDetailsJob } = await import('./syslabJobs');
     return readRemoteSyslabDetailsJob(links, options);
   }
-  const extensionLinks = links.filter(isSyslabExtensionLink);
-  if (extensionLinks.length > 0) {
-    if (extensionLinks.length !== links.length) {
-      throw new Error(
-        'La selección mezcla búsquedas de laboratorio incompatibles. Actualiza el visor.'
-      );
-    }
-    const batchIds = new Set(links.map(link => link.split('/batch/')[1]?.split('/exam/')[0]));
-    if (batchIds.size !== 1) {
+  const extensionLink = links.find(isSyslabExtensionLink);
+  if (extensionLink) {
+    const batch = extensionLink.split('/exam/')[0];
+    if (!links.every(link => isSyslabExtensionLink(link) && link.startsWith(batch + '/exam/'))) {
       throw new Error(
         'La selección mezcla búsquedas de laboratorio incompatibles. Actualiza el visor.'
       );
@@ -355,6 +352,7 @@ export const fetchSyslabExamDetails = async (
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ links: batchLinks }),
+        signal: options.signal,
       },
       60_000 // 60s timeout for PDF parsing
     );

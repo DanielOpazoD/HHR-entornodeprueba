@@ -1,3 +1,4 @@
+import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 /**
  * Page side of the audit download. The extension reads Eloísa with its own session and hands the
  * ZIP to this page, which saves it where the person chooses. An extension older than 0.48.71 saves
@@ -101,82 +102,69 @@ export const requestAuditDocuments = ({
   documentTypes: AuditDocumentType[];
   onProgress: (progress: AuditDocumentsProgress) => void;
 }): AuditDocumentsRun => {
-  const reqId = `audit-documents-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  let settle: (result: AuditDocumentsResult) => void = () => undefined;
-  let settled = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
   let archive: Blob | undefined;
-
-  const result = new Promise<AuditDocumentsResult>(resolve => {
-    settle = value => {
-      if (settled) return;
-      settled = true;
-      if (timer !== undefined) clearTimeout(timer);
-      window.removeEventListener('message', onMessage);
-      resolve(value);
-    };
+  let acknowledged = false;
+  const cancelled = (): AuditDocumentsResult => ({
+    ok: false,
+    cancelled: true,
+    error: 'Descarga cancelada.',
   });
-
-  const waitFor = (ms: number, error: string) => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(() => {
-      // Giving up here must also stop the extension, or it keeps the single download slot busy.
+  const stopDownload = (reqId: string) => {
+    // Release the extension's single download slot even on an idle timeout.
+    try {
       window.postMessage({ type: AUDIT_DOCUMENTS_CANCEL_TYPE, reqId }, window.location.origin);
-      settle({ ok: false, error });
-    }, ms);
+    } catch {
+      /* Local cancellation still completes if the extension is gone. */
+    }
   };
-
-  function onMessage(event: MessageEvent): void {
-    if (event.source !== window || event.origin !== window.location.origin) return;
-    const data = event.data as Record<string, unknown> | null;
-    if (!data || data.reqId !== reqId) return;
-    if (data.type === AUDIT_DOCUMENTS_PROGRESS_TYPE) {
-      // Any sign of life counts, even a phase from a newer extension this page does not name yet.
-      waitFor(
-        AUDIT_DOCUMENTS_IDLE_TIMEOUT_MS,
-        'La extensión Eloísa dejó de responder. Revisa que Ficha Médico siga abierta y vuelve a intentarlo.'
-      );
+  const result = requestViaBridgeChannel<AuditDocumentsResult>({
+    prefix: 'audit-documents',
+    requestType: AUDIT_DOCUMENTS_REQUEST_TYPE,
+    resultType: AUDIT_DOCUMENTS_RESULT_TYPE,
+    payload: { patients, documentTypes, saveInPage: true },
+    signal: controller.signal,
+    timeoutMs: AUDIT_DOCUMENTS_ACK_TIMEOUT_MS,
+    onAbort: reqId => {
+      stopDownload(reqId);
+      return cancelled();
+    },
+    onDispatchError: () => ({
+      ok: false,
+      error: 'No se pudo iniciar la descarga. Recarga HHR y vuelve a intentarlo.',
+    }),
+    onTimeout: reqId => {
+      stopDownload(reqId);
+      return {
+        ok: false,
+        error: acknowledged
+          ? 'La extensión Eloísa dejó de responder. Revisa que Ficha Médico siga abierta y vuelve a intentarlo.'
+          : 'La extensión Eloísa no respondió. Esta función necesita la versión ' +
+            `${AUDIT_DOCUMENTS_MINIMUM_EXTENSION_VERSION} o superior: actualízala y recarga esta página.`,
+      };
+    },
+    onUpdate: (data, waitFor) => {
+      if (data.type === AUDIT_DOCUMENTS_ARCHIVE_TYPE && data.blob instanceof Blob)
+        archive = data.blob;
+      if (data.type !== AUDIT_DOCUMENTS_PROGRESS_TYPE) return;
+      // An unknown phase from a newer extension is also proof of life.
+      acknowledged = true;
+      waitFor(AUDIT_DOCUMENTS_IDLE_TIMEOUT_MS);
       const phase = PHASES.find(candidate => candidate === data.phase);
       if (phase) onProgress({ phase, done: count(data.done), total: count(data.total) });
-      return;
-    }
-    if (data.type === AUDIT_DOCUMENTS_ARCHIVE_TYPE) {
-      if (data.blob instanceof Blob) archive = data.blob;
-      return;
-    }
-    if (data.type !== AUDIT_DOCUMENTS_RESULT_TYPE) return;
-    if (data.cancelled === true) {
-      settle({ ok: false, cancelled: true, error: 'Descarga cancelada.' });
-      return;
-    }
-    settle({
-      ok: data.ok === true,
-      filename: typeof data.filename === 'string' ? data.filename : undefined,
-      documentCount: count(data.documentCount),
-      failedCount: count(data.failedCount),
-      summary: parseSummary(data.summary),
-      error: typeof data.error === 'string' ? data.error : undefined,
-      ...(data.ok === true && archive ? { archive } : {}),
-    });
-  }
-
-  window.addEventListener('message', onMessage);
-  waitFor(
-    AUDIT_DOCUMENTS_ACK_TIMEOUT_MS,
-    'La extensión Eloísa no respondió. Esta función necesita la versión ' +
-      `${AUDIT_DOCUMENTS_MINIMUM_EXTENSION_VERSION} o superior: actualízala y recarga esta página.`
-  );
-  window.postMessage(
-    { type: AUDIT_DOCUMENTS_REQUEST_TYPE, reqId, patients, documentTypes, saveInPage: true },
-    window.location.origin
-  );
-
-  return {
-    result,
-    cancel: () => {
-      if (settled) return;
-      window.postMessage({ type: AUDIT_DOCUMENTS_CANCEL_TYPE, reqId }, window.location.origin);
-      settle({ ok: false, cancelled: true, error: 'Descarga cancelada.' });
     },
-  };
+    mapResult: data =>
+      data.cancelled === true
+        ? cancelled()
+        : {
+            ok: data.ok === true,
+            filename: typeof data.filename === 'string' ? data.filename : undefined,
+            documentCount: count(data.documentCount),
+            failedCount: count(data.failedCount),
+            summary: parseSummary(data.summary),
+            error: typeof data.error === 'string' ? data.error : undefined,
+            ...(data.ok === true && archive ? { archive } : {}),
+          },
+  });
+  return { result, cancel: () => controller.abort() };
 };

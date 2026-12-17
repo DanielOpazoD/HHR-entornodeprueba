@@ -57,12 +57,14 @@ describe('combined Syslab PDF download', () => {
       reportCount: 2,
       pageCount: 3,
     });
+    const { signal } = new AbortController();
     await downloadCombinedSyslabPdf({
+      signal,
       exams: selectedExams.map((exam, index) => ({ ...exam, link: links[index] })),
       rut: '10.000.115-2',
     });
 
-    expect(mockDownloadExtensionBundle).toHaveBeenCalledWith(links, undefined);
+    expect(mockDownloadExtensionBundle).toHaveBeenCalledWith(links, undefined, signal);
     expect(mockFetchSyslabPdfArrayBuffer).not.toHaveBeenCalled();
     expect(mockDownloadBlob).not.toHaveBeenCalled();
   });

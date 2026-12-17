@@ -46,14 +46,6 @@ import { isConfirmedRayenCensusHandoff } from './rayenCensusPersistenceGuard';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { createRayenSyncRequestController } from './rayenSyncRequestLifecycle';
 
-/** Owns and cancels the single extension request associated with the mounted import flow. */
-const useRayenSyncRequestController = () => {
-  const [controller] = useState(createRayenSyncRequestController);
-  const cancel = useCallback(() => controller.cancel(), [controller]);
-  useEffect(() => cancel, [cancel]);
-  return { controller, cancel };
-};
-
 /** Loaded with the sync run, not with the census button. */
 const loadInvalidEpisodeIds = async () =>
   (await import('@/services/census/invalidClinicalEpisodeService')).loadInvalidClinicalEpisodeIds();
@@ -100,8 +92,9 @@ export const useRayenImportEngine = ({
     importState: state,
     setImportState: setStateFromReact,
   });
-  const { controller: syncRequestController, cancel: clearSyncTimeout } =
-    useRayenSyncRequestController();
+  const [syncRequestController] = useState(createRayenSyncRequestController);
+  const clearSyncTimeout = syncRequestController.cancel;
+  useEffect(() => clearSyncTimeout, [clearSyncTimeout]);
   const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
   const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
   const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
@@ -295,7 +288,6 @@ export const useRayenImportEngine = ({
     setState,
     setStaffingProposal,
     setStaffingProposalError,
-    clearSyncTimeout,
     syncRequestController,
     preparedSyncContextRef,
     loadFreshRecord: loadAuthoritativeStructuralRecord,

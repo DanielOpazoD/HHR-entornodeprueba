@@ -1,3 +1,4 @@
+import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 import type {
   SyslabDetailsResponse,
   SyslabPdfDownloadProgress,
@@ -5,29 +6,14 @@ import type {
   SyslabSearchResponse,
 } from '@/types/domain/labExamTypes';
 
-const REQUEST_TYPES = {
-  status: 'HHR_RAYEN_SYSLAB_STATUS_REQUEST',
-  openLogin: 'HHR_RAYEN_SYSLAB_LOGIN_OPEN_REQUEST',
-  search: 'HHR_RAYEN_SYSLAB_SEARCH_REQUEST',
-  details: 'HHR_RAYEN_SYSLAB_DETAILS_REQUEST',
-  pdf: 'HHR_RAYEN_SYSLAB_PDF_REQUEST',
-  pdfBundle: 'HHR_RAYEN_SYSLAB_PDF_BUNDLE_REQUEST',
+const OPERATIONS = {
+  status: 'STATUS',
+  openLogin: 'LOGIN_OPEN',
+  search: 'SEARCH',
+  details: 'DETAILS',
+  pdf: 'PDF',
+  pdfBundle: 'PDF_BUNDLE',
 } as const;
-
-const RESULT_TYPES = {
-  status: 'HHR_RAYEN_SYSLAB_STATUS_RESULT',
-  openLogin: 'HHR_RAYEN_SYSLAB_LOGIN_OPEN_RESULT',
-  search: 'HHR_RAYEN_SYSLAB_SEARCH_RESULT',
-  details: 'HHR_RAYEN_SYSLAB_DETAILS_RESULT',
-  pdf: 'HHR_RAYEN_SYSLAB_PDF_RESULT',
-  pdfBundle: 'HHR_RAYEN_SYSLAB_PDF_BUNDLE_RESULT',
-} as const;
-
-const PROGRESS_TYPES = {
-  pdfBundle: 'HHR_RAYEN_SYSLAB_PDF_BUNDLE_PROGRESS',
-} as const;
-
-type SyslabExtensionOperation = keyof typeof REQUEST_TYPES;
 
 interface SyslabExtensionResponse {
   bridgeAvailable: boolean;
@@ -55,78 +41,58 @@ export const cleanRutForSyslab = (rut: string): string =>
   rut.replace(/\./g, '').replace(/-.*$/, '').replace(/\D/g, '').trim();
 
 const requestExtension = (
-  operation: SyslabExtensionOperation,
+  operation: keyof typeof OPERATIONS,
   payload: Record<string, unknown> = {},
   timeoutMs = 3_000,
-  onProgress?: (progress: SyslabPdfDownloadProgress) => void
-): Promise<SyslabExtensionResponse> =>
-  new Promise(resolve => {
-    if (typeof window === 'undefined') {
-      resolve({ bridgeAvailable: false });
-      return;
-    }
-
-    const reqId = `syslab-${operation}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-    let settled = false;
-
-    const finish = (result: SyslabExtensionResponse): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeoutId);
-      clearTimeout(discoveryTimeoutId);
-      window.removeEventListener('message', onMessage);
-      resolve(result);
-    };
-
-    const onMessage = (event: MessageEvent): void => {
-      if (event.source !== window || event.origin !== window.location.origin) return;
-      const data = event.data;
-      if (!data || data.reqId !== reqId) return;
-      if (operation === 'status' && data.type === 'HHR_RAYEN_SYSLAB_STATUS_ACK') {
-        clearTimeout(discoveryTimeoutId);
+  {
+    signal,
+    onProgress,
+  }: { signal?: AbortSignal; onProgress?: (progress: SyslabPdfDownloadProgress) => void } = {}
+): Promise<SyslabExtensionResponse> => {
+  if (typeof window === 'undefined') return Promise.resolve({ bridgeAvailable: false });
+  const type = `HHR_RAYEN_SYSLAB_${OPERATIONS[operation]}`;
+  // An old extension gets 250 ms to acknowledge discovery. ACK never extends the network deadline.
+  const probe = operation === 'status' && payload.verifyNetwork === true;
+  const deadline = performance.now() + timeoutMs;
+  const unavailable = () => ({ bridgeAvailable: false });
+  return requestViaBridgeChannel<SyslabExtensionResponse>({
+    prefix: `syslab-${operation}`,
+    requestType: `${type}_REQUEST`,
+    resultType: `${type}_RESULT`,
+    payload,
+    timeoutMs: probe ? Math.min(250, timeoutMs) : timeoutMs,
+    signal,
+    onTimeout: unavailable,
+    onUpdate: (data, waitFor) => {
+      if (probe && data.type === 'HHR_RAYEN_SYSLAB_STATUS_ACK') {
+        waitFor(Math.max(0, deadline - performance.now()));
         return;
       }
-
-      if (operation === 'pdfBundle' && data.type === PROGRESS_TYPES.pdfBundle) {
-        const progress = data.progress as Record<string, unknown> | undefined;
-        const phase = progress?.phase;
-        if (
-          onProgress &&
-          (phase === 'validating' || phase === 'merging' || phase === 'downloading')
-        ) {
-          onProgress({
-            phase,
-            completed: Number(progress?.completed) || 0,
-            total: Number(progress?.total) || 0,
-            pageCount: Number(progress?.pageCount) || 0,
-          });
-        }
-        return;
+      if (operation !== 'pdfBundle' || data.type !== 'HHR_RAYEN_SYSLAB_PDF_BUNDLE_PROGRESS') return;
+      const progress = data.progress as Record<string, unknown> | undefined;
+      const phase = progress?.phase;
+      if (
+        onProgress &&
+        (phase === 'validating' || phase === 'merging' || phase === 'downloading')
+      ) {
+        onProgress({
+          phase,
+          completed: Number(progress?.completed) || 0,
+          total: Number(progress?.total) || 0,
+          pageCount: Number(progress?.pageCount) || 0,
+        });
       }
-      if (data.type !== RESULT_TYPES[operation]) return;
-
-      finish({
-        bridgeAvailable: true,
-        response:
-          data.response && typeof data.response === 'object'
-            ? (data.response as Record<string, unknown>)
-            : undefined,
-        error: typeof data.error === 'string' ? data.error : undefined,
-      });
-    };
-
-    window.addEventListener('message', onMessage);
-    const timeoutId = setTimeout(() => finish({ bridgeAvailable: false }), timeoutMs);
-    // An absent/old extension must not delay remote access for the full network probe budget.
-    const discoveryTimeoutId =
-      operation === 'status' && payload.verifyNetwork === true
-        ? setTimeout(() => finish({ bridgeAvailable: false }), 250)
-        : undefined;
-    window.postMessage(
-      { type: REQUEST_TYPES[operation], reqId, ...payload },
-      window.location.origin
-    );
+    },
+    mapResult: data => ({
+      bridgeAvailable: true,
+      response:
+        data.response && typeof data.response === 'object'
+          ? (data.response as Record<string, unknown>)
+          : undefined,
+      error: typeof data.error === 'string' ? data.error : undefined,
+    }),
   });
+};
 
 const responseError = (result: SyslabExtensionResponse, fallback: string): string | null => {
   if (result.error) return result.error;
@@ -153,14 +119,15 @@ export const requestSyslabExtensionStatus = async (
   }
 
   const response = result.response;
-  const connected = response?.connected === true;
+  const error = responseError(result, 'No se pudo comprobar Syslab.');
+  const connected = !error && response?.connected === true;
   return {
     bridgeAvailable: true,
     connected,
     ...(verifyNetwork ? { networkVerified: response?.networkVerified === true } : {}),
     loginRequired: response?.loginRequired === true || response?.status === 'login-required',
     message:
-      responseError(result, 'No se pudo comprobar Syslab.') ||
+      error ||
       (typeof response?.message === 'string' ? response.message : '') ||
       (connected ? 'Sesión de Syslab activa.' : 'Syslab no está disponible.'),
   };
@@ -180,23 +147,20 @@ export const openSyslabLoginWindow = async (): Promise<SyslabLoginWindowResult> 
 };
 
 export const searchSyslabThroughExtension = async (
-  rut: string
+  rut: string,
+  networkProbe?: SyslabExtensionStatus
 ): Promise<{ bridgeAvailable: boolean; data?: SyslabSearchResponse; error?: string }> => {
   const rutBody = cleanRutForSyslab(rut);
   if (!/^\d{5,9}$/.test(rutBody)) {
     return { bridgeAvailable: true, error: 'El RUT seleccionado no es válido para Syslab.' };
   }
-  const availability = await requestExtension('status', {}, 1_000);
-  if (!availability.bridgeAvailable) return { bridgeAvailable: false };
-  const availabilityError = responseError(availability, 'La extensión no pudo comprobar Syslab.');
-  if (availabilityError) return { bridgeAvailable: true, error: availabilityError };
-  if (availability.response?.connected !== true) {
+  // In automatic mode the network probe just checked the session for this search.
+  const status = networkProbe ?? (await requestSyslabExtensionStatus(1_000));
+  if (!status.bridgeAvailable) return { bridgeAvailable: false };
+  if (!status.connected || (networkProbe && !status.networkVerified)) {
     return {
       bridgeAvailable: true,
-      error:
-        typeof availability.response?.message === 'string'
-          ? availability.response.message
-          : 'Conecta Syslab desde el módulo Laboratorio de la extensión Eloísa.',
+      error: status.message,
     };
   }
   const result = await requestExtension('search', { rutBody, rutDisplay: rut }, 40_000);
@@ -241,29 +205,39 @@ export const searchSyslabThroughExtension = async (
   };
 };
 
-export const fetchSyslabDetailsThroughExtension = async (
-  links: string[]
-): Promise<SyslabDetailsResponse> => {
-  if (links.length === 0) throw new Error('Selecciona uno o más informes de laboratorio.');
-  if (links.length > 24) throw new Error('Puedes analizar como máximo 24 informes por operación.');
-  if (links.some(link => !isSyslabExtensionLink(link))) {
+const validateReportLinks = (links: string[], action: 'analizar' | 'descargar') => {
+  if (!links.length) throw new Error('Selecciona uno o más informes de laboratorio.');
+  if (links.length > 24) throw new Error(`Puedes ${action} como máximo 24 informes por operación.`);
+  if (links.some(link => !isSyslabExtensionLink(link)))
     throw new Error(
       'La selección de laboratorio contiene un informe no válido. Actualiza el visor.'
     );
-  }
-  const result = await requestExtension('details', { links }, 10 * 60_000);
-  if (!result.bridgeAvailable) {
+};
+
+const requireResponse = (result: SyslabExtensionResponse, fallback: string) => {
+  if (!result.bridgeAvailable)
     throw new Error('La extensión Eloísa dejó de responder. Recarga HHR y vuelve a intentarlo.');
-  }
-  const error = responseError(result, 'La extensión no pudo leer los informes de Syslab.');
-  if (error) throw new Error(error);
-  const analysis = result.response?.analysis as
+  const error = responseError(result, fallback);
+  if (error || !result.response) throw new Error(error || fallback);
+  return result.response;
+};
+
+export const fetchSyslabDetailsThroughExtension = async (
+  links: string[],
+  signal?: AbortSignal
+): Promise<SyslabDetailsResponse> => {
+  validateReportLinks(links, 'analizar');
+  const response = requireResponse(
+    await requestExtension('details', { links }, 10 * 60_000, { signal }),
+    'La extensión no pudo leer los informes de Syslab.'
+  );
+  const analysis = response.analysis as
     | { reports?: Array<{ examId?: unknown; findings?: unknown[] }>; omittedExamIds?: unknown[] }
     | undefined;
   const reports = Array.isArray(analysis?.reports) ? analysis.reports : [];
   const linksByExamId = new Map(links.map(link => [link.match(/\/exam\/(\d+)$/)?.[1] || '', link]));
   return {
-    success: result.response?.ok === true,
+    success: response.ok === true,
     ...(analysis?.omittedExamIds?.length
       ? {
           omittedUrls: analysis.omittedExamIds.map(id => linksByExamId.get(String(id)) || ''),
@@ -277,28 +251,20 @@ export const fetchSyslabDetailsThroughExtension = async (
 };
 
 export const openSyslabPdfThroughExtension = async (link: string): Promise<void> => {
-  const result = await requestExtension('pdf', { link }, 95_000);
-  if (!result.bridgeAvailable) {
-    throw new Error('La extensión Eloísa dejó de responder. Recarga HHR y vuelve a intentarlo.');
-  }
-  const error = responseError(result, 'La extensión no pudo abrir el informe de Syslab.');
-  if (error) throw new Error(error);
-  if (result.response?.ok !== true) throw new Error('Syslab no pudo abrir el informe solicitado.');
+  const response = requireResponse(
+    await requestExtension('pdf', { link }, 95_000),
+    'La extensión no pudo abrir el informe de Syslab.'
+  );
+  if (response.ok !== true) throw new Error('Syslab no pudo abrir el informe solicitado.');
 };
 
 export const downloadSyslabPdfBundleThroughExtension = async (
   links: string[],
-  onProgress?: (progress: SyslabPdfDownloadProgress) => void
+  onProgress?: (progress: SyslabPdfDownloadProgress) => void,
+  signal?: AbortSignal
 ): Promise<SyslabPdfDownloadResult> => {
-  if (links.length === 0) throw new Error('Selecciona uno o más informes de laboratorio.');
-  if (links.length > 24) throw new Error('Puedes descargar como máximo 24 informes por operación.');
-  if (links.some(link => !isSyslabExtensionLink(link))) {
-    throw new Error(
-      'La selección de laboratorio contiene un informe no válido. Actualiza el visor.'
-    );
-  }
-
-  const availability = await requestExtension('status', {}, 2_000);
+  validateReportLinks(links, 'descargar');
+  const availability = await requestExtension('status', {}, 2_000, { signal });
   if (!availability.bridgeAvailable) {
     throw new Error('La extensión Eloísa no respondió. Recárgala y vuelve a abrir HHR.');
   }
@@ -313,18 +279,16 @@ export const downloadSyslabPdfBundleThroughExtension = async (
     );
   }
 
-  const result = await requestExtension('pdfBundle', { links }, 10 * 60_000, onProgress);
-  if (!result.bridgeAvailable) {
-    throw new Error('La extensión Eloísa dejó de responder. Recarga HHR y vuelve a intentarlo.');
-  }
-  const error = responseError(result, 'La extensión no pudo descargar los informes de Syslab.');
-  if (error) throw new Error(error);
-  if (result.response?.ok !== true) {
+  const response = requireResponse(
+    await requestExtension('pdfBundle', { links }, 10 * 60_000, { onProgress, signal }),
+    'La extensión no pudo descargar los informes de Syslab.'
+  );
+  if (response.ok !== true) {
     throw new Error('Syslab no pudo preparar la descarga solicitada.');
   }
-  const filename = typeof result.response.filename === 'string' ? result.response.filename : '';
-  const reportCount = Number(result.response.reportCount);
-  const pageCount = Number(result.response.pageCount);
+  const filename = typeof response.filename === 'string' ? response.filename : '';
+  const reportCount = Number(response.reportCount);
+  const pageCount = Number(response.pageCount);
   if (!filename || !Number.isInteger(reportCount) || !Number.isInteger(pageCount)) {
     return {
       filename: 'Examenes_Syslab_seleccionados.pdf',
