@@ -360,6 +360,15 @@ describe('dailyRecordCommands', () => {
       expect(command.contexts).toEqual(['clinical']);
     });
 
+    it('keeps handoff and staffing edits in the same contexts as their conflict checks', () => {
+      const command = createPartialUpdateDailyRecordCommand('2026-02-19', {
+        'beds.R1.medicalHandoffNote': 'nota',
+        'staffingDetailsV1.day': [],
+        'beds.R1.age': '45',
+      });
+      expect(command.contexts).toEqual(['handoff', 'staffing', 'clinical']);
+    });
+
     it('rejects partial update command when patch is empty', () => {
       expect(() => createPartialUpdateDailyRecordCommand('2026-02-19', {})).toThrow(
         /requires at least one patch field/

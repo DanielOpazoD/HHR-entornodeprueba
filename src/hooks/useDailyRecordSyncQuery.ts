@@ -28,10 +28,14 @@ import {
 } from './useDailyRecordQuery';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../config/queryClient';
-import { UseDailyRecordSyncResult } from '@/context/dailyRecordContextContracts';
+import type {
+  UseDailyRecordSyncResult,
+  DailyRecordPersistenceActions,
+} from '@/context/dailyRecordContextContracts';
 import type { ApplyDailyRecordPatchOptions } from '@/application/shared/dailyRecordCoreContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
+import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
+import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { useRepositories } from '@/context/RepositoryContext';
 import { useNotification } from '@/context/UIContext';
 import { useVersion } from '@/context/VersionContext';
@@ -66,9 +70,37 @@ import {
   useTodayEmptyDailyRecordRecovery,
 } from '@/hooks/useDailyRecordSyncQuerySupport';
 
-// Unstarted mutations have no author; started writes belong to their captured session.
-const isCurrentWrite = (session?: AuthoringSession): boolean =>
-  session !== undefined && isAuthoringSessionCurrent(session);
+// Only explicit server decisions carry their clinical intent and base through the write boundary.
+const censusPatchOptions = (
+  authoringSession: AuthoringSession,
+  options: ApplyDailyRecordPatchOptions = {}
+): PartialUpdateDailyRecordOptions => {
+  const {
+    consistency,
+    intentionalBedClear,
+    specialtyIntent,
+    optimisticRemoteConfirmed,
+    requireAtomicCas,
+    clinicalCribCreate,
+    baseRecord,
+  } = options;
+  if (consistency !== 'remote_confirmed' && !intentionalBedClear && !specialtyIntent)
+    return { authoringSession };
+
+  return {
+    authoringSession,
+    requireConfirmedRecord: true,
+    requireRemoteAuthorityFirst: true,
+    ...(baseRecord && { baseRecord }),
+    ...((requireAtomicCas || (optimisticRemoteConfirmed && !intentionalBedClear)) && {
+      requireAtomicCas: true,
+    }),
+    ...(optimisticRemoteConfirmed && { optimisticRemoteConfirmed }),
+    ...(clinicalCribCreate && { clinicalCribCreate }),
+    ...(intentionalBedClear && { intentionalBedClear }),
+    ...(specialtyIntent && { specialtyIntent }),
+  };
+};
 
 export const useDailyRecordSyncQuery = (
   currentDateString: string,
@@ -102,24 +134,15 @@ export const useDailyRecordSyncQuery = (
   // 2. Mutations
   const saveMutation = useSaveDailyRecordMutation();
   const patchMutation = usePatchDailyRecordMutation(currentDateString);
-  const pendingRefetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isMountedRef = useRef(true);
+  const pendingRefetch = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refreshRequestIdRef = useRef(0);
-
-  const clearPendingRefetchTimeout = useCallback(() => {
-    if (pendingRefetchTimeoutRef.current !== null) {
-      clearTimeout(pendingRefetchTimeoutRef.current);
-      pendingRefetchTimeoutRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      clearPendingRefetchTimeout();
-    };
-  }, [clearPendingRefetchTimeout]);
+  useEffect(
+    () => () => {
+      refreshRequestIdRef.current++;
+      clearTimeout(pendingRefetch.current);
+    },
+    [currentDateString]
+  );
 
   const isRecordPending = isRecordFetching || recordFetchStatus === 'paused';
   const bootstrapPhase: DailyRecordBootstrapPhase = resolveDailyRecordBootstrapPhase({
@@ -159,23 +182,20 @@ export const useDailyRecordSyncQuery = (
   });
 
   // 3. Status Mapping
-  const patchAuthor = patchMutation.variables?.options.authoringSession;
-  // Preserve warnings from pending writes, but never present a prior day's
-  // successful save as confirmation for the selected census.
-  const currentMutations = [
-    ...(isCurrentWrite(saveMutation.variables?.authoringSession) &&
-    (!saveMutation.isSuccess ||
-      saveMutation.data?.result.state !== 'confirmed' ||
-      saveMutation.variables?.record?.date === currentDateString)
-      ? [saveMutation]
-      : []),
-    ...(isCurrentWrite(patchAuthor) &&
-    (!patchMutation.isSuccess ||
-      patchMutation.data?.result.state !== 'confirmed' ||
-      patchMutation.variables?.date === currentDateString)
-      ? [patchMutation]
-      : []),
-  ];
+  // Keep pending warnings across days. A confirmation belongs only to the selected day.
+  const currentMutations = [saveMutation, patchMutation].filter(
+    ({ variables, isSuccess, data }) => {
+      if (!variables) return false;
+      const save = 'record' in variables;
+      const author = save ? variables.authoringSession : variables.options.authoringSession;
+      if (!author || !isAuthoringSessionCurrent(author)) return false;
+      return (
+        !isSuccess ||
+        data?.result.state !== 'confirmed' ||
+        (save ? variables.record.date : variables.date) === currentDateString
+      );
+    }
+  );
   const syncStatus = resolveDailyRecordSyncStatus(currentMutations);
 
   const lastSyncTime = useMemo(
@@ -185,138 +205,75 @@ export const useDailyRecordSyncQuery = (
 
   const { error: notifyError, success, warning } = useNotification();
 
-  // 4. Compatibility handlers. They depend on `mutateAsync`, which is stable,
-  // not on the mutation result, which changes on every pending/success step.
+  // Depend only on the stable mutation callbacks, not on each pending/success update.
   const { mutateAsync: saveRecord } = saveMutation;
   const { mutateAsync: applyPatch } = patchMutation;
-  const saveAndUpdate = useCallback(
-    async (updatedRecord: DailyRecord, baseRecord?: DailyRecord) => {
-      const authoringSession = captureAuthoringSession();
+  const writes = useMemo<DailyRecordPersistenceActions>(() => {
+    const runWrite = async (
+      kind: 'save' | 'patch',
+      write: (session: AuthoringSession) => Promise<{ result: DailyRecordWriteResult }>
+    ) => {
+      const session = captureAuthoringSession();
+      const patch = kind === 'patch';
+      const startedAt = patch ? dailyActionNow() : 0;
       try {
         if (isCensusSyncProtected())
           throw new DailyRecordFreshnessGateError(SYNC_READ_ONLY_MESSAGE);
-        const payload = await saveRecord({
-          record: updatedRecord,
-          authoringSession,
-          baseRecord,
-          expectedLastUpdated: baseRecord?.lastUpdated,
-        });
-        if (isCurrentWrite(authoringSession)) {
-          presentSyncOutcomeFeedback(resolveSaveOutcomeFeedback(payload.result), 'Guardado', {
-            error: notifyError,
-            success,
-            warning,
-          });
+        const { result } = await write(session);
+        if (isAuthoringSessionCurrent(session)) {
+          presentSyncOutcomeFeedback(
+            patch ? resolvePatchOutcomeFeedback(result) : resolveSaveOutcomeFeedback(result),
+            patch ? 'Actualización' : 'Guardado',
+            { error: notifyError, success, warning }
+          );
         }
-        assertDailyRecordWriteAccepted(payload.result);
+        assertDailyRecordWriteAccepted(result);
+        if (patch && isAuthoringSessionCurrent(session))
+          recordDailyActionTiming('census_edit_saved', startedAt, result?.state === 'confirmed');
       } catch (err) {
-        if (!isCurrentWrite(authoringSession)) throw err;
+        if (!isAuthoringSessionCurrent(session)) throw err;
+        if (patch) recordDailyActionTiming('census_edit_saved', startedAt, false);
         if (err instanceof DailyRecordFreshnessGateError) {
-          if (err.presentation !== 'silent') {
-            warning('Censo en actualización', err.message);
+          if (err.presentation !== 'silent') warning('Censo en actualización', err.message);
+        } else if (!(err instanceof DailyRecordWriteBlockedOutcomeError)) {
+          const feedback = patch ? resolvePatchErrorFeedback(err) : resolveSaveErrorFeedback(err);
+          notifyError(feedback.title, feedback.message);
+          if (feedback.shouldLog)
+            dailyRecordSyncLogger.error(feedback.logLabel || 'Write failed', err);
+          if (!patch && feedback.refetchDelayMs) {
+            clearTimeout(pendingRefetch.current);
+            pendingRefetch.current = setTimeout(() => {
+              if (isAuthoringSessionCurrent(session)) void refetch();
+            }, feedback.refetchDelayMs);
           }
-          throw err;
-        }
-
-        if (err instanceof DailyRecordWriteBlockedOutcomeError) {
-          throw err;
-        }
-
-        const feedback = resolveSaveErrorFeedback(err);
-        notifyError(feedback.title, feedback.message);
-
-        if (feedback.shouldLog) {
-          dailyRecordSyncLogger.error(feedback.logLabel || 'Save blocked', err);
-        }
-
-        if (feedback.refetchDelayMs) {
-          clearPendingRefetchTimeout();
-          pendingRefetchTimeoutRef.current = setTimeout(() => {
-            refetch();
-            pendingRefetchTimeoutRef.current = null;
-          }, feedback.refetchDelayMs);
         }
         throw err;
       }
-    },
-    [saveRecord, notifyError, success, refetch, clearPendingRefetchTimeout, warning]
-  );
-
-  const patchRecord = useCallback(
-    async (partial: DailyRecordPatch, options?: ApplyDailyRecordPatchOptions) => {
-      const authoringSession = captureAuthoringSession();
-      const startedAt = dailyActionNow();
-      try {
-        if (isCensusSyncProtected())
-          throw new DailyRecordFreshnessGateError(SYNC_READ_ONLY_MESSAGE);
-        const input = {
-          date: currentDateString,
-          partial,
-          ...(options?.consistency === 'remote_confirmed' ||
-          options?.intentionalBedClear ||
-          options?.specialtyIntent
-            ? {
-                options: {
-                  requireConfirmedRecord: true,
-                  ...(options.baseRecord ? { baseRecord: options.baseRecord } : {}),
-                  requireRemoteAuthorityFirst: true,
-                  ...(options.requireAtomicCas ||
-                  (options.optimisticRemoteConfirmed && !options.intentionalBedClear)
-                    ? { requireAtomicCas: true }
-                    : {}),
-                  ...(options.optimisticRemoteConfirmed ? { optimisticRemoteConfirmed: true } : {}),
-                  ...(options.clinicalCribCreate
-                    ? { clinicalCribCreate: options.clinicalCribCreate }
-                    : {}),
-                  ...(options.intentionalBedClear
-                    ? { intentionalBedClear: options.intentionalBedClear }
-                    : {}),
-                  ...(options.specialtyIntent ? { specialtyIntent: options.specialtyIntent } : {}),
-                },
-              }
-            : {}),
-        };
-        const payload = await applyPatch({
-          ...input,
-          options: { ...('options' in input ? input.options : {}), authoringSession },
-        });
-        if (isCurrentWrite(authoringSession)) {
-          presentSyncOutcomeFeedback(resolvePatchOutcomeFeedback(payload.result), 'Actualización', {
-            error: notifyError,
-            success,
-            warning,
-          });
-        }
-        assertDailyRecordWriteAccepted(payload.result);
-        // Accepted edits only: a refused one is timed once, in the catch below.
-        if (isCurrentWrite(authoringSession)) {
-          const confirmed = !!payload.result && payload.result.state === 'confirmed';
-          recordDailyActionTiming('census_edit_saved', startedAt, confirmed);
-        }
-      } catch (err) {
-        if (!isCurrentWrite(authoringSession)) throw err;
-        recordDailyActionTiming('census_edit_saved', startedAt, false);
-        if (err instanceof DailyRecordFreshnessGateError) {
-          if (err.presentation !== 'silent') {
-            warning('Censo en actualización', err.message);
-          }
-          throw err;
-        }
-
-        if (err instanceof DailyRecordWriteBlockedOutcomeError) {
-          throw err;
-        }
-
-        const feedback = resolvePatchErrorFeedback(err);
-        notifyError(feedback.title, feedback.message);
-        if (feedback.shouldLog) {
-          dailyRecordSyncLogger.error(feedback.logLabel || 'Patch failed', err);
-        }
-        throw err;
-      }
-    },
-    [currentDateString, applyPatch, notifyError, success, warning]
-  );
+    };
+    return {
+      saveAndUpdate: (record, baseRecord) =>
+        trackCensusWrite(
+          runWrite('save', authoringSession =>
+            saveRecord({
+              record,
+              authoringSession,
+              baseRecord,
+              expectedLastUpdated: baseRecord?.lastUpdated,
+            })
+          )
+        ),
+      patchRecord: (partial, options) =>
+        trackCensusWrite(
+          runWrite('patch', session =>
+            applyPatch({
+              date: currentDateString,
+              partial,
+              options: censusPatchOptions(session, options),
+            })
+          )
+        ),
+    };
+  }, [currentDateString, saveRecord, applyPatch, notifyError, success, warning, refetch]);
 
   const setRecord = useCallback(
     (updater: DailyRecord | null | ((prev: DailyRecord | null) => DailyRecord | null)) => {
@@ -330,8 +287,7 @@ export const useDailyRecordSyncQuery = (
   const refresh = useCallback(() => {
     const requestId = ++refreshRequestIdRef.current;
     const session = guardAuthoringSession();
-    const isCurrent = () =>
-      isMountedRef.current && requestId === refreshRequestIdRef.current && session.isCurrent();
+    const isCurrent = () => requestId === refreshRequestIdRef.current && session.isCurrent();
 
     void runRemoteSync(currentDateString)
       .then(outcome => {
@@ -369,16 +325,6 @@ export const useDailyRecordSyncQuery = (
         );
       });
   }, [currentDateString, notifyError, runRemoteSync, success, warning]);
-
-  const writes = useMemo(
-    () => ({
-      saveAndUpdate: (...args: Parameters<typeof saveAndUpdate>) =>
-        trackCensusWrite(saveAndUpdate(...args)),
-      patchRecord: (...args: Parameters<typeof patchRecord>) =>
-        trackCensusWrite(patchRecord(...args)),
-    }),
-    [saveAndUpdate, patchRecord]
-  );
 
   return {
     record: record ?? null,
