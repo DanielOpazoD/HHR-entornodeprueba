@@ -218,6 +218,10 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer.locator('article').first()).toHaveClass(/border-l-medical-600/);
   await expect(drawer.getByText('Segundo párrafo de la evolución.')).toBeVisible();
 
+  const root = page.locator('html');
+  const content = drawer.getByTestId('clinical-panel-content');
+  await expect(root).toHaveCSS('overflow-y', 'hidden');
+  await expect(content).toHaveCSS('overflow-y', 'auto');
   const headerBefore = await drawer
     .locator('header')
     .first()
@@ -230,6 +234,7 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
     .first()
     .evaluate(element => element.getBoundingClientRect().top);
   expect(headerAfter).toBe(headerBefore);
+  expect(await content.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   await drawer.getByTestId('clinical-panel-content').evaluate(element => {
     element.scrollTop = 0;
   });
@@ -243,6 +248,7 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   // A real click catches a modal rendered visually behind the side panel.
   await reports.getByRole('button', { name: 'Cerrar modal' }).click();
   await expect(drawer).toBeVisible();
+  await expect(root).toHaveCSS('overflow-y', 'hidden');
 
   await drawer.getByRole('button', { name: 'Entregas (1)' }).click();
   await expect(drawer.getByText('Entrega médica sintética.')).toBeVisible();
@@ -255,7 +261,11 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   expect(mobileBounds?.x).toBe(0);
   expect(mobileBounds?.width).toBe(overlayBounds?.width);
   await expect(drawer.getByRole('navigation', { name: 'Secciones clínicas' })).toBeVisible();
+  await expect(root).toHaveCSS('overflow-y', 'hidden');
   await page.screenshot({ path: test.info().outputPath('clinical-panel-mobile.png') });
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(root).toHaveCSS('overflow-y', 'scroll');
 });
 
 test('downloads distinct epicrises from census badges and current/historical report actions', async ({
