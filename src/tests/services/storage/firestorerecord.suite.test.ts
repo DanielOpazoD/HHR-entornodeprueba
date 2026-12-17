@@ -1,3 +1,4 @@
+import { capturePatchBaseContext } from '@/services/storage/sync/dailyRecordPatchBase';
 import { prepareFirestorePartialData } from '@/services/storage/firestore/firestoreRecordWritePatchPolicy';
 import type {
   IndexedDbDatabaseLike,
@@ -17,7 +18,7 @@ import { plainDayFieldReplayPaths } from '@/services/storage/sync/plainDayFieldR
 import { resolveSyncDomainRetryProfile } from '@/services/storage/sync/syncDomainPolicy';
 import { UNKNOWN_SERVER_VERSION } from '@/services/storage/sync/syncTaskContractPolicy';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
-import { DataFactory } from '@/tests/factories/DataFactory';
+import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { applyPatches } from '@/utils/patchUtils';
@@ -195,6 +196,16 @@ describe('firestoreRecordWritePatchPolicy', () => {
       });
     });
   });
+});
+
+it('keeps a crib note independently and ignores a hydrated bed with only its default document type', () => {
+  const context = capturePatchBaseContext(
+    asStoredDailyRecordShape({
+      beds: { R1: { documentType: 'RUT', clinicalCrib: { medicalHandoffNote: 'Nota sintética' } } },
+    })
+  );
+  expect(context['beds.R1.clinicalCrib.medicalHandoffNote']).toBe('Nota sintética');
+  expect(context).not.toHaveProperty(['beds.R1.documentType']);
 });
 
 describe('foldVacatedBedHeldEdits', () => {

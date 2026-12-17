@@ -24,28 +24,31 @@ const CONTEXT_FIELDS = [
 ] as const;
 
 /** The original day's occupants and notes, including the newborn independently of the mother. */
-export const capturePatchBaseContext = (record: DailyRecord): Record<string, unknown> =>
-  Object.fromEntries(
-    ['medicalHandoffNovedades', 'medicalHandoffBySpecialty']
-      .map(path => [path, getValueAtPath(record, path)])
-      .concat(
-        Object.keys(record.beds ?? {}).flatMap(bedId =>
-          [`beds.${bedId}`, `beds.${bedId}.clinicalCrib`].flatMap(slot => {
-            const fields = CONTEXT_FIELDS.map(field => {
-              const path = `${slot}.${field}`;
-              return [path, getValueAtPath(record, path)];
-            });
-            // Server hydration can add empty bed rows. They have no occupant or note to own.
-            const hasContext = CONTEXT_FIELDS.some(field => {
-              if (field === 'documentType') return false;
-              const value = getValueAtPath(record, `${slot}.${field}`);
-              return value != null && value !== '' && (!Array.isArray(value) || value.length > 0);
-            });
-            return hasContext ? fields : [];
-          })
-        )
+export const capturePatchBaseContext = (record: DailyRecord): Record<string, unknown> => {
+  const context: Record<string, unknown> = {
+    medicalHandoffNovedades: record.medicalHandoffNovedades,
+    medicalHandoffBySpecialty: record.medicalHandoffBySpecialty,
+  };
+  for (const [id, bed] of Object.entries(record.beds ?? {})) {
+    for (const [slot, patient] of [
+      [`beds.${id}`, bed],
+      [`beds.${id}.clinicalCrib`, bed?.clinicalCrib],
+    ] as const) {
+      // Hydration can add empty rows with only a default document type.
+      if (
+        !patient ||
+        !CONTEXT_FIELDS.some(field => {
+          if (field === 'documentType') return false;
+          const value = patient[field];
+          return value != null && value !== '' && (!Array.isArray(value) || value.length > 0);
+        })
       )
-  );
+        continue;
+      for (const field of CONTEXT_FIELDS) context[`${slot}.${field}`] = patient[field];
+    }
+  }
+  return context;
+};
 
 const SCALAR_REPLAY_FIELDS = new Set([
   'pathology',

@@ -1,3 +1,7 @@
+import {
+  assertAuthoringSessionCurrent,
+  type AuthoringSession,
+} from '@/services/session/authoringSession';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
@@ -239,19 +243,16 @@ export const buildGranularPatchStaleVersionRetryHooks = <TResult>({
   };
 };
 
-/**
- * Ejecuta el reintento re-basado si aplica. Devuelve `null` cuando el error no
- * es un conflicto de versión rescatable (el caller debe relanzarlo); si el
- * reintento corre, sus propios errores se propagan hacia la recuperación
- * normal del caller.
- */
+// A fresh conflict record is evidence only until a second write is attempted.
 export const attemptStaleVersionRebaseRetry = async <TResult>({
   writeError,
+  authoringSession,
   date,
   hooks,
   readRemoteConfirmedRecord,
 }: {
   writeError: unknown;
+  authoringSession: AuthoringSession;
   date: string;
   hooks: StaleVersionRebaseRetryHooks<TResult>;
   readRemoteConfirmedRecord?: () => Promise<DailyRecord | null>;
@@ -272,6 +273,6 @@ export const attemptStaleVersionRebaseRetry = async <TResult>({
     return { confirmedRecord: freshRemoteRecord };
   }
 
-  // A new send may change the server. Its recovery needs evidence after this attempt.
+  assertAuthoringSessionCurrent(authoringSession);
   return { result: await hooks.retryRemoteWriteOnStaleVersion(freshRemoteRecord) };
 };

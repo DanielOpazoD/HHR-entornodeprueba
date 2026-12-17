@@ -1,6 +1,4 @@
-import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import {
-  assertAuthoringSessionCurrent,
   isAuthoringSessionCurrent,
   type AuthoringSession,
 } from '@/services/session/authoringSession';
@@ -137,15 +135,9 @@ export const persistLocalAndAttemptRemoteSync = async ({
   change: { date, record, changedPaths, expectedVersion },
   authoringSession,
   remote: { remoteWrite, readRemoteConfirmedRecord, onRemoteFailure },
-  outbox: {
-    queueLocalBeforeRemote,
-    ackLocalAfterRemote,
-    completeConfirmedLocalWrite,
-    releaseLocalPreOutboxHold,
-    preOutboxHoldRenewal,
-  } = {},
+  outbox = {},
   adoption: { resolveAlreadyAppliedRemoteRecord, adoptRemoteAuthorityRecord } = {},
-  staleVersion: { retryRemoteWriteOnStaleVersion, canRebaseStaleVersionConflict } = {},
+  staleVersion = {},
   policy: {
     requireConfirmedRecord = false,
     allowConflictAutoMerge = true,
@@ -153,6 +145,73 @@ export const persistLocalAndAttemptRemoteSync = async ({
   } = {},
 }: PersistLocalAndAttemptRemoteSyncInput): Promise<RemoteWriteStep> => {
   let result = startWriteResult(date);
+  // A server-first command cannot own, renew or complete a local task before confirmation.
+  const local = remoteAuthorityFirst ? {} : outbox;
+  const { queueLocalBeforeRemote, releaseLocalPreOutboxHold, preOutboxHoldRenewal } = local;
+  let confirmedConflictRecord: DailyRecord | undefined;
+  const send = async () => {
+    try {
+      return await remoteWrite();
+    } catch (writeError) {
+      const retry = await attemptStaleVersionRebaseRetry({
+        writeError,
+        date,
+        hooks: staleVersion,
+        readRemoteConfirmedRecord,
+        authoringSession,
+      });
+      if ('result' in retry) return retry.result;
+      confirmedConflictRecord = retry.confirmedRecord;
+      throw writeError;
+    }
+  };
+
+  const storeConfirmed = async (
+    remoteResult: RemoteAuthorityWriteResult | void
+  ): Promise<RemoteWriteStep> => {
+    const authority = await runWithOptionalPreOutboxRenewal(
+      () =>
+        resolveRemoteAuthorityRecord(
+          record,
+          remoteResult,
+          readRemoteConfirmedRecord,
+          expectedVersion
+        ),
+      preOutboxHoldRenewal
+    );
+    if (authority.kind !== 'confirmed') {
+      await releaseLocalPreOutboxHold?.();
+      return {
+        result: localCopyStale(result, unconfirmedRemoteAuthorityError(authority)),
+        next: 'return',
+      };
+    }
+    // Preserve the receipt even when copying it or acknowledging its outbox task throws.
+    result = { ...result, confirmedRecord: authority.record };
+    const reconcile = local.completeConfirmedLocalWrite ?? adoptRemoteAuthorityRecord;
+    if (reconcile) {
+      try {
+        const localProjectionRecord = await reconcile(authority.record);
+        return { result: storedHere({ ...result, localProjectionRecord }), next: 'continue' };
+      } catch (error) {
+        await releaseLocalPreOutboxHold?.();
+        const failure = toWriteError(
+          error,
+          'El cambio quedó confirmado en el servidor, pero la cola local no pudo reconciliarse.'
+        );
+        return { result: localCopyStale(result, failure), next: 'return' };
+      }
+    }
+    const saved = await saveToIndexedDB(authority.record);
+    if (saved.ok) return { result: storedHere(result), next: 'continue' };
+    await releaseLocalPreOutboxHold?.();
+    const failure = toWriteError(
+      saved.error,
+      saved.userSafeMessage || 'No fue posible guardar el registro local.'
+    );
+    return { result: localCopyStale(result, failure), next: 'return' };
+  };
+
   if (remoteAuthorityFirst) {
     const rejectForeignWrite = (): RemoteWriteStep => {
       recordOperationalTelemetry({
@@ -177,31 +236,8 @@ export const persistLocalAndAttemptRemoteSync = async ({
       throw new Error('La autoridad remota no está disponible para esta escritura clínica.');
     }
     let remoteResult: RemoteAuthorityWriteResult | void;
-    let confirmedConflictRecord: DailyRecord | undefined;
     try {
-      try {
-        remoteResult = await remoteWrite();
-      } catch (writeError) {
-        const rebased = await attemptStaleVersionRebaseRetry<RemoteAuthorityWriteResult>({
-          writeError,
-          date,
-          hooks: {
-            retryRemoteWriteOnStaleVersion: retryRemoteWriteOnStaleVersion
-              ? fresh => {
-                  assertAuthoringSessionCurrent(authoringSession);
-                  return retryRemoteWriteOnStaleVersion(fresh);
-                }
-              : undefined,
-            canRebaseStaleVersionConflict,
-          },
-          readRemoteConfirmedRecord,
-        });
-        if (!('result' in rebased)) {
-          confirmedConflictRecord = rebased.confirmedRecord;
-          throw writeError;
-        }
-        remoteResult = rebased.result;
-      }
+      remoteResult = await send();
     } catch (error) {
       if (!isAuthoringSessionCurrent(authoringSession)) return rejectForeignWrite();
       const alreadyApplied = await recoverAlreadyAppliedRemoteWrite({
@@ -219,23 +255,7 @@ export const persistLocalAndAttemptRemoteSync = async ({
     }
     result = confirmedByServer(result);
 
-    const authority = await resolveRemoteAuthorityRecord(
-      record,
-      remoteResult,
-      readRemoteConfirmedRecord,
-      expectedVersion
-    );
-    if (authority.kind !== 'confirmed') {
-      return {
-        result: localCopyStale(result, unconfirmedRemoteAuthorityError(authority)),
-        next: 'return',
-      };
-    }
-    return persistConfirmedRemoteRecordLocally({
-      current: { ...result, confirmedRecord: authority.record },
-      authoritativeRecord: authority.record,
-      adoptRemoteAuthorityRecord,
-    });
+    return storeConfirmed(remoteResult);
   }
 
   if (queueLocalBeforeRemote) {
@@ -265,58 +285,17 @@ export const persistLocalAndAttemptRemoteSync = async ({
   }
 
   try {
-    let remoteResult: RemoteAuthorityWriteResult | void;
-    try {
-      remoteResult = await runWithOptionalPreOutboxRenewal(remoteWrite, preOutboxHoldRenewal);
-    } catch (writeError) {
-      const rebased = await runWithOptionalPreOutboxRenewal(
-        () =>
-          attemptStaleVersionRebaseRetry<RemoteAuthorityWriteResult>({
-            writeError,
-            date: record.date,
-            hooks: { retryRemoteWriteOnStaleVersion, canRebaseStaleVersionConflict },
-            readRemoteConfirmedRecord,
-          }),
-        preOutboxHoldRenewal
-      );
-      if (!('result' in rebased)) throw writeError;
-      remoteResult = rebased.result;
-    }
+    const remoteResult = await runWithOptionalPreOutboxRenewal(send, preOutboxHoldRenewal);
     result = confirmedByServer(result);
     // Callable-backed writes return an authority payload. A Rayen structural import can also use
     // the direct Firestore adapter (which returns `void`), so that one flow explicitly requests a
     // readback before handing control to the clinical stage.
     if (remoteResult !== undefined || requireConfirmedRecord) {
-      // A pre-write readback is retried, so keep the pending outbox task held meanwhile.
-      const authority = await runWithOptionalPreOutboxRenewal(
-        () =>
-          resolveRemoteAuthorityRecord(
-            record,
-            remoteResult,
-            readRemoteConfirmedRecord,
-            expectedVersion
-          ),
-        preOutboxHoldRenewal
-      );
-      if (authority.kind !== 'confirmed') {
-        await releaseLocalPreOutboxHold?.();
-        return {
-          result: localCopyStale(result, unconfirmedRemoteAuthorityError(authority)),
-          next: 'return',
-        };
-      }
-      result = { ...result, confirmedRecord: authority.record };
-      const persisted = await persistConfirmedRemoteRecordLocally({
-        current: result,
-        authoritativeRecord: authority.record,
-        adoptRemoteAuthorityRecord,
-        completeConfirmedLocalWrite,
-        releaseLocalPreOutboxHold,
-      });
-      if (persisted.next === 'return' || completeConfirmedLocalWrite) return persisted;
+      const persisted = await storeConfirmed(remoteResult);
+      if (persisted.next === 'return' || local.completeConfirmedLocalWrite) return persisted;
       result = persisted.result;
     }
-    await ackLocalAfterRemote?.();
+    await local.ackLocalAfterRemote?.();
     return { result, next: 'continue' };
   } catch (err) {
     // The send stopped because its session ended: the edit stays in its author's queue, for that
@@ -359,46 +338,4 @@ export const persistLocalAndAttemptRemoteSync = async ({
       await releaseLocalPreOutboxHold?.();
     }
   }
-};
-
-/** Stores the server-confirmed record here; `current` already says the server holds it. */
-export const persistConfirmedRemoteRecordLocally = async ({
-  current,
-  authoritativeRecord,
-  adoptRemoteAuthorityRecord,
-  completeConfirmedLocalWrite,
-  releaseLocalPreOutboxHold,
-}: {
-  current: DailyRecordWriteResult;
-  authoritativeRecord: DailyRecord;
-  adoptRemoteAuthorityRecord?: (record: DailyRecord) => Promise<DailyRecord>;
-  completeConfirmedLocalWrite?: (record: DailyRecord) => Promise<DailyRecord | undefined>;
-  releaseLocalPreOutboxHold?: () => Promise<void>;
-}): Promise<RemoteWriteStep> => {
-  const reconcile = completeConfirmedLocalWrite ?? adoptRemoteAuthorityRecord;
-  if (reconcile) {
-    let localProjectionRecord: DailyRecord | undefined;
-    try {
-      localProjectionRecord = await reconcile(authoritativeRecord);
-    } catch (error) {
-      await releaseLocalPreOutboxHold?.();
-      const blockingError = toWriteError(
-        error,
-        'El cambio quedó confirmado en el servidor, pero la cola local no pudo reconciliarse.'
-      );
-      return { result: localCopyStale(current, blockingError), next: 'return' };
-    }
-    return { result: storedHere({ ...current, localProjectionRecord }), next: 'continue' };
-  }
-
-  const localResult = await saveToIndexedDB(authoritativeRecord);
-  if (!localResult.ok) {
-    await releaseLocalPreOutboxHold?.();
-    const blockingError = toWriteError(
-      localResult.error,
-      localResult.userSafeMessage || 'No fue posible guardar el registro local.'
-    );
-    return { result: localCopyStale(current, blockingError), next: 'return' };
-  }
-  return { result: storedHere(current), next: 'continue' };
 };

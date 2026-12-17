@@ -1,3 +1,4 @@
+import * as session from '@/services/session/sessionStorageTransition';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -366,50 +367,54 @@ describe('dailyRecordRemotePersistenceController', () => {
   });
 
   // W14-D1-7: the recovery starts from what the write already reached, never from a fresh result.
-  it('hands its recovery the confirmed result when the outbox ack fails after the server took it', async () => {
-    const ackError = new Error('synthetic ack failure');
-    const receipt = buildAuthorityReceipt();
-    resolveRemoteWriteRecoveryMock.mockImplementationOnce(async ({ current }) => ({
-      result: current,
-      next: 'continue',
-    }));
+  it.each(['ack', 'local copy'])(
+    'preserves the server receipt if the %s fails after confirmation',
+    async stage => {
+      const ackError = new Error('synthetic failure after confirmation');
+      if (stage === 'local copy') saveToIndexedDBMock.mockRejectedValueOnce(ackError);
+      const receipt = buildAuthorityReceipt();
+      resolveRemoteWriteRecoveryMock.mockImplementationOnce(async ({ current }) => ({
+        result: current,
+        next: 'continue',
+      }));
 
-    const { result: state } = await persistLocalAndAttemptRemoteSync({
-      authoringSession: captureAuthoringSession(),
-      change: {
-        date: '2026-05-23',
-        record: buildRecord('2026-05-23'),
-        changedPaths: ['*'],
-        expectedVersion: '2026-05-23T10:00:00.000Z',
-      },
-      remote: { remoteWrite: vi.fn().mockResolvedValue(receipt), onRemoteFailure: vi.fn() },
-      outbox: {
-        queueLocalBeforeRemote: vi.fn().mockResolvedValue({
-          accepted: true,
-          mode: 'created',
-          pendingTasks: 1,
-          maxPendingTasks: 192,
-        }),
-        ackLocalAfterRemote: vi.fn().mockRejectedValue(ackError),
-      },
-    });
+      const { result: state } = await persistLocalAndAttemptRemoteSync({
+        authoringSession: captureAuthoringSession(),
+        change: {
+          date: '2026-05-23',
+          record: buildRecord('2026-05-23'),
+          changedPaths: ['*'],
+          expectedVersion: '2026-05-23T10:00:00.000Z',
+        },
+        remote: { remoteWrite: vi.fn().mockResolvedValue(receipt), onRemoteFailure: vi.fn() },
+        outbox: {
+          queueLocalBeforeRemote: vi.fn().mockResolvedValue({
+            accepted: true,
+            mode: 'created',
+            pendingTasks: 1,
+            maxPendingTasks: 192,
+          }),
+          ackLocalAfterRemote: stage === 'ack' ? vi.fn().mockRejectedValue(ackError) : vi.fn(),
+        },
+      });
 
-    expect(resolveRemoteWriteRecoveryMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        error: ackError,
-        current: expect.objectContaining({
-          savedHere: true,
-          state: 'confirmed',
-          localCopy: 'current',
-          confirmedRecord: receipt.recordState.record,
-        }),
-      })
-    );
-    expect(state).toMatchObject({
-      state: 'confirmed',
-      confirmedRecord: receipt.recordState.record,
-    });
-  });
+      expect(resolveRemoteWriteRecoveryMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: ackError,
+          current: expect.objectContaining({
+            savedHere: true,
+            state: 'confirmed',
+            localCopy: 'current',
+            confirmedRecord: receipt.recordState.record,
+          }),
+        })
+      );
+      expect(state).toMatchObject({
+        state: 'confirmed',
+        confirmedRecord: receipt.recordState.record,
+      });
+    }
+  );
 
   // W14-D1-3: each way a write meets an ended session names it; the notice and the guards read it.
   describe('a session that ended before the write finished', () => {
@@ -427,6 +432,48 @@ describe('dailyRecordRemotePersistenceController', () => {
         pendingTasks: 1,
         maxPendingTasks: 192,
       });
+
+    it.each([true, false])(
+      'stops a retry when the author changes during the server read (server first %s)',
+      async remoteAuthorityFirst => {
+        const generation = vi.spyOn(session, 'getSessionGeneration');
+        const retryRemoteWriteOnStaleVersion = vi.fn();
+        const releaseLocalPreOutboxHold = vi.fn();
+        const queueLocalBeforeRemote = acceptedOutbox();
+        try {
+          const { result } = await persistLocalAndAttemptRemoteSync({
+            change,
+            authoringSession: captureAuthoringSession(),
+            policy: { remoteAuthorityFirst },
+            outbox: { queueLocalBeforeRemote, releaseLocalPreOutboxHold },
+            remote: {
+              remoteWrite: vi
+                .fn()
+                .mockRejectedValue(Object.assign(new Error('stale'), { name: 'ConcurrencyError' })),
+              readRemoteConfirmedRecord: async () => {
+                generation.mockReturnValue('another-session');
+                return buildAuthorityReceipt().recordState.record;
+              },
+              onRemoteFailure: vi.fn(),
+            },
+            staleVersion: {
+              retryRemoteWriteOnStaleVersion,
+              canRebaseStaleVersionConflict: () => true,
+            },
+          });
+          expect(retryRemoteWriteOnStaleVersion).not.toHaveBeenCalled();
+          expect(result).toMatchObject({
+            state: remoteAuthorityFirst ? 'not_saved' : 'held',
+            reason: 'session_changed',
+            savedHere: !remoteAuthorityFirst,
+          });
+          expect(queueLocalBeforeRemote).toHaveBeenCalledTimes(remoteAuthorityFirst ? 0 : 1);
+          expect(releaseLocalPreOutboxHold).toHaveBeenCalledTimes(remoteAuthorityFirst ? 0 : 1);
+        } finally {
+          generation.mockRestore();
+        }
+      }
+    );
 
     it('server first: nothing is sent and the reason says the session changed', async () => {
       const remoteWrite = vi.fn();

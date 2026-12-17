@@ -15,6 +15,7 @@ import {
   createSaveDailyRecordCommand,
   type PartialUpdateDailyRecordOptions,
   type SaveDailyRecordOptions,
+  type SaveDailyRecordCommand,
 } from '@/services/repositories/contracts/dailyRecordCommands';
 import {
   buildDailyRecordSyncContract,
@@ -48,7 +49,8 @@ import {
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 import { DataRegressionError, VersionMismatchError } from '@/utils/integrityGuard';
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';
-import { classifyConflictChangedContexts } from '@/services/repositories/conflictResolutionDomainPolicy';
+import type { SyncQueueEnqueueOptions } from '@/services/storage/sync/syncQueueEnqueuePolicy';
+import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
 import { isMovementReclassificationPatch } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
 import { runWithDailyRecordWriteLock } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
@@ -119,19 +121,10 @@ const resolvePartialUpdateBaseRecord = async (
     if (options.specialtyIntent?.kind === 'manual') {
       // A preceding write in this date's turn may already have adopted a newer day locally.
       // This is only a proposed CAS base: the server still confirms the episode and decision.
-      let localRecord: DailyRecord | null;
-      try {
-        localRecord = await getRecordForDateStrict(date);
-      } catch {
-        try {
-          localRecord = await getRecordForDateStrict(date);
-        } catch {
-          // The explicit caller base is a CAS proposal, never evidence of local absence.
-          // Manual specialty policy requires atomic remote authority and its committed receipt;
-          // stale revisions and changed episodes/decisions cannot overwrite the server.
-          return options.baseRecord;
-        }
-      }
+      // Retry one failed read. The caller base remains a CAS proposal, never proof of absence.
+      const localRecord = await getRecordForDateStrict(date)
+        .catch(() => getRecordForDateStrict(date))
+        .catch(() => null);
       if (
         isValidRemoteAuthorityRecord(localRecord, date) &&
         (resolveRecordBaseRevision(localRecord) ?? -1) >
@@ -146,6 +139,28 @@ const resolvePartialUpdateBaseRecord = async (
 
   return getForDate(date);
 };
+
+// The queue must retain the exact record and contract sent by this writer, including its owner.
+const directOutbox = (
+  record: DailyRecord,
+  syncContract: SyncTaskContract,
+  contexts: SaveDailyRecordCommand['contexts'],
+  options: SyncQueueEnqueueOptions,
+  origin: 'direct_queue' | 'backup_restore' = 'direct_queue'
+) => ({
+  queueLocalBeforeRemote: () =>
+    queueDailyRecordSyncTaskWithLocalRecord(
+      record,
+      { contexts, origin, syncContract },
+      {
+        ...options,
+        ...(isFirestoreEnabled()
+          ? buildPreOutboxRemoteAckOptions(syncContract)
+          : { deferProcessing: true }),
+      }
+    ),
+  ...buildPreOutboxRemoteAckCallbacks(record, syncContract),
+});
 
 const saveDetailedWithinLock = async (
   record: DailyRecord,
@@ -171,8 +186,7 @@ const saveDetailedWithinLock = async (
     const merged =
       err instanceof DataRegressionError &&
       !options.deferRemoteSync &&
-      !options.rayenStructuralWriteGuard &&
-      validatedRecord
+      !options.rayenStructuralWriteGuard
         ? await tryAutoMergeBlockedFullSaveRegression(
             command.date,
             validatedRecord,
@@ -237,23 +251,13 @@ const saveDetailedWithinLock = async (
         ),
     },
     outbox: {
-      queueLocalBeforeRemote: () =>
-        queueDailyRecordSyncTaskWithLocalRecord(
-          validatedRecord,
-          {
-            contexts: ['clinical', 'staffing', 'movements', 'handoff', 'metadata'],
-            origin: options.writeOrigin === 'backup_restore' ? 'backup_restore' : 'direct_queue',
-            syncContract,
-          },
-          {
-            ...(isFirestoreEnabled()
-              ? buildPreOutboxRemoteAckOptions(syncContract)
-              : { deferProcessing: true }),
-            wholeRecordBase: options.baseRecord,
-            authoringSession: options.authoringSession,
-          }
-        ),
-      ...buildPreOutboxRemoteAckCallbacks(validatedRecord, syncContract),
+      ...directOutbox(
+        validatedRecord,
+        syncContract,
+        command.contexts,
+        { wholeRecordBase: options.baseRecord, authoringSession: options.authoringSession },
+        options.writeOrigin === 'backup_restore' ? 'backup_restore' : 'direct_queue'
+      ),
       completeConfirmedLocalWrite: confirmedRecord =>
         completeDirectDailyRecordSyncTask({
           sentRecord: validatedRecord,
@@ -288,6 +292,7 @@ const updatePartialDetailedWithinLock = async (
   partialData: DailyRecordPatch,
   options: PartialUpdateDailyRecordOptions
 ) => {
+  const readServerRecord = () => getRecordFromFirestore(date, { source: 'server' });
   const command = createPartialUpdateDailyRecordCommand(date, partialData);
   let current = await resolvePartialUpdateBaseRecord(command.date, options);
 
@@ -304,7 +309,7 @@ const updatePartialDetailedWithinLock = async (
     }
     const observedRecord = current;
     if (resolveRecordBaseRevision(current) === undefined) {
-      const remoteRecord = await getRecordFromFirestore(command.date, { source: 'server' });
+      const remoteRecord = await readServerRecord();
       if (!isValidRemoteAuthorityRecord(remoteRecord, command.date)) {
         throw new Error('No se pudo verificar la versión remota del censo. Vuelve a intentarlo.');
       }
@@ -342,7 +347,7 @@ const updatePartialDetailedWithinLock = async (
     mergedPatches,
     baseRecord: current,
     options,
-    readRemoteRecord: () => getRecordFromFirestore(command.date, { source: 'server' }),
+    readRemoteRecord: readServerRecord,
     mutationId: syncContract.mutationId,
   });
   const isReclassification = isMovementReclassificationPatch(command.patch);
@@ -408,29 +413,14 @@ const updatePartialDetailedWithinLock = async (
           unsentBase?.expectedVersion ?? current.lastUpdated,
           remoteWriteOptions
         ),
-      readRemoteConfirmedRecord: () => getRecordFromFirestore(command.date, { source: 'server' }),
+      readRemoteConfirmedRecord: readServerRecord,
       onRemoteFailure: err =>
         dailyRecordWriteLogger.warn(`Firestore partial update failed for ${command.date}`, err),
     },
-    outbox: {
-      queueLocalBeforeRemote: () =>
-        queueDailyRecordSyncTaskWithLocalRecord(
-          validatedRecord,
-          {
-            contexts: classifyConflictChangedContexts(semanticChangedPaths),
-            origin: 'direct_queue',
-            syncContract,
-          },
-          {
-            ...(isFirestoreEnabled()
-              ? buildPreOutboxRemoteAckOptions(syncContract)
-              : { deferProcessing: true }),
-            patchWrite,
-            authoringSession: options.authoringSession,
-          }
-        ),
-      ...buildPreOutboxRemoteAckCallbacks(validatedRecord, syncContract),
-    },
+    outbox: directOutbox(validatedRecord, syncContract, command.contexts, {
+      patchWrite,
+      authoringSession: options.authoringSession,
+    }),
     adoption: {
       resolveAlreadyAppliedRemoteRecord: guardedCommandPolicy.resolveAlreadyAppliedRemoteRecord,
       adoptRemoteAuthorityRecord: authoritativeRecord =>

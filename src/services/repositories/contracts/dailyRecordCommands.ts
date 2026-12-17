@@ -1,3 +1,7 @@
+import {
+  classifyConflictChangedContexts,
+  type ConflictDomainContext,
+} from '../conflictResolutionDomainPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
@@ -14,7 +18,7 @@ export interface SaveDailyRecordCommand {
   date: string;
   record: DailyRecord;
   expectedLastUpdated?: string;
-  contexts: DailyRecordDomainContext[];
+  contexts: ConflictDomainContext[];
 }
 
 export interface SaveDailyRecordOptions {
@@ -48,7 +52,7 @@ export type DailyRecordSaveWriteOrigin = 'direct_save' | 'backup_restore';
 export interface PartialUpdateDailyRecordCommand {
   date: string;
   patch: DailyRecordPatch;
-  contexts: DailyRecordDomainContext[];
+  contexts: ConflictDomainContext[];
 }
 
 export interface PartialUpdateDailyRecordOptions {
@@ -107,7 +111,7 @@ export const createSaveDailyRecordCommand = (
     date: record.date,
     record,
     expectedLastUpdated,
-    contexts: classifyDailyRecordSaveContexts(),
+    contexts: classifyConflictChangedContexts(['*']),
   };
 };
 
@@ -122,47 +126,6 @@ export const createPartialUpdateDailyRecordCommand = (
   return {
     date,
     patch,
-    contexts: classifyDailyRecordPatchContexts(patch),
+    contexts: classifyConflictChangedContexts(Object.keys(patch)),
   };
 };
-
-export type DailyRecordDomainContext =
-  'clinical' | 'staffing' | 'movements' | 'handoff' | 'metadata' | 'unknown';
-
-const resolveDomainContextForPath = (path: string): DailyRecordDomainContext => {
-  if (path.startsWith('beds.')) return 'clinical';
-  if (
-    path.startsWith('nurses') ||
-    path.startsWith('tens') ||
-    path === 'activeExtraBeds' ||
-    path.startsWith('activeExtraBeds.')
-  ) {
-    return 'staffing';
-  }
-  if (path.startsWith('discharges') || path.startsWith('transfers') || path.startsWith('cma')) {
-    return 'movements';
-  }
-  if (path.toLowerCase().includes('handoff')) return 'handoff';
-  if (
-    path === 'date' ||
-    path === 'lastUpdated' ||
-    path === 'schemaVersion' ||
-    path === 'dateTimestamp'
-  ) {
-    return 'metadata';
-  }
-  return 'unknown';
-};
-
-export const classifyDailyRecordPatchContexts = (
-  patch: DailyRecordPatch
-): DailyRecordDomainContext[] =>
-  Array.from(new Set(Object.keys(patch).map(resolveDomainContextForPath).filter(Boolean)));
-
-export const classifyDailyRecordSaveContexts = (): DailyRecordDomainContext[] => [
-  'clinical',
-  'staffing',
-  'movements',
-  'handoff',
-  'metadata',
-];
