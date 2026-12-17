@@ -12,7 +12,7 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { PENDING_DAILY_RECORD_PATCH_TTL_MS } from '@/hooks/controllers/dailyRecordPendingPatchController';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import {
   classifyHydratedRemotePatchRisk,
   isHydratedRemotePatchRiskBlocking,

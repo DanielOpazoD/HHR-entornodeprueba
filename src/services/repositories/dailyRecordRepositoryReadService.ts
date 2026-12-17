@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import {
@@ -11,13 +12,10 @@ import {
   readLocalRecordOverride,
   readLocalStorageFallbackRecord,
 } from '@/shared/runtime/localRuntimeOverrides';
-import type {
-  DailyRecordReadResult,
-  LocalDailyRecordReadResult,
-} from '@/services/repositories/contracts/dailyRecordQueries';
 import {
-  createGetDailyRecordQuery,
-  createGetPreviousDayQuery,
+  type DailyRecordReadResult,
+  type LocalDailyRecordReadResult,
+  assertDailyRecordDate,
 } from '@/services/repositories/contracts/dailyRecordQueries';
 import { measureRepositoryOperation } from '@/services/repositories/repositoryPerformance';
 import { dailyRecordReadLogger } from '@/services/repositories/repositoryLoggers';
@@ -26,14 +24,10 @@ import {
   shouldHintLocalSync,
 } from '@/services/observability/localSyncDiagnostics';
 import {
-  createLocalRuntimeReadCandidate,
   createLocalRuntimeReadResult,
   createNotFoundDailyRecordReadResult,
 } from '@/services/repositories/dailyRecordReadResultController';
-import {
-  attemptRemoteGoldenPathRead,
-  resolveRemoteGoldenPathReadResult,
-} from '@/services/repositories/dailyRecordRemoteReadController';
+import { resolveRemoteGoldenPathReadResult } from '@/services/repositories/dailyRecordRemoteReadController';
 import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 
 const loadFirestoreRecordQueries = createCachedRuntimeLoader(
@@ -119,26 +113,16 @@ export const getForDateWithMeta = async (
   return measureRepositoryOperation(
     'dailyRecord.getForDate',
     async () => {
-      const query = createGetDailyRecordQuery(date, syncFromRemote);
-      const localOverride = readLocalRecordOverride(query.date);
-      const shouldLoadRemote = !localOverride && query.syncFromRemote && isFirestoreEnabled();
-      // Overlap dynamic remote-loader import with IndexedDB local base capture so
-      // remote hydration does not wait serially for both before issuing the read.
-      const [base, remoteLoader] = await Promise.all([
-        captureLocalRecordBase(query.date),
-        shouldLoadRemote ? loadDailyRecordRemoteLoader() : Promise.resolve(null),
-      ]);
-      const indexedDbLocalRecord = base.kind === 'stored' ? base.record : null;
-      const localRecord = localOverride
-        ? readLocalStorageFallbackRecord(query.date) || indexedDbLocalRecord
-        : indexedDbLocalRecord;
-      const localCandidate = localRecord
-        ? { ...createLocalRuntimeReadCandidate(query.date, localRecord), record: localRecord }
-        : null;
+      assertDailyRecordDate(date, 'getForDate');
+      const { isCurrent, check } = guardAuthoringSession({
+        message: 'La sesión o la observación cambió.',
+      });
+      const localOverride = readLocalRecordOverride(date);
       if (localOverride) {
-        dailyRecordReadLogger.warn(`Using local override record for ${query.date}`);
+        dailyRecordReadLogger.warn(`Using local override record for ${date}`);
         return resolveRemoteGoldenPathReadResult({
-          date: query.date,
+          date,
+          isCurrent,
           remoteReadResult: {
             record: localOverride,
             serverConfirmed: true,
@@ -151,36 +135,42 @@ export const getForDateWithMeta = async (
         });
       }
 
-      if (remoteLoader) {
-        const { loadRemoteRecordWithFallback } = remoteLoader;
-        return attemptRemoteGoldenPathRead({
-          date: query.date,
-          localCandidate,
-          loadRemoteRecordWithFallback,
-          base,
-          onRemoteFetchFailure: (err, failedDate) => {
-            dailyRecordReadLogger.warn(`Remote fetch failed for ${failedDate}`, err);
-            emitLocalSyncHintOnce();
-          },
-        });
-      }
+      // Capture the edit base before the request, in parallel with loading the remote reader.
+      const [base, loader] = await Promise.all([
+        captureLocalRecordBase(date),
+        syncFromRemote && isFirestoreEnabled() ? loadDailyRecordRemoteLoader() : null,
+      ]);
+      check();
+      const local = base.kind === 'stored' ? base.record : null;
+      if (!loader)
+        return local
+          ? createLocalRuntimeReadResult(date, local)
+          : createNotFoundDailyRecordReadResult(date, 'not_requested');
 
-      if (localCandidate) {
-        return createLocalRuntimeReadResult(query.date, localCandidate, 'indexeddb');
+      let remote;
+      try {
+        remote = await loader.loadRemoteRecordWithFallback(date, { base });
+      } catch (error) {
+        check();
+        dailyRecordReadLogger.warn(`Remote fetch failed for ${date}`, error);
+        emitLocalSyncHintOnce();
+        if (!local) throw error;
+        return createLocalRuntimeReadResult(date, local, 'retained');
       }
-
-      return createNotFoundDailyRecordReadResult(query.date, 'not_requested');
+      check();
+      // Admission failures must propagate. They are not network failures.
+      return resolveRemoteGoldenPathReadResult({
+        date,
+        remoteReadResult: remote,
+        base: remote.issuedAgainst ?? base,
+        isCurrent,
+      });
     },
     { thresholdMs: 120, context: date }
   );
 };
 
 type DateIndexFailure = 'local' | 'remote' | 'both';
-
-/** How much of the census date index could be read. Only a complete index is a history. */
-type DateIndexRead =
-  | { status: 'complete'; dates: string[] }
-  | { status: 'partial' | 'unavailable'; failed: DateIndexFailure; cause: unknown };
 
 const DATE_INDEX_FAILURE_MESSAGE: Record<DateIndexFailure, string> = {
   local: 'No se pudo leer la lista de días guardados en este equipo. Intente nuevamente.',
@@ -191,59 +181,46 @@ const DATE_INDEX_FAILURE_MESSAGE: Record<DateIndexFailure, string> = {
 
 /** The date index was not read completely: a partial list would be planned as the whole history. */
 class DailyRecordDateIndexIncompleteError extends Error {
-  readonly status: 'partial' | 'unavailable';
-  readonly failed: DateIndexFailure;
-
-  constructor(read: Extract<DateIndexRead, { failed: DateIndexFailure }>) {
-    super(DATE_INDEX_FAILURE_MESSAGE[read.failed], { cause: read.cause });
+  constructor(
+    readonly failed: DateIndexFailure,
+    readonly status: 'partial' | 'unavailable',
+    cause: unknown
+  ) {
+    super(DATE_INDEX_FAILURE_MESSAGE[failed], { cause });
     this.name = 'DailyRecordDateIndexIncompleteError';
-    this.status = read.status;
-    this.failed = read.failed;
   }
 }
 
-const sortNewestFirst = (dates: Iterable<string>): string[] => [...new Set(dates)].sort().reverse();
-
-const readDateIndex = async (): Promise<DateIndexRead> => {
-  const localPromise = getAllDatesFromIndexedDB().then(
-    dates => ({ ok: true as const, dates }),
-    (cause: unknown) => ({ ok: false as const, cause })
-  );
-  if (!isFirestoreEnabled()) {
-    const local = await localPromise;
-    return local.ok
-      ? { status: 'complete', dates: sortNewestFirst(local.dates) }
-      : { status: 'unavailable', failed: 'local', cause: local.cause };
+const readCompleteDates = async (): Promise<string[]> => {
+  const [local, remote] = await Promise.allSettled([
+    getAllDatesFromIndexedDB(),
+    isFirestoreEnabled()
+      ? loadFirestoreRecordQueries().then(module => module.getAvailableDatesFromFirestore())
+      : null,
+  ]);
+  let error: DailyRecordDateIndexIncompleteError;
+  if (local.status === 'rejected') {
+    error =
+      remote.status === 'rejected'
+        ? new DailyRecordDateIndexIncompleteError('both', 'unavailable', local.reason)
+        : new DailyRecordDateIndexIncompleteError(
+            'local',
+            remote.value === null ? 'unavailable' : 'partial',
+            local.reason
+          );
+  } else if (remote.status === 'rejected') {
+    error = new DailyRecordDateIndexIncompleteError('remote', 'partial', remote.reason);
+  } else {
+    const dates = new Set(local.value);
+    for (const date of remote.value ?? []) dates.add(date);
+    return [...dates].sort().reverse();
   }
-
-  const remotePromise = loadFirestoreRecordQueries()
-    .then(module => module.getAvailableDatesFromFirestore())
-    .then(
-      dates => ({ ok: true as const, dates }),
-      (cause: unknown) => ({ ok: false as const, cause })
-    );
-  const [local, remote] = await Promise.all([localPromise, remotePromise]);
-  if (local.ok) {
-    return remote.ok
-      ? { status: 'complete', dates: sortNewestFirst([...local.dates, ...remote.dates]) }
-      : { status: 'partial', failed: 'remote', cause: remote.cause };
-  }
-  return remote.ok
-    ? { status: 'partial', failed: 'local', cause: local.cause }
-    : { status: 'unavailable', failed: 'both', cause: local.cause };
+  dailyRecordReadLogger.warn(`Census date index ${error.status}`, error.cause);
+  throw error;
 };
 
 // Concurrent callers share one in-flight read without caching a stale answer for later calls.
 let availableDatesInFlight: Promise<string[]> | undefined;
-
-const readCompleteDates = async (): Promise<string[]> => {
-  const read = await readDateIndex();
-  if (read.status !== 'complete') {
-    dailyRecordReadLogger.warn(`Census date index ${read.status}`, read.cause);
-    throw new DailyRecordDateIndexIncompleteError(read);
-  }
-  return read.dates;
-};
 
 /**
  * Whole history. Reserved for migrations and backfills that need every date. It rejects
@@ -275,24 +252,20 @@ export const getMonthRecords = async (
  * A failed local or remote lookup rejects: it does not prove that there is no earlier day.
  */
 export const getPreviousDayWithMeta = async (date: string): Promise<DailyRecordReadResult> => {
-  const query = createGetPreviousDayQuery(date);
+  assertDailyRecordDate(date, 'getPreviousDay');
 
-  const localRecord = await getPreviousDayFromIndexedDB(query.date);
+  const localRecord = await getPreviousDayFromIndexedDB(date);
   if (localRecord) {
-    return createLocalRuntimeReadResult(
-      localRecord.date,
-      createLocalRuntimeReadCandidate(localRecord.date, localRecord),
-      'indexeddb'
-    );
+    return createLocalRuntimeReadResult(localRecord.date, localRecord, 'previous');
   }
 
   if (isFirestoreEnabled()) {
     const { getPreviousRecordDateFromFirestore } = await loadFirestoreRecordQueries();
-    const prevDate = await getPreviousRecordDateFromFirestore(query.date);
+    const prevDate = await getPreviousRecordDateFromFirestore(date);
     if (prevDate) {
       return getForDateWithMeta(prevDate);
     }
   }
 
-  return createNotFoundDailyRecordReadResult(query.date, 'missing');
+  return createNotFoundDailyRecordReadResult(date, 'missing');
 };

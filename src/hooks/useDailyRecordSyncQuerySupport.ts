@@ -1,12 +1,10 @@
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/config/queryClient';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { SyncDailyRecordInput } from '@/application/daily-record/syncDailyRecordUseCase';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import { shouldAttemptTodayEmptyRecovery } from '@/hooks/controllers/dailyRecordBootstrapController';
@@ -20,10 +18,6 @@ import {
 
 const REMOTE_HYDRATION_IDLE_TIMEOUT_MS = 1_200;
 const REMOTE_HYDRATION_FALLBACK_DELAY_MS = 150;
-
-const loadSyncDailyRecordUseCase = createCachedRuntimeLoader(
-  () => import('@/application/daily-record/syncDailyRecordUseCase')
-);
 
 export const useDeferredRemoteHydration = (
   currentDateString: string,
@@ -69,16 +63,6 @@ export const useDeferredRemoteHydration = (
 
   return shouldDeferRemoteHydration ? 'local_only' : remoteSyncStatus;
 };
-
-/** Reads one day from the server once, through its query, and says how the read went. */
-export const useRemoteDailyRecordSync = (read: SyncDailyRecordInput['read']) =>
-  useCallback(
-    async (date: string) => {
-      const { executeSyncDailyRecord } = await loadSyncDailyRecordUseCase();
-      return executeSyncDailyRecord({ date, read });
-    },
-    [read]
-  );
 
 interface UseTodayEmptyDailyRecordRecoveryParams {
   bootstrapPhase: DailyRecordBootstrapPhase;

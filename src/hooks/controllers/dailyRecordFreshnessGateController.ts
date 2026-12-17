@@ -11,7 +11,7 @@ import {
   recordClinicalInputsBlockStarted,
 } from '@/hooks/controllers/dailyRecordFreshnessGateTelemetryController';
 import { applyDailyRecordRemoteConfirmation } from '@/hooks/controllers/dailyRecordRemoteConfirmationController';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import { retainedPointReadPublication } from '@/hooks/controllers/dailyRecordPointReadPublication';
 import { isServerConfirmedRead } from '@/hooks/controllers/dailyRecordQueryResultPrecedence';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';

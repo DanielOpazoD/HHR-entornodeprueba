@@ -4,28 +4,17 @@ import {
   MigrationCompatibilityIntensity,
 } from '@/services/repositories/dataMigrationContracts';
 import type {
-  DailyRecordConflictSummary,
+  DailyRecordConsistencyMetadata,
   DailyRecordReadConsistencyState,
-  DailyRecordRecoveryAction,
-  DailyRecordRetryability,
   DailyRecordSourceOfTruth,
 } from '@/services/repositories/contracts/dailyRecordConsistency';
 import type { DailyRecordQueuedWriteState } from '@/services/storage/syncQueueTypes';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-export interface GetDailyRecordQuery {
-  date: string;
-  syncFromRemote: boolean;
-}
-
-export interface GetPreviousDayQuery {
-  date: string;
-}
-
 export type DailyRecordReadSource = 'e2e' | 'demo' | 'indexeddb' | 'firestore' | 'not_found';
 
-export interface DailyRecordReadResult {
+export interface DailyRecordReadResult extends DailyRecordConsistencyMetadata {
   publication?: 'superseded';
   serverConfirmed: boolean;
   date: string;
@@ -34,14 +23,6 @@ export interface DailyRecordReadResult {
   compatibilityTier: 'local_runtime' | 'current_firestore' | 'none';
   compatibilityIntensity: MigrationCompatibilityIntensity;
   migrationRulesApplied: LegacyMigrationRule[];
-  consistencyState: DailyRecordReadConsistencyState;
-  sourceOfTruth: DailyRecordSourceOfTruth;
-  retryability: DailyRecordRetryability;
-  recoveryAction: DailyRecordRecoveryAction;
-  conflictSummary: DailyRecordConflictSummary | null;
-  observabilityTags: string[];
-  userSafeMessage?: string;
-  repairApplied: boolean;
 }
 
 export interface LocalDailyRecordReadResult {
@@ -61,19 +42,11 @@ export type DailyRecordQueryAvailabilityState =
   | 'confirmed_missing'
   | 'temporarily_unavailable';
 
-export interface DailyRecordQueryRuntime {
+export interface DailyRecordQueryRuntime extends DailyRecordConsistencyMetadata {
   serverConfirmed: boolean;
   baseSource?: DailyRecordSourceOfTruth;
   date: string;
   availabilityState: DailyRecordQueryAvailabilityState;
-  consistencyState: DailyRecordReadConsistencyState;
-  sourceOfTruth: DailyRecordSourceOfTruth;
-  retryability: DailyRecordRetryability;
-  recoveryAction: DailyRecordRecoveryAction;
-  conflictSummary: DailyRecordConflictSummary | null;
-  observabilityTags: string[];
-  userSafeMessage?: string;
-  repairApplied: boolean;
 }
 
 export interface DailyRecordQueryResult {
@@ -81,7 +54,10 @@ export interface DailyRecordQueryResult {
   runtime: DailyRecordQueryRuntime;
 }
 
-const assertDate = (date: string, operation: string): void => {
+export const assertDailyRecordDate = (
+  date: string,
+  operation: 'getPreviousDay' | 'getForDate' | 'createDailyRecordReadResult'
+): void => {
   if (!ISO_DATE_REGEX.test(date || '')) {
     throw new Error(`[RepositoryContract] Invalid date format for ${operation}: "${date}"`);
   }
@@ -103,46 +79,13 @@ const resolveDefaultReadConsistencyState = (
   }
 };
 
-export const createGetDailyRecordQuery = (
-  date: string,
-  syncFromRemote: boolean = true
-): GetDailyRecordQuery => {
-  assertDate(date, 'getForDate');
-  return {
-    date,
-    syncFromRemote,
-  };
-};
-
-export const createGetPreviousDayQuery = (date: string): GetPreviousDayQuery => {
-  assertDate(date, 'getPreviousDay');
-  return { date };
-};
-
 export const createDailyRecordReadResult = (
   date: string,
   record: DailyRecord | null,
   source: DailyRecordReadSource,
-  options: Partial<
-    Pick<
-      DailyRecordReadResult,
-      | 'publication'
-      | 'serverConfirmed'
-      | 'compatibilityTier'
-      | 'compatibilityIntensity'
-      | 'migrationRulesApplied'
-      | 'consistencyState'
-      | 'sourceOfTruth'
-      | 'retryability'
-      | 'recoveryAction'
-      | 'conflictSummary'
-      | 'observabilityTags'
-      | 'userSafeMessage'
-      | 'repairApplied'
-    >
-  > = {}
+  options: Partial<Omit<DailyRecordReadResult, 'record' | 'date' | 'source'>> = {}
 ): DailyRecordReadResult => {
-  assertDate(date, 'createDailyRecordReadResult');
+  assertDailyRecordDate(date, 'createDailyRecordReadResult');
   if (record && record.date !== date) {
     throw new Error(
       `[RepositoryContract] Read result date mismatch. Expected ${date} but received ${record.date}`

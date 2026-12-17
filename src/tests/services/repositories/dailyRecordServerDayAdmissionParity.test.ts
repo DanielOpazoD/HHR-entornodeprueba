@@ -6,7 +6,7 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
 import { subscribeDetailed } from '@/services/repositories/dailyRecordRepositorySyncService';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
-import { migrateLegacyData } from '@/services/repositories/dataMigration';
+import * as migrations from '@/services/repositories/dataMigration';
 
 const wire = vi.hoisted(() => ({
   emit: undefined as
@@ -83,7 +83,7 @@ it('keeps the same copy of a server day whether it arrives by the listener or by
   expect(byPointRead).toBeDefined();
   expect(bySubscription).toEqual(byPointRead);
   // Kept as the server has it: the next edit's base values are the server's own (SAVE-02).
-  expect(byPointRead).toEqual(migrateLegacyData(asDelivered(serverDay()), DATE));
+  expect(byPointRead).toEqual(migrations.migrateLegacyData(asDelivered(serverDay()), DATE));
 });
 
 it('a point read after the listener finds the copy already current and writes nothing', async () => {
@@ -94,4 +94,16 @@ it('a point read after the listener finds the copy already current and writes no
   await storedAfterPointRead();
 
   expect(put).not.toHaveBeenCalled();
+});
+
+it('does not migrate the local base again when a confirmed server day wins', async () => {
+  h.remote = serverDay();
+  const migrate = vi.spyOn(migrations, 'migrateLegacyDataWithReport');
+  const first = await getForDateWithMeta(DATE);
+  const cold = migrate.mock.calls.length;
+  migrate.mockClear();
+  const second = await getForDateWithMeta(DATE);
+  expect(second.serverConfirmed).toBe(true);
+  expect(second.record).toEqual(first.record);
+  expect(migrate.mock.calls.length).toBe(cold);
 });

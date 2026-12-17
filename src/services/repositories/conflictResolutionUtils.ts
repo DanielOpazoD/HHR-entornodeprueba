@@ -109,12 +109,6 @@ export const normalizeChangedPaths = (changedPaths?: string[]): string[] => {
   return Array.from(new Set(changedPaths.map(path => path.trim()).filter(Boolean)));
 };
 
-export const toMillis = (value: string | undefined): number => {
-  if (!value) return 0;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
 export const toIso = (value: number): string => new Date(value || Date.now()).toISOString();
 
 export const isPrimitive = (value: unknown): value is string | number | boolean =>

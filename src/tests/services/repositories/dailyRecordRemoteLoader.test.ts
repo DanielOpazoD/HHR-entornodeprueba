@@ -86,6 +86,27 @@ describe('dailyRecordRemoteLoader', () => {
     expect(secondResult.record?.date).toBe(date);
   });
 
+  it('shares a pending request only within the same session', async () => {
+    const ownerKey = 'hhr_session_owner_v1';
+    const initial = localStorage.getItem(ownerKey);
+    try {
+      vi.mocked(getRecordFromFirestoreDetailed).mockResolvedValue({
+        serverConfirmed: false,
+        status: 'missing',
+        record: null,
+      });
+      localStorage.setItem(ownerKey, 'user:first');
+      const first = loadRemoteRecordWithFallback(date, { source: 'server' });
+      localStorage.setItem(ownerKey, 'user:second');
+      const second = loadRemoteRecordWithFallback(date, { source: 'server' });
+      await Promise.all([first, second]);
+      expect(getRecordFromFirestoreDetailed).toHaveBeenCalledTimes(2);
+    } finally {
+      if (initial === null) localStorage.removeItem(ownerKey);
+      else localStorage.setItem(ownerKey, initial);
+    }
+  });
+
   it('does not let a cached read satisfy a concurrent server-authoritative read', async () => {
     const resolvers: Array<
       (value: {

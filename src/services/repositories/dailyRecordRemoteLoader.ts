@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   captureLocalRecordBase,
   type LocalRecordBase,
@@ -57,7 +58,10 @@ export const describeRemoteDailyRecord = async (
   };
 };
 
-const remoteLoadInFlight = new Map<string, Promise<DailyRecordRemoteLoadResult>>();
+const remoteLoadInFlight = new Map<
+  string,
+  { isCurrent: () => boolean; request: Promise<DailyRecordRemoteLoadResult> }
+>();
 
 interface DailyRecordRemoteLoadOptions {
   /** Structural CAS planning must bypass the Firestore SDK cache. */
@@ -70,12 +74,12 @@ export const loadRemoteRecordWithFallback = async (
   options: DailyRecordRemoteLoadOptions = {}
 ): Promise<DailyRecordRemoteLoadResult> => {
   const source = options.source ?? 'default';
+  // A new session must never join a read issued by the previous owner.
   const requestKey = `${source}:${date}`;
-  const existingRequest = remoteLoadInFlight.get(requestKey);
-  if (existingRequest) {
-    return existingRequest;
-  }
+  const active = remoteLoadInFlight.get(requestKey);
+  if (active?.isCurrent()) return active.request;
 
+  const { isCurrent } = guardAuthoringSession();
   const request = measureRepositoryOperation(
     'dailyRecord.loadRemoteWithFallback',
     async () => {
@@ -93,9 +97,10 @@ export const loadRemoteRecordWithFallback = async (
     },
     { thresholdMs: 220, context: date }
   ).finally(() => {
-    remoteLoadInFlight.delete(requestKey);
+    if (remoteLoadInFlight.get(requestKey)?.request === request)
+      remoteLoadInFlight.delete(requestKey);
   });
 
-  remoteLoadInFlight.set(requestKey, request);
+  remoteLoadInFlight.set(requestKey, { isCurrent, request });
   return request;
 };

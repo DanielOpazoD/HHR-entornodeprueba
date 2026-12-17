@@ -5,7 +5,7 @@ import { flattenPlainObject as flattenObject } from '@/utils/objectFlatten';
 import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 import { applyPatches } from '@/utils/patchUtils';
 import { hasSameEpisodeAtPath } from '@/services/repositories/explicitLocalCensusPatchPolicy';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 
 const isProjectionOnlyPath = (path: string): boolean => {
   const segments = path.split('.');

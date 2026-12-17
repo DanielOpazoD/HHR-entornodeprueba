@@ -8,7 +8,7 @@ import { applyPatches } from '@/utils/patchUtils';
 import { applyPendingExplicitCensusPatch } from '@/hooks/controllers/dailyRecordPendingPatchController';
 import {
   createDailyRecordQueryResult,
-  createGetDailyRecordQuery,
+  assertDailyRecordDate,
   type DailyRecordQueryResult,
   type DailyRecordQueryRuntime,
   type DailyRecordReadResult,
@@ -59,12 +59,6 @@ const createDefaultRuntime = (
   observabilityTags: ['daily_record', 'read'],
   repairApplied: false,
 });
-
-const createQueryResultFromRecord = (
-  date: string,
-  record: DailyRecord | null,
-  runtime: DailyRecordQueryRuntime = createDefaultRuntime(date, record)
-): DailyRecordQueryResult => createDailyRecordQueryResult(record, runtime);
 
 const createRuntimeFromResult = (
   date: string,
@@ -138,8 +132,8 @@ export const createDailyRecordQueryOptions = (
       const signal = context?.signal;
       const key = getDailyRecordQueryKey(date);
       const startedWith = queryClient.getQueryData<DailyRecordQueryResult>(key);
-      const query = createGetDailyRecordQuery(date, syncFromRemote);
-      const read = await dailyRecord.getForDateWithMeta(query.date, query.syncFromRemote);
+      assertDailyRecordDate(date, 'getForDate');
+      const read = await dailyRecord.getForDateWithMeta(date, syncFromRemote);
       const incoming = createDailyRecordQueryResult(
         read.record,
         createRuntimeFromResult(date, read)
@@ -435,7 +429,7 @@ export const setAuthoritativeDailyRecordRead = (
       previous?.record ?? undefined,
       hasSamePatientEpisodeIdentity
     );
-    return createQueryResultFromRecord(date, selected, {
+    return createDailyRecordQueryResult(selected, {
       ...createDefaultRuntime(date, record),
       serverConfirmed: true,
       baseSource: 'remote',
@@ -451,16 +445,12 @@ export const setDailyRecordQueryData = (
   updater: DailyRecord | null | ((previous: DailyRecord | null) => DailyRecord | null)
 ) => {
   queryClient.setQueryData<DailyRecordQueryResult>(getDailyRecordQueryKey(date), previous => {
-    const previousResult = previous || createQueryResultFromRecord(date, null);
-    const nextRecord = typeof updater === 'function' ? updater(previousResult.record) : updater;
-    return createQueryResultFromRecord(
-      date,
+    const nextRecord = typeof updater === 'function' ? updater(previous?.record ?? null) : updater;
+    return createDailyRecordQueryResult(
       nextRecord,
-      nextRecord
-        ? createDefaultRuntime(date, nextRecord)
-        : previousResult.runtime.availabilityState === 'temporarily_unavailable'
-          ? { ...previousResult.runtime, serverConfirmed: false }
-          : createDefaultRuntime(date, null)
+      !nextRecord && previous?.runtime.availabilityState === 'temporarily_unavailable'
+        ? { ...previous.runtime, serverConfirmed: false }
+        : createDefaultRuntime(date, nextRecord)
     );
   });
 };

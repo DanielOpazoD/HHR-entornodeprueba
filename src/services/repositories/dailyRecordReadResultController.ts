@@ -3,96 +3,73 @@ import {
   createDailyRecordReadResult,
   type DailyRecordReadResult,
 } from '@/services/repositories/contracts/dailyRecordQueries';
-import { resolveDailyRecordReadConsistency } from '@/services/repositories/dailyRecordConsistencyPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
-export interface LocalRuntimeReadCandidate {
-  record: DailyRecord;
-  compatibilityIntensity: DailyRecordReadResult['compatibilityIntensity'];
-  migrationRulesApplied: DailyRecordReadResult['migrationRulesApplied'];
-  repairApplied: boolean;
-}
-
-export const createLocalRuntimeReadCandidate = (
-  date: string,
-  record: DailyRecord
-): LocalRuntimeReadCandidate => {
-  const migrated = migrateLegacyDataWithReport(record, date);
-  return {
-    record: migrated.record,
-    compatibilityIntensity: migrated.compatibilityIntensity,
-    migrationRulesApplied: migrated.appliedRules,
-    repairApplied: migrated.compatibilityIntensity !== 'none' || migrated.appliedRules.length > 0,
-  };
-};
-
+/** Keep the exact local edit base. Only carryover into another day uses the migrated copy. */
 export const createLocalRuntimeReadResult = (
   date: string,
-  candidate: LocalRuntimeReadCandidate,
-  source: 'e2e' | 'indexeddb',
-  options: Partial<
-    Pick<
-      DailyRecordReadResult,
-      | 'serverConfirmed'
-      | 'consistencyState'
-      | 'sourceOfTruth'
-      | 'retryability'
-      | 'recoveryAction'
-      | 'conflictSummary'
-      | 'observabilityTags'
-      | 'userSafeMessage'
-      | 'repairApplied'
-    >
-  > = {}
+  record: DailyRecord,
+  mode: 'stored' | 'previous' | 'retained' = 'stored',
+  options: Pick<DailyRecordReadResult, 'serverConfirmed' | 'conflictSummary'> = {
+    serverConfirmed: false,
+    conflictSummary: null,
+  }
 ): DailyRecordReadResult => {
-  const consistency = resolveDailyRecordReadConsistency({
-    localRecord: candidate.record,
-    remoteRecord: null,
-    selectedRecord: candidate.record,
-    remoteAvailability: 'not_requested',
-    repairApplied: candidate.repairApplied,
-  });
-  return createDailyRecordReadResult(date, candidate.record, source, {
-    serverConfirmed: options.serverConfirmed ?? false,
+  const {
+    record: migrated,
+    compatibilityIntensity,
+    appliedRules,
+  } = migrateLegacyDataWithReport(record, date);
+  const selected = mode === 'previous' ? migrated : record;
+  const repairApplied = compatibilityIntensity !== 'none' || appliedRules.length > 0;
+  return createDailyRecordReadResult(date, selected, 'indexeddb', {
+    serverConfirmed: options.serverConfirmed,
     compatibilityTier: 'local_runtime',
-    compatibilityIntensity: candidate.compatibilityIntensity,
-    migrationRulesApplied: candidate.migrationRulesApplied,
-    consistencyState: options.consistencyState || consistency.consistencyState,
-    sourceOfTruth: options.sourceOfTruth || consistency.sourceOfTruth,
-    retryability: options.retryability || consistency.retryability,
-    recoveryAction: options.recoveryAction || consistency.recoveryAction,
-    conflictSummary: options.conflictSummary || consistency.conflictSummary,
-    observabilityTags: options.observabilityTags || consistency.observabilityTags,
-    userSafeMessage: options.userSafeMessage,
-    repairApplied: options.repairApplied ?? consistency.repairApplied,
+    compatibilityIntensity,
+    migrationRulesApplied: appliedRules,
+    repairApplied,
+    ...(mode === 'retained'
+      ? {
+          consistencyState: 'local_authoritative',
+          retryability: 'automatic_retry',
+          recoveryAction: 'defer_remote_sync',
+        }
+      : { consistencyState: repairApplied ? 'repaired_local' : 'local_only' }),
+    conflictSummary:
+      options.conflictSummary ??
+      (repairApplied
+        ? {
+            kind: 'repair_applied',
+            sourceOfTruth: 'local',
+            localTimestamp: selected.lastUpdated,
+            remoteTimestamp: undefined,
+            changedPaths: undefined,
+            message: 'La copia local requirió reparaciones de compatibilidad.',
+          }
+        : null),
+    observabilityTags: ['daily_record', 'read', repairApplied ? 'repair_applied' : 'local_only'],
   });
 };
 
 export const createNotFoundDailyRecordReadResult = (
   date: string,
   remoteAvailability: 'missing' | 'not_requested'
-): DailyRecordReadResult =>
-  createDailyRecordReadResult(date, null, 'not_found', {
-    ...resolveDailyRecordReadConsistency({
-      localRecord: null,
-      remoteRecord: null,
-      selectedRecord: null,
-      remoteAvailability,
-    }),
-  });
-
-export const createSupersededReadResult = (
-  date: string,
-  stored: DailyRecord | null,
-  pending: DailyRecord | null
 ): DailyRecordReadResult => {
-  const record = pending ?? stored;
-  const result = record
-    ? createLocalRuntimeReadResult(
-        date,
-        { ...createLocalRuntimeReadCandidate(date, record), record },
-        'indexeddb'
-      )
-    : createNotFoundDailyRecordReadResult(date, 'not_requested');
-  return { ...result, serverConfirmed: false, publication: 'superseded' };
+  const missing = remoteAvailability === 'missing';
+  return createDailyRecordReadResult(date, null, 'not_found', {
+    retryability: missing ? 'manual_retry' : 'not_applicable',
+    recoveryAction: missing ? 'defer_remote_sync' : 'none',
+    conflictSummary: missing
+      ? {
+          kind: 'remote_missing',
+          sourceOfTruth: 'none',
+          localTimestamp: undefined,
+          remoteTimestamp: undefined,
+          changedPaths: undefined,
+          message: 'No existe registro local ni remoto para ese día.',
+        }
+      : null,
+    observabilityTags: ['daily_record', 'read', 'missing'],
+    userSafeMessage: 'No hay registro disponible para este día.',
+  });
 };

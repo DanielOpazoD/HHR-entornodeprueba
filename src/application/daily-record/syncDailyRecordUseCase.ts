@@ -13,10 +13,7 @@ export type SyncDegradationReason = 'missing_remote_record' | 'remote_blocked';
 export type SyncConflictSeverity = 'warning' | 'error';
 export type SyncRetryStrategy = 'automatic_retry' | 'manual_retry' | 'manual_review';
 export type SyncRecoveryAction =
-  | 'review_remote_record'
-  | 'continue_with_local_copy'
-  | 'retry_sync'
-  | 'escalate_support';
+  'review_remote_record' | 'continue_with_local_copy' | 'retry_sync' | 'escalate_support';
 
 export interface SyncConflictDescriptor {
   kind: SyncDegradationReason | 'sync_failed';
@@ -38,169 +35,102 @@ export interface SyncDailyRecordInput {
   read: (date: string) => Promise<DailyRecordQueryResult>;
 }
 
-const buildSyncConflict = (kind: SyncConflictDescriptor['kind']): SyncConflictDescriptor => {
-  if (kind === 'remote_blocked') {
-    return {
-      kind,
-      severity: 'warning',
-      retryStrategy: 'manual_review',
-      recommendedAction: 'continue_with_local_copy',
-      runbook: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
-    };
-  }
-
-  if (kind === 'missing_remote_record') {
-    return {
-      kind,
-      severity: 'warning',
-      retryStrategy: 'manual_retry',
-      recommendedAction: 'review_remote_record',
-      runbook: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
-    };
-  }
-
-  return {
-    kind,
-    severity: 'error',
-    retryStrategy: 'automatic_retry',
-    recommendedAction: 'retry_sync',
-    runbook: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
+const syncWarning = (
+  date: string,
+  reason: SyncDegradationReason,
+  message: string,
+  userSafeMessage: string,
+  read?: DailyRecordQueryResult
+): ApplicationOutcome<SyncOutcome> => {
+  const blocked = reason === 'remote_blocked';
+  const outcome = blocked ? createApplicationDegraded : createApplicationPartial;
+  const warning = {
+    userSafeMessage,
+    retryable: true,
+    severity: 'warning' as const,
+    telemetryTags: ['sync', reason],
   };
+  return outcome<SyncOutcome>(
+    {
+      record: read?.record ?? null,
+      degradationReason: reason,
+      conflict: {
+        kind: reason,
+        severity: warning.severity,
+        retryStrategy: blocked ? 'manual_review' : 'manual_retry',
+        recommendedAction: blocked ? 'continue_with_local_copy' : 'review_remote_record',
+        runbook: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
+      },
+    },
+    [{ kind: blocked ? 'remote_blocked' : 'not_found', message, ...warning }],
+    {
+      ...warning,
+      reason,
+      technicalContext: read ? { date, syncOutcome: read.runtime.consistencyState } : { date },
+    }
+  );
 };
 
-export const executeSyncDailyRecord = async (
-  input: SyncDailyRecordInput
-): Promise<ApplicationOutcome<SyncOutcome>> => {
+export const executeSyncDailyRecord = async ({
+  date,
+  read,
+}: SyncDailyRecordInput): Promise<ApplicationOutcome<SyncOutcome>> => {
   try {
     if (!isFirestoreEnabled()) {
-      return createApplicationPartial(
-        {
-          record: null,
-          degradationReason: 'missing_remote_record',
-          conflict: buildSyncConflict('missing_remote_record'),
-        },
-        [
-          {
-            kind: 'not_found',
-            message: 'No hay fuente remota disponible para sincronizar este día.',
-            userSafeMessage: 'No hay fuente remota disponible para este día.',
-            retryable: true,
-            severity: 'warning',
-            telemetryTags: ['sync', 'missing_remote_record'],
-          },
-        ],
-        {
-          reason: 'missing_remote_record',
-          userSafeMessage: 'No hay fuente remota disponible para este día.',
-          retryable: true,
-          severity: 'warning',
-          technicalContext: {
-            date: input.date,
-          },
-          telemetryTags: ['sync', 'missing_remote_record'],
-        }
+      return syncWarning(
+        date,
+        'missing_remote_record',
+        'No hay fuente remota disponible para sincronizar este día.',
+        'No hay fuente remota disponible para este día.'
       );
     }
 
-    const { record, runtime } = await input.read(input.date);
-
+    const result = await read(date);
+    const { runtime, record } = result;
     if (!runtime.serverConfirmed) {
-      return createApplicationDegraded(
-        {
-          record,
-          degradationReason: 'remote_blocked',
-          conflict: buildSyncConflict('remote_blocked'),
-        },
-        [
-          {
-            kind: 'remote_blocked',
-            message: 'La sincronización remota quedó bloqueada; se mantiene la copia local.',
-            userSafeMessage:
-              'La copia local se mantuvo porque la sincronización remota quedó bloqueada.',
-            retryable: true,
-            severity: 'warning',
-            telemetryTags: ['sync', 'remote_blocked'],
-          },
-        ],
-        {
-          reason: 'remote_blocked',
-          userSafeMessage:
-            'La copia local se mantuvo porque la sincronización remota quedó bloqueada.',
-          retryable: true,
-          severity: 'warning',
-          technicalContext: {
-            date: input.date,
-            syncOutcome: runtime.consistencyState,
-          },
-          telemetryTags: ['sync', 'remote_blocked'],
-        }
+      return syncWarning(
+        date,
+        'remote_blocked',
+        'La sincronización remota quedó bloqueada; se mantiene la copia local.',
+        'La copia local se mantuvo porque la sincronización remota quedó bloqueada.',
+        result
       );
     }
-
-    // The server confirmed it has no such day, whether or not this computer keeps a copy or a
-    // queued write for it: the copy and the queue stay as they are (SAVE-01).
+    // A confirmed absence leaves both the local copy and its queued writes intact (SAVE-01).
     if (
       runtime.availabilityState === 'confirmed_missing' ||
       runtime.conflictSummary?.kind === 'remote_missing'
     ) {
-      return createApplicationPartial(
-        {
-          record,
-          degradationReason: 'missing_remote_record',
-          conflict: buildSyncConflict('missing_remote_record'),
-        },
-        [
-          {
-            kind: 'not_found',
-            message: 'No se encontró registro remoto para este día.',
-            userSafeMessage: 'No se encontró registro remoto para este día.',
-            retryable: true,
-            severity: 'warning',
-            telemetryTags: ['sync', 'missing_remote_record'],
-          },
-        ],
-        {
-          reason: 'missing_remote_record',
-          userSafeMessage: 'No se encontró registro remoto para este día.',
-          retryable: true,
-          severity: 'warning',
-          technicalContext: {
-            date: input.date,
-            syncOutcome: runtime.consistencyState,
-          },
-          telemetryTags: ['sync', 'missing_remote_record'],
-        }
-      );
+      const message = 'No se encontró registro remoto para este día.';
+      return syncWarning(date, 'missing_remote_record', message, message, result);
     }
-
     return createApplicationSuccess({ record });
   } catch (error) {
-    return createApplicationFailed(
+    const failure = {
+      userSafeMessage: 'No se pudo completar la sincronización.',
+      retryable: true,
+      severity: 'error' as const,
+      telemetryTags: ['sync', 'failed'],
+    };
+    return createApplicationFailed<SyncOutcome>(
       {
         record: null,
-        conflict: buildSyncConflict('sync_failed'),
+        conflict: {
+          kind: 'sync_failed',
+          severity: failure.severity,
+          retryStrategy: 'automatic_retry',
+          recommendedAction: 'retry_sync',
+          runbook: 'docs/RUNBOOK_SYNC_RESILIENCE.md',
+        },
       },
       [
         {
           kind: 'unknown',
-          message:
-            error instanceof Error ? error.message : 'No se pudo completar la sincronización.',
-          userSafeMessage: 'No se pudo completar la sincronización.',
-          retryable: true,
-          severity: 'error',
-          telemetryTags: ['sync', 'failed'],
+          message: error instanceof Error ? error.message : failure.userSafeMessage,
+          ...failure,
         },
       ],
-      {
-        reason: 'sync_failed',
-        userSafeMessage: 'No se pudo completar la sincronización.',
-        retryable: true,
-        severity: 'error',
-        technicalContext: {
-          date: input.date,
-        },
-        telemetryTags: ['sync', 'failed'],
-      }
+      { ...failure, reason: 'sync_failed', technicalContext: { date } }
     );
   }
 };

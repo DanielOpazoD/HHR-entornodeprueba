@@ -5,7 +5,7 @@ import type {
   DailyRecordQueryRuntime,
 } from '@/services/repositories/contracts/dailyRecordQueries';
 import { createDailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
-import { toRecordTimestamp } from '@/services/repositories/dailyRecordConsistencyPolicy';
+import { toRecordTimestamp } from '@/services/repositories/contracts/dailyRecordConsistency';
 import { hasSameComparableValue } from '@/services/repositories/conflictResolutionUtils';
 import {
   getDailyRecordQueryKey,

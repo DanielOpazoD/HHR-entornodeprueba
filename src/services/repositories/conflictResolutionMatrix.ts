@@ -1,3 +1,4 @@
+import { toRecordTimestamp } from './contracts/dailyRecordConsistency';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { applyPatches } from '@/utils/patchUtils';
@@ -10,7 +11,6 @@ import {
   normalizeChangedPaths,
   readField,
   toIso,
-  toMillis,
 } from '@/services/repositories/conflictResolutionUtils';
 import {
   ConflictResolutionTrace,
@@ -120,8 +120,8 @@ const resolveWholeRecord = (
   local: DailyRecord,
   traceContext: ConflictResolutionTraceContext
 ): DailyRecord => {
-  const localTs = toMillis(local.lastUpdated);
-  const remoteTs = toMillis(remote.lastUpdated);
+  const localTs = toRecordTimestamp(local.lastUpdated);
+  const remoteTs = toRecordTimestamp(remote.lastUpdated);
   const preferLocal = localTs >= remoteTs;
   const preferred = preferLocal ? local : remote;
   const secondary = preferLocal ? remote : local;
@@ -304,6 +304,8 @@ const resolveByChangedPaths = (
   }
 
   const merged = applyPatches(remote, patches);
-  merged.lastUpdated = toIso(Math.max(toMillis(remote.lastUpdated), toMillis(local.lastUpdated)));
+  merged.lastUpdated = toIso(
+    Math.max(toRecordTimestamp(remote.lastUpdated), toRecordTimestamp(local.lastUpdated))
+  );
   return merged;
 };

@@ -1,16 +1,11 @@
 import { admitRemoteDailyRecords } from './dailyRecordLocalCachePersistence';
 import {
-  captureLocalRecordBase,
   inspectLocalRecordAdmission,
   type LocalRecordBase,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
-  createLocalRuntimeReadCandidate,
   createLocalRuntimeReadResult,
   createNotFoundDailyRecordReadResult,
-  createSupersededReadResult,
-  type LocalRuntimeReadCandidate,
 } from './dailyRecordReadResultController';
 import {
   createDailyRecordReadResult,
@@ -54,96 +49,43 @@ export const resolveRemoteGoldenPathReadResult = async ({
           ])
         )[0]
       : undefined;
-  const inspected = decision
-    ? undefined
-    : await inspectLocalRecordAdmission(date, base ?? { kind: 'unknown' }, null);
-  const record = decision
-    ? decision.record
-    : inspected?.status === 'superseded'
-      ? inspected.stored
-      : (inspected?.record ?? null);
-  if (
-    decision?.status === 'superseded' ||
-    inspected?.status === 'superseded' ||
-    (isCurrent && !isCurrent())
-  )
-    return createSupersededReadResult(date, record, null);
+  const admission =
+    decision ?? (await inspectLocalRecordAdmission(date, base ?? { kind: 'unknown' }, null));
+  const record = 'stored' in admission ? admission.stored : admission.record;
+  if (admission.status === 'superseded' || (isCurrent && !isCurrent())) {
+    const result = record
+      ? createLocalRuntimeReadResult(date, record)
+      : createNotFoundDailyRecordReadResult(date, 'not_requested');
+    return { ...result, publication: 'superseded' };
+  }
+  if (!record) {
+    if (!remote.serverConfirmed) return createUnavailableDailyRecordReadResult(date);
+    return { ...createNotFoundDailyRecordReadResult(date, 'missing'), serverConfirmed: true };
+  }
+  // Only admission of a candidate can compose pending writes. Inspection alone
+  // can still prove a remote absence while keeping the local day (SAVE-01).
   const retained = decision?.status === 'retained_pending';
   if (
-    record &&
-    (retained ||
-      !remote.record ||
-      !remote.serverConfirmed ||
-      !arePatchValuesDeepEqual(record, candidate))
+    retained ||
+    !candidate ||
+    !remote.serverConfirmed ||
+    !arePatchValuesDeepEqual(record, candidate)
   ) {
-    return createLocalRuntimeReadResult(
-      date,
-      { ...createLocalRuntimeReadCandidate(date, record), record },
-      'indexeddb',
-      {
-        // A day kept under pending writes is confirmed only when it is the server's day with them.
-        serverConfirmed:
-          remote.serverConfirmed &&
-          (!retained || decision?.status !== 'retained_pending' || decision.serverComposed),
-        consistencyState: 'local_authoritative',
-        retryability: 'automatic_retry',
-        recoveryAction: 'defer_remote_sync',
-        // The server confirmed it has no such day: this copy is not the server's day (SAVE-01).
-        ...(remote.serverConfirmed && !remote.record
-          ? {
-              conflictSummary: { kind: 'remote_missing' as const, sourceOfTruth: 'local' as const },
-            }
-          : {}),
-      }
-    );
-  }
-  if (record)
-    return createDailyRecordReadResult(date, record, remote.source, {
-      serverConfirmed: remote.serverConfirmed,
-      compatibilityTier: remote.compatibilityTier,
-      compatibilityIntensity: remote.compatibilityIntensity,
-      migrationRulesApplied: remote.migrationRulesApplied,
-      consistencyState: 'remote_authoritative',
-      sourceOfTruth: 'remote',
+    return createLocalRuntimeReadResult(date, record, 'retained', {
+      // A pending copy is confirmed only when composed over the confirmed server day.
+      serverConfirmed: remote.serverConfirmed && (!retained || decision.serverComposed),
+      conflictSummary:
+        remote.serverConfirmed && !candidate
+          ? { kind: 'remote_missing', sourceOfTruth: 'local' }
+          : null,
     });
-  if (!remote.serverConfirmed) return createUnavailableDailyRecordReadResult(date);
-  return { ...createNotFoundDailyRecordReadResult(date, 'missing'), serverConfirmed: true };
-};
-export const attemptRemoteGoldenPathRead = async ({
-  date,
-  localCandidate,
-  loadRemoteRecordWithFallback,
-  base,
-  onRemoteFetchFailure,
-}: {
-  date: string;
-  localCandidate: LocalRuntimeReadCandidate | null;
-  base?: LocalRecordBase;
-  loadRemoteRecordWithFallback: (
-    date: string,
-    options?: { base?: LocalRecordBase }
-  ) => Promise<DailyRecordRemoteLoadResult>;
-  onRemoteFetchFailure?: (error: unknown, date: string) => void;
-}): Promise<DailyRecordReadResult> => {
-  const { isCurrent } = guardAuthoringSession();
-  base ??= await captureLocalRecordBase(date);
-  let remote: DailyRecordRemoteLoadResult;
-  try {
-    remote = await loadRemoteRecordWithFallback(date, { base });
-  } catch (error) {
-    onRemoteFetchFailure?.(error, date);
-    if (localCandidate)
-      return createLocalRuntimeReadResult(date, localCandidate, 'indexeddb', {
-        consistencyState: 'local_authoritative',
-        retryability: 'automatic_retry',
-        recoveryAction: 'defer_remote_sync',
-      });
-    throw error;
   }
-  return resolveRemoteGoldenPathReadResult({
-    date,
-    remoteReadResult: remote,
-    base: remote.issuedAgainst ?? base,
-    isCurrent,
+  return createDailyRecordReadResult(date, record, remote.source, {
+    serverConfirmed: remote.serverConfirmed,
+    compatibilityTier: remote.compatibilityTier,
+    compatibilityIntensity: remote.compatibilityIntensity,
+    migrationRulesApplied: remote.migrationRulesApplied,
+    consistencyState: 'remote_authoritative',
+    sourceOfTruth: 'remote',
   });
 };
