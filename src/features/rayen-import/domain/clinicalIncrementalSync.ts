@@ -144,38 +144,45 @@ export const mergeClinicalSourceCheckpoint = (
 } => {
   const compatible = isCompatibleCheckpoint(checkpoint);
   const previous = compatible ? checkpoint.sources[source] : undefined;
-  const previousFacts = readSourceCheckpointFacts(previous);
-  const previousByIdentity = new Map(previousFacts.map(fact => [fact.identity, fact.fingerprint]));
-  const current = facts.map(fact => ({
-    checkpoint: toFactCheckpoint(fact),
-    watermark: normalizeWatermark(fact.watermark),
-  }));
-  const uniqueByIdentity = new Map<string, (typeof current)[number]>();
-  for (const item of current) {
-    const previousItem = uniqueByIdentity.get(item.checkpoint.identity);
-    if (!previousItem || compareWatermarks(item.watermark, previousItem.watermark) >= 0) {
-      uniqueByIdentity.set(item.checkpoint.identity, item);
+  const merged = new Map(readSourceCheckpointFacts(previous).map(fact => [fact.identity, fact]));
+  const incoming = new Map<string, ClinicalSyncFactCheckpoint>();
+  const watermarks: string[] = [];
+  for (const fact of facts) {
+    const item = toFactCheckpoint(fact);
+    const prior = incoming.get(item.identity);
+    const watermark = item.watermark ?? '';
+    if (!prior || compareWatermarks(watermark, prior.watermark ?? '') >= 0) {
+      incoming.set(item.identity, item);
     }
+    if (watermark) watermarks.push(watermark);
   }
-  const uniqueFacts = [...uniqueByIdentity.values()];
-  const mergedFactsByIdentity = new Map(previousFacts.map(fact => [fact.identity, fact] as const));
-  for (const item of uniqueFacts) {
-    mergedFactsByIdentity.set(item.checkpoint.identity, item.checkpoint);
+
+  // Vitals can mix numeric event IDs and date fallbacks. Keep their existing sort and tie order.
+  const newest = watermarks.sort((a, b) => compareWatermarks(b, a))[0];
+  const latestWatermark =
+    !newest || (previous?.watermark && compareWatermarks(previous.watermark, newest) >= 0)
+      ? previous?.watermark
+      : newest;
+  const metrics = {
+    received: facts.length,
+    newFacts: 0,
+    duplicates: facts.length - incoming.size,
+    corrections: 0,
+  };
+  for (const [id, item] of incoming) {
+    const prior = merged.get(id);
+    if (!prior) metrics.newFacts += 1;
+    else if (prior.fingerprint === item.fingerprint) metrics.duplicates += 1;
+    else metrics.corrections += 1;
+    merged.set(id, item);
   }
-  const retainedFacts = [...mergedFactsByIdentity.values()]
+  const retainedFacts = [...merged.values()]
     .sort(
       (left, right) =>
         compareWatermarks(right.watermark ?? '', left.watermark ?? '') ||
         right.identity.localeCompare(left.identity)
     )
     .slice(0, MAX_CHECKPOINT_FACTS_PER_SOURCE);
-  const watermarks = current
-    .map(item => item.watermark)
-    .filter(Boolean)
-    .sort((left, right) => compareWatermarks(right, left));
-  const latestWatermark = [previous?.watermark ?? '', watermarks[0] ?? '']
-    .filter(Boolean)
-    .sort((left, right) => compareWatermarks(right, left))[0];
   const successfulValidationAt = options.fullValidationAt ?? previous?.lastFullValidationAt;
   const successfulValidationLookbackDays =
     options.fullValidationAt !== undefined
@@ -199,21 +206,6 @@ export const mergeClinicalSourceCheckpoint = (
       : {}),
     packedFacts: retainedFacts.map(packFact),
   };
-  const metrics = uniqueFacts.reduce<ClinicalIncrementalMetrics>(
-    (result, item) => {
-      const previousFingerprint = previousByIdentity.get(item.checkpoint.identity);
-      if (previousFingerprint == null) result.newFacts += 1;
-      else if (previousFingerprint === item.checkpoint.fingerprint) result.duplicates += 1;
-      else result.corrections += 1;
-      return result;
-    },
-    {
-      received: current.length,
-      newFacts: 0,
-      duplicates: current.length - uniqueFacts.length,
-      corrections: 0,
-    }
-  );
   const changed = !compatible || !sameSourceCheckpoint(previous, sourceCheckpoint);
   if (!changed && checkpoint) return { checkpoint, changed: false, metrics };
 
