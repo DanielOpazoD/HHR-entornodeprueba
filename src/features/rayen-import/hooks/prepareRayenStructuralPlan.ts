@@ -80,7 +80,9 @@ export const prepareRayenStructuralPlan = async ({
     fetchStatisticalDischarge,
     lookupEgresos,
     lookupHospitalizations,
-  } = evidenceClient ?? createRayenSnapshotEvidenceClient(isHistoricalDay, counters);
+  } =
+    evidenceClient ??
+    createRayenSnapshotEvidenceClient(isHistoricalDay, counters, bundle.completedAt);
   const { occupied, occupiedCribs } = indexReportOccupancy(baseRecord);
   const previousCensusCandidates = excludeInvalidEpisodeRows(
     [
@@ -164,8 +166,9 @@ export const prepareRayenStructuralPlan = async ({
     lookupEgresos,
     measureEvidence,
   };
+  const initial = isHistoricalDay ? undefined : { previous, diff: initialDiff };
   return {
-    diff: await replanRayenStructure(baseRecord, capturedEvidence, dependencies, initialDiff),
+    diff: await replanRayenStructure(baseRecord, capturedEvidence, dependencies, initial),
     replanDiff: (record: DailyRecord) =>
       replanRayenStructure(record, capturedEvidence, dependencies),
   };

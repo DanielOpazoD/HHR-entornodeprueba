@@ -105,10 +105,12 @@ export const replanRayenStructure = async (
   record: DailyRecord,
   evidence: CapturedRayenStructuralEvidence,
   dependencies: ReplanRayenStructureDependencies,
-  initialDiff?: CensusImportDiff
+  initial?: { previous: DailyRecord | null; diff?: CensusImportDiff }
 ): Promise<CensusImportDiff> => {
   const measure = dependencies.measureEvidence ?? (async operation => operation());
   const { invalidEpisodeIds } = evidence;
+  const plan = (snapshot: RayenCensusSnapshot) =>
+    planRayenCensusImport({ current: record, snapshot, invalidEpisodeIds }).diff;
   let evidenceSnapshot = evidence.sourceSnapshot;
   let lookupResults: EgresoLookupResult[] = [];
   let diff: CensusImportDiff;
@@ -128,22 +130,10 @@ export const replanRayenStructure = async (
       )
     );
     evidenceSnapshot = reconstruction.snapshot;
-    diff = planRayenCensusImport({
-      current: record,
-      snapshot: evidenceSnapshot,
-      invalidEpisodeIds,
-    }).diff;
-    diff = appendConflicts(diff, reconstruction.conflicts);
+    diff = appendConflicts(plan(evidenceSnapshot), reconstruction.conflicts);
   } else {
-    // Only the initial preview can reuse D-1 investigation of this exact revision.
     diff =
-      initialDiff ??
-      applyEgresoReport(
-        planRayenCensusImport({ current: record, snapshot: evidenceSnapshot, invalidEpisodeIds })
-          .diff,
-        [...evidence.egresoRows],
-        record
-      );
+      initial?.diff ?? applyEgresoReport(plan(evidenceSnapshot), [...evidence.egresoRows], record);
     const targets = collectEgresoLookupTargets(diff);
     if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
     const recovered = await measure(() =>
@@ -153,7 +143,7 @@ export const replanRayenStructure = async (
         diff,
         lookupResults,
         { fetchReport: dependencies.fetchPatientFlowReport },
-        snapshot => planRayenCensusImport({ current: record, snapshot, invalidEpisodeIds }).diff
+        plan
       )
     );
     const traceability = await measure(() =>
@@ -162,7 +152,7 @@ export const replanRayenStructure = async (
         recovered.snapshot,
         recovered.diff,
         { fetchReport: dependencies.fetchPatientFlowReport },
-        snapshot => planRayenCensusImport({ current: record, snapshot, invalidEpisodeIds }).diff
+        plan
       )
     );
     evidenceSnapshot = traceability.snapshot;
@@ -186,7 +176,9 @@ export const replanRayenStructure = async (
   // One authoritative read per day and plan. Failed optional reads can be retried.
   // A new revision or a write always starts with a fresh read.
   const { dailyRecord } = dependencies;
+  const previousDate = getPreviousDay(evidence.reportDate);
   const days = new Map<string, Promise<DailyRecord | null>>();
+  if (initial) days.set(previousDate, Promise.resolve(initial.previous));
   const getAuthoritativeForDate = (day: string) => {
     const found = days.get(day);
     if (found) return found;
@@ -205,7 +197,6 @@ export const replanRayenStructure = async (
       currentRecord: record,
     })
   );
-  const previousDate = getPreviousDay(evidence.reportDate);
   const [previousRecord, previousDayPlan] = await measure(() =>
     Promise.all([
       getAuthoritativeForDate(previousDate),
