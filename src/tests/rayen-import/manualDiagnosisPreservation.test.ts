@@ -113,6 +113,39 @@ describe('diagnosis authority', () => {
     expect(applyReviewedPatientChanges(manual, incoming, changes)).toMatchObject(diagnosis);
   });
 
+  it('preserves text edited during a code-only review in a bed and its crib', () => {
+    const preview = DataFactory.createMockPatient('R1', {
+      clinicalEpisodeId: 'ep-reviewed',
+      pathology: 'Control',
+      cie10Code: 'A01',
+      diagnosisManualOverride: true,
+      diagnosisManualOverrideBase: { pathology: 'Control', cie10Code: 'A01' },
+    });
+    const source = {
+      ...preview,
+      cie10Code: 'B02',
+      diagnosisManualOverride: undefined,
+      diagnosisManualOverrideBase: undefined,
+    };
+    const changes = diffSyncablePatientFields(preview, source);
+    expect(changes.map(c => c.field)).not.toContain('pathology');
+    expect(
+      applyReviewedPatientChanges(preview, source, changes).diagnosisManualOverride
+    ).toBeUndefined();
+    const edited = { ...preview, pathology: 'Revisión local' };
+    const expected = {
+      pathology: edited.pathology,
+      diagnosisManualOverride: true,
+      cie10Code: 'A01',
+    };
+    const parent = DataFactory.createMockPatient('R2', { clinicalCrib: edited });
+    const reviewed = applyReviewedPatientChanges(parent, parent, [
+      { field: 'clinicalCrib', from: preview, to: source },
+    ]);
+    expect.soft(reviewed.clinicalCrib).toMatchObject(expected);
+    expect(applyReviewedPatientChanges(edited, source, changes)).toMatchObject(expected);
+  });
+
   it('captures the overridden Eloísa baseline once and keeps it across further manual edits', () => {
     const record = DataFactory.createMockDailyRecord('2026-11-26');
     record.beds.R1 = DataFactory.createMockPatient('R1', {

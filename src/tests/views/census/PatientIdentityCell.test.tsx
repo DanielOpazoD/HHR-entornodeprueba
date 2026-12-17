@@ -20,24 +20,25 @@ vi.mock('@/context/StaffContext', () => ({
 
 const noopChange: DebouncedTextHandler = () => vi.fn();
 
-const renderCell = (props?: Partial<React.ComponentProps<typeof PatientIdentityCell>>) =>
-  render(
-    <UIProvider>
-      <table>
-        <tbody>
-          <tr>
-            <PatientIdentityCell
-              data={DataFactory.createMockPatient('R1')}
-              hasRutError={false}
-              onNameChange={noopChange}
-              onOpenDemographics={vi.fn()}
-              {...props}
-            />
-          </tr>
-        </tbody>
-      </table>
-    </UIProvider>
-  );
+type CellProps = Partial<React.ComponentProps<typeof PatientIdentityCell>>;
+const renderCell = (props?: CellProps) => render(cell(props));
+const cell = (props?: CellProps) => (
+  <UIProvider>
+    <table>
+      <tbody>
+        <tr>
+          <PatientIdentityCell
+            data={DataFactory.createMockPatient('R1')}
+            hasRutError={false}
+            onNameChange={noopChange}
+            onOpenDemographics={vi.fn()}
+            {...props}
+          />
+        </tr>
+      </tbody>
+    </table>
+  </UIProvider>
+);
 
 describe('PatientIdentityCell', () => {
   beforeEach(() => {
@@ -417,6 +418,29 @@ describe('PatientIdentityCell', () => {
     } finally {
       writeClipboardTextSpy.mockRestore();
       vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late clipboard confirmation after a bed replacement', async () => {
+    let finish!: () => void;
+    const clipboard = vi.spyOn(browserClipboardRuntime, 'writeClipboardText').mockReturnValue(
+      new Promise<void>(resolve => {
+        finish = resolve;
+      })
+    );
+    try {
+      const data = DataFactory.createMockPatient('R1', {
+        rut: '12.345.678-5',
+        clinicalEpisodeId: 'ep-a',
+      });
+      const { rerender } = renderCell({ data });
+      fireEvent.click(screen.getByText(data.rut));
+      rerender(cell({ data: { ...data, clinicalEpisodeId: 'ep-b' } }));
+      await act(async () => finish());
+      expect(clipboard).toHaveBeenCalledWith(data.rut);
+      expect(screen.queryByTitle('RUT copiado')).not.toBeInTheDocument();
+    } finally {
+      clipboard.mockRestore();
     }
   });
 

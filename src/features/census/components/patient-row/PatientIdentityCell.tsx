@@ -58,6 +58,66 @@ const formatAdmissionShort = (raw?: string): string => {
   return '';
 };
 
+function PatientDocument({
+  value,
+  passport,
+  invalid,
+}: {
+  value: string;
+  passport: boolean;
+  invalid: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const textClass = clsx('whitespace-nowrap tabular-nums', invalid && 'text-red-500');
+  if (passport)
+    return (
+      <>
+        <span className={textClass}>{value}</span>
+        <span className="text-[9px] font-bold text-slate-400" title="Documento pasaporte">
+          PAS
+        </span>
+      </>
+    );
+  const valid = isValidRut(value);
+  const feedback = copied
+    ? { title: 'RUT copiado', icon: '⧉', color: 'scale-110 text-emerald-600' }
+    : valid
+      ? { title: 'RUT válido', icon: '✓', color: 'text-slate-500' }
+      : { title: 'RUT inválido', icon: '✕', color: 'text-red-500' };
+  return (
+    <>
+      <span
+        className={clsx(textClass, 'cursor-pointer hover:text-slate-500')}
+        title="Click para copiar RUT"
+        onClick={() =>
+          void writeClipboardText(value).then(
+            () => setCopied(true),
+            () => setCopied(false)
+          )
+        }
+      >
+        {value}
+      </span>
+      <span
+        className={clsx(
+          'pointer-events-none select-none inline-flex w-3 items-center justify-center text-[10px] font-semibold leading-none transition-all duration-200',
+          feedback.color
+        )}
+        aria-hidden="true"
+        title={feedback.title}
+      >
+        {feedback.icon}
+      </span>
+      {!valid && <span className="sr-only">RUT inválido</span>}
+    </>
+  );
+}
+
 interface PatientIdentityCellProps extends BaseCellProps {
   currentDateString?: string;
   parentBedId?: string;
@@ -81,8 +141,6 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
   physicianReadOnly = readOnly,
   onOpenDemographics,
 }) => {
-  const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied'>('idle');
-
   const { fullName, displayName, canEditInlineName } = resolveNameInputState({
     data,
     isSubRow,
@@ -106,12 +164,8 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
   const hasNameValidationError = Boolean(fullName) && !isValidPatientNameInput(fullName);
   const hasAgeValidationError = Boolean(data.age) && !isValidPatientAgeInput(data.age);
 
-  const documentType = data.documentType || 'RUT';
-  const rutValue = (data.rut || '').trim();
-  const hasRutValue = rutValue !== '' && rutValue !== '-';
-  const isRutMode = documentType === 'RUT';
-  const isRutValid = isRutMode && hasRutValue && isValidRut(rutValue);
-  const isRutInvalid = isRutMode && hasRutValue && !isRutValid;
+  const rutValue = data.rut?.trim();
+  const hasRutValue = !!rutValue && rutValue !== '-';
   const admissionShort = formatAdmissionShort(data.admissionDate);
   const admissionMinutes = parseTimeMinutes(data.admissionTime);
   const admissionTime =
@@ -130,29 +184,6 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
   );
   const handleSpecialtyAssign = (value: string) =>
     onMultipleUpdate?.({ specialty: value as PatientRowPatientPatch['specialty'] });
-
-  useEffect(() => {
-    if (copyFeedback !== 'copied') {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setCopyFeedback('idle');
-    }, 1200);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [copyFeedback]);
-
-  const handleCopyRut = async () => {
-    if (!hasRutValue) {
-      return;
-    }
-
-    await writeClipboardText(rutValue);
-    setCopyFeedback('copied');
-  };
 
   const ageBadge = !isEmpty && !!data.age && (
     <button
@@ -268,47 +299,12 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
         {!isEmpty && (
           <div className="census-identity-details col-start-1 row-start-2 mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 pl-0.5 text-[10px] leading-tight text-slate-500">
             {hasRutValue ? (
-              <>
-                <span
-                  className={clsx(
-                    'whitespace-nowrap tabular-nums',
-                    hasRutError && 'text-red-500',
-                    isRutMode && 'cursor-pointer hover:text-slate-500'
-                  )}
-                  title={isRutMode ? 'Click para copiar RUT' : undefined}
-                  onClick={isRutMode ? handleCopyRut : undefined}
-                >
-                  {rutValue}
-                </span>
-                {!isRutMode && (
-                  <span className="text-[9px] font-bold text-slate-400" title="Documento pasaporte">
-                    PAS
-                  </span>
-                )}
-                {isRutMode && (
-                  <span
-                    className={clsx(
-                      'pointer-events-none select-none inline-flex w-3 items-center justify-center text-[10px] font-semibold leading-none transition-all duration-200',
-                      copyFeedback === 'copied'
-                        ? 'scale-110 text-emerald-600'
-                        : isRutValid
-                          ? 'text-slate-500'
-                          : 'text-red-500'
-                    )}
-                    aria-hidden="true"
-                    title={
-                      copyFeedback === 'copied'
-                        ? 'RUT copiado'
-                        : isRutValid
-                          ? 'RUT válido'
-                          : 'RUT inválido'
-                    }
-                  >
-                    {copyFeedback === 'copied' ? '⧉' : isRutValid ? '✓' : '✕'}
-                  </span>
-                )}
-                {isRutInvalid && <span className="sr-only">RUT inválido</span>}
-              </>
+              <PatientDocument
+                key={JSON.stringify([saveScopeKey, data.documentType, rutValue])}
+                value={rutValue}
+                passport={data.documentType === 'Pasaporte'}
+                invalid={hasRutError}
+              />
             ) : (
               !admissionShort && <span className="italic text-slate-300">Sin documento</span>
             )}

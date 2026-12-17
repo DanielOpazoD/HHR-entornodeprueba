@@ -1,14 +1,16 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { normalizeRut } from '@/utils/rutUtils';
-import { neonatalMaternalLookupRut } from './neonatalMaternalLookupIdentity';
+import { createMaternalLookup } from './neonatalMaternalLookupIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import { mapRayenBed } from '../mapping/bedMapping';
 
-export const neonatalSourcePlacementKey = (source: RayenEncounter): string => {
-  const p = mapRayenBed(source);
+export const neonatalSourcePlacementKey = (
+  source: RayenEncounter,
+  p = mapRayenBed(source)
+): string => {
   return `${p.bedId ?? ''}:${p.isClinicalCrib ? 'cuna' : p.isCma ? 'cma' : 'cama'}`;
 };
 
@@ -19,6 +21,7 @@ export const planReviewedNeonatalSourceChanges = (
   diff: CensusImportDiff,
   sources: RayenEncounter[]
 ): void => {
+  const lookupMother = createMaternalLookup(current, sources);
   for (const [bedId, principal] of Object.entries(current.beds)) {
     for (const patient of [principal, principal.clinicalCrib]) {
       const decision = patient?.neonatalPlacementDecision;
@@ -28,23 +31,26 @@ export const planReviewedNeonatalSourceChanges = (
       if (!source) continue;
       const placement = mapRayenBed(source);
       if (!placement.bedId) continue;
-      const key = neonatalSourcePlacementKey(source);
+      const key = neonatalSourcePlacementKey(source, placement);
       if (
         diff.conflicts.some(
           c => c.neonatalAssociationReview && c.source?.encounterId === source.encounterId
         )
       )
         continue;
+      const sourceRun = normalizeRut(source.run);
+      const sameRun = sourceRun === normalizeRut(decision.sourceRun ?? '');
+      const reportedMother = lookupMother(source.encounterId, source.run)?.rut;
       const maternalRut =
         decision.kind === 'mother'
           ? principal.clinicalEpisodeId === decision.parentEpisodeId
             ? principal.rut
             : decision.maternalRut
-          : neonatalMaternalLookupRut(current, sources, source.encounterId, source.run);
+          : reportedMother;
 
       if (
         key === decision.sourcePlacementKey &&
-        normalizeRut(source.run) === normalizeRut(decision.sourceRun ?? '') &&
+        sameRun &&
         (!maternalRut || maternalRut === decision.maternalRut)
       )
         continue;
@@ -91,13 +97,11 @@ export const planReviewedNeonatalSourceChanges = (
         ...decision,
         sourcePlacementKey: key,
         sourceRun: source.run,
-        sourceRunIsMaternal:
-          Boolean(neonatalMaternalLookupRut(current, sources, source.encounterId, source.run)) ||
-          Boolean(maternalRut && normalizeRut(maternalRut) === normalizeRut(source.run)) ||
-          Boolean(
-            decision.sourceRunIsMaternal &&
-            normalizeRut(decision.sourceRun ?? '') === normalizeRut(source.run)
-          ),
+        sourceRunIsMaternal: Boolean(
+          reportedMother ||
+          (maternalRut && normalizeRut(maternalRut) === sourceRun) ||
+          (decision.sourceRunIsMaternal && sameRun)
+        ),
         bedId: updateBedId,
         ...(maternalRut ? { maternalRut } : {}),
       };

@@ -124,14 +124,8 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   useEffect(() => {
     const popover = popoverRef.current;
     if (!popover) return;
-    if (readOnly) {
-      popover.querySelector<HTMLElement>('button')?.focus();
-    } else {
-      const target =
-        popover.querySelector<HTMLElement>('textarea, select, input') ??
-        popover.querySelector<HTMLElement>('button');
-      target?.focus();
-    }
+    const field = readOnly ? null : popover.querySelector<HTMLElement>('textarea, select, input');
+    (field ?? popover.querySelector('button'))?.focus();
   }, [readOnly]);
 
   const resolvePosition = useCallback(() => {
@@ -175,26 +169,17 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     onClose: requestClose,
   });
 
-  const saveDraft = async () => {
+  const saveDraft = async (action: 'save' | 'restore' = 'save') => {
+    const restoreSource = action === 'restore';
     if (readOnly || cannotSave || !author.isCurrent()) return;
-    const patch = buildClinicalInitialBlockPatch(
-      delta ?? {},
-      latest,
-      professionalsCatalog,
-      data,
-      selected
-    );
+    if (restoreSource && dirty) return;
+    const patch = restoreSource
+      ? buildRestoreEloisaDiagnosisPatch()
+      : buildClinicalInitialBlockPatch(delta ?? {}, latest, professionalsCatalog, data, selected);
     if (!patch) return;
-    if (Object.keys(patch).length === 0) return complete();
-    if (await saveState.save(() => onMultipleUpdate?.(patch))) complete();
+    if (!Object.keys(patch).length || (await saveState.save(() => onMultipleUpdate?.(patch))))
+      complete();
     else guard.finish(false);
-  };
-
-  const restoreEloisaDiagnosisSync = async () => {
-    if (readOnly || cannotSave || !author.isCurrent()) return;
-    if (await saveState.save(() => onMultipleUpdate?.(buildRestoreEloisaDiagnosisPatch()))) {
-      closeEditor();
-    }
   };
 
   if (openedAt !== epoch) return null;
@@ -382,7 +367,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                   data-testid={`clinical-block-restore-eloisa-diagnosis-${data.bedId}`}
                   className="inline-flex shrink-0 items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 hover:underline disabled:opacity-50"
                   disabled={saveState.isSaving || dirty || cannotSave}
-                  onClick={() => void restoreEloisaDiagnosisSync()}
+                  onClick={() => void saveDraft('restore')}
                 >
                   <RotateCcw size={11} />
                   Sincronizar con Eloísa

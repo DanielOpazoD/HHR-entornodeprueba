@@ -226,6 +226,8 @@ export const applyCensusImportDiff = (
   const discharges: DischargeData[] = [...repairs.discharges];
   const transfers: TransferData[] = [...current.transfers];
   const cma: CMAData[] = [...current.cma];
+  // These lists grow throughout the import, including outcomes from collision decisions.
+  const outcomes = { ...current, discharges, transfers, cma };
   const skipped: SkippedOp[] = repairs.skipped.map(entry => ({ ...entry, kind: 'discharge' }));
   const applied = { admissions: 0, updates: 0, moves: 0, discharges: 0 };
   const effectiveDiff = filterRecordedOutcomeActions(current, diff);
@@ -244,11 +246,15 @@ export const applyCensusImportDiff = (
     applied[key] += collisionResult.applied[key];
   }
   const collisionReceipts = collisionResult.resolutionReceipts;
+  const consumed = new Set(collisionResult.consumedDischarges);
+  const retained = new Set(
+    effectiveDiff.retainedBedCollisionResolutions?.map(r => r.selectedEpisodeId)
+  );
   // Discharges: vacate the bed and append the matching movement record.
   for (const entry of effectiveDiff.discharges) {
     // An applied collision choice overrides older discharge evidence.
     if (
-      collisionResult.consumedDischarges.includes(entry) ||
+      consumed.has(entry) ||
       collisionApply.isDischargeOverriddenByCollisionReview(effectiveDiff, entry, collisionReceipts)
     )
       continue;
@@ -262,13 +268,8 @@ export const applyCensusImportDiff = (
       });
       continue;
     }
-    if (
-      effectiveDiff.retainedBedCollisionResolutions?.some(
-        receipt => receipt.selectedEpisodeId === subject.clinicalEpisodeId
-      )
-    ) {
+    if (subject.clinicalEpisodeId !== undefined && retained.has(subject.clinicalEpisodeId))
       continue;
-    }
     delete nextBeds[entry.bedId];
     // A discharge whose official island day is EARLIER than this census day: the bed is vacated here
     // (the patient really left before today), but its movement record belongs to that previous day —
@@ -281,7 +282,7 @@ export const applyCensusImportDiff = (
     else if (entry.kind === 'traslado') transfers.push(buildTransfer(subject, entry, current, ctx));
     else {
       const independentCribDeparture = hasIndependentClinicalCribOutcome(
-        { ...current, discharges, transfers, cma },
+        outcomes,
         effectiveDiff.reportEgresos,
         subject.clinicalCrib
       );
@@ -318,7 +319,7 @@ export const applyCensusImportDiff = (
     if (egreso.correctedDay && egreso.correctedDay !== recordDay) continue;
     // Check the growing outcome arrays, not just the pre-sync record: another path in this
     // same application may already have written this exact episode.
-    if (hasRecordedReportOutcome({ ...current, discharges, transfers, cma }, egreso)) continue;
+    if (hasRecordedReportOutcome(outcomes, egreso)) continue;
     const currentCrib =
       egreso.fromClinicalCrib && egreso.encounterId
         ? Object.entries(current.beds).find(
@@ -394,13 +395,12 @@ export const applyCensusImportDiff = (
   }
 
   // 4) Updates: merge only the changed Rayen-sourced fields, preserving app-managed data.
+  // A dependent change must not follow a failed placement onto another occupant.
+  const failedPlacements = new Set(
+    skipped.filter(op => op.kind === 'move' || op.kind === 'admission').map(op => op.bedId)
+  );
   for (const entry of effectiveDiff.updates) {
-    // A crib or other dependent change must not follow a failed placement onto another occupant.
-    if (
-      skipped.some(
-        op => op.bedId === entry.bedId && (op.kind === 'move' || op.kind === 'admission')
-      )
-    ) {
+    if (failedPlacements.has(entry.bedId)) {
       skipped.push({
         kind: 'update',
         bedId: entry.bedId,
@@ -433,15 +433,12 @@ export const applyCensusImportDiff = (
   ];
 
   const record: DailyRecord = {
-    ...current,
+    ...outcomes,
     beds: nextBeds,
     activeExtraBeds: [...new Set(activeExtraBeds)],
-    discharges,
-    transfers,
-    cma,
     rayenBedCollisionResolutions: mergeRayenBedCollisionResolutionReceipts(
       current.rayenBedCollisionResolutions ?? [],
-      collisionResult.resolutionReceipts
+      collisionReceipts
     ),
     lastUpdated: ctx.now.toISOString(),
   };

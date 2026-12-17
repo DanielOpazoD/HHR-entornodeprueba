@@ -5,7 +5,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
-import { neonatalMaternalLookupRut } from '@/features/rayen-import/domain/neonatalMaternalLookupIdentity';
+import {
+  createMaternalLookup,
+  neonatalMaternalLookupRut,
+} from '@/features/rayen-import/domain/neonatalMaternalLookupIdentity';
 import {
   encounter,
   newborn,
@@ -14,6 +17,21 @@ import {
   snapshotOf,
   REFERENCE,
 } from './clinicalCribDischargePromotion.fixtures';
+
+it('counts distinct maternal episodes per RUN and keeps ambiguous numbers out of newborn identity', () => {
+  const mother = encounter({ run: '123456785' });
+  const current = recordWith(mother, newborn());
+  const local = current.beds.H5C1;
+  local.rut = '12.345.678-5';
+  const passport = encounter({ encounterId: 'OTHER', run: 'A123456785' });
+  const lookup = createMaternalLookup(current, [mother, passport]);
+  expect(lookup('NEWBORN', mother.run)).toEqual({ rut: local.rut });
+  expect(lookup(mother.encounterId, mother.run)).toBeUndefined();
+  expect(lookup('NEWBORN', passport.run)).toBeUndefined();
+  const ambiguous = createMaternalLookup(current, [mother, { ...mother, encounterId: 'SECOND' }]);
+  expect(ambiguous('NEWBORN', mother.run)).toStrictEqual({ rut: undefined });
+  expect(ambiguous('SECOND', mother.run)).toEqual({ rut: local.rut });
+});
 
 // The census day is a hospital day: a computer far from Rapa Nui must reach the same decisions.
 describe.each(['UTC', 'Pacific/Easter', 'Pacific/Auckland', 'Pacific/Kiritimati'])(

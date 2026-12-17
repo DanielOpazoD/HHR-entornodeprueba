@@ -6,7 +6,7 @@ import {
 } from '@/constants/clinicalMovementConstants';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
-import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowCommandHandlers';
+import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowInputHandlers';
 import { usePatientRowUiState } from '@/features/census/components/patient-row/usePatientRowUiState';
 import { MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { usePatientMovementUndoExecutor } from '@/features/census/hooks/usePatientMovementExecutors';

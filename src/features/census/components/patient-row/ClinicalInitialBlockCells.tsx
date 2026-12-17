@@ -1,14 +1,14 @@
 import type { PatientData, GinecobstetriciaType } from '@/types/domain/patient';
 
 import { buildPatientRowSaveScopeKey } from '@/features/census/controllers/patientRowInputController';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { DiagnosisCodeBadge } from './DiagnosisCodeBadge';
 import { Settings2, X } from 'lucide-react';
 
 import type { PatientInputChangeHandlers } from '@/features/census/components/patient-row/inputCellTypes';
-import { resolveDeliveryRoutePopoverPosition } from '@/features/census/controllers/deliveryRoutePopoverController';
+import { useObstetricPopover } from './useObstetricPopover';
 import {
   buildGinecobstetriciaTypePatch,
   isGinecobstetriciaSpecialty,
@@ -16,9 +16,6 @@ import {
   resolveGinecobstetriciaBadgeClassName,
   resolveGinecobstetriciaBadgeTitle,
 } from '@/shared/census/ginecobstetriciaClassification';
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
-import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
-
 import { ClinicalInitialBlockEditor } from './ClinicalInitialBlockEditor';
 import { usePatientRowSaveState } from './usePatientRowSaveState';
 import { DeliveryRoutePopover } from './DeliveryRoutePopover';
@@ -33,7 +30,7 @@ interface ClinicalInitialBlockCellsProps {
 
 interface GinecobstetriciaSubtypeControlProps {
   data: PatientData;
-  currentDateString?: string;
+  scopeKey: string;
   disabled: boolean;
   onMultipleUpdate?: PatientInputChangeHandlers['multiple'];
 }
@@ -42,49 +39,17 @@ const GINECOB_SUBTYPE_POPOVER_WIDTH = 240;
 
 const GinecobstetriciaSubtypeControl: React.FC<GinecobstetriciaSubtypeControlProps> = ({
   data,
-  currentDateString,
+  scopeKey,
   disabled,
   onMultipleUpdate,
 }) => {
-  const saveState = usePatientRowSaveState(buildPatientRowSaveScopeKey(currentDateString, data));
-  const [isOpen, setIsOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  const closePopover = useCallback(() => {
-    setIsOpen(false);
-  }, []);
-
-  const resolvePosition = useCallback(() => {
-    if (!buttonRef.current) return null;
-
-    return resolveDeliveryRoutePopoverPosition({
-      buttonRect: buttonRef.current.getBoundingClientRect(),
+  const saveState = usePatientRowSaveState(scopeKey);
+  const { isOpen, buttonRef, popoverRef, position, closePopover, togglePopover } =
+    useObstetricPopover({
+      disabled,
       panelWidth: GINECOB_SUBTYPE_POPOVER_WIDTH,
-      viewportWidth: defaultBrowserWindowRuntime.getViewportWidth(),
       offsetY: 8,
     });
-  }, []);
-
-  const { position, updatePosition } = usePortalPopoverRuntime({
-    isOpen,
-    anchorRef: buttonRef,
-    popoverRef,
-    initialPosition: { top: 0, left: 0 },
-    resolvePosition,
-    onClose: closePopover,
-  });
-
-  const togglePopover = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (disabled) return;
-      updatePosition();
-      setIsOpen(current => !current);
-    },
-    [disabled, updatePosition]
-  );
 
   const handleSubtypeSelect = useCallback(
     async (ginecobstetriciaType: GinecobstetriciaType) => {
@@ -180,6 +145,12 @@ const GinecobstetriciaSubtypeControl: React.FC<GinecobstetriciaSubtypeControlPro
   );
 };
 
+const diagnosisLayout = {
+  delivery: { badge: 'right-16', padding: 'pr-14', withCode: 'pr-32' },
+  subtype: { badge: 'right-9', padding: 'pr-8', withCode: 'pr-28' },
+  plain: { badge: 'right-1', padding: undefined, withCode: 'pr-16' },
+};
+
 export const ClinicalInitialBlockCells: React.FC<ClinicalInitialBlockCellsProps> = ({
   data,
   currentDateString,
@@ -187,47 +158,31 @@ export const ClinicalInitialBlockCells: React.FC<ClinicalInitialBlockCellsProps>
   onMultipleUpdate,
   onDeliveryRouteChange,
 }) => {
+  const scopeKey = buildPatientRowSaveScopeKey(currentDateString, data);
   const isGinecobstetricia = isGinecobstetriciaSpecialty(data.specialty);
   const canShowDeliveryRoute =
     isGinecobstetricia && isObstetricGinecobstetricia(data.ginecobstetriciaType);
-  const diagnosisRightPadding = data.cie10Code
-    ? canShowDeliveryRoute
-      ? 'pr-32'
-      : isGinecobstetricia
-        ? 'pr-28'
-        : 'pr-16'
-    : canShowDeliveryRoute
-      ? 'pr-14'
-      : isGinecobstetricia
-        ? 'pr-8'
-        : undefined;
+  const position = canShowDeliveryRoute ? 'delivery' : isGinecobstetricia ? 'subtype' : 'plain';
+  const { badge, padding, withCode } = diagnosisLayout[position];
 
-  // Rediseño 2026: la Especialidad ya no es una columna — se muestra como texto junto a la fecha de
-  // ingreso (PatientIdentityCell) y se sigue editando desde este editor de Diagnóstico. Los controles
-  // obstétricos (subtipo Gineco + vía del parto) se mudan aquí, a la celda de Diagnóstico.
   return (
     <td className="census-diagnosis-cell py-0.5 px-1 border-r border-slate-200 min-w-[160px]">
-      <div className="relative">
+      <div key={scopeKey} className="relative">
         <ClinicalInitialBlockEditor
-          key={`diagnosis:${buildPatientRowSaveScopeKey(currentDateString, data)}`}
           currentDateString={currentDateString}
           data={data}
-          diagnosisPaddingClassName={diagnosisRightPadding}
+          diagnosisPaddingClassName={data.cie10Code ? withCode : padding}
           readOnly={readOnly}
           onMultipleUpdate={onMultipleUpdate}
         />
         <DiagnosisCodeBadge
           code={data.cie10Code}
           description={data.cie10Description || data.pathology}
-          className={clsx(
-            'absolute top-1/2 z-10 -translate-y-1/2',
-            canShowDeliveryRoute ? 'right-16' : isGinecobstetricia ? 'right-9' : 'right-1'
-          )}
+          className={clsx('absolute top-1/2 z-10 -translate-y-1/2', badge)}
         />
         {isGinecobstetricia && (
           <GinecobstetriciaSubtypeControl
-            key={`obstetric-subtype:${buildPatientRowSaveScopeKey(currentDateString, data)}`}
-            currentDateString={currentDateString}
+            scopeKey={scopeKey}
             data={data}
             disabled={readOnly}
             onMultipleUpdate={onMultipleUpdate}

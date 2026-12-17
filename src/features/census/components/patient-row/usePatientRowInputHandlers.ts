@@ -1,8 +1,14 @@
-import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { registerPendingCensusEdit } from '@/hooks/useCensusSyncProtection';
 import type { CesareanLabor, DeliveryRoute, PatientData } from '@/types/domain/patient';
 
-import type { PatientRowSaveResult } from './inputCellTypes';
+import type {
+  PatientRowSaveResult,
+  CheckHandler,
+  DebouncedTextHandler,
+  EventTextHandler,
+  DeviceHandlers,
+} from './inputCellTypes';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import type {
@@ -16,7 +22,37 @@ import {
   buildPatientRowSaveScopeKey,
   resolveNextDocumentType,
 } from '@/features/census/controllers/patientRowInputController';
-import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowCommandHandlers';
+
+interface PatientRowCommands {
+  handleTextChange: EventTextHandler;
+  handleTextValueChange: DebouncedTextHandler;
+  handleCheckboxChange: CheckHandler;
+  handleDevicesChange: DeviceHandlers['onDevicesChange'];
+  handleDeviceDetailsChange: DeviceHandlers['onDeviceDetailsChange'];
+  handleDeviceHistoryChange: DeviceHandlers['onDeviceHistoryChange'];
+  handleDemographicsSave: (fields: PatientRowPatientPatch) => PatientRowSaveResult;
+}
+
+export const usePatientRowCommandHandlers = ({
+  updateField,
+  updateMultiple,
+}: {
+  updateField: (field: PatientRowPatientField, value: PatientFieldValue) => void;
+  updateMultiple: PatientRowCommands['handleDemographicsSave'];
+}) => {
+  const inputs = useMemo<Omit<PatientRowCommands, 'handleDemographicsSave'>>(
+    () => ({
+      handleTextChange: field => event => updateField(field, event.target.value),
+      handleTextValueChange: field => value => updateField(field, value),
+      handleCheckboxChange: field => event => updateField(field, event.target.checked),
+      handleDevicesChange: devices => updateField('devices', devices),
+      handleDeviceDetailsChange: details => updateField('deviceDetails', details),
+      handleDeviceHistoryChange: history => updateField('deviceInstanceHistory', history),
+    }),
+    [updateField]
+  );
+  return { ...inputs, handleDemographicsSave: updateMultiple };
+};
 
 const scheduleHarmonizeIfSaved = (
   result: PatientRowSaveResult,
@@ -28,7 +64,7 @@ const scheduleHarmonizeIfSaved = (
   }
 ) => {
   if (result === false || isClinicalSubmission(params.updatedFields)) return;
-  const current = sessionEpochGuard();
+  const { isCurrent: current } = guardAuthoringSession();
   void Promise.resolve(result)
     .then(async saved => {
       if (saved === false || !current()) return;
@@ -40,8 +76,13 @@ const scheduleHarmonizeIfSaved = (
 };
 
 const CLINICAL_INITIAL_BLOCK_COALESCE_MS = 400;
-const hasPatientRowPatchFields = (fields: PatientRowPatientPatch): boolean =>
-  Object.keys(fields).length > 0;
+const SPECIALTY_DERIVED_FIELDS = [
+  'secondarySpecialty',
+  'ginecobstetriciaType',
+  'deliveryRoute',
+  'deliveryDate',
+  'deliveryCesareanLabor',
+] as const;
 const CLINICAL_SUBMISSION_FIELDS = new Set([
   'specialty',
   'pathology',
@@ -52,67 +93,48 @@ const CLINICAL_SUBMISSION_FIELDS = new Set([
   'treatingPhysicianId',
   'treatingPhysicianName',
   'dismissedTreatingPhysician',
-  'secondarySpecialty',
-  'ginecobstetriciaType',
-  'deliveryRoute',
-  'deliveryDate',
-  'deliveryCesareanLabor',
+  ...SPECIALTY_DERIVED_FIELDS,
 ]);
 
 const isClinicalSubmission = (fields: PatientRowPatientPatch) =>
   Object.keys(fields).every(field => CLINICAL_SUBMISSION_FIELDS.has(field));
 
-interface UsePatientRowMainInputHandlersParams {
-  bedId: string;
-  currentDateString: string;
-  data: PatientData;
-  documentType?: PatientRowPatientDocumentType;
-  updatePatient: (bedId: string, field: PatientRowPatientField, value: PatientFieldValue) => void;
-  updatePatientMultiple: (bedId: string, fields: PatientRowPatientPatch) => PatientRowSaveResult;
-}
-
-interface UsePatientRowCribInputHandlersParams {
+interface RowScope {
   bedId: string;
   currentDateString: string;
   data?: PatientData;
-  updateClinicalCrib: (
-    bedId: string,
-    field: PatientRowPatientField,
-    value: PatientFieldValue
-  ) => void;
-  updateClinicalCribMultiple: (
-    bedId: string,
-    fields: PatientRowPatientPatch
-  ) => PatientRowSaveResult;
+}
+type UpdateField = (bedId: string, field: PatientRowPatientField, value: PatientFieldValue) => void;
+type UpdateFields = (bedId: string, fields: PatientRowPatientPatch) => PatientRowSaveResult;
+
+interface UsePatientRowMainInputHandlersParams extends RowScope {
+  data: PatientData;
+  documentType?: PatientRowPatientDocumentType;
+  updatePatient: UpdateField;
+  updatePatientMultiple: UpdateFields;
+}
+interface UsePatientRowCribInputHandlersParams extends RowScope {
+  updateClinicalCrib: UpdateField;
+  updateClinicalCribMultiple: UpdateFields;
 }
 
-interface UsePatientRowUpdateAdapterParams {
-  bedId: string;
-  updateSingle: (bedId: string, field: PatientRowPatientField, value: PatientFieldValue) => void;
-  updateMany: (bedId: string, fields: PatientRowPatientPatch) => PatientRowSaveResult;
-  coalesceClinicalInitialBlock?: boolean;
-  scopeKey: string;
-}
-
-const usePatientRowUpdateAdapter = ({
-  bedId,
-  updateSingle,
-  updateMany,
-  coalesceClinicalInitialBlock = false,
-  scopeKey,
-}: UsePatientRowUpdateAdapterParams) => {
+const useRowInputs = (
+  { bedId, currentDateString, data }: RowScope,
+  updateSingle: UpdateField,
+  updateMany: UpdateFields,
+  isCrib = false
+) => {
+  const scopeKey = buildPatientRowSaveScopeKey(currentDateString, data, bedId, isCrib);
   const currentScopeRef = useRef<string | null>(scopeKey);
-  useLayoutEffect(() => {
-    currentScopeRef.current = scopeKey;
-  }, [scopeKey]);
   const updateManyRef = useRef(updateMany);
   useLayoutEffect(() => {
+    currentScopeRef.current = scopeKey;
     updateManyRef.current = updateMany;
-  }, [updateMany]);
+  }, [scopeKey, updateMany]);
 
   // Only the main row's inline diagnosis waits for typing to stop.
   const diagnosis = useMemo(() => {
-    if (!coalesceClinicalInitialBlock) return;
+    if (isCrib) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let draft: PatientRowPatientPatch | undefined;
     let unregister: (() => void) | undefined;
@@ -144,23 +166,19 @@ const usePatientRowUpdateAdapter = ({
       timer = setTimeout(flush, CLINICAL_INITIAL_BLOCK_COALESCE_MS);
     };
     return { queue, flush, cancel };
-  }, [bedId, scopeKey, coalesceClinicalInitialBlock]);
+  }, [bedId, scopeKey, isCrib]);
 
-  useEffect(
-    () => () => {
-      void diagnosis?.flush();
-    },
-    [diagnosis]
-  );
   useEffect(() => {
     currentScopeRef.current = scopeKey;
     return () => {
+      // A replacement already owns the ref on a scope change. Flush only for the outgoing owner.
+      void diagnosis?.flush();
       if (currentScopeRef.current === scopeKey) currentScopeRef.current = null;
     };
-  }, [scopeKey]);
+  }, [scopeKey, diagnosis]);
 
-  const updateField = useMemo(() => {
-    return (field: PatientRowPatientField, value: PatientFieldValue) => {
+  const updateField = useCallback(
+    (field: PatientRowPatientField, value: PatientFieldValue) => {
       if (currentScopeRef.current !== scopeKey) return;
       if (field === 'specialty') {
         void updateMany(bedId, { specialty: value as PatientData['specialty'] });
@@ -171,11 +189,12 @@ const usePatientRowUpdateAdapter = ({
         return;
       }
       diagnosis.queue({ pathology: value as PatientData['pathology'] });
-    };
-  }, [bedId, scopeKey, diagnosis, updateMany, updateSingle]);
+    },
+    [bedId, scopeKey, diagnosis, updateMany, updateSingle]
+  );
 
-  const updateMultiple = useMemo(() => {
-    return (fields: PatientRowPatientPatch): PatientRowSaveResult => {
+  const updateMultiple = useCallback(
+    (fields: PatientRowPatientPatch): PatientRowSaveResult => {
       if (currentScopeRef.current !== scopeKey) return false;
       // A submitted diagnosis supersedes any older inline draft still waiting for its timer.
       if (Object.prototype.hasOwnProperty.call(fields, 'pathology')) {
@@ -188,48 +207,46 @@ const usePatientRowUpdateAdapter = ({
       }
       const { specialty, ...remainingFields } = fields;
       // The authority applies these derived clears atomically with the scalar decision.
-      for (const key of [
-        'secondarySpecialty',
-        'ginecobstetriciaType',
-        'deliveryRoute',
-        'deliveryDate',
-        'deliveryCesareanLabor',
-      ] as const) {
+      for (const key of SPECIALTY_DERIVED_FIELDS) {
         if (remainingFields[key] === undefined) delete remainingFields[key];
       }
       return (async () => {
+        const author = guardAuthoringSession();
         const saved = await updateMany(bedId, { specialty });
-        if (saved !== true || currentScopeRef.current !== scopeKey) return false;
-        if (!hasPatientRowPatchFields(remainingFields)) return true;
-        return (await updateMany(bedId, remainingFields)) === true;
+        if (saved !== true || currentScopeRef.current !== scopeKey || !author.isCurrent())
+          return false;
+        if (!Object.keys(remainingFields).length) return true;
+        return (await updateManyRef.current(bedId, remainingFields)) === true;
       })();
-    };
-  }, [bedId, scopeKey, diagnosis, updateMany]);
+    },
+    [bedId, scopeKey, diagnosis, updateMany]
+  );
 
-  return {
-    updateField,
-    updateMultiple,
-  };
+  const saveDemographics = useCallback(
+    (updatedFields: PatientRowPatientPatch) => {
+      const result = updateMultiple(updatedFields);
+      if (data)
+        scheduleHarmonizeIfSaved(result, {
+          currentDate: currentDateString,
+          sourcePatient: data,
+          updatedFields,
+          ...(isCrib ? { isClinicalCribPatient: true } : {}),
+        });
+      return result;
+    },
+    [updateMultiple, currentDateString, data, isCrib]
+  );
+  const commands = usePatientRowCommandHandlers({ updateField, updateMultiple: saveDemographics });
+  return { commands, updateField, updateMultiple };
 };
 
-export const usePatientRowMainInputHandlers = ({
-  bedId,
-  currentDateString,
-  data,
-  documentType,
-  updatePatient,
-  updatePatientMultiple,
-}: UsePatientRowMainInputHandlersParams) => {
-  const { updateField, updateMultiple } = usePatientRowUpdateAdapter({
-    bedId,
-    updateSingle: updatePatient,
-    updateMany: updatePatientMultiple,
-    coalesceClinicalInitialBlock: true,
-    scopeKey: buildPatientRowSaveScopeKey(currentDateString, data, bedId),
-  });
-
-  const commandHandlers = usePatientRowCommandHandlers({ updateField, updateMultiple });
-
+export const usePatientRowMainInputHandlers = (params: UsePatientRowMainInputHandlersParams) => {
+  const { documentType, updatePatient, updatePatientMultiple } = params;
+  const { commands, updateField, updateMultiple } = useRowInputs(
+    params,
+    updatePatient,
+    updatePatientMultiple
+  );
   const toggleDocumentType = useCallback(() => {
     const nextDocumentType = resolveNextDocumentType(documentType);
     updateField('documentType', nextDocumentType);
@@ -246,68 +263,27 @@ export const usePatientRowMainInputHandlers = ({
     [updateMultiple]
   );
 
-  const handleDemographicsSave = useCallback(
-    (updatedFields: PatientRowPatientPatch) => {
-      const result = commandHandlers.handleDemographicsSave(updatedFields);
-      scheduleHarmonizeIfSaved(result, {
-        currentDate: currentDateString,
-        sourcePatient: data,
-        updatedFields,
-      });
-      return result;
-    },
-    [commandHandlers, currentDateString, data]
-  );
-
   return {
-    ...commandHandlers,
-    handleDemographicsSave,
+    ...commands,
     toggleDocumentType,
     handleDeliveryRouteChange,
   };
 };
 
-export const usePatientRowCribInputHandlers = ({
-  bedId,
-  currentDateString,
-  data,
-  updateClinicalCrib,
-  updateClinicalCribMultiple,
-}: UsePatientRowCribInputHandlersParams) => {
-  const { updateField, updateMultiple } = usePatientRowUpdateAdapter({
-    bedId,
-    updateSingle: updateClinicalCrib,
-    updateMany: updateClinicalCribMultiple,
-    scopeKey: buildPatientRowSaveScopeKey(currentDateString, data, bedId, true),
-  });
-
-  const commandHandlers = usePatientRowCommandHandlers({ updateField, updateMultiple });
-
-  const handleCribDemographicsSave = useCallback(
-    (updatedFields: PatientRowPatientPatch) => {
-      const result = commandHandlers.handleDemographicsSave(updatedFields);
-      if (!data) {
-        return result;
-      }
-
-      scheduleHarmonizeIfSaved(result, {
-        currentDate: currentDateString,
-        sourcePatient: data,
-        updatedFields,
-        isClinicalCribPatient: true,
-      });
-      return result;
-    },
-    [commandHandlers, currentDateString, data]
+export const usePatientRowCribInputHandlers = (params: UsePatientRowCribInputHandlersParams) => {
+  const { commands } = useRowInputs(
+    params,
+    params.updateClinicalCrib,
+    params.updateClinicalCribMultiple,
+    true
   );
-
   return {
-    handleCribTextChange: commandHandlers.handleTextChange,
-    handleCribTextValueChange: commandHandlers.handleTextValueChange,
-    handleCribCheckboxChange: commandHandlers.handleCheckboxChange,
-    handleCribDevicesChange: commandHandlers.handleDevicesChange,
-    handleCribDeviceDetailsChange: commandHandlers.handleDeviceDetailsChange,
-    handleCribDeviceHistoryChange: commandHandlers.handleDeviceHistoryChange,
-    handleCribDemographicsSave,
+    handleCribTextChange: commands.handleTextChange,
+    handleCribTextValueChange: commands.handleTextValueChange,
+    handleCribCheckboxChange: commands.handleCheckboxChange,
+    handleCribDevicesChange: commands.handleDevicesChange,
+    handleCribDeviceDetailsChange: commands.handleDeviceDetailsChange,
+    handleCribDeviceHistoryChange: commands.handleDeviceHistoryChange,
+    handleCribDemographicsSave: commands.handleDemographicsSave,
   };
 };

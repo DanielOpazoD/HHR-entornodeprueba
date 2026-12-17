@@ -55,8 +55,8 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
   const [open, setOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [confirmMemory, setConfirmMemory] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<'error' | 'success'>();
+  const [memory, setMemory] = useState<'saving' | 'success' | 'error'>();
+  const busy = memory === 'saving';
   const anchorRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const operationGenerationRef = useRef(0);
@@ -75,9 +75,8 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- focus must leave the popover before it closes
     setOpen(false);
     setToolsOpen(false);
-    setMessage(undefined);
+    setMemory(undefined);
     setConfirmMemory(false);
-    setBusy(false);
   }, [scopeKey]);
 
   const closePopover = useCallback(() => {
@@ -125,15 +124,14 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
   const choiceDisabled = readOnly || busy || manualSave.isSaving || !canChoose;
 
   const select = async (value: string): Promise<void> => {
-    if (!canChoose || readOnly) return;
+    if (choiceDisabled) return;
     if (await manualSave.save(() => onAssign(value))) closePopover();
   };
 
   const remember = async (): Promise<void> => {
-    if (readOnly || !scope || !assigned || !cie10Code || !decision?.decisionId || busy) return;
+    if (choiceDisabled || !scope || !assigned || !cie10Code || !decision?.decisionId) return;
     const generation = operationGenerationRef.current;
-    setBusy(true);
-    setMessage(undefined);
+    setMemory('saving');
     try {
       const { publishSpecialtyMemory } =
         await import('@/features/census/services/specialtyJevClient');
@@ -145,11 +143,9 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
       );
       if (operationGenerationRef.current !== generation) return;
       setConfirmMemory(false);
-      setMessage('success');
+      setMemory('success');
     } catch {
-      if (operationGenerationRef.current === generation) setMessage('error');
-    } finally {
-      if (operationGenerationRef.current === generation) setBusy(false);
+      if (operationGenerationRef.current === generation) setMemory('error');
     }
   };
 
@@ -279,7 +275,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                 scope &&
                 cie10Code && (
                   <SpecialtyMemoryControls
-                    busy={readOnly || busy}
+                    busy={choiceDisabled}
                     confirmMemory={confirmMemory}
                     onConfirmChange={setConfirmMemory}
                     onRemember={() => void remember()}
@@ -290,15 +286,15 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                   No se pudo confirmar el cambio. Revisa el dato e inténtalo de nuevo.
                 </p>
               )}
-              {message && (
+              {memory && !busy && (
                 <p
-                  role={message === 'error' ? 'alert' : 'status'}
+                  role={memory === 'error' ? 'alert' : 'status'}
                   className={clsx(
                     'px-1.5 py-1 text-[11px]',
-                    message === 'success' ? 'text-emerald-700' : 'text-red-700'
+                    memory === 'success' ? 'text-emerald-700' : 'text-red-700'
                   )}
                 >
-                  {message === 'success'
+                  {memory === 'success'
                     ? 'Memoria publicada. Se aplicará sólo si está habilitada y no hay reglas en conflicto.'
                     : 'No se publicó la regla. Revisa el código CIE-10, permisos y versión del catálogo.'}
                 </p>
