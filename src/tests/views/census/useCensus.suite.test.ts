@@ -22,16 +22,16 @@ describe('useCensusActionStateStore', () => {
     it('exposes default action/discharge/transfer state', () => {
       const { result } = renderHook(() => useCensusActionStateStore());
 
-      expect(result.current.actionState).toEqual({
+      expect(result.current.stateValue.actionState).toEqual({
         type: null,
         sourceBedId: null,
         targetBedId: null,
       });
-      expect(result.current.dischargeState).toMatchObject({
+      expect(result.current.stateValue.dischargeState).toMatchObject({
         bedId: null,
         isOpen: false,
       });
-      expect(result.current.transferState).toMatchObject({
+      expect(result.current.stateValue.transferState).toMatchObject({
         bedId: null,
         isOpen: false,
       });
@@ -57,14 +57,14 @@ describe('useCensusActionStateStore', () => {
         result.current.handleEditTransfer(transfer);
       });
 
-      expect(result.current.dischargeState).toMatchObject({
+      expect(result.current.stateValue.dischargeState).toMatchObject({
         recordId: 'd-1',
         isOpen: true,
         status: 'Vivo',
         type: 'Voluntaria',
         time: '11:00',
       });
-      expect(result.current.transferState).toMatchObject({
+      expect(result.current.stateValue.transferState).toMatchObject({
         recordId: 't-1',
         isOpen: true,
         evacuationMethod: 'Aerocardal',

@@ -8,6 +8,7 @@ import { closeTransferModalState } from '@/features/census/controllers/censusMod
 import { executeTransferController } from '@/features/census/controllers/censusActionRuntimeController';
 import {
   buildTransferErrorNotification,
+  getStaleReviewNotification,
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
@@ -65,6 +66,13 @@ export const useCensusTransferCommand = ({
   const createdByEmail = currentUser?.email ?? 'census-auto@local';
 
   return useCensusModalCommand<TransferExecutionInput>(async data => {
+    const notifyTargetChanged = () =>
+      notifyError(
+        buildTransferErrorNotification(
+          'TRANSFER_TARGET_MISSING',
+          'La identidad o el episodio de la cama cambió. Revisa el paciente antes de continuar.'
+        )
+      );
     const transferState = transferStateRef.current;
     const record = recordRef.current;
     const bedId = transferState.bedId;
@@ -73,12 +81,7 @@ export const useCensusTransferCommand = ({
       data?.preparedPaperwork &&
       (!patient || getTransferPaperworkSubject(patient) !== data.preparedPaperwork.subject)
     ) {
-      notifyError(
-        buildTransferErrorNotification(
-          'TRANSFER_TARGET_MISSING',
-          'La identidad o el episodio de la cama cambió. Revisa el paciente antes de continuar.'
-        )
-      );
+      notifyTargetChanged();
       return;
     }
     const destinationHospital = resolveTransferDestinationHospital(
@@ -105,12 +108,7 @@ export const useCensusTransferCommand = ({
       const live = recordRef.current;
       const livePatient = live?.date === record.date ? live.beds[bedId] : undefined;
       if (!livePatient || getTransferPaperworkSubject(livePatient) !== subject) {
-        notifyError(
-          buildTransferErrorNotification(
-            'TRANSFER_TARGET_MISSING',
-            'La identidad o el episodio de la cama cambió. Revisa el paciente antes de continuar.'
-          )
-        );
+        notifyTargetChanged();
         return;
       }
       const draft = preferRecentTransferPaperwork(
@@ -121,30 +119,9 @@ export const useCensusTransferCommand = ({
         transferData = { ...data, preparedPaperwork: { hospitalId: pack.id, subject, draft } };
       }
     }
-    const recordTransferCriticalAction = (
-      outcome: 'success' | 'failed',
-      issues?: string[],
-      context?: Record<string, unknown>
-    ) => {
-      recordCriticalClinicalAction({
-        category: 'daily_record',
-        action: 'census_transfer_created',
-        outcome,
-        clinicalDate: record?.date,
-        bedId: bedId ?? undefined,
-        patientRut: patient?.rut,
-        userId: createdByEmail,
-        issues,
-        context,
-      });
-    };
-
-    const reviewGuard = transferStateRef.current.reviewGuard;
-    if (reviewGuard && !transferStateRef.current.recordId && !reviewGuard()) {
-      notifyError({
-        title: 'El censo cambió',
-        message: 'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
-      });
+    const staleReview = getStaleReviewNotification(transferState);
+    if (staleReview) {
+      notifyError(staleReview);
       setTransferState(closeTransferModalState);
       return;
     }
@@ -159,18 +136,23 @@ export const useCensusTransferCommand = ({
       },
     });
 
+    recordCriticalClinicalAction({
+      category: 'daily_record',
+      action: 'census_transfer_created',
+      outcome: result.ok ? 'success' : 'failed',
+      clinicalDate: record?.date,
+      bedId: bedId ?? undefined,
+      patientRut: patient?.rut,
+      userId: createdByEmail,
+      context: result.ok
+        ? { destinationHospital, linkedTransferRequestId: transferState.recordId }
+        : { errorCode: result.error.code },
+      issues: result.ok ? undefined : [result.error.message],
+    });
     if (!result.ok) {
-      recordTransferCriticalAction('failed', [result.error.message], {
-        errorCode: result.error.code,
-      });
       notifyError(buildTransferErrorNotification(result.error.code, result.error.message));
       return;
     }
-
-    recordTransferCriticalAction('success', undefined, {
-      destinationHospital,
-      linkedTransferRequestId: transferState.recordId,
-    });
     setTransferState(closeTransferModalState);
   });
 };

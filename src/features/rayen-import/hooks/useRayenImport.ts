@@ -131,49 +131,6 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     [ensureEngine]
   );
 
-  const refreshStaffingProposal = useCallback<RayenImportEngineValue['refreshStaffingProposal']>(
-    async (...args) => {
-      try {
-        const engine = await ensureEngine();
-        return await engine.refreshStaffingProposal(...args);
-      } catch {
-        return null;
-      }
-    },
-    [ensureEngine]
-  );
-
-  const previewSnapshot = useCallback<RayenImportEngineValue['previewSnapshot']>(
-    async (...args) => {
-      const engine = await ensureEngine();
-      return await engine.previewSnapshot(...args);
-    },
-    [ensureEngine]
-  );
-
-  const confirm = useCallback<RayenImportEngineValue['confirm']>(async (...args) => {
-    if (!engineRef.current) return;
-    return await engineRef.current.confirm(...args);
-  }, []);
-
-  const cancel = useCallback<RayenImportEngineValue['cancel']>(() => {
-    engineRef.current?.cancel();
-  }, []);
-
-  const confirmStaffingProposal = useCallback<RayenImportEngineValue['confirmStaffingProposal']>(
-    async (...args) => {
-      if (!engineRef.current) return false;
-      return await engineRef.current.confirmStaffingProposal(...args);
-    },
-    []
-  );
-
-  const dismissStaffingProposal = useCallback<
-    RayenImportEngineValue['dismissStaffingProposal']
-  >(() => {
-    engineRef.current?.dismissStaffingProposal();
-  }, []);
-
   const engineHost = useMemo<React.ReactNode>(() => {
     if (!host) return null;
     return React.createElement(
@@ -211,13 +168,27 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
       staffingProposal: null,
       isStaffingProposalBusy: false,
       staffingProposalError: null,
-      refreshStaffingProposal,
       triggerImport,
-      previewSnapshot,
-      confirm,
-      cancel,
-      confirmStaffingProposal,
-      dismissStaffingProposal,
+      async refreshStaffingProposal(...args) {
+        try {
+          const engine = await ensureEngine();
+          return await engine.refreshStaffingProposal(...args);
+        } catch {
+          return null;
+        }
+      },
+      async previewSnapshot(...args) {
+        const engine = await ensureEngine();
+        return engine.previewSnapshot(...args);
+      },
+      async confirm(...args) {
+        return engineRef.current?.confirm(...args);
+      },
+      cancel: () => engineRef.current?.cancel(),
+      async confirmStaffingProposal(...args) {
+        return engineRef.current?.confirmStaffingProposal(...args) ?? false;
+      },
+      dismissStaffingProposal: () => engineRef.current?.dismissStaffingProposal(),
       engineHost,
     };
   }, [
@@ -227,12 +198,7 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
     mode,
     policyStatus,
     isAdmin,
-    refreshStaffingProposal,
     triggerImport,
-    previewSnapshot,
-    confirm,
-    cancel,
-    confirmStaffingProposal,
-    dismissStaffingProposal,
+    ensureEngine,
   ]);
 };

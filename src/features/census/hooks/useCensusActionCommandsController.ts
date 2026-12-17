@@ -1,61 +1,29 @@
-import type { PatientData } from '@/types/domain/patient';
-
 import { useCallback, useMemo } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
-
-import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import type { CensusActionNotification } from '@/features/census/controllers/censusActionNotificationController';
 import type {
-  DischargeExecutionInput,
-  TransferExecutionInput,
-} from '@/features/census/domain/movements/contracts';
-import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
+  CensusActionCommandsContextType,
+  CensusActionStateContextType,
+} from '../types/censusActionContextTypes';
+import type { CensusActionNotification } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
 import { useCensusDischargeCommand } from '@/features/census/hooks/useCensusDischargeCommand';
 import { useCensusMoveOrCopyCommand } from '@/features/census/hooks/useCensusMoveOrCopyCommand';
 import { useCensusRowActionCommand } from '@/features/census/hooks/useCensusRowActionCommand';
 import { useCensusTransferCommand } from '@/features/census/hooks/useCensusTransferCommand';
 
-interface UseCensusActionCommandsControllerParams extends CensusActionRuntimeRefs {
-  setActionState: Dispatch<SetStateAction<ActionState>>;
-  setDischargeState: Dispatch<SetStateAction<DischargeState>>;
-  setTransferState: Dispatch<SetStateAction<TransferState>>;
+interface UseCensusActionCommandsControllerParams
+  extends
+    CensusActionRuntimeRefs,
+    Pick<
+      CensusActionStateContextType,
+      'setActionState' | 'setDischargeState' | 'setTransferState'
+    > {
   getCurrentTime: () => string;
 }
 
-export interface CensusActionCommandsController {
-  executeMoveOrCopy: (targetDate?: string) => void;
-  executeDischarge: (data?: DischargeExecutionInput) => void;
-  executeTransfer: (data?: TransferExecutionInput) => void;
-  handleRowAction: (
-    action: PatientRowAction,
-    bedId: string,
-    patient: PatientData,
-    reviewGuard?: () => boolean
-  ) => void;
-}
-
-export const useCensusActionCommandsController = ({
-  actionStateRef,
-  dischargeStateRef,
-  transferStateRef,
-  recordRef,
-  stabilityRulesRef,
-  clearPatientRef,
-  moveOrCopyPatientRef,
-  addDischargeRef,
-  updateDischargeRef,
-  addTransferRef,
-  updateTransferRef,
-  addCmaRef,
-  copyPatientToDateRef,
-  confirmRef,
-  notifyErrorRef,
-  setActionState,
-  setDischargeState,
-  setTransferState,
-  getCurrentTime,
-}: UseCensusActionCommandsControllerParams): CensusActionCommandsController => {
+export const useCensusActionCommandsController = (
+  params: UseCensusActionCommandsControllerParams
+): Omit<CensusActionCommandsContextType, 'handleEditDischarge' | 'handleEditTransfer'> => {
+  const { notifyErrorRef } = params;
   const notifyError = useCallback(
     ({ title, message }: CensusActionNotification) => {
       notifyErrorRef.current(title, message);
@@ -63,48 +31,11 @@ export const useCensusActionCommandsController = ({
     [notifyErrorRef]
   );
 
-  const handleRowAction = useCensusRowActionCommand({
-    stabilityRulesRef,
-    recordRef,
-    clearPatientRef,
-    addCmaRef,
-    confirmRef,
-    setActionState,
-    setDischargeState,
-    setTransferState,
-    notifyError,
-  });
-
-  const executeMoveOrCopy = useCensusMoveOrCopyCommand({
-    actionStateRef,
-    recordRef,
-    moveOrCopyPatientRef,
-    copyPatientToDateRef,
-    setActionState,
-    notifyError,
-  });
-
-  const executeDischarge = useCensusDischargeCommand({
-    dischargeStateRef,
-    recordRef,
-    stabilityRulesRef,
-    addDischargeRef,
-    updateDischargeRef,
-    setDischargeState,
-    getCurrentTime,
-    notifyError,
-  });
-
-  const executeTransfer = useCensusTransferCommand({
-    transferStateRef,
-    stabilityRulesRef,
-    recordRef,
-    addTransferRef,
-    updateTransferRef,
-    setTransferState,
-    getCurrentTime,
-    notifyError,
-  });
+  const commands = { ...params, notifyError };
+  const handleRowAction = useCensusRowActionCommand(commands);
+  const executeMoveOrCopy = useCensusMoveOrCopyCommand(commands);
+  const executeDischarge = useCensusDischargeCommand(commands);
+  const executeTransfer = useCensusTransferCommand(commands);
 
   return useMemo(
     () => ({

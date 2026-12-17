@@ -11,7 +11,7 @@ interface ClinicalPanelHeadingProps {
   admissionDate?: string;
   censusDate?: string;
   isWide: boolean;
-  onToggleWidth: () => void;
+  onToggleWidth?: () => void;
   onClose: () => void;
 }
 
@@ -59,16 +59,18 @@ export const ClinicalPanelHeading: React.FC<ClinicalPanelHeadingProps> = ({
           </p>
         )}
       </div>
-      <button
-        type="button"
-        onClick={onToggleWidth}
-        aria-pressed={isWide}
-        aria-label={isWide ? 'Reducir panel de lectura' : 'Ampliar panel de lectura'}
-        title={isWide ? 'Reducir lectura' : 'Ampliar lectura'}
-        className="hidden size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:inline-flex focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
-      >
-        {isWide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-      </button>
+      {onToggleWidth && (
+        <button
+          type="button"
+          onClick={onToggleWidth}
+          aria-pressed={isWide}
+          aria-label={isWide ? 'Reducir panel de lectura' : 'Ampliar panel de lectura'}
+          title={isWide ? 'Reducir lectura' : 'Ampliar lectura'}
+          className="hidden size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 sm:inline-flex focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+        >
+          {isWide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
+      )}
       <button
         type="button"
         onClick={onClose}

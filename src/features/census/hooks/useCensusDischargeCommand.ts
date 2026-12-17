@@ -4,6 +4,7 @@ import { closeDischargeModalState } from '@/features/census/controllers/censusMo
 import { executeDischargeController } from '@/features/census/controllers/censusActionRuntimeController';
 import {
   buildDischargeErrorNotification,
+  getStaleReviewNotification,
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
@@ -32,35 +33,17 @@ export const useCensusDischargeCommand = ({
   notifyError,
 }: UseCensusDischargeCommandParams) =>
   useCensusModalCommand<DischargeExecutionInput>(async data => {
-    const recordDischargeCriticalAction = (
-      outcome: 'success' | 'failed',
-      issues?: string[],
-      context?: Record<string, unknown>
-    ) => {
-      const bedId = dischargeStateRef.current.bedId;
-      recordCriticalClinicalAction({
-        category: 'daily_record',
-        action: 'census_discharge_created',
-        outcome,
-        clinicalDate: recordRef.current?.date,
-        bedId: bedId ?? undefined,
-        patientRut: bedId ? recordRef.current?.beds?.[bedId]?.rut : undefined,
-        issues,
-        context,
-      });
-    };
-
-    const reviewGuard = dischargeStateRef.current.reviewGuard;
-    if (reviewGuard && !dischargeStateRef.current.recordId && !reviewGuard()) {
-      notifyError({
-        title: 'El censo cambió',
-        message: 'Vuelve a abrir Resolver y comprueba el paciente antes de registrar el egreso.',
-      });
+    const dischargeState = dischargeStateRef.current;
+    const { bedId } = dischargeState;
+    const record = recordRef.current;
+    const staleReview = getStaleReviewNotification(dischargeState);
+    if (staleReview) {
+      notifyError(staleReview);
       setDischargeState(closeDischargeModalState);
       return;
     }
     const result = executeDischargeController({
-      dischargeState: dischargeStateRef.current,
+      dischargeState,
       data,
       stabilityRules: stabilityRulesRef.current,
       nowTime: getCurrentTime(),
@@ -70,14 +53,19 @@ export const useCensusDischargeCommand = ({
       },
     });
 
+    recordCriticalClinicalAction({
+      category: 'daily_record',
+      action: 'census_discharge_created',
+      outcome: result.ok ? 'success' : 'failed',
+      clinicalDate: record?.date,
+      bedId: bedId ?? undefined,
+      patientRut: bedId ? record?.beds?.[bedId]?.rut : undefined,
+      context: result.ok ? undefined : { errorCode: result.error.code },
+      issues: result.ok ? undefined : [result.error.message],
+    });
     if (!result.ok) {
-      recordDischargeCriticalAction('failed', [result.error.message], {
-        errorCode: result.error.code,
-      });
       notifyError(buildDischargeErrorNotification(result.error.code, result.error.message));
       return;
     }
-
-    recordDischargeCriticalAction('success');
     setDischargeState(closeDischargeModalState);
   });

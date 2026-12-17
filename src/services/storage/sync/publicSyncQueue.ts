@@ -19,7 +19,11 @@ import type {
   SyncQueueTelemetry,
 } from '@/services/storage/sync/syncQueuePorts';
 import type { SyncQueueEnqueueOptions } from '@/services/storage/sync/syncQueueEnqueuePolicy';
-import { authoredOptions, type PublicWriteOptions } from '@/services/session/authoringSession';
+import {
+  authoredOptions,
+  guardAuthoringSession,
+  type PublicWriteOptions,
+} from '@/services/session/authoringSession';
 import type { SyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
 import { classifySyncError, ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { createDomainObservability } from '@/services/observability/domainObservability';
@@ -349,12 +353,13 @@ export const queueDailyRecordSyncTaskWithLocalRecord = async (
 const runQuarantinedSyncTaskAction = async (
   operation: 'sync_queue_quarantine_retry' | 'sync_queue_quarantine_discard',
   taskId: number,
-  action: () => Promise<boolean> | undefined
+  action: (ownerKey: string | null) => Promise<boolean> | undefined
 ): Promise<boolean> => {
+  const { session, isCurrent } = guardAuthoringSession();
   try {
     const applied = await runWithIndexedDbConnectionRecovery(
-      async () => (await action()) === true,
-      { ensureReady: ensureDbReady }
+      async () => isCurrent() && (await action(session.ownerKey)) === true,
+      { ensureReady: ensureDbReady, canRetry: isCurrent }
     );
     recordOperationalTelemetry({
       category: 'sync',
@@ -373,16 +378,18 @@ const runQuarantinedSyncTaskAction = async (
 };
 
 export const retryQuarantinedSyncTask = async (taskId: number): Promise<boolean> => {
-  const applied = await runQuarantinedSyncTaskAction('sync_queue_quarantine_retry', taskId, () =>
-    syncQueueStore.requeueQuarantinedTask?.(taskId, getSyncOwnerKey())
+  const applied = await runQuarantinedSyncTaskAction(
+    'sync_queue_quarantine_retry',
+    taskId,
+    ownerKey => syncQueueStore.requeueQuarantinedTask?.(taskId, ownerKey)
   );
   if (applied) syncQueueEngine.triggerProcessing();
   return applied;
 };
 
 export const discardQuarantinedSyncTask = (taskId: number): Promise<boolean> =>
-  runQuarantinedSyncTaskAction('sync_queue_quarantine_discard', taskId, () =>
-    syncQueueStore.discardQuarantinedTask?.(taskId, getSyncOwnerKey())
+  runQuarantinedSyncTaskAction('sync_queue_quarantine_discard', taskId, ownerKey =>
+    syncQueueStore.discardQuarantinedTask?.(taskId, ownerKey)
   );
 
 export const processSyncQueue = async (options?: ProcessSyncQueueOptions): Promise<void> => {

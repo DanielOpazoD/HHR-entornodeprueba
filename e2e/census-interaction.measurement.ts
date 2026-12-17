@@ -282,6 +282,7 @@ if (process.env.CENSUS_PERF_SMOKE !== '1') {
       const visible = performance.now();
       await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
       await context.setOffline(true);
+      const edit = performance.now();
       const diagnosis = 'SYNTHETIC OFFLINE EDIT';
       await row.getByTitle('Editar diagnóstico', { exact: true }).click();
       await page.getByTestId('clinical-block-pathology-R1').fill(diagnosis);
@@ -305,6 +306,7 @@ if (process.env.CENSUS_PERF_SMOKE !== '1') {
       await expect(page.getByText(diagnosis, { exact: true }).first()).toBeVisible({
         timeout: 6000,
       });
+      const handoff = performance.now();
       const transport = await installSyncQueueTransportHarness(page);
       await expect
         .poll(() => readSyncTask(page))
@@ -321,12 +323,20 @@ if (process.env.CENSUS_PERF_SMOKE !== '1') {
       await expect
         .poll(() => readSyncTask(page), { timeout: 8000, intervals: [40, 80, 150] })
         .toEqual([]);
+      const recovered = performance.now();
+      // A drained queue is useful only if the change survived reconciliation.
+      expect(await readIndexedDbDailyRecord(page, date)).toMatchObject({
+        beds: { R1: { pathology: diagnosis } },
+      });
+      await expect(page.getByText(diagnosis, { exact: true }).first()).toBeVisible();
       const report = {
+        editToHandoffVisibleMs: Math.round(handoff - edit),
+        editToRecoveredMs: Math.round(recovered - edit),
         tableVisibleMs: Math.round(visible - start),
         saveToVisibleMs: Math.round(accepted - save),
         saveToIndexedDbObservedMs: Math.round(persisted - save),
         reconnectToSendMs: Math.round(sent - reconnect),
-        simulatedAckToEmptyQueueObservedMs: Math.round(performance.now() - ack),
+        simulatedAckToEmptyQueueObservedMs: Math.round(recovered - ack),
       };
       writeFileSync(
         testInfo.outputPath('interruption.json'),

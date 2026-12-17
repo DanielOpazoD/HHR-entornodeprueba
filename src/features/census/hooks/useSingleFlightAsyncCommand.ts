@@ -30,23 +30,15 @@ export const useSingleFlightAsyncCommand = (): SingleFlightCommandRunner => {
     }
 
     isInFlightRef.current = true;
-    let taskPromise: Promise<void>;
-
-    try {
-      taskPromise = task();
-    } catch {
-      isInFlightRef.current = false;
-      return true;
-    }
-
-    void taskPromise
-      .catch((error: unknown) => {
+    void (async () => {
+      try {
+        await task();
+      } catch (error) {
         singleFlightLogger.error('Single-flight async command failed', error);
-      })
-      .finally(() => {
+      } finally {
         isInFlightRef.current = false;
-      });
-
+      }
+    })();
     return true;
   }, []);
 
@@ -57,19 +49,15 @@ export const useSingleFlightAsyncCommand = (): SingleFlightCommandRunner => {
 };
 
 export const useCensusModalCommand = <TInput>(
-  run: (data?: TInput) => Promise<void>
+  run: (data: TInput | undefined, isMounted: () => boolean) => Promise<void>
 ): ((data?: TInput) => void) => {
-  const { runSingleFlight } = useSingleFlightAsyncCommand();
+  const { runSingleFlight, isMounted } = useSingleFlightAsyncCommand();
   const runRef = useLatestRef(run);
 
   return useCallback(
     (data?: TInput) => {
-      const started = runSingleFlight(async () => {
-        await runRef.current(data);
-      });
-
-      if (!started) return;
+      runSingleFlight(() => runRef.current(data, isMounted));
     },
-    [runRef, runSingleFlight]
+    [isMounted, runRef, runSingleFlight]
   );
 };

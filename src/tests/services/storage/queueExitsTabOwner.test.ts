@@ -165,6 +165,16 @@ describe('every queue exit acts only for the person this tab admitted', () => {
     }
   );
 
+  it.each([retryQuarantinedSyncTask, discardQuarantinedSyncTask])(
+    '%s does not inherit a new session while waiting for IndexedDB',
+    async run => {
+      const id = await hospitalDB.syncQueue.add(archiveTask(B, 'FAILED'));
+      port.ready.mockImplementationOnce(() => reconcileAuthorizedSessionOwner(B));
+      expect(await run(id)).toBe(false);
+      expect((await hospitalDB.syncQueue.get(id))?.status).toBe('FAILED');
+    }
+  );
+
   it('retry and discard: A still acts on A’s own tasks', async () => {
     const retried = await hospitalDB.syncQueue.add(archiveTask(A, 'FAILED'));
     const discarded = await hospitalDB.syncQueue.add(archiveTask(A, 'CONFLICT'));

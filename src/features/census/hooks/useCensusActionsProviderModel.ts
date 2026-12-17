@@ -44,11 +44,9 @@ export const useCensusActionsProviderModel = ({
   const { confirm } = useConfirmDialog();
   const { error: notifyError } = useNotification();
 
-  const stateStore = useCensusActionStateStore();
+  const { stateValue, handleEditDischarge, handleEditTransfer } = useCensusActionStateStore();
   const runtimeRefs = useCensusActionRuntimeRefs({
-    actionState: stateStore.actionState,
-    dischargeState: stateStore.dischargeState,
-    transferState: stateStore.transferState,
+    ...stateValue,
     record,
     stabilityRules,
     clearPatient,
@@ -63,51 +61,17 @@ export const useCensusActionsProviderModel = ({
     notifyError,
   });
 
-  const { executeMoveOrCopy, executeDischarge, executeTransfer, handleRowAction } =
-    useCensusActionCommandsController({
-      ...runtimeRefs,
-      setActionState: stateStore.setActionState,
-      setDischargeState: stateStore.setDischargeState,
-      setTransferState: stateStore.setTransferState,
-      getCurrentTime,
-    });
-
-  const stateValue = useMemo<CensusActionStateContextType>(
-    () => ({
-      actionState: stateStore.actionState,
-      setActionState: stateStore.setActionState,
-      dischargeState: stateStore.dischargeState,
-      setDischargeState: stateStore.setDischargeState,
-      transferState: stateStore.transferState,
-      setTransferState: stateStore.setTransferState,
-    }),
-    [
-      stateStore.actionState,
-      stateStore.dischargeState,
-      stateStore.setActionState,
-      stateStore.setDischargeState,
-      stateStore.setTransferState,
-      stateStore.transferState,
-    ]
-  );
+  const commands = useCensusActionCommandsController({
+    ...runtimeRefs,
+    setActionState: stateValue.setActionState,
+    setDischargeState: stateValue.setDischargeState,
+    setTransferState: stateValue.setTransferState,
+    getCurrentTime,
+  });
 
   const commandsValue = useMemo<CensusActionCommandsContextType>(
-    () => ({
-      executeMoveOrCopy,
-      executeDischarge,
-      handleEditDischarge: stateStore.handleEditDischarge,
-      executeTransfer,
-      handleEditTransfer: stateStore.handleEditTransfer,
-      handleRowAction,
-    }),
-    [
-      executeDischarge,
-      executeMoveOrCopy,
-      executeTransfer,
-      handleRowAction,
-      stateStore.handleEditDischarge,
-      stateStore.handleEditTransfer,
-    ]
+    () => ({ ...commands, handleEditDischarge, handleEditTransfer }),
+    [commands, handleEditDischarge, handleEditTransfer]
   );
 
   return { stateValue, commandsValue };

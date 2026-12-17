@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ClinicalPanelHeading } from './ClinicalPanelHeading';
 
 import {
   buildClinicalPanelKey,
@@ -25,7 +25,8 @@ import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore
 import { createRecoverablePanel, PanelModuleRetry } from './RecoverableClinicalPanelModule';
 import { DeferredHospitalizationReportsDialog } from '../DeferredHospitalizationReportsDialog';
 import {
-  clinicalPanelWidthClass,
+  clinicalPanelDrawerClass,
+  clinicalPanelHeaderClass,
   readClinicalPanelWidePreference,
 } from './clinicalPanelWidthPreference';
 
@@ -59,18 +60,15 @@ const focusOpener = (marker: HTMLElement | null): void => {
 
 /** Occupies the drawer while its deferred code loads, so the first click has immediate feedback. */
 const ClinicalPanelImportFallback: React.FC<{
-  bedId: string;
-  patientName: string;
-  openerRef: React.RefObject<HTMLSpanElement | null>;
+  heading: Pick<
+    ClinicalPanelTriggerProps,
+    'bedId' | 'patientName' | 'patientAge' | 'diagnosis' | 'admissionDate' | 'censusDate'
+  >;
   onClose: () => void;
   onRetry?: () => void;
-}> = ({ bedId, patientName, openerRef, onClose, onRetry }) => {
+}> = ({ heading, onClose, onRetry }) => {
   const panelRef = useRef<HTMLElement>(null);
-
-  const closeAndRestoreFocus = (): void => {
-    onClose();
-    focusOpener(openerRef.current);
-  };
+  const isWide = readClinicalPanelWidePreference();
 
   useEffect(() => {
     panelRef.current?.focus();
@@ -78,12 +76,11 @@ const ClinicalPanelImportFallback: React.FC<{
       if (event.key === 'Escape' && panelRef.current?.contains(document.activeElement)) {
         event.stopPropagation();
         onClose();
-        focusOpener(openerRef.current);
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose, openerRef]);
+  }, [onClose]);
 
   return createPortal(
     <>
@@ -91,7 +88,7 @@ const ClinicalPanelImportFallback: React.FC<{
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        onClick={closeAndRestoreFocus}
+        onClick={onClose}
         style={{ zIndex: LAYER_Z_INDEX.drawerBackdrop }}
         className="fixed inset-0 cursor-default bg-slate-900/30"
       />
@@ -99,28 +96,15 @@ const ClinicalPanelImportFallback: React.FC<{
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`${onRetry ? 'Panel clínico' : 'Abriendo panel clínico'} de ${patientName}`}
+        aria-label={`${onRetry ? 'Panel clínico' : 'Abriendo panel clínico'} de ${heading.patientName}`}
         aria-busy={!onRetry}
         tabIndex={-1}
         data-testid="clinical-panel-module-loading"
         style={{ zIndex: LAYER_Z_INDEX.drawer }}
-        className={`clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none ${clinicalPanelWidthClass(readClinicalPanelWidePreference())}`}
+        className={clinicalPanelDrawerClass(isWide)}
       >
-        <header className="flex shrink-0 items-start gap-2 border-b border-slate-200 bg-white px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <h2 className="break-words text-[15px] sm:text-base font-semibold leading-snug text-slate-800">
-              {patientName}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">Cama {bedId}</p>
-          </div>
-          <button
-            type="button"
-            onClick={closeAndRestoreFocus}
-            aria-label="Cerrar panel clínico"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
-          >
-            <X size={16} />
-          </button>
+        <header className={clinicalPanelHeaderClass}>
+          <ClinicalPanelHeading {...heading} isWide={isWide} onClose={onClose} />
         </header>
         <div
           className="flex shrink-0 gap-2 border-b border-slate-200 bg-slate-100 px-3 py-2"
@@ -178,6 +162,10 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
     open();
   }, [open]);
   useClinicalPanelOpener(canOpen ? panelKey : null, openPanel);
+  const closeAndRestoreFocus = useCallback(() => {
+    close();
+    focusOpener(triggerRef.current);
+  }, [close]);
   if (!canOpen) return null;
   const navigation = isOpen
     ? resolveClinicalPanelNavigation(document, panelKey)
@@ -197,10 +185,8 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
         <DeferredClinicalPanelDrawer
           fallback={retry => (
             <ClinicalPanelImportFallback
-              bedId={bedId}
-              patientName={patientName}
-              openerRef={triggerRef}
-              onClose={close}
+              heading={{ bedId, patientName, patientAge, diagnosis, admissionDate, censusDate }}
+              onClose={closeAndRestoreFocus}
               onRetry={retry}
             />
           )}
@@ -240,10 +226,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
                         openClinicalExplorer({ censusDate, bedId });
                       }
                     : undefined,
-                onClose: () => {
-                  close();
-                  focusOpener(triggerRef.current);
-                },
+                onClose: closeAndRestoreFocus,
               }}
             />
           )}

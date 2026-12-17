@@ -28,6 +28,7 @@ describe('clinical panel deferred import', () => {
       <FichaAccess patientName="Paciente de prueba" panelKey="R2:141336">
         <ClinicalPanelTrigger
           bedId="R2"
+          diagnosis="Diagnóstico de prueba"
           patientName="Paciente de prueba"
           patientRun="17.752.753-1"
           clinicalEpisodeId="141336"
@@ -43,6 +44,8 @@ describe('clinical panel deferred import', () => {
     expect(loadingDrawer).toHaveClass('w-[680px]');
     expect(loadingDrawer).toHaveAttribute('aria-busy', 'true');
     expect(loadingDrawer).toHaveTextContent('Abriendo ficha clínica…');
+    expect(loadingDrawer).toHaveTextContent('Cama R2');
+    expect(loadingDrawer).toHaveTextContent('Diagnóstico de prueba');
     expect(loadingDrawer).toHaveFocus();
 
     fireEvent.keyDown(document, { key: 'Escape' });
