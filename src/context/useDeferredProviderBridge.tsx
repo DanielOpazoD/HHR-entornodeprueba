@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLatestRef } from '@/hooks/useLatestRef';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 
 export type DeferredProviderComponent = React.ComponentType<{ children: ReactNode }>;
@@ -34,45 +35,50 @@ export function useDeferredProviderBridge<T>({
   const [Provider, setProvider] = useState<DeferredProviderComponent | null>(null);
   const [loadedValue, setLoadedValue] = useState<T | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [eagerRequested, setEagerRequested] = useState(false);
+  // Zero waits for idle. Opening a control and retrying both request immediate loading.
+  const [requested, setRequested] = useState(0);
+  const pending = useRef<{ loader: typeof loader; result: ReturnType<typeof loader> } | null>(null);
 
   useEffect(() => {
-    if (Provider || (!ready && !eagerRequested)) return undefined;
+    if (Provider || (!ready && !requested)) return;
     let active = true;
-    const startLoad = () => {
-      void loader()
-        .then(component => {
-          if (!active) return;
+    const startLoad = async () => {
+      let request = pending.current;
+      try {
+        // If an idle load has already begun, opening a control joins it.
+        if (request?.loader !== loader) {
+          request = { loader, result: loader() };
+          pending.current = request;
+        }
+        const component = await request.result;
+        if (active && pending.current === request) {
           setLoadFailed(false);
           setProvider(() => component);
-        })
-        .catch(() => {
-          if (active) setLoadFailed(true);
-        });
+        }
+      } catch {
+        if (!active || pending.current !== request) return;
+        pending.current = null;
+        setLoadFailed(true);
+      }
     };
-    if (eagerRequested || loadAttempt > 0) {
-      startLoad();
-      return () => {
-        active = false;
-      };
-    }
-    const cancelIdle = scheduleWhenIdle(startLoad, idleTimeoutMs);
+    const cancelIdle = requested ? undefined : scheduleWhenIdle(startLoad, idleTimeoutMs);
+    if (requested) void startLoad();
     return () => {
       active = false;
-      cancelIdle();
+      cancelIdle?.();
     };
-  }, [Provider, eagerRequested, idleTimeoutMs, loadAttempt, loader, ready]);
-
-  const requestEagerLoad = useCallback(() => {
-    setEagerRequested(true);
-  }, []);
+  }, [Provider, idleTimeoutMs, requested, loader, ready]);
 
   const retryLoad = useCallback(() => {
+    pending.current = null;
     setLoadFailed(false);
-    setEagerRequested(true);
-    setLoadAttempt(attempt => attempt + 1);
+    setRequested(attempt => attempt + 1);
   }, []);
+
+  const requestEagerLoad = useCallback(() => {
+    if (pending.current) setRequested(attempt => attempt || 1);
+    else retryLoad();
+  }, [retryLoad]);
 
   const bridgeElement = useMemo(
     () =>
@@ -91,4 +97,34 @@ export function useDeferredProviderBridge<T>({
     retryLoad,
     bridgeElement,
   };
+}
+
+// Reflect the user's last choice while loading, then hand it off once. A close
+// before loading finishes must cancel a pending open, including across retries.
+export function useDeferredToggle(
+  requestLoad: () => void,
+  apply: ((enabled: boolean) => void) | undefined
+) {
+  const loadedSetter = useLatestRef(apply);
+  const [visible, setVisible] = useState(false);
+  const pending = useRef<boolean | null>(null);
+  const setPending = useCallback(
+    (enabled: boolean) => {
+      if (loadedSetter.current) {
+        pending.current = null;
+        return loadedSetter.current(enabled);
+      }
+      pending.current = enabled;
+      setVisible(enabled);
+      if (enabled) requestLoad();
+    },
+    [requestLoad, loadedSetter]
+  );
+  useEffect(() => {
+    if (!apply || pending.current === null) return;
+    const desired = pending.current;
+    pending.current = null;
+    apply(desired);
+  }, [apply]);
+  return [visible, setPending] as const;
 }

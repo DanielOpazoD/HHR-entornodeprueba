@@ -1,6 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { useCallback, useMemo, useRef, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useLatestRef } from './useLatestRef';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 import { PatientFieldValue } from '@/types/valueTypes';
@@ -16,11 +17,7 @@ export const PATIENT_CLINICAL_AUDIT_DEBOUNCE_MS = 1500;
  */
 export const useBedAudit = (record: DailyRecord | null) => {
   const { logDebouncedEvent, logEvent, logPatientAdmission } = useAuditContext();
-  const recordRef = useRef(record);
-
-  useEffect(() => {
-    recordRef.current = record;
-  }, [record]);
+  const recordRef = useLatestRef(record);
 
   /**
    * Audit Logging for patient admission or modification
@@ -100,7 +97,7 @@ export const useBedAudit = (record: DailyRecord | null) => {
         PATIENT_CLINICAL_AUDIT_DEBOUNCE_MS
       );
     },
-    [logDebouncedEvent, logEvent, logPatientAdmission]
+    [recordRef, logDebouncedEvent, logEvent, logPatientAdmission]
   );
 
   const auditPatientCleared = useCallback(
@@ -116,7 +113,7 @@ export const useBedAudit = (record: DailyRecord | null) => {
         currentRecord.date
       );
     },
-    [logDebouncedEvent]
+    [recordRef, logDebouncedEvent]
   );
 
   const auditPatientModified = useCallback(
@@ -136,7 +133,7 @@ export const useBedAudit = (record: DailyRecord | null) => {
         currentRecord.date
       );
     },
-    [logDebouncedEvent]
+    [recordRef, logDebouncedEvent]
   );
 
   const auditPatientMovement = useCallback(
@@ -157,7 +154,7 @@ export const useBedAudit = (record: DailyRecord | null) => {
         currentRecord.date
       );
     },
-    [logEvent]
+    [recordRef, logEvent]
   );
 
   return useMemo(

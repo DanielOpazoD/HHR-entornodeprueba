@@ -111,12 +111,12 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
   );
+  const { bootstrapPhase, record } = dailyRecordHook;
+  const outsideCensus = ui.currentModule !== 'CENSUS';
+  const emptyOrTimedOut =
+    bootstrapPhase === 'confirmed_empty' || bootstrapPhase === 'remote_record_timeout';
   const isCensusSettled =
-    ui.currentModule !== 'CENSUS' ||
-    Boolean(dailyRecordHook.record) ||
-    dailyRecordHook.bootstrapPhase === 'record_ready' ||
-    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
-    dailyRecordHook.bootstrapPhase === 'remote_record_timeout';
+    outsideCensus || Boolean(record) || bootstrapPhase === 'record_ready' || emptyOrTimedOut;
   const isSecondaryStartupReady = useCensusStartupReady(isCensusSettled);
   const openingDay = dateNav.currentDateString || '';
   const hasOpeningDayRemoteConfirmed = React.useSyncExternalStore(
@@ -129,20 +129,10 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   const isGenuineLocalOnly = auth.remoteSyncState
     ? auth.remoteSyncState.mode === 'local_only'
     : auth.remoteSyncStatus === 'local_only';
-  const isRemoteSettled =
-    ui.currentModule !== 'CENSUS' ||
-    hasOpeningDayRemoteConfirmed ||
-    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
-    dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
-    isGenuineLocalOnly ||
-    (isCensusSettled && isBrowserOffline);
+  const isAppCheckReady = hasOpeningDayRemoteConfirmed || emptyOrTimedOut || isGenuineLocalOnly;
+  const isRemoteSettled = outsideCensus || isAppCheckReady || (isCensusSettled && isBrowserOffline);
   const isPostRemoteStartupReady = useCensusStartupReady(isRemoteSettled, 2_000);
   const onlineStartup = useOnlineStartupReady();
-  const isAppCheckReady =
-    hasOpeningDayRemoteConfirmed ||
-    dailyRecordHook.bootstrapPhase === 'confirmed_empty' ||
-    dailyRecordHook.bootstrapPhase === 'remote_record_timeout' ||
-    isGenuineLocalOnly;
   useDeferredAppCheckActivation({
     enabled: true,
     ready: isAppCheckReady,

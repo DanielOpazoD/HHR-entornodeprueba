@@ -121,11 +121,15 @@ describe('DeferredStaffProvider', () => {
       </DeferredStaffProvider>
     );
 
+    const earlyToggle = latest?.setShowNurseManager;
     act(() => {
-      latest?.setShowNurseManager(true);
+      earlyToggle?.(true);
+      latest?.setShowTensManager(false);
       latest?.setShowTensManager(true);
     });
 
+    expect(latest?.setShowNurseManager).toBe(earlyToggle);
+    expect(loader).toHaveBeenCalledTimes(1);
     expect(latest?.showNurseManager).toBe(true);
     expect(latest?.showTensManager).toBe(true);
 
@@ -138,49 +142,82 @@ describe('DeferredStaffProvider', () => {
       expect(latest?.showNurseManager).toBe(true);
       expect(latest?.showTensManager).toBe(true);
     });
+    act(() => earlyToggle?.(false));
+    expect(latest?.showNurseManager).toBe(false);
+    expect(latest?.showTensManager).toBe(true);
   });
 
-  it('marks catalogs unavailable on load failure and recovers on retry (SAVE-01)', async () => {
-    let shouldFail = true;
-    const loader = vi.fn(async () => {
-      if (shouldFail) {
-        throw new Error('chunk load failed');
-      }
-      return FakeStaffProvider;
-    });
+  it('lets an explicit retry replace a stalled load despite a late rejection', async () => {
+    const stalled = createDeferredLoader();
+    const next = createDeferredLoader();
+    const loader = vi.fn().mockImplementationOnce(stalled.loader).mockImplementation(next.loader);
     let latest: StaffContextType | undefined;
-
-    const Consumer = () => {
-      const ctx = useStaffContext();
+    function Consumer() {
+      const value = useStaffContext();
       useLayoutEffect(() => {
-        latest = ctx;
+        latest = value;
       });
       return null;
-    };
-
+    }
     render(
       <DeferredStaffProvider loader={loader}>
         <Consumer />
       </DeferredStaffProvider>
     );
-
-    await waitFor(() => {
-      expect(latest?.nursesCatalogUnavailable).toBe(true);
-      expect(latest?.tensCatalogUnavailable).toBe(true);
-      expect(latest?.nursesLoading).toBe(false);
-    });
-
-    shouldFail = false;
-    act(() => {
-      latest?.retryNursesCatalog?.();
-    });
-
-    await waitFor(() => {
-      expect(latest?.nursesList).toEqual(['Enfermera Sintética']);
-      expect(latest?.nursesLoading).toBe(false);
-    });
+    act(() => latest?.retryNursesCatalog?.());
     expect(loader).toHaveBeenCalledTimes(2);
+    await act(async () => stalled.rejectLoader(new Error('late')));
+    act(() => latest?.setShowNurseManager(true));
+    expect(loader).toHaveBeenCalledTimes(2);
+    await act(async () => next.resolveLoader(FakeStaffProvider));
+    expect(latest?.showNurseManager).toBe(true);
+    expect(latest?.nursesLoading).toBe(false);
   });
+
+  it.each([false, true])(
+    'marks catalogs unavailable on load failure and recovers on retry (SAVE-01, opened=%s)',
+    async opened => {
+      const first = createDeferredLoader();
+      const loader = vi
+        .fn()
+        .mockImplementationOnce(first.loader)
+        .mockResolvedValue(FakeStaffProvider);
+      let latest: StaffContextType | undefined;
+
+      const Consumer = () => {
+        const ctx = useStaffContext();
+        useLayoutEffect(() => {
+          latest = ctx;
+        });
+        return null;
+      };
+
+      render(
+        <DeferredStaffProvider loader={loader}>
+          <Consumer />
+        </DeferredStaffProvider>
+      );
+
+      if (opened) act(() => latest?.setShowNurseManager(true));
+      await act(async () => first.rejectLoader(new Error('chunk load failed')));
+      await waitFor(() => {
+        expect(latest?.nursesCatalogUnavailable).toBe(true);
+        expect(latest?.tensCatalogUnavailable).toBe(true);
+        expect(latest?.nursesLoading).toBe(false);
+      });
+
+      act(() => {
+        latest?.retryNursesCatalog?.();
+      });
+
+      await waitFor(() => {
+        expect(latest?.showNurseManager).toBe(opened);
+        expect(latest?.nursesList).toEqual(['Enfermera Sintética']);
+        expect(latest?.nursesLoading).toBe(false);
+      });
+      expect(loader).toHaveBeenCalledTimes(2);
+    }
+  );
 
   it('defers loading while ready=false until census settles or a manager modal is opened', async () => {
     const { loader, resolveLoader } = createDeferredLoader();

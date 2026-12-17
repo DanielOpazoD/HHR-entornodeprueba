@@ -1,3 +1,4 @@
+import { useLatestRef } from '@/hooks/useLatestRef';
 import React from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import type { CensusContextType } from '@/context/CensusContext';
@@ -20,12 +21,8 @@ import {
   canVerifyPassiveBackupForRole,
 } from '@/shared/access/operationalAccessPolicy';
 
-export interface AppContentRuntime {
+export interface AppContentRuntime extends CensusContextType {
   auth: AuthContextType;
-  dateNav: CensusContextType['dateNav'];
-  censusEmail: CensusContextType['censusEmail'];
-  fileOps: CensusContextType['fileOps'];
-  nurseSignature: CensusContextType['nurseSignature'];
   specialistCapabilities: SpecialistCapabilities;
   censusAccessProfile: ReturnType<typeof resolveSpecialistCensusAccessProfile>;
   canUseCensusExports: boolean;
@@ -42,44 +39,6 @@ interface UseAppContentRuntimeParams {
   canVerifyArchiveStatusReady?: boolean;
 }
 
-const resolveAppContentAccess = (role: AuthContextType['role'], currentModule: string) => {
-  const censusAccessProfile = resolveSpecialistCensusAccessProfile(role);
-  return {
-    specialistCapabilities: resolveSpecialistCapabilities(role),
-    censusAccessProfile,
-    canUseCensusExports: canTriggerCensusExports({
-      role,
-      accessProfile: censusAccessProfile,
-    }),
-    canVerifyArchiveStatus: canVerifyPassiveBackupForRole(role, currentModule),
-  };
-};
-
-const canVerifyArchiveStatusWithRuntime = (
-  role: AuthContextType['role'],
-  currentModule: string,
-  remoteSyncStatus: AuthContextType['remoteSyncStatus'],
-  canVerifyArchiveStatusReady: boolean
-): boolean =>
-  canVerifyArchiveStatusReady &&
-  canVerifyPassiveBackupForRole(role, currentModule) &&
-  remoteSyncStatus === 'ready';
-
-const resolveExportManagerParams = (
-  dateNav: CensusContextType['dateNav'],
-  ui: UseUIStateReturn,
-  canVerifyArchiveStatus: boolean
-) => ({
-  currentDateString: dateNav.currentDateString,
-  selectedYear: dateNav.selectedYear,
-  selectedMonth: dateNav.selectedMonth,
-  selectedDay: dateNav.selectedDay,
-  record: null,
-  currentModule: ui.currentModule,
-  selectedShift: ui.selectedShift,
-  canVerifyArchiveStatus,
-});
-
 export const useAppContentRuntime = ({
   ui,
   canVerifyArchiveStatusReady = true,
@@ -88,36 +47,25 @@ export const useAppContentRuntime = ({
   const readRecordFromContext = useDailyRecordRecordReader();
   const readSyncState = useDailyRecordSyncStateReader();
   const auth = useAuth();
-  const readSyncStateRef = React.useRef(readSyncState);
-  const readRecordRef = React.useRef(readRecordFromContext);
-  const selectedDateRef = React.useRef(dateNav.currentDateString);
-  React.useEffect(() => {
-    selectedDateRef.current = dateNav.currentDateString;
-  }, [dateNav.currentDateString]);
-
-  React.useEffect(() => {
-    readSyncStateRef.current = readSyncState;
-  }, [readSyncState]);
-
-  React.useEffect(() => {
-    readRecordRef.current = readRecordFromContext;
-  }, [readRecordFromContext]);
-
-  const { specialistCapabilities, censusAccessProfile, canUseCensusExports } = React.useMemo(
-    () => resolveAppContentAccess(auth.role, ui.currentModule),
-    [auth.role, ui.currentModule]
+  // The action keeps the date clicked. After blur and each wait, consult the latest commit.
+  const { currentDateString, selectedYear, selectedMonth, selectedDay } = dateNav;
+  const latest = useLatestRef({ currentDateString, readRecordFromContext, readSyncState });
+  const censusAccessProfile = React.useMemo(
+    () => resolveSpecialistCensusAccessProfile(auth.role),
+    [auth.role]
   );
-  const canVerifyArchiveStatus = React.useMemo(
-    () =>
-      canVerifyArchiveStatusWithRuntime(
-        auth.role,
-        ui.currentModule,
-        auth.remoteSyncStatus,
-        canVerifyArchiveStatusReady
-      ),
-    [auth.remoteSyncStatus, auth.role, canVerifyArchiveStatusReady, ui.currentModule]
+  const specialistCapabilities = React.useMemo(
+    () => resolveSpecialistCapabilities(auth.role),
+    [auth.role]
   );
-
+  const canUseCensusExports = canTriggerCensusExports({
+    role: auth.role,
+    accessProfile: censusAccessProfile,
+  });
+  const canVerifyArchiveStatus =
+    canVerifyArchiveStatusReady &&
+    auth.remoteSyncStatus === 'ready' &&
+    canVerifyPassiveBackupForRole(auth.role, ui.currentModule);
   const flushBeforeExport = React.useCallback(async () => {
     const activeElement = document.activeElement;
     if (activeElement instanceof HTMLElement) {
@@ -127,44 +75,42 @@ export const useAppContentRuntime = ({
     const { waitForExportReadiness } =
       await import('@/hooks/controllers/exportReadinessController');
     return waitForExportReadiness({
-      expectedDate: dateNav.currentDateString,
+      expectedDate: currentDateString,
       readState: () => {
-        const liveSync = readSyncStateRef.current?.() ?? {
-          syncStatus: 'idle' as const,
-          hasSaveException: undefined,
-        };
+        const live = latest.current;
         return {
-          selectedDate: selectedDateRef.current,
-          recordDate: readRecordRef.current?.()?.date,
-          ...liveSync,
+          selectedDate: live.currentDateString,
+          recordDate: live.readRecordFromContext?.()?.date,
+          ...(live.readSyncState?.() ?? {
+            syncStatus: 'idle' as const,
+            hasSaveException: undefined,
+          }),
         };
       },
       now: Date.now,
       wait,
     });
-  }, [dateNav.currentDateString]);
-
-  const readRecord = React.useCallback(() => readRecordRef.current?.() ?? null, []);
-
-  const exportManager = useExportManager(
-    React.useMemo(
-      () => ({
-        ...resolveExportManagerParams(dateNav, ui, canVerifyArchiveStatus),
-        flushBeforeExport,
-        getStableRecordForExport: readRecord,
-      }),
-      [canVerifyArchiveStatus, dateNav, flushBeforeExport, readRecord, ui]
-    )
+  }, [currentDateString, latest]);
+  const readRecord = React.useCallback(
+    () => latest.current.readRecordFromContext?.() ?? null,
+    [latest]
   );
-
-  const handleExportExcel = useCensusMasterExcelExport({
-    currentDateString: dateNav.currentDateString,
-    selectedYear: dateNav.selectedYear,
-    selectedMonth: dateNav.selectedMonth,
-    selectedDay: dateNav.selectedDay,
+  const exportDate = {
+    currentDateString,
+    selectedYear,
+    selectedMonth,
+    selectedDay,
     flushBeforeExport,
-    readRecord,
+  };
+  const exportManager = useExportManager({
+    ...exportDate,
+    record: null,
+    currentModule: ui.currentModule,
+    selectedShift: ui.selectedShift,
+    canVerifyArchiveStatus,
+    getStableRecordForExport: readRecord,
   });
+  const handleExportExcel = useCensusMasterExcelExport({ ...exportDate, readRecord });
 
   return React.useMemo(
     () => ({

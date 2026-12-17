@@ -55,12 +55,9 @@ vi.mock('@/hooks/useStaleDayEditGuard', () => ({
   useStaleDayEditGuard: () => async () => true,
 }));
 
-import {
-  buildAuthenticatedAppRuntime,
-  buildAuthenticatedCensusContextValue,
-  resolveExistingDaysInMonth,
-  useAuthenticatedAppRuntime,
-} from '@/app-shell/runtime/useAuthenticatedAppRuntime';
+import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
+
+vi.mock('@/hooks/useClinicalToday', () => ({ useClinicalToday: () => '2026-03-27' }));
 
 const createAuthorizedUser = (): AuthUser => ({
   uid: 'user-1',
@@ -151,10 +148,19 @@ describe('useAuthenticatedAppRuntime', () => {
       mockUseDailyRecord.mock.results[0]?.value.record,
       mockUseDailyRecord.mock.results[0]?.value.refresh
     );
-    expect(result.current.existingDaysInMonth).toEqual([1, 4, 8]);
-    expect(result.current.nurseSignature).toBe('Night Nurse');
-    expect(result.current.censusContextValue.dateNav.existingDaysInMonth).toEqual([1, 4, 8]);
-    expect(result.current.censusContextValue.nurseSignature).toBe('Night Nurse');
+    const { censusContextValue, dailyRecordHook, ui } = result.current;
+    expect(dailyRecordHook).toBe(mockUseDailyRecord.mock.results[0].value);
+    expect(ui).toBe(mockUseAppState.mock.results[0].value);
+    expect(censusContextValue).not.toHaveProperty('dailyRecord');
+    expect(censusContextValue.fileOps).toBe(mockUseFileOperations.mock.results[0].value);
+    expect(censusContextValue.censusEmail).toBe(mockUseCensusEmail.mock.results[0].value);
+    expect(censusContextValue.nurseSignature).toBe('Night Nurse');
+    expect(censusContextValue.dateNav.existingDaysInMonth).toEqual([1, 4, 8]);
+    expect(censusContextValue.dateNav.clinicalToday).toBe('2026-03-27');
+    censusContextValue.dateNav.goToClinicalToday();
+    expect(dateNav.setSelectedYear).toHaveBeenCalledWith(2026);
+    expect(dateNav.setSelectedMonth).toHaveBeenCalledWith(2);
+    expect(dateNav.setSelectedDay).toHaveBeenCalledWith(27);
   });
 
   it('defaults existing days to an empty list when the query has not resolved yet', () => {
@@ -167,7 +173,6 @@ describe('useAuthenticatedAppRuntime', () => {
       })
     );
 
-    expect(result.current.existingDaysInMonth).toEqual([]);
     expect(result.current.censusContextValue.dateNav.existingDaysInMonth).toEqual([]);
   });
 
@@ -187,38 +192,6 @@ describe('useAuthenticatedAppRuntime', () => {
         enabled: false,
       })
     );
-  });
-
-  it('resolveExistingDaysInMonth returns a stable empty list fallback', () => {
-    expect(resolveExistingDaysInMonth(undefined)).toEqual([]);
-    expect(resolveExistingDaysInMonth([2, 5])).toEqual([2, 5]);
-  });
-
-  it('buildAuthenticatedCensusContextValue wires the census context without dailyRecord coupling', () => {
-    const dateNav = createDateNavigation();
-    const fileOps = { handleExportJSON: vi.fn() } as ReturnType<typeof mockUseFileOperations>;
-    const censusEmail = { sendEmail: vi.fn(), status: 'idle' } as ReturnType<
-      typeof mockUseCensusEmail
-    >;
-
-    const goToClinicalToday = vi.fn();
-    const result = buildAuthenticatedCensusContextValue({
-      dateNav,
-      existingDaysInMonth: [1, 4, 8],
-      clinicalToday: '2026-03-27',
-      goToClinicalToday,
-      fileOps,
-      censusEmail,
-      nurseSignature: 'Night Nurse',
-    });
-
-    expect('dailyRecord' in result).toBe(false);
-    expect(result.dateNav.existingDaysInMonth).toEqual([1, 4, 8]);
-    expect(result.dateNav.clinicalToday).toBe('2026-03-27');
-    expect(result.dateNav.goToClinicalToday).toBe(goToClinicalToday);
-    expect(result.fileOps).toBe(fileOps);
-    expect(result.censusEmail).toBe(censusEmail);
-    expect(result.nurseSignature).toBe('Night Nurse');
   });
 
   it('keeps censusContextValue reference-stable across bed edits in useDailyRecord', () => {
@@ -251,34 +224,23 @@ describe('useAuthenticatedAppRuntime', () => {
     expect(result.current.censusContextValue).toBe(initialContextValue);
   });
 
-  it('buildAuthenticatedAppRuntime keeps the runtime payload aligned with the context payload', () => {
-    const dailyRecordHook = {
-      record: { date: '2026-03-27', beds: {} },
-      refresh: vi.fn(),
-    } as unknown as ReturnType<typeof mockUseDailyRecord>;
-    const dateNav = createDateNavigation();
-    const fileOps = { handleExportJSON: vi.fn() } as ReturnType<typeof mockUseFileOperations>;
-    const censusEmail = { sendEmail: vi.fn(), status: 'idle' } as ReturnType<
-      typeof mockUseCensusEmail
-    >;
-    const ui = { currentModule: 'CENSUS' } as ReturnType<typeof mockUseAppState>;
-
-    const result = buildAuthenticatedAppRuntime({
-      dailyRecordHook,
-      dateNav,
-      existingDaysInMonth: [3, 9],
-      clinicalToday: '2026-03-27',
-      goToClinicalToday: vi.fn(),
-      fileOps,
-      censusEmail,
-      nurseSignature: 'Night Nurse',
-      ui,
-    });
-
-    expect(result.existingDaysInMonth).toEqual([3, 9]);
-    expect(result.ui).toBe(ui);
-    expect(result.censusContextValue.dateNav.existingDaysInMonth).toEqual([3, 9]);
-    expect(result.censusContextValue.nurseSignature).toBe('Night Nurse');
-    expect(result.censusContextValue.fileOps).toBe(fileOps);
+  it('exposes the latest navigation and recipients together when the month changes', () => {
+    const auth = createAuthState();
+    const { result, rerender } = renderHook(
+      (month: number) =>
+        useAuthenticatedAppRuntime({
+          auth,
+          dateNav: createDateNavigation({ selectedMonth: month }),
+        }),
+      { initialProps: 2 }
+    );
+    const email = { sendEmail: vi.fn(), status: 'idle' };
+    mockUseCensusEmail.mockReturnValue(email);
+    mockUseExistingDaysQuery.mockReturnValue({ data: [3, 9] });
+    rerender(3);
+    const { dateNav, censusEmail } = result.current.censusContextValue;
+    expect(dateNav.selectedMonth).toBe(3);
+    expect(dateNav.existingDaysInMonth).toEqual([3, 9]);
+    expect(censusEmail).toBe(email);
   });
 });

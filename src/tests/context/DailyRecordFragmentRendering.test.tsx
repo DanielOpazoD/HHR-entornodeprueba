@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DailyRecordProvider,
   useDailyRecordBeds,
+  useDailyRecordBedActions,
+  useDailyRecordDayActions,
+  useDailyRecordPersistenceActions,
+  useDailyRecordRecordReader,
+  useDailyRecordSyncStateReader,
   useDailyRecordBootstrapPhase,
   useDailyRecordMeta,
   useDailyRecordMovements,
@@ -231,4 +236,62 @@ describe('daily record fragment rendering with the real provider', () => {
     expect(bootstrapSpy).toHaveBeenCalledTimes(1);
     expect(syncSpy).toHaveBeenCalledTimes(4);
   });
+});
+
+it('only notifies the action group that changed and keeps committed readers current', () => {
+  const calls = { day: vi.fn(), beds: vi.fn(), persistence: vi.fn(), readers: vi.fn() };
+  function Day() {
+    calls.day(useDailyRecordDayActions());
+    return null;
+  }
+  function Beds() {
+    calls.beds(useDailyRecordBedActions());
+    return null;
+  }
+  function Save() {
+    calls.persistence(useDailyRecordPersistenceActions());
+    return null;
+  }
+  function Readers() {
+    calls.readers(useDailyRecordRecordReader(), useDailyRecordSyncStateReader());
+    return null;
+  }
+  const children = (
+    <>
+      <Day />
+      <Beds />
+      <Save />
+      <Readers />
+    </>
+  );
+  const provider = (value: DailyRecordContextType) => (
+    <DailyRecordProvider value={value}>{children}</DailyRecordProvider>
+  );
+  let value = contextValue(null);
+  const view = render(provider(value));
+  const [readRecord, readSync] = calls.readers.mock.calls[0];
+  for (let i = 0; i < 20; i++) {
+    value = { ...value, refresh: vi.fn() };
+    view.rerender(provider(value));
+  }
+  value = { ...value, updatePatient: vi.fn() };
+  view.rerender(provider(value));
+  value = { ...value, patchRecord: vi.fn() };
+  view.rerender(provider(value));
+  value = {
+    ...value,
+    record: DataFactory.createMockDailyRecord('2026-10-03'),
+    syncStatus: 'saving',
+    hasSaveException: true,
+  };
+  view.rerender(provider(value));
+  expect(readRecord()).toBe(value.record);
+  expect(readSync()).toEqual({ syncStatus: 'saving', hasSaveException: true });
+  expect(calls.day.mock.lastCall?.[0].refresh).toBe(value.refresh);
+  expect(calls.beds.mock.lastCall?.[0].updatePatient).toBe(value.updatePatient);
+  expect(calls.persistence.mock.lastCall?.[0].patchRecord).toBe(value.patchRecord);
+  expect(calls.day).toHaveBeenCalledTimes(21);
+  expect(calls.beds).toHaveBeenCalledTimes(2);
+  expect(calls.persistence).toHaveBeenCalledTimes(2);
+  expect(calls.readers).toHaveBeenCalledTimes(1);
 });
