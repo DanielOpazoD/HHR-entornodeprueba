@@ -95,7 +95,7 @@ export interface PatientData {
   identityStatus?: PatientIdentityStatus;
   rut: string;
   documentType?: 'RUT' | 'Pasaporte'; // Switcher
-  /** A deliberate local document edit (RUT/Pasaporte) survives subsequent Eloísa imports for this episode. */
+  /** Local document edit. A valid RUN correction for the same episode can replace a local RUN. */
   documentManualOverride?: boolean;
   age: string;
   birthDate?: string;

@@ -5,7 +5,7 @@ import { NeonatalPlacementReview } from './NeonatalPlacementReview';
 import { RayenImportConfirmButton } from './RayenImportConfirmButton';
 import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacementReview';
 import React from 'react';
-import { ClipboardList, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type {
   CensusImportDiff,
@@ -240,13 +240,10 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
             {showReview && (
               <div>
                 {updateCount > 0 && (
-                  <p className="flex items-center gap-2 rounded-md bg-slate-50 px-2.5 py-2 text-[13px] font-medium text-slate-700">
-                    <ClipboardList size={15} className="text-teal-700" aria-hidden="true" />
-                    <span>
-                      {updateCount === 1
-                        ? '1 actualización de datos'
-                        : `${updateCount} actualizaciones de datos`}
-                    </span>
+                  <p className="text-xs text-slate-600">
+                    {updateCount === 1
+                      ? '1 actualización automática de datos'
+                      : `${updateCount} actualizaciones automáticas de datos`}
                   </p>
                 )}
                 <RayenAdmissionReview
@@ -267,6 +264,7 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
                 <Section title="Asignaciones de cuna" count={cribPlacements.length}>
                   {cribPlacements.map(entry => (
                     <MovementRow key={entry.bedId} bed={`C-${entry.bedId}`}>
+                      {entry.removed && 'Sale de la cuna · '}
                       {entry.patientName}
                     </MovementRow>
                   ))}

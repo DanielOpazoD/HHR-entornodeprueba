@@ -211,6 +211,55 @@ describe('replanRayenStructure', () => {
       expect(getAuthoritativeForDate.mock.calls).toEqual([['2026-07-27'], ['2026-07-27']]);
     });
 
+    it('corrects the name and RUN of a unique episode, isolating an ambiguous RUN', async () => {
+      const mapped = rayenToPatientData(
+        { ...encounter, run: '12345678-5', firstGivenName: 'Anterior', birthDate: '1981-01-01' },
+        new Date(snapshot.capturedAt)
+      );
+      const bedId = mapped.bedId!;
+      const current = makeRecord({ [bedId]: { ...mapped.patient, documentManualOverride: true } });
+      const evidence = {
+        sourceSnapshot: snapshot,
+        egresoRows: [],
+        reportDate: current.date,
+        isHistoricalDay: false,
+        invalidEpisodeIds: new Set<string>(),
+      };
+      const plan = () => replanRayenStructure(current, evidence, dependencies);
+      const diff = await plan();
+      expect(diff.conflicts).toHaveLength(0);
+      const synced = applyCensusImportDiff(current, diff, {
+        now: new Date(snapshot.capturedAt),
+        idFactory: () => 'test',
+        syncRunId: 'test',
+      });
+      expect(synced.record.beds[bedId]).toMatchObject({
+        clinicalEpisodeId: encounter.encounterId,
+        patientName: expect.stringMatching(/Ana/i),
+        birthDate: encounter.birthDate,
+        rut: rayenToPatientData(encounter, new Date(snapshot.capturedAt)).patient.rut,
+      });
+      expect(synced.record.beds[bedId]?.documentManualOverride).toBeUndefined();
+      const moving = makeRecord({ R1: { ...mapped.patient, bedId: 'R1' } });
+      const movePlan = await replanRayenStructure(moving, evidence, dependencies);
+      expect(movePlan.moves).toHaveLength(1);
+      const moved = applyCensusImportDiff(moving, movePlan, {
+        idFactory: () => 'test',
+        syncRunId: 'test',
+        now: new Date(snapshot.capturedAt),
+      });
+      expect(moved.record.beds[bedId]?.rut).toBe(synced.record.beds[bedId]?.rut);
+      expect(moved.record.beds[bedId]?.patientName).toBe(synced.record.beds[bedId]?.patientName);
+      current.beds.R2 = {
+        ...createEmptyPatient('R2'),
+        patientName: 'Otra persona',
+        clinicalEpisodeId: 'other',
+        rut: encounter.run,
+      };
+      expect((await plan()).updates).toHaveLength(0);
+      expect((await plan()).conflicts[0]?.diagnostic?.source).toBe('identity');
+    });
+
     it('rebuilds the plan against the fresh HHR revision using the same Rayen capture', async () => {
       const evidence = {
         sourceSnapshot: snapshot,

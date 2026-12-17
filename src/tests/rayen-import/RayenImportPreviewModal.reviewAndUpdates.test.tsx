@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
@@ -156,7 +156,7 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
     expect(screen.getByRole('button', { name: 'Listo' })).toBeVisible();
   });
 
-  it('counts metadata-only updates without identifying a patient and still requires confirmation', () => {
+  it('does not request confirmation for metadata-only updates', () => {
     const onConfirm = vi.fn();
     const diff: CensusImportDiff = {
       ...pendingOnlyDiff,
@@ -182,14 +182,13 @@ describe('RayenImportPreviewModal · contenido revisable', () => {
         onCancel={vi.fn()}
       />
     );
-    expect(screen.getByText('1 actualización de datos')).toBeVisible();
+    expect(screen.getByText('Sin cambios de camas, ingresos ni egresos.')).toBeVisible();
     expect(screen.getByRole('dialog')).not.toHaveTextContent(
       /R1|Paciente sintético|datos del episodio/
     );
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e importar' }));
-    expect(onConfirm).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('button', { name: /Confirmar/ })).not.toBeInTheDocument();
   });
 
   it('un diff con SOLO egresos administrativos pendientes muestra la revisión, no un modal vacío', () => {
@@ -323,7 +322,7 @@ describe('RayenImportPreviewModal update presentation', () => {
     expect(screen.queryByText(/treatingPhysician/)).not.toBeInTheDocument();
     expect(screen.queryByText(/clinicalEpisodeId/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Cogube Paci Lateb/)).not.toBeInTheDocument();
-    expect(screen.getByText('2 actualizaciones de datos')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Confirmar/ })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).not.toHaveTextContent(
       /H1C2|H2C1|Mopef Marevev Dinila|diagnóstico|J80|Angelica Vargas/i
     );

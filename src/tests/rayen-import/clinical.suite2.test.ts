@@ -29,7 +29,7 @@ import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSync
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import { applyClinicalFillBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
 import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { hasNoApplicableRayenStructuralChanges } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
+import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import { DischargeDataSchema } from '@/schemas/zod/movements';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';
@@ -309,7 +309,7 @@ describe('clinicalCribDischargeRepairs', () => {
       expect(diff.summary.discharges).toBe(0);
       expect(requiresReview(diff)).toBe(true);
       expect(hasApplicableCensusChanges(diff)).toBe(true);
-      expect(hasNoApplicableRayenStructuralChanges(diff)).toBe(false);
+      expect(canSyncWithoutMovementConfirmation(diff)).toBe(false);
       const result = applyCensusImportDiff(record, diff, {
         now,
         actor: 'Synthetic operator',

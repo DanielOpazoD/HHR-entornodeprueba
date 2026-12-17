@@ -48,6 +48,7 @@ export const hasUnverifiedCmaAliasIdentity = (
 
 export interface CensusPatientIdentityIndex {
   occupiedBedIds: ReadonlySet<string>;
+  isUniqueSource: (encounter: RayenEncounter) => boolean;
   findCurrent: (encounter: RayenEncounter) => CurrentPatientRef | undefined;
   findCurrentCrib: (encounter: RayenEncounter) => CurrentPatientRef | undefined;
 }
@@ -117,6 +118,9 @@ export const createCensusPatientIdentityIndex = (
 
   return {
     occupiedBedIds,
+    isUniqueSource: encounter =>
+      incomingRunCounts.get(normalizePatientRut(encounter.run)) === 1 &&
+      !encounters.some(other => other !== encounter && other.encounterId === encounter.encounterId),
     findCurrent: encounter =>
       principalByEpisode.get(encounter.encounterId) ??
       unambiguousLegacyMatch(legacyPrincipalsByRut, encounter),

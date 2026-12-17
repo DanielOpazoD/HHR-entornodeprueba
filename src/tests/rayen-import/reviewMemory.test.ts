@@ -286,7 +286,7 @@ describe('Decisiones por episodio', () => {
     }
     expect(movementOptions(r, item)?.swaps).toEqual([]);
   });
-  it('aísla el RUT discrepante, bloquea duplicados y acepta solo uno de los dos documentos', () => {
+  it('bloquea un RUT duplicado y adopta nuevas correcciones del episodio sin volver a preguntar', () => {
     const r = make(),
       p = r.beds.R1!;
     const encounter = {
@@ -303,6 +303,7 @@ describe('Decisiones por episodio', () => {
         { capturedAt: at, facilityId: 1342, encounters: [encounter] },
         { reference: new Date(at) }
       );
+    r.beds.R2!.rut = encounter.run;
     const diff = plan();
     expect(diff.updates).toEqual([]);
     const conflicts = describeStructuralConflicts(diff.conflicts);
@@ -316,7 +317,6 @@ describe('Decisiones por episodio', () => {
       item = items[0]!;
     expect(items.map(i => i.kind)).toEqual(['identity']);
     expect(() => identityPatch(r, item, '111111111', sign(item))).toThrow();
-    r.beds.R2!.rut = encounter.run;
     expect(canConfirmIdentity(r, item)).toBe(false);
     r.beds.R2!.rut = '22222222-2';
     for (const doc of [p.rut, encounter.run]) {
@@ -327,7 +327,10 @@ describe('Decisiones por episodio', () => {
     Object.assign(r, applyPatches(r, identityPatch(r, item, p.rut, sign(item))));
     expect(plan().conflicts).toEqual([]);
     encounter.run = '111111111';
-    expect(plan().conflicts[0]?.diagnostic?.source).toBe('identity');
+    expect(plan().conflicts).toEqual([]);
+    expect(plan().updates[0]?.changes).toContainEqual(
+      expect.objectContaining({ field: 'rut', to: '11.111.111-1' })
+    );
   });
   it('solo permite devolver a ambos ocupantes originales con la misma sesión de revisión', () => {
     const r = make();

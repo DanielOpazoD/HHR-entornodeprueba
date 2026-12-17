@@ -73,7 +73,7 @@ describe('RayenImportPreviewModal movements', () => {
           />
         );
 
-        expect(screen.getByText('1 actualización de datos')).toBeVisible();
+        expect(screen.getByText('1 actualización automática de datos')).toBeVisible();
         expect(screen.queryByText(/Serimi Vibe Muvapu Tode Acid/)).not.toBeInTheDocument();
         expect(screen.getByRole('listitem')).toHaveTextContent('RN de Serimi Tode Acid');
         expect(consoleError.mock.calls.some(call => String(call[0]).includes('same key'))).toBe(
@@ -137,7 +137,7 @@ describe('RayenImportPreviewModal movements', () => {
           />
         );
 
-        expect(screen.getByText('1 actualización de datos')).toBeVisible();
+        expect(screen.getByText('1 actualización automática de datos')).toBeVisible();
         expect(screen.queryByText(/Paciente A|Paciente B/)).not.toBeInTheDocument();
         expect(screen.getByRole('listitem')).toHaveTextContent('RN B');
         expect(consoleError.mock.calls.some(call => String(call[0]).includes('same key'))).toBe(

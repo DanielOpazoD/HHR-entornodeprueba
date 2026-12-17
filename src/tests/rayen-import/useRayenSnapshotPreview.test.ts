@@ -496,6 +496,29 @@ describe('useRayenSnapshotPreview structural persistence routes', () => {
     expect(harness.failRun).not.toHaveBeenCalled();
   });
 
+  it('saves automatic updates in HHR and continues clinical reads without opening a preview', async () => {
+    const diff = {
+      ...noChangeDiff,
+      updates: [
+        {
+          bedId: 'R1',
+          changes: [
+            { field: 'patientName', from: 'Anterior', to: 'Actual' },
+            { field: 'rut', from: '12345678-5', to: '100001314' },
+          ],
+        },
+      ],
+      summary: { ...noChangeDiff.summary, updates: 1 },
+    } as CensusImportDiff;
+    mocks.prepareRayenStructuralPlan.mockResolvedValue({ diff, replanDiff: vi.fn() });
+    mocks.applyConfirmedRayenImport.mockResolvedValue(committedResult(diff));
+    const harness = renderPreview();
+    await act(async () => harness.result.current(snapshot, emptyBundle, 'run-1', 'request-1'));
+    expect(mocks.applyConfirmedRayenImport).toHaveBeenCalledOnce();
+    expect(harness.runClinicalStage).toHaveBeenCalledOnce();
+    expect(appliedState(harness.setState)).toMatchObject({ diff, isPreviewOpen: false });
+  });
+
   it('keeps conflict-only review visible when clinical completion settles the execution', async () => {
     const diff = {
       ...noChangeDiff,

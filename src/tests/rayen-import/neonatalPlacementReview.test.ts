@@ -5,7 +5,7 @@ import {
   applyNeonatalReview as apply,
 } from './neonatalPlacementReview.fixtures';
 import { requiresReview } from '@/features/rayen-import/domain/censusReconciliationPredicates';
-import { hasNoApplicableRayenStructuralChanges } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
+import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
 import { describe, expect, it } from 'vitest';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
@@ -250,7 +250,7 @@ describe('explicit RN placement review', () => {
     expect(diff.neonatalPlacementReviews?.[0].unavailableIndependentBeds).toContain('H5C1');
     expect(diff.updates).toHaveLength(0);
     expect(requiresReview(diff)).toBe(true);
-    expect(hasNoApplicableRayenStructuralChanges(diff)).toBe(false);
+    expect(canSyncWithoutMovementConfirmation(diff)).toBe(false);
   });
   it('stores a reviewed mother association and preserves it on a later sync', () => {
     const { record, diff, mother, child } = prepare();

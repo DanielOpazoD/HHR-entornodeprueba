@@ -140,7 +140,7 @@ describe('Rayen synchronization decisions and pulse', () => {
         onCancel={onCancel}
       />
     );
-    expect(screen.getByText('17 actualizaciones de datos')).toBeVisible();
+    expect(screen.getByText('17 actualizaciones automáticas de datos')).toBeVisible();
     expect(screen.getByRole('dialog')).not.toHaveTextContent(
       /Solo datos|TEST-|Diagnóstico de prueba|U16/
     );
