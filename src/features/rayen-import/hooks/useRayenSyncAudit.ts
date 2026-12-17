@@ -27,7 +27,7 @@ import {
   upsertRayenSyncEvent,
   type RayenSyncRun,
 } from '../domain/rayenSyncHistory';
-import { elapsedMilliseconds, mergeRayenSyncPerformance } from '../domain/rayenSyncPerformance';
+import { mergeRayenSyncPerformance } from '../domain/rayenSyncPerformance';
 import {
   isDailyRecordWriteRejectedResult,
   toDailyRecordWriteError,
@@ -52,7 +52,6 @@ interface UseRayenSyncAuditInput {
   actor: string;
   now?: () => Date;
   createId?: () => string;
-  monotonicNow?: () => number;
 }
 
 const defaultNow = (): Date => new Date();
@@ -73,9 +72,7 @@ const isConcurrencyFailure = (error: unknown): boolean =>
 const assertMetadataPatchAccepted = (payload: unknown): void => {
   const result = (
     payload as
-      | { result?: Parameters<typeof isDailyRecordWriteRejectedResult>[0] }
-      | null
-      | undefined
+      { result?: Parameters<typeof isDailyRecordWriteRejectedResult>[0] } | null | undefined
   )?.result;
   if (!result || !isDailyRecordWriteRejectedResult(result)) return;
   throw toDailyRecordWriteError(result, 'No se confirmó el guardado.');
@@ -98,7 +95,6 @@ export const useRayenSyncAudit = ({
   actor,
   now = defaultNow,
   createId = defaultCreateId,
-  monotonicNow = Date.now,
 }: UseRayenSyncAuditInput) => {
   const lifecycleRef = useRef<ReturnType<typeof createRayenSyncRunLifecycle> | null>(null);
   lifecycleRef.current ??= createRayenSyncRunLifecycle();
@@ -213,28 +209,6 @@ export const useRayenSyncAudit = ({
     [ensureRun, lifecycle, now]
   );
 
-  const persistAppliedRun = useCallback(
-    async (record: DailyRecord, diff: CensusImportDiff): Promise<DailyRecord> => {
-      const startedAt = monotonicNow();
-      const stamped = await persistMetadataPatch(record, freshRecord => {
-        const next = applyRunToRecord(freshRecord, diff).record;
-        return {
-          patch: { rayenSync: next.rayenSync, rayenSyncHistory: next.rayenSyncHistory },
-          value: next,
-        };
-      });
-      recordRunPerformance(
-        {
-          stagesMs: { persistence: elapsedMilliseconds(startedAt, monotonicNow()) },
-          counters: { patches: 1 },
-        },
-        stamped.rayenSync?.runId
-      );
-      return stamped;
-    },
-    [applyRunToRecord, monotonicNow, persistMetadataPatch, recordRunPerformance]
-  );
-
   const completeRun = useCallback(
     async (
       recordAtApply: DailyRecord,
@@ -244,7 +218,6 @@ export const useRayenSyncAudit = ({
       options?: CompleteRayenSyncRunOptions
     ): Promise<void> => {
       const session = guardAuthoringSession();
-      const sessionChanged = () => !session.isCurrent();
       const check = () => {
         options?.checkSession?.();
         session.check();
@@ -265,7 +238,6 @@ export const useRayenSyncAudit = ({
         ? {
             issueCount: summary.errors.length,
             patientCount: coverage.errors,
-            issueCauses: countRayenSyncIssueCauses(summary.errors),
           }
         : {};
       const liveRecord = currentRecordRef.current;
@@ -274,23 +246,25 @@ export const useRayenSyncAudit = ({
         liveRecord.rayenSyncHistory?.some(event => event.id === runId)
           ? liveRecord
           : recordAtApply;
-      const buildCompletedEvent = (appliedEvent: RayenSyncEvent): RayenSyncEvent =>
-        completeRayenSyncEvent(
-          appliedEvent,
-          coverage,
-          buildRayenStaffingObservation(staffingProposal),
-          mergeRayenSyncPerformance(
-            claim?.run?.performance ?? appliedEvent.performance,
-            summary.performance
-          ),
-          options?.structuralReview ?? appliedEvent.structuralReview
-        );
-      try {
-        const completedEvent = await persistMetadataPatch(fallback, base => {
+      const staffing = buildRayenStaffingObservation(staffingProposal);
+      const persistTerminal = async (failureReason?: RayenSyncFailureReason) => {
+        const saved = await persistMetadataPatch(fallback, base => {
           check();
-          const appliedEvent = base.rayenSyncHistory?.find(event => event.id === runId);
-          if (!appliedEvent) return { patch: null, value: null };
-          const event = buildCompletedEvent(appliedEvent);
+          const applied = base.rayenSyncHistory?.find(event => event.id === runId);
+          if (!applied) return { patch: null, value: null };
+          const completed = completeRayenSyncEvent(
+            applied,
+            coverage,
+            staffing,
+            mergeRayenSyncPerformance(
+              claim?.run?.performance ?? applied.performance,
+              summary.performance
+            ),
+            options?.structuralReview ?? applied.structuralReview
+          );
+          const event: RayenSyncEvent = failureReason
+            ? { ...completed, status: 'failed', failureReason }
+            : completed;
           const patch: DailyRecordPatch = {
             rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
           };
@@ -298,28 +272,44 @@ export const useRayenSyncAudit = ({
           return { patch, value: event };
         });
         check();
-        if (completedEvent) {
-          if (claim) {
-            lifecycle.commitTerminal(claim);
-            reportRayenSyncTerminal(
-              claim.run ?? completedEvent,
-              completedEvent.status === 'partial' ? 'partial' : 'complete',
-              {
-                ...issueEvidence,
-                issueCauses: countRayenSyncIssueCauses(
-                  summary.errors,
-                  completedEvent.structuralReview?.issues
-                ),
-              },
-              completedEvent.completedAt
-            );
-          }
-        } else {
+        if (!saved) {
           if (claim) lifecycle.releaseTerminal(claim);
           reportRayenSyncWarning('sync_audit_event_missing', { runId });
+          return;
         }
+        if (claim) lifecycle.commitTerminal(claim);
+        if (failureReason) {
+          reportRayenSyncTerminal(
+            claim?.run ?? saved,
+            'failed',
+            {
+              failureReason,
+              ...issueEvidence,
+              ...(summary.errors.length && {
+                issueCauses: countRayenSyncIssueCauses(summary.errors),
+              }),
+            },
+            saved.completedAt
+          );
+        } else if (claim) {
+          reportRayenSyncTerminal(
+            claim.run ?? saved,
+            saved.status === 'partial' ? 'partial' : 'complete',
+            {
+              ...issueEvidence,
+              issueCauses: countRayenSyncIssueCauses(
+                summary.errors,
+                saved.structuralReview?.issues
+              ),
+            },
+            saved.completedAt
+          );
+        }
+      };
+      try {
+        await persistTerminal();
       } catch (error) {
-        if (sessionChanged()) {
+        if (!session.isCurrent()) {
           if (claim) lifecycle.releaseTerminal(claim);
           check();
         }
@@ -328,34 +318,7 @@ export const useRayenSyncAudit = ({
           errorKind: classifyRayenSyncError(error),
         });
         try {
-          const failedEvent = await persistMetadataPatch(fallback, base => {
-            check();
-            const appliedEvent = base.rayenSyncHistory?.find(event => event.id === runId);
-            if (!appliedEvent) return { patch: null, value: null };
-            const event: RayenSyncEvent = {
-              ...buildCompletedEvent(appliedEvent),
-              status: 'failed',
-              failureReason: classifyRayenApplyFailureReason(error),
-            };
-            const patch: DailyRecordPatch = {
-              rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
-            };
-            if (base.rayenSync?.runId === runId) patch.rayenSync = rayenSyncMetaFromEvent(event);
-            return { patch, value: event };
-          });
-          check();
-          if (failedEvent) {
-            if (claim) lifecycle.commitTerminal(claim);
-            reportRayenSyncTerminal(
-              claim?.run ?? failedEvent,
-              'failed',
-              { failureReason: classifyRayenApplyFailureReason(error), ...issueEvidence },
-              failedEvent.completedAt
-            );
-          } else {
-            if (claim) lifecycle.releaseTerminal(claim);
-            reportRayenSyncWarning('sync_audit_event_missing', { runId });
-          }
+          await persistTerminal(classifyRayenApplyFailureReason(error));
         } catch (recoveryError) {
           if (claim) lifecycle.releaseTerminal(claim);
           check();
@@ -438,7 +401,6 @@ export const useRayenSyncAudit = ({
     getRun,
     recordRunPerformance,
     applyRunToRecord,
-    persistAppliedRun,
     completeRun,
     failRun,
     cancelRun,

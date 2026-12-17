@@ -294,7 +294,7 @@ describe('useRayenSyncAudit', () => {
     expect(patchDailyRecord).not.toHaveBeenCalled();
   });
 
-  it('rehydrates and retries sync metadata after a concurrent Firestore revision', async () => {
+  it('retries completion against the newer revision without losing another station’s history', async () => {
     const conflict = new Error('El registro ha sido modificado por otro usuario.');
     conflict.name = 'ConcurrencyError';
     const patchDailyRecord = vi
@@ -339,16 +339,19 @@ describe('useRayenSyncAudit', () => {
     act(() => {
       result.current.startRun();
     });
+    const stamped = result.current.applyRunToRecord(currentRecordRef.current, diff()).record;
+    freshRecord.rayenSyncHistory!.push(stamped.rayenSyncHistory![0]!);
     await act(async () => {
-      await result.current.persistAppliedRun(currentRecordRef.current, diff());
+      await result.current.completeRun(stamped, { total: 1, patched: 1, errors: [] });
     });
 
     expect(loadDailyRecord).toHaveBeenCalledWith('2026-07-14');
     expect(patchDailyRecord).toHaveBeenCalledTimes(2);
+    expect(patchDailyRecord.mock.calls[1][0].partial.rayenSync).toBeUndefined();
     expect(patchDailyRecord.mock.calls[1][0].partial.rayenSyncHistory).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'other-run' }),
-        expect.objectContaining({ id: 'run-1', status: 'applied' }),
+        expect.objectContaining({ id: 'run-1', status: 'complete' }),
       ])
     );
   });

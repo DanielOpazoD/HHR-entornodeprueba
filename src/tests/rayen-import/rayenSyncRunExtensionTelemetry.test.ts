@@ -152,14 +152,11 @@ describe('Eloísa run telemetry · installed extension', () => {
   it('says which extension a run whose final save failed had', async () => {
     const patchDailyRecord = vi
       .fn()
-      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('network unavailable'))
       .mockResolvedValueOnce(undefined);
     const { result, currentRecordRef } = renderAudit(patchDailyRecord);
     act(() => void result.current.startRun(health()));
-    const stamped = await act(async () =>
-      result.current.persistAppliedRun(currentRecordRef.current!, diff())
-    );
+    const stamped = result.current.applyRunToRecord(currentRecordRef.current!, diff()).record;
     currentRecordRef.current = stamped;
     await act(async () =>
       expect(
