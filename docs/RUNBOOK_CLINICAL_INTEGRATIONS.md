@@ -4,6 +4,10 @@ Referencia operativa unificada para los cuatro subsistemas clínicos con transpo
 
 ---
 
+## Distribución de la extensión Eloísa
+
+HHR genera en `dist/downloads` el ZIP de la versión aprobada, incluso sin conexión tras instalar las dependencias. Para actualizarla, toma `sourceCommit` y `sha256` del mismo `release.json` publicado por `DanielOpazoD/extensioneloisahhr`. Fija la dependencia a ese commit con npm, actualiza la huella en `scripts/config/extensionDownloadPlugin.ts` y valida el paquete con `npm run build` y las pruebas de compatibilidad. Una diferencia bloquea la compilación. Evita copiar un segundo ZIP al publicar.
+
 ## 1. Laboratorio / Syslab (`VITE_SYSLAB_TRANSPORT`)
 
 ### Modos de transporte
@@ -63,7 +67,7 @@ En `src/features/rayen-import`, los adaptadores de `bridge/` convierten las resp
 
 Ejecutar `npm run test:clinical-sync-simulator`. El prototipo vive en `src/tests/support/clinicalSyncSimulator/eloisaReaderPrototype.ts`. Usa el canal existente con mensajes simulados y el preparador de lotes de HHR con persistencia en memoria. La aplicación y la extensión distribuidas conservan su lector habitual.
 
-- **En la fuente**, comprobar la respuesta antes de que el lector de alertas descarte filas. Con la dependencia 0.48.477, una lista con una fila nula se puede convertir en una lista vacía. El simulador inyecta la verificación antes de ese filtro. Una respuesta parcial o una fila ilegible conserva el último conjunto verificado. Una lista vacía válida o un 204 permiten vaciarlo.
+- **En la fuente**, comprobar la respuesta antes de que el lector de alertas descarte filas. Con la dependencia histórica 0.48.477, una lista con una fila nula se puede convertir en una lista vacía. El simulador inyecta la verificación antes de ese filtro. Una respuesta parcial o una fila ilegible conserva el último conjunto verificado. Una lista vacía válida o un 204 permiten vaciarlo.
 - **Antes del envío**, comprobar el estado y los identificadores que declare la fuente. El relé de la versión 0.48.477 puede omitirlos. El prototipo convierte un fallo global en errores de sección que sí viajan por el canal y descarta los datos rechazados.
 - **En HHR**, comprobar la sesión, el día, la unicidad del episodio, la identidad y la ubicación en cama o cuna al salir y al volver. Rechazar un fallo del paquete completo y aislar los fallos de sección. Un cambio de contexto cancela la lectura.
 - **Para comparar**, exigir el mismo lote y el mismo número de mensajes con 18 episodios válidos. Probar por separado la recepción directa y la transmisión limitada a las secciones del protocolo 5. Si la fuente omite el episodio o el día, solo se puede comprobar el contexto local y la correlación de la solicitud.

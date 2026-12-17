@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { extensionDirectory } from '@hhr/eloisa-extension/package';
-import { packageRayenExtension } from '../../../scripts/config/extensionDownloadPlugin';
+import { extensionDirectory, packageRayenExtension } from '@hhr/eloisa-extension/package';
+import { verifyExtensionZip } from '../../../scripts/config/extensionDownloadPlugin';
 
 const sourceExtensionDirectory = path.resolve(extensionDirectory);
 const sourceExtensionPackageRoot = path.dirname(sourceExtensionDirectory);
@@ -12,6 +12,8 @@ const sourceExtensionPackageRoot = path.dirname(sourceExtensionDirectory);
 describe('extension distribution artifact', () => {
   it('packages the complete runtime with a root manifest and versioned URL', () => {
     const artifact = packageRayenExtension(sourceExtensionPackageRoot);
+    verifyExtensionZip(artifact.zip);
+    expect(() => verifyExtensionZip(artifact.zip.subarray(1))).toThrow(/publicación aprobada/);
     const entries = unzipSync(artifact.zip);
     const manifest = JSON.parse(strFromU8(entries['manifest.json']));
     expect(manifest.version).toBe(artifact.version);

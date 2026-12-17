@@ -4,9 +4,8 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { extensionDirectory } from '@hhr/eloisa-extension/package';
+import { extensionDirectory, packageRayenExtension } from '@hhr/eloisa-extension/package';
 import { unzipSync } from 'fflate';
-import { packageRayenExtension } from '../../config/extensionDownloadPlugin.ts';
 
 export const FIXTURE_URL =
   'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/141121';
