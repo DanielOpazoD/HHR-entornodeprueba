@@ -110,9 +110,12 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
     expect(admin.set).not.toHaveBeenCalled();
   });
 
-  it('rejects stale record revisions without partial writes', async () => {
+  it.each([
+    ['revision_mismatch', { baseRevision: 3 }],
+    ['version_mismatch', { expectedLastUpdated: '2026-07-28T09:59:59.000Z' }],
+  ] as const)('rejects %s without partial writes', async (reason, stale) => {
     const admin = createClinicalAdminMock();
-    const payload = { ...makePayload(), baseRevision: 3 };
+    const payload = { ...makePayload(), ...stale };
 
     await expect(
       createApi(admin).applyRayenClinicalEnrichmentBatchSantiago.run({
@@ -121,7 +124,7 @@ describe('applyRayenClinicalEnrichmentBatch', () => {
       })
     ).rejects.toMatchObject({
       code: 'aborted',
-      message: expect.stringContaining('revision_mismatch'),
+      message: expect.stringContaining(reason),
     });
     expect(admin.set).not.toHaveBeenCalled();
   });

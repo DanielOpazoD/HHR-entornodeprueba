@@ -159,6 +159,13 @@ const executeClinicalFillPass = async ({
               record: view,
               runId: runPolicy.runId,
               operations,
+              confirmedBaseRevision:
+                !retryRequest &&
+                !conflictRetry &&
+                confirmedHandoff?.record === view &&
+                confirmedHandoff.acceptedRevision === view.lastUpdated
+                  ? confirmedHandoff.serverRevision
+                  : undefined,
               refreshRecord: refreshFillRecord,
               // After a committed batch the day's server read refreshes the Firestore
               // SDK cache, not HHR's local table; nothing is rebuilt from it, so no

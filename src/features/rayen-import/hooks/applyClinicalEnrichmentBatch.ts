@@ -7,7 +7,10 @@ import { callRayenClinicalEnrichmentBatch } from '../bridge/rayenClinicalEnrichm
 import { rebuildClinicalEnrichmentOperations } from '../domain/rebuildClinicalEnrichmentOperations';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { createSyncMutationId } from '@/services/storage/sync/syncMutationIdentity';
-import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
+import {
+  getDailyRecordWriteState,
+  runExclusiveDailyRecordWrite,
+} from '@/services/repositories/dailyRecordWriteCoordinator';
 import { prepareClinicalEnrichmentBatchPayload } from './clinicalEnrichmentBatchPayload';
 import {
   classifyRayenSyncError,
@@ -33,6 +36,7 @@ const authorityRevision = (record: DailyRecord): unknown =>
 
 interface ApplyClinicalEnrichmentBatchInput {
   checkSession?: () => void;
+  confirmedBaseRevision?: number;
   record: DailyRecord;
   /** Record that owns the synchronization event when the target is the previous census day. */
   authorityDate?: string;
@@ -52,9 +56,10 @@ interface ApplyClinicalEnrichmentBatchInput {
   createMutationId?: () => string;
 }
 
-/** Sends the batch as one authority call, built once from the census read at the write turn. */
+/** Sends the batch as one authority call, with a server-confirmed base. */
 export const applyClinicalEnrichmentBatch = async ({
   checkSession,
+  confirmedBaseRevision,
   record,
   authorityDate,
   runId,
@@ -70,12 +75,20 @@ export const applyClinicalEnrichmentBatch = async ({
     checkSession?.();
     session.check();
   };
+  // The callable checks revision AND lastUpdated inside its transaction. A stale receipt
+  // is rejected before writing and goes through the same fresh read and rebuild below.
+  const useReceipt =
+    rebuildOperations &&
+    !authorityDate &&
+    !record.clinicalDerivedLayout &&
+    Number.isSafeInteger(confirmedBaseRevision) &&
+    confirmedBaseRevision === authorityRevision(record) &&
+    record.rayenSync?.runId === runId &&
+    getDailyRecordWriteState(record.date).pendingCount === 0;
   return runExclusiveDailyRecordWrite(
     record.date,
     async () => {
       check();
-      // Source reads happen before this turn. Re-read only after earlier writers have settled,
-      // and revalidate against the original base before constructing the atomic payload.
       const assertCurrentDay = (fresh: DailyRecord) => {
         check();
         if (fresh.date !== record.date) {
@@ -84,7 +97,7 @@ export const applyClinicalEnrichmentBatch = async ({
       };
       let currentRecord: DailyRecord;
       try {
-        currentRecord = await refreshRecord();
+        currentRecord = useReceipt ? record : await refreshRecord();
       } catch (error) {
         check();
         throw markClinicalBatchTransportFailure(error);
@@ -243,9 +256,8 @@ type ApplyClinicalFillBatchInput = Omit<
 >;
 
 /**
- * The day's clinical fill: at the write turn the batch is rebuilt from the run's base against the
- * census read then. A target whose field changed meanwhile is left out and stays pending; it is
- * not written even if a later rebuild in this attempt would accept it.
+ * Rebuild the clinical batch against the confirmed census. If a field changed in the meantime,
+ * its target stays pending even if a later rebuild in this attempt would accept it.
  */
 export const applyClinicalFillBatch = async (
   input: ApplyClinicalFillBatchInput

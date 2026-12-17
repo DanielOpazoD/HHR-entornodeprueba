@@ -158,7 +158,11 @@ describe('useRayenCensusDiffApplication', () => {
     const saveDailyRecord = vi.fn<SaveDailyRecordFn>();
     const checkpointDailyRecord = vi.fn<CheckpointDailyRecordFn>(async (_date, patch) => {
       const base = baseRecord;
-      const confirmedRecord = { ...base, lastUpdated: confirmedAt } as DailyRecord;
+      const confirmedRecord = {
+        ...base,
+        lastUpdated: confirmedAt,
+        meta: { revision: 9 },
+      } as DailyRecord;
       Object.assign(confirmedRecord, patch);
       return makeConfirmedResult(confirmedRecord);
     });
@@ -189,6 +193,7 @@ describe('useRayenCensusDiffApplication', () => {
     expect(applied?.record.lastUpdated).toBe(confirmedAt);
     expect(applied?.confirmedHandoff.acceptedRevision).toBe(confirmedAt);
     expect(applied?.confirmedHandoff.record).toBe(applied?.record);
+    expect(applied?.confirmedHandoff.serverRevision).toBe(9);
     expect(applied?.structuralStage.status).toBe('confirmed');
     expect(applyRunToRecord).toHaveBeenCalledTimes(1);
     expect(checkpointDailyRecord).toHaveBeenCalledTimes(1);
@@ -232,6 +237,7 @@ describe('useRayenCensusDiffApplication', () => {
     );
     const stampedAuthoritative = {
       ...applyRunToRecord(baseRecord).record,
+      meta: { revision: 10 },
       lastUpdated: confirmedAt,
     } as DailyRecord;
     const loadAuthoritativeRecord = vi.fn().mockResolvedValueOnce(stampedAuthoritative);
@@ -259,6 +265,7 @@ describe('useRayenCensusDiffApplication', () => {
     });
 
     expect(loadAuthoritativeRecord).toHaveBeenCalledTimes(1);
+    expect(applied?.confirmedHandoff.serverRevision).toBeUndefined();
     expect(applied?.confirmedHandoff.acceptedRevision).toBe(confirmedAt);
     expect(applied?.record.rayenSync?.runId).toBe(run.id);
     expect(applied?.structuralStage.status).toBe('confirmed');

@@ -1,3 +1,4 @@
+import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import {
   isDailyRecordWriteRejectedResult,
   toDailyRecordWriteError,
@@ -29,6 +30,8 @@ export interface ConfirmedRayenCensusHandoff {
   readonly selectedDate: string;
   readonly clinicalDay: string;
   readonly acceptedRevision: string;
+  /** Only an exact server receipt may supply the clinical transaction's first CAS base. */
+  readonly serverRevision?: number;
   readonly safeClinicalEpisodeIds: readonly string[];
   readonly isolatedConflicts: readonly StructuralConflict[];
   readonly snapshotComplete?: boolean;
@@ -212,6 +215,9 @@ export const resolveConfirmedRayenCensusHandoff = (
     selectedDate: expected.date,
     clinicalDay: expected.clinicalDay ?? expected.date,
     acceptedRevision: record.lastUpdated,
+    ...(result.state === 'confirmed' && result.confirmedRecord === record
+      ? { serverRevision: resolveRecordBaseRevision(record) }
+      : {}),
     safeClinicalEpisodeIds: collectSafeClinicalEpisodeIds(record, isolatedConflicts).filter(
       episodeId => !expected.diff?.invalidClinicalEpisodeIds?.includes(episodeId)
     ),

@@ -184,11 +184,20 @@ export const selectRebuiltBatchOperations = (
 export const coalesceClinicalBatchOperations = (
   operations: ClinicalFillPatchOperation[]
 ): ClinicalFillPatchOperation[] => {
+  if (operations.length < 2) return operations;
   const byTarget = new Map<string, ClinicalFillPatchOperation>();
+  const logicalTargets = new Set<string>();
   operations.forEach(operation => {
     const key = operationTargetKey(operation);
     const previous = byTarget.get(key);
     if (!previous) {
+      const logical = operationLogicalTargetKey(operation);
+      if (logicalTargets.has(logical)) {
+        throw new Error(
+          'El lote clínico contiene el mismo episodio más de una vez para paciente o cuna.'
+        );
+      }
+      logicalTargets.add(logical);
       byTarget.set(key, operation);
       return;
     }
@@ -207,16 +216,5 @@ export const coalesceClinicalBatchOperations = (
       checkpointChanged: previous.checkpointChanged || operation.checkpointChanged,
     });
   });
-  const coalesced = [...byTarget.values()];
-  const logicalTargets = new Set<string>();
-  coalesced.forEach(operation => {
-    const key = operationLogicalTargetKey(operation);
-    if (logicalTargets.has(key)) {
-      throw new Error(
-        'El lote clínico contiene el mismo episodio más de una vez para paciente o cuna.'
-      );
-    }
-    logicalTargets.add(key);
-  });
-  return coalesced;
+  return [...byTarget.values()];
 };

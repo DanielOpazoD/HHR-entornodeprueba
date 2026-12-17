@@ -1,10 +1,10 @@
+import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type {
   ClinicalFillBatchEvidence,
   ClinicalFillPatchOperation,
 } from '../contracts/clinicalFillContracts';
 import {
-  RAYEN_CLINICAL_ENRICHMENT_FIELDS,
   RAYEN_CLINICAL_ENRICHMENT_FIELD_CONTRACT_VERSION,
   RAYEN_DOCUMENTARY_CUDYR_FIELD_CONTRACT_VERSION,
   RAYEN_CLINICAL_ENRICHMENT_MAX_BATCH_BYTES,
@@ -15,9 +15,7 @@ import {
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
 import type { PatientEvaluationScores } from '@/types/domain/evaluationScores';
 import { CUDYR_DOCUMENTARY_SOURCE } from '@/features/rayen-import/domain/documentaryCudyr';
-
-const CHECKPOINT_FIELD = 'clinicalSyncCheckpoint';
-const allowedFields = new Set<string>(RAYEN_CLINICAL_ENRICHMENT_FIELDS);
+import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 
 const serializedBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).byteLength;
@@ -26,60 +24,6 @@ export const clinicalEnrichmentTargetKey = (target: {
   bedId: string;
   clinicalCrib?: true;
 }): string => `${target.bedId}|${target.clinicalCrib ? 'crib' : 'patient'}`;
-
-const operationFields = (
-  operation: ClinicalFillPatchOperation
-): RayenClinicalEnrichmentTarget['fields'] => {
-  const { target, patch } = operation;
-  const prefix = `beds.${target.bedId}${target.clinicalCrib ? '.clinicalCrib' : ''}.`;
-  const fields: RayenClinicalEnrichmentTarget['fields'] = {};
-
-  Object.entries(patch).forEach(([path, value]) => {
-    if (!path.startsWith(prefix)) {
-      throw new Error('El lote clínico contiene una ruta fuera del paciente esperado.');
-    }
-    const field = path.slice(prefix.length);
-    if (!allowedFields.has(field) || field.includes('.')) {
-      throw new Error('El lote clínico contiene un campo no autorizado.');
-    }
-    fields[field as keyof typeof fields] = value === undefined ? null : value;
-  });
-  return fields;
-};
-
-const commonTarget = (operation: ClinicalFillPatchOperation) => ({
-  bedId: operation.target.bedId,
-  clinicalEpisodeId: operation.target.clinicalEpisodeId,
-  ...(operation.target.clinicalCrib ? { clinicalCrib: true as const } : {}),
-});
-
-const splitOperation = (
-  operation: ClinicalFillPatchOperation
-): {
-  patch?: RayenClinicalEnrichmentTarget;
-  checkpoint?: RayenClinicalCheckpointTarget;
-} => {
-  const fields = operationFields(operation);
-  const checkpointPresent = Object.prototype.hasOwnProperty.call(fields, CHECKPOINT_FIELD);
-  const clinicalFields = Object.fromEntries(
-    Object.entries(fields).filter(([field]) => field !== CHECKPOINT_FIELD)
-  ) as RayenClinicalEnrichmentTarget['fields'];
-  const hasClinicalChange =
-    (operation.clinicalFieldCount ?? Object.keys(clinicalFields).length) > 0 &&
-    Object.keys(clinicalFields).length > 0;
-
-  return {
-    ...(hasClinicalChange ? { patch: { ...commonTarget(operation), fields: clinicalFields } } : {}),
-    ...(checkpointPresent
-      ? {
-          checkpoint: {
-            ...commonTarget(operation),
-            checkpoint: fields[CHECKPOINT_FIELD],
-          },
-        }
-      : {}),
-  };
-};
 
 const summarizeClinicalEnrichmentSections = (
   patches: RayenClinicalEnrichmentTarget[],
@@ -115,9 +59,32 @@ export const prepareClinicalEnrichmentBatchPayload = ({
   payload: RayenClinicalEnrichmentBatchPayload | null;
   evidence: ClinicalFillBatchEvidence;
 } => {
-  const sections = operations.map(splitOperation);
-  const patches = sections.flatMap(section => (section.patch ? [section.patch] : []));
-  const checkpoints = sections.flatMap(section => (section.checkpoint ? [section.checkpoint] : []));
+  const patches: RayenClinicalEnrichmentTarget[] = [];
+  const checkpoints: RayenClinicalCheckpointTarget[] = [];
+  for (const { target, patch, clinicalFieldCount } of operations) {
+    const { bedId, clinicalEpisodeId, clinicalCrib } = target;
+    const patient = {
+      bedId,
+      clinicalEpisodeId,
+      ...(clinicalCrib ? { clinicalCrib: true as const } : {}),
+    };
+    const prefix = `beds.${bedId}${clinicalCrib ? '.clinicalCrib' : ''}.`;
+    const fields: RayenClinicalEnrichmentTarget['fields'] = {};
+    for (const [path, value] of Object.entries(patch)) {
+      if (!path.startsWith(prefix)) {
+        throw new Error('El lote clínico contiene una ruta fuera del paciente esperado.');
+      }
+      const field = path.slice(prefix.length);
+      if (!isRayenOwnedClinicalField(field)) {
+        throw new Error('El lote clínico contiene un campo no autorizado.');
+      }
+      if (field === 'clinicalSyncCheckpoint')
+        checkpoints.push({ ...patient, checkpoint: value ?? null });
+      else fields[field] = value ?? null;
+    }
+    if ((clinicalFieldCount ?? 1) > 0 && Object.keys(fields).length)
+      patches.push({ ...patient, fields });
+  }
   const hasDocumentaryCudyr = patches.some(target => {
     const cudyr = (target.fields.evaluationScores as PatientEvaluationScores | undefined)?.cudyr;
     return cudyr?.source === CUDYR_DOCUMENTARY_SOURCE || cudyr?.documentaryEvidence;
@@ -135,11 +102,7 @@ export const prepareClinicalEnrichmentBatchPayload = ({
     return { payload: null, evidence };
   }
 
-  const rawRevision = (record as DailyRecord & { meta?: { revision?: unknown } }).meta?.revision;
-  const revision =
-    rawRevision === null || rawRevision === undefined || rawRevision === ''
-      ? undefined
-      : Number(rawRevision);
+  const revision = resolveRecordBaseRevision(record);
   return {
     payload: {
       date: record.date,
@@ -150,9 +113,7 @@ export const prepareClinicalEnrichmentBatchPayload = ({
       fieldContractVersion: hasDocumentaryCudyr
         ? RAYEN_DOCUMENTARY_CUDYR_FIELD_CONTRACT_VERSION
         : RAYEN_CLINICAL_ENRICHMENT_FIELD_CONTRACT_VERSION,
-      ...(revision !== undefined && Number.isInteger(revision) && revision >= 0
-        ? { baseRevision: revision }
-        : {}),
+      ...(revision !== undefined ? { baseRevision: revision } : {}),
       mode: 'enforced',
       ...sectionsPayload,
     },

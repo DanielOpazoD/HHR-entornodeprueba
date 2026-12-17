@@ -90,6 +90,47 @@ describe('clinical batches share the census write turn', () => {
       },
     }) as DailyRecord;
 
+  const confirmed = () => ({
+    record: { ...baseRecord(), rayenSync: { at: record.lastUpdated, by: 'test', runId: 'run' } },
+    confirmedBaseRevision: 7,
+    runId: 'run',
+    operations,
+  });
+
+  it('sends the receipt version directly and still waits for committed readback', async () => {
+    const deps = createDependencies();
+    await applyClinicalFillBatch({ ...confirmed(), ...deps });
+    expect(deps.invoke).toHaveBeenCalledOnce();
+    expect(deps.invoke.mock.calls[0]?.[0]).toMatchObject({
+      baseRevision: 7,
+      expectedLastUpdated: record.lastUpdated,
+    });
+    expect(deps.refreshRecord).toHaveBeenCalledOnce();
+    expect(deps.refreshRecord.mock.invocationCallOrder[0]).toBeGreaterThan(
+      deps.invoke.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it.each(['revision_mismatch', 'version_mismatch'])(
+    'rebuilds after %s and leaves concurrent clinical edits untouched',
+    async message => {
+      const input = confirmed();
+      const deps = createDependencies();
+      const fresh = structuredClone(input.record);
+      fresh.beds.H2C2.vitalSigns = { systolic: 110 } as never;
+      fresh.lastUpdated = '2026-07-28T10:02:00.000Z';
+      deps.refreshRecord.mockResolvedValue({ ...fresh, meta: { revision: 8 } });
+      deps.invoke.mockRejectedValueOnce({ code: 'functions/aborted', message });
+      const result = await applyClinicalFillBatch({ ...input, ...deps });
+      expect(result.excludedTargets?.map(item => item.target.bedId)).toEqual(['H2C2']);
+      expect(deps.invoke.mock.calls.map(([req]) => req)).toMatchObject([
+        { baseRevision: 7, patches: [{ bedId: 'H2C1' }, { bedId: 'H2C2' }] },
+        { baseRevision: 8, patches: [{ bedId: 'H2C1' }] },
+      ]);
+      expect(deps.refreshRecord).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it('refreshes a committed batch with its own reader; the write-turn read stays the rebuild input', async () => {
     const deps = createDependencies();
     const refreshCommittedRecord = vi.fn().mockResolvedValue(undefined);
@@ -111,8 +152,8 @@ describe('clinical batches share the census write turn', () => {
   });
 
   it('revalidates after a preceding manual write and keeps its specialty decision', async () => {
-    const base = baseRecord();
-    let current = base;
+    const base = confirmed().record;
+    let current: DailyRecord = base;
     const manualStarted = deferred();
     const releaseManual = deferred();
     const manual = runExclusiveDailyRecordWrite(base.date, async () => {
@@ -130,7 +171,8 @@ describe('clinical batches share the census write turn', () => {
     deps.refreshRecord.mockImplementation(async () => current);
     const batch = applyClinicalEnrichmentBatch({
       record: base,
-      runId: 'run-after-manual',
+      runId: 'run',
+      confirmedBaseRevision: 7,
       operations,
       ...deps,
       rebuildOperations: fresh =>
