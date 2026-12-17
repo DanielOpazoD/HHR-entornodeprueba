@@ -17,7 +17,7 @@ import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImport
 import { officialCalendarDay, parseStatisticalEgresoStamp } from '../mapping/reportEgresoDateTime';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
 import { normalizeRut } from '@/utils/rutUtils';
-import * as collisionApply from './applyBedOccupancyCollisionResolutions';
+import { applyBedOccupancyCollisionResolutions } from './applyBedOccupancyCollisionResolutions';
 import { applyRayenDischargeVerification } from './applyRayenDischargeVerification';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { matchesDischargeSubject } from './dischargeSubjectIdentity';
@@ -229,11 +229,18 @@ export const applyCensusImportDiff = (
   // These lists grow throughout the import, including outcomes from collision decisions.
   const outcomes = { ...current, discharges, transfers, cma };
   const skipped: SkippedOp[] = repairs.skipped.map(entry => ({ ...entry, kind: 'discharge' }));
-  const applied = { admissions: 0, updates: 0, moves: 0, discharges: 0 };
   const effectiveDiff = filterRecordedOutcomeActions(current, diff);
-  const collisionResult = collisionApply.applyBedOccupancyCollisionResolutions({
-    current,
+  const retained = new Set(
+    effectiveDiff.retainedBedCollisionResolutions?.map(r => r.selectedEpisodeId)
+  );
+  const {
+    applied,
+    skipped: collisionSkips,
+    resolutionReceipts: collisionReceipts,
+    consumedDischarges,
+  } = applyBedOccupancyCollisionResolutions({
     diff: effectiveDiff,
+    retained,
     nextBeds,
     discharges,
     transfers,
@@ -241,23 +248,10 @@ export const applyCensusImportDiff = (
       buildDischarge(patient, entry, current, ctx, false, 'manual'),
     buildTransfer: (patient, entry) => buildTransfer(patient, entry, current, ctx, 'manual'),
   });
-  skipped.push(...collisionResult.skipped);
-  for (const key of Object.keys(applied) as (keyof typeof applied)[]) {
-    applied[key] += collisionResult.applied[key];
-  }
-  const collisionReceipts = collisionResult.resolutionReceipts;
-  const consumed = new Set(collisionResult.consumedDischarges);
-  const retained = new Set(
-    effectiveDiff.retainedBedCollisionResolutions?.map(r => r.selectedEpisodeId)
-  );
+  skipped.push(...collisionSkips);
   // Discharges: vacate the bed and append the matching movement record.
   for (const entry of effectiveDiff.discharges) {
-    // An applied collision choice overrides older discharge evidence.
-    if (
-      consumed.has(entry) ||
-      collisionApply.isDischargeOverriddenByCollisionReview(effectiveDiff, entry, collisionReceipts)
-    )
-      continue;
+    if (consumedDischarges.has(entry)) continue;
     const subject = current.beds[entry.bedId];
     if (!isOccupied(subject)) continue; // nothing to discharge (already gone)
     if (!matchesDischargeSubject(subject, entry)) {
@@ -270,7 +264,8 @@ export const applyCensusImportDiff = (
     }
     if (subject.clinicalEpisodeId !== undefined && retained.has(subject.clinicalEpisodeId))
       continue;
-    delete nextBeds[entry.bedId];
+    // A reviewed replacement can already occupy this bed. Only vacate the original subject.
+    if (nextBeds[entry.bedId] === subject) delete nextBeds[entry.bedId];
     // A discharge whose official island day is EARLIER than this census day: the bed is vacated here
     // (the patient really left before today), but its movement record belongs to that previous day —
     // it is filed there by the cross-day writer on confirm, not appended to today.

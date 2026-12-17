@@ -1,3 +1,4 @@
+import { reviewedBedChoices } from './bedOccupancyCollisionPolicy';
 import {
   isOccupiedCensusPatient as isOccupied,
   isUnavailableForAdmission as hasBedState,
@@ -61,42 +62,6 @@ const haveSameMovements = (
   const localMovements = local.map(stableStringify).sort();
   const authoritativeMovements = authoritative.map(stableStringify).sort();
   return localMovements.every((movement, index) => movement === authoritativeMovements[index]);
-};
-
-type ReviewedCollisionOutcome =
-  | { kind: 'bed'; targetBedId: string }
-  | { kind: 'absent'; disposition: 'discharge' | 'transfer' | 'remove' };
-
-const reviewedCollisionOutcome = (
-  diff: CensusImportDiff,
-  episodeId: string
-): ReviewedCollisionOutcome | undefined => {
-  const outcomes: ReviewedCollisionOutcome[] = [];
-  for (const resolution of diff.bedOccupancyCollisionResolutions ?? []) {
-    const collision = (diff.bedOccupancyCollisions ?? []).find(
-      item => item.id === resolution.collisionId
-    );
-    if (!collision) continue;
-    const selected = collision.candidates.find(
-      candidate => candidate.clinicalEpisodeId === resolution.selectedEpisodeId
-    );
-    const other = collision.candidates.find(
-      candidate => candidate.clinicalEpisodeId !== resolution.selectedEpisodeId
-    );
-    if (!selected || !other) continue;
-    if (selected.clinicalEpisodeId === episodeId) {
-      outcomes.push({ kind: 'bed', targetBedId: collision.bedId });
-      continue;
-    }
-    if (other.clinicalEpisodeId !== episodeId) continue;
-    outcomes.push(
-      resolution.otherDisposition.kind === 'move'
-        ? { kind: 'bed', targetBedId: resolution.otherDisposition.targetBedId }
-        : { kind: 'absent', disposition: resolution.otherDisposition.kind }
-    );
-  }
-  if (outcomes.length !== 1) return undefined;
-  return outcomes[0];
 };
 
 const assertNoPendingLocalStructure = (authoritative: DailyRecord, local: DailyRecord): void => {
@@ -187,35 +152,42 @@ export const buildRayenStructuralPersistenceBase = (
     localByEpisode.set(patient.clinicalEpisodeId, candidates);
   });
 
+  const collisionTargets = new Map<string, string>();
+  const removals = new Set<string>();
+  for (const { selected, other, bedId, target, resolution } of reviewedBedChoices(diff)) {
+    collisionTargets.set(selected.clinicalEpisodeId, bedId);
+    if (target) collisionTargets.set(other.clinicalEpisodeId, target);
+    else if (resolution.otherDisposition.kind === 'remove') removals.add(other.clinicalEpisodeId);
+  }
+
   const isReviewedLocalMove = (
     episodeId: string,
     authoritativeBedId: string,
     expectedLocalBedId?: string
   ): boolean => {
-    const regularMove = diff.moves.some(move => {
-      if (
-        move.source.encounterId !== episodeId ||
-        move.fromBedId !== authoritativeBedId ||
-        (expectedLocalBedId && move.toBedId !== expectedLocalBedId)
-      ) {
-        return false;
-      }
-      const localTarget = local.beds[move.toBedId];
-      return isOccupied(localTarget) && localTarget.clinicalEpisodeId === episodeId;
-    });
-    if (regularMove) return true;
-    const outcome = reviewedCollisionOutcome(diff, episodeId);
-    if (outcome?.kind !== 'bed') return false;
-    if (expectedLocalBedId && outcome.targetBedId !== expectedLocalBedId) return false;
-    const localTarget = local.beds[outcome.targetBedId];
-    return isOccupied(localTarget) && localTarget.clinicalEpisodeId === episodeId;
+    const isLocalTarget = (bed: string) => {
+      const patient = local.beds[bed];
+      return (
+        (!expectedLocalBedId || bed === expectedLocalBedId) &&
+        isOccupied(patient) &&
+        patient.clinicalEpisodeId === episodeId
+      );
+    };
+    const target = collisionTargets.get(episodeId);
+    return (
+      (target !== undefined && isLocalTarget(target)) ||
+      diff.moves.some(
+        move =>
+          move.source.encounterId === episodeId &&
+          move.fromBedId === authoritativeBedId &&
+          isLocalTarget(move.toBedId)
+      )
+    );
   };
 
   const isReviewedLocalRemoval = (episodeId: string): boolean => {
-    const outcome = reviewedCollisionOutcome(diff, episodeId);
     return (
-      outcome?.kind === 'absent' &&
-      outcome.disposition === 'remove' &&
+      removals.has(episodeId) &&
       !Object.values(local.beds).some(
         patient => isOccupied(patient) && patient.clinicalEpisodeId?.trim() === episodeId
       )

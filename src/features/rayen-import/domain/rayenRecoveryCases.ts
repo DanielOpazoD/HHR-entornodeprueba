@@ -1,6 +1,6 @@
 import { isOccupiedCensusPatient } from './censusReconciliationPredicates';
 import { identityEvidence } from './identityReview';
-import { ownerKey, reviewApplies } from './reviewReceipt';
+import { ownerKey, reviewApplies, reviewField } from './reviewReceipt';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type {
@@ -112,13 +112,6 @@ export const occupancyKey = (p: PatientData) =>
     p.admissionTime,
     p.clinicalCrib?.clinicalEpisodeId,
   ]);
-
-export const reviewField = {
-  identity: 'identityReview',
-  devices: 'deviceReview',
-  bed: 'bedReview',
-  discharge: 'dischargeReview',
-} as const;
 
 export const isReviewableDeviceIssue = (issue: RayenSyncCoverageIssue) =>
   issue.source === 'devices' &&

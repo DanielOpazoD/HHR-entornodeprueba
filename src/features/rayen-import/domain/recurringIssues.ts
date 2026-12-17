@@ -1,6 +1,7 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { addCalendarDays } from '@/utils/clinicalDateUtils';
-import { syncIncidenceCounts, reviewField } from './rayenRecoveryCases';
+import { reviewField } from './reviewReceipt';
+import { syncIncidenceCounts } from './rayenRecoveryCases';
 
 // The same confirmation can sign both beds or both a stay and a move. Count
 // the action once, only on its original date, including corrected answers.

@@ -2,12 +2,17 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { deviceEvidence, type RecoveryCase } from './rayenRecoveryCases';
-import { signReview, deviceSummary } from './reviewReceipt';
+import { reviewSubject, signReview, deviceSummary } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
 import type { DeviceInstance } from '@/types/domain/devices';
 import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { deviceInstanceBelongsToEpisode } from './mergeReportDevices';
+
+export const deviceNameKey = (type: string) => type.trim().toLowerCase();
+
+export const validWithdrawalDate = (date: string, installation: string, max: string) =>
+  date === 'unknown' || (isCalendarDate(date) && date >= installation && date <= max);
 
 export const validDeviceName = (type: string) =>
   !!type.trim() &&
@@ -51,15 +56,16 @@ export const installedDevices = (patient: PatientData): ReviewRow[] => {
   return rows;
 };
 
+const isManualWithdrawal = (row: DeviceInstance, patient: PatientData) =>
+  row.status === 'Removed' &&
+  row.removalSource === 'manual' &&
+  !!patient.clinicalEpisodeId &&
+  row.clinicalEpisodeId === patient.clinicalEpisodeId &&
+  deviceInstanceBelongsToEpisode(row, patient);
+
 export function manualWithdrawals(patient: PatientData) {
   return (patient.deviceInstanceHistory ?? []).flatMap((row, index) =>
-    row.status === 'Removed' &&
-    row.removalSource === 'manual' &&
-    !!patient.clinicalEpisodeId &&
-    row.clinicalEpisodeId === patient.clinicalEpisodeId &&
-    deviceInstanceBelongsToEpisode(row, patient)
-      ? [{ ...row, index }]
-      : []
+    isManualWithdrawal(row, patient) ? [{ ...row, index }] : []
   );
 }
 
@@ -90,19 +96,26 @@ export function reviewDevices(
   });
   const changed = new Set<string>();
   const changes: string[] = [];
+  const withdraw = (original: DeviceInstance, date: string): DeviceInstance => {
+    if (!validWithdrawalDate(date, original.installationDate, max))
+      throw new Error('Fecha de retiro inválida');
+    const removed: DeviceInstance = {
+      ...original,
+      status: 'Removed',
+      removalSource: 'manual',
+      updatedAt: now,
+      removedBy: actorId,
+    };
+    delete removed.removalTime;
+    delete removed.removalDate;
+    if (date !== 'unknown') removed.removalDate = date;
+    return removed;
+  };
   for (const { index, date } of decision.correctedWithdrawals ?? []) {
     const original = history[index];
-    if (
-      !original ||
-      !manualWithdrawals(patient).some(row => row.index === index) ||
-      (date !== 'unknown' &&
-        (!isCalendarDate(date) || date > max || date < original.installationDate))
-    )
+    if (!original || !isManualWithdrawal(original, patient))
       throw new Error('Fecha de retiro inválida');
-    const corrected = { ...original, updatedAt: now, removedBy: actorId };
-    delete corrected.removalTime;
-    delete corrected.removalDate;
-    if (date !== 'unknown') corrected.removalDate = date;
+    const corrected = withdraw(original, date);
     history[index] = corrected;
     const detail = deviceDetails[original.type];
     if (
@@ -124,23 +137,9 @@ export function reviewDevices(
   const remaining = new Map(rows.map(row => [row.index, row]));
   for (const { index, date } of decision.withdrawals) {
     const row = remaining.get(index);
-    if (
-      !row ||
-      (date !== 'unknown' && (!isCalendarDate(date) || date > max || date < row.installationDate))
-    )
-      throw new Error('Fecha de retiro inválida');
+    if (!row) throw new Error('Fecha de retiro inválida');
     remaining.delete(index);
-    const original = history[index] ?? manual(row);
-    const removed: DeviceInstance = {
-      ...original,
-      status: 'Removed',
-      removalSource: 'manual',
-      updatedAt: now,
-      removedBy: actorId,
-    };
-    delete removed.removalTime;
-    delete removed.removalDate;
-    if (date !== 'unknown') removed.removalDate = date;
+    const removed = withdraw(history[index] ?? manual(row), date);
     changes.push('Retiro de ' + row.type + ' · ' + (removed.removalDate || 'Fecha desconocida'));
     if (index < 0) history.push(removed);
     else history[index] = removed;
@@ -150,21 +149,24 @@ export function reviewDevices(
     deviceDetails[row.type] = detail;
     changed.add(row.type);
   }
+  const names = new Set([...remaining.values()].map(row => deviceNameKey(row.type)));
   for (const { type, installationDate } of decision.additions) {
     if (
       !validDeviceName(type) ||
       !isCalendarDate(installationDate) ||
       installationDate > max ||
-      [...remaining.values()].some(row => row.type === type)
+      names.has(deviceNameKey(type))
     )
       throw new Error('Instalación inválida');
+    names.add(deviceNameKey(type));
     const index = history.length;
     history.push(manual({ type, installationDate }));
     remaining.set(index, { index, type, installationDate });
     changed.add(type);
   }
+  const current = [...remaining.values()];
   for (const type of changed) {
-    const active = [...remaining.values()].filter(row => row.type === type);
+    const active = current.filter(row => row.type === type);
     if (!active.length) devices.delete(type);
     else if (active.length === 1) {
       const row = active[0]!;
@@ -177,7 +179,7 @@ export function reviewDevices(
       };
     } else delete deviceDetails[type];
   }
-  const active = [...remaining.values()].map(({ type, installationDate, installationTime }) => ({
+  const active = current.map(({ type, installationDate, installationTime }) => ({
     type,
     installationDate,
     ...(installationTime && { installationTime }),
@@ -199,17 +201,8 @@ export function deviceReviewPatch(
 ): DailyRecordPatch {
   const prefix = 'beds.' + item.bed + (item.crib ? '.clinicalCrib.' : '.');
   const patch: DailyRecordPatch = {};
-  const patient = item.crib ? base.beds[item.bed]?.clinicalCrib : base.beds[item.bed];
-  if (
-    item.kind !== 'devices' ||
-    !patient ||
-    patient.clinicalEpisodeId !== item.episode ||
-    receipt.episode !== item.episode ||
-    receipt.day !== base.date ||
-    receipt.runId !== item.runId ||
-    receipt.evidence !== item.evidence ||
-    deviceEvidence(patient) !== item.evidence
-  )
+  const patient = reviewSubject(base, item, receipt);
+  if (item.kind !== 'devices' || deviceEvidence(patient) !== item.evidence)
     throw new Error('Cambió la revisión de dispositivos.');
   const { next, active, changes } = reviewDevices(
     patient,
