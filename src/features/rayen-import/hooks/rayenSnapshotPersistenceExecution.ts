@@ -294,8 +294,9 @@ export const persistRayenStructureThenClinical = async ({
               runId
             ),
         });
-        // Give structural traffic priority. Only load code while saving, never start clinical reads.
-        void import('../clinicalFillRunner').then(loadClinicalFillTools).catch(() => undefined);
+        // Without a preview, give the structural write priority over downloading clinical tools.
+        if (!afterReview)
+          void import('../clinicalFillRunner').then(loadClinicalFillTools).catch(() => undefined);
         return persistence;
       }),
     persistenceOptions: {

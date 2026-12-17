@@ -72,20 +72,20 @@ export const previousCensusEgresoCandidates = (
   historicalPresence = false
 ): PreviousCensusEgresoCandidate[] => {
   if (!previous || ![reportDate, getPreviousDay(reportDate)].includes(previous.date)) return [];
-  const eligibleRows = rows.filter(row => {
+  // One bulk row per person across all eligible days. A second row makes the match ambiguous.
+  const dayByIdentity = new Map<string, string | null>();
+  for (const row of rows) {
     const day = reportRowStamp(row).correctedDay;
-    // A later discharge can prove yesterday's presence. This is exact-episode discovery only;
-    // the movement planner still owns the discharge's actual clinical day.
-    return previous.date === reportDate
-      ? day === reportDate ||
-          Boolean(historicalPresence && day && getPreviousDay(day) === reportDate)
-      : day === previous.date || day === reportDate;
-  });
-  const rowIdentityCount = new Map<string, number>();
-  for (const row of eligibleRows) {
-    const identity = previousCensusEgresoRowIdentity(row);
-    if (identity) rowIdentityCount.set(identity, (rowIdentityCount.get(identity) ?? 0) + 1);
+    if (!day) continue;
+    const eligible =
+      previous.date === reportDate
+        ? day === reportDate || (historicalPresence && getPreviousDay(day) === reportDate)
+        : day === previous.date || day === reportDate;
+    if (!eligible) continue;
+    const identity = occupantIdentityWithoutDay({ rut: row.run, patientName: row.patientName });
+    dayByIdentity.set(identity, dayByIdentity.has(identity) ? null : day);
   }
+  if (!dayByIdentity.size) return [];
 
   const activeOccupants: PreviousOccupant[] = Object.values(previous.beds).flatMap(patient => [
     ...(patient?.patientName?.trim()
@@ -185,16 +185,12 @@ export const previousCensusEgresoCandidates = (
       !canDisambiguateIdentity(patientIdentity)
     )
       return [];
-    const matchingRows = eligibleRows.filter(
-      row =>
-        `${normalizePatientRut(row.run)}|${normalizedName(row.patientName)}` === patientIdentity
-    );
-    const row = matchingRows.length === 1 ? matchingRows[0] : undefined;
-    if (!row) return [];
-    const rowIdentity = previousCensusEgresoRowIdentity(row);
-    if (!rowIdentity || rowIdentityCount.get(rowIdentity) !== 1) return [];
-    const dischargeDay = reportRowStamp(row).correctedDay;
-    if (!dischargeDay) return [];
+    const dischargeDay = dayByIdentity.get(patientIdentity);
+    if (
+      !dischargeDay ||
+      !previousCensusEgresoIdentity(lookupRun, patient.patientName, dischargeDay)
+    )
+      return [];
     return [
       {
         run: lookupRun,

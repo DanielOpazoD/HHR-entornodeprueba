@@ -1,3 +1,4 @@
+import { loadClinicalFillTools } from './clinicalFillStageSteps';
 import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { useCallback, type Dispatch } from 'react';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
@@ -155,16 +156,16 @@ export const useRayenSnapshotPreview = ({
       };
       let structuralPlan: Awaited<ReturnType<typeof prepareRayenStructuralPlan>>;
       try {
-        const [invalidEpisodeIds, previousCensus] = await metrics.measureEvidence(() =>
-          Promise.all([
-            readExclusions(),
-            evidence.isHistoricalDay
-              ? null
-              : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
-          ])
-        );
-        if (!ownsPlanning()) return;
-        const { prepareRayenStructuralPlan } = await import('./prepareRayenStructuralPlan');
+        const [invalidEpisodeIds, previousCensus, { prepareRayenStructuralPlan }] =
+          await metrics.measureEvidence(() =>
+            Promise.all([
+              readExclusions(),
+              evidence.isHistoricalDay
+                ? null
+                : dailyRecord.getAuthoritativeForDate(getPreviousDay(evidence.reportDate)),
+              import('./prepareRayenStructuralPlan'),
+            ])
+          );
         if (!ownsPlanning()) return;
         structuralPlan = await prepareRayenStructuralPlan({
           baseRecord: authoritativeBaseRecord,
@@ -236,6 +237,10 @@ export const useRayenSnapshotPreview = ({
         !selectedDateRef || selectedDateRef.current === executionIdentity.selectedDate;
       if (isExecutionDateVisible && ownsPlanning()) {
         setState({ diff, isPreviewOpen: true, result: null, hasSkippedItems: false, error: null });
+        // Only code while the user reviews the plan. Clinical reads require the committed day.
+        void Promise.all([import('../clinicalFillRunner'), loadClinicalFillTools()]).catch(
+          () => undefined
+        );
       }
       const reviewStage = resolveRayenSnapshotPlanningStage(
         hasNoApplicableChanges,

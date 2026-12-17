@@ -1,3 +1,4 @@
+import type { ClinicalReadFailure } from '../contracts/clinicalReadError';
 import { DeviceEntriesSchema } from '../mapping/mapDeviceToInstance';
 import type { RayenPatientClinicalBundle } from '../contracts/patientClinicalBundle';
 import { needsClinicalRead, type ClinicalReadSelection } from '../contracts/clinicalReadSelection';
@@ -174,27 +175,17 @@ const readPatientSources = async ({
     countRetry();
     return settleOnce(readDevices, deps.signal);
   })();
-  const historyResult = (async (): Promise<
-    PromiseSettledResult<Awaited<ReturnType<typeof readHistory>>>
-  > => {
-    if (
-      (!bundle.history.error && !bundle.history.errorCode) ||
-      !canRetryClinicalRead(bundle.history)
-    )
-      return fulfilled(bundle.history);
+  const section = <T extends ClinicalReadFailure>(value: T, retry: () => Promise<T>) => {
+    if ((!value.error && !value.errorCode) || !canRetryClinicalRead(value)) return fulfilled(value);
     countRetry();
-    return settleOnce(readHistory, deps.signal);
-  })();
-  const formsResult = (async (): Promise<
-    PromiseSettledResult<Awaited<ReturnType<typeof readForms>>>
-  > => {
-    if ((!bundle.forms.error && !bundle.forms.errorCode) || !canRetryClinicalRead(bundle.forms))
-      return fulfilled(bundle.forms);
-    countRetry();
-    return settleOnce(readForms, deps.signal);
-  })();
+    return settleOnce(retry, deps.signal);
+  };
 
-  const [devices, history, forms] = await Promise.all([devicesResult, historyResult, formsResult]);
+  const [devices, history, forms] = await Promise.all([
+    devicesResult,
+    section(bundle.history, readHistory),
+    section(bundle.forms, readForms),
+  ]);
   deps.signal?.throwIfAborted();
   return [devices, history, forms, bundle.alerts, bundle.fluidBalance] as const;
 };

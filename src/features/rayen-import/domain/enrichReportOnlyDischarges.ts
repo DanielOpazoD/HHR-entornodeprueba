@@ -195,24 +195,12 @@ const enrichFromGestionCamas = async (
       target: candidate,
     }))
   );
-  const uniqueExactLookupTargets = [
-    ...new Map(
-      exactTargets.map(({ target }) => [
-        `${target.encounterId}|${target.run}|${target.dischargeDay ?? ''}`,
-        target,
-      ])
-    ).values(),
-  ];
   const targets = [...keyedTargets, ...exactTargets];
   if (targets.length === 0) return rows.map(withVerificationState);
 
   let lookupResults: EgresoLookupResult[];
   try {
-    lookupResults =
-      (await dependencies.lookupEgresos([
-        ...keyedTargets.map(item => item.target),
-        ...uniqueExactLookupTargets,
-      ])) ?? [];
+    lookupResults = (await dependencies.lookupEgresos(targets.map(item => item.target))) ?? [];
   } catch {
     return rows.map(withVerificationState);
   }
