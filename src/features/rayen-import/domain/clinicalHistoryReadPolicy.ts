@@ -78,68 +78,40 @@ export const confirmAuthoritativeHistoryResponse = (
  * window for normal runs and perform one full validation per day to catch late corrections.
  * Historical requests must still reach their selected day after a checkpoint becomes fresh.
  */
-export const resolveClinicalHistoryReadPolicy = (
-  checkpoint: ClinicalSyncCheckpoint | undefined,
-  censusDate: string,
-  now: Date
-): ClinicalHistoryReadPolicy => {
-  const sourceCheckpoints = ['scales', 'staffing'].map(
-    source => checkpoint?.sources[source as 'scales' | 'staffing']
-  );
+export const createClinicalHistoryReadPolicy = (censusDate: string, now: Date) => {
   const nowMs = now.getTime();
-  if (!Number.isFinite(nowMs)) return {};
+  if (!Number.isFinite(nowMs)) return (): ClinicalHistoryReadPolicy => ({});
 
   const censusStart = Date.parse(`${censusDate}T00:00:00Z`);
   const nowStart = Date.parse(`${calendarStampInClinicalTimeZone(now).iso}T00:00:00Z`);
-  const censusAgeDays =
-    Number.isFinite(censusStart) && Number.isFinite(nowStart)
-      ? Math.max(0, Math.floor((nowStart - censusStart) / 86_400_000))
-      : 0;
-  const requestedLookback = Math.max(CLINICAL_FULL_REVALIDATION_LOOKBACK_DAYS, censusAgeDays + 2);
-  const hasRecentSufficientWindow = (
-    timestamp: string | undefined,
-    coveredLookbackDays: number | undefined,
-    requiredLookbackDays: number,
-    intervalMs: number
-  ): boolean => {
-    const timestampMs = timestamp ? Date.parse(timestamp) : Number.NaN;
-    return (
-      Number.isFinite(timestampMs) &&
-      Number.isSafeInteger(coveredLookbackDays) &&
-      Number(coveredLookbackDays) >= requiredLookbackDays &&
-      // A clock correction must not postpone a baseline until a future checkpoint catches up.
-      nowMs >= timestampMs &&
-      nowMs - timestampMs < intervalMs
-    );
+  const ageDays = Number.isFinite(censusStart)
+    ? Math.floor((nowStart - censusStart) / 86_400_000)
+    : 0;
+  const lookbackDays = Math.max(CLINICAL_FULL_REVALIDATION_LOOKBACK_DAYS, ageDays + 2);
+  const stamp = now.toISOString();
+  const covers = (at: string | undefined, days: number | undefined, interval: number) => {
+    if (!at || !Number.isSafeInteger(days) || Number(days) < lookbackDays) return false;
+    const elapsed = nowMs - Date.parse(at);
+    return elapsed >= 0 && elapsed < interval;
   };
-  const hasFreshSuccessfulValidation = sourceCheckpoints.some(source =>
-    hasRecentSufficientWindow(
-      source?.lastFullValidationAt,
-      source?.lastFullValidationLookbackDays,
-      requestedLookback,
-      CLINICAL_FULL_REVALIDATION_INTERVAL_MS
-    )
-  );
-  const hasFreshSufficientAttempt = sourceCheckpoints.some(source =>
-    hasRecentSufficientWindow(
-      source?.lastFullValidationAttemptAt,
-      source?.lastFullValidationAttemptLookbackDays,
-      requestedLookback,
-      CLINICAL_FULL_REVALIDATION_RETRY_INTERVAL_MS
-    )
-  );
 
-  if (hasFreshSuccessfulValidation || hasFreshSufficientAttempt) {
-    // The extension's ordinary adaptive window is short. Never let a fresh checkpoint shrink
-    // a historical read out of the selected date; only the expensive baseline marker is throttled.
-    return censusAgeDays + 2 > CLINICAL_FULL_REVALIDATION_LOOKBACK_DAYS
-      ? { lookbackDays: requestedLookback }
-      : {};
-  }
-
-  return {
-    lookbackDays: requestedLookback,
-    fullValidationAttemptAt: now.toISOString(),
-    fullValidationAt: now.toISOString(),
+  return (checkpoint?: ClinicalSyncCheckpoint): ClinicalHistoryReadPolicy => {
+    const fresh = [checkpoint?.sources.scales, checkpoint?.sources.staffing].some(
+      source =>
+        covers(
+          source?.lastFullValidationAt,
+          source?.lastFullValidationLookbackDays,
+          CLINICAL_FULL_REVALIDATION_INTERVAL_MS
+        ) ||
+        covers(
+          source?.lastFullValidationAttemptAt,
+          source?.lastFullValidationAttemptLookbackDays,
+          CLINICAL_FULL_REVALIDATION_RETRY_INTERVAL_MS
+        )
+    );
+    // An adaptive read must still reach the selected historical day.
+    if (fresh)
+      return lookbackDays > CLINICAL_FULL_REVALIDATION_LOOKBACK_DAYS ? { lookbackDays } : {};
+    return { lookbackDays, fullValidationAttemptAt: stamp, fullValidationAt: stamp };
   };
 };

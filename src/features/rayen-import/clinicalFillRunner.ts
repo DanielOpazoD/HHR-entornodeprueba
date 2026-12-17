@@ -35,7 +35,8 @@ import {
 import { persistClinicalBatch } from './domain/clinicalBatchPersistence';
 import {
   confirmAuthoritativeHistoryResponse,
-  resolveClinicalHistoryReadPolicy,
+  createClinicalHistoryReadPolicy,
+  type ClinicalHistoryReadPolicy,
 } from './domain/clinicalHistoryReadPolicy';
 import { buildClinicalPatientPatch } from './domain/clinicalPatientPatch';
 import { createClinicalCudyrCoordinator } from './domain/clinicalCudyrCoordinator';
@@ -159,7 +160,8 @@ export const runClinicalFill = async (
   const fillPatient = async (
     bedId: string,
     patient: PatientData,
-    clinicalCrib: boolean
+    clinicalCrib: boolean,
+    historyReadPolicy: ClinicalHistoryReadPolicy
   ): Promise<void> => {
     const encId = patient.clinicalEpisodeId;
     if (!encId) return;
@@ -194,11 +196,6 @@ export const runClinicalFill = async (
       clinicalSyncCheckpoint => {
         merged = { ...merged, clinicalSyncCheckpoint };
       }
-    );
-    const historyReadPolicy = resolveClinicalHistoryReadPolicy(
-      patient.clinicalSyncCheckpoint,
-      fecha,
-      deps.now()
     );
     // La cama sigue ocupada hasta el egreso administrativo. La dotación y CUDYR
     // siguen siendo del día, pero los signos y escalas del episodio ya están cerrados.
@@ -417,9 +414,17 @@ export const runClinicalFill = async (
     });
   };
 
+  // Start longer history reads first. Keep the census order for equal windows.
+  const historyFor = createClinicalHistoryReadPolicy(fecha, deps.now());
+  const reads = eligible
+    .map(candidate => ({
+      ...candidate,
+      policy: historyFor(candidate.patient.clinicalSyncCheckpoint),
+    }))
+    .sort((a, b) => (b.policy.lookbackDays ?? 0) - (a.policy.lookbackDays ?? 0));
   await Promise.all(
-    eligible.map(({ bedId, patient, clinicalCrib }) =>
-      fillPatient(bedId, patient, clinicalCrib).finally(report)
+    reads.map(({ bedId, patient, clinicalCrib, policy }) =>
+      fillPatient(bedId, patient, clinicalCrib, policy).finally(report)
     )
   );
 
