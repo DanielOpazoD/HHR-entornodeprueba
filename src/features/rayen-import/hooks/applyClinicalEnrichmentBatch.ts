@@ -1,13 +1,9 @@
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type {
   ClinicalFillBatchApplyResult,
-  ClinicalFillBatchEvidence,
   ClinicalFillPatchOperation,
 } from '../contracts/clinicalFillContracts';
-import {
-  callRayenClinicalEnrichmentBatch,
-  type RayenClinicalEnrichmentBatchPayload,
-} from '../bridge/rayenClinicalEnrichmentBatchClient';
+import { callRayenClinicalEnrichmentBatch } from '../bridge/rayenClinicalEnrichmentBatchClient';
 import { rebuildClinicalEnrichmentOperations } from '../domain/rebuildClinicalEnrichmentOperations';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { createSyncMutationId } from '@/services/storage/sync/syncMutationIdentity';
@@ -103,11 +99,8 @@ export const applyClinicalEnrichmentBatch = async ({
       const currentOperations = coalesceClinicalBatchOperations(
         rebuildOperations ? rebuildOperations(currentRecord) : operations
       );
-      const preparePayload = (
-        source: DailyRecord,
-        batchOperations: ClinicalFillPatchOperation[],
-        mutationId: string
-      ) =>
+      const mutationId = createMutationId();
+      const preparePayload = (source: DailyRecord, batchOperations: ClinicalFillPatchOperation[]) =>
         prepareClinicalEnrichmentBatchPayload({
           record: source,
           authorityDate,
@@ -115,16 +108,7 @@ export const applyClinicalEnrichmentBatch = async ({
           operations: batchOperations,
           mutationId,
         });
-      let activeRecord = currentRecord;
-      let patientWrites = 0;
-      let historySnapshots = 0;
-      let retries = 0;
-      let callableAttempts = 0;
-      let transactionRetries = 0;
-      let transactionEvidenceComplete = true;
-      let activeOperations = currentOperations;
-      const mutationId = createMutationId();
-      let prepared = preparePayload(activeRecord, activeOperations, mutationId);
+      let prepared = preparePayload(currentRecord, currentOperations);
       if (!prepared.payload) {
         if (prepared.evidence.requestedFields === 0) {
           return {
@@ -135,7 +119,7 @@ export const applyClinicalEnrichmentBatch = async ({
         }
         // Over the callable's limit (targets or bytes) nothing is sent: the data stays pending.
         const oneExceedsAlone = currentOperations.some(operation => {
-          const single = preparePayload(activeRecord, [operation], mutationId);
+          const single = preparePayload(currentRecord, [operation]);
           return !single.payload && single.evidence.requestedFields > 0;
         });
         throw new Error(
@@ -146,11 +130,19 @@ export const applyClinicalEnrichmentBatch = async ({
       }
 
       let activePayload = prepared.payload;
-      let checked: {
-        response: Awaited<ReturnType<typeof invoke>>;
-        batch: ClinicalFillBatchEvidence;
+      let retries = 0;
+      let callableAttempts = 0;
+      let transactionRetries: number | null = 0;
+      const countRetries = (reported: number | null) => {
+        transactionRetries =
+          transactionRetries === null || reported === null ? null : transactionRetries + reported;
       };
-      const invokeEnforced = async (payload: RayenClinicalEnrichmentBatchPayload) => {
+      const persistence = (scope = resolveClinicalPersistenceScope(activePayload)) =>
+        transactionRetries === null
+          ? undefined
+          : { scope, callableAttempts, clientRetries: retries, transactionRetries };
+      const invokeEnforced = async () => {
+        const payload = activePayload;
         check();
         callableAttempts += 1;
         let response: Awaited<ReturnType<typeof callRayenClinicalEnrichmentBatch>>;
@@ -159,54 +151,44 @@ export const applyClinicalEnrichmentBatch = async ({
           check();
         } catch (error) {
           check();
-          const reportedRetries = readServerTransactionRetries(error);
-          if (reportedRetries == null) transactionEvidenceComplete = false;
-          else transactionRetries += reportedRetries;
+          countRetries(readServerTransactionRetries(error));
           throw markClinicalBatchTransportFailure(error);
         }
-        const reportedRetries = readReportedTransactionRetries(response);
-        if (reportedRetries == null) transactionEvidenceComplete = false;
-        else transactionRetries += reportedRetries;
-        return { response, batch: assertCommittedResponse(response, payload) };
+        countRetries(readReportedTransactionRetries(response));
+        return { response, batch: assertCommittedResponse(response, payload, prepared.evidence) };
       };
+      let checked: Awaited<ReturnType<typeof invokeEnforced>>;
       try {
         try {
-          checked = await invokeEnforced(activePayload);
+          checked = await invokeEnforced();
         } catch (error) {
           check();
-          if (!isClinicalBatchVersionConflict(error) && !isClinicalBatchRetryableError(error)) {
+          const conflict = isClinicalBatchVersionConflict(error);
+          if (!conflict && !isClinicalBatchRetryableError(error)) {
             throw error;
           }
           retries += 1;
-          if (isClinicalBatchVersionConflict(error)) {
-            activeRecord = await refreshRecord();
+          if (conflict) {
+            const activeRecord = await refreshRecord();
             assertCurrentDay(activeRecord);
             if (!rebuildOperations) {
               throw error;
             }
-            activeOperations = selectRebuiltBatchOperations(
+            const activeOperations = selectRebuiltBatchOperations(
               rebuildOperations(activeRecord),
               currentOperations
             );
             // A rejected authority check did not consume this identity. Reusing it also preserves
             // idempotency if the first response was lost after a concurrent transaction retry.
-            prepared = preparePayload(activeRecord, activeOperations, activePayload.mutationId);
+            prepared = preparePayload(activeRecord, activeOperations);
             if (!prepared.payload) {
               if (prepared.evidence.requestedFields === 0) {
+                const evidence = persistence();
                 return {
                   patientWrites: 0,
                   historySnapshots: 0,
                   retries,
-                  ...(transactionEvidenceComplete
-                    ? {
-                        persistence: {
-                          scope: resolveClinicalPersistenceScope(activePayload),
-                          callableAttempts,
-                          clientRetries: retries,
-                          transactionRetries,
-                        },
-                      }
-                    : {}),
+                  ...(evidence && { persistence: evidence }),
                   batch: prepared.evidence,
                 };
               }
@@ -216,30 +198,20 @@ export const applyClinicalEnrichmentBatch = async ({
             }
             activePayload = prepared.payload;
           }
-          checked = await invokeEnforced(activePayload);
+          checked = await invokeEnforced();
         }
       } catch (error) {
-        if (!transactionEvidenceComplete) {
-          throw withClinicalBatchRetryCount(error, retries);
-        }
-        throw withPersistenceFailureEvidence(error, {
-          scope: resolveClinicalPersistenceScope(activePayload),
-          callableAttempts,
-          clientRetries: retries,
-          transactionRetries,
-        });
+        const evidence = persistence();
+        throw evidence
+          ? withPersistenceFailureEvidence(error, evidence)
+          : withClinicalBatchRetryCount(error, retries);
       }
 
       check();
-      const response = checked.response;
-      const scope = response.targetScope ?? resolveClinicalPersistenceScope(activePayload);
-      if (response.authorityStatus === 'ok') {
-        patientWrites += response.patientWrites ?? 1;
-        historySnapshots += response.historySnapshots ?? Number(activePayload.patches.length > 0);
-      }
-
+      const { response, batch } = checked;
+      const committed = response.authorityStatus === 'ok';
+      const evidence = persistence(response.targetScope);
       try {
-        check();
         await refreshCommittedRecord();
         check();
       } catch (error) {
@@ -252,20 +224,13 @@ export const applyClinicalEnrichmentBatch = async ({
       }
 
       return {
-        patientWrites,
-        historySnapshots,
+        patientWrites: committed ? (response.patientWrites ?? 1) : 0,
+        historySnapshots: committed
+          ? (response.historySnapshots ?? Number(activePayload.patches.length > 0))
+          : 0,
         retries,
-        ...(transactionEvidenceComplete
-          ? {
-              persistence: {
-                scope,
-                callableAttempts,
-                clientRetries: retries,
-                transactionRetries,
-              },
-            }
-          : {}),
-        batch: checked.batch,
+        ...(evidence && { persistence: evidence }),
+        batch,
       };
     },
     { kind: 'clinical_sync' }

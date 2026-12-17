@@ -299,6 +299,35 @@ describe('applyClinicalEnrichmentBatch version conflicts', () => {
     });
   });
 
+  it('checks the smaller rebuilt batch after another station resolved one target', async () => {
+    const deps = createConflictDeps();
+    deps.rebuildOperations.mockReturnValueOnce(operations);
+    deps.invoke.mockRejectedValueOnce({
+      code: 'functions/aborted',
+      message: 'revision_mismatch: expected 7, received 8.',
+      details: { transactionRetries: 0 },
+    });
+    deps.refreshRecord.mockResolvedValueOnce(record).mockResolvedValue({
+      ...record,
+      meta: { revision: 8 },
+    });
+
+    const result = await applyClinicalEnrichmentBatch({
+      record,
+      runId: 'run-reduced',
+      operations,
+      ...deps,
+    });
+
+    expect(deps.invoke.mock.calls.map(([payload]) => payload.patches.length)).toEqual([2, 1]);
+    expect(result.batch).toMatchObject({
+      clinicalTargets: 1,
+      requestedFields: 2,
+      backendFields: 2,
+      parity: 'matched',
+    });
+  });
+
   it('does not reissue a write when the conflict refresh returns another day', async () => {
     const deps = createConflictDeps();
     deps.refreshRecord.mockResolvedValueOnce(record).mockResolvedValue({
