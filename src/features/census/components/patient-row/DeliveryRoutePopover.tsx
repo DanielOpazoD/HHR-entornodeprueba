@@ -1,5 +1,3 @@
-import type { CesareanLabor, DeliveryRoute } from '@/types/domain/patient';
-
 /**
  * DeliveryRoutePopover - Registro de Vía del Parto
  * Shows a subtle icon next to diagnosis for Ginecobstetricia patients
@@ -7,16 +5,23 @@ import type { CesareanLabor, DeliveryRoute } from '@/types/domain/patient';
  * Uses React Portal to escape ANY parent clipping and transform constraints.
  */
 
-import React, { Suspense } from 'react';
+import { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { HeartPulse } from 'lucide-react';
 import clsx from 'clsx';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import {
+  buildCesareanLaborButtonModels,
+  buildDeliveryRouteButtonModels,
+  resolveHasPersistedDeliveryRoute,
   resolveDeliveryRouteIconColor,
   resolveDeliveryRouteTitle,
 } from '@/features/census/controllers/deliveryRoutePopoverController';
-import { useDeliveryRoutePopoverController } from '@/features/census/components/patient-row/useDeliveryRoutePopoverController';
+import { useObstetricPopover } from './useObstetricPopover';
+import {
+  useDeliveryRoutePopoverState,
+  type DeliveryRouteFields,
+} from './useDeliveryRoutePopoverState';
 
 const LazyDeliveryRoutePopoverPanel = lazyWithRetry(() =>
   import('@/features/census/components/patient-row/DeliveryRoutePopoverPanel').then(module => ({
@@ -24,52 +29,15 @@ const LazyDeliveryRoutePopoverPanel = lazyWithRetry(() =>
   }))
 );
 
-interface DeliveryRoutePopoverProps {
-  deliveryRoute?: DeliveryRoute;
-  deliveryDate?: string;
-  deliveryCesareanLabor?: CesareanLabor;
-  onSave: (
-    route: DeliveryRoute | undefined,
-    date: string | undefined,
-    cesareanLabor: CesareanLabor | undefined
-  ) => void;
-  disabled?: boolean;
-}
-
-export const DeliveryRoutePopover: React.FC<DeliveryRoutePopoverProps> = ({
-  deliveryRoute,
-  deliveryDate,
-  deliveryCesareanLabor,
-  onSave,
+export const DeliveryRoutePopover = ({
   disabled = false,
-}) => {
-  const POPOVER_WIDTH = 224;
-  const {
-    isOpen,
-    popoverRef,
-    buttonRef,
-    popoverPos,
-    selectedDate,
-    selectedRoute,
-    canSave,
-    routeButtonModels,
-    cesareanLaborButtonModels,
-    hasPersistedData,
-    setSelectedRoute,
-    setSelectedDate,
-    setSelectedCesareanLabor,
-    saveAndClose,
-    clearAndClose,
-    closePopover,
-    togglePopover,
-  } = useDeliveryRoutePopoverController({
-    deliveryRoute,
-    deliveryDate,
-    deliveryCesareanLabor,
-    onSave,
-    disabled,
-    panelWidth: POPOVER_WIDTH,
-  });
+  ...fields
+}: DeliveryRouteFields & { disabled?: boolean }) => {
+  const { deliveryRoute, deliveryDate, deliveryCesareanLabor } = fields;
+  const draft = useDeliveryRoutePopoverState(fields);
+  const { isOpen, buttonRef, popoverRef, position, closePopover, togglePopover } =
+    useObstetricPopover({ disabled, panelWidth: 224, onOpen: draft.resetFromPersisted });
+  const hasPersistedData = resolveHasPersistedDeliveryRoute(deliveryRoute);
 
   return (
     <div className="inline-flex items-center">
@@ -94,25 +62,27 @@ export const DeliveryRoutePopover: React.FC<DeliveryRoutePopoverProps> = ({
             ref={popoverRef}
             className="fixed z-[120]"
             style={{
-              top: popoverPos.top,
-              left: popoverPos.left,
+              top: position.top,
+              left: position.left,
             }}
             onClick={e => e.stopPropagation()}
           >
             <Suspense fallback={null}>
               <LazyDeliveryRoutePopoverPanel
-                selectedRoute={selectedRoute}
-                selectedDate={selectedDate}
-                canSave={canSave}
+                selectedRoute={draft.selectedRoute}
+                selectedDate={draft.selectedDate}
+                canSave={draft.canSave}
                 hasPersistedData={hasPersistedData}
-                routeButtonModels={routeButtonModels}
-                cesareanLaborButtonModels={cesareanLaborButtonModels}
+                routeButtonModels={buildDeliveryRouteButtonModels(draft.selectedRoute)}
+                cesareanLaborButtonModels={buildCesareanLaborButtonModels(
+                  draft.selectedCesareanLabor
+                )}
                 onClose={closePopover}
-                onRouteSelect={setSelectedRoute}
-                onCesareanLaborSelect={setSelectedCesareanLabor}
-                onDateChange={setSelectedDate}
-                onClear={() => clearAndClose(closePopover)}
-                onSave={() => saveAndClose(closePopover)}
+                onRouteSelect={draft.setSelectedRoute}
+                onCesareanLaborSelect={draft.setSelectedCesareanLabor}
+                onDateChange={draft.setSelectedDate}
+                onClear={() => draft.clearAndClose(closePopover)}
+                onSave={() => draft.saveAndClose(closePopover)}
               />
             </Suspense>
           </div>,

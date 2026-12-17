@@ -61,7 +61,7 @@ const SYNCABLE_FIELDS: Array<keyof PatientData> = [
   'clinicalEpisodeId',
 ];
 
-const isDiagnosisField = (field: keyof PatientData) => DIAGNOSIS_FIELDS.some(key => key === field);
+const diagnosisFields = new Set<keyof PatientData>(DIAGNOSIS_FIELDS);
 const isPhysicianField = (field: keyof PatientData) =>
   field === 'treatingPhysicianId' || field === 'treatingPhysicianName';
 const isDocumentField = (field: keyof PatientData) => field === 'rut' || field === 'documentType';
@@ -118,13 +118,13 @@ export const diffSyncablePatientFields = (
     if (String(from ?? '') === String(to ?? '')) continue;
     if (preserveDocument && isDocumentField(field)) continue;
     if (dismissedPhysician && isPhysicianField(field)) continue;
-    if (preserveManualDiagnosis && isDiagnosisField(field)) continue;
+    if (preserveManualDiagnosis && diagnosisFields.has(field)) continue;
     if (field === 'clinicalEpisodeId' && !to) continue;
     if ((field === 'cie10Code' || field === 'cie10Description') && !incoming.cie10Code) continue;
     if (field === 'treatingPhysicianName' && preservePhysicianName) continue;
     changes.push({ field, from, to });
   }
-  if (supersededManualDiagnosis && changes.some(change => isDiagnosisField(change.field))) {
+  if (supersededManualDiagnosis && changes.some(change => diagnosisFields.has(change.field))) {
     changes.push({ field: 'diagnosisManualOverride', from: true, to: undefined });
     if (current.diagnosisManualOverrideBase !== undefined) {
       changes.push({
@@ -161,52 +161,45 @@ export const diffSyncablePatientFields = (
 };
 
 /** Preserve the fresh decision when applying a whole-crib update from an older preview. */
-const preserveClinicalCribSpecialty = (
+const preserveReviewedCribEdits = (
   current: PatientData | undefined,
+  preview: PatientData | undefined,
   incoming: PatientData | undefined
 ): PatientData | undefined => {
-  const sameCrib =
-    current &&
-    incoming &&
-    (current.clinicalEpisodeId
-      ? current.clinicalEpisodeId === incoming.clinicalEpisodeId
-      : Boolean(
-          normalizeRut(current.rut) &&
-          isSameDocument(current.rut, incoming.rut) &&
-          current.admissionDate &&
-          current.admissionDate === incoming.admissionDate &&
-          (current.admissionTime ?? '') === (incoming.admissionTime ?? '')
-        ));
-  const cribPreservesManualDiagnosis = Boolean(
-    sameCrib &&
+  if (!current || !incoming) return incoming;
+  const sameCrib = current.clinicalEpisodeId
+    ? current.clinicalEpisodeId === incoming.clinicalEpisodeId
+    : Boolean(
+        normalizeRut(current.rut) &&
+        isSameDocument(current.rut, incoming.rut) &&
+        current.admissionDate &&
+        current.admissionDate === incoming.admissionDate &&
+        (current.admissionTime ?? '') === (incoming.admissionTime ?? '')
+      );
+  if (!sameCrib) return incoming;
+  const result = {
+    ...incoming,
+    specialty: current.specialty,
+    specialtyAssignment: current.specialtyAssignment,
+  };
+  if (
     current.diagnosisManualOverride === true &&
-    !hasNewerSourceDiagnosisThanOverrideBase(current, incoming)
-  );
-  return sameCrib
-    ? {
-        ...incoming,
-        specialty: current.specialty,
-        specialtyAssignment: current.specialtyAssignment,
-        ...(cribPreservesManualDiagnosis
-          ? {
-              pathology: current.pathology,
-              cie10Code: current.cie10Code,
-              cie10Description: current.cie10Description,
-              diagnosisManualOverride: true,
-              ...(current.diagnosisManualOverrideBase
-                ? { diagnosisManualOverrideBase: current.diagnosisManualOverrideBase }
-                : {}),
-            }
-          : {}),
-        ...(current.documentManualOverride
-          ? {
-              rut: current.rut,
-              documentType: current.documentType,
-              documentManualOverride: true,
-            }
-          : {}),
-      }
-    : incoming;
+    ((preview && DIAGNOSIS_FIELDS.some(field => preview[field] !== current[field])) ||
+      !hasNewerSourceDiagnosisThanOverrideBase(current, incoming))
+  ) {
+    result.pathology = current.pathology;
+    result.cie10Code = current.cie10Code;
+    result.cie10Description = current.cie10Description;
+    result.diagnosisManualOverride = true;
+    if (current.diagnosisManualOverrideBase)
+      result.diagnosisManualOverrideBase = current.diagnosisManualOverrideBase;
+  }
+  if (current.documentManualOverride) {
+    result.rut = current.rut;
+    result.documentType = current.documentType;
+    result.documentManualOverride = true;
+  }
+  return result;
 };
 
 /** Apply a reviewed diff without turning source suggestions into specialty decisions. */
@@ -234,13 +227,15 @@ export const applyReviewedPatientChanges = (
   const protectDiagnosis =
     merged.diagnosisManualOverride === true &&
     (!changes.some(({ field, to }) => field === 'diagnosisManualOverride' && to === undefined) ||
-      DIAGNOSIS_FIELDS.some(key => {
-        const change = changes.find(change => change.field === key);
-        return change && String(current[key] ?? '') !== String(change.from ?? '');
-      }));
-  for (const { field, to } of changes) {
+      // A code-only proposal omits the unchanged text. That source text is its preview value.
+      (!changes.some(c => c.field === 'pathology') && current.pathology !== incoming.pathology) ||
+      changes.some(
+        ({ field, from }) =>
+          diagnosisFields.has(field) && String(current[field] ?? '') !== String(from ?? '')
+      ));
+  for (const { field, from, to } of changes) {
     const override = field === 'diagnosisManualOverride' || field === 'diagnosisManualOverrideBase';
-    if (protectDiagnosis && (override || isDiagnosisField(field))) continue;
+    if (protectDiagnosis && (override || diagnosisFields.has(field))) continue;
     if (override && to === undefined) {
       delete merged[field];
       continue;
@@ -250,7 +245,11 @@ export const applyReviewedPatientChanges = (
     if (isPhysicianField(field) && isDismissedTreatingPhysician(current, incoming)) continue;
     merged[field] =
       field === 'clinicalCrib'
-        ? preserveClinicalCribSpecialty(current.clinicalCrib, to as PatientData | undefined)
+        ? preserveReviewedCribEdits(
+            current.clinicalCrib,
+            from as PatientData | undefined,
+            to as PatientData | undefined
+          )
         : to;
   }
   return merged as PatientData;

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PATIENT } from '@/constants/patient';
 import type { StaffContextType } from '@/context/StaffContext';
+import { ClinicalInitialBlockCells } from '@/features/census/components/patient-row/ClinicalInitialBlockCells';
 import { ClinicalInitialBlockEditor } from '@/features/census/components/patient-row/ClinicalInitialBlockEditor';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import { professionalCatalogKey } from '@/services/staff/treatingPhysicianCatalog';
@@ -53,6 +54,40 @@ const renderEditor = (
   fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
   return onMultipleUpdate;
 };
+
+it('keeps the open delivery draft for the same episode and drops it on bed replacement', async () => {
+  const save = vi.fn();
+  const cell = (clinicalEpisodeId: string, pathology: string) => (
+    <table>
+      <tbody>
+        <tr>
+          <ClinicalInitialBlockCells
+            data={{
+              ...EMPTY_PATIENT,
+              bedId: 'H1C1',
+              clinicalEpisodeId,
+              pathology,
+              specialty: 'Ginecobstetricia',
+              ginecobstetriciaType: 'Obstétrica',
+            }}
+            currentDateString="2026-07-08"
+            onDeliveryRouteChange={save}
+          />
+        </tr>
+      </tbody>
+    </table>
+  );
+  const { rerender } = render(cell('ep-a', 'A'));
+  fireEvent.click(screen.getByTitle('Vía del parto'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Vaginal' }));
+  rerender(cell('ep-a', 'B'));
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  rerender(cell('ep-b', 'B'));
+  expect(screen.queryByText('Vía del Parto')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTitle('Vía del parto'));
+  expect(await screen.findByRole('button', { name: 'Guardar' })).toBeDisabled();
+  expect(save).not.toHaveBeenCalled();
+});
 
 describe('ClinicalInitialBlockEditor treating physician', () => {
   it('does not rebuild physician keys when only the diagnosis changes', () => {

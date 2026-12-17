@@ -46,18 +46,7 @@ export const resolveDeliveryRoutePopoverToggle = ({
   isOpen: boolean;
   disabled: boolean;
 }): DeliveryRoutePopoverToggleResolution => {
-  if (disabled) {
-    return {
-      nextOpen: isOpen,
-      shouldUpdatePosition: false,
-    };
-  }
-
-  const nextOpen = !isOpen;
-  return {
-    nextOpen,
-    shouldUpdatePosition: nextOpen,
-  };
+  return { nextOpen: disabled ? isOpen : !isOpen, shouldUpdatePosition: !disabled && !isOpen };
 };
 
 export const resolveHasPersistedDeliveryRoute = (deliveryRoute?: 'Vaginal' | 'Cesárea'): boolean =>

@@ -1,3 +1,4 @@
+import { createMaternalLookup } from './neonatalMaternalLookupIdentity';
 import { identityConflict } from './identityReview';
 import { reviewApplies } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
@@ -56,10 +57,8 @@ export const reconcileCensus = (
 ): CensusImportDiff => {
   const reference = options.reference ?? new Date();
   const censusDay = toIsoCensusDay(current.date);
-  const { occupiedBedIds, findCurrent, findCurrentCrib } = createCensusPatientIdentityIndex(
-    current,
-    snapshot.encounters
-  );
+  const identities = createCensusPatientIdentityIndex(current, snapshot.encounters);
+  const { occupiedBedIds, findCurrent, findCurrentCrib } = identities;
   const wasDischargedInHhr = createDischargedEncounterMatcher(current);
   const diff: CensusImportDiff = createEmptyCensusImportDiff(snapshot.isComplete === true);
   const consumedBedIds = new Set<string>();
@@ -109,15 +108,11 @@ export const reconcileCensus = (
   const discharged = activeScope.dischargedEncounters.filter(verified);
   diff.activeClinicalEpisodeIds = activeScope.activeClinicalEpisodeIds;
   activeScope.ignoredLocalBedIds.forEach(bedId => consumedBedIds.add(bedId));
+  // Key by source object: two reports of one episode can disagree about its bed.
+  const reported = new Map(snapshot.encounters.map(e => [e, rayenToPatientData(e, reference)]));
+  const lookupMother = createMaternalLookup(current, snapshot.encounters);
   const mapPlacements = (encounters: RayenEncounter[]) =>
-    prepareActiveClinicalPlacements(
-      current,
-      encounters,
-      snapshot.encounters,
-      reference,
-      findCurrent,
-      findCurrentCrib
-    );
+    prepareActiveClinicalPlacements(current, encounters, reported, lookupMother, identities);
   const eligibleForAdmission = (encounter: RayenEncounter) =>
     !admittedAfterCensusDay(encounter, censusDay) && !wasDischargedInHhr(encounter);
   const activeMapped = mapPlacements(active);
@@ -134,7 +129,7 @@ export const reconcileCensus = (
   // promised to another patient until the team has confirmed the new location.
   const retainReviewedBed = (
     bedId: string,
-    episode: string | undefined,
+    episode: string,
     reportedBedId: string | null | undefined
   ) => {
     const patient = current.beds[bedId];
@@ -142,12 +137,10 @@ export const reconcileCensus = (
     if (
       !reportedBedId ||
       reportedBedId === bedId ||
-      !episode ||
       !review ||
-      !reviewApplies(patient, review, current.date) ||
       review.confirmedBedId !== bedId ||
       review.episode !== episode ||
-      patient.clinicalEpisodeId !== episode
+      !reviewApplies(patient, review, current.date)
     )
       return false;
     (diff.reviewedBedDifferences ??= []).push({ bedId, encounterId: episode, reportedBedId });
@@ -181,7 +174,7 @@ export const reconcileCensus = (
   for (const encounter of discharged) {
     const match = findCurrent(encounter);
     if (!match) continue;
-    const mapped = rayenToPatientData(encounter, reference);
+    const mapped = reported.get(encounter)!;
     if (
       encounter.verifiedBedPlacement &&
       retainReviewedBed(match.bedId, encounter.encounterId, mapped.bedId)
@@ -240,6 +233,21 @@ export const reconcileCensus = (
     diff.admissions.push(admission);
     confirmedPrincipalBedIds.add(bedId);
   };
+  const addUpdate = (
+    bedId: string,
+    patient: PatientData,
+    source: RayenEncounter,
+    changes: CensusImportDiff['updates'][number]['changes']
+  ) => {
+    diff.updates.push({
+      bedId,
+      rut: patient.rut,
+      patientName: patient.patientName,
+      changes,
+      patient,
+      source,
+    });
+  };
   const retainedClosedCribs: typeof activeMapped = [];
   const trackClinicalClosure = (bedId: string, patient: PatientData, encounter: RayenEncounter) => {
     const documentType =
@@ -296,18 +304,8 @@ export const reconcileCensus = (
         if (!claimTarget(bedId, patient.patientName, encounter)) continue;
         confirmedPrincipalBedIds.add(bedId);
         const changes = diffSyncablePatientFields(match.patient, patient);
-        if (changes.length === 0) {
-          diff.unchangedCount += 1;
-        } else {
-          diff.updates.push({
-            bedId,
-            rut: patient.rut,
-            patientName: patient.patientName,
-            changes,
-            patient,
-            source: encounter,
-          });
-        }
+        if (changes.length) addUpdate(bedId, patient, encounter, changes);
+        else diff.unchangedCount += 1;
       } else if (hasUnverifiedCmaAliasIdentity(match, bedId, patient)) {
         diff.conflicts.push(unverifiedCmaAliasConflict(match.bedId, patient, encounter));
       } else {
@@ -391,14 +389,12 @@ export const reconcileCensus = (
       if (retainedBedId === match.bedId && ownRut !== match.patient.rut) {
         // A closed newborn keeps its bed but not a number that cannot be its own document.
         const patient = { ...match.patient, rut: ownRut };
-        diff.updates.push({
-          bedId: match.bedId,
-          rut: ownRut,
-          patientName: patient.patientName,
-          changes: diffSyncablePatientFields(match.patient, patient),
+        addUpdate(
+          match.bedId,
           patient,
-          source: encounter,
-        });
+          encounter,
+          diffSyncablePatientFields(match.patient, patient)
+        );
       }
       trackClinicalClosure(retainedBedId, match.patient, encounter);
       continue;

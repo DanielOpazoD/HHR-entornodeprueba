@@ -1,9 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import {
-  neonatalMaternalLookupRut,
-  neonatalSourceRunIsMaternal,
-} from './neonatalMaternalLookupIdentity';
+import type { createMaternalLookup } from './neonatalMaternalLookupIdentity';
+import type { CensusPatientIdentityIndex } from './censusPatientIdentityIndex';
 import {
   isDischargedEncounter,
   isOccupiedCensusPatient as isOccupied,
@@ -12,7 +10,7 @@ import { Specialty } from '@/types/domain/patientClassification';
 import { isValidRut, normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
-import { rayenToPatientData, withLocalNameParts } from '../mapping/rayenToPatientData';
+import { withLocalNameParts } from '../mapping/rayenToPatientData';
 import {
   associateClinicalCribsWithMothers,
   isNeonatalPatient,
@@ -23,13 +21,6 @@ import {
 
 export type { MappedClinicalEncounter } from './clinicalCribMaternalAssociation';
 
-interface CurrentPatientRef {
-  bedId: string;
-  patient: PatientData;
-}
-
-type FindCurrentPatient = (encounter: RayenEncounter) => CurrentPatientRef | undefined;
-
 export const hasRegisteredClinicalCribRut = (patient: PatientData): boolean =>
   isValidRut(patient.rut ?? '');
 
@@ -39,46 +30,35 @@ export const withClinicalCribDefaults = (patient: PatientData): PatientData => (
   identityStatus: hasRegisteredClinicalCribRut(patient) ? 'official' : 'provisional',
 });
 
-export const reportedPrincipalBedIdsFrom = (
-  encounters: RayenEncounter[],
-  reference: Date
-): ReadonlySet<string> =>
-  new Set(
-    encounters
-      .map(encounter => rayenToPatientData(encounter, reference))
-      .filter(mapped => !mapped.isClinicalCrib && mapped.bedId)
-      .map(mapped => mapped.bedId as string)
-  );
-
 export const prepareActiveClinicalPlacements = (
   current: DailyRecord,
   encounters: RayenEncounter[],
-  allEncounters: RayenEncounter[],
-  reference: Date,
-  findCurrent: FindCurrentPatient,
-  findCurrentCrib: FindCurrentPatient
+  reported: ReadonlyMap<RayenEncounter, MappedClinicalEncounter['mapped']>,
+  lookupMother: ReturnType<typeof createMaternalLookup>,
+  { findCurrent, findCurrentCrib }: CensusPatientIdentityIndex
 ): MappedClinicalEncounter[] => {
   const candidates = encounters.map(encounter => {
-    const mapped = rayenToPatientData(encounter, reference);
-    const matches = [findCurrent(encounter), findCurrentCrib(encounter)];
+    // Keep raw placement separate from the reviewed location used for a crib.
+    const mapped = { ...reported.get(encounter)! };
+    const principal = findCurrent(encounter);
+    const crib = findCurrentCrib(encounter);
+    const matches = [principal, crib];
     const reviewed =
       matches.find(p => p?.patient.clinicalEpisodeId === encounter.encounterId) ??
       matches.find(Boolean);
     const decision = reviewed?.patient.neonatalPlacementDecision;
+    const reviewedNeonate = reviewed && isNeonatalPatient(reviewed.patient);
+    const neonatal = reviewedNeonate || isNeonatalPatient(mapped.patient);
+    const mother = neonatal ? lookupMother(encounter.encounterId, encounter.run) : undefined;
     const maternalRut =
-      neonatalMaternalLookupRut(current, allEncounters, encounter.encounterId, encounter.run) ||
-      decision?.maternalRut ||
-      reviewed?.patient.neonatalMaternalRut;
+      mother?.rut || decision?.maternalRut || reviewed?.patient.neonatalMaternalRut;
+    const sourceRun = normalizeRut(encounter.run);
     const provenMaternalRun = Boolean(
-      (maternalRut && normalizeRut(maternalRut) === normalizeRut(encounter.run)) ||
+      (maternalRut && normalizeRut(maternalRut) === sourceRun) ||
       (decision?.sourceRunIsMaternal === true &&
-        normalizeRut(decision.sourceRun ?? '') === normalizeRut(encounter.run))
+        normalizeRut(decision.sourceRun ?? '') === sourceRun)
     );
-    const parentalRun =
-      provenMaternalRun ||
-      neonatalSourceRunIsMaternal(current, allEncounters, encounter.encounterId, encounter.run);
-    const neonatal =
-      isNeonatalPatient(mapped.patient) || Boolean(reviewed && isNeonatalPatient(reviewed.patient));
+    const parentalRun = provenMaternalRun || mother;
     const unusableRun =
       neonatal &&
       Boolean(encounter.run) &&
@@ -92,8 +72,7 @@ export const prepareActiveClinicalPlacements = (
       const ownRun =
         sameEpisode &&
         reviewed.patient.rut &&
-        (normalizeRut(reviewed.patient.rut) !== normalizeRut(encounter.run) ||
-          (!provenMaternalRun && !unusableRun))
+        (normalizeRut(reviewed.patient.rut) !== sourceRun || (!provenMaternalRun && !unusableRun))
           ? reviewed.patient.rut
           : '';
       mapped.patient = {
@@ -108,11 +87,8 @@ export const prepareActiveClinicalPlacements = (
         identityStatus: ownRun ? reviewed!.patient.identityStatus : 'provisional',
       };
     }
-    if (
-      (isNeonatalPatient(mapped.patient) || (reviewed && isNeonatalPatient(reviewed.patient))) &&
-      isValidRut(mapped.patient.rut)
-    )
-      mapped.patient.identityStatus = 'official';
+    if ((reviewedNeonate || isNeonatalPatient(mapped.patient)) && isValidRut(mapped.patient.rut))
+      mapped.patient = { ...mapped.patient, identityStatus: 'official' };
     if (
       mapped.isClinicalCrib &&
       reviewed?.patient.bedMode === 'Cama' &&
@@ -137,11 +113,8 @@ export const prepareActiveClinicalPlacements = (
         },
       };
     }
-    const currentMatch = !mapped.bedId ? findCurrent(encounter) : undefined;
-    const retained = !mapped.bedId
-      ? (findCurrentCrib(encounter) ??
-        (currentMatch?.patient.bedMode === 'Cuna' ? currentMatch : undefined))
-      : undefined;
+    const retained =
+      !mapped.bedId && (crib ?? (principal?.patient.bedMode === 'Cuna' && principal));
     return {
       encounter,
       originatedAsClinicalCrib: mapped.isClinicalCrib || Boolean(decision),
@@ -155,26 +128,23 @@ export const prepareActiveClinicalPlacements = (
         : mapped,
     };
   });
-  // A clinically closed mother is retained until the administrative discharge.
-  // Her exact source episode can still identify the mother of an active RN.
-  const retainedMothers = allEncounters
-    .filter(e => !encounters.some(active => active.encounterId === e.encounterId))
-    .flatMap(encounter => {
-      const mapped = rayenToPatientData(encounter, reference);
-      if (mapped.isClinicalCrib) return [];
-      const known = findCurrent(encounter);
-      if (
-        (isDischargedEncounter(encounter) &&
-          known?.patient.clinicalEpisodeId !== encounter.encounterId) ||
-        known?.patient.neonatalPlacementDecision
-      )
-        return [];
-      const bedId =
-        isDischargedEncounter(encounter) && !encounter.verifiedBedPlacement && known
-          ? known.bedId
-          : mapped.bedId;
-      return bedId ? [{ encounter, mapped: { ...mapped, bedId } }] : [];
-    });
+  if (!candidates.some(item => item.mapped.isClinicalCrib)) return candidates;
+  // Closed mothers retained in HHR can still identify an active newborn.
+  const selected = new Set(encounters.map(e => e.encounterId));
+  const reportedBeds = new Set<string>();
+  const retainedMothers = [...reported].flatMap(([encounter, mapped]) => {
+    if (!mapped.isClinicalCrib && mapped.bedId) reportedBeds.add(mapped.bedId);
+    if (mapped.isClinicalCrib || selected.has(encounter.encounterId)) return [];
+    const closed = isDischargedEncounter(encounter);
+    const known = findCurrent(encounter);
+    if (
+      (closed && known?.patient.clinicalEpisodeId !== encounter.encounterId) ||
+      known?.patient.neonatalPlacementDecision
+    )
+      return [];
+    const bedId = closed && !encounter.verifiedBedPlacement && known ? known.bedId : mapped.bedId;
+    return bedId ? [{ encounter, mapped: { ...mapped, bedId } }] : [];
+  });
   return promoteUnattachedClinicalCribs(
     current,
     associateClinicalCribsWithMothers(
@@ -182,14 +152,14 @@ export const prepareActiveClinicalPlacements = (
       candidate => findCurrent(candidate.encounter)?.patient.patientName,
       candidate => {
         const known = findCurrentCrib(candidate.encounter);
-        const parent = known && current.beds[known.bedId];
-        const decision = known?.patient.neonatalPlacementDecision;
+        if (!known || known.patient.clinicalEpisodeId !== candidate.encounter.encounterId) return;
+        const parent = current.beds[known.bedId];
+        const decision = known.patient.neonatalPlacementDecision;
+        const sameEpisode = decision?.clinicalEpisodeId === candidate.encounter.encounterId;
+        const reviewedMother = sameEpisode && decision?.kind === 'mother';
         const maternalRut =
-          decision?.clinicalEpisodeId === candidate.encounter.encounterId
-            ? decision.maternalRut || known?.patient.neonatalMaternalRut
-            : known?.patient.neonatalMaternalRut;
+          (sameEpisode && decision?.maternalRut) || known.patient.neonatalMaternalRut;
         if (
-          known?.patient.clinicalEpisodeId === candidate.encounter.encounterId &&
           parent &&
           (!isMaternalCandidatePatient(parent) ||
             (maternalRut && normalizeRut(maternalRut) !== normalizeRut(parent.rut ?? '')))
@@ -202,9 +172,7 @@ export const prepareActiveClinicalPlacements = (
           };
 
         if (
-          known?.patient.clinicalEpisodeId === candidate.encounter.encounterId &&
-          decision?.kind === 'mother' &&
-          decision.clinicalEpisodeId === candidate.encounter.encounterId &&
+          reviewedMother &&
           decision.parentEpisodeId &&
           decision.parentEpisodeId !== parent?.clinicalEpisodeId
         )
@@ -216,21 +184,15 @@ export const prepareActiveClinicalPlacements = (
             sourceRun: decision.sourceRun,
             parentConflict: true,
           };
-        return known?.patient.clinicalEpisodeId === candidate.encounter.encounterId &&
-          parent?.clinicalEpisodeId
+        return parent?.clinicalEpisodeId
           ? {
               episodeId: parent.clinicalEpisodeId,
               bedId: known.bedId,
               rut: parent.rut,
-              sourceRun: known.patient.neonatalPlacementDecision?.sourceRun,
-              sourcePlacementKey: known.patient.neonatalPlacementDecision?.sourcePlacementKey,
-              sourceRunIsMaternal: known.patient.neonatalPlacementDecision?.sourceRunIsMaternal,
-              reviewed:
-                known.patient.neonatalPlacementDecision?.kind === 'mother' &&
-                known.patient.neonatalPlacementDecision.clinicalEpisodeId ===
-                  candidate.encounter.encounterId &&
-                known.patient.neonatalPlacementDecision.parentEpisodeId ===
-                  parent.clinicalEpisodeId,
+              sourceRun: decision?.sourceRun,
+              sourcePlacementKey: decision?.sourcePlacementKey,
+              sourceRunIsMaternal: decision?.sourceRunIsMaternal,
+              reviewed: reviewedMother && decision.parentEpisodeId === parent.clinicalEpisodeId,
             }
           : undefined;
       },
@@ -241,13 +203,13 @@ export const prepareActiveClinicalPlacements = (
           !current.beds[c.mapped.bedId ?? '']?.isBlocked
       )
     ),
-    reportedPrincipalBedIdsFrom(allEncounters, reference)
+    reportedBeds
   );
 };
 
 export const shouldReconcileAsPrincipal = (
   candidate: MappedClinicalEncounter,
-  findCurrent: FindCurrentPatient,
+  findCurrent: CensusPatientIdentityIndex['findCurrent'],
   wasClinicalCribDischargedInHhr: (encounter: RayenEncounter) => boolean
 ): boolean => {
   const { encounter, mapped } = candidate;

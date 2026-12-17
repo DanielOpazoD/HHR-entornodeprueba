@@ -169,24 +169,20 @@ describe('usePatientRowInputHandlers', () => {
   });
 
   it('awaits the specialty decision before submitting the rest of an explicit form', async () => {
-    let confirm!: (value: boolean) => void;
-    const updatePatientMultiple = vi
-      .fn()
-      .mockImplementationOnce(
-        () =>
-          new Promise<boolean>(resolve => {
-            confirm = resolve;
-          })
-      )
-      .mockResolvedValue(true);
-    const { result } = renderHook(() =>
-      usePatientRowMainInputHandlers({
-        bedId: 'R1',
-        currentDateString: '2026-01-03',
-        data: DataFactory.createMockPatient('R1'),
-        updatePatient: vi.fn(),
-        updatePatientMultiple,
-      })
+    const pending = Promise.withResolvers<boolean>();
+    const first = vi.fn(() => pending.promise);
+    const latest = vi.fn(async () => true);
+    const data = DataFactory.createMockPatient('R1');
+    const { result, rerender } = renderHook(
+      (updatePatientMultiple: typeof first) =>
+        usePatientRowMainInputHandlers({
+          bedId: 'R1',
+          currentDateString: '2026-01-03',
+          data,
+          updatePatient: vi.fn(),
+          updatePatientMultiple,
+        }),
+      { initialProps: first }
     );
     let saved!: ReturnType<typeof result.current.handleDemographicsSave>;
     act(() => {
@@ -195,13 +191,15 @@ describe('usePatientRowInputHandlers', () => {
         pathology: 'Diagnóstico sintético',
       });
     });
-    expect(updatePatientMultiple).toHaveBeenCalledTimes(1);
-    expect(updatePatientMultiple).toHaveBeenCalledWith('R1', { specialty: 'Pediatría' });
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledWith('R1', { specialty: 'Pediatría' });
+    rerender(latest);
     await act(async () => {
-      confirm(true);
+      pending.resolve(true);
       expect(await saved).toBe(true);
     });
-    expect(updatePatientMultiple).toHaveBeenLastCalledWith('R1', {
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(latest).toHaveBeenCalledWith('R1', {
       pathology: 'Diagnóstico sintético',
     });
   });
@@ -459,6 +457,32 @@ describe('usePatientRowInputHandlers', () => {
       await result.current.handleDemographicsSave({ specialty: '', pathology: 'Diagnóstico' })
     ).toBe(false);
     expect(updatePatientMultiple).toHaveBeenCalledExactlyOnceWith('R1', { specialty: '' });
+  });
+
+  it('does not send the rest of a clinical form under a new session', async () => {
+    const pending = Promise.withResolvers<boolean>();
+    const updatePatientMultiple = vi.fn(() => pending.promise);
+    const { result } = renderHook(() =>
+      usePatientRowMainInputHandlers({
+        bedId: 'R1',
+        currentDateString: '2026-01-03',
+        data: DataFactory.createMockPatient('R1'),
+        updatePatient: vi.fn(),
+        updatePatientMultiple,
+      })
+    );
+    try {
+      const saved = result.current.handleDemographicsSave({
+        specialty: 'Pediatría',
+        pathology: 'Diagnóstico',
+      });
+      setSessionGeneration('another-author');
+      pending.resolve(true);
+      expect(await saved).toBe(false);
+      expect(updatePatientMultiple).toHaveBeenCalledTimes(1);
+    } finally {
+      setSessionGeneration(null);
+    }
   });
 
   it('stops the remaining clinical form if the episode or date changes during confirmation', async () => {
