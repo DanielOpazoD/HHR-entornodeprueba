@@ -143,13 +143,15 @@ const createPatchHandler =
         txnAttempts += 1;
         pendingHistoryData = null;
         clinicalDerivedTelemetry = undefined;
-        const [snapshot, policySnapshot, specialtyPolicySnapshot, aiRequestSnapshot] =
-          await Promise.all([
-            transaction.get(docRef),
-            transaction.get(policyRef),
-            specialtyEpisodeEnabled() ? transaction.get(specialtyPolicyRef) : Promise.resolve(null),
-            aiRequestRef ? transaction.get(aiRequestRef) : Promise.resolve(null),
-          ]);
+        const specialtyEnabled = specialtyEpisodeEnabled();
+        const [snapshot, policySnapshot, ...optional] = await transaction.getAll(
+          docRef,
+          policyRef,
+          ...(specialtyEnabled ? [specialtyPolicyRef] : []),
+          ...(aiRequestRef ? [aiRequestRef] : [])
+        );
+        const specialtyPolicySnapshot = specialtyEnabled ? optional.shift() : null;
+        const [aiRequestSnapshot] = optional;
         if (!snapshot.exists) {
           throw new HttpsError(
             'failed-precondition',
@@ -204,7 +206,7 @@ const createPatchHandler =
         // existing audits and defer its outcome until after the decision has been validated.
         const manualDecisionAudit =
           specialtyIntent?.kind === 'manual' &&
-          specialtyEpisodeEnabled() &&
+          specialtyEnabled &&
           isValidSpecialtyDecisionId(syncContract?.mutationId) &&
           syncContract?.mutationId
             ? Promise.allSettled([
@@ -220,7 +222,7 @@ const createPatchHandler =
           hospitalRef,
           records: [remoteData],
         });
-        if (specialtyIntent && specialtyEpisodeEnabled() && !specialtyPolicySnapshot?.exists) {
+        if (specialtyIntent && specialtyEnabled && !specialtyPolicySnapshot?.exists) {
           throw new HttpsError(
             'failed-precondition',
             'Specialty policy must be published before clinical decisions.'
@@ -251,7 +253,7 @@ const createPatchHandler =
               ? /** @type {JsonRecord} */ (request.result)
               : null;
           if (
-            !specialtyEpisodeEnabled() ||
+            !specialtyEnabled ||
             process.env.HHR_JEV_CLINICAL_APPROVED !== 'enabled' ||
             !isCurrentRapaNuiDay(date) ||
             policy?.aiMode !== 'consultative' ||
@@ -335,19 +337,19 @@ const createPatchHandler =
         const specialtyDecisions = protectSpecialtyDecisions({
           remoteRecord: remoteData,
           candidate: patchedRecord,
-          intent: specialtyEpisodeEnabled() ? specialtyIntent : null,
+          intent: specialtyEnabled ? specialtyIntent : null,
           patch: authorizedPatch,
           actorUid: context.auth?.uid,
           mutationId: syncContract?.mutationId,
           now: new Date().toISOString(),
           aiDecision,
-          guardScalarChanges: specialtyEpisodeEnabled(),
+          guardScalarChanges: specialtyEnabled,
         });
-        if (!specialtyEpisodeEnabled() && specialtyIntent) {
+        if (!specialtyEnabled && specialtyIntent) {
           throw new HttpsError('failed-precondition', 'Specialty episode mode is disabled.');
         }
         const automaticSpecialtyDecisions =
-          specialtyEpisodeEnabled() && !specialtyIntent
+          specialtyEnabled && !specialtyIntent
             ? applyPendingSpecialtyRules({
                 catalogEnabled: isCurrentRapaNuiDay(date),
                 remoteRecord: remoteData,

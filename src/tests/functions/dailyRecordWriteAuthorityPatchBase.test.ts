@@ -208,7 +208,7 @@ describe('Rayen census checkpoint', () => {
       startedAt: '2026-05-13T11:00:00.000Z',
       status: 'complete',
     };
-    const { write, update, historySet } = setup(
+    const { write, update, historySet, transaction } = setup(
       { dateTimestamp: Date.parse(date), rayenSyncHistory: [previous] },
       'nurse_hospital'
     );
@@ -220,6 +220,7 @@ describe('Rayen census checkpoint', () => {
         revision: 3,
         recordState: { delta: { baseRevision: 2, baseLastUpdated: currentVersion, values } },
       });
+      expect(transaction.getAll).toHaveBeenCalledOnce();
       expect(update).toHaveBeenCalledOnce();
       expect(update.mock.calls[0][1]).toEqual({
         ...values,

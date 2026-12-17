@@ -71,6 +71,9 @@ declare global {
   }
 
   interface FirestoreTransactionLike {
+    getAll<T extends FirestoreDocumentRefLike[]>(
+      ...refs: T
+    ): Promise<{ [K in keyof T]: FirestoreDocumentSnapshotLike }>;
     get(
       refOrQuery: FirestoreDocumentRefLike | FirestoreQueryLike
     ): Promise<FirestoreDocumentSnapshotLike & FirestoreQuerySnapshotLike>;

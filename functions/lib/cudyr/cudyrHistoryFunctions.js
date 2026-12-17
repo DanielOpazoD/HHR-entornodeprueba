@@ -25,7 +25,7 @@ const {
 } = require('./cudyrHistoryContract');
 const { episodeContext } = require('./cudyrHistoryContext');
 const { captureKey } = require('./cudyrCaptureContract');
-const { prepareCaptureManifest } = require('./cudyrCaptureManifest');
+const { writeCaptureManifest } = require('./cudyrCaptureManifest');
 const { readEpisodeCaptures } = require('./cudyrPlacementContract');
 const { saveDischargeCorrection } = require('./cudyrDischargeStore');
 const { readDischargeCorrections, readDischargeAudit } = require('./cudyrDischargeRead');
@@ -141,13 +141,20 @@ const createCudyrHistoryFunctions = ({
       id: observationKey(HOSPITAL_ID, evaluation),
       eventKey: evaluationKey(HOSPITAL_ID, evaluation),
     }));
-    const receiptRef = payload.capture
-      ? captures.doc(captureKey(HOSPITAL_ID, payload.authorityDate, payload.capture))
-      : null;
+    const observationRefs = entries.map(entry => history.doc(entry.id));
+    const observationIds = entries.map(entry => entry.id);
+    const captureRefs = payload.capture
+      ? [
+          captures.doc(captureKey(HOSPITAL_ID, payload.authorityDate, payload.capture)),
+          hospital
+            .collection('cudyrCaptureManifests')
+            .doc(captureKey(HOSPITAL_ID, payload.authorityDate, { ...payload.capture, part: 0 })),
+        ]
+      : [];
+    const [receiptRef, manifestRef] = captureRefs;
     const results = await runArchiveTransaction(async transaction => {
-      const recordRef = hospital.collection('dailyRecords').doc(payload.authorityDate);
-      const recordSnapshot = await transaction.get(recordRef);
-      const policySnapshot = await transaction.get(
+      const [recordSnapshot, policySnapshot] = await transaction.getAll(
+        hospital.collection('dailyRecords').doc(payload.authorityDate),
         hospital.collection('settings').doc('rayenImportPolicy')
       );
       if (!recordSnapshot.exists)
@@ -163,24 +170,16 @@ const createCudyrHistoryFunctions = ({
           mode: 'enforced',
         },
       });
-      const contexts = entries.map(({ evaluation }) =>
-        episodeContext(record, evaluation.clinicalEpisodeId)
-      );
-      const existing = await Promise.all(
-        entries.map(entry => transaction.get(history.doc(entry.id)))
-      );
-      const receiptSnapshot = receiptRef ? await transaction.get(receiptRef) : null;
+      // parseCapture guarantees all observations in a capture belong to its episode.
       const receiptContext = payload.capture
         ? episodeContext(record, payload.capture.clinicalEpisodeId)
         : null;
-      const observationIds = entries.map(entry => entry.id);
-      const writeManifest = await prepareCaptureManifest(
-        transaction,
-        hospital,
-        HOSPITAL_ID,
-        payload,
-        observationIds
+      const contexts = entries.map(
+        ({ evaluation }) => receiptContext ?? episodeContext(record, evaluation.clinicalEpisodeId)
       );
+      // Read evidence only after authority succeeds. getAll preserves the reference order.
+      const existing = await transaction.getAll(...observationRefs, ...captureRefs);
+      const [receiptSnapshot, manifestSnapshot] = existing.slice(entries.length);
       if (
         receiptSnapshot?.exists &&
         (!isDeepStrictEqual(receiptSnapshot.data().capture, payload.capture) ||
@@ -204,9 +203,10 @@ const createCudyrHistoryFunctions = ({
           throw new HttpsError('resource-exhausted', 'CUDYR receipt exceeds its size limit.');
         transaction.create(receiptRef, receipt);
       }
-      writeManifest();
+      if (manifestRef)
+        writeCaptureManifest(transaction, manifestRef, manifestSnapshot, payload, observationIds);
       return entries.map(({ evaluation, id, eventKey }, index) => {
-        const ref = history.doc(id);
+        const ref = observationRefs[index];
         if (existing[index].exists) {
           // Identical source content is immutable. Updating verification cannot erase its author.
           if (now >= existing[index].data().lastVerifiedAt) {

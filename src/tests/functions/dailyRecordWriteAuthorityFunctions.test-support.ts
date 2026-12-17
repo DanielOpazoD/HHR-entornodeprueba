@@ -156,6 +156,9 @@ export const createAdminMock = ({
   const update = vi.fn();
   const transaction = {
     update,
+    getAll: vi.fn((...refs: unknown[]): Promise<unknown[]> =>
+      Promise.all(refs.map(ref => transaction.get(ref)))
+    ),
     get: vi.fn((reference: unknown) =>
       Promise.resolve(
         reference === policyRef

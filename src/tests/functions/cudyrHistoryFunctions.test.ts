@@ -45,12 +45,13 @@ const harness = () => {
         : ([...writes].reverse().find(write => write.path === path)?.value ?? null);
     return { exists: !!value, data: () => value };
   });
+  const getAll = vi.fn((...refs: { path: string }[]) => Promise.all(refs.map(get)));
   const firestore = {
     collection: (name: string) => ref(name),
     runTransaction: vi.fn(async (callback: (txn: unknown) => Promise<unknown>) => {
       const pending: typeof writes = [];
       const result = await callback({
-        get,
+        getAll,
         create: (reference: { path: string }, value: Record<string, unknown>) =>
           pending.push({ path: reference.path, value }),
         update: (reference: { path: string }, value: Record<string, unknown>) =>
@@ -75,6 +76,7 @@ const harness = () => {
   });
   return {
     ...functions,
+    getAll,
     record,
     policy,
     writes,
@@ -109,6 +111,7 @@ describe('CUDYR archive callable boundaries', () => {
       ).rejects.toMatchObject({
         code: 'failed-precondition',
       });
+      expect(h.getAll).toHaveBeenCalledTimes(1);
       expect(h.writes).toHaveLength(0);
     }
   );
@@ -234,6 +237,7 @@ describe('CUDYR archive callable boundaries', () => {
       ...context,
     });
     expect(result.captureReceiptId).toMatch(/^[a-f0-9]{64}$/);
+    expect(h.getAll.mock.calls.map((group: unknown[]) => group.length)).toEqual([2, 3]);
     expect(h.writes).toHaveLength(3);
     const receipt = h.writes.find((write: { path: string; value: Record<string, unknown> }) =>
       write.path.includes('/cudyrCaptures/')
@@ -266,6 +270,7 @@ describe('CUDYR archive callable boundaries', () => {
       ...context,
     });
     expect(h.writes).toHaveLength(2);
+    expect(h.getAll.mock.calls.map((group: unknown[]) => group.length)).toEqual([2, 2]);
     expect(h.writes[0].path).toContain('/cudyrCaptures/');
     expect(h.writes[0].value).toMatchObject({
       observationIds: [],
