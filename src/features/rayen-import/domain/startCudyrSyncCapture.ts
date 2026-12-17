@@ -3,7 +3,7 @@ import type { ClinicalFillDeps } from '../contracts/clinicalFillContracts';
 import { captureClinicalCudyrSource } from './clinicalCudyrPreflight';
 import { persistCudyrSyncCapture } from './persistCudyrSyncCapture';
 import { collectCudyrDailyFacts } from '@/services/cudyr/cudyrReportFacts';
-import { newbornOwnRut } from './clinicalCribMaternalAssociation';
+import { linkedMaternalRut, newbornOwnRut } from './clinicalCribMaternalAssociation';
 import type { ClinicalFillStageTimer } from './clinicalFillPerformance';
 
 /** One source fetch supplies both the daily projection and the independent permanent archive. */
@@ -57,22 +57,15 @@ export const startCudyrSyncCapture = (input: {
                       const maternalFor = (fact: (typeof facts)[number]) => {
                         const parent = record.beds[fact.placement.bedId ?? ''];
                         const decision = fact.patient.neonatalPlacementDecision;
-                        const storedMaternal = fact.patient.neonatalMaternalRut;
-                        const reviewedMaternal =
-                          decision?.clinicalEpisodeId === episode
-                            ? decision.maternalRut
-                            : undefined;
-                        if (reviewedMaternal || storedMaternal)
-                          return reviewedMaternal || storedMaternal!;
-                        if (decision?.clinicalEpisodeId === episode) {
-                          if (decision.parentEpisodeId !== parent?.clinicalEpisodeId) return '';
-                        }
-                        return fact.placement.section === 'crib' &&
-                          parent?.clinicalCrib?.clinicalEpisodeId === episode
-                          ? parent.rut
-                          : decision?.clinicalEpisodeId === episode
-                            ? decision.maternalRut || fact.patient.neonatalMaternalRut || ''
-                            : fact.patient.neonatalMaternalRut || '';
+                        const link = decision?.clinicalEpisodeId === episode ? decision : undefined;
+                        const stored = link?.maternalRut || fact.patient.neonatalMaternalRut;
+                        if (
+                          fact.placement.section !== 'crib' ||
+                          parent?.clinicalCrib?.clinicalEpisodeId !== episode ||
+                          (link && link.parentEpisodeId !== parent.clinicalEpisodeId)
+                        )
+                          return stored || '';
+                        return linkedMaternalRut(parent, episode) || stored || parent.rut;
                       };
                       const key = (rut: string) => rut.replace(/[^0-9a-z]/gi, '').toUpperCase();
                       const identities = new Set(

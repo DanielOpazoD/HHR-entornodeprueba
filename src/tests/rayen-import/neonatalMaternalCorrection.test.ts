@@ -16,6 +16,53 @@ import {
 } from './clinicalCribDischargePromotion.fixtures';
 
 describe('reviewed maternal identity correction', () => {
+  it.each([
+    ['', ''],
+    ['22.222.222-2', ''],
+    ['12.345.678-5', '12.345.678-5'],
+  ])(
+    'accepts a corrected parental RUN for the same reviewed pair and preserves the child’s own document (%s)',
+    (rut, expected) => {
+      const mother = encounter({ run: '111111111' });
+      const child = { ...newborn(), run: mother.run };
+      const current = recordWith(mother, child);
+      const crib = current.beds.H5C1.clinicalCrib!;
+      Object.assign(crib, {
+        rut,
+        identityStatus: 'provisional',
+        neonatalMaternalRut: '22.222.222-2',
+        neonatalPlacementDecision: {
+          kind: 'mother',
+          clinicalEpisodeId: child.encounterId,
+          parentEpisodeId: mother.encounterId,
+          sourceRun: '222222222',
+          sourceRunIsMaternal: true,
+          maternalRut: '22.222.222-2',
+          bedId: 'H5C1',
+          sourcePlacementKey: 'H5C1:cuna',
+          reviewedAt: at,
+          reviewedBy: 'Nurse',
+        },
+      });
+      const diff = reconcileCensus(current, snapshotOf([mother, child]), { reference: REFERENCE });
+      expect(requiresReview(diff)).toBe(false);
+      const saved = apply(current, diff);
+      expect(saved.beds.H5C1.clinicalCrib).toMatchObject({
+        clinicalEpisodeId: child.encounterId,
+        rut: expected,
+        neonatalPlacementDecision: {
+          parentEpisodeId: mother.encounterId,
+          maternalRut: seed(mother).rut,
+        },
+      });
+      expect(
+        requiresReview(
+          reconcileCensus(saved, snapshotOf([mother, child]), { reference: REFERENCE })
+        )
+      ).toBe(false);
+    }
+  );
+
   it('accepts a newly registered personal RUN without repeating the accepted bed review', () => {
     const mother = encounter();
     const child = { ...newborn(), room: 'Cunas', bed: 'CR3', clinicalCribParentBedId: 'R3' };

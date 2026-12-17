@@ -3,6 +3,7 @@ import { RayenSyncCaseDetail } from './RayenSyncCaseDetail';
 import React from 'react';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import {
+  isNewbornBedHistoryIssue,
   presentRayenCoverage,
   presentRayenCoverageIssue,
   presentRayenLegacyCoverageGap,
@@ -129,11 +130,13 @@ export const RayenSyncClinicalSection: React.FC<{
                     >
                       <RayenSyncCaseDetail diagnostic={issue.diagnostic} bedId={issue.bedId} />
                       <p>{presentRayenCoverageIssue(issue)}</p>
-                      <RayenSyncIssueActions
-                        code={rayenSyncTechnicalCode(issue.source, issue.reason)}
-                        date={target?.date}
-                        bedId={target?.bedId}
-                      />
+                      {!isNewbornBedHistoryIssue(issue) && (
+                        <RayenSyncIssueActions
+                          code={rayenSyncTechnicalCode(issue.source, issue.reason)}
+                          date={target?.date}
+                          bedId={target?.bedId}
+                        />
+                      )}
                     </li>
                   );
                 })}
@@ -153,6 +156,11 @@ export const RayenSyncClinicalSection: React.FC<{
           Reporte técnico
         </summary>
         <TechnicalMetadata event={event} />
+        {event.coverage?.issues?.some(isNewbornBedHistoryIssue) && (
+          <RayenSyncIssueActions
+            code={rayenSyncTechnicalCode('bed_history', 'source_unavailable')}
+          />
+        )}
         {technicalOpen && event.performance && (
           <React.Suspense fallback={<p role="status">Cargando detalle técnico…</p>}>
             <RayenSyncTechnicalMetricsPanel performance={event.performance} embedded />

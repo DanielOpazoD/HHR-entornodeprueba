@@ -5760,6 +5760,7 @@ var RAYEN_SYNC_ISSUE_REASONS = [
 ];
 var CLINICAL_READ_ERROR_CODES = [
   "episode_not_authorized",
+  "maternal_run_mismatch",
   "session_required",
   "permission_denied",
   "source_timeout",

@@ -46,6 +46,36 @@ const show = (entry: RayenSyncEvent, targetDate?: string, expand = true) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('synchronization issue navigation and shareable code', () => {
+  it.each(['maternal_run_mismatch', undefined] as const)(
+    'keeps newborn guidance separate from the technical report (%s)',
+    cause => {
+      show({
+        ...event,
+        coverage: {
+          ...event.coverage!,
+          completed: 2,
+          errors: 0,
+          sourceErrors: 1,
+          issues: [
+            {
+              source: 'bed_history',
+              reason: 'source_unavailable',
+              bedId: '*',
+              cause,
+              diagnostic: { bedId: 'C-H5C1', patientName: 'RN sintético' },
+            },
+          ],
+        },
+      });
+      expect(screen.getByText('Historial de camas del recién nacido pendiente')).toBeVisible();
+      expect(screen.getByText(/RUN materno.*Eloísa.*sincronizar/)).toBeVisible();
+      expect(screen.queryByText('Fuente clínica incompleta')).toBeNull();
+      const code = screen.getByText('HHR-SYNC-1/bed_history/source_unavailable');
+      expect(code).not.toBeVisible();
+      fireEvent.click(screen.getByText('Reporte técnico'));
+      expect(code).toBeVisible();
+    }
+  );
   it('starts the yellow clinical notice collapsed and lets the user expand it', () => {
     const view = show(event, undefined, false);
     const summary = screen.getByText('Qué quedó pendiente en la información clínica');

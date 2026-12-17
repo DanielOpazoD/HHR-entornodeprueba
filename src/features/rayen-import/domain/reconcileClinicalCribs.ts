@@ -89,11 +89,21 @@ const resolveCribIdentity = (
   // The source number is not the RN's own (the mother's RUN, or a newborn's unusable number):
   // a stored copy of it is dropped too, while a RUN entered in HHR stays.
   const sourceRunIsNotOwn = usesMaternalRun || (!rawIncomingCrib.rut && Boolean(encounter.run));
+  const stored = existingCrib?.patient;
+  const link = stored?.neonatalPlacementDecision;
+  const storedId = clinicalCribDocumentIdentity(stored?.rut);
+  // Drop an old copy only if it was explicitly identified as parental for this same RN.
+  const copiedMaternalRun =
+    usesMaternalRun &&
+    link?.sourceRunIsMaternal &&
+    link.clinicalEpisodeId === encounter.encounterId &&
+    stored?.clinicalEpisodeId === encounter.encounterId &&
+    !stored.documentManualOverride &&
+    stored.documentType !== 'Pasaporte' &&
+    storedId === clinicalCribDocumentIdentity(link.sourceRun);
   const incomingCrib =
     sourceRunIsNotOwn &&
-    (!existingCrib ||
-      clinicalCribDocumentIdentity(existingCrib.patient.rut) ===
-        clinicalCribDocumentIdentity(encounter.run))
+    (!stored || storedId === clinicalCribDocumentIdentity(encounter.run) || copiedMaternalRun)
       ? { ...preserved, rut: '', identityStatus: 'provisional' as const }
       : preserved;
   return { existingCrib, incomingCrib };
