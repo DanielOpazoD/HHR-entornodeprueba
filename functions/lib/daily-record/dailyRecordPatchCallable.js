@@ -39,6 +39,7 @@ const {
   assertNursePatchWindow,
   assertStructuralPatchPolicy,
   inspectAuthorizedPatch,
+  rayenCheckpointPatch,
   specialtyEpisodeEnabled,
 } = require('./dailyRecordWritePolicy');
 const { assertIntentionalBedClearRequest } = require('./dailyRecordIntentionalBedClear');
@@ -109,6 +110,11 @@ const createPatchHandler =
         parsed.intentionalBedClear
       );
     const specialtyIntent = /** @type {ParsedSpecialtyIntent | null} */ (parsed.specialtyIntent);
+    const checkpoint =
+      !assertPatchBase &&
+      !intentionalBedClear &&
+      !specialtyIntent &&
+      Object.hasOwn(patch, 'rayenSync');
     const db = firestore;
     const hospitalRef = getHospitalRef(db);
     const docRef = hospitalRef.collection('dailyRecords').doc(date);
@@ -172,12 +178,27 @@ const createPatchHandler =
           return;
         }
 
-        if (!dryRun) assertVerifiableWriteBase({ snapshot, syncContract, expectedLastUpdated });
-        if (intentionalBedClear) {
-          assertExactExpectedVersion({ snapshot, expectedLastUpdated });
-        } else {
-          assertExpectedVersion({ snapshot, expectedLastUpdated });
+        if (
+          checkpoint &&
+          !(
+            Number.isSafeInteger(syncContract?.baseRevision) &&
+            Number(syncContract?.baseRevision) > 0
+          )
+        ) {
+          throw new HttpsError(
+            'failed-precondition',
+            'A Rayen checkpoint requires a base revision.'
+          );
         }
+        if (!dryRun || checkpoint)
+          assertVerifiableWriteBase({
+            snapshot,
+            syncContract,
+            expectedLastUpdated,
+            requireExactExpectedVersion: checkpoint,
+          });
+        if (intentionalBedClear) assertExactExpectedVersion({ snapshot, expectedLastUpdated });
+        else assertExpectedVersion({ snapshot, expectedLastUpdated });
         assertExpectedRevision({ snapshot, syncContract });
         // A manual decision uses its mutation ID. Start its audit lookup alongside the
         // existing audits and defer its outcome until after the decision has been validated.
@@ -265,18 +286,21 @@ const createPatchHandler =
           intentionalBedClear,
           remoteData,
         });
-        const authorizedPatch = canonicalIntentionalBedClearPatch || patch;
-        const patchInspection = inspectAuthorizedPatch({
-          remoteData,
-          patch: authorizedPatch,
-          role,
-          intentionalBedClear,
-        });
+        const authorizedPatch = checkpoint
+          ? rayenCheckpointPatch({ date, snapshot, role, patch })
+          : canonicalIntentionalBedClearPatch || patch;
+        if (!checkpoint) {
+          const inspection = inspectAuthorizedPatch({
+            remoteData,
+            patch: authorizedPatch,
+            role,
+            intentionalBedClear,
+          });
+          if (inspection.requiresStructuralAuthority)
+            assertStructuralPatchPolicy({ policySnapshot });
+        }
         if (isRayenClinicalWriteFenceActive(policySnapshot) && !intentionalBedClear) {
           assertNoRayenClinicalOwnedPatch(patch);
-        }
-        if (patchInspection.requiresStructuralAuthority) {
-          assertStructuralPatchPolicy({ policySnapshot });
         }
         assertNursePatchWindow({ date, role });
         // Phase 1a split (clinicalDerivedStore): null unless moved fields go to a split day.
@@ -368,6 +392,9 @@ const createPatchHandler =
             )
             .map(([path]) => path),
         ];
+        if (checkpoint && (decisions.length || writtenPaths.length !== 2)) {
+          throw new HttpsError('failed-precondition', 'A checkpoint cannot modify beds.');
+        }
         const nextMeta = /** @type {DailyRecordMetaDoc} */ (
           buildNextMeta({
             remoteData,
@@ -391,22 +418,13 @@ const createPatchHandler =
         revision = nextMeta.revision;
         const remoteRevision = resolveCurrentRevision(remoteData);
         const remoteLastUpdatedIso = toIsoTimestamp(remoteData.lastUpdated);
-        const expectedMatchesRemoteVersion =
-          typeof remoteLastUpdatedIso === 'string' &&
-          remoteLastUpdatedIso.length > 0 &&
-          typeof expectedLastUpdated === 'string' &&
-          expectedLastUpdated.length > 0 &&
-          (remoteLastUpdatedIso === expectedLastUpdated ||
-            Date.parse(remoteLastUpdatedIso) === Date.parse(expectedLastUpdated));
         const canReturnDeltaState =
           responseMode === 'delta' &&
           !dryRun &&
           !derivedSplit &&
-          Number.isSafeInteger(remoteRevision) &&
-          remoteRevision > 0 &&
           Number(syncContract?.baseRevision) === remoteRevision &&
-          expectedMatchesRemoteVersion &&
-          writtenPaths.length > 0;
+          typeof expectedLastUpdated === 'string' &&
+          remoteLastUpdatedIso === toIsoTimestamp(expectedLastUpdated);
         recordState =
           (canReturnDeltaState && remoteLastUpdatedIso
             ? buildAuthorityRecordDeltaState({
@@ -437,7 +455,7 @@ const createPatchHandler =
         }
 
         // El snapshot de historial se escribe después del commit y adelgazado.
-        pendingHistoryData = buildSlimHistorySnapshot(remoteData, now);
+        if (!checkpoint) pendingHistoryData = buildSlimHistorySnapshot(remoteData, now);
 
         // Escribir sólo los paths tocados (con sus valores FINALES, ya
         // canonicalizados en patchedRecord) en lugar de reescribir el registro

@@ -5791,15 +5791,6 @@ var RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS = [
   "structural-write-rejected",
   "unclassified"
 ];
-var rayenSyncIssueCauseKey = (source, cause) => `${source}:${cause}`;
-var RAYEN_SYNC_ISSUE_CAUSE_KEYS = [
-  ...RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS.map((reason) => `structural:${reason}`),
-  ...RAYEN_SYNC_ISSUE_SOURCES.flatMap(
-    (source) => [.../* @__PURE__ */ new Set([...CLINICAL_READ_ERROR_CODES, ...RAYEN_SYNC_ISSUE_REASONS])].map(
-      (cause) => rayenSyncIssueCauseKey(source, cause)
-    )
-  )
-];
 var CUDYR_RECOVERY_KINDS = [
   "read_failed",
   "attribution_unreliable",

@@ -106,14 +106,15 @@ export const rayenSyncIssueCauseKey = (
   cause: ClinicalReadErrorCode | RayenSyncIssueReason
 ): RayenSyncIssueCauseKey => `${source}:${cause}`;
 
-export const RAYEN_SYNC_ISSUE_CAUSE_KEYS: readonly RayenSyncIssueCauseKey[] = [
-  ...RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS.map(reason => `structural:${reason}` as const),
-  ...RAYEN_SYNC_ISSUE_SOURCES.flatMap(source =>
-    [...new Set([...CLINICAL_READ_ERROR_CODES, ...RAYEN_SYNC_ISSUE_REASONS])].map(cause =>
-      rayenSyncIssueCauseKey(source, cause)
-    )
-  ),
-];
+export const RAYEN_SYNC_ISSUE_CAUSE_KEYS: readonly RayenSyncIssueCauseKey[] =
+  /* @__PURE__ */ (() => [
+    ...RAYEN_SYNC_STRUCTURAL_ISSUE_REASONS.map(reason => `structural:${reason}` as const),
+    ...RAYEN_SYNC_ISSUE_SOURCES.flatMap(source =>
+      [...new Set([...CLINICAL_READ_ERROR_CODES, ...RAYEN_SYNC_ISSUE_REASONS])].map(cause =>
+        rayenSyncIssueCauseKey(source, cause)
+      )
+    ),
+  ])();
 
 export const CUDYR_RECOVERY_KINDS = [
   'read_failed',
@@ -415,6 +416,18 @@ export interface RayenSyncEvent {
   /** Sanitized operational category; never a raw extension/server error. */
   failureReason?: RayenSyncFailureReason;
 }
+
+/** Merge append-only audit evidence against the freshest record without losing concurrent runs. */
+export const mergeRayenSyncHistory = (
+  current: RayenSyncEvent[] | null | undefined,
+  incoming: RayenSyncEvent[] | null | undefined
+): RayenSyncEvent[] => {
+  const byId = new Map((current ?? []).map(event => [event.id, event]));
+  for (const event of incoming ?? []) byId.set(event.id, event);
+  return Array.from(byId.values())
+    .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
+    .slice(0, MAX_RAYEN_SYNC_HISTORY);
+};
 
 /** Backward-compatible projection of the latest successfully applied Eloísa sync. */
 export interface RayenSyncMeta {

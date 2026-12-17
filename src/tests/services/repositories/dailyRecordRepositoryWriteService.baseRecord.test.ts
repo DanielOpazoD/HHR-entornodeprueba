@@ -517,4 +517,44 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
     );
     expect(queueSyncTask).not.toHaveBeenCalled();
   });
+
+  it('passes a clean census checkpoint with its exact revision and no inherited repairs', async () => {
+    const date = '2026-02-13',
+      dateTimestamp = Date.parse(date);
+    const baseRecord = { ...buildRecord(date), dateTimestamp, meta: { revision: 7 } };
+    const { lastUpdated } = baseRecord;
+    const patch = {
+      rayenSync: { runId: 'test', at: lastUpdated, by: 'test', status: 'applied' as const },
+      rayenSyncHistory: [
+        {
+          id: 'test',
+          sourceDate: date,
+          startedAt: lastUpdated,
+          by: 'test',
+          status: 'applied' as const,
+        },
+      ],
+    };
+    const options = {
+      authoringSession: captureAuthoringSession(),
+      baseRecord,
+      historyPolicy: 'skip' as const,
+      requireAtomicCas: true,
+      requireRemoteAuthorityFirst: true,
+      requireConfirmedRecord: true,
+    };
+    await updatePartialDetailed(date, patch, options);
+    expect(updateRecordPartialToFirestore).toHaveBeenCalledWith(
+      date,
+      { ...patch, dateTimestamp },
+      lastUpdated,
+      expect.objectContaining({
+        requireAtomicCas: true,
+        returnCommittedRecord: true,
+        allowDeltaResponse: true,
+        historyPolicy: 'skip',
+        syncContract: expect.objectContaining({ baseRevision: 7 }),
+      })
+    );
+  });
 });

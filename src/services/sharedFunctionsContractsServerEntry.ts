@@ -64,3 +64,5 @@ export {
   PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES,
 } from '../domain/prescriptions/prescriptionConstants';
+
+export { mergeRayenSyncHistory } from '../types/domain/rayenSync';

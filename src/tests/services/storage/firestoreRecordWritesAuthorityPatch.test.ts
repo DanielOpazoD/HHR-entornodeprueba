@@ -455,6 +455,52 @@ describe('firestoreRecordWrites authority patch routing', () => {
     expect(updateDoc).not.toHaveBeenCalled();
   });
 
+  it('sends only the applied run against a confirmed base without a separate day read', async () => {
+    mockGetCurrentUser.mockReturnValue({
+      uid: 'nurse-1',
+      email: 'nurse@example.com',
+      isAnonymous: false,
+    });
+    const date = '2026-03-14',
+      dateTimestamp = Date.parse(date),
+      at = '2026-03-14T10:00:00.000Z';
+    const event = {
+      id: 'new',
+      by: 'test',
+      startedAt: at,
+      sourceDate: date,
+      status: 'applied' as const,
+    };
+    const rayenSync = { runId: event.id, at, by: event.by, status: event.status };
+    const partial = {
+      dateTimestamp,
+      rayenSync,
+      rayenSyncHistory: [event, { ...event, id: 'previous' }],
+    };
+    await updateRecordPartial(date, partial, at, {
+      requireAtomicCas: true,
+      returnCommittedRecord: true,
+      historyPolicy: 'skip',
+      allowDeltaResponse: true,
+      baseRecord: { date, dateTimestamp, lastUpdated: at, meta: { revision: 4 } } as never,
+      syncContract: {
+        expectedVersion: at,
+        baseRevision: 4,
+        mutationId: 'test',
+        changedPaths: ['rayenSync', 'rayenSyncHistory'],
+      },
+    });
+    expect(mockAuthorityCallable).toHaveBeenCalledOnce();
+    expect(mockAuthorityCallable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        responseMode: 'delta',
+        expectedLastUpdated: at,
+        patch: { rayenSync, rayenSyncHistory: [event] },
+      })
+    );
+    expect(mockGetDoc).not.toHaveBeenCalled();
+  });
+
   it('requests delta responses when allowDeltaResponse is enabled with a matching baseRecord and reconstructs recordState.record', async () => {
     mockGetCurrentUser.mockReturnValue({
       uid: 'nurse-1',

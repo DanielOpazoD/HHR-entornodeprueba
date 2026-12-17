@@ -128,6 +128,7 @@
     "src/types/domain/beds.ts",
     "src/types/domain/movements.ts",
     "src/types/domain/patientClassification.ts",
+    "src/types/domain/rayenSync.ts",
     "src/utils/chileanHolidays.ts",
     "src/utils/clinicalDateUtils.ts",
     "src/utils/clinicalDayAdmissionUtils.ts",

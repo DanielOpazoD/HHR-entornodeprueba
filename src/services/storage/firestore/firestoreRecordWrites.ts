@@ -167,74 +167,74 @@ export const updateRecordPartial = async (
     // Clinical-event dot-notation patches are written as they come, never re-flattened.
     const clinicalEventsOnlyPatch = isClinicalEventsOnlyDailyRecordPatch(partialData);
     const intentionalBedClear = options.intentionalBedClear;
-    const flatData = prepareFirestorePartialData({
-      partialData,
-      clinicalEventsOnlyPatch,
-      intentionalBedClear,
-      clinicalCribCreate: Boolean(options.clinicalCribCreate),
-    });
+    const requestDeltaResponse =
+      Boolean(options.allowDeltaResponse) &&
+      canRequestAuthorityPatchDelta(options.baseRecord, options.syncContract, expectedLastUpdated);
+    // A clean, confirmed census can commit its stamp and receive the new version in one trip.
+    // Send only this run. Other events are merged from the transaction's own snapshot.
+    const { rayenSync, rayenSyncHistory } = partialData;
+    const checkpoint =
+      requestDeltaResponse &&
+      options.requireAtomicCas &&
+      options.returnCommittedRecord &&
+      options.historyPolicy === 'skip' &&
+      !intentionalBedClear &&
+      !options.specialtyIntent &&
+      options.baseRecord?.date === date &&
+      Number.isSafeInteger(options.baseRecord.dateTimestamp) &&
+      'dateTimestamp' in partialData &&
+      partialData.dateTimestamp === options.baseRecord.dateTimestamp &&
+      Object.keys(partialData).length === 3 &&
+      rayenSync?.status === 'applied' &&
+      rayenSyncHistory?.find(
+        event =>
+          event.id === rayenSync.runId && event.status === 'applied' && event.sourceDate === date
+      );
+    const flatData = checkpoint
+      ? { rayenSync, rayenSyncHistory: [checkpoint] }
+      : prepareFirestorePartialData({
+          partialData,
+          clinicalEventsOnlyPatch,
+          intentionalBedClear,
+          clinicalCribCreate: Boolean(options.clinicalCribCreate),
+        });
     const sanitizedPatch = stripInheritedAuthorityRepair(
       sanitizeForFirestore(flatData) as Record<string, unknown>,
       options.syncContract?.changedPaths
     );
-    const sanitizedData = sanitizeForFirestore({
-      ...sanitizedPatch,
-      lastUpdated: serverTimestamp(),
-    }) as Record<string, unknown>;
+    const onRetry = (error: unknown, attempt: number) =>
+      logFirestoreWriteRetry('partialUpdate', date, attempt, error);
     const persist = async () => {
       options.assertCanPublish?.();
-      const isClinicalPatchForAuthority = shouldRouteClinicalAuthorityPatch(sanitizedPatch);
+      const clinical = shouldRouteClinicalAuthorityPatch(sanitizedPatch);
       const authorityPatch = extractClinicalAuthorityPatch(sanitizedPatch);
-      const authorityPaths = new Set(Object.keys(authorityPatch));
-      const hasClinicalAuthorityPatch = authorityPaths.size > 0;
-      // Derived compatibility fields are omitted only when every meaningful path belongs to the
-      // clinical envelope. A genuinely mixed clinical/structural patch makes this predicate false,
-      // so its structural fields remain visible to the fail-closed separation checks below.
-      const structuralBedPatch = Object.fromEntries(
-        Object.entries(extractDailyRecordBedTreePatch(sanitizedPatch)).filter(
-          ([path]) => !authorityPaths.has(path) && !isClinicalPatchForAuthority
-        )
-      );
-      const hasStructuralBedPatch = Object.keys(structuralBedPatch).length > 0;
-      const isForcedMovementPatch = isForcedMovementAuthorityPatch(sanitizedPatch);
-      const shouldUseAuthorityCallable =
-        hasClinicalAuthorityPatch || hasStructuralBedPatch || isForcedMovementPatch;
-      const structuralCompanionPaths = Object.keys(sanitizedPatch).filter(
-        path => !isDailyRecordBedTreePath(path) && path !== 'dateTimestamp'
-      );
-      if (shouldUseAuthorityCallable) {
-        // These three refusals choose the route, not a conflict: the day's queue task saves the edit.
-        if (hasStructuralBedPatch && hasClinicalAuthorityPatch) {
-          throw createSavedByQueueRouteError(
-            'La edición mezcla campos clínicos y estructurales de cama y debe guardarse por separado.'
-          );
-        }
-        if (hasClinicalAuthorityPatch && !isClinicalPatchForAuthority) {
-          throw createSavedByQueueRouteError(
-            'La edición mezcla cambios clínicos con otros campos y debe guardarse por separado.'
-          );
-        }
-        if (hasStructuralBedPatch && structuralCompanionPaths.length > 0) {
-          throw createSavedByQueueRouteError(
-            'La edición mezcla cambios de cama con otros campos y debe guardarse por separado.'
-          );
-        }
-        const callablePatch = isForcedMovementPatch
-          ? extractForcedMovementAuthorityPatch(sanitizedPatch)
-          : isClinicalPatchForAuthority
-            ? authorityPatch
-            : structuralBedPatch;
-        const authoritySyncContract = buildAuthorityPatchSyncContract(
-          options.syncContract,
-          callablePatch
+      const beds = extractDailyRecordBedTreePatch(sanitizedPatch);
+      const hasBeds = Object.keys(beds).length > 0;
+      // Mixed edits stay in the day's queue. Only the clinical envelope may omit derived paths.
+      if (!clinical && Object.keys(authorityPatch).length) {
+        throw createSavedByQueueRouteError(
+          Object.keys(beds).some(path => !Object.hasOwn(authorityPatch, path))
+            ? 'La edición mezcla campos clínicos y estructurales de cama y debe guardarse por separado.'
+            : 'La edición mezcla cambios clínicos con otros campos y debe guardarse por separado.'
         );
-        const requestDeltaResponse =
-          Boolean(options.allowDeltaResponse) &&
-          canRequestAuthorityPatchDelta(
-            options.baseRecord,
-            authoritySyncContract,
-            expectedLastUpdated
-          );
+      }
+      if (
+        !clinical &&
+        hasBeds &&
+        Object.keys(sanitizedPatch).some(
+          path => !isDailyRecordBedTreePath(path) && path !== 'dateTimestamp'
+        )
+      ) {
+        throw createSavedByQueueRouteError(
+          'La edición mezcla cambios de cama con otros campos y debe guardarse por separado.'
+        );
+      }
+      let callablePatch = hasBeds ? beds : undefined;
+      if (clinical) callablePatch = authorityPatch;
+      if (isForcedMovementAuthorityPatch(sanitizedPatch))
+        callablePatch = extractForcedMovementAuthorityPatch(sanitizedPatch);
+      if (checkpoint) callablePatch = sanitizedPatch;
+      if (callablePatch) {
         const authorityResponse = await withRetry(
           () =>
             patchDailyRecordWithClinicalAuthorityCallable(
@@ -247,13 +247,12 @@ export const updateRecordPartial = async (
                 ...(requestDeltaResponse ? { responseMode: 'delta' as const } : {}),
                 intentionalBedClear,
                 specialtyIntent: options.specialtyIntent,
-                syncContract: authoritySyncContract,
+                syncContract: buildAuthorityPatchSyncContract(options.syncContract, callablePatch),
               },
               options.assertCanPublish
             ),
           {
-            onRetry: (err: unknown, attempt: number) =>
-              logFirestoreWriteRetry('partialUpdate', date, attempt, err),
+            onRetry,
             shouldRetry: unlessSessionChanged(options, shouldRetryDailyRecordAuthorityError),
           }
         );
@@ -262,47 +261,16 @@ export const updateRecordPartial = async (
           : authorityResponse;
       }
 
-      const isStaffingPatch = Object.keys(sanitizedPatch).some(path => STAFFING_PATH.test(path));
-      if (options.requireAtomicCas || isStaffingPatch) {
-        const committedBase = await withRetry(
-          () =>
-            updateRecordPartiallyAtomically(
-              docRef,
-              sanitizedData,
-              expectedLastUpdated,
-              isStaffingPatch
-                ? 'El censo cambió. Este cambio de dotación no se guardó. Recarga el censo y revisa la dotación antes de volver a guardar.'
-                : 'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.',
-              isStaffingPatch ? 'staffing update' : 'movement reclassification',
-              { assertCanCommit: options.assertCanPublish }
-            ),
-          {
-            onRetry: (err: unknown, attempt: number) =>
-              logFirestoreWriteRetry('partialUpdate', date, attempt, err),
-            shouldRetry: unlessSessionChanged(options, shouldRetryWrite),
-          }
-        );
-        // Plain local-first writes stay receipt-less, because a returned
-        // result sends the controller into its confirm-and-adopt path.
-        return options.returnCommittedRecord
-          ? await resolveAtomicPartialCommitReceipt(docRef, date, committedBase, sanitizedData)
-          : undefined;
-      }
-
-      // Direct edits probe reachability so an uncached offline day queues promptly.
-      // Replay already read the server. Both paths recheck the day inside the transaction.
-      if (!options.replayAfterServerRead) await getDoc(docRef);
-
-      options.assertCanPublish?.();
-
-      // Checked inside the transaction, so two writers can no longer both pass a read and then
-      // overwrite each other. A version newer than this writer's base refuses the write when it
-      // changed a plain field of this patch to another value, or when a movement list (`discharges`,
-      // `transfers`, `cma`) has a conflicting edit to the same movement ID; disjoint movement IDs
-      // reconcile per item inside the transaction (SAVE-02). Bed fields never get here: the
-      // authority callable above checks them (ID-01).
-      const { baseRecord } = options;
+      const sanitizedData: DocumentData = { ...sanitizedPatch, lastUpdated: serverTimestamp() };
       const changedPaths = Object.keys(sanitizedPatch);
+      const staffing = changedPaths.some(path => STAFFING_PATH.test(path));
+      const exact = options.requireAtomicCas || staffing;
+      // Only ordinary direct edits probe connectivity. Every transaction checks its own base.
+      if (!exact && !options.replayAfterServerRead) await getDoc(docRef);
+      if (!exact) options.assertCanPublish?.();
+
+      // Reconcile disjoint edits per field or movement ID only for ordinary day patches.
+      const { baseRecord } = options;
       let committedPayload: DocumentData | undefined = sanitizedData;
       const resolvePlainPatch = (
         stored: DocumentData,
@@ -366,16 +334,16 @@ export const updateRecordPartial = async (
               docRef,
               sanitizedData,
               expectedLastUpdated,
-              'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
-              'partial update',
-              {
-                resolvePlainPatch,
-                assertCanCommit: options.assertCanPublish,
-              }
+              staffing
+                ? 'El censo cambió. Este cambio de dotación no se guardó. Recarga el censo y revisa la dotación antes de volver a guardar.'
+                : exact
+                  ? 'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.'
+                  : 'El registro ha sido modificado por otro usuario. Por favor recarga la página.',
+              staffing ? 'staffing update' : exact ? 'movement reclassification' : 'partial update',
+              { ...(!exact && { resolvePlainPatch }), assertCanCommit: options.assertCanPublish }
             ),
           {
-            onRetry: (err: unknown, attempt: number) =>
-              logFirestoreWriteRetry('partialUpdate', date, attempt, err),
+            onRetry,
             shouldRetry: unlessSessionChanged(options, shouldRetryWrite),
           }
         );
@@ -395,7 +363,7 @@ export const updateRecordPartial = async (
         return createDirectFirestoreWriteReceipt(confirmed, new Date(confirmed.lastUpdated));
       } catch (error) {
         // Only a field of this edit holding another writer's value refuses it here.
-        if (error instanceof ConcurrencyError) throw createFieldChangedElsewhereError();
+        if (!exact && error instanceof ConcurrencyError) throw createFieldChangedElsewhereError();
         throw error;
       }
     };

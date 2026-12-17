@@ -33,7 +33,7 @@ import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
 import { classifyClinicalReadCause } from '../contracts/clinicalReadError';
 import {
   MAX_RAYEN_STAFFING_BOUNDARY_EVIDENCE,
-  MAX_RAYEN_SYNC_HISTORY,
+  mergeRayenSyncHistory,
   rayenSyncIssueCauseKey,
 } from '@/types/domain/rayenSync';
 import type { NursingStaffingProposal } from '../contracts/nursingShiftInference';
@@ -61,13 +61,7 @@ export interface RayenSyncRun {
 export const upsertRayenSyncEvent = (
   history: RayenSyncEvent[] | null | undefined,
   event: RayenSyncEvent
-): RayenSyncEvent[] => {
-  const byId = new Map((history ?? []).map(item => [item.id, item]));
-  byId.set(event.id, event);
-  return Array.from(byId.values())
-    .sort((left, right) => right.startedAt.localeCompare(left.startedAt))
-    .slice(0, MAX_RAYEN_SYNC_HISTORY);
-};
+): RayenSyncEvent[] => mergeRayenSyncHistory(history, [event]);
 
 export const buildRayenSyncChanges = (diff: CensusImportDiff) => ({
   admissions: diff.summary.admissions,
