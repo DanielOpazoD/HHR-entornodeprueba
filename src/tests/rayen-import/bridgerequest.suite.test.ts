@@ -35,7 +35,7 @@ describe('bridgeRequestChannel', () => {
       const onTimeout = vi.fn(() => 'timeout');
       const options = {
         prefix: 'test',
-        requestType: 'REQUEST',
+        requestType: 'HHR_RAYEN_CLINICAL_PANEL_REQUEST',
         resultType: 'RESULT',
         payload: {},
         timeoutMs: 55_000,
@@ -45,6 +45,21 @@ describe('bridgeRequestChannel', () => {
       };
       return { post, mapResult, onTimeout, options };
     };
+
+    it.each([
+      ['HHR_RAYEN_HANDOFF_SAVE_REQUEST', {}],
+      ['RAYEN_SCORE_SAVE_REQUEST', {}],
+      ['HHR_RAYEN_CLINICAL_ACTION_REQUEST', { operation: 'save' }],
+      ['HHR_RAYEN_CLINICAL_PANEL_REQUEST', { action: 'apply' }],
+      ['HHR_RAYEN_NEW_REQUEST', {}],
+    ])('blocks %s before leaving HHR', async (requestType, payload) => {
+      const { post, options } = setup();
+      await expect(requestViaBridgeChannel({ ...options, requestType, payload })).rejects.toThrow(
+        'solo puede consultar'
+      );
+      expect(post).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
 
     it('does not dispatch or allocate a timer when the stage is already cancelled', async () => {
       const controller = new AbortController();

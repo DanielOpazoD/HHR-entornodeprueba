@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 /**
  * Page side of the audit download. The extension reads Eloísa with its own session and hands the
@@ -113,7 +114,7 @@ export const requestAuditDocuments = ({
   const stopDownload = (reqId: string) => {
     // Release the extension's single download slot even on an idle timeout.
     try {
-      window.postMessage({ type: AUDIT_DOCUMENTS_CANCEL_TYPE, reqId }, window.location.origin);
+      postExtensionMessage({ type: AUDIT_DOCUMENTS_CANCEL_TYPE, reqId });
     } catch {
       /* Local cancellation still completes if the extension is gone. */
     }

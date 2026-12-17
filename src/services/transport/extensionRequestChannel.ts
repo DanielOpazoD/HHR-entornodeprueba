@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 type BridgeMessage = Record<string, unknown>;
 
 // One window listener while requests are outstanding. Each reply reaches only its own decoder.
@@ -65,7 +66,7 @@ export const requestViaBridgeChannel = <T>(request: BridgeRequest<T>): Promise<T
     signal?.addEventListener('abort', abort, { once: true });
     waitFor(request.timeoutMs);
     try {
-      window.postMessage({ type: requestType, reqId, ...payload }, window.location.origin);
+      postExtensionMessage({ type: requestType, reqId, ...payload });
     } catch (error) {
       finish(() => {
         if (onDispatchError) return onDispatchError(error);

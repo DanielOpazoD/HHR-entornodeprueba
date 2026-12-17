@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import type { RayenCensusSnapshot } from '../contracts/rayenSnapshot';
 import {
@@ -60,10 +61,12 @@ export const requestClinicalAuthorizationSnapshot = (
     signal.addEventListener('abort', onAbort, { once: true });
     try {
       sent = true;
-      window.postMessage(
-        { type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE, requestId, dateStart, dateEnd },
-        window.location.origin
-      );
+      postExtensionMessage({
+        type: RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE,
+        requestId,
+        dateStart,
+        dateEnd,
+      });
     } catch {
       finish(null);
     }
