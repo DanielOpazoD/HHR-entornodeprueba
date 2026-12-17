@@ -83,7 +83,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -141,10 +140,9 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout,
         syncRequestController: {
           start: vi.fn().mockReturnValue('request-1'),
-          cancel: vi.fn(),
+          cancel: clearSyncTimeout,
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
         preparedSyncContextRef,
@@ -189,7 +187,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: vi.fn(),
           cancel: vi.fn(),
@@ -251,7 +248,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: vi.fn(),
           cancel: vi.fn(),
@@ -296,7 +292,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -340,7 +335,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -389,7 +383,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: { start, cancel: vi.fn(), getRunId: () => 'run-1' },
         preparedSyncContextRef: { current: null },
         loadFreshRecord: async () => record,

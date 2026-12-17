@@ -43,7 +43,6 @@ interface UseRayenImportCaptureSubscriptionsInput {
   dispatchExecution: Dispatch<RayenSyncExecutionAction>;
   executionRef: RefObject<RayenSyncExecutionState>;
   setState: Dispatch<SetStateAction<RayenImportState>>;
-  clearSyncTimeout: () => void;
   syncRequestController: RayenSyncRequestController;
   preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
   startCaptureRequest: (prepared: PreparedRayenSyncContext, runId: string) => string;
@@ -68,7 +67,6 @@ export const useRayenImportCaptureSubscriptions = ({
   dispatchExecution,
   executionRef,
   setState,
-  clearSyncTimeout,
   syncRequestController,
   preparedSyncContextRef,
   startCaptureRequest,
@@ -141,7 +139,7 @@ export const useRayenImportCaptureSubscriptions = ({
             else setTimeout(retry, retryDelayMs);
             return;
           }
-          clearSyncTimeout();
+          syncRequestController.cancel();
           dispatchExecution({
             type: 'transition',
             runId,
@@ -165,7 +163,6 @@ export const useRayenImportCaptureSubscriptions = ({
         }
       ),
     [
-      clearSyncTimeout,
       dispatchExecution,
       executionRef,
       failRun,

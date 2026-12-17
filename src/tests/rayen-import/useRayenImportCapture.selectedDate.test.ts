@@ -85,10 +85,9 @@ describe('useRayenImportCapture selected-date supersession', () => {
       setState: vi.fn(),
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
-      clearSyncTimeout,
       syncRequestController: {
         start: startRequest,
-        cancel: vi.fn(),
+        cancel: clearSyncTimeout,
         getRunId: vi.fn().mockReturnValue('run-new'),
       },
       preparedSyncContextRef,

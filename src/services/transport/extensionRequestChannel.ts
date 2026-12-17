@@ -1,89 +1,75 @@
-/**
- * Ciclo de vida compartido de los canales request/response del bridge hacia la
- * extensión: correlación por `reqId`, verificación de mismo origen y ventana,
- * un único listener que se retira al resolver, timer de timeout siempre
- * cancelado (sin fugas) y degradación explícita ante timeout, cancelación o
- * error de envío.
- */
-export const requestViaBridgeChannel = <T>({
-  prefix,
-  requestType,
-  resultType,
-  payload,
-  timeoutMs,
-  onTimeout,
-  mapResult,
-  signal,
-  onAbort,
-  onDispatchError,
-}: {
-  prefix: string;
+type BridgeMessage = Record<string, unknown>;
+
+// One window listener while requests are outstanding. Each reply reaches only its own decoder.
+const pending = new Map<string, (data: BridgeMessage) => void>();
+const receive = (event: MessageEvent) => {
+  if (event.source !== window || event.origin !== window.location.origin) return;
+  const data: unknown = event.data;
+  if (!data || typeof data !== 'object') return;
+  const { reqId } = data as BridgeMessage;
+  if (typeof reqId === 'string') pending.get(reqId)?.(data as BridgeMessage);
+};
+
+interface BridgeRequest<T> {
+  prefix?: string;
   requestType: string;
   resultType: string;
-  payload: Record<string, unknown>;
+  payload: BridgeMessage;
   timeoutMs: number;
-  onTimeout: () => T;
-  mapResult: (data: Record<string, unknown>) => T;
+  onTimeout: (reqId: string) => T;
+  mapResult: (data: BridgeMessage) => T;
   signal?: AbortSignal;
-  onAbort?: () => T;
+  onAbort?: (reqId: string) => T;
   onDispatchError?: (error: unknown) => T;
-}): Promise<T> =>
+  onUpdate?: (data: BridgeMessage, restartTimeout: (ms: number) => void) => void;
+}
+
+export const requestViaBridgeChannel = <T>(request: BridgeRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
-    const reqId = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-    let settled = false;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const { prefix, signal, requestType, resultType, payload, onDispatchError, onAbort } = request;
+    // Exalab requires a bare UUID. The other relays accept a prefixed correlation id.
+    const reqId = prefix
+      ? `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`
+      : crypto.randomUUID();
+    if ('type' in payload || 'reqId' in payload)
+      throw new Error('Campos reservados en la solicitud.');
+    if (pending.has(reqId)) throw new Error('Identificador de solicitud duplicado.');
+    let timer: ReturnType<typeof setTimeout>;
 
-    const cleanup = (): void => {
-      if (settled) return;
-      settled = true;
-      window.removeEventListener('message', onMessage);
-      signal?.removeEventListener('abort', handleAbort);
-      if (timeoutId) clearTimeout(timeoutId);
-    };
-
-    const finish = (read: () => T): void => {
-      if (settled) return;
-      cleanup();
+    const finish = (read: () => T) => {
+      if (!pending.delete(reqId)) return;
+      if (!pending.size) window.removeEventListener('message', receive);
+      signal?.removeEventListener('abort', abort);
+      clearTimeout(timer);
       try {
         resolve(read());
       } catch (error) {
         reject(error);
       }
     };
-
-    const handleAbort = (): void => {
-      if (settled) return;
-      if (onAbort) {
-        finish(onAbort);
-        return;
-      }
-      cleanup();
-      reject(signal?.reason ?? new DOMException('Clinical read cancelled', 'AbortError'));
+    const cancelled = () => {
+      if (onAbort) return onAbort(reqId);
+      throw signal?.reason ?? new DOMException('Clinical read cancelled', 'AbortError');
     };
-
-    const onMessage = (event: MessageEvent): void => {
-      if (event.source !== window || event.origin !== window.location.origin) return;
-      const data = event.data as Record<string, unknown> | null;
-      if (!data || typeof data !== 'object' || data.type !== resultType || data.reqId !== reqId)
-        return;
-      finish(() => mapResult(data));
+    const abort = () => finish(cancelled);
+    const waitFor = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(() => request.onTimeout(reqId)), ms);
     };
-
-    if (signal?.aborted) {
-      handleAbort();
-      return;
-    }
-    window.addEventListener('message', onMessage);
-    signal?.addEventListener('abort', handleAbort, { once: true });
-    timeoutId = setTimeout(() => finish(onTimeout), timeoutMs);
+    if (signal?.aborted) return resolve(cancelled());
+    if (!pending.size) window.addEventListener('message', receive);
+    pending.set(reqId, data => {
+      if (data.type === resultType) finish(() => request.mapResult(data));
+      else request.onUpdate?.(data, waitFor);
+    });
+    signal?.addEventListener('abort', abort, { once: true });
+    waitFor(request.timeoutMs);
     try {
       window.postMessage({ type: requestType, reqId, ...payload }, window.location.origin);
     } catch (error) {
-      if (onDispatchError) {
-        finish(() => onDispatchError(error));
-        return;
-      }
-      cleanup();
-      reject(error);
+      finish(() => {
+        if (onDispatchError) return onDispatchError(error);
+        throw error;
+      });
     }
   });

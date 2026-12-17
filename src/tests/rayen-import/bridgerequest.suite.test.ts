@@ -91,6 +91,46 @@ describe('bridgeRequestChannel', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it('routes concurrent replies in reverse order with a single temporary listener', async () => {
+      const { post, options } = setup();
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+      const batch = Array.from({ length: 24 }, (_, i) => {
+        const controller = new AbortController();
+        const result = requestViaBridgeChannel({
+          ...options,
+          signal: controller.signal,
+          onAbort: () => 'cancelled',
+        });
+        return { result, controller, reqId: post.mock.calls[i][0].reqId };
+      });
+      batch[1].controller.abort();
+      let lookups = 0;
+      for (let i = batch.length - 1; i >= 0; i--) {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            source: window,
+            origin: window.location.origin,
+            data: {
+              type: 'RESULT',
+              get reqId() {
+                lookups++;
+                return batch[i].reqId;
+              },
+              value: String(i),
+            },
+          })
+        );
+      }
+      expect(await Promise.all(batch.map(item => item.result))).toEqual(
+        batch.map((_, i) => (i === 1 ? 'cancelled' : String(i)))
+      );
+      expect(vi.getTimerCount()).toBe(0);
+      expect(lookups).toBe(batch.length);
+      expect(add.mock.calls.filter(([type]) => type === 'message')).toHaveLength(1);
+      expect(remove.mock.calls.filter(([type]) => type === 'message')).toHaveLength(1);
+    });
+
     it('rejects a failing decoder instead of leaving a promise pending without its timer', async () => {
       const { post, options, mapResult } = setup();
       mapResult.mockImplementation(() => {

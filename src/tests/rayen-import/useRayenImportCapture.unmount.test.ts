@@ -42,7 +42,6 @@ const setup = () => {
       setState,
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
-      clearSyncTimeout: vi.fn(),
       syncRequestController: { start, cancel: vi.fn(), getRunId: () => 'run-1' },
       preparedSyncContextRef: { current: null },
       loadFreshRecord: () => pending,

@@ -331,14 +331,15 @@ describe('Syslab service extension transport', () => {
       data: [{ url: OPAQUE_LINK, findings: [] }],
     });
 
-    await expect(fetchSyslabExamDetails([OPAQUE_LINK])).resolves.toEqual({
+    const { signal } = new AbortController();
+    await expect(fetchSyslabExamDetails([OPAQUE_LINK], { signal })).resolves.toEqual({
       success: true,
       data: [{ url: OPAQUE_LINK, findings: [] }],
     });
     await expect(fetchSyslabPdfArrayBuffer(OPAQUE_LINK)).rejects.toThrow(
       'se abre de forma segura mediante la extensión Eloísa'
     );
-    expect(bridgeMocks.details).toHaveBeenCalledWith([OPAQUE_LINK]);
+    expect(bridgeMocks.details).toHaveBeenCalledWith([OPAQUE_LINK], signal);
   });
   it('analyzes 26 selected reports in bounded sequential requests, with real progress', async () => {
     const links = Array.from({ length: 26 }, (_, i) =>

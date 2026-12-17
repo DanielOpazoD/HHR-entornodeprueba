@@ -60,10 +60,9 @@ const setup = () => {
       setState: vi.fn(),
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
-      clearSyncTimeout,
       syncRequestController: {
         start,
-        cancel: vi.fn(),
+        cancel: clearSyncTimeout,
         getRunId: vi.fn((requestId: string) => (requestId === active ? 'run-1' : null)),
       },
       preparedSyncContextRef,

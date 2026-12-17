@@ -73,7 +73,6 @@ interface UseRayenImportCaptureInput {
   setState: Dispatch<SetStateAction<RayenImportState>>;
   setStaffingProposal: Dispatch<SetStateAction<NursingStaffingProposal | null>>;
   setStaffingProposalError: Dispatch<SetStateAction<string | null>>;
-  clearSyncTimeout: () => void;
   syncRequestController: RayenSyncRequestController;
   preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
   loadFreshRecord: (date: string) => Promise<DailyRecord>;
@@ -110,7 +109,6 @@ export const useRayenImportCapture = ({
   setState,
   setStaffingProposal,
   setStaffingProposalError,
-  clearSyncTimeout,
   syncRequestController,
   preparedSyncContextRef,
   loadFreshRecord,
@@ -143,12 +141,12 @@ export const useRayenImportCapture = ({
         ) {
           return;
         }
-        clearSyncTimeout();
+        syncRequestController.cancel();
         preparedSyncContextRef.current = null;
         dispatchExecution({ type: 'cancel' });
         setState(INITIAL_RAYEN_IMPORT_STATE);
       }),
-    [clearSyncTimeout, dispatchExecution, executionRef, preparedSyncContextRef, setState]
+    [syncRequestController, dispatchExecution, executionRef, preparedSyncContextRef, setState]
   );
 
   const startCaptureRequest = useCallback(
@@ -200,7 +198,6 @@ export const useRayenImportCapture = ({
     dispatchExecution,
     executionRef,
     setState,
-    clearSyncTimeout,
     syncRequestController,
     preparedSyncContextRef,
     startCaptureRequest,
@@ -232,7 +229,7 @@ export const useRayenImportCapture = ({
           return 'already_running';
         }
         const activeRunId = activeExecution.context?.runId ?? activeExecution.pending?.runId;
-        clearSyncTimeout();
+        syncRequestController.cancel();
         preparedSyncContextRef.current = null;
         dispatchExecution({ type: 'cancel', runId: activeRunId });
         cancelRun?.();
@@ -253,7 +250,7 @@ export const useRayenImportCapture = ({
         // A new user attempt owns the presentation immediately, even if preflight fails before a
         // run/request can be created. Otherwise a prior terminal state can hide the new error.
         dispatchExecution({ type: 'reset' });
-        clearSyncTimeout();
+        syncRequestController.cancel();
         preparedSyncContextRef.current = null;
         if (policyStatus !== 'ready') {
           setState(previous => ({
@@ -391,7 +388,7 @@ export const useRayenImportCapture = ({
       }
     },
     [
-      clearSyncTimeout,
+      syncRequestController,
       cancelRun,
       currentRecord,
       dispatchExecution,

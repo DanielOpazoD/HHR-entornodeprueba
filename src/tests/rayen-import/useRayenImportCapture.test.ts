@@ -88,7 +88,6 @@ describe('useRayenImportCapture', () => {
         setState,
         setStaffingProposal,
         setStaffingProposalError,
-        clearSyncTimeout: vi.fn(),
         syncRequestController: { start: startRequest, cancel: vi.fn(), getRunId },
         preparedSyncContextRef,
         loadFreshRecord,
@@ -162,7 +161,6 @@ describe('useRayenImportCapture', () => {
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -232,7 +230,6 @@ describe('useRayenImportCapture', () => {
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -281,7 +278,6 @@ describe('useRayenImportCapture', () => {
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -334,7 +330,6 @@ describe('useRayenImportCapture', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -382,7 +377,6 @@ describe('useRayenImportCapture', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),
@@ -433,7 +427,6 @@ describe('useRayenImportCapture', () => {
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
-        clearSyncTimeout: vi.fn(),
         syncRequestController: {
           start: startRequest,
           cancel: vi.fn(),

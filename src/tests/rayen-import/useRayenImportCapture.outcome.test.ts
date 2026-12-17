@@ -71,7 +71,6 @@ const renderCapture = (overrides: Partial<Parameters<typeof useRayenImportCaptur
     setState: vi.fn(),
     setStaffingProposal: vi.fn(),
     setStaffingProposalError: vi.fn(),
-    clearSyncTimeout: vi.fn(),
     syncRequestController: { start: vi.fn(), cancel: vi.fn(), getRunId: vi.fn() },
     preparedSyncContextRef,
     loadFreshRecord: vi.fn().mockResolvedValue(record),

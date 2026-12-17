@@ -13,10 +13,7 @@ export interface SyslabDetailsOptions {
 
 const DETAILS_BATCH_SIZE = 3;
 
-export const assertSyslabDetailsMatch = (
-  batch: string[],
-  response: SyslabDetailsResponse
-): void => {
+const orderedBatchDetails = (batch: string[], response: SyslabDetailsResponse) => {
   const byUrl = new Map(response.data.map(detail => [detail.url, detail]));
   const omitted = response.omittedUrls || [];
   const accounted = [...byUrl.keys(), ...omitted];
@@ -30,12 +27,13 @@ export const assertSyslabDetailsMatch = (
       'Syslab devolvió un lote incompleto o inconsistente. No se mostrará un análisis parcial.'
     );
   }
+  return batch.flatMap(url => byUrl.get(url) ?? []);
 };
 
 /** Keep each transport request bounded; only publish a complete, matching selection. */
 export const readSyslabDetailsInBatches = async (
   links: string[],
-  readBatch: (links: string[]) => Promise<SyslabDetailsResponse>,
+  readBatch: (links: string[], signal?: AbortSignal) => Promise<SyslabDetailsResponse>,
   options: SyslabDetailsOptions
 ): Promise<SyslabDetailsResponse> => {
   const selected = [...new Set(links)];
@@ -51,7 +49,7 @@ export const readSyslabDetailsInBatches = async (
   for (let offset = 0; offset < selected.length; offset += DETAILS_BATCH_SIZE) {
     assertCurrent();
     const batch = selected.slice(offset, offset + DETAILS_BATCH_SIZE);
-    const response = await readBatch(batch);
+    const response = await readBatch(batch, options.signal);
     assertCurrent();
     if (!response.success) {
       return {
@@ -60,11 +58,8 @@ export const readSyslabDetailsInBatches = async (
         error: response.error || 'No se pudieron leer todos los informes.',
       };
     }
-    assertSyslabDetailsMatch(batch, response);
-    const byUrl = new Map(response.data.map(detail => [detail.url, detail]));
-    const omitted = response.omittedUrls || [];
-    data.push(...batch.filter(url => byUrl.has(url)).map(url => byUrl.get(url)!));
-    omittedUrls.push(...omitted);
+    data.push(...orderedBatchDetails(batch, response));
+    omittedUrls.push(...(response.omittedUrls ?? []));
     options.onProgress?.({ completed: offset + batch.length, total: selected.length });
   }
   return { success: true, data, ...(omittedUrls.length ? { omittedUrls } : {}) };

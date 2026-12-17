@@ -93,7 +93,7 @@ export const downloadCombinedSyslabPdf = async ({
   const extensionLinks = validatedLinks.filter(isSyslabExtensionLink);
 
   if (extensionLinks.length === validatedLinks.length) {
-    return downloadSyslabPdfBundleThroughExtension(extensionLinks, onProgress);
+    return downloadSyslabPdfBundleThroughExtension(extensionLinks, onProgress, signal);
   }
   if (extensionLinks.length > 0) {
     throw new Error('Actualiza el visor antes de descargar informes de orígenes distintos.');

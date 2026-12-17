@@ -171,7 +171,13 @@ describe('Rayen synchronized source bundle bridge', () => {
     const handler = vi.fn();
     const unsubscribe = subscribeToRayenSnapshots(handler);
     const staleRequestId = requestRayenSyncBundle(bundle.dateStart, bundle.dateEnd);
+    const post = vi.spyOn(window, 'postMessage');
     const activeRequestId = requestRayenSyncBundle(bundle.dateStart, bundle.dateEnd);
+    expect(post).toHaveBeenCalledWith(
+      { type: 'HHR_RAYEN_CANCEL_SYNC_BUNDLE', requestId: staleRequestId },
+      window.location.origin
+    );
+    post.mockRestore();
 
     window.dispatchEvent(
       new MessageEvent('message', {

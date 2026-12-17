@@ -5,7 +5,7 @@ import {
   RAYEN_IMPORT_MESSAGE_TYPE,
   RAYEN_IMPORT_ERROR_MESSAGE_TYPE,
   RAYEN_SYNC_BUNDLE_REQUEST_MESSAGE_TYPE,
-  RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE,
+  cancelRayenSyncBundleRequest,
 } from './rayenSnapshotBridge';
 
 /** Read-only capture with its own correlation: never replaces the census run's active request. */
@@ -31,16 +31,7 @@ export const requestClinicalAuthorizationSnapshot = (
       if (timer) clearTimeout(timer);
       window.removeEventListener('message', onMessage);
       signal.removeEventListener('abort', onAbort);
-      if (cancel && sent) {
-        try {
-          window.postMessage(
-            { type: RAYEN_SYNC_BUNDLE_CANCEL_MESSAGE_TYPE, requestId },
-            window.location.origin
-          );
-        } catch {
-          /* Local cleanup is still mandatory when the relay disappeared. */
-        }
-      }
+      if (cancel && sent) cancelRayenSyncBundleRequest(requestId);
       if (signal.aborted)
         reject(signal.reason ?? new DOMException('Stage cancelled', 'AbortError'));
       else resolve(snapshot);

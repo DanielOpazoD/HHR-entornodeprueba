@@ -63,7 +63,7 @@ describe('Syslab extension page bridge', () => {
               data: { type, reqId: request.reqId, response },
             })
           );
-        queueMicrotask(() => receive('HHR_RAYEN_SYSLAB_STATUS_ACK'));
+        setTimeout(() => receive('HHR_RAYEN_SYSLAB_STATUS_ACK'), 200);
         if (responseDelay !== undefined)
           setTimeout(
             () =>
@@ -302,4 +302,39 @@ describe('Syslab extension page bridge', () => {
     );
     expect(postMessage).toHaveBeenCalledTimes(1);
   });
+});
+
+it('uses exactly one fresh network check for an automatic search', async () => {
+  vi.stubEnv('VITE_SYSLAB_TRANSPORT', 'auto');
+  try {
+    const { searchSyslabExams } = await import('@/features/laboratory/services/syslabService');
+    const post = installBridgeResponse(request =>
+      request.type === 'HHR_RAYEN_SYSLAB_STATUS_REQUEST'
+        ? { connected: true, networkVerified: true }
+        : { ok: true, batchId: BATCH_ID, rutBody: '11111111', exams: [] }
+    );
+    await expect(searchSyslabExams('11.111.111-1')).resolves.toEqual({ success: true, data: [] });
+    expect(post.mock.calls.map(([request]) => request.type)).toEqual([
+      'HHR_RAYEN_SYSLAB_STATUS_REQUEST',
+      'HHR_RAYEN_SYSLAB_SEARCH_REQUEST',
+    ]);
+    expect(post.mock.calls[0][0].verifyNetwork).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
+it('clears the ten-minute detail timeout when the viewer aborts', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const controller = new AbortController();
+    const details = fetchSyslabDetailsThroughExtension([OPAQUE_LINK], controller.signal);
+    controller.abort();
+    await expect(details).rejects.toMatchObject({ name: 'AbortError' });
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
 });
