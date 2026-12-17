@@ -123,6 +123,11 @@
     overflow-y: scroll;
   }
 
+  /* The clinical drawer owns vertical scrolling while mounted, including its loading state. */
+  html:has(> body > .clinical-panel-drawer) {
+    overflow-y: hidden;
+  }
+
   body {
     background-color: var(--clinical-slate);
     font-family: var(--font-sans);
