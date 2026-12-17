@@ -104,7 +104,7 @@
     "@eslint/js": "^9.39.2",
     "@firebase/rules-unit-testing": "^5.0.0",
     "@firebase/util": "^1.15.3",
-    "@hhr/eloisa-extension": "git+https://github.com/DanielOpazoD/extensioneloisahhr.git#7c300978e9e5768023387018cfa35d2f9863a88f",
+    "@hhr/eloisa-extension": "git+https://github.com/DanielOpazoD/extensioneloisahhr.git#1a0bc34352cde899282d3ee393df9efd3070991c",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/query-core": "^5.108.2",

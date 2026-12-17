@@ -153,7 +153,7 @@ export default defineConfig(({ mode }) => {
       lucideDirectImportPlugin(__dirname),
       stubUnusedJsPdfRenderersPlugin(),
       dedupePdfLibPakoPlugin(),
-      extensionDownloadPlugin(__dirname),
+      extensionDownloadPlugin(),
       versionRuntimePlugin(buildVersionInfo),
       excelJsRuntimeAssetPlugin(),
       // plugin-react supports fastRefresh at runtime, but current bundled types

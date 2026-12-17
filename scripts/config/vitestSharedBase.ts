@@ -23,7 +23,7 @@ export const createVitestWorkspaceBase = (
 ) => {
   pinTestTimeZone();
   return {
-    plugins: [extensionDownloadPlugin(rootDir)],
+    plugins: [extensionDownloadPlugin()],
     resolve: {
       alias: {
         ...extraAliases,
