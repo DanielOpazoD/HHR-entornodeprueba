@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import { useEffect, useRef, useState } from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import { canConnectNursingHandoff } from '@/shared/access/operationalAccessPolicy';
@@ -21,10 +22,7 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
     if (readConnectionFragment()?.requestId === request.requestId) {
       window.history.replaceState(window.history.state, '', '/' + window.location.search);
     }
-    window.postMessage(
-      { type: resultType, requestId: request.requestId, ...result },
-      window.location.origin
-    );
+    postExtensionMessage({ type: resultType, requestId: request.requestId, ...result });
     setError('');
     setRequest(null);
   };

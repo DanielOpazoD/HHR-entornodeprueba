@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import { useEffect } from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
@@ -23,10 +24,7 @@ export function useClinicalChecklistBridge(auth: AuthContextType) {
       )
         return;
       const reply = (result: object) =>
-        window.postMessage(
-          { type: 'HHR_CHECKLIST_RESPONSE', requestId, ...result },
-          location.origin
-        );
+        postExtensionMessage({ type: 'HHR_CHECKLIST_RESPONSE', requestId, ...result });
       const sameUser = () => active && defaultAuthRuntime.getCurrentUser()?.uid === uid;
       try {
         await defaultAuthRuntime.ready;

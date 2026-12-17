@@ -2,6 +2,10 @@
 
 Aplicación web clínica del Hospital Hanga Roa (Rapa Nui) para censo diario, entrega de turno y gestión hospitalaria.
 
+## Contrato clínico con Eloísa
+
+La página HHR es de solo lectura respecto de Eloísa. Nunca inicia ni delega una escritura en la ficha. Solo Eloísa, con su extensión, puede iniciar ese registro. Las correcciones de HHR permanecen en HHR. Todo mensaje a la extensión pasa por `postExtensionMessage` y su lista de operaciones permitidas.
+
 ## Entradas canónicas
 
 - Reglas irreducibles para agentes: [AGENTS.md](AGENTS.md) (incluido por [CLAUDE.md](CLAUDE.md))

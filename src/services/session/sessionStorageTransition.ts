@@ -1,3 +1,4 @@
+import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
 import type { UserRole } from '@/types/authRoleTypes';
 
 // The browser lock covers shared IndexedDB/localStorage; the promise queue is
@@ -72,7 +73,7 @@ export const setSessionGeneration = (
     }
   }
   if (typeof window !== 'undefined') {
-    window.postMessage({ type: 'HHR_RAYEN_SESSION_CHANGED' }, window.location.origin);
+    postExtensionMessage({ type: 'HHR_RAYEN_SESSION_CHANGED' });
   }
 };
 
