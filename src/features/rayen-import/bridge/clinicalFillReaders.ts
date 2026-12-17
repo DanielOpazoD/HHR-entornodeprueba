@@ -1,4 +1,8 @@
-import { markCudyrFlowArchived, recoverCudyrHospitalHistory } from './cudyrHospitalHistoryRecovery';
+import {
+  createCudyrFlowPageReader,
+  markCudyrFlowArchived,
+  recoverCudyrHospitalHistory,
+} from './cudyrHospitalHistoryRecovery';
 import { createClinicalFormsAuthorizationRecovery } from '../domain/clinicalFormsAuthorizationRecovery';
 import type { ClinicalFillCandidate } from '../domain/clinicalFillCandidates';
 import { requestClinicalAuthorizationSnapshot } from './clinicalAuthorizationSnapshot';
@@ -17,6 +21,7 @@ export const createClinicalFillReaders = (
   signal: AbortSignal,
   candidates: readonly ClinicalFillCandidate[] = []
 ) => {
+  const readFlowPage = createCudyrFlowPageReader(signal);
   const authorization = createClinicalFormsAuthorizationRecovery(candidates, signal, {
     readForms: encId => requestScalesReport(encId, undefined, signal),
     verifyEpisode: targets => requestEgresoLookup(targets, undefined, signal),
@@ -45,7 +50,8 @@ export const createClinicalFillReaders = (
         observedAt,
         identityKind,
         maternalRut,
-        options
+        options,
+        readFlowPage
       ),
     onCudyrPlacementsArchived: markCudyrFlowArchived,
     fetchCudyrCategories: () => requestCudyrCategories(undefined, signal, expectedEncounterIds),

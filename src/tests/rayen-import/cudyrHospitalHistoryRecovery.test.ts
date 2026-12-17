@@ -8,6 +8,7 @@ import {
   recoverCudyrHospitalHistory,
   resetArchivedFlowEpisodesForTests,
 } from '@/features/rayen-import/bridge/cudyrHospitalHistoryRecovery';
+import { createClinicalFillReaders } from '@/features/rayen-import/bridge/clinicalFillReaders';
 import { readCudyrEpisodeCaptures } from '@/services/cudyr/cudyrHistoryService';
 import { requestPatientFlowReport } from '@/features/rayen-import/bridge/patientFlowBridge';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
@@ -249,6 +250,62 @@ describe('historical hospital admission from the official flow report', () => {
       ]);
     }
   );
+  it('shares the first archive page, then follows the cursor only for unresolved episodes', async () => {
+    const read = vi.mocked(readCudyrEpisodeCaptures);
+    const receipt = (clinicalEpisodeId: string) =>
+      ({ capture: { clinicalEpisodeId, sourcePlacements: placements() } }) as never;
+    const cursor = { id: 'next', date: '2026-10-08' };
+    read
+      .mockResolvedValueOnce({ captures: [receipt(episode)], nextCursor: cursor })
+      .mockResolvedValueOnce({ captures: [receipt('1002')], nextCursor: null });
+    const { recoverCudyrPlacements: recover } = createClinicalFillReaders(
+      new AbortController().signal
+    );
+    await Promise.all(
+      [episode, '1002'].map(id =>
+        recover(id, '111111111', observedAt, 'patient', undefined, undefined)
+      )
+    );
+    expect(read.mock.calls.map(([q]) => [q.clinicalEpisodeIds, q.cursor])).toEqual([
+      [[episode, '1002'], undefined],
+      [['1002'], cursor],
+    ]);
+    expect(requestPatientFlowReport).not.toHaveBeenCalled();
+  });
+
+  it('isolates a rejected group and never treats an incomplete lookup as permission to fetch a PDF', async () => {
+    const read = vi.mocked(readCudyrEpisodeCaptures);
+    read
+      .mockRejectedValueOnce(new Error('group rejected'))
+      .mockResolvedValueOnce({
+        captures: [
+          { capture: { clinicalEpisodeId: episode, sourcePlacements: placements() } } as never,
+        ],
+        nextCursor: null,
+      })
+      .mockRejectedValueOnce(new Error('unavailable'));
+    const { recoverCudyrPlacements: recover } = createClinicalFillReaders(
+      new AbortController().signal
+    );
+    const results = await Promise.allSettled(
+      [episode, '1002'].map(id =>
+        recover(id, '111111111', observedAt, 'patient', undefined, undefined)
+      )
+    );
+    expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected']);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(requestPatientFlowReport).not.toHaveBeenCalled();
+  });
+
+  it('does not send a pending archive lookup after cancellation', async () => {
+    const controller = new AbortController();
+    const { recoverCudyrPlacements: recover } = createClinicalFillReaders(controller.signal);
+    const pending = recover(episode, '111111111', observedAt, 'patient', undefined, undefined);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    expect(readCudyrEpisodeCaptures).not.toHaveBeenCalled();
+  });
+
   it('reads all archived pages before fetching a PDF and skips it once flow is persisted', async () => {
     vi.mocked(readCudyrEpisodeCaptures)
       .mockResolvedValueOnce({ captures: [], nextCursor: { id: 'next', date: '2026-10-08' } })

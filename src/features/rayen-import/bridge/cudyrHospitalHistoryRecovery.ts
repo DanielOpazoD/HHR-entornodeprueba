@@ -1,3 +1,4 @@
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { getActiveHospitalId } from '@/constants/activeHospital';
 import { readCudyrEpisodeCaptures } from '@/services/cudyr/cudyrHistoryService';
 import { extractPdfTextFromBuffer } from '@/services/pdf/pdfTextExtractionRuntime';
@@ -82,6 +83,37 @@ export const resetArchivedFlowEpisodesForTests = (options?: { keepStorage?: bool
   }
 };
 
+// The archive gate admits six episodes at a time. Share only simultaneous first pages,
+// never negative answers. The server orders by document ID, so an unresolved episode
+// can continue alone after the group's last document.
+export const createCudyrFlowPageReader = (signal: AbortSignal): typeof readCudyrEpisodeCaptures => {
+  const { check } = guardAuthoringSession({ signal });
+  let pending: { ids: Set<string>; page: ReturnType<typeof readCudyrEpisodeCaptures> } | undefined;
+  const read = async (request: Parameters<typeof readCudyrEpisodeCaptures>[0]) => {
+    check();
+    const page = await readCudyrEpisodeCaptures(request);
+    check();
+    return page;
+  };
+  return request => {
+    if (request.cursor || request.clinicalEpisodeIds.length !== 1) return read(request);
+    if (!pending) {
+      const ids = new Set<string>();
+      const page = Promise.resolve().then(() => {
+        pending = undefined;
+        return read({ ...request, clinicalEpisodeIds: [...ids] });
+      });
+      pending = { ids, page };
+    }
+    const { ids, page } = pending;
+    ids.add(request.clinicalEpisodeIds[0]!);
+    return page.catch(error => {
+      if (ids.size === 1) throw error;
+      return read(request);
+    });
+  };
+};
+
 /** Run only as part of an authorized census sync. Archived flow prevents repeated PDF reads. */
 export const recoverCudyrHospitalHistory = async (
   episode: string,
@@ -90,14 +122,15 @@ export const recoverCudyrHospitalHistory = async (
   observedAt: string,
   identityKind: 'patient' | 'maternal' = 'patient',
   maternalRut?: string,
-  options?: CudyrPatientFlowIdentityOptions
+  options?: CudyrPatientFlowIdentityOptions,
+  readPage = readCudyrEpisodeCaptures
 ) => {
   signal.throwIfAborted();
   if (archivedSetForActiveHospital().episodes.has(episode)) return [];
   let cursor;
   const seen = new Set<string>();
   do {
-    const page = await readCudyrEpisodeCaptures({
+    const page = await readPage({
       kind: 'episode-captures',
       clinicalEpisodeIds: [episode],
       limit: 100,

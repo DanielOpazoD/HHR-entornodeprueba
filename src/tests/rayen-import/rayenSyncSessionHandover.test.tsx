@@ -340,6 +340,14 @@ const runSync = async (route: Route, handover: Handover) => {
       await work;
       await queue.run(async () => undefined);
     });
+    if (handover === 'after-commit') {
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .some(query => query.state.data !== undefined)
+      ).toBe(false);
+    }
     const day = (await days.get(date)) as DailyRecord;
     return {
       writes,

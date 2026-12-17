@@ -190,6 +190,7 @@ describe('useRayenCensusDiffApplication', () => {
     expect(applied?.confirmedHandoff.acceptedRevision).toBe(confirmedAt);
     expect(applied?.confirmedHandoff.record).toBe(applied?.record);
     expect(applied?.structuralStage.status).toBe('confirmed');
+    expect(applyRunToRecord).toHaveBeenCalledTimes(1);
     expect(checkpointDailyRecord).toHaveBeenCalledTimes(1);
     expect(loadAuthoritativeRecord).not.toHaveBeenCalled();
     expect(saveDailyRecord).not.toHaveBeenCalled();
@@ -342,6 +343,7 @@ describe('useRayenCensusDiffApplication', () => {
       await result.current(baseRecord, diff, undefined, guardAuthoringSession());
     });
 
+    expect(applyRunToRecord).toHaveBeenCalledTimes(2);
     expect(checkpointDailyRecord).toHaveBeenCalledTimes(2);
     const [, patch, options] = checkpointDailyRecord.mock.calls[1];
     expect(options?.baseRecord).toBe(authoritativeRecord);
