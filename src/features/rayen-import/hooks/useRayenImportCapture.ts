@@ -34,6 +34,8 @@ export interface CapturePreparationLock {
 }
 
 export interface RayenImportCaptureOptions {
+  /** Only this attempt's HHR read. The temporal context verifies its date before capture. */
+  census?: Promise<DailyRecord>;
   /** Tightens one attempt to require human review without changing the global policy. */
   reviewRequirement?: RayenSyncReviewRequirement;
 }
@@ -334,7 +336,7 @@ export const useRayenImportCapture = ({
           preparedContext = await prepareRayenSyncTemporalContext({
             displayedRecord: currentRecord,
             runId: run.id,
-            loadFreshRecord,
+            loadFreshRecord: date => options?.census ?? loadFreshRecord(date),
           });
           // Reject unsupported historical targets before starting the extension request. Keeping
           // this validation inside the preparation boundary also guarantees a terminal execution

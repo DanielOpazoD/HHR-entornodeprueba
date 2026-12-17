@@ -7,6 +7,8 @@ import {
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
+import { useRepositories } from '@/context/RepositoryContext';
+import { readConfirmedCensus } from '../hooks/useRayenSyncRecordAccess';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useRayenImport, type UseRayenImportReturn } from '../hooks/useRayenImport';
 import { useRayenFillProgress, type RayenFillProgress } from '../hooks/useRayenFillStatus';
@@ -126,6 +128,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const policyNotice =
     sync.policyBlockReason ??
     (policyStatus === 'loading' ? 'La política aún se está cargando.' : null);
+  const { dailyRecord } = useRepositories();
   const currentRecord = useDailyRecordRecord();
   const selectedRecordIsCurrent = !selectedDate || currentRecord?.date === selectedDate;
   const record = selectedRecordIsCurrent ? currentRecord : null;
@@ -156,6 +159,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const syncProtected = useCensusSyncProtection();
   const syncDisabled = !flowStatus.canSync || mainWorking || syncProtected;
   const warmSync = syncDisabled ? undefined : sync.preloadEngine;
+  const readyDay = readyToStart && selectedDate ? record?.date : undefined;
   const working = mainWorking || fill.running || isStaffingProposalBusy || syncProtected;
   const history = record?.rayenSyncHistory ?? [];
   const cases = React.useMemo(() => recoveryCases(record), [record]);
@@ -193,28 +197,32 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         if ((pending && !(await pending)) || !stillCurrent()) return 'blocked';
         release = protectCensusDuringSync();
         const startedAt = Date.now();
-        const health = await refreshExtension({
-          timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
-          showChecking: true,
-        });
-        if (!stillCurrent()) return 'blocked';
-        const capture = triggerImport(
-          health,
-          {
-            stagesMs: { preflight: elapsedMilliseconds(startedAt) },
-            counters: { requests: 1 },
-          },
-          options
-        );
-        // Only code runs in parallel with engine startup. Evidence still needs a validated snapshot.
-        if (health.canSync) {
+        // Only read the already visible HHR day. Eloísa still requires both verified sessions.
+        const census = readyDay ? readConfirmedCensus(dailyRecord, readyDay) : undefined;
+        if (census) {
+          // Direct clicks and automatic starts may have skipped hover/focus. Load code only.
+          warmSync?.();
+          // Observe abandoned attempts too. Capture still awaits the original read, including failures.
           void Promise.all([
+            census,
             import('../hooks/prepareRayenStructuralPlan'),
             import('@/services/census/invalidClinicalEpisodeService'),
             import('./RayenImportPreviewModal'),
           ]).catch(() => undefined);
         }
-        const outcome = await capture;
+        const health = await refreshExtension({
+          timeoutMs: RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
+          showChecking: true,
+        });
+        if (!stillCurrent()) return 'blocked';
+        const outcome = await triggerImport(
+          health,
+          {
+            stagesMs: { preflight: elapsedMilliseconds(startedAt) },
+            counters: { requests: 1 },
+          },
+          census && health.canSync ? { ...options, census } : options
+        );
         if (outcome === 'started' && health.canSync && stillCurrent()) {
           // Warm the clinical save during capture, never for a blocked or superseded click.
           void import('../bridge/rayenClinicalEnrichmentBatchClient').then(
@@ -230,7 +238,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
         if (preflightRef.current === attempt) preflightRef.current = null;
       }
     },
-    [policyReady, refreshExtension, triggerImport]
+    [policyReady, refreshExtension, triggerImport, dailyRecord, readyDay, warmSync]
   );
 
   useRayenAutoStartSync({

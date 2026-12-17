@@ -9,6 +9,11 @@ import {
 import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
+const readCensus = vi.hoisted(() => vi.fn());
+vi.mock('@/context/RepositoryContext', () => ({
+  useRepositories: () => ({ dailyRecord: { getAuthoritativeForDate: readCensus } }),
+}));
+
 const warmClinicalBatch = vi.hoisted(() => vi.fn());
 vi.mock('@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient', () => ({
   warmRayenClinicalEnrichmentBatch: warmClinicalBatch,
@@ -18,6 +23,7 @@ describe('RayenImportButton', () => {
   beforeEach(() => {
     resetRayenButton();
     warmClinicalBatch.mockReset();
+    readCensus.mockReset();
     mocks.triggerImport.mockResolvedValue('started');
   });
 
@@ -223,6 +229,29 @@ describe('RayenImportButton', () => {
     );
   });
 
+  it('reads only the visible HHR day during preflight and waits for both connections', async () => {
+    const day = { date: '2026-01-03' };
+    mocks.useDailyRecordRecord.mockReturnValue(day);
+    readCensus.mockResolvedValueOnce(day);
+    const preloadEngine = vi.fn();
+    mocks.useRayenImport.mockReturnValue(createRayenImportState({ preloadEngine }));
+    let finish!: () => void;
+    mocks.refreshHealth.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finish = () => resolve(mocks.useRayenExtensionHealth());
+        })
+    );
+    render(<RayenImportButton selectedDate={day.date} />);
+    fireEvent.click(screen.getByTestId('rayen-import-button'));
+    expect(readCensus).toHaveBeenCalledExactlyOnceWith(day.date);
+    expect(preloadEngine).toHaveBeenCalledOnce();
+    expect(mocks.triggerImport).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(mocks.triggerImport).toHaveBeenCalledOnce();
+    await expect(mocks.triggerImport.mock.calls[0][2].census).resolves.toBe(day);
+  });
+
   it.each([false, true])(
     'abandons pending writes on date change, including return to original day (%s)',
     async returnToDay => {
@@ -236,6 +265,7 @@ describe('RayenImportButton', () => {
       const view = render(<RayenImportButton selectedDate="2026-01-03" />);
       fireEvent.click(screen.getByTestId('rayen-import-button'));
       expect(mocks.refreshHealth).not.toHaveBeenCalled();
+      expect(readCensus).not.toHaveBeenCalled();
       view.rerender(<RayenImportButton selectedDate="2026-01-04" />);
       if (returnToDay) view.rerender(<RayenImportButton selectedDate="2026-01-03" />);
       await act(async () => {
@@ -250,6 +280,10 @@ describe('RayenImportButton', () => {
   );
 
   it('ignora la respuesta tardía de la extensión tras cambiar de día y volver', async () => {
+    mocks.useDailyRecordRecord.mockReturnValue({ date: '2026-01-03' });
+    readCensus
+      .mockRejectedValueOnce(new Error('obsolete'))
+      .mockResolvedValueOnce({ date: '2026-01-03' });
     let finish!: () => void;
     mocks.refreshHealth.mockImplementationOnce(
       () =>

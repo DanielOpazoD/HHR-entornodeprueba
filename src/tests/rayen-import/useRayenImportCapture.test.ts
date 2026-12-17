@@ -61,7 +61,7 @@ const policy = { mode: 'preview' as const, clinicalBatchMode: 'enforced' as cons
 describe('useRayenImportCapture', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('starts one correlated extension request from the freshest selected census', async () => {
+  it.each([false, true])('reads the selected day once (early=%s)', async early => {
     const setState = vi.fn();
     const setStaffingProposal = vi.fn();
     const setStaffingProposalError = vi.fn();
@@ -99,7 +99,11 @@ describe('useRayenImportCapture', () => {
     );
 
     await act(async () => {
-      await result.current({ connection: 'ready', report: null, message: 'ok', canSync: true });
+      await result.current(
+        { connection: 'ready', report: null, message: 'ok', canSync: true },
+        undefined,
+        early ? { census: Promise.resolve(freshRecord) } : undefined
+      );
     });
 
     expect(execution.executionRef.current.stage).toEqual({ type: 'capturing' });
@@ -118,7 +122,8 @@ describe('useRayenImportCapture', () => {
       expect.any(Function)
     );
     expect(recordRunPerformance).toHaveBeenCalledWith({ counters: { requests: 1 } }, 'run-1');
-    expect(loadFreshRecord).toHaveBeenCalledWith('2026-08-02');
+    if (early) expect(loadFreshRecord).not.toHaveBeenCalled();
+    else expect(loadFreshRecord).toHaveBeenCalledWith('2026-08-02');
     expect(preparedSyncContextRef.current).toEqual(
       expect.objectContaining({
         record: freshRecord,
@@ -317,7 +322,7 @@ describe('useRayenImportCapture', () => {
     expect(failRun).not.toHaveBeenCalled();
   });
 
-  it('terminalizes the run when the freshest census cannot be loaded', async () => {
+  it.each([false, true])('fails a refused day read (early=%s)', async early => {
     const failRun = vi.fn().mockResolvedValue(undefined);
     const setState = vi.fn();
     const startRequest = vi.fn();
@@ -350,7 +355,11 @@ describe('useRayenImportCapture', () => {
     );
 
     await act(async () => {
-      await result.current({ connection: 'ready', report: null, message: 'ok', canSync: true });
+      await result.current(
+        { connection: 'ready', report: null, message: 'ok', canSync: true },
+        undefined,
+        early ? { census: Promise.reject(new Error('lectura inicial fallida')) } : undefined
+      );
     });
 
     expect(startRequest).not.toHaveBeenCalled();
@@ -359,7 +368,7 @@ describe('useRayenImportCapture', () => {
       state: typeof INITIAL_RAYEN_IMPORT_STATE
     ) => typeof INITIAL_RAYEN_IMPORT_STATE;
     expect(stateUpdater(INITIAL_RAYEN_IMPORT_STATE)).toEqual(
-      expect.objectContaining({ error: 'lectura fallida' })
+      expect.objectContaining({ error: early ? 'lectura inicial fallida' : 'lectura fallida' })
     );
   });
 
