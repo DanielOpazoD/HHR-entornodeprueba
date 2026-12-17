@@ -298,6 +298,21 @@ describe('manual identity edits preserve diagnosis, server authority and Eloísa
     }
   );
 
+  it('keeps the last identification if the same episode arrives without usable data', () => {
+    const current = DataFactory.createMockPatient('R1', {
+      clinicalEpisodeId: '149901',
+      documentType: 'RUT',
+      rut: '12.345.678-5',
+      patientName: 'Paciente Demo',
+      firstName: 'Paciente',
+      birthDate: '1985-01-01',
+    });
+    for (const rut of ['', '12.345.678-9']) {
+      const incoming = { ...current, rut, patientName: '', firstName: '', birthDate: undefined };
+      expect(mergeSyncablePatient(current, incoming)).toEqual(current);
+    }
+  });
+
   it('protects manual document edits made after opening preview and drops override on a new episode', () => {
     const old = DataFactory.createMockPatient('R1', {
       clinicalEpisodeId: '149901',

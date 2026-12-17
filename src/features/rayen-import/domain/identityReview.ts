@@ -7,7 +7,7 @@ import type { RecoveryCase } from './rayenRecoveryCases';
 import { formatRut, hasNonRutLetter, isSameRut, isValidRut, normalizeRut } from '@/utils/rutUtils';
 import { isNeonatalPatient } from './clinicalCribMaternalAssociation';
 import { fingerprint } from './clinicalIncrementalSync';
-import { reviewApplies, signReview, reviewSubject } from './reviewReceipt';
+import { signReview, reviewSubject } from './reviewReceipt';
 
 export const identityEvidence = (patient: PatientData, document: string, name: string) =>
   fingerprint([
@@ -18,7 +18,11 @@ export const identityEvidence = (patient: PatientData, document: string, name: s
     name,
   ]);
 
-export function identityConflict(patient: PatientData, encounter: RayenEncounter, day: string) {
+export function identityConflict(
+  patient: PatientData,
+  encounter: RayenEncounter,
+  uniqueIdentity: () => boolean
+) {
   if (
     !encounter.encounterId ||
     encounter.encounterId !== patient.clinicalEpisodeId ||
@@ -28,7 +32,8 @@ export function identityConflict(patient: PatientData, encounter: RayenEncounter
     encounter.documentType === 'Pasaporte' ||
     !isValidRut(patient.rut) ||
     !isValidRut(encounter.run) ||
-    isSameRut(patient.rut, encounter.run)
+    isSameRut(patient.rut, encounter.run) ||
+    uniqueIdentity()
   )
     return;
   const name = [
@@ -40,23 +45,10 @@ export function identityConflict(patient: PatientData, encounter: RayenEncounter
     .filter(Boolean)
     .join(' ')
     .slice(0, 240);
-  const review = patient.identityReview;
-  const differentBirth =
-    !!patient.birthDate && !!encounter.birthDate && patient.birthDate !== encounter.birthDate;
-  if (
-    !differentBirth &&
-    review &&
-    patient.documentManualOverride &&
-    reviewApplies(patient, review, day) &&
-    review.evidence === identityEvidence(patient, encounter.run, name)
-  )
-    return;
   return {
     patientName: name,
-    diagnostic: { source: differentBirth ? 'identity-ambiguous' : 'identity' },
-    reason: differentBirth
-      ? 'Difieren el RUT y la fecha de nacimiento. Verifica los datos en origen.'
-      : 'Dos RUT distintos para el mismo episodio. Verifica la identidad antes de sincronizar.',
+    diagnostic: { source: 'identity' },
+    reason: 'El RUT o el episodio figura más de una vez. Comprueba los registros en origen.',
   };
 }
 

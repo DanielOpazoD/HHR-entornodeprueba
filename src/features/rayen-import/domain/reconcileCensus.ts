@@ -1,5 +1,5 @@
 import { createMaternalLookup } from './neonatalMaternalLookupIdentity';
-import { identityConflict } from './identityReview';
+import { identityConflict, indexReviewOwners } from './identityReview';
 import { reviewApplies } from './reviewReceipt';
 import type { PatientData } from '@/types/domain/patient';
 
@@ -88,10 +88,17 @@ export const reconcileCensus = (
     options.invalidEpisodeIds
   );
   const { snapshotEpisodeIds, activeBedByEpisode } = activeScope;
+  let uniqueOwner: ReturnType<typeof indexReviewOwners> | undefined;
   const verified = (encounter: RayenEncounter) => {
     const match = findCurrent(encounter);
     if (!match) return true;
-    const conflict = identityConflict(match.patient, encounter, current.date);
+    const conflict = identityConflict(match.patient, encounter, () => {
+      uniqueOwner ??= indexReviewOwners(current);
+      return (
+        uniqueOwner(match.patient, [match.patient.rut, encounter.run]) &&
+        identities.isUniqueSource(encounter)
+      );
+    });
     if (!conflict) return true;
     consumedBedIds.add(match.bedId);
     activeBedByEpisode.delete(encounter.encounterId);
@@ -303,14 +310,15 @@ export const reconcileCensus = (
       if (match.bedId === bedId) {
         if (!claimTarget(bedId, patient.patientName, encounter)) continue;
         confirmedPrincipalBedIds.add(bedId);
-        const changes = diffSyncablePatientFields(match.patient, patient);
-        if (changes.length) addUpdate(bedId, patient, encounter, changes);
-        else diff.unchangedCount += 1;
       } else if (hasUnverifiedCmaAliasIdentity(match, bedId, patient)) {
         diff.conflicts.push(unverifiedCmaAliasConflict(match.bedId, patient, encounter));
-      } else {
-        tryMove(match.bedId, bedId, patient, encounter);
-      }
+        continue;
+      } else if (!tryMove(match.bedId, bedId, patient, encounter)) continue;
+
+      // A confirmed move carries the same source changes as an occupied bed.
+      const changes = diffSyncablePatientFields(match.patient, patient);
+      if (changes.length) addUpdate(bedId, patient, encounter, changes);
+      else if (match.bedId === bedId) diff.unchangedCount += 1;
       continue;
     }
     tryAdmit(encounter, patient, bedId, mapped.isCma);

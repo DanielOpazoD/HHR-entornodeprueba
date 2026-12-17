@@ -15,7 +15,7 @@ import {
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
 import {
-  hasNoApplicableRayenStructuralChanges,
+  canSyncWithoutMovementConfirmation,
   resolveRayenSnapshotPlanningStage,
 } from './rayenSnapshotPlanningDecision';
 import type { UseRayenSnapshotPreviewInput } from './rayenSnapshotPreviewContracts';
@@ -215,8 +215,8 @@ export const useRayenSnapshotPreview = ({
       );
       const structuralConflictCount = countStructuralConflicts(diff);
       execution.recordOutcome({ structuralConflicts: structuralConflictCount });
-      const hasNoApplicableChanges = hasNoApplicableRayenStructuralChanges(diff);
-      if (hasNoApplicableChanges) {
+      const canSyncAutomatically = canSyncWithoutMovementConfirmation(diff);
+      if (canSyncAutomatically) {
         await persistRayenStructureThenClinical({
           ...persistence,
           identity: executionIdentity,
@@ -243,7 +243,7 @@ export const useRayenSnapshotPreview = ({
         );
       }
       const reviewStage = resolveRayenSnapshotPlanningStage(
-        hasNoApplicableChanges,
+        canSyncAutomatically,
         structuralConflictCount > 0
       );
       const replan = structuralReplanRef.current;

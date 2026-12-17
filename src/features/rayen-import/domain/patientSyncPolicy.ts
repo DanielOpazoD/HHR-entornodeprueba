@@ -7,6 +7,7 @@ import {
   hasNonRutLetter,
   hasPassportShapeBeforeLetterRule,
   isSameDocument,
+  isValidRut,
   normalizeRut,
 } from '@/utils/rutUtils';
 import { isDismissedTreatingPhysician } from '@/shared/census/treatingPhysicianDismissal';
@@ -82,10 +83,24 @@ export const diffSyncablePatientFields = (
     current.diagnosisManualOverride === true &&
     sameEpisodeForManualOverride &&
     !supersededManualDiagnosis;
-  // A deliberate manual document correction (RUT/Pasaporte) survives subsequent Eloísa
-  // synchronizations for this same episode without blocking clinical updates.
+  // A valid RUN from the exact episode supersedes local RUN edits. An inferred
+  // document from the legacy bridge cannot replace a manually identified passport.
+  const validSourceRut = incoming.documentType !== 'Pasaporte' && isValidRut(incoming.rut);
   const preserveManualDocument =
-    current.documentManualOverride === true && sameEpisodeForManualOverride;
+    current.documentManualOverride &&
+    sameEpisodeForManualOverride &&
+    (!current.clinicalEpisodeId ||
+      !incoming.clinicalEpisodeId ||
+      current.documentType === 'Pasaporte' ||
+      !validSourceRut);
+  const neonatal = isNeonatalPatient(current) || isNeonatalPatient(incoming);
+  const incompleteDocument =
+    !neonatal &&
+    (!incoming.rut?.trim() ||
+      (current.documentType !== 'Pasaporte' &&
+        incoming.documentType !== 'Pasaporte' &&
+        !validSourceRut &&
+        isValidRut(current.rut)));
   // The legacy bridge does not send a document type. Its inferred RUT is not evidence
   // against an already-identified numeric passport for the same patient and episode.
   const storedRut = normalizeRut(current.rut);
@@ -105,7 +120,8 @@ export const diffSyncablePatientFields = (
     !hasPassportShapeBeforeLetterRule(incoming.rut ?? '') &&
     storedRut === normalizeRut(incoming.rut) &&
     matchesCensusEpisodeIdentity(current, incoming);
-  const preserveDocument = preserveManualDocument || preservePassport || preserveStoredRut;
+  const preserveDocument =
+    incompleteDocument || preserveManualDocument || preservePassport || preserveStoredRut;
   // A missing name cannot erase a manual selection or a name verified for the same physician.
   const preservePhysicianName =
     !incoming.treatingPhysicianName &&
@@ -119,7 +135,13 @@ export const diffSyncablePatientFields = (
     if (preserveDocument && isDocumentField(field)) continue;
     if (dismissedPhysician && isPhysicianField(field)) continue;
     if (preserveManualDiagnosis && diagnosisFields.has(field)) continue;
-    if (field === 'clinicalEpisodeId' && !to) continue;
+    if ((field === 'clinicalEpisodeId' || field === 'birthDate' || field === 'age') && !to)
+      continue;
+    if (
+      !incoming.patientName?.trim() &&
+      ['patientName', 'firstName', 'lastName', 'secondLastName', 'namePartsSource'].includes(field)
+    )
+      continue;
     if ((field === 'cie10Code' || field === 'cie10Description') && !incoming.cie10Code) continue;
     if (field === 'treatingPhysicianName' && preservePhysicianName) continue;
     changes.push({ field, from, to });
@@ -146,7 +168,7 @@ export const diffSyncablePatientFields = (
   }
   // Keep identity status consistent for this exact neonatal episode.
   if (
-    (isNeonatalPatient(current) || isNeonatalPatient(incoming)) &&
+    neonatal &&
     current.clinicalEpisodeId === incoming.clinicalEpisodeId &&
     incoming.identityStatus &&
     current.identityStatus !== incoming.identityStatus
@@ -220,6 +242,13 @@ export const applyReviewedPatientChanges = (
   ) {
     delete merged.diagnosisManualOverride;
     delete merged.diagnosisManualOverrideBase;
+    delete merged.documentManualOverride;
+  }
+  if (
+    merged.documentManualOverride &&
+    current.documentType !== 'Pasaporte' &&
+    changes.some(c => c.field === 'rut' && c.from === current.rut && c.to === incoming.rut)
+  ) {
     delete merged.documentManualOverride;
   }
   // Protect an edit made between preview and confirmation. A later source diagnosis can

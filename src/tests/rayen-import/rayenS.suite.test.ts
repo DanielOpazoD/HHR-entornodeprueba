@@ -3,7 +3,7 @@ import { stableStringify } from '@/features/rayen-import/domain/rayenStableStrin
 import { RayenHistoricalCorrectionAfterCommitError } from '@/features/rayen-import/hooks/confirmRayenImport';
 import { runRayenStructuralPersistenceLifecycle } from '@/features/rayen-import/hooks/rayenSnapshotPersistenceExecution';
 import {
-  hasNoApplicableRayenStructuralChanges,
+  canSyncWithoutMovementConfirmation,
   resolveRayenSnapshotPlanningStage,
 } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
 import {
@@ -191,13 +191,13 @@ describe('rayenSnapshotPreviewDecision', () => {
     },
   });
 
-  describe('hasNoApplicableRayenStructuralChanges', () => {
+  describe('canSyncWithoutMovementConfirmation', () => {
     it('persists a true no-change result without opening a review', () => {
-      expect(hasNoApplicableRayenStructuralChanges(createDiff())).toBe(true);
+      expect(canSyncWithoutMovementConfirmation(createDiff())).toBe(true);
     });
 
     it('preserves conflict-only no-change persistence while the conflict remains reviewable', () => {
-      expect(hasNoApplicableRayenStructuralChanges(createDiff(1))).toBe(true);
+      expect(canSyncWithoutMovementConfirmation(createDiff(1))).toBe(true);
       expect(resolveRayenSnapshotPlanningStage(true, true)).toEqual({ type: 'syncing_clinical' });
     });
 
@@ -216,7 +216,7 @@ describe('rayenSnapshotPreviewDecision', () => {
         ],
       } as CensusImportDiff;
 
-      expect(hasNoApplicableRayenStructuralChanges(diff)).toBe(false);
+      expect(canSyncWithoutMovementConfirmation(diff)).toBe(false);
     });
 
     it('keeps an unapplied structural conflict cancellable before confirmation', () => {
