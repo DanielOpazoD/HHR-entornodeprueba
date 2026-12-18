@@ -143,6 +143,75 @@ describe('Glycemia log in Documentos', () => {
     expect(mocks.print.mock.calls[0][0].body).toContain('rowspan="1"');
   });
 
+  it('blocks a manual reassignment and clears clinical data on both printed pages', async () => {
+    const editor = await openLog();
+    const name = editor.getByLabelText('Nombre y apellidos');
+    const rut = editor.getByLabelText('RUT');
+    const print = editor.getByRole('button', { name: 'Imprimir' });
+    fireEvent.change(name, { target: { value: 'Persona ficticia A' } });
+    fireEvent.change(rut, { target: { value: 'RUT-A' } });
+    fireEvent.change(editor.getByLabelText('Filas'), { target: { value: '31' } });
+    fireEvent.change(editor.getByLabelText('Dosis de insulinoterapia'), {
+      target: { value: 'Pauta ficticia A' },
+    });
+    fireEvent.click(editor.getByLabelText('Metas metabólicas'));
+    fireEvent.change(editor.getByLabelText('Hb glicosilada'), {
+      target: { value: 'Meta ficticia A' },
+    });
+    fireEvent.change(editor.getByLabelText('Notas'), { target: { value: 'Nota ficticia A' } });
+    fireEvent.change(editor.getByLabelText('Glicemia ayuno, fila 1'), {
+      target: { value: '117' },
+    });
+    fireEvent.change(editor.getByLabelText('Glicemia ayuno, fila 31'), {
+      target: { value: '229' },
+    });
+
+    fireEvent.change(name, { target: { value: 'Persona ficticia B' } });
+    fireEvent.change(rut, { target: { value: 'RUT-B' } });
+    expect(print).toBeDisabled();
+    expect(editor.getByLabelText('Glicemia ayuno, fila 31')).toBeDisabled();
+    expect(editor.queryByRole('button', { name: 'Es la misma persona' })).not.toBeInTheDocument();
+    fireEvent.click(print);
+    expect(mocks.print).not.toHaveBeenCalled();
+
+    fireEvent.click(editor.getByRole('button', { name: 'Iniciar ficha sin datos previos' }));
+    expect(print).toBeEnabled();
+    fireEvent.click(print);
+    const printed = mocks.print.mock.calls[0][0].body;
+    const pages = new DOMParser().parseFromString(printed, 'text/html').querySelectorAll('.sheet');
+    expect(pages).toHaveLength(2);
+    for (const page of pages) {
+      expect(page.textContent).toContain('Persona ficticia B');
+      expect(page.textContent).toContain('RUT-B');
+      expect(page.textContent).not.toMatch(/ficticia A|RUT-A|117|229/);
+    }
+  });
+
+  it('permits a confirmed correction without allowing reassignment in two edits', async () => {
+    const editor = await openLog();
+    choosePatient(editor.getByLabelText('Desde el censo'), / — PACIENTE SINTÉTICO$/);
+    const name = editor.getByLabelText('Nombre y apellidos');
+    const rut = editor.getByLabelText('RUT');
+    const print = editor.getByRole('button', { name: 'Imprimir' });
+    const reading = editor.getByLabelText('Glicemia ayuno, fila 1');
+    fireEvent.change(reading, { target: { value: '117' } });
+    fireEvent.change(name, { target: { value: 'PACIENTE SINTÉTICO CORREGIDO' } });
+    expect(print).toBeDisabled();
+    fireEvent.click(editor.getByRole('button', { name: 'Es la misma persona' }));
+    expect(print).toBeEnabled();
+    fireEvent.click(print);
+    expect(mocks.print.mock.calls[0][0].body).toContain('PACIENTE SINTÉTICO CORREGIDO');
+    expect(mocks.print.mock.calls[0][0].body).toContain('<td>117</td>');
+
+    fireEvent.change(rut, { target: { value: '22.222.222-2' } });
+    expect(print).toBeDisabled();
+    expect(editor.queryByRole('button', { name: 'Es la misma persona' })).not.toBeInTheDocument();
+    fireEvent.click(editor.getByRole('button', { name: 'Deshacer cambio de identidad' }));
+    expect(rut).toHaveValue('11.111.111-1');
+    expect(reading).toHaveValue('117');
+    expect(print).toBeEnabled();
+  });
+
   it('divides long sheets without losing readings', () => {
     const log = {
       ...emptyGlycemiaLog(),
