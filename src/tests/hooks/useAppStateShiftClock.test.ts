@@ -2,17 +2,9 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAppState } from '@/hooks/useAppState';
-import {
-  consumeRecentInactivityLogout,
-  INACTIVITY_LOGOUT_NOTICE_MESSAGE,
-  markRecentInactivityLogout,
-} from '@/services/auth/authLogoutState';
-import { useLoginPageController } from '@/features/auth/components/useLoginPageController';
-
-describe('PR 7: clinical shift clock init & post-inactivity login notice', () => {
+describe('Clinical shift clock', () => {
   afterEach(() => {
     vi.useRealTimers();
-    sessionStorage.clear();
   });
 
   it('initializes selectedShift to night at 21:00 Pacific/Easter and day at 10:00 Pacific/Easter', () => {
@@ -29,16 +21,5 @@ describe('PR 7: clinical shift clock init & post-inactivity login notice', () =>
     const dayHook = renderHook(() => useAppState({ syncUrl: false }));
     expect(dayHook.result.current.selectedShift).toBe('day');
     dayHook.unmount();
-  });
-
-  it('surfaces the inactivity logout reason once on the login screen', () => {
-    markRecentInactivityLogout();
-    const { result, unmount } = renderHook(() => useLoginPageController(vi.fn()));
-    expect(result.current.errorCode).toBe('auth/inactivity-timeout');
-    expect(result.current.error).toBe(INACTIVITY_LOGOUT_NOTICE_MESSAGE);
-    unmount();
-
-    // Consumed once so subsequent login renders stay clean
-    expect(consumeRecentInactivityLogout()).toBe(false);
   });
 });

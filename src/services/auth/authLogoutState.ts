@@ -5,9 +5,6 @@ const RECENT_MANUAL_LOGOUT_TTL_MS = 120_000;
 const RECENT_INACTIVITY_LOGOUT_KEY = 'hhr_recent_inactivity_logout_v1';
 const RECENT_INACTIVITY_LOGOUT_TTL_MS = 30 * 60 * 1000;
 
-export const INACTIVITY_LOGOUT_NOTICE_MESSAGE =
-  'Tu sesión se cerró automáticamente tras 60 minutos de inactividad. Inicia sesión nuevamente para continuar.';
-
 type ManualLogoutState = {
   reason: 'manual';
   at: number;

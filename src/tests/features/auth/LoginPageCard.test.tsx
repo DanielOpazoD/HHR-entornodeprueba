@@ -6,6 +6,7 @@ import { LoginPageCard } from '@/features/auth/components/LoginPageCard';
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { callAccount, establishNursingSession } from '@/services/auth/nursingAccountService';
+import { markRecentInactivityLogout } from '@/services/auth/authLogoutState';
 
 const mockConfirm = vi.fn();
 vi.mock('@/services/auth/nursingAccountService', () => ({
@@ -35,6 +36,45 @@ describe('LoginPageCard', () => {
     errorCode: null,
     onGoogleSignIn: vi.fn(),
   };
+
+  it('lets Moa explain automatic logout once, without raising an access error', () => {
+    markRecentInactivityLogout();
+    const { unmount } = render(
+      <LoginPageCard {...identityProps} onIndividualLoginSuccess={vi.fn()} />
+    );
+    const notice = screen.getByRole('status', { name: 'Mensaje de Moa' });
+    expect(notice).toHaveTextContent('60 minutos sin actividad');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
+    fireEvent.click(screen.getByTestId('login-google-button'));
+    expect(notice).not.toBeInTheDocument();
+    unmount();
+    render(<LoginPageCard {...identityProps} />);
+    expect(screen.queryByRole('status', { name: 'Mensaje de Moa' })).toBeNull();
+  });
+
+  it('replaces Moa with the form feedback when a RUT login fails', async () => {
+    markRecentInactivityLogout();
+    render(<LoginPageCard {...identityProps} onIndividualLoginSuccess={vi.fn()} />);
+    const notice = screen.getByRole('status', { name: 'Mensaje de Moa' });
+    vi.mocked(establishNursingSession).mockRejectedValueOnce(new Error('Denied'));
+    fireEvent.change(screen.getByLabelText('Usuario'), { target: { value: '111111111' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), {
+      target: { value: 'Synthetic example 1' },
+    });
+    fireEvent.submit(screen.getByRole('form'));
+    expect(await screen.findByText('No se pudo ingresar.')).toBeVisible();
+    expect(notice).not.toBeInTheDocument();
+  });
+
+  it('keeps real sign-in errors distinct from the inactivity message', () => {
+    markRecentInactivityLogout();
+    render(
+      <LoginPageCard {...identityProps} error="Acceso denegado" errorCode="auth/access-denied" />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Acceso denegado');
+    expect(screen.queryByRole('status', { name: 'Mensaje de Moa' })).toBeNull();
+  });
 
   it('shows username, password and recovery immediately while Google stays a separate action', async () => {
     vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');

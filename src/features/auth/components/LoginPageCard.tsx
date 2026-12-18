@@ -3,6 +3,8 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 
 import { useConfirmDialog } from '@/context/UIContext';
 import { LoginAccessPending, LoginCardFrame } from '@/components/ui/LoginScreenLayout';
+import { SESSION_TIMEOUT_MS } from '@/constants/security';
+import { consumeRecentInactivityLogout } from '@/services/auth/authLogoutState';
 import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import NursingAccessForm from './NursingAccessForm';
@@ -53,6 +55,7 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
   onGoogleSignIn,
 }) => {
   const { confirm } = useConfirmDialog();
+  const [showInactivityNotice, setShowInactivityNotice] = useState(consumeRecentInactivityLogout);
   const [isReloading, setIsReloading] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
   const locked = isAnyLoading || isGoogleLoading || isReloading;
@@ -86,7 +89,10 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
           {onIndividualLoginSuccess && (
             <NursingAccessForm
               onSuccess={onIndividualLoginSuccess}
-              onBusyChange={onIndividualBusyChange}
+              onBusyChange={busy => {
+                if (busy) setShowInactivityNotice(false);
+                onIndividualBusyChange?.(busy);
+              }}
               onPreloadPostLoginRoute={onPreloadPostLoginRoute}
               disabled={isGoogleLoading || isReloading}
             />
@@ -97,6 +103,7 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setShowInactivityNotice(false);
                   void onGoogleSignIn();
                 }}
                 disabled={locked}
@@ -141,6 +148,21 @@ export const LoginPageCard: React.FC<LoginPageCardProps> = ({
             </details>
           </div>
         </div>
+
+        {showInactivityNotice && !error && !isGoogleLoading && (
+          <div role="status" aria-label="Mensaje de Moa" className="mt-4 flex items-center gap-2">
+            {/* The third frame of the welcome sprite is Moa waving. */}
+            <img
+              src="/images/moa/moa-wave-v2.webp"
+              alt=""
+              className="size-14 shrink-0 object-cover object-[41%_center]"
+            />
+            <p className="relative rounded-2xl bg-white/80 px-3 py-2.5 text-sm leading-5 text-teal-950 before:absolute before:right-full before:top-1/2 before:-translate-y-1/2 before:border-y-[6px] before:border-r-[7px] before:border-transparent before:border-r-white/80">
+              Cerré tu sesión tras {SESSION_TIMEOUT_MS / 60_000} minutos sin actividad. Vuelve a
+              ingresar cuando quieras.
+            </p>
+          </div>
+        )}
 
         {isGoogleLoading && (
           <div className="mt-4">
