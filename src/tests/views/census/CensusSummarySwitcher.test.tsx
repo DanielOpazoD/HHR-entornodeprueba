@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { REGULAR_BEDS } from '@/constants/beds';
+import { EMPTY_PATIENT } from '@/constants/patient';
+import { calculateStats } from '@/services/calculations/statsCalculator';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { CensusSummarySwitcher } from '@/features/census/components/CensusSummarySwitcher';
 
@@ -13,6 +16,28 @@ vi.mock('@/features/cudyr/public', () => ({
 }));
 
 describe('Census summary toggle', () => {
+  it('shows 17 occupied and one free with a UEA patient and three separate cribs', () => {
+    const patient = (bedId: string) => ({ ...EMPTY_PATIENT, bedId, patientName: 'Ejemplo' });
+    const stats = calculateStats({
+      ...Object.fromEntries(REGULAR_BEDS.map(({ id }) => [id, patient(id)])),
+      BOX1: patient('BOX1'),
+      NEO1: { ...patient('NEO1'), bedMode: 'Cuna' },
+      H5C1: { ...patient('H5C1'), clinicalCrib: patient('H5C1-crib') },
+      H5C2: { ...patient('H5C2'), clinicalCrib: patient('H5C2-crib') },
+    });
+    render(<CensusSummarySwitcher date="2026-08-31" stats={stats} />);
+    expect(stats.totalHospitalized).toBe(21);
+    for (const [label, value] of Object.entries({
+      'Ocu.': 17,
+      'Cap.': 18,
+      'Lib.': 1,
+      'Bloq.': 0,
+      Cunas: 3,
+    })) {
+      expect(screen.getByText(label).nextElementSibling?.textContent).toBe(String(value));
+    }
+  });
+
   it.each([
     [-1, 'Exceso', 1],
     [0, 'Lib.', 0],
