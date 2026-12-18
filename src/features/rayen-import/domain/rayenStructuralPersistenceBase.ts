@@ -118,7 +118,7 @@ export const buildRayenStructuralPersistenceBase = (
     // A held local edit needs review. It must not trigger a stale-version retry.
     throw Object.assign(
       new Error(
-        'Hay cambios locales que no pudieron guardarse. Revisa el guardado pendiente y vuelve a sincronizar.'
+        'Hay cambios locales que no pudieron guardarse. Abre «Recuperar ediciones» en la conexión de Eloísa y vuelve a sincronizar.'
       ),
       {
         code:

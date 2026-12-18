@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Cloud, CloudOff, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Cloud, RefreshCw, AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
@@ -22,7 +22,11 @@ export const SyncStatusIndicator: React.FC = () => {
   const syncStatus =
     (failed || conflict) && (current === 'saved' || current === 'idle') ? 'local' : current;
 
-  if (syncStatus === 'idle' || (syncStatus === 'saved' && !lastSyncTime)) {
+  if (
+    syncStatus === 'local' ||
+    syncStatus === 'idle' ||
+    (syncStatus === 'saved' && !lastSyncTime)
+  ) {
     return (
       <div
         className={SYNC_STATUS_IDLE_SLOT_CLASS}
@@ -54,16 +58,6 @@ export const SyncStatusIndicator: React.FC = () => {
           iconColor: 'text-blue-300',
           animate: true,
         };
-      case 'local':
-        return {
-          icon: CloudOff,
-          text: 'Pendiente',
-          bgColor: 'bg-amber-500/20',
-          borderColor: 'border-amber-400/50',
-          textColor: 'text-amber-100',
-          iconColor: 'text-amber-200',
-          animate: false,
-        };
       case 'error':
         return {
           icon: AlertTriangle,
@@ -91,15 +85,13 @@ export const SyncStatusIndicator: React.FC = () => {
   const Icon = config.icon;
 
   const timeString =
-    syncStatus === 'local'
-      ? 'Guardado en este equipo. Falta confirmar el envío.'
-      : syncStatus === 'saved'
-        ? 'El servidor confirmó el guardado.'
-        : syncStatus === 'saving'
-          ? 'Enviando cambios al servidor…'
-          : lastSyncTime
-            ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-            : 'Esperando conexión…';
+    syncStatus === 'saved'
+      ? 'El servidor confirmó el guardado.'
+      : syncStatus === 'saving'
+        ? 'Enviando cambios al servidor…'
+        : lastSyncTime
+          ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+          : 'Esperando conexión…';
 
   const ariaLabel = `${config.text}: ${timeString}`;
 

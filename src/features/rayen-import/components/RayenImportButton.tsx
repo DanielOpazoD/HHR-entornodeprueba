@@ -19,7 +19,6 @@ import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
 import { useLocalSyncQueue } from './useLocalSyncQueue';
 import { SYNC_TONE } from './syncTone';
-import { RayenSyncStatusLine } from './RayenSyncStatusLine';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { formatRayenLastSync, rayenPrimaryActionLabel } from './rayenSyncPresentation';
 import type {
@@ -108,9 +107,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
   const [reviewDay, setReviewDay] = React.useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [connectionMonitorOpen, setConnectionMonitorOpen] = React.useState(false);
-  const { attention, hasDetails, details } = useLocalSyncQueue(
-    connectionMonitorOpen ? 'details' : 'summary'
-  );
+  const details = useLocalSyncQueue(connectionMonitorOpen);
   const [staffingReviewOpen, setStaffingReviewOpen] = React.useState(false);
   const historyTriggerRef = React.useRef<HTMLButtonElement>(null);
   const sync = useRayenImport(selectedDate);
@@ -249,12 +246,15 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
     onAutoStartHandled,
   });
   const pendingChangeCount = isPreviewOpen && !sync.result ? countReviewChanges(sync.diff) : 0;
+  const retry = !syncDisabled && !syncBusy && flowStatus.executionStage?.type === 'failed';
   const primaryActionLabel =
     pendingChangeCount > 0
       ? `Revisar ${pendingChangeCount} cambio${pendingChangeCount === 1 ? '' : 's'}`
       : isPreviewOpen && sync.result
         ? 'Revisar conflictos'
-        : rayenPrimaryActionLabel(extension.connection, mainWorking);
+        : retry
+          ? 'Volver a sincronizar'
+          : rayenPrimaryActionLabel(extension.connection, mainWorking);
 
   if (reviewDay && reviewDay !== historyTargetDate) setReviewDay(null);
   if (useChangedOnRender([staffingProposal]) && !staffingProposal) setStaffingReviewOpen(false);
@@ -309,43 +309,38 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           extension={extension}
           working={working}
           syncQueueDetail={
-            hasDetails ? (
+            connectionMonitorOpen ? (
               <React.Suspense fallback={null}>
                 <RayenSyncQueueDetails {...details} working={working} isAdmin={isAdmin} />
               </React.Suspense>
             ) : null
           }
           lastSyncLine={
-            <RayenSyncStatusLine
-              pending={working ? null : attention}
-              onOpen={() => setConnectionMonitorOpen(true)}
-            >
-              {offerReview ? (
-                <button
-                  type="button"
-                  onClick={() => startTransition(() => setReviewDay(historyTargetDate))}
-                  className="flex h-4 w-full items-center justify-between gap-1 rounded text-[10px] font-medium text-slate-600 hover:bg-teal-50"
-                  data-testid="rayen-resolve"
-                >
-                  {cases.length === 1 ? '1 situación' : cases.length + ' situaciones'}{' '}
-                  <span className="font-bold text-teal-800 underline underline-offset-2">
-                    Resolver
-                  </span>
-                </button>
-              ) : (
-                <RayenImportFlowStatus
-                  {...flowStatus}
-                  viewModel={viewModel}
-                  quietPartial={
-                    !!persistedSync?.coverage?.issues?.length ||
-                    !!history.find(e => e.id === persistedSync?.runId)?.structuralReview?.issues
-                      ?.length
-                  }
-                  technicalDetail={isAdmin ? sync.errorTechnicalDetail : null}
-                  compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
-                />
-              )}
-            </RayenSyncStatusLine>
+            offerReview ? (
+              <button
+                type="button"
+                onClick={() => startTransition(() => setReviewDay(historyTargetDate))}
+                className="flex h-4 w-full items-center justify-between gap-1 rounded text-[10px] font-medium text-slate-600 hover:bg-teal-50"
+                data-testid="rayen-resolve"
+              >
+                {cases.length === 1 ? '1 situación' : cases.length + ' situaciones'}{' '}
+                <span className="font-bold text-teal-800 underline underline-offset-2">
+                  Resolver
+                </span>
+              </button>
+            ) : (
+              <RayenImportFlowStatus
+                {...flowStatus}
+                viewModel={viewModel}
+                quietPartial={
+                  !!persistedSync?.coverage?.issues?.length ||
+                  !!history.find(e => e.id === persistedSync?.runId)?.structuralReview?.issues
+                    ?.length
+                }
+                technicalDetail={isAdmin ? sync.errorTechnicalDetail : null}
+                compactFallback={lastSync ? `Última ${lastSync}` : 'Aún sin sincronizar hoy'}
+              />
+            )
           }
           open={connectionMonitorOpen}
           onOpenChange={setConnectionMonitorOpen}
@@ -409,11 +404,13 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
                 ? 'Espera a que termine la lectura clínica en curso.'
                 : !extension.canSync && !checking
                   ? extension.message
-                  : 'Sincronizar con Eloísa')
+                  : retry
+                    ? 'Volver a sincronizar con Eloísa'
+                    : 'Sincronizar con Eloísa')
             }
             data-module="rayen-import"
             data-testid="rayen-import-button"
-            className={`inline-flex h-7 w-28 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
+            className={`inline-flex h-7 ${retry ? 'w-32' : 'w-28'} shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-teal-700 px-1.5 py-0 text-[10px] font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${
               syncBusy
                 ? 'disabled:cursor-progress'
                 : 'disabled:cursor-not-allowed disabled:opacity-70'

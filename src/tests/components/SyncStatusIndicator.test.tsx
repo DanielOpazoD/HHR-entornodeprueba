@@ -14,7 +14,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
 }));
 
 describe('layout SyncStatusIndicator', () => {
-  it.each(['idle', 'saved'] as const)(
+  it.each(['idle', 'saved', 'local'] as const)(
     'keeps a reserved right-bar slot when sync status is %s',
     syncStatus => {
       mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: null });
@@ -36,7 +36,7 @@ describe('layout SyncStatusIndicator', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it.each(['local', 'error'])('shows %s without an action to manage a queue', syncStatus => {
+  it.each(['error'])('shows %s without an action to manage a queue', syncStatus => {
     mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: null });
     render(<SyncStatusIndicator />);
     expect(screen.getByRole('status')).not.toHaveAccessibleName(/cola local/i);
@@ -47,7 +47,8 @@ describe('layout SyncStatusIndicator', () => {
     counts.conflict = 1;
     render(<SyncStatusIndicator />);
     counts.conflict = 0;
-    expect(screen.getByText('Pendiente')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByText(/Pendiente|Guardado/)).toBeNull();
   });
 
   it('uses the same reserved width while saving', () => {

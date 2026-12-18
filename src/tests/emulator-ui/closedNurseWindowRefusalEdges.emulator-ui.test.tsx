@@ -659,7 +659,7 @@ it('discards the refused note via one-step confirmation and keeps it on cancel',
     />
   );
   try {
-    fireEvent.click(screen.getByText('Cambios por revisar'));
+    fireEvent.click(screen.getByText('Recuperar ediciones'));
     fireEvent.click(screen.getByRole('button', { name: 'Descartar envío' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect((await tasks())[0].status).toBe('FAILED');

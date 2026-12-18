@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
 import { buildSyncQueueStats } from '@/features/rayen-import/hooks/syncQueueMonitorController';
-import { getLocalSyncStatus } from '@/features/rayen-import/components/localSyncPresentation';
 import { RayenSyncQueueDetails } from '@/features/rayen-import/components/RayenSyncQueueDetails';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
@@ -44,35 +43,26 @@ const project = (rows: SyncTask[]) => {
       refresh: async () => {},
     })
   );
-  return { stats, html, ...getLocalSyncStatus(stats) };
+  return { stats, html };
 };
 
 describe('unconfirmed queue visibility', () => {
-  it.each([
-    ['PENDING', 'Guardado pendiente'],
-    ['PROCESSING', 'Enviando'],
-  ] as const)('keeps an aged %s task visible with its current status', (status, label) => {
-    const result = project([task(status)]);
-    expect(result.attention).toBe('info');
-    expect(result.html).toContain('rayen-local-sync-details');
-    expect(result.html).toContain(label);
-  });
-  it('allows a fresh first attempt without an alert while retaining its detail', () => {
-    const result = project([{ ...task('PROCESSING'), timestamp: now - 9_999 }]);
-    expect(result.attention).toBeNull();
-    expect(result.html).toContain('Enviando');
-    expect(result.html).not.toContain('Reintentar');
-    expect(result.html).not.toContain('Descartar envío');
-  });
+  it.each(['PENDING', 'PROCESSING'] as const)(
+    'keeps %s internal even after a long wait',
+    status => {
+      const result = project([task(status)]);
+      expect(result.stats.pending).toBe(1);
+      expect(result.html).toBe('');
+    }
+  );
   it('counts each unconfirmed task once and keeps blocked and retired states separate', () => {
     const rows = (['PENDING', 'PROCESSING', 'FAILED', 'CONFLICT', 'RETIRED'] as const).map(
       (status, index) => ({ ...task(status), id: index + 1 })
     );
     const result = project(rows);
-    expect(result.attention).toBe('action');
     expect(result.stats).toMatchObject({ pending: 2, failed: 1, conflict: 1, retrying: 0 });
-    expect(result.html).toContain('Cambios por revisar');
-    expect(result.html).toContain('Enviando');
+    expect(result.html).toContain('Recuperar ediciones');
+    expect(result.html).not.toContain('Enviando');
     expect(result.html).not.toContain('por enviar');
   });
   it('preserves retry age and operational budgets during an active send', () => {
@@ -102,7 +92,6 @@ describe('unconfirmed queue visibility', () => {
   });
   it('no longer needs send detail after confirmation removes the task', () => {
     const result = project([]);
-    expect(result.attention).toBeNull();
     expect(result.html).not.toContain('rayen-local-sync-details');
   });
 });

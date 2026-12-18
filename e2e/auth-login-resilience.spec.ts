@@ -451,7 +451,11 @@ test.describe('Auth login resilience matrix', () => {
     });
     await page.goto(`/census?date=${date}`);
     await expect(page.getByTestId('census-table')).toBeVisible();
-    await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
+    await expect(
+      page.getByRole('button', { name: /Guardado pendiente|Ver cola local/ })
+    ).toHaveCount(0);
+    await page.getByTestId('rayen-connection-monitor-trigger').click();
+    await page.getByText('Recuperar ediciones', { exact: true }).click();
     const detail = page.getByTestId('rayen-local-sync-details');
     await expect(detail.getByText('Sesión cerrada', { exact: true })).toBeVisible();
     await expect(detail.getByText(/Este envío quedó pendiente al cerrar sesión/)).toBeVisible();

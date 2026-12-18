@@ -5,11 +5,7 @@ import type {
   SyncQueueStats,
 } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { discardQuarantinedSyncTask, retryQuarantinedSyncTask } from '@/services/storage/sync';
-import {
-  getLocalSyncStatus,
-  listQuarantinedOperations,
-  targetLabelFromKey,
-} from './localSyncPresentation';
+import { listQuarantinedOperations } from './localSyncPresentation';
 import { SYNC_TONE, SYNC_TONE_ICON } from './syncTone';
 
 // A stopped send does not resume alone (SAVE-01): its guidance and discard decisions take the action
@@ -44,7 +40,12 @@ export const RayenSyncQueueDetails: React.FC<{
       .filter(view => operations.some(op => op.id === view.id && op.projectionReleased))
       .map(view => view.id)
   );
-  const { stopped, unavailable, hasDetails } = getLocalSyncStatus(stats);
+  const stopped = stats.failed + stats.conflict;
+  const unavailable =
+    stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable';
+  const more = pagination?.hasMore && stopped > blocked.length + audit.length;
+  // Keep the disclosure mounted while the next page of edits is loading.
+  if (!unavailable && !blocked.length && !(pagination && stopped > audit.length)) return null;
   const run = async (id: number, action: (taskId: number) => Promise<boolean>) => {
     setBusy(true);
     setActionFailed(false);
@@ -59,153 +60,129 @@ export const RayenSyncQueueDetails: React.FC<{
     }
   };
   return (
-    <>
-      {hasDetails && (
-        <section
-          className="mt-3 border-t border-slate-100 pt-2 text-[11px]"
-          data-testid="rayen-local-sync-details"
-          aria-label="Guardado local"
-        >
-          {unavailable ? (
-            <p>Guardado por comprobar</p>
-          ) : stopped > audit.length ? (
-            <p className="font-semibold text-slate-600">Cambios por revisar</p>
-          ) : null}
-          {audit.map(op => (
-            <p key={op.id}>
-              {targetLabelFromKey(op.key, op.type)} · Vuelve a sincronizar con Eloísa.
-            </p>
-          ))}
-          {unavailable && (
-            <p className={`mt-1 ${SYNC_TONE.review.text}`}>
-              Envíos por comprobar. Vuelve a abrir este panel.
-            </p>
-          )}
-          {stats.pending > 0 && (
-            <p className="text-slate-500">
-              {operations.some(op => op.status === 'PROCESSING')
-                ? 'Enviando'
-                : 'Guardado pendiente'}
-            </p>
-          )}
-          <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-            {blocked.map(operation => {
-              const canDiscard = operation.canRetire;
-              const canRetry =
-                operation.recovery === 'retry' || operation.recovery === 'review_authorization';
-              return (
-                <li key={operation.id} className="flex items-center justify-between gap-2">
-                  <span className={`min-w-0 flex-1 ${stoppedSendText}`}>
-                    <StoppedSendIcon
-                      size={11}
-                      className="mr-1 inline align-[-1px]"
-                      aria-hidden="true"
-                    />
-                    {operation.targetLabel}
-                    <span className="block text-[10px] text-slate-500">
-                      {!releasedIds.has(operation.id)
-                        ? operation.categoryLabel
-                        : operation.code === 'session_owner_logged_out'
-                          ? 'Sesión cerrada'
-                          : 'Sin copia local'}
+    <details
+      className="mt-3 border-t border-slate-100 pt-2 text-[11px]"
+      data-testid="rayen-local-sync-details"
+      aria-label="Recuperar ediciones"
+    >
+      <summary className="cursor-pointer font-medium text-slate-600">Recuperar ediciones</summary>
+      {unavailable && <p>Lectura de ediciones interrumpida. Vuelve a abrir este panel.</p>}
+      <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
+        {blocked.map(operation => {
+          const canDiscard = operation.canRetire;
+          const canRetry =
+            operation.recovery === 'retry' || operation.recovery === 'review_authorization';
+          return (
+            <li key={operation.id} className="flex items-center justify-between gap-2">
+              <span className={`min-w-0 flex-1 ${stoppedSendText}`}>
+                <StoppedSendIcon
+                  size={11}
+                  className="mr-1 inline align-[-1px]"
+                  aria-hidden="true"
+                />
+                {operation.targetLabel}
+                <span className="block text-[10px] text-slate-500">
+                  {!releasedIds.has(operation.id)
+                    ? operation.categoryLabel
+                    : operation.code === 'session_owner_logged_out'
+                      ? 'Sesión cerrada'
+                      : 'Sin copia local'}
+                </span>
+                {releasedIds.has(operation.id) ? (
+                  <span className={`block text-[10px] ${stoppedSendText}`}>
+                    {operation.code === 'session_owner_logged_out'
+                      ? 'Este envío quedó pendiente al cerrar sesión. '
+                      : 'Este envío perdió su copia local. '}
+                    No se puede reenviar: revisa el censo compartido y vuelve a ingresar a mano lo
+                    que falte antes de descartarlo.
+                  </span>
+                ) : (
+                  operation.recovery === 'review_base' && (
+                    <span className={`block text-[10px] ${stoppedSendText}`}>
+                      Los cambios siguen guardados en este equipo. Solicita su revisión antes de
+                      reenviarlos.
                     </span>
-                    {releasedIds.has(operation.id) ? (
-                      <span className={`block text-[10px] ${stoppedSendText}`}>
-                        {operation.code === 'session_owner_logged_out'
-                          ? 'Este envío quedó pendiente al cerrar sesión. '
-                          : 'Este envío perdió su copia local. '}
-                        No se puede reenviar: revisa el censo compartido y vuelve a ingresar a mano
-                        lo que falte antes de descartarlo.
-                      </span>
-                    ) : (
-                      operation.recovery === 'review_base' && (
-                        <span className={`block text-[10px] ${stoppedSendText}`}>
-                          Los cambios siguen guardados en este equipo. Solicita su revisión antes de
-                          reenviarlos.
-                        </span>
-                      )
-                    )}
-                    {operation.recovery === 'review_authorization' && (
-                      <span className={`block text-[10px] ${stoppedSendText}`}>
-                        {operation.retryGuidance}
-                      </span>
-                    )}
-                    {operation.recovery === 'editing_window_closed' && (
-                      <span className={`block text-[10px] ${stoppedSendText}`}>
-                        {operation.guidance}
-                      </span>
-                    )}
-                    {isAdmin && (operation.code || operation.detail) && (
-                      <details className="text-[10px] text-slate-400">
-                        <summary>Detalle técnico</summary>
-                        {operation.code && <span>{operation.code}</span>}
-                        {operation.detail && <p>{operation.detail}</p>}
-                      </details>
-                    )}
+                  )
+                )}
+                {operation.recovery === 'review_authorization' && (
+                  <span className={`block text-[10px] ${stoppedSendText}`}>
+                    {operation.retryGuidance}
                   </span>
+                )}
+                {operation.recovery === 'editing_window_closed' && (
+                  <span className={`block text-[10px] ${stoppedSendText}`}>
+                    {operation.guidance}
+                  </span>
+                )}
+                {isAdmin && (operation.code || operation.detail) && (
+                  <details className="text-[10px] text-slate-400">
+                    <summary>Detalle técnico</summary>
+                    {operation.code && <span>{operation.code}</span>}
+                    {operation.detail && <p>{operation.detail}</p>}
+                  </details>
+                )}
+              </span>
 
-                  <span className="flex flex-col items-end gap-1">
-                    {confirmingDiscard === operation.id ? (
-                      <span className="text-right">
-                        Estos cambios no se enviarán.{' '}
-                        <button
-                          type="button"
-                          onClick={() => void run(operation.id, discardQuarantinedSyncTask)}
-                          disabled={working || busy}
-                          className={discardButton}
-                        >
-                          Sí, descartar envío
-                        </button>{' '}
-                        <button type="button" onClick={() => setConfirmingDiscard(null)}>
-                          Cancelar
-                        </button>
-                      </span>
-                    ) : (
-                      <>
-                        {canDiscard && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmingDiscard(operation.id)}
-                            disabled={working || busy}
-                            className={discardButton}
-                          >
-                            Descartar envío
-                          </button>
-                        )}
-                        {canRetry && (
-                          <button
-                            type="button"
-                            onClick={() => void run(operation.id, retryQuarantinedSyncTask)}
-                            disabled={working || busy}
-                            className="text-teal-700 disabled:opacity-50"
-                          >
-                            Reintentar
-                          </button>
-                        )}
-                      </>
-                    )}
+              <span className="flex flex-col items-end gap-1">
+                {confirmingDiscard === operation.id ? (
+                  <span className="text-right">
+                    Estos cambios no se enviarán.{' '}
+                    <button
+                      type="button"
+                      onClick={() => void run(operation.id, discardQuarantinedSyncTask)}
+                      disabled={working || busy}
+                      className={discardButton}
+                    >
+                      Sí, descartar envío
+                    </button>{' '}
+                    <button type="button" onClick={() => setConfirmingDiscard(null)}>
+                      Cancelar
+                    </button>
                   </span>
-                </li>
-              );
-            })}
-          </ul>
-          {pagination?.hasMore && stopped > blocked.length + audit.length && (
-            <button
-              type="button"
-              onClick={pagination.onShowMore}
-              disabled={working || busy}
-              className="mt-1 text-teal-700 disabled:opacity-50"
-            >
-              Ver más cambios
-            </button>
-          )}
-          {actionFailed && (
-            <p className={`mt-1 ${stoppedSendText}`} role="status">
-              El envío sigue pendiente; vuelve a intentar o revisa el detalle.
-            </p>
-          )}
-        </section>
+                ) : (
+                  <>
+                    {canDiscard && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingDiscard(operation.id)}
+                        disabled={working || busy}
+                        className={discardButton}
+                      >
+                        Descartar envío
+                      </button>
+                    )}
+                    {canRetry && (
+                      <button
+                        type="button"
+                        onClick={() => void run(operation.id, retryQuarantinedSyncTask)}
+                        disabled={working || busy}
+                        className="text-teal-700 disabled:opacity-50"
+                      >
+                        Reintentar
+                      </button>
+                    )}
+                  </>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {more && (
+        <button
+          type="button"
+          onClick={pagination.onShowMore}
+          disabled={working || busy}
+          className="mt-1 text-teal-700 disabled:opacity-50"
+        >
+          Ver más cambios
+        </button>
       )}
-    </>
+      {actionFailed && (
+        <p className={`mt-1 ${stoppedSendText}`} role="status">
+          El cambio no se guardó. Vuelve a intentarlo.
+        </p>
+      )}
+    </details>
   );
 };

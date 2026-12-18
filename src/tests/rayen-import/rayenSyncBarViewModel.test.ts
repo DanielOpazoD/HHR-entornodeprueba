@@ -299,7 +299,7 @@ describe('buildRayenSyncBarViewModel', () => {
 
     expect(model).toMatchObject({
       phase: 'action',
-      label: 'Sincronización por completar',
+      label: 'Sincronización interrumpida',
       detail: 'La captura agotó el tiempo.',
     });
   });
