@@ -18,8 +18,6 @@ export interface ResolveCensusOperationalStateInput {
   syncStatus: SyncStatus;
   hasRecord: boolean;
   isAuthenticated: boolean;
-  queuedFailedCount?: number;
-  queuedConflictCount?: number;
 }
 
 export interface CensusOperationalState {
@@ -37,13 +35,10 @@ export const resolveCensusOperationalState = ({
   syncStatus,
   hasRecord,
   isAuthenticated,
-  queuedFailedCount = 0,
-  queuedConflictCount = 0,
 }: ResolveCensusOperationalStateInput): CensusOperationalState => {
   const issue = resolveSyncIssue(
     syncStatus === 'error',
-    { failed: queuedFailedCount, conflict: queuedConflictCount },
-    'El censo local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de tomar el estado como definitivo.'
+    'Comprueba tu conexión y vuelve a sincronizar el censo.'
   );
   if (issue) return { ...issue, phase: 'error', isSettled: false, shouldShowBanner: true };
 

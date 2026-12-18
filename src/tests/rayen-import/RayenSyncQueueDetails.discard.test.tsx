@@ -54,7 +54,7 @@ const openPanel = async () => {
     view.rerender(<RayenSyncQueueDetails {...props} working={false} refresh={refresh} />);
   };
   const view = render(<RayenSyncQueueDetails {...initial} working={false} refresh={refresh} />);
-  fireEvent.click(screen.getByText('Guardado local · 1 por revisar'));
+  fireEvent.click(screen.getByText('Cambios por revisar'));
   return view;
 };
 
@@ -72,9 +72,7 @@ it('deletes the blocked send on one-step confirmation without rendering a discar
   expect(screen.queryByText('Envíos descartados')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Descartar envío' }));
   fireEvent.click(screen.getByRole('button', { name: 'Sí, descartar envío' }));
-  await waitFor(() =>
-    expect(screen.queryByText('Guardado local · 1 por revisar')).not.toBeInTheDocument()
-  );
+  await waitFor(() => expect(screen.queryByText('Cambios por revisar')).not.toBeInTheDocument());
   expect(screen.queryByText('Envíos descartados')).not.toBeInTheDocument();
   expect(await hospitalDB.syncQueue.get(id)).toBeUndefined();
 });
@@ -88,5 +86,5 @@ it('keeps the failed send visible when its discard cannot be persisted', async (
   fireEvent.click(screen.getByRole('button', { name: 'Sí, descartar envío' }));
   await screen.findByText(/El envío sigue pendiente/);
   expect(await hospitalDB.syncQueue.get(id)).toEqual({ ...task, id });
-  expect(screen.getByText('Guardado local · 1 por revisar')).toBeVisible();
+  expect(screen.getByText('Cambios por revisar')).toBeVisible();
 });

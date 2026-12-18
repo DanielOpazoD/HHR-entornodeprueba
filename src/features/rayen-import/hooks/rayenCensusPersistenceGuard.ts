@@ -12,6 +12,16 @@ import {
   type StructuralConflict,
 } from './rayenStructuralConvergence';
 
+// The audit must be confirmed in its own run. It must never queue behind the next capture.
+export const rayenCheckpointOptions = (baseRecord: DailyRecord) =>
+  ({
+    baseRecord,
+    historyPolicy: 'skip',
+    requireAtomicCas: true,
+    requireConfirmedRecord: true,
+    requireRemoteAuthorityFirst: true,
+  }) as const;
+
 export interface RayenCensusPersistencePayload {
   record: DailyRecord;
   result: DailyRecordWriteResult | null;

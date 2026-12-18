@@ -118,7 +118,7 @@ const failureReasonLabel: Record<RayenSyncFailureReason, string> = {
   snapshot_error: 'Eloísa todavía no entregó la lectura',
   apply_unauthorized: 'La sesión no tiene permiso para guardar',
   apply_conflict: 'El censo cambió durante el guardado',
-  apply_failed: 'El censo de Eloísa todavía no se aplicó',
+  apply_failed: 'No se confirmó la sincronización. Vuelve a sincronizar el censo.',
 };
 export const rayenFailureReasonLabel = (reason?: RayenSyncFailureReason): string =>
   reason && Object.hasOwn(failureReasonLabel, reason)

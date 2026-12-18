@@ -12,8 +12,6 @@ import {
 } from './rayenSyncPresentation';
 import { RayenSyncClinicalSection } from './RayenSyncHistorySections';
 import { RayenSyncSessionReportButton } from './RayenSyncSessionReportButton';
-import { RayenSyncIssueActions } from './RayenSyncIssueActions';
-import { rayenSyncTechnicalCode } from './rayenSyncIssueSupport';
 import { SYNC_TONE, SYNC_TONE_ICON, SYNC_TONE_INFO_VARIANT } from './syncTone';
 
 interface RayenSyncHistoryModalProps {
@@ -146,17 +144,6 @@ const HistoryEvent: React.FC<{
                 {outcome.detail}
               </p>
             )}
-          {(event.status === 'failed' ||
-            (event.status === 'partial' &&
-              !event.coverage?.issues?.length &&
-              !event.structuralReview?.issues?.length)) && (
-            <RayenSyncIssueActions
-              code={rayenSyncTechnicalCode(
-                'run',
-                event.status === 'failed' ? (event.failureReason ?? 'unspecified') : 'partial'
-              )}
-            />
-          )}
         </RayenSyncClinicalSection>
       )}
     </li>

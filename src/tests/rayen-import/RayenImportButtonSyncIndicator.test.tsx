@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from '@/features/rayen-import/components/syncTone';
 import { mocks, resetRayenButton, createRayenImportState } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
@@ -48,12 +47,10 @@ describe('RayenImportButton sync indicator', () => {
     );
   });
 
-  it('uses a neutral processing indicator instead of a warning tone while synchronizing', () => {
+  it('does not attach a pending save badge to the Eloísa history while synchronizing', () => {
     render(<RayenImportButton />);
-
-    const indicator = screen.getByTestId('rayen-sync-history-indicator');
-    expect(indicator).not.toHaveAttribute('data-tone');
-    expect(indicator).toHaveClass(SYNC_TONE_INFO_VARIANT.idle.dot);
-    expect(indicator).not.toHaveClass(SYNC_TONE.review.dot, SYNC_TONE.action.dot, 'animate-pulse');
+    expect(screen.getByTestId('rayen-sync-history-button')).toBeVisible();
+    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardado pendiente · Ver detalle' })).toBeNull();
   });
 });

@@ -18,7 +18,7 @@ import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealt
 import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
 import { useLocalSyncQueue } from './useLocalSyncQueue';
-import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
+import { SYNC_TONE } from './syncTone';
 import { RayenSyncStatusLine } from './RayenSyncStatusLine';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { formatRayenLastSync, rayenPrimaryActionLabel } from './rayenSyncPresentation';
@@ -364,16 +364,6 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
             className="relative inline-flex size-7 min-h-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
             <History size={14} aria-hidden="true" />
-            {attention && (
-              <span
-                className={`absolute -right-0.5 -top-0.5 size-2 rounded-full border border-white ${
-                  working ? SYNC_TONE_INFO_VARIANT.idle.dot : SYNC_TONE[attention].dot
-                }`}
-                data-tone={working ? undefined : attention}
-                data-testid="rayen-sync-history-indicator"
-                aria-hidden="true"
-              />
-            )}
           </button>
           <button
             type="button"

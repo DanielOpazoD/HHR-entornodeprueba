@@ -8,7 +8,7 @@ import { Cloud, CloudOff, RefreshCw, AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
-import { requestOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEvent';
+import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 
 const SYNC_STATUS_IDLE_SLOT_CLASS =
   'hidden sm:flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border border-transparent px-0 py-0 text-[10px] font-semibold uppercase tracking-wider invisible';
@@ -17,7 +17,10 @@ const SYNC_STATUS_ACTIVE_SLOT_CLASS =
   'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-normal transition-colors duration-200';
 
 export const SyncStatusIndicator: React.FC = () => {
-  const { syncStatus, lastSyncTime } = useDailyRecordStatus();
+  const { syncStatus: current, lastSyncTime } = useDailyRecordStatus();
+  const { failed, conflict } = useSyncQueueAlertCounts();
+  const syncStatus =
+    (failed || conflict) && (current === 'saved' || current === 'idle') ? 'local' : current;
 
   if (syncStatus === 'idle' || (syncStatus === 'saved' && !lastSyncTime)) {
     return (
@@ -98,32 +101,7 @@ export const SyncStatusIndicator: React.FC = () => {
             ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
             : 'Esperando conexión…';
 
-  const isActionable = syncStatus === 'local' || syncStatus === 'error';
-  const ariaLabel = isActionable
-    ? `${config.text}: ${timeString} Abrir cola local de sincronización`
-    : `${config.text}: ${timeString}`;
-
-  if (isActionable) {
-    return (
-      <button
-        type="button"
-        onClick={requestOpenLocalSyncQueue}
-        className={clsx(
-          SYNC_STATUS_ACTIVE_SLOT_CLASS,
-          'cursor-pointer hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80',
-          config.bgColor,
-          config.borderColor,
-          config.textColor
-        )}
-        title={`${timeString} Haz clic para revisar la cola local.`}
-        aria-label={ariaLabel}
-        data-testid="sync-status-indicator-slot"
-      >
-        <Icon size={12} className={clsx(config.iconColor, config.animate && 'animate-spin')} />
-        <span className="hidden sm:inline">{config.text}</span>
-      </button>
-    );
-  }
+  const ariaLabel = `${config.text}: ${timeString}`;
 
   return (
     <div

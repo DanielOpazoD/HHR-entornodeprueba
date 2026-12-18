@@ -19,6 +19,9 @@ export const RayenSyncStructuralReviewDetail: React.FC<RayenSyncStructuralReview
   review,
   censusDate,
 }) => {
+  // A rejected run has no patient or bed. Its code belongs in the technical report.
+  if (review?.issues?.length === 1 && review.issues[0]?.reason === 'structural-write-rejected')
+    return null;
   const details = presentRayenStructuralReviewDetails(review);
   const deferredHistoricalAdmissionNote = presentRayenDeferredHistoricalAdmissionNote(review);
   if (details.length === 0 && !deferredHistoricalAdmissionNote) return null;

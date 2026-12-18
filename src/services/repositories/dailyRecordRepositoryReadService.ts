@@ -94,15 +94,11 @@ export const getLocalForDateWithMeta = async (
   date: string
 ): Promise<LocalDailyRecordReadResult> => {
   const record = await getLocalForDate(date);
-  const { writeState, hasPendingWritesForDate } = await readDailyRecordQueueState(
-    date,
-    record?.lastUpdated
-  );
+  const state = await readDailyRecordQueueState(date, record?.lastUpdated);
   return {
     record,
-    hasPendingWrites: writeState === 'active',
-    hasPendingWritesForDate,
-    writeState,
+    hasPendingWrites: state.writeState === 'active',
+    ...state,
   };
 };
 

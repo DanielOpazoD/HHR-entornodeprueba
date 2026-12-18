@@ -156,6 +156,24 @@ export const RayenSyncClinicalSection: React.FC<{
           Reporte técnico
         </summary>
         <TechnicalMetadata event={event} />
+        {(event.status === 'failed' ||
+          (event.status === 'partial' &&
+            !event.coverage?.issues?.length &&
+            !event.structuralReview?.issues?.length)) && (
+          <RayenSyncIssueActions
+            code={rayenSyncTechnicalCode(
+              'run',
+              event.status === 'failed' ? (event.failureReason ?? 'unspecified') : 'partial'
+            )}
+          />
+        )}
+        {event.structuralReview?.issues?.some(
+          issue => issue.reason === 'structural-write-rejected'
+        ) && (
+          <RayenSyncIssueActions
+            code={rayenSyncTechnicalCode('census', 'structural-write-rejected')}
+          />
+        )}
         {event.coverage?.issues?.some(isNewbornBedHistoryIssue) && (
           <RayenSyncIssueActions
             code={rayenSyncTechnicalCode('bed_history', 'source_unavailable')}

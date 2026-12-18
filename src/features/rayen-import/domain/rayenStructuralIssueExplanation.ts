@@ -14,8 +14,7 @@ export const explainRayenStructuralIssue = (reason: RayenSyncStructuralIssueReas
     return {
       title: 'Guardado del censo no confirmado',
       meaning: 'El intento se detuvo al guardar los cambios del censo; la fase clínica no comenzó.',
-      action:
-        'Revisa la categoría técnica del detalle. Si se repite, copia el informe de sincronización.',
+      action: 'Vuelve a sincronizar el censo.',
     };
   }
   if (

@@ -1,7 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
-import { requestOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEvent';
 
 export interface OperationalSyncBannerProps {
   visible: boolean;
@@ -10,8 +9,6 @@ export interface OperationalSyncBannerProps {
   severity: 'info' | 'warning' | 'error';
   phase?: string;
   testId?: string;
-  showLocalQueueAction?: boolean;
-  onOpenLocalQueue?: () => void;
 }
 
 export const OperationalSyncBanner: React.FC<OperationalSyncBannerProps> = ({
@@ -21,15 +18,12 @@ export const OperationalSyncBanner: React.FC<OperationalSyncBannerProps> = ({
   severity,
   phase,
   testId = 'census-operational-state-banner',
-  showLocalQueueAction = false,
-  onOpenLocalQueue = requestOpenLocalSyncQueue,
 }) => {
   if (!visible) {
     return null;
   }
 
   const isError = severity === 'error';
-  const showQueueButton = showLocalQueueAction || isError;
 
   return (
     <div
@@ -48,32 +42,14 @@ export const OperationalSyncBanner: React.FC<OperationalSyncBannerProps> = ({
         <span className="font-bold">{label}</span>
         <span className="ml-2">{message}</span>
       </div>
-      {(showQueueButton || isError) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {showQueueButton && (
-            <button
-              type="button"
-              onClick={onOpenLocalQueue}
-              className={clsx(
-                'rounded-md border bg-white px-2.5 py-1 text-xs font-semibold transition-colors',
-                isError
-                  ? 'border-red-300 text-red-800 hover:bg-red-100'
-                  : 'border-amber-300 text-amber-900 hover:bg-amber-100'
-              )}
-            >
-              Ver cola local
-            </button>
-          )}
-          {isError && (
-            <button
-              type="button"
-              onClick={() => defaultBrowserWindowRuntime.reload()}
-              className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100"
-            >
-              Recargar
-            </button>
-          )}
-        </div>
+      {isError && (
+        <button
+          type="button"
+          onClick={() => defaultBrowserWindowRuntime.reload()}
+          className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100"
+        >
+          Recargar
+        </button>
       )}
     </div>
   );

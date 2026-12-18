@@ -33,16 +33,31 @@ describe('RayenImportButton feedback', () => {
     });
   });
 
-  it('refreshes the standalone queue and stops reading details on close', async () => {
-    const { LocalSyncQueueModal } =
-      await import('@/features/rayen-import/components/LocalSyncQueueModal');
-    const refresh = vi.fn();
-    useSyncQueueMonitor.mockReturnValue({ stats: EMPTY_SYNC_QUEUE_STATS, operations: [], refresh });
-    const view = render(<LocalSyncQueueModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
-    expect(refresh).toHaveBeenCalledOnce();
-    view.rerender(<LocalSyncQueueModal isOpen={false} onClose={vi.fn()} />);
-    expect(useSyncQueueMonitor).toHaveBeenLastCalledWith({ enabled: false, operationLimit: 0 });
+  it('offers a fresh sync for an old audit conflict without exposing a queue or a discard action', async () => {
+    useSyncQueueMonitor.mockReturnValue({
+      stats: { ...EMPTY_SYNC_QUEUE_STATS, conflict: 1 },
+      operations: [
+        {
+          id: 2,
+          type: 'UPDATE_DAILY_RECORD',
+          status: 'CONFLICT',
+          key: 'daily:2026-10-22',
+          lastErrorCode: 'daily_record_field_changed_elsewhere',
+          syncContract: { changedPaths: ['rayenSyncHistory', 'rayenSync'] },
+        },
+      ],
+      refresh: vi.fn(),
+    });
+    render(<RayenImportButton />);
+    await clickLazyControl(
+      screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
+    );
+    expect(await screen.findByText(/Vuelve a sincronizar con Eloísa/)).toBeVisible();
+    expect(
+      screen.queryByText(
+        /cola local|Descartar envío|Reintentar|daily_record_field_changed_elsewhere/i
+      )
+    ).toBeNull();
   });
 
   it('shows failed CUDYR archive sends in the Eloísa panel without a floating queue chip', async () => {
@@ -74,15 +89,11 @@ describe('RayenImportButton feedback', () => {
     });
     render(<RayenImportButton />);
     expect(screen.queryByTestId('sync-queue-status-chip')).not.toBeInTheDocument();
-    // Stopped sends do not resume alone: the history mark takes the action level (SAVE-01).
-    expect(screen.getByTestId('rayen-sync-history-indicator')).toHaveAttribute(
-      'data-tone',
-      'action'
-    );
+    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
     await clickLazyControl(
       screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
     );
-    expect(await screen.findByText('Guardado local · 2 por revisar')).toBeInTheDocument();
+    expect(await screen.findByText('Cambios por revisar')).toBeInTheDocument();
     expect(screen.getAllByText('Archivo CUDYR')).toHaveLength(2);
     expect(screen.queryByText('Registro del censo')).not.toBeInTheDocument();
     expect(mocks.triggerImport).not.toHaveBeenCalled();
@@ -114,7 +125,7 @@ describe('RayenImportButton feedback', () => {
     await clickLazyControl(
       screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
     );
-    expect(await screen.findByText('Guardado local · 1 por revisar')).toBeInTheDocument();
+    expect(await screen.findByText('Cambios por revisar')).toBeInTheDocument();
     expect(screen.queryByText('Detalle técnico') !== null).toBe(isAdmin);
   });
 
@@ -125,13 +136,12 @@ describe('RayenImportButton feedback', () => {
       refresh: vi.fn(),
     });
     render(<RayenImportButton />);
-    // Retries go out by themselves: informative, never the action level.
-    expect(screen.getByTestId('rayen-sync-history-indicator')).toHaveAttribute('data-tone', 'info');
+    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
     await clickLazyControl(
       screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
     );
-    expect(await screen.findByText('Guardado local · 2 por enviar')).toBeInTheDocument();
-    expect(screen.getByText('2 reintentando.')).toBeInTheDocument();
+    expect(await screen.findByText('Guardado pendiente')).toBeInTheDocument();
+    expect(screen.queryByText(/por enviar|en cola|reintentando/i)).toBeNull();
     expect(mocks.triggerImport).not.toHaveBeenCalled();
   });
 
@@ -162,16 +172,14 @@ describe('RayenImportButton feedback', () => {
       await clickLazyControl(
         screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
       );
-      expect(
-        await screen.findByText('Guardado local · 24 por enviar · 1 por revisar')
-      ).toBeVisible();
+      expect(await screen.findByText('Cambios por revisar')).toBeVisible();
       expect(screen.queryByText('Censo del 22-10-2026')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más envíos' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más cambios' }));
       expect(screen.queryByText('Censo del 22-10-2026')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver más envíos' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ver más cambios' }));
       expect(screen.getByText('Censo del 22-10-2026')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Descartar envío' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Ver más envíos' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Ver más cambios' })).not.toBeInTheDocument();
       expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 13 });
       expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 25 });
       expect(useSyncQueueMonitor).toHaveBeenCalledWith({ enabled: true, operationLimit: 37 });
@@ -192,14 +200,11 @@ describe('RayenImportButton feedback', () => {
     };
     useSyncQueueMonitor.mockReturnValue(queue);
     const { rerender } = render(<RayenImportButton />);
-    expect(screen.getByTestId('rayen-sync-history-indicator')).toHaveAttribute(
-      'data-tone',
-      'review'
-    );
+    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
     await clickLazyControl(
       screen.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })
     );
-    expect(await screen.findByText('Guardado local · por comprobar')).toBeInTheDocument();
+    expect(await screen.findByText('Guardado por comprobar')).toBeInTheDocument();
     expect(
       screen.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)
     ).toBeInTheDocument();
@@ -255,10 +260,7 @@ describe('RayenImportButton feedback', () => {
 
     render(<RayenImportButton />);
 
-    expect(screen.getByTestId('rayen-sync-history-indicator')).toHaveAttribute(
-      'data-tone',
-      'action'
-    );
+    expect(screen.queryByTestId('rayen-sync-history-indicator')).toBeNull();
     const notice = screen.getByTestId('rayen-import-error');
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getByRole('status')).toHaveTextContent('Sincronización por completar');

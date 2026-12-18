@@ -242,6 +242,32 @@ describe('synchronization issue navigation and shareable code', () => {
     );
   });
 
+  it('explains an unconfirmed run without inventing a patient or showing technical controls', () => {
+    show({
+      ...event,
+      status: 'failed',
+      coverage: undefined,
+      failureReason: 'apply_failed',
+      structuralReview: {
+        structureConfirmed: false,
+        historicalCorrectionsPending: false,
+        historicalCorrectionsRequireFreshCapture: false,
+        isolatedConflicts: 1,
+        issues: [{ reason: 'structural-write-rejected', bedId: null }],
+      },
+    });
+    expect(screen.getByText(/Vuelve a sincronizar el censo/)).toBeVisible();
+    expect(
+      screen.queryByText(
+        /Paciente no identificado|Cama no registrada|intento antiguo|Qué quedó pendiente en el censo/
+      )
+    ).toBeNull();
+    const code = screen.getByText('HHR-SYNC-1/census/structural-write-rejected');
+    expect(code).not.toBeVisible();
+    fireEvent.click(screen.getByText('Reporte técnico'));
+    expect(code).toBeVisible();
+  });
+
   it('keeps a selectable code when clipboard access fails and supports run-level failures', async () => {
     vi.stubGlobal('navigator', {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
@@ -253,6 +279,7 @@ describe('synchronization issue navigation and shareable code', () => {
       failureReason: 'extension_incompatible',
     });
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Reporte técnico'));
     fireEvent.click(
       screen.getByRole('button', { name: 'Copiar código HHR-SYNC-1/run/extension_incompatible' })
     );

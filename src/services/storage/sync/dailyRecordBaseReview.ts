@@ -2,6 +2,21 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { hasNurseEditingWindowClosed } from '@/utils/clinicalWallClock';
 import { canReleaseClosedWindowRefusals } from '@/shared/access/censusDayWriteAccessPolicy';
 
+// A new Eloísa capture can replace an obsolete sync stamp, never an edit to the census.
+export const isRayenAuditConflict = (
+  task: Pick<SyncTask, 'type' | 'status' | 'lastErrorCode' | 'syncContract' | 'projectionReleased'>
+): boolean => {
+  const paths = task.syncContract?.changedPaths;
+  return (
+    task.type === 'UPDATE_DAILY_RECORD' &&
+    task.status === 'CONFLICT' &&
+    !task.projectionReleased &&
+    task.lastErrorCode === 'daily_record_field_changed_elsewhere' &&
+    !!paths?.includes('rayenSyncHistory') &&
+    paths.every(path => path === 'rayenSyncHistory' || path === 'rayenSync')
+  );
+};
+
 /** An unchanged retry cannot recover the remote version its writer never had. */
 export const requiresDailyRecordBaseReview = (
   task: Pick<SyncTask, 'type' | 'status' | 'lastErrorCode' | 'error'>
