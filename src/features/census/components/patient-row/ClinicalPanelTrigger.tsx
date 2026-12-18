@@ -14,14 +14,12 @@ import {
   buildClinicalPanelKey,
   resolveClinicalPanelNavigation,
 } from '@/features/census/controllers/clinicalPanelNavigationController';
-import { canExploreClinicalPatient } from '@/features/census/controllers/clinicalExplorerController';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import {
   openClinicalPanel,
   useActiveClinicalPanel,
   useClinicalPanelOpener,
 } from './useActiveClinicalPanel';
-import { openClinicalExplorer } from '../clinical-explorer/clinicalExplorerStore';
 import { createRecoverablePanel, PanelModuleRetry } from './RecoverableClinicalPanelModule';
 import { DeferredHospitalizationReportsDialog } from '../DeferredHospitalizationReportsDialog';
 import {
@@ -209,29 +207,11 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
                 ...heading,
                 clinicalEpisodeId: episode,
                 encounterRouteHint,
-                canNavigatePrevious: navigation.previous !== null,
-                canNavigateNext: navigation.next !== null,
-                onNavigatePrevious: () => navigatePanel('previous'),
-                onNavigateNext: () => navigatePanel('next'),
-                onOpenHospitalizationReports: () => {
-                  setAreReportsOpen(true);
-                },
-                // The explorer lists main rows with Chilean RUT + episode; cribs and passport holders
-                // keep the drawer without a dead-end explorer trigger.
-                onOpenClinicalExplorer:
-                  censusDate &&
-                  triggerKey === bedId &&
-                  canExploreClinicalPatient({
-                    patientName,
-                    rut: patientRun,
-                    documentType: patientDocumentType,
-                    clinicalEpisodeId: episode,
-                  } as Parameters<typeof canExploreClinicalPatient>[0])
-                    ? () => {
-                        close();
-                        openClinicalExplorer({ censusDate, bedId });
-                      }
-                    : undefined,
+                onNavigatePrevious: navigation.previous
+                  ? () => navigatePanel('previous')
+                  : undefined,
+                onNavigateNext: navigation.next ? () => navigatePanel('next') : undefined,
+                onOpenHospitalizationReports: () => setAreReportsOpen(true),
                 onClose: closeAndRestoreFocus,
               }}
             />

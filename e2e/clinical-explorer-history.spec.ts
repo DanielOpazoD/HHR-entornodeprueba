@@ -32,11 +32,7 @@ test('reads a long clinical history in batches and keeps the full history availa
     });
   }, panel);
   await page.goto(`/?date=${VISUAL_DATE}`);
-  await openPatientClinicalTopic(page, 'R1', 'Ficha clínica');
-  await page
-    .getByTestId('clinical-panel-drawer-R1')
-    .getByRole('button', { name: /Abrir explorador clínico de/ })
-    .click();
+  await openPatientClinicalTopic(page, 'R1', 'Explorador clínico');
   const notes = page.getByRole('region', { name: 'Evoluciones', exact: true });
   await expect(notes.getByRole('article')).toHaveCount(3);
   await page.getByRole('tab', { name: 'Evoluciones', exact: true }).click();

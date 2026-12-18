@@ -1,5 +1,5 @@
 import React from 'react';
-import { Maximize2, Minimize2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from 'lucide-react';
 import { formatRut } from '@/utils/rutUtils';
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
@@ -13,6 +13,8 @@ interface ClinicalPanelHeadingProps {
   admissionDate?: string;
   censusDate?: string;
   isWide: boolean;
+  onNavigatePrevious?: () => void;
+  onNavigateNext?: () => void;
   onToggleWidth?: () => void;
   onClose: () => void;
 }
@@ -26,6 +28,8 @@ export const ClinicalPanelHeading: React.FC<ClinicalPanelHeadingProps> = ({
   admissionDate,
   censusDate,
   isWide,
+  onNavigatePrevious,
+  onNavigateNext,
   onToggleWidth,
   onClose,
 }) => {
@@ -39,9 +43,33 @@ export const ClinicalPanelHeading: React.FC<ClinicalPanelHeadingProps> = ({
   return (
     <>
       <div className="flex w-full items-center gap-1">
-        <h2 className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-slate-900">
+        <h2 className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-tight text-slate-900">
           {patientName}
         </h2>
+        {(onNavigatePrevious || onNavigateNext) && (
+          <div className="flex shrink-0 items-center border-r border-slate-200 pr-1">
+            <button
+              type="button"
+              onClick={onNavigatePrevious}
+              disabled={!onNavigatePrevious}
+              className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
+              title="Paciente anterior (Alt + ←)"
+              aria-label="Ir al paciente anterior"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateNext}
+              disabled={!onNavigateNext}
+              className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
+              title="Paciente siguiente (Alt + →)"
+              aria-label="Ir al paciente siguiente"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        )}
         {onToggleWidth && (
           <button
             type="button"
@@ -64,7 +92,7 @@ export const ClinicalPanelHeading: React.FC<ClinicalPanelHeadingProps> = ({
           <X size={16} />
         </button>
       </div>
-      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium tabular-nums text-slate-600">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium tabular-nums text-slate-600">
         <span className="rounded bg-teal-50 px-1.5 py-0.5 font-semibold text-teal-800">
           Cama {bedId}
         </span>
@@ -76,9 +104,9 @@ export const ClinicalPanelHeading: React.FC<ClinicalPanelHeadingProps> = ({
               : identifier}
           </span>
         )}
-        {formattedAge && <span className="border-l border-slate-300 pl-2">{formattedAge}</span>}
+        {formattedAge && <span className="border-l border-slate-200 pl-1.5">{formattedAge}</span>}
         {hospitalizedDays !== null && (
-          <span>
+          <span className="whitespace-nowrap">
             {hospitalizedDays} {hospitalizedDays === 1 ? 'día' : 'días'}
           </span>
         )}

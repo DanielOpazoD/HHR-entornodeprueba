@@ -13,7 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Compass, FileDown, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { type EvolutionProfession } from '@/features/rayen-import/clinical-panel';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
@@ -80,18 +80,11 @@ interface ClinicalPanelDrawerProps {
   admissionDate?: string;
   censusDate?: string;
   encounterRouteHint?: 'medical' | 'nurse';
-  canNavigatePrevious?: boolean;
-  canNavigateNext?: boolean;
   onNavigatePrevious?: () => void;
   onNavigateNext?: () => void;
   onOpenHospitalizationReports: () => void;
-  /** Opens the clinical explorer on this patient; absent for cribs and days without a census. */
-  onOpenClinicalExplorer?: () => void;
   onClose: () => void;
 }
-
-/** Text actions of the drawer header: the shared compact outline button, kept on one 28 px row. */
-const HEADER_TEXT_BUTTON = buttonClassName('outline', 'xs', 'shrink-0 gap-1 px-1.5');
 
 type PanelTab = 'evolutions' | 'indications' | 'care' | 'antecedents';
 type EvolutionView = 'notes' | 'handoffs';
@@ -112,12 +105,9 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   admissionDate,
   censusDate,
   encounterRouteHint,
-  canNavigatePrevious = false,
-  canNavigateNext = false,
   onNavigatePrevious,
   onNavigateNext,
   onOpenHospitalizationReports,
-  onOpenClinicalExplorer,
   onClose,
 }) => {
   const [tab, setTab] = useState<PanelTab>('evolutions');
@@ -164,24 +154,17 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
       ) {
         return;
       }
-      if (event.key === 'ArrowLeft' && canNavigatePrevious && onNavigatePrevious) {
+      if (event.key === 'ArrowLeft' && onNavigatePrevious) {
         event.preventDefault();
         onNavigatePrevious();
-      } else if (event.key === 'ArrowRight' && canNavigateNext && onNavigateNext) {
+      } else if (event.key === 'ArrowRight' && onNavigateNext) {
         event.preventDefault();
         onNavigateNext();
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [
-    canNavigateNext,
-    canNavigatePrevious,
-    drawerRef,
-    isDocumentManagerOpen,
-    onNavigateNext,
-    onNavigatePrevious,
-  ]);
+  }, [drawerRef, isDocumentManagerOpen, onNavigateNext, onNavigatePrevious]);
 
   const panel = state.phase === 'ready' ? state.panel : null;
   const professionCount = (key: EvolutionProfession): number =>
@@ -209,12 +192,16 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
       className={clsx(
         'flex-auto whitespace-nowrap border-b-2 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
         tab === key
-          ? 'border-teal-700 bg-teal-50/60 font-semibold text-teal-800'
+          ? 'border-teal-700 font-semibold text-teal-800'
           : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800'
       )}
     >
       {label}
-      {count !== null && <span className="hidden text-xs tabular-nums sm:inline"> ({count})</span>}
+      {count !== null && count > 0 && (
+        <span className="ml-1 hidden font-medium tabular-nums text-slate-500 sm:inline">
+          {count}
+        </span>
+      )}
     </button>
   );
 
@@ -249,11 +236,13 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             admissionDate={admissionDate}
             censusDate={censusDate}
             isWide={isWide}
+            onNavigatePrevious={onNavigatePrevious}
+            onNavigateNext={onNavigateNext}
             onToggleWidth={toggleWidth}
             onClose={onClose}
           />
           <div
-            className="flex min-w-0 grow basis-[350px] flex-wrap items-center gap-1"
+            className="ml-auto flex items-center gap-0.5"
             role="group"
             aria-label="Accesos del paciente"
           >
@@ -263,50 +252,15 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               clinicalEpisodeId={clinicalEpisodeId}
               routeHint={encounterRouteHint}
             />
-            <div className="flex shrink-0 items-center rounded-md border border-slate-200 bg-slate-50">
-              <button
-                type="button"
-                onClick={onNavigatePrevious}
-                disabled={!canNavigatePrevious}
-                className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
-                title="Paciente anterior (Alt + ←)"
-                aria-label="Ir al paciente anterior"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={onNavigateNext}
-                disabled={!canNavigateNext}
-                className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
-                title="Paciente siguiente (Alt + →)"
-                aria-label="Ir al paciente siguiente"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
             <button
               type="button"
               onClick={onOpenHospitalizationReports}
-              className={HEADER_TEXT_BUTTON}
+              className={buttonClassName('ghost', 'xs', 'px-1')}
               title="Informes de hospitalización"
               aria-label={`Abrir informes de hospitalización de ${patientName}`}
             >
-              <FileDown size={14} className="hidden sm:block" aria-hidden="true" />
               <span>Informes</span>
             </button>
-            {onOpenClinicalExplorer && (
-              <button
-                type="button"
-                onClick={onOpenClinicalExplorer}
-                className={HEADER_TEXT_BUTTON}
-                title="Explorador clínico (experimental)"
-                aria-label={`Abrir explorador clínico de ${patientName}`}
-              >
-                <Compass size={14} className="hidden sm:block" aria-hidden="true" />
-                <span>Explorador</span>
-              </button>
-            )}
             <PatientDocumentManagerButton
               patientName={patientName}
               loading={documentState.phase === 'loading'}
@@ -317,7 +271,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               type="button"
               onClick={reload}
               disabled={state.phase === 'loading'}
-              className="disabled:cursor-wait disabled:opacity-50 ml-auto inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+              className="disabled:cursor-wait disabled:opacity-50 inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               title="Actualizar desde Ficha Médico"
               aria-label="Actualizar panel clínico"
             >
@@ -328,7 +282,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
         <nav
           aria-label="Secciones clínicas"
-          className="flex shrink-0 overflow-x-auto border-b border-slate-200 bg-white"
+          className="flex shrink-0 flex-wrap border-b border-slate-200 bg-white"
         >
           {tabButton('evolutions', 'Evoluciones', panel ? panel.evolutions.length : null)}
           {tabButton(
@@ -375,7 +329,10 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           role="region"
           aria-label="Contenido de la ficha"
           tabIndex={0}
-          className="min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words bg-slate-50 p-1.5 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
+          className={clsx(
+            'min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
+            tab === 'evolutions' && panel ? 'bg-white' : 'bg-slate-50 p-1.5'
+          )}
         >
           {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
           {state.phase === 'error' && tab !== 'antecedents' && (
@@ -409,7 +366,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 </p>
               )}
               {visibleEvolutions.length > 0 && (
-                <div className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div className="divide-y divide-slate-100">
                   {visibleEvolutions.map(entry => (
                     <EvolutionCard
                       key={`${entry.kind}-${entry.id}`}

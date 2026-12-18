@@ -142,27 +142,27 @@ describe('ClinicalPanelDrawer', () => {
     fireEvent.click(indications);
     expect(indications).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Ampliar panel de lectura' }));
-    expect(screen.getByRole('dialog')).toHaveClass('w-[680px]');
+    expect(screen.getByRole('dialog')).toHaveClass('w-[624px]');
     expect(indications).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Reducir panel de lectura' }));
-    expect(screen.getByRole('dialog')).toHaveClass('w-[460px]');
+    expect(screen.getByRole('dialog')).toHaveClass('w-[440px]');
     expect(mocks.request).toHaveBeenCalledTimes(1);
   });
 
   it('persists wide reading preference across drawer reopens', async () => {
     const firstRender = renderDrawer('R1');
     await screen.findByText('Evolución médica estable.');
-    expect(screen.getByRole('dialog')).toHaveClass('w-[460px]');
+    expect(screen.getByRole('dialog')).toHaveClass('w-[440px]');
 
     fireEvent.click(screen.getByRole('button', { name: 'Ampliar panel de lectura' }));
-    expect(screen.getByRole('dialog')).toHaveClass('w-[680px]');
+    expect(screen.getByRole('dialog')).toHaveClass('w-[624px]');
     expect(window.localStorage.getItem(CLINICAL_PANEL_WIDE_STORAGE_KEY)).toBe('true');
 
     firstRender.unmount();
 
     renderDrawer('R2');
     await screen.findByText('Evolución médica estable.');
-    expect(screen.getByRole('dialog')).toHaveClass('w-[680px]');
+    expect(screen.getByRole('dialog')).toHaveClass('w-[624px]');
     expect(screen.getByRole('button', { name: 'Reducir panel de lectura' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -179,8 +179,6 @@ describe('ClinicalPanelDrawer', () => {
           bedId="H1C2"
           patientName="Paciente de prueba"
           clinicalEpisodeId="141121"
-          canNavigatePrevious
-          canNavigateNext
           onNavigatePrevious={onPrevious}
           onNavigateNext={onNext}
           onOpenHospitalizationReports={vi.fn()}
@@ -272,8 +270,6 @@ describe('ClinicalPanelDrawer', () => {
         bedId="H1C2"
         patientName="Paciente de prueba"
         clinicalEpisodeId="141121"
-        canNavigatePrevious
-        canNavigateNext
         onNavigatePrevious={onPrevious}
         onNavigateNext={onNext}
         onOpenHospitalizationReports={vi.fn()}

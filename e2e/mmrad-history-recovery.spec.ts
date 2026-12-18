@@ -63,9 +63,7 @@ for (const width of [1440, 390]) {
     });
     await page.goto(`/censo?date=${VISUAL_DATE}`);
     await expect(page.getByTestId('census-table')).toBeVisible({ timeout: 30_000 });
-    await openPatientClinicalTopic(page, 'R1', 'Ficha clínica');
-    const drawer = page.getByTestId('clinical-panel-drawer-R1');
-    await drawer.getByRole('button', { name: /Abrir explorador clínico de/ }).click();
+    await openPatientClinicalTopic(page, 'R1', 'Explorador clínico');
     const imaging = page.getByRole('region', { name: 'Imágenes' });
     await expect(
       imaging.getByText(

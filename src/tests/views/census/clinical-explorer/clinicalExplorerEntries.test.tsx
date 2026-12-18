@@ -1,19 +1,8 @@
 // @vitest-environment jsdom
 import { buildTestCensusRows } from '../censusBedRows.testSupport';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-
-vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/features/rayen-import/clinical-panel')>();
-  return { ...actual, requestClinicalPanel: (...args: unknown[]) => mocks.request(...args) };
-});
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
-}));
-
-import { panelResult } from '../clinicalPanelDrawer.fixture';
 import { ClinicalExplorerMenuEntry } from '@/features/census/components/clinical-explorer/ClinicalExplorerMenuEntry';
 import { ClinicalExplorerBar } from '@/features/census/components/clinical-explorer/ClinicalExplorerBar';
 import {
@@ -21,7 +10,6 @@ import {
   openClinicalExplorer,
   useClinicalExplorerSelection,
 } from '@/features/census/components/clinical-explorer/clinicalExplorerStore';
-import { ClinicalPanelDrawer } from '@/features/census/components/patient-row/ClinicalPanelDrawer';
 import { listClinicalExplorerPatients } from '@/features/census/controllers/clinicalExplorerController';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -38,43 +26,7 @@ const eligible = DataFactory.createMockPatient('H3C1', {
 });
 
 describe('clinical explorer entries', () => {
-  beforeEach(() => {
-    mocks.request.mockReset();
-    mocks.request.mockResolvedValue(panelResult);
-  });
   afterEach(() => act(() => closeClinicalExplorer()));
-
-  it('the clinical drawer offers the explorer for the patient only when the census wires it', async () => {
-    const onOpen = vi.fn();
-    const view = render(
-      <ClinicalPanelDrawer
-        bedId="H3C1"
-        patientName="Paciente de prueba"
-        clinicalEpisodeId="ep-1"
-        censusDate={DATE}
-        onOpenHospitalizationReports={vi.fn()}
-        onOpenClinicalExplorer={onOpen}
-        onClose={vi.fn()}
-      />
-    );
-    await screen.findByText('Evolución médica estable.');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Abrir explorador clínico de Paciente de prueba' })
-    );
-    expect(onOpen).toHaveBeenCalledTimes(1);
-
-    view.rerender(
-      <ClinicalPanelDrawer
-        bedId="H3C1"
-        patientName="Paciente de prueba"
-        clinicalEpisodeId="ep-1"
-        censusDate={DATE}
-        onOpenHospitalizationReports={vi.fn()}
-        onClose={vi.fn()}
-      />
-    );
-    expect(screen.queryByRole('button', { name: /explorador clínico/i })).toBeNull();
-  });
 
   it('the «⋯» menu entry renders in the toolbar target and opens on the first patient', () => {
     const target = document.createElement('div');
