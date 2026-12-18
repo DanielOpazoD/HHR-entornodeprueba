@@ -1,10 +1,11 @@
 import React from 'react';
-import { Calculator, ListChecks, Mail, Pill, Syringe, PlaneTakeoff } from 'lucide-react';
+import { Calculator, FileText, ListChecks, Mail, Pill, Syringe, PlaneTakeoff } from 'lucide-react';
 import type { LibraryToolId } from '../domain/libraryCatalogTypes';
 import type { ToolComponentProps } from './tools/ToolFrame';
 
 export const loadMedifTool = () => import('./tools/MedifTool');
 export const loadPharmacyTool = () => import('./tools/pharmacy/PharmacyActTool');
+export const loadGlycemiaLogTool = () => import('./tools/GlycemiaLogTool');
 
 const MedifTool = React.lazy(() => loadMedifTool().then(module => ({ default: module.MedifTool })));
 const PharmacyReturnTool = React.lazy(() =>
@@ -57,6 +58,12 @@ export const TOOL_REGISTRY: Readonly<Record<LibraryToolId, ToolRegistration>> = 
   infusion: { icon: <Syringe size={16} aria-hidden="true" />, Component: InfusionCalculatorTool },
   dosing: { icon: <Calculator size={16} aria-hidden="true" />, Component: DosingCalculatorTool },
   scores: { icon: <ListChecks size={16} aria-hidden="true" />, Component: ScoresTool },
+  'registro-glicemia': {
+    icon: <FileText size={16} aria-hidden="true" />,
+    Component: React.lazy(() =>
+      loadGlycemiaLogTool().then(module => ({ default: module.GlycemiaLogTool }))
+    ),
+  },
   'pharmacy-return': { icon: <Pill size={16} aria-hidden="true" />, Component: PharmacyReturnTool },
   'pharmacy-disposal': {
     icon: <Pill size={16} aria-hidden="true" />,

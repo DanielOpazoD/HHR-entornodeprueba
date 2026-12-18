@@ -293,6 +293,72 @@ test.describe('Clinical library (preview build)', () => {
   });
 });
 
+test('fills the glycemia log from the census and generates a printable one-page sheet', async ({
+  page,
+}) => {
+  await seedPersistedSession(page);
+  await page.goto(`/?date=${PREVIEW_DATE}`);
+  await expect(
+    page.locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
+  ).toHaveValue(SEEDED_PATIENT_NAME, { timeout: 20_000 });
+  await page.getByTestId('clinical-library-quick-action').click({ timeout: 15_000 });
+  const drawer = page.getByTestId('clinical-library-drawer');
+  await drawer.getByRole('button', { name: 'Formularios' }).click();
+  await drawer.getByRole('searchbox').fill('glicemia');
+  const card = drawer.getByTestId('library-document-registro-glicemia');
+  await expect(card.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(
+    'href',
+    '/docs/biblioteca/registro-glicemia.pdf'
+  );
+  const blank = await page.request.get('/docs/biblioteca/registro-glicemia.pdf');
+  expect(blank.ok()).toBe(true);
+  expect((await PDFDocument.load(await blank.body())).getPageCount()).toBe(1);
+  await card.getByRole('button', { name: /^Completar/ }).click();
+  const editor = drawer.getByTestId('library-tool-registro-glicemia');
+  const selector = editor.getByLabel('Desde el censo');
+  const option = selector.locator('option').filter({ hasText: SEEDED_PATIENT_NAME });
+  await selector.selectOption((await option.getAttribute('value')) ?? '');
+  await expect(editor.getByLabel('Nombre y apellidos')).toHaveValue(SEEDED_PATIENT_NAME);
+  await expect(editor.getByLabel('RUT')).toHaveValue('12345678-5');
+  await editor.getByLabel('Dosis de insulinoterapia').fill('Pauta de prueba');
+  await editor.getByLabel('Metas metabólicas').check();
+  await editor.getByLabel('Hb glicosilada').fill('Meta individual');
+  await editor.getByLabel('Glicemia ayuno, fila 1', { exact: true }).fill('105');
+  await capture(page, 'glycemia-log');
+  await page.evaluate(() => {
+    const runtimeWindow = window as Window & { __hhrPrintedHtml?: string };
+    runtimeWindow.open = (() => ({
+      document: {
+        open: () => undefined,
+        write: (html: string) => {
+          runtimeWindow.__hhrPrintedHtml = html;
+        },
+        close: () => undefined,
+        readyState: 'complete',
+      },
+      focus: () => undefined,
+      print: () => undefined,
+      setTimeout: (callback: () => void) => callback(),
+    })) as unknown as typeof window.open;
+  });
+  await editor.getByRole('button', { name: 'Imprimir', exact: true }).click();
+  const printed = await page.evaluate(
+    () => (window as Window & { __hhrPrintedHtml?: string }).__hhrPrintedHtml ?? ''
+  );
+  expect(printed).toContain(SEEDED_PATIENT_NAME);
+  expect(printed).toContain('12345678-5');
+  const paper = await page.context().newPage();
+  try {
+    await paper.setContent(printed);
+    await expect(paper.getByRole('cell', { name: '105', exact: true })).toBeVisible();
+    await expect(paper.locator('tbody tr')).toHaveCount(30);
+    const pdf = await paper.pdf({ preferCSSPageSize: true, printBackground: true });
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
+  } finally {
+    await paper.close();
+  }
+});
+
 test('completes and downloads an internal DIAT with no patient context', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
