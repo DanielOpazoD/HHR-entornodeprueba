@@ -33,6 +33,7 @@ export interface LocalDailyRecordReadResult {
   hasPendingWritesForDate: boolean;
   /** Exact outbox state used to block overwriting unresolved failed/conflicted local edits. */
   writeState: DailyRecordQueuedWriteState;
+  pendingRayenHistory?: DailyRecord['rayenSyncHistory'];
 }
 
 export type DailyRecordQueryAvailabilityState =

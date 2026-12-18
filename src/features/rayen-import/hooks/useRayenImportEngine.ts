@@ -143,7 +143,7 @@ export const useRayenImportEngine = ({
   } = useRayenSyncAudit({
     currentRecordRef,
     patchDailyRecord,
-    loadDailyRecord: loadFreshClinicalRecord,
+    loadDailyRecord: loadAuthoritativeStructuralRecord,
     actor: syncActor,
   });
   const failRunSerialized = useCallback(

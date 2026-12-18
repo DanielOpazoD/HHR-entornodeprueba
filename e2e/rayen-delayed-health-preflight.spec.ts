@@ -119,13 +119,31 @@ test.describe('Rayen delayed extension health preflight', () => {
         }
       });
     });
+    const record = buildCanonicalE2ERecord(date);
+    // A failed capture writes only the audit, through the direct Firestore transaction.
+    await page.route('**/firestoreRecordWrites.ts*', route => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has('original')) return route.continue();
+      url.searchParams.set('original', '1');
+      return route.fulfill({
+        contentType: 'application/javascript',
+        body: `
+          export * from ${JSON.stringify(url.href)};
+          export async function updateRecordPartial(date, patch, version, options) {
+            const lastUpdated = new Date(Date.parse(version) + 1000).toISOString();
+            const record = { ...options.baseRecord, ...patch, date, lastUpdated };
+            window.__HHR_E2E_SET_REMOTE_AUTHORITY__(date, record);
+            return { recordState: { record, lastUpdated, meta: {} } };
+          }`,
+      });
+    });
     await bootstrapSeededRecord(page, {
       role: 'admin',
       date,
-      record: buildCanonicalE2ERecord(date),
+      record,
       useRuntimeOverride: true,
       forceEditableRecord: true,
-      forceLocalOnlySync: true,
+      forceLocalOnlySync: false,
       seedRemoteAuthority: true,
     });
     await page.goto(`/censo?date=${date}`);
@@ -148,6 +166,13 @@ test.describe('Rayen delayed extension health preflight', () => {
     await expect(page.locator('html')).toHaveAttribute('data-verified-requests', '2');
     await expect(page.locator('html')).toHaveAttribute('data-capture-requests', '1');
     await expect(history).toHaveAttribute('aria-label', /1 eventos/, { timeout: 20_000 });
+    const committedHistory = await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('hhr_e2e_remote_override_shadow') || '{}').record
+          .rayenSyncHistory
+    );
+    expect(committedHistory).toHaveLength(1);
+    expect(committedHistory[0].status).toBe('failed');
     await history.click();
     await expect(page.getByTestId('rayen-sync-history-modal')).toContainText('Requiere revisión');
   });

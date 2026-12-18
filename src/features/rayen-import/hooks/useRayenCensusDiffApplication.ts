@@ -4,7 +4,7 @@ import { buildRayenStructuralPersistenceBase } from '../domain/rayenStructuralPe
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncRun } from '../domain/rayenSyncHistory';
-import type { RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
+import { mergeRayenSyncHistory, type RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 import type { LocalDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 import {
@@ -12,6 +12,7 @@ import {
   type DailyRecordWriteLease,
 } from '@/services/repositories/dailyRecordWriteCoordinator';
 import {
+  rayenCheckpointOptions,
   isRayenCensusWriteSettled,
   resolveConfirmedRayenCensusHandoff,
   resolveStructuralStageResult,
@@ -20,7 +21,10 @@ import {
   type StructuralStageResult,
 } from './rayenCensusPersistenceGuard';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
-import { isDailyRecordWriteRejectedResult } from '@/services/repositories/contracts/dailyRecordResults';
+import {
+  isDailyRecordWriteRejectedResult,
+  toDailyRecordWriteError,
+} from '@/services/repositories/contracts/dailyRecordResults';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { QueryClient } from '@tanstack/react-query';
@@ -94,8 +98,41 @@ export const useRayenCensusDiffApplication = ({
         record.date,
         async writeLease => {
           const run = ensureRun();
-          const localResult = await loadLocalRecord(record.date);
+          let localResult = await loadLocalRecord(record.date);
           session.check();
+          const writeCheckpoint = (baseRecord: DailyRecord, patch: DailyRecordPatch) =>
+            checkpointRepository.updatePartial(baseRecord.date, patch, {
+              ...rayenCheckpointOptions(baseRecord),
+              dailyRecordWriteLease: writeLease,
+            });
+          if (localResult.pendingRayenHistory) {
+            // Reconcile only audit metadata. The server wins ties and keeps its current run.
+            // Normal atomic adoption retires the old task only after confirmation.
+            const repair = await writeCheckpoint(record, {
+              rayenSyncHistory: mergeRayenSyncHistory(
+                localResult.pendingRayenHistory,
+                record.rayenSyncHistory
+              ),
+              ...(record.rayenSync ? { rayenSync: record.rayenSync } : {}),
+            });
+            session.check();
+            if (
+              repair.state !== 'confirmed' ||
+              repair.localCopy !== 'current' ||
+              repair.confirmedRecord?.date !== record.date
+            )
+              throw toDailyRecordWriteError(
+                repair,
+                'El historial quedó pendiente. Vuelve a sincronizar.'
+              );
+            if (!hasUnchangedRayenStructuralState(record, repair.confirmedRecord))
+              throw Object.assign(new Error('El censo cambió durante la sincronización.'), {
+                name: 'ConcurrencyError',
+              });
+            record = repair.confirmedRecord;
+            localResult = await loadLocalRecord(record.date);
+            session.check();
+          }
           const persistenceBase = buildRayenStructuralPersistenceBase(
             record,
             localResult.record,
@@ -139,21 +176,10 @@ export const useRayenCensusDiffApplication = ({
             const commitMetadataCheckpoint = async (base: DailyRecord) => {
               session.check();
               const checkpointStamped = applyRunToRecord(base, diff).record;
-              return checkpointRepository.updatePartial(
-                persistenceBase.date,
-                {
-                  rayenSync: checkpointStamped.rayenSync,
-                  rayenSyncHistory: checkpointStamped.rayenSyncHistory,
-                } satisfies DailyRecordPatch,
-                {
-                  baseRecord: base,
-                  historyPolicy: 'skip',
-                  requireAtomicCas: true,
-                  requireConfirmedRecord: true,
-                  requireRemoteAuthorityFirst: true,
-                  dailyRecordWriteLease: writeLease,
-                }
-              );
+              return writeCheckpoint(base, {
+                rayenSync: checkpointStamped.rayenSync,
+                rayenSyncHistory: checkpointStamped.rayenSyncHistory,
+              });
             };
             const isVersionConflict = (error: unknown): boolean =>
               error instanceof Error && error.name === 'ConcurrencyError';

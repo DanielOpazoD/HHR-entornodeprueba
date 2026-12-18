@@ -144,7 +144,7 @@ test('withdraws an unnecessary permission-blocked send via one-step confirmation
   const details = page.getByTestId('rayen-local-sync-details');
   // A nurse's send for a day whose 48 h already passed: the window, not the account, refused it,
   // and a retry can never succeed, so only the confirmed discard is offered.
-  await expect(details.getByText('Guardado local · 1 por revisar')).toBeVisible();
+  await expect(details.getByText('Cambios por revisar')).toBeVisible();
   await expect(details.getByText('Plazo de edición cerrado')).toBeVisible();
   await expect(details.getByText(/plazo de 48 h para editar este día cerró/)).toBeVisible();
   await expect(details.getByText('Sin permisos')).toHaveCount(0);
@@ -209,14 +209,14 @@ test('reaches an older blocked send beyond two pages and deletes only that send 
   const [blockedId, ...pendingIds] = await insertSyncTasks(page, [blocked, ...pendingTasks]);
   await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
   const details = page.getByTestId('rayen-local-sync-details');
-  await expect(details.getByText('Guardado local · 24 por enviar · 1 por revisar')).toBeVisible();
+  await expect(details.getByText('Cambios por revisar')).toBeVisible();
   const oldSend = details.getByText('Censo del 22-10-2026');
   await expect(oldSend).toHaveCount(0);
-  await details.getByRole('button', { name: 'Ver más envíos' }).click();
+  await details.getByRole('button', { name: 'Ver más cambios' }).click();
   await expect(oldSend).toHaveCount(0);
-  await details.getByRole('button', { name: 'Ver más envíos' }).click();
+  await details.getByRole('button', { name: 'Ver más cambios' }).click();
   await expect(oldSend).toBeVisible();
-  await expect(details.getByRole('button', { name: 'Ver más envíos' })).toHaveCount(0);
+  await expect(details.getByRole('button', { name: 'Ver más cambios' })).toHaveCount(0);
   await details.getByRole('button', { name: 'Descartar envío', exact: true }).click();
   await details.getByRole('button', { name: 'Sí, descartar envío', exact: true }).click();
   await expect(oldSend).toHaveCount(0);
@@ -258,7 +258,7 @@ for (const indexName of ['status', 'timestamp'] as const) {
     await expect(attention).toBeVisible({ timeout: 10_000 });
     if (indexName === 'status') await attention.click();
     const details = page.getByTestId('rayen-local-sync-details');
-    await expect(details.getByText('Guardado local · por comprobar')).toBeVisible();
+    await expect(details.getByText('Guardado por comprobar')).toBeVisible();
     await expect(
       details.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)
     ).toBeVisible();

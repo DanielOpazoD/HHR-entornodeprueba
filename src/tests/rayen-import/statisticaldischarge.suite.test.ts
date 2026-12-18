@@ -392,7 +392,7 @@ describe('syncPolicyHonesty', () => {
           'El censo cambió durante el guardado'
         );
         expect(rayenFailureReasonLabel('apply_failed')).toBe(
-          'El censo de Eloísa todavía no se aplicó'
+          'No se confirmó la sincronización. Vuelve a sincronizar el censo.'
         );
       });
     });

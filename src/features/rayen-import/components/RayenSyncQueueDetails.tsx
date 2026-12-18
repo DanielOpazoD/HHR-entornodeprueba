@@ -1,4 +1,5 @@
 import React from 'react';
+import { isRayenAuditConflict } from '@/services/storage/sync/dailyRecordBaseReview';
 import type {
   SyncQueueOperation,
   SyncQueueStats,
@@ -30,7 +31,11 @@ export const RayenSyncQueueDetails: React.FC<{
   const [busy, setBusy] = React.useState(false);
   const [actionFailed, setActionFailed] = React.useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = React.useState<number | null>(null);
-  const blocked = listQuarantinedOperations(operations, { isAdmin });
+  const audit = operations.filter(isRayenAuditConflict);
+  const blocked = listQuarantinedOperations(
+    operations.filter(op => !isRayenAuditConflict(op)),
+    { isAdmin }
+  );
   // Their edits left the stored day: they cannot be resent, only reviewed and entered again. A
   // closed editing window, which also releases them, gives its own reason.
   const releasedIds = new Set(
@@ -40,12 +45,6 @@ export const RayenSyncQueueDetails: React.FC<{
       .map(view => view.id)
   );
   const { stopped, unavailable, hasDetails } = getLocalSyncStatus(stats);
-  const summary = [
-    stats.pending > 0 && `${stats.pending} por enviar`,
-    stopped > 0 && `${stopped} por revisar`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
   const run = async (id: number, action: (taskId: number) => Promise<boolean>) => {
     setBusy(true);
     setActionFailed(false);
@@ -67,27 +66,29 @@ export const RayenSyncQueueDetails: React.FC<{
           data-testid="rayen-local-sync-details"
           aria-label="Guardado local"
         >
-          <p className="font-semibold text-slate-600">
-            Guardado local · {unavailable ? 'por comprobar' : summary}
-          </p>
+          {unavailable ? (
+            <p>Guardado por comprobar</p>
+          ) : stopped > audit.length ? (
+            <p className="font-semibold text-slate-600">Cambios por revisar</p>
+          ) : null}
+          {audit.map(op => (
+            <p key={op.id}>
+              {targetLabelFromKey(op.key, op.type)} · Vuelve a sincronizar con Eloísa.
+            </p>
+          ))}
           {unavailable && (
             <p className={`mt-1 ${SYNC_TONE.review.text}`}>
               Envíos por comprobar. Vuelve a abrir este panel.
             </p>
           )}
-          {stats.pending > 0 && <p className="mt-1 text-slate-500">{stats.pending} en cola.</p>}
-          {stats.retrying > 0 && (
-            <p className="mt-1 text-slate-500">{stats.retrying} reintentando.</p>
+          {stats.pending > 0 && (
+            <p className="text-slate-500">
+              {operations.some(op => op.status === 'PROCESSING')
+                ? 'Enviando'
+                : 'Guardado pendiente'}
+            </p>
           )}
           <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-            {operations
-              .filter(op => op.status === 'PENDING' || op.status === 'PROCESSING')
-              .map(op => (
-                <li key={op.id} className="text-slate-500">
-                  {targetLabelFromKey(op.key, op.type)} ·{' '}
-                  {op.status === 'PROCESSING' ? 'Enviando' : 'Pendiente de confirmación'}
-                </li>
-              ))}
             {blocked.map(operation => {
               const canDiscard = operation.canRetire;
               const canRetry =
@@ -188,14 +189,14 @@ export const RayenSyncQueueDetails: React.FC<{
               );
             })}
           </ul>
-          {pagination?.hasMore && (
+          {pagination?.hasMore && stopped > blocked.length + audit.length && (
             <button
               type="button"
               onClick={pagination.onShowMore}
               disabled={working || busy}
               className="mt-1 text-teal-700 disabled:opacity-50"
             >
-              Ver más envíos
+              Ver más cambios
             </button>
           )}
           {actionFailed && (

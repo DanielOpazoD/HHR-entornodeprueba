@@ -7,26 +7,26 @@ import { PatientInputClinicalSection } from '@/features/census/components/patien
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 describe('PR 6: honest save state, quarantine banner and readOnlyReason', () => {
-  it('shows persistent banner when syncQueue holds FAILED or CONFLICT tasks', () => {
-    const failedState = resolveCensusOperationalState({
+  it('limits the banner to an error on the visible record', () => {
+    const base = {
       branch: 'register',
       bootstrapPhase: 'record_ready',
-      syncStatus: 'saved',
       hasRecord: true,
       isAuthenticated: true,
-      queuedFailedCount: 2,
-      queuedConflictCount: 1,
-    });
-
-    expect(failedState.shouldShowBanner).toBe(true);
-    expect(failedState.severity).toBe('error');
-    expect(failedState.label).toBe('Cambios pendientes sin sincronizar');
-    expect(failedState.message).toContain('2 cambios fallidos');
-    expect(failedState.message).toContain('1 conflicto');
-
-    render(<CensusOperationalStateBanner state={failedState} />);
-    expect(screen.getByTestId('census-operational-state-banner')).toBeInTheDocument();
-    expect(screen.getByText('Cambios pendientes sin sincronizar')).toBeInTheDocument();
+    } as const;
+    const view = render(
+      <CensusOperationalStateBanner
+        state={resolveCensusOperationalState({ ...base, syncStatus: 'saved' })}
+      />
+    );
+    expect(screen.queryByTestId('census-operational-state-banner')).toBeNull();
+    view.rerender(
+      <CensusOperationalStateBanner
+        state={resolveCensusOperationalState({ ...base, syncStatus: 'error' })}
+      />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Guardado sin confirmar');
+    expect(screen.queryByText(/cola local/i)).toBeNull();
   });
 
   it('wires readOnlyReason tooltip on DiagnosisInput when clinicalEditingDisabled is active', () => {

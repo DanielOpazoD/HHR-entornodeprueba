@@ -1,3 +1,4 @@
+import { rayenCheckpointOptions } from './rayenCensusPersistenceGuard';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -46,7 +47,7 @@ interface UseRayenSyncAuditInput {
   patchDailyRecord: (input: {
     date?: string;
     partial: DailyRecordPatch;
-    options: { baseRecord: DailyRecord };
+    options: ReturnType<typeof rayenCheckpointOptions>;
   }) => Promise<unknown>;
   loadDailyRecord?: (date: string) => Promise<DailyRecord>;
   actor: string;
@@ -118,7 +119,7 @@ export const useRayenSyncAudit = ({
             await patchDailyRecord({
               date: targetDate,
               partial: prepared.patch,
-              options: { baseRecord: base },
+              options: rayenCheckpointOptions(base),
             })
           );
           check();

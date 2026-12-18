@@ -29,9 +29,46 @@ import { createTestQueryClient } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
+
+const transport = vi.hoisted(() => ({ enabled: true }));
 vi.mock('@/services/repositories/repositoryConfig', async original => ({
   ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => false,
+  isFirestoreEnabled: () => transport.enabled,
+}));
+
+// The stored day stands in for the server. A stale attempt must reload it, even
+// when the visible record and the query cache are both behind.
+vi.mock('@/services/storage/firestore/firestoreRecordWrites', async original => ({
+  ...(await original<typeof import('@/services/storage/firestore/firestoreRecordWrites')>()),
+  updateRecordPartial: async (
+    date: string,
+    patch: Partial<DailyRecord>,
+    version: string,
+    options: { baseRecord: DailyRecord; requireAtomicCas?: boolean }
+  ) => {
+    const current = await hospitalDB.dailyRecords.get(date);
+    if (
+      !current ||
+      current.lastUpdated !== version ||
+      (options.requireAtomicCas &&
+        JSON.stringify(current.rayenSyncHistory) !==
+          JSON.stringify(options.baseRecord.rayenSyncHistory))
+    )
+      throw new ConcurrencyError('Versión anterior');
+    const lastUpdated = new Date(Date.parse(version) + 1).toISOString();
+    return {
+      recordState: {
+        lastUpdated,
+        meta: { revision: 2 },
+        record: { ...current, ...patch, lastUpdated },
+      },
+    };
+  },
+}));
+vi.mock('@/services/storage/firestore/firestoreRecordQueries', async original => ({
+  ...(await original<typeof import('@/services/storage/firestore/firestoreRecordQueries')>()),
+  getRecordFromFirestore: (date: string) => hospitalDB.dailyRecords.get(date),
 }));
 
 const deferred = () => {
@@ -118,15 +155,17 @@ const mountTab = (cache: DailyRecord, visible: DailyRecord, runId = 'R2') => {
   return { hook, dailyRecord, queryClient };
 };
 
-const readPersisted = async () => {
+const readPersisted = async (pending = 0) => {
   const stored = await hospitalDB.dailyRecords.get(date);
   const tasks = await hospitalDB.syncQueue.toArray();
-  expect(tasks).toHaveLength(1);
-  expect(tasks[0].payload).toMatchObject({ rayenSyncHistory: stored?.rayenSyncHistory });
+  expect(tasks).toHaveLength(pending);
+  if (pending)
+    expect(tasks[0].payload).toMatchObject({ rayenSyncHistory: stored?.rayenSyncHistory });
   return stored;
 };
 
 beforeEach(async () => {
+  transport.enabled = true;
   resetDailyRecordFreshnessGateForTests();
   clearPendingDailyRecordPatchesForTests();
   await hospitalDB.syncQueue.clear();
@@ -174,11 +213,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
   it('completes after a same-run conflict even though the fresh repository read does not update the query cache', async () => {
     const stale = record([event('R2'), event('R1')]);
     await hospitalDB.dailyRecords.put(stale);
-    await updatePartialDetailed(
-      date,
-      { rayenSyncHistory: [event('R2', 'partial'), event('R1', 'failed')] },
-      { authoringSession: captureAuthoringSession(), baseRecord: stale }
-    );
+    await hospitalDB.dailyRecords.put(record([event('R2', 'partial'), event('R1', 'failed')]));
     const { hook, dailyRecord } = mountTab(stale, stale);
 
     await act(async () => {
@@ -227,11 +262,13 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
   it('retains the stored history and pending task when the conflict recovery read fails', async () => {
     const stale = record([event('R2')]);
     await hospitalDB.dailyRecords.put(stale);
+    transport.enabled = false;
     await updatePartialDetailed(
       date,
       { rayenSyncHistory: [event('R2', 'partial')] },
       { authoringSession: captureAuthoringSession(), baseRecord: stale }
     );
+    transport.enabled = true;
     const before = await hospitalDB.syncQueue.toArray();
     const { hook, dailyRecord } = mountTab(stale, stale);
     dailyRecord.getForDateWithMeta.mockRejectedValue(new Error('LECTURA SINTETICA FALLIDA'));
@@ -247,7 +284,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
       ).rejects.toThrow('LECTURA SINTETICA FALLIDA');
     });
 
-    expect((await readPersisted())?.rayenSyncHistory).toEqual([event('R2', 'partial')]);
+    expect((await readPersisted(1))?.rayenSyncHistory).toEqual([event('R2', 'partial')]);
     expect(await hospitalDB.syncQueue.toArray()).toEqual(before);
   });
 
@@ -297,11 +334,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
       failure = hook.result.current.audit.failRun('snapshot_error');
     });
     try {
-      await updatePartialDetailed(
-        date,
-        { rayenSyncHistory: [event('R1', 'complete')] },
-        { authoringSession: captureAuthoringSession(), baseRecord: stale }
-      );
+      await hospitalDB.dailyRecords.put(record([event('R1', 'complete')]));
       queryClient.setQueryData(
         getDailyRecordQueryKey(date),
         queryResult((await hospitalDB.dailyRecords.get(date)) ?? null)
@@ -314,7 +347,8 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
       await failure;
     });
 
-    expect(await readPersisted()).toMatchObject({
+    // The offline handoff edit still belongs to its original writer.
+    expect(await readPersisted(1)).toMatchObject({
       handoffNovedadesDayShift: 'NOVEDAD SINTETICA',
       rayenSyncHistory: expect.arrayContaining([
         event('R1', 'complete'),
@@ -435,7 +469,6 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
     ]);
     expect(storedPreviousDay?.rayenSync).toEqual(previousDayRecord.rayenSync);
     expect(storedPreviousDay?.rayenSyncHistory).toEqual([previousDayEvent]);
-    expect(tasks).toHaveLength(1);
-    expect(tasks[0]?.key).toBe(`daily:${date}`);
+    expect(tasks).toHaveLength(0);
   });
 });

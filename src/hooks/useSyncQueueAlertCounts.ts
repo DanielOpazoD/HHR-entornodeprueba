@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SyncQueueTelemetry } from '@/services/storage/sync';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/shared/runtime/dailyRecordStoreEvent';
 
 export interface SyncQueueAlertCounts {
   failed: number;

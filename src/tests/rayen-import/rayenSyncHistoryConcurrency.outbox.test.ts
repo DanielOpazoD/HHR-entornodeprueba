@@ -138,20 +138,29 @@ describe('Rayen history rebase against the writer base', () => {
 });
 
 describe('Rayen terminal hooks with another stale run in their history', () => {
-  const renderAudit = (base: DailyRecord) => {
-    const loadDailyRecord = vi.fn(async () => {
-      const fresh = await hospitalDB.dailyRecords.get(date);
-      if (!fresh) throw new Error('Missing synthetic record');
-      return fresh;
-    });
-    const patchDailyRecord: Parameters<typeof useRayenSyncAudit>[0]['patchDailyRecord'] = ({
+  const renderAudit = (base: DailyRecord, history: RayenSyncEvent[]) => {
+    // A different operator already advanced the remote day. Require a fresh CAS before saving.
+    let remote = { ...record(history), lastUpdated: date + 'T10:30:00.000Z' };
+    const loadDailyRecord = vi.fn(async () => remote);
+    const patchDailyRecord: Parameters<typeof useRayenSyncAudit>[0]['patchDailyRecord'] = async ({
       partial,
       options,
-    }) =>
-      updatePartialDetailed(date, partial, {
-        ...options,
-        authoringSession: captureAuthoringSession(),
-      });
+    }) => {
+      expect(options.requireRemoteAuthorityFirst).toBe(true);
+      expect(options.requireAtomicCas).toBe(true);
+      if (options.baseRecord.lastUpdated !== remote.lastUpdated)
+        throw new ConcurrencyError('Versión anterior');
+      remote = { ...remote, ...partial };
+      return {
+        result: {
+          date,
+          state: 'confirmed',
+          localCopy: 'current',
+          savedHere: true,
+          confirmedRecord: remote,
+        },
+      };
+    };
     const hook = renderHook(() =>
       useRayenSyncAudit({
         currentRecordRef: { current: base },
@@ -162,16 +171,14 @@ describe('Rayen terminal hooks with another stale run in their history', () => {
         now: () => new Date(`${date}T12:00:00.000Z`),
       })
     );
-    return { hook, loadDailyRecord };
+    return { hook, loadDailyRecord, readRemote: () => remote.rayenSyncHistory };
   };
 
   for (const status of ['failed', 'complete', 'partial'] as const) {
     for (const operation of ['failRun', 'completeRun'] as const) {
       it(`${operation} keeps the stored ${status} R1 while finishing R2 from a stale base`, async () => {
         const base = record([event('R2'), event('R1')]);
-        await hospitalDB.dailyRecords.put(base);
-        await write(base, [event('R2'), event('R1', status)]);
-        const { hook } = renderAudit(base);
+        const { hook, readRemote } = renderAudit(base, [event('R2'), event('R1', status)]);
         act(() => hook.result.current.startRun());
 
         await act(async () => {
@@ -185,7 +192,8 @@ describe('Rayen terminal hooks with another stale run in their history', () => {
             );
         });
 
-        const history = await readHistory();
+        const history = readRemote();
+        expect(await hospitalDB.syncQueue.count()).toBe(0);
         expect(history).toContainEqual(event('R1', status));
         expect(history).toContainEqual(
           expect.objectContaining({
@@ -197,11 +205,12 @@ describe('Rayen terminal hooks with another stale run in their history', () => {
     }
   }
 
-  it('reloads after a real same-run conflict and completes against the fresh entry', async () => {
+  it('reloads after a same-run conflict and completes against the fresh entry', async () => {
     const base = record([event('R2'), event('R1')]);
-    await hospitalDB.dailyRecords.put(base);
-    await write(base, [event('R2', 'partial'), event('R1', 'failed')]);
-    const { hook, loadDailyRecord } = renderAudit(base);
+    const { hook, loadDailyRecord, readRemote } = renderAudit(base, [
+      event('R2', 'partial'),
+      event('R1', 'failed'),
+    ]);
     act(() => hook.result.current.startRun());
 
     await act(async () => {
@@ -209,7 +218,7 @@ describe('Rayen terminal hooks with another stale run in their history', () => {
     });
 
     expect(loadDailyRecord).toHaveBeenCalledTimes(1);
-    expect(await readHistory()).toEqual([
+    expect(readRemote()).toEqual([
       expect.objectContaining({ id: 'R2', status: 'complete' }),
       event('R1', 'failed'),
     ]);

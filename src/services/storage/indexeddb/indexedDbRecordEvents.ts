@@ -3,7 +3,8 @@ import {
   onSyncBroadcastMessage,
 } from '@/services/storage/sync/syncBroadcastChannel';
 
-export const DAILY_RECORD_STORE_CHANGED_EVENT = 'daily-record-store-changed';
+import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/shared/runtime/dailyRecordStoreEvent';
+export { DAILY_RECORD_STORE_CHANGED_EVENT };
 
 export interface DailyRecordStoreChangedEventDetail {
   dates?: string[];

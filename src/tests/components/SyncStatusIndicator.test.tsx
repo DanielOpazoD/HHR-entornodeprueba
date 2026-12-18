@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SyncStatusIndicator } from '@/components/layout/SyncStatusIndicator';
 import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
-import { subscribeOpenLocalSyncQueue } from '@/shared/runtime/localSyncQueueEvent';
+const counts = vi.hoisted(() => ({ failed: 0, conflict: 0 }));
+vi.mock('@/hooks/useSyncQueueAlertCounts', () => ({ useSyncQueueAlertCounts: () => counts }));
 
 const mockUseDailyRecordStatus = vi.hoisted(() => vi.fn());
 
@@ -35,33 +36,18 @@ describe('layout SyncStatusIndicator', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('shows a clickable local-only status button that opens the local sync queue', () => {
-    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'local', lastSyncTime: null });
-    const onOpenQueue = vi.fn();
-    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
-
+  it.each(['local', 'error'])('shows %s without an action to manage a queue', syncStatus => {
+    mockUseDailyRecordStatus.mockReturnValue({ syncStatus, lastSyncTime: null });
     render(<SyncStatusIndicator />);
-
-    const indicator = screen.getByTestId('sync-status-indicator-slot');
-    expect(indicator.tagName).toBe('BUTTON');
-    expect(indicator).not.toHaveClass('invisible');
-    expect(screen.getByText('Pendiente')).toBeInTheDocument();
-
-    fireEvent.click(indicator);
-    expect(onOpenQueue).toHaveBeenCalledOnce();
-    unsubscribe();
+    expect(screen.getByRole('status')).not.toHaveAccessibleName(/cola local/i);
+    expect(screen.queryByRole('button')).toBeNull();
   });
-
-  it('opens the local sync queue when clicking an error status indicator', () => {
-    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'error', lastSyncTime: null });
-    const onOpenQueue = vi.fn();
-    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
-
+  it('does not imply confirmation when a manual change is held', () => {
+    mockUseDailyRecordStatus.mockReturnValue({ syncStatus: 'saved', lastSyncTime: new Date() });
+    counts.conflict = 1;
     render(<SyncStatusIndicator />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Error:/i }));
-    expect(onOpenQueue).toHaveBeenCalledOnce();
-    unsubscribe();
+    counts.conflict = 0;
+    expect(screen.getByText('Pendiente')).toBeVisible();
   });
 
   it('uses the same reserved width while saving', () => {
@@ -78,23 +64,18 @@ describe('layout SyncStatusIndicator', () => {
 });
 
 describe('OperationalSyncBanner', () => {
-  it('uses role="alert" on errors and opens the local sync queue from its button', () => {
-    const onOpenQueue = vi.fn();
-    const unsubscribe = subscribeOpenLocalSyncQueue(onOpenQueue);
-
+  it('keeps the real save error without a queue action', () => {
     render(
       <OperationalSyncBanner
         visible
         label="Error de sincronización"
-        message="Revisa la cola local."
+        message="Comprueba tu conexión."
         severity="error"
-        showLocalQueueAction
       />
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Error de sincronización/);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver cola local' }));
-    expect(onOpenQueue).toHaveBeenCalledOnce();
-    unsubscribe();
+    expect(screen.queryByRole('button', { name: /cola local/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeVisible();
   });
 });

@@ -11,7 +11,6 @@ import { HandoffNursingContent } from './HandoffNursingContent';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
 import { OperationalSyncBanner } from '@/components/ui/OperationalSyncBanner';
 import { useDailyRecordBootstrapPhase, useDailyRecordStatus } from '@/context/DailyRecordContext';
-import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
 import { useUIState, UseUIStateReturn } from '@/hooks/useAppState';
 import { shouldShowNightCudyrActions } from '@/features/handoff/controllers/handoffViewController';
 import { useHandoffViewScreenModel } from '@/features/handoff/hooks/useHandoffViewScreenModel';
@@ -102,15 +101,13 @@ const HandoffSyncBannerSlot: React.FC = () => {
   const { syncStatus } = useDailyRecordStatus();
   const issue = resolveSyncIssue(
     syncStatus === 'error',
-    useSyncQueueAlertCounts(),
-    'La entrega local sigue visible, pero la última sincronización reportó un error. Reintenta o recarga antes de cerrar el turno.'
+    'Comprueba tu conexión y actualiza la entrega.'
   );
   return issue ? (
     <OperationalSyncBanner
       visible
       {...issue}
       phase="error"
-      showLocalQueueAction
       testId="handoff-operational-state-banner"
     />
   ) : null;

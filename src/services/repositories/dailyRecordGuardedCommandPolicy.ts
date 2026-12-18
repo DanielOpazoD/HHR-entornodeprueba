@@ -298,11 +298,17 @@ export const buildGuardedDailyRecordPatchPolicy = ({
     : undefined;
 
   // Destructive or exact create commands must not inherit unrelated persistence-repair fields.
+  const auditOnly =
+    options.requireRemoteAuthorityFirst &&
+    patch.rayenSyncHistory !== undefined &&
+    Object.keys(patch).every(path => path === 'rayenSyncHistory' || path === 'rayenSync');
   const remoteAuthorityPatch = manualClinicalCribCreation
     ? (manualClinicalCribCreation.authorityPatch as DailyRecordPatch)
     : options.intentionalBedClear || options.specialtyIntent
       ? patch
-      : mergedPatches;
+      : auditOnly && mergedPatches.dateTimestamp != null
+        ? { ...patch, dateTimestamp: mergedPatches.dateTimestamp }
+        : mergedPatches;
   return {
     remoteAuthorityPatch,
     buildLocalAdoptionPatch: authoritativeRecord =>

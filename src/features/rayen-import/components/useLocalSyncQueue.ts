@@ -4,11 +4,11 @@ import { getLocalSyncStatus } from './localSyncPresentation';
 
 const PAGE_SIZE = 12;
 
-export function useLocalSyncQueue(mode: 'closed' | 'summary' | 'details') {
+export function useLocalSyncQueue(mode: 'summary' | 'details') {
   const [limit, setLimit] = useState(PAGE_SIZE);
   // Request one extra row to decide whether the next page exists.
   const { stats, operations, refresh } = useSyncQueueMonitor({
-    enabled: mode !== 'closed',
+    enabled: true,
     operationLimit: mode === 'details' ? limit + 1 : 0,
   });
   return {

@@ -50,8 +50,7 @@ const APP_SHELL_LOAD_WARNING_COPY: FirebaseStartupWarningCopy = {
     'Si el problema persiste, verifica tu conexión a la red o cierra y vuelve a abrir la pestaña.',
     'Si continúa fallando en más de un equipo, avisa a soporte informático.',
   ],
-  footnote:
-    'Los registros ya guardados permanecen respaldados en el servidor o en la cola local del equipo.',
+  footnote: 'Los registros guardados se conservan.',
 };
 
 const isAppShellLoadFailure = (error: unknown): boolean => {
