@@ -10,20 +10,15 @@ import type {
 import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
 import { logger } from '@/services/utils/loggerService';
 
-import { sanitizeOperationalTelemetryContextValues } from '@/shared/observability/operationalTelemetryPrivacy';
+import {
+  type RAYEN_SYNC_ERROR_KINDS,
+  sanitizeOperationalTelemetryContextValues,
+} from '@/shared/observability/operationalTelemetryPrivacy';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
 const rayenSyncLogger = logger.child('RayenSync');
 
-export type RayenSyncOperationalErrorKind =
-  | 'concurrency'
-  | 'timeout'
-  | 'unavailable'
-  | 'permission_denied'
-  | 'policy_unavailable'
-  | 'unsupported'
-  | 'invalid_response'
-  | 'unexpected';
+export type RayenSyncOperationalErrorKind = (typeof RAYEN_SYNC_ERROR_KINDS)[number];
 
 export type RayenSyncDiagnosticCode =
   | 'clinical_batch_base_rebased'
@@ -73,6 +68,9 @@ const errorText = (error: unknown): string => {
 
 /** Converts provider/runtime errors into a bounded category; raw messages never enter telemetry. */
 export const classifyRayenSyncError = (error: unknown): RayenSyncOperationalErrorKind => {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'local_write_conflict' || code === 'local_write_failed') return code;
+  if (code === 'daily_record_field_changed_elsewhere') return 'concurrency';
   const detail = errorText(error);
   if (
     /rayen-clinical-policy-changed|clinical_policy_unavailable|pol[ií]tica cl[ií]nica/.test(detail)
@@ -114,7 +112,7 @@ export const classifyRayenApplyFailureReason = (error: unknown): RayenApplyFailu
   if (error instanceof Error && error.name === 'RayenRunSupersededError') return 'apply_conflict';
   const kind = classifyRayenSyncError(error);
   if (kind === 'permission_denied') return 'apply_unauthorized';
-  if (kind === 'concurrency') return 'apply_conflict';
+  if (kind === 'concurrency' || kind === 'local_write_conflict') return 'apply_conflict';
   return 'apply_failed';
 };
 
@@ -233,19 +231,26 @@ export const reportRayenSyncTerminal = (
   // leave a durable, privacy-safe trace that the health dashboard and the external telemetry
   // endpoint can see. Successes stay in the per-day history only.
   if (outcome === 'failed' || outcome === 'partial') {
+    // A failed save still needs review even if the network timed out. Source reads retry separately.
+    const issueReason =
+      data.failureReason === 'apply_conflict'
+        ? 'concurrent_write'
+        : data.failureReason === 'apply_failed' && data.errorKind
+          ? 'write_failed'
+          : data.issueReason;
     recordOperationalTelemetry({
       category: 'integration',
       status: outcome,
       operation: 'rayen_sync_run',
       ...(data.date ? { date: data.date } : {}),
-      issues: [data.failureReason ?? data.issueReason ?? outcome],
+      issues: [issueReason ?? data.failureReason ?? outcome],
       context: {
         runId: run.id,
         outcome,
         ...(Number.isFinite(durationMs) ? { durationMs } : {}),
         ...(data.failureReason ? { failureReason: data.failureReason } : {}),
         ...(data.captureCheck ? { captureCheck: data.captureCheck } : {}),
-        ...(data.issueReason ? { issueReason: data.issueReason } : {}),
+        ...(issueReason ? { issueReason } : {}),
         ...(data.errorKind ? { errorKind: data.errorKind } : {}),
         ...(typeof data.issueCount === 'number' ? { issueCount: data.issueCount } : {}),
         ...(typeof data.patientCount === 'number' ? { patientCount: data.patientCount } : {}),

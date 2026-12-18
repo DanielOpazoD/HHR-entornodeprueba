@@ -226,14 +226,22 @@ describe('operational telemetry privacy: context', () => {
   });
 
   it('keeps which Eloísa source made a sync fail and why a patch step failed', () => {
-    const context = { failureReason: 'ficha_medico_stale', issueReason: 'source_timeout' };
+    const context = {
+      failureReason: 'ficha_medico_stale',
+      issueReason: 'source_timeout',
+      errorKind: 'timeout',
+    };
     expect(sanitizeOperationalTelemetryContextValues(context)).toEqual({
       context,
       droppedCount: 0,
     });
     expect(
-      sanitizeOperationalTelemetryContextValues({ failureReason: PATIENT, issueReason: RUT })
-    ).toEqual({ context: {}, droppedCount: 2 });
+      sanitizeOperationalTelemetryContextValues({
+        failureReason: PATIENT,
+        issueReason: RUT,
+        errorKind: PATIENT,
+      })
+    ).toEqual({ context: {}, droppedCount: 3 });
   });
 
   it('keeps Eloísa issue counts per source and cause, and refuses any other pair', () => {
