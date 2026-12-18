@@ -3,7 +3,6 @@ import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenS
 import { RayenSyncTechnicalMetricsPanel } from '@/features/rayen-import/components/RayenSyncTechnicalMetricsPanel';
 import { RayenSyncEventSchema } from '@/schemas/zod/dailyRecord';
 import { fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('RayenSyncHistoryModal.cudyrRecovery', () => {
