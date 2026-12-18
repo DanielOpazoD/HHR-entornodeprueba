@@ -84,7 +84,6 @@ const ACTION_TONE_FILES = [
   'RayenAdmissionReview.tsx',
   'RayenPreviousDayReview.tsx',
   'RayenSyncQueueDetails.tsx',
-  'RayenSyncStatusLine.tsx',
 ];
 const DIALOG_FAILURE = new RegExp(
   `${PERSON_FACING_FAILURE.source}|\\berror\\b|\\bfallas?\\b|\\bfallidas?\\b`,

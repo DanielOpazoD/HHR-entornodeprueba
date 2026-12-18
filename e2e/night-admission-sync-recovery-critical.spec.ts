@@ -278,12 +278,13 @@ test.describe('Night admission critical sync recovery', () => {
       .poll(() => readQueuedDiagnosisRuntime(page), { timeout: 10_000 })
       .toEqual({ status: 'FAILED', hasLease: false });
     const pendingSave = page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' });
-    await expect(pendingSave).toBeVisible({ timeout: 10_000 });
+    await expect(pendingSave).toHaveCount(0);
     await expect(page.getByTestId('sync-queue-status-chip')).toHaveCount(0);
     expect(authority.queuedCallCount()).toBe(0);
-    await pendingSave.click();
+    await page.getByTestId('rayen-connection-monitor-trigger').click();
+    await page.getByText('Recuperar ediciones').click();
     const localSaveDetails = page.getByTestId('rayen-local-sync-details');
-    await expect(localSaveDetails).toContainText('Cambios por revisar');
+    await expect(localSaveDetails).toContainText('Recuperar ediciones');
     await localSaveDetails.getByRole('button', { name: 'Reintentar', exact: true }).click();
     expect(await page.evaluate(() => navigator.onLine)).toBe(true);
     const retryCall = await syncTransport.nextCall();
@@ -293,8 +294,8 @@ test.describe('Night admission critical sync recovery', () => {
     await expect
       .poll(() => readQueuedDiagnosisRuntime(page), { timeout: 10_000 })
       .toEqual({ status: 'PROCESSING', hasLease: true });
-    await expect(localSaveDetails).toContainText('Enviando', { timeout: 10_000 });
-    await expect(pendingSave).toBeVisible();
+    await expect(localSaveDetails).toHaveCount(0, { timeout: 10_000 });
+    await expect(pendingSave).toHaveCount(0);
     await expect(
       localSaveDetails.getByRole('button', { name: 'Reintentar', exact: true })
     ).toHaveCount(0);

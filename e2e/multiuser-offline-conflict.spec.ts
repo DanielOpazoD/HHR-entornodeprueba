@@ -108,7 +108,11 @@ for (const rejection of [
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('census-table')).toBeVisible();
-    await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
+    await expect(
+      page.getByRole('button', { name: /Guardado pendiente|Ver cola local/ })
+    ).toHaveCount(0);
+    await page.getByTestId('rayen-connection-monitor-trigger').click();
+    await page.getByText('Recuperar ediciones', { exact: true }).click();
     const details = page.getByTestId('rayen-local-sync-details');
     await expect(details.getByText('Revisar antes de reenviar')).toBeVisible();
     await expect(details.getByText(/Los cambios siguen guardados en este equipo/)).toBeVisible();
@@ -139,12 +143,16 @@ test('withdraws an unnecessary permission-blocked send via one-step confirmation
     payload: { date: '2026-10-22', beds: {}, nurses: ['SYNTHETIC WITHDRAWN SEND'] },
   };
   const id = await insertSyncTask(page, task);
-  await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
+  await expect(page.getByRole('button', { name: /Guardado pendiente|Ver cola local/ })).toHaveCount(
+    0
+  );
+  await page.getByTestId('rayen-connection-monitor-trigger').click();
+  await page.getByText('Recuperar ediciones', { exact: true }).click();
   await expect(page.getByText('Envíos descartados')).toHaveCount(0);
   const details = page.getByTestId('rayen-local-sync-details');
   // A nurse's send for a day whose 48 h already passed: the window, not the account, refused it,
   // and a retry can never succeed, so only the confirmed discard is offered.
-  await expect(details.getByText('Cambios por revisar')).toBeVisible();
+  await expect(details.getByText('Recuperar ediciones')).toBeVisible();
   await expect(details.getByText('Plazo de edición cerrado')).toBeVisible();
   await expect(details.getByText(/plazo de 48 h para editar este día cerró/)).toBeVisible();
   await expect(details.getByText('Sin permisos')).toHaveCount(0);
@@ -156,17 +164,13 @@ test('withdraws an unnecessary permission-blocked send via one-step confirmation
   expect(await readSyncTask(page, id)).toEqual({ ...task, id });
   await details.getByRole('button', { name: 'Descartar envío', exact: true }).click();
   await details.getByRole('button', { name: 'Sí, descartar envío', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })).toHaveCount(
-    0
-  );
+  await expect(page.getByTestId('rayen-local-sync-details')).toHaveCount(0);
   await expect(page.getByText('Envíos descartados')).toHaveCount(0);
   expect(await readSyncTask(page, id)).toBeUndefined();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('census-table')).toBeVisible();
   expect(await readSyncTask(page, id)).toBeUndefined();
-  await expect(page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' })).toHaveCount(
-    0
-  );
+  await expect(page.getByTestId('rayen-local-sync-details')).toHaveCount(0);
 });
 
 const getRow = (page: Page, bedId: string) =>
@@ -207,9 +211,13 @@ test('reaches an older blocked send beyond two pages and deletes only that send 
     };
   });
   const [blockedId, ...pendingIds] = await insertSyncTasks(page, [blocked, ...pendingTasks]);
-  await page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' }).click();
+  await expect(page.getByRole('button', { name: /Guardado pendiente|Ver cola local/ })).toHaveCount(
+    0
+  );
+  await page.getByTestId('rayen-connection-monitor-trigger').click();
+  await page.getByText('Recuperar ediciones', { exact: true }).click();
   const details = page.getByTestId('rayen-local-sync-details');
-  await expect(details.getByText('Cambios por revisar')).toBeVisible();
+  await expect(details.getByText('Recuperar ediciones')).toBeVisible();
   const oldSend = details.getByText('Censo del 22-10-2026');
   await expect(oldSend).toHaveCount(0);
   await details.getByRole('button', { name: 'Ver más cambios' }).click();
@@ -251,17 +259,11 @@ for (const indexName of ['status', 'timestamp'] as const) {
     }, indexName);
 
     const attention = page.getByRole('button', { name: 'Guardado pendiente · Ver detalle' });
-    // The summary reads status on store changes. The timestamp index is only
-    // consulted when someone actually opens recent sends.
-    if (indexName === 'timestamp')
-      await page.getByTestId('rayen-connection-monitor-trigger').click();
-    await expect(attention).toBeVisible({ timeout: 10_000 });
-    if (indexName === 'status') await attention.click();
+    await expect(attention).toHaveCount(0);
+    await page.getByTestId('rayen-connection-monitor-trigger').click();
     const details = page.getByTestId('rayen-local-sync-details');
-    await expect(details.getByText('Guardado por comprobar')).toBeVisible();
-    await expect(
-      details.getByText(/Envíos por comprobar\. Vuelve a abrir este panel/)
-    ).toBeVisible();
+    await details.getByText('Recuperar ediciones').click();
+    await expect(details.getByText(/Vuelve a abrir este panel/)).toBeVisible();
     await expect(details.getByText('Guardado local · 0 por enviar')).toHaveCount(0);
 
     await page.reload({ waitUntil: 'domcontentloaded' });

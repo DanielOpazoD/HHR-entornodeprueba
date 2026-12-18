@@ -172,7 +172,7 @@ const canonicalExecutionViewModel = (
       return settled(
         'action',
         'warning',
-        withTargetDate('Sincronización por completar', targetDate),
+        withTargetDate('Sincronización interrumpida', targetDate),
         { detail: input.error ?? undefined }
       );
     case 'cancelled':

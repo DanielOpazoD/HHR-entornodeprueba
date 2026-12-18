@@ -43,7 +43,7 @@ it('keeps a baseless write for review while other failed writes can still retry'
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   const [blocked, retryable] = screen.getAllByRole('listitem');
   expect(within(blocked).getByText('Revisar antes de reenviar')).toBeVisible();
   expect(within(blocked).getByText(/Los cambios siguen guardados en este equipo/)).toBeVisible();
@@ -71,7 +71,7 @@ it('requires one-step confirmation to discard a conflicted census write', () => 
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   fireEvent.click(screen.getByRole('button', { name: 'Descartar envío' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(discardQuarantinedSyncTask).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ it('offers one-step confirmed discard for a census blocked by permissions', () =
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   fireEvent.click(screen.getByRole('button', { name: 'Descartar envío' }));
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(discardQuarantinedSyncTask).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ it.each([
         refresh={vi.fn().mockResolvedValue(undefined)}
       />
     );
-    fireEvent.click(screen.getByText('Cambios por revisar'));
+    fireEvent.click(screen.getByText('Recuperar ediciones'));
     expect(screen.getByText(category)).toBeVisible();
     expect(screen.getByText(guidance, { exact: false })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Descartar envío' })).toBeVisible();
@@ -171,7 +171,7 @@ it('offers retirement with a backup, not a retry, for a census a closed session 
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   const [blocked] = screen.getAllByRole('listitem');
   expect(within(blocked).getByText('Sesión cerrada')).toBeVisible();
   expect(within(blocked).getByText(/quedó pendiente al cerrar sesión/)).toBeVisible();
@@ -205,7 +205,7 @@ it('never promises a resend for a released census that kept an earlier diagnosis
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   const [blocked] = screen.getAllByRole('listitem');
   expect(within(blocked).getByText('Sin copia local')).toBeVisible();
   expect(within(blocked).getByText(/No se puede reenviar/)).toBeVisible();
@@ -243,7 +243,7 @@ it('says the editing window closed, offers only the discard with its copy, and n
   // 48 h and one minute after midnight of 22-10 in Rapa Nui (UTC-5 since September).
   vi.setSystemTime(new Date('2026-10-24T05:01:00Z'));
   renderStopped(closedWindowSend);
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   const [blocked] = screen.getAllByRole('listitem');
   expect(within(blocked).getByText('Plazo de edición cerrado')).toBeVisible();
   expect(within(blocked).getByText(/plazo de 48 h para editar este día cerró/)).toBeVisible();
@@ -265,7 +265,7 @@ it('names the closed window, not a lost copy, for a send released by it', () => 
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-24T05:01:00Z'));
   renderStopped({ ...closedWindowSend, projectionReleased: true });
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   const [blocked] = screen.getAllByRole('listitem');
   expect(within(blocked).getByText('Plazo de edición cerrado')).toBeVisible();
   expect(within(blocked).getByText(/Quedó solo en este equipo y no se enviará/)).toBeVisible();
@@ -282,7 +282,7 @@ it('keeps «Sin permisos» one minute before the window closes', () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-24T04:59:00Z'));
   renderStopped(closedWindowSend);
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   expect(screen.getByText('Sin permisos')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
 });
@@ -294,7 +294,7 @@ it.each(['daily:2026-11-20', 'daily:2026-02-30', 'daily:invalid', undefined])(
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-17T15:00:00Z'));
     renderStopped({ ...closedWindowSend, key });
-    fireEvent.click(screen.getByText('Cambios por revisar'));
+    fireEvent.click(screen.getByText('Recuperar ediciones'));
     expect(screen.queryByText('Plazo de edición cerrado')).not.toBeInTheDocument();
     expect(screen.getByText('Sin permisos')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
@@ -305,25 +305,25 @@ it('keeps «Sin permisos» for the administrator, who has no editing window', ()
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-17T15:00:00Z'));
   renderStopped(closedWindowSend, true);
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   expect(screen.getByText('Sin permisos')).toBeVisible();
   expect(screen.queryByText('Plazo de edición cerrado')).not.toBeInTheDocument();
 });
 
 it('shows the raw refusal only to the administrator', () => {
   const { unmount } = renderStopped(closedWindowSend);
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   expect(screen.queryByText('Detalle técnico')).not.toBeInTheDocument();
   expect(screen.queryByText(/PERMISSION_DENIED|evaluation error/)).not.toBeInTheDocument();
   unmount();
   renderStopped(closedWindowSend, true);
-  fireEvent.click(screen.getByText('Cambios por revisar'));
+  fireEvent.click(screen.getByText('Recuperar ediciones'));
   fireEvent.click(screen.getByText('Detalle técnico'));
   expect(screen.getByText('permission-denied')).toBeVisible();
   expect(screen.getByText(/evaluation error at L518:26/)).toBeVisible();
 });
 
-it('counts what will be sent apart from what stopped and waits for a decision', () => {
+it('does not display counters when there is no recoverable edit', () => {
   render(
     <RayenSyncQueueDetails
       stats={{ pending: 2, failed: 1, conflict: 1, retrying: 1, oldestPendingAgeMs: 0 }}
@@ -332,5 +332,5 @@ it('counts what will be sent apart from what stopped and waits for a decision', 
       refresh={vi.fn().mockResolvedValue(undefined)}
     />
   );
-  expect(screen.getByText('Cambios por revisar')).toBeInTheDocument();
+  expect(screen.queryByText('Recuperar ediciones')).toBeNull();
 });

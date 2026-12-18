@@ -206,7 +206,7 @@ describe('chunkingPolicy', () => {
   it('keeps icons shared by the sync controls and document editor independent of either feature', () => {
     const icon = '/repo/node_modules/lucide-react/dist/esm/icons/cloud-upload.js';
     const importers = [
-      '/repo/src/features/rayen-import/components/RayenSyncStatusLine.tsx',
+      '/repo/src/features/rayen-import/components/RayenImportButton.tsx',
       '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
     ];
     const graph = {

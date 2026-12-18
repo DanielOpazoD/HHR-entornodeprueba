@@ -2,37 +2,8 @@ import {
   isClosedNurseWindowRefusal,
   requiresDailyRecordBaseReview,
 } from '@/services/storage/sync/dailyRecordBaseReview';
-import type {
-  SyncQueueOperation,
-  SyncQueueStats,
-} from '@/features/rayen-import/hooks/useSyncQueueMonitor';
-import type { SyncToneLevel } from './syncTone';
+import type { SyncQueueOperation } from '@/features/rayen-import/hooks/useSyncQueueMonitor';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';
-
-const LOCAL_SYNC_PENDING_VISIBILITY_MS = 10_000;
-
-/** Un envío reciente tiene detalle desde el inicio, pero solo avisa si tarda o requiere revisión. */
-export const getLocalSyncStatus = (stats: SyncQueueStats) => {
-  const stopped = stats.failed + stats.conflict;
-  const unavailable =
-    stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable';
-  // Los reintentos ya cuentan como pendientes. Solo los envíos detenidos requieren intervención.
-  let attention: SyncToneLevel | null = null;
-  if (stopped > 0) attention = 'action';
-  else if (unavailable) attention = 'review';
-  else if (
-    stats.retrying > 0 ||
-    (stats.pending > 0 && stats.oldestPendingAgeMs >= LOCAL_SYNC_PENDING_VISIBILITY_MS)
-  )
-    attention = 'info';
-
-  return {
-    attention,
-    stopped,
-    unavailable,
-    hasDetails: stats.pending + stopped > 0 || unavailable,
-  };
-};
 
 const CATEGORY_LABELS: Record<string, string> = {
   conflict: 'El censo cambió antes del envío',
