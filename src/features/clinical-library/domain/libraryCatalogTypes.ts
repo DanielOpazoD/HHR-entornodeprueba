@@ -37,7 +37,8 @@ export interface LibraryDocumentEntry {
   keywords: string[];
   source?: string;
   /** Keep the original download/print action alongside its interactive editor. */
-  editorId?: ClinicalFormId | 'medif' | 'pharmacy-return' | 'pharmacy-disposal';
+  editorId?:
+    ClinicalFormId | 'medif' | 'pharmacy-return' | 'pharmacy-disposal' | 'registro-glicemia';
   /** Expose a direct PDF download button in addition to print and interactive autofill. */
   downloadable?: boolean;
 }
@@ -52,6 +53,7 @@ export const LIBRARY_TOOL_IDS = [
   'scores',
   'pharmacy-return',
   'pharmacy-disposal',
+  'registro-glicemia',
 ] as const;
 export type LibraryToolId = (typeof LIBRARY_TOOL_IDS)[number];
 

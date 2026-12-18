@@ -20,7 +20,12 @@ import type {
 import { filterLibraryEntries, type LibraryCategoryFilter } from '../domain/librarySearch';
 import { printLibraryDocument } from '../services/libraryDocumentActions';
 import { LibraryEntryList } from './LibraryEntryList';
-import { loadMedifTool, loadPharmacyTool, TOOL_REGISTRY } from './toolRegistry';
+import {
+  loadGlycemiaLogTool,
+  loadMedifTool,
+  loadPharmacyTool,
+  TOOL_REGISTRY,
+} from './toolRegistry';
 import type { ClinicalFormId } from '../domain/forms/clinicalFormTypes';
 
 const loadClinicalFormTool = () => import('./tools/ClinicalFormTool');
@@ -37,6 +42,10 @@ const ClinicalFormExitConfirmation = lazyWithRetry(() =>
 );
 const PharmacyExitConfirmation = lazyWithRetry(() =>
   loadPharmacyTool().then(module => ({ default: module.LibraryExitConfirmation }))
+);
+
+const GlycemiaExitConfirmation = lazyWithRetry(() =>
+  loadGlycemiaLogTool().then(module => ({ default: module.LibraryExitConfirmation }))
 );
 
 export interface LibraryDocumentActions {
@@ -78,6 +87,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const searchRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const titleId = useId();
+  const isGlycemiaTool = activeToolId === 'registro-glicemia';
   const isPharmacyTool = activeToolId === 'pharmacy-return' || activeToolId === 'pharmacy-disposal';
 
   const filtered = useMemo(
@@ -92,6 +102,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         (activeToolId === 'medif' ||
           activeToolId === 'clinical-checklists' ||
           isPharmacyTool ||
+          isGlycemiaTool ||
           activeFormId) &&
         medifDirty
       ) {
@@ -104,7 +115,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         setActiveFormId(null);
       } else onClose();
     },
-    [activeToolId, isPharmacyTool, activeFormId, medifDirty, onClose]
+    [activeToolId, isPharmacyTool, isGlycemiaTool, activeFormId, medifDirty, onClose]
   );
 
   const dismiss = useCallback(() => {
@@ -167,9 +178,11 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const activeTool = activeToolId ? TOOL_REGISTRY[activeToolId] : null;
   const ExitConfirmation = isPharmacyTool
     ? PharmacyExitConfirmation
-    : activeFormId
-      ? ClinicalFormExitConfirmation
-      : LibraryExitConfirmation;
+    : isGlycemiaTool
+      ? GlycemiaExitConfirmation
+      : activeFormId
+        ? ClinicalFormExitConfirmation
+        : LibraryExitConfirmation;
   const chips: ReadonlyArray<{ id: LibraryCategoryFilter; label: string }> = [
     { id: 'all', label: 'Todo' },
     ...LIBRARY_CATEGORIES.map(item => ({ id: item.id, label: item.label })),
@@ -200,7 +213,9 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         onKeyDown={onDrawerKeyDown}
         className={clsx(
           'fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none',
-          activeToolId === 'medif' || isPharmacyTool || activeFormId ? 'w-[1180px]' : 'w-[500px]'
+          activeToolId === 'medif' || isPharmacyTool || isGlycemiaTool || activeFormId
+            ? 'w-[1180px]'
+            : 'w-[500px]'
         )}
       >
         <h2 id={titleId} className="sr-only">
@@ -225,16 +240,20 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                   ? '¿Salir de la plantilla?'
                   : isPharmacyTool
                     ? '¿Salir del acta de farmacia?'
-                    : activeFormId
-                      ? '¿Salir del formulario?'
-                      : undefined
+                    : isGlycemiaTool
+                      ? '¿Salir de la planilla de glicemia?'
+                      : activeFormId
+                        ? '¿Salir del formulario?'
+                        : undefined
               }
               message={
                 activeToolId === 'clinical-checklists'
                   ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
                   : isPharmacyTool
                     ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
-                    : undefined
+                    : isGlycemiaTool
+                      ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
+                      : undefined
               }
               onCancel={cancelExit}
               onConfirm={() => {
@@ -376,7 +395,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 if (entry.editorId === 'medif') setActiveToolId('medif');
                 else if (
                   entry.editorId === 'pharmacy-return' ||
-                  entry.editorId === 'pharmacy-disposal'
+                  entry.editorId === 'pharmacy-disposal' ||
+                  entry.editorId === 'registro-glicemia'
                 )
                   setActiveToolId(entry.editorId);
                 else if (entry.editorId) setActiveFormId(entry.editorId);
