@@ -115,8 +115,15 @@ export const buildRayenStructuralPersistenceBase = (
   if (!local) return authoritative;
 
   if (options.localWriteState === 'failed' || options.localWriteState === 'conflict') {
-    throw new Error(
-      'Hay cambios locales que no pudieron guardarse. Resuélvelos antes de sincronizar con Eloísa.'
+    // A held local edit needs review. It must not trigger a stale-version retry.
+    throw Object.assign(
+      new Error(
+        'Hay cambios locales que no pudieron guardarse. Revisa el guardado pendiente y vuelve a sincronizar.'
+      ),
+      {
+        code:
+          options.localWriteState === 'conflict' ? 'local_write_conflict' : 'local_write_failed',
+      }
     );
   }
 

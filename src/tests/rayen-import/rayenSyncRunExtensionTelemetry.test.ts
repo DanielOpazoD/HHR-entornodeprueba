@@ -21,6 +21,8 @@ vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
 
 import { parseOperationalTelemetryBody } from '@/shared/observability/operationalTelemetryIngestPolicy';
 import { clearOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryRecorder';
+import { classifyRayenApplyFailureReason } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
+import { buildRayenStructuralPersistenceBase } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import type { RayenExtensionHealthReport } from '@/features/rayen-import/bridge/extensionHealthBridge';
@@ -99,6 +101,62 @@ const received = () => {
 };
 
 describe('Eloísa run telemetry · installed extension', () => {
+  it('reports a held local write as a conflict without retrying it as a stale server version', async () => {
+    const { result } = renderAudit();
+    act(() => void result.current.startRun(health()));
+    const error = await Promise.resolve()
+      .then(() =>
+        buildRayenStructuralPersistenceBase(record(), record(), diff(), {
+          localWriteState: 'conflict',
+        })
+      )
+      .catch((cause: Error) => cause);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('name', 'ConcurrencyError');
+    await act(async () =>
+      result.current.failRun(classifyRayenApplyFailureReason(error), undefined, error)
+    );
+    expect(received()).toMatchObject({
+      issues: ['persistence_issue'],
+      context: {
+        failureReason: 'apply_conflict',
+        issueReason: 'concurrent_write',
+        errorKind: 'local_write_conflict',
+      },
+    });
+  });
+
+  it('does not infer a rejected write when planning stopped before the save', async () => {
+    const { result } = renderAudit();
+    act(() => void result.current.startRun(health()));
+    await act(async () => result.current.failRun('apply_failed'));
+    const event = received();
+    expect(event.issues).toEqual(['application_issue']);
+    expect(event.context).not.toHaveProperty('errorKind');
+    expect(event.context).not.toHaveProperty('issueReason');
+  });
+
+  it.each([
+    ['daily_record_field_changed_elsewhere', 'apply_conflict', 'concurrency', 'persistence_issue'],
+    ['permission-denied', 'apply_unauthorized', 'permission_denied', 'auth_issue'],
+    ['deadline-exceeded', 'apply_failed', 'timeout', 'persistence_issue'],
+    ['unavailable', 'apply_failed', 'unavailable', 'persistence_issue'],
+    ['unknown', 'apply_failed', 'unexpected', 'persistence_issue'],
+  ] as const)(
+    'keeps a bounded cause for rejected saves (%s)',
+    async (code, failureReason, errorKind, issue) => {
+      const { result } = renderAudit();
+      act(() => void result.current.startRun(health()));
+      const error = Object.assign(new Error('PRIVATE_SYNTHETIC_DETAIL'), { code });
+      await act(async () =>
+        result.current.failRun(classifyRayenApplyFailureReason(error), undefined, error)
+      );
+      const event = received();
+      expect(event).toMatchObject({ issues: [issue], context: { failureReason, errorKind } });
+      expect(JSON.stringify(event)).not.toMatch(/PRIVATE_SYNTHETIC_DETAIL|synthetic-run/);
+    }
+  );
+
   afterEach(() => {
     mocks.dispatch.mockClear();
     clearOperationalTelemetryEvents();

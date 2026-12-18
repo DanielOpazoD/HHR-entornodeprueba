@@ -36,6 +36,7 @@ import {
 import { createRayenSyncRunLifecycle } from '../domain/rayenSyncRunLifecycle';
 import { buildRayenApplyFailureEvidence } from '../domain/rayenApplyFailureEvidence';
 import {
+  type RayenSyncOperationalErrorKind,
   classifyRayenApplyFailureReason,
   classifyRayenSyncError,
   reportRayenSyncTerminal,
@@ -248,7 +249,10 @@ export const useRayenSyncAudit = ({
           ? liveRecord
           : recordAtApply;
       const staffing = buildRayenStaffingObservation(staffingProposal);
-      const persistTerminal = async (failureReason?: RayenSyncFailureReason) => {
+      const persistTerminal = async (
+        failureReason?: RayenSyncFailureReason,
+        errorKind?: RayenSyncOperationalErrorKind
+      ) => {
         const saved = await persistMetadataPatch(fallback, base => {
           check();
           const applied = base.rayenSyncHistory?.find(event => event.id === runId);
@@ -285,6 +289,7 @@ export const useRayenSyncAudit = ({
             'failed',
             {
               failureReason,
+              errorKind,
               ...issueEvidence,
               ...(summary.errors.length && {
                 issueCauses: countRayenSyncIssueCauses(summary.errors),
@@ -314,12 +319,10 @@ export const useRayenSyncAudit = ({
           if (claim) lifecycle.releaseTerminal(claim);
           check();
         }
-        reportRayenSyncWarning('sync_audit_persist_failed', {
-          runId,
-          errorKind: classifyRayenSyncError(error),
-        });
+        const errorKind = classifyRayenSyncError(error);
+        reportRayenSyncWarning('sync_audit_persist_failed', { runId, errorKind });
         try {
-          await persistTerminal(classifyRayenApplyFailureReason(error));
+          await persistTerminal(classifyRayenApplyFailureReason(error), errorKind);
         } catch (recoveryError) {
           if (claim) lifecycle.releaseTerminal(claim);
           check();
@@ -381,7 +384,11 @@ export const useRayenSyncAudit = ({
       reportRayenSyncTerminal(
         run,
         'failed',
-        { failureReason: reason, ...(captureCheck ? { captureCheck } : {}) },
+        {
+          failureReason: reason,
+          ...(error !== undefined ? { errorKind: classifyRayenSyncError(error) } : {}),
+          ...(captureCheck ? { captureCheck } : {}),
+        },
         event.completedAt
       );
     },

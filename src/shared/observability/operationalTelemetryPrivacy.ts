@@ -70,6 +70,7 @@ export const OPERATIONAL_TELEMETRY_ISSUE_CODES = [
   'unavailable_issue',
   'schema_issue',
   'persistence_issue',
+  'application_issue',
   OPERATIONAL_TELEMETRY_UNCLASSIFIED_ISSUE,
 ] as const;
 export type OperationalTelemetryIssueCode = (typeof OPERATIONAL_TELEMETRY_ISSUE_CODES)[number];
@@ -96,8 +97,25 @@ const ISSUE_PATTERNS: ReadonlyArray<readonly [RegExp, OperationalTelemetryIssueC
   [/auth|unauthori|permission|forbidden|denied|token|credential|sesi[oó]n/i, 'auth_issue'],
   [/unavailable|offline|network|connect|conexi|no disponible|50[234]/i, 'unavailable_issue'],
   [/schema|zod|validat|validac|invalid|malformed|parse|json|mismatch/i, 'schema_issue'],
-  [/persist|storage|quota|indexeddb|guarda|commit|write|disk/i, 'persistence_issue'],
+  [/^apply_failed$/, 'application_issue'],
+  [
+    /^apply_conflict$|persist|storage|quota|indexeddb|guarda|commit|write|disk/i,
+    'persistence_issue',
+  ],
 ];
+
+export const RAYEN_SYNC_ERROR_KINDS = [
+  'concurrency',
+  'local_write_conflict',
+  'local_write_failed',
+  'timeout',
+  'unavailable',
+  'permission_denied',
+  'policy_unavailable',
+  'unsupported',
+  'invalid_response',
+  'unexpected',
+] as const;
 
 const KNOWN_ISSUE_CODES = new Set<string>(OPERATIONAL_TELEMETRY_ISSUE_CODES);
 
@@ -176,6 +194,7 @@ const STRING_ENUMS = new Map<string, ReadonlySet<string>>(
       AuthoritativeDailyRecordConflictError ClinicalDerivedReadError CensusMonthUnavailableError
       RayenRunSupersededError RayenStructuralPlanChangedError OperationalError
       ${OTHER_ERROR_NAME}`,
+    errorKind: RAYEN_SYNC_ERROR_KINDS.join(' '),
     failureReason: RAYEN_SYNC_FAILURE_REASONS.join(' '),
     captureCheck: RAYEN_CAPTURE_FAILURE_CHECKS.join(' '),
     issueReason: RAYEN_SYNC_ISSUE_REASONS.join(' '),
