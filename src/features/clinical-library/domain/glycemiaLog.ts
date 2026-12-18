@@ -53,8 +53,33 @@ export const emptyGlycemiaLog = (): GlycemiaLog => ({
   showGoals: false,
 });
 
-export const hasGlycemiaLogPatientData = (log: GlycemiaLogPatientData): boolean =>
-  [log.patientName, log.rut, log.insulinotherapy, log.notes, ...Object.values(log.goals)].some(
-    value => Boolean(value.trim())
+export type GlycemiaLogIdentity = Pick<GlycemiaLogPatientData, 'patientName' | 'rut'>;
+
+export const hasGlycemiaLogClinicalData = (log: GlycemiaLogPatientData): boolean =>
+  [log.insulinotherapy, log.notes, ...Object.values(log.goals)].some(value =>
+    Boolean(value.trim())
   ) ||
   Object.values(log.readings).some(row => Object.values(row).some(value => Boolean(value.trim())));
+
+export const hasGlycemiaLogPatientData = (log: GlycemiaLogPatientData): boolean =>
+  Boolean(log.patientName.trim() || log.rut.trim()) || hasGlycemiaLogClinicalData(log);
+
+export const canConfirmGlycemiaLogIdentityCorrection = (
+  original: GlycemiaLogIdentity,
+  edited: GlycemiaLogIdentity
+): boolean => {
+  const name = (value: string) => value.trim().replace(/\s+/g, ' ').toUpperCase();
+  const rut = (value: string) => value.replace(/[.\s-]/g, '').toUpperCase();
+  const originalName = name(original.patientName);
+  const originalRut = rut(original.rut);
+  const editedName = name(edited.patientName);
+  const editedRut = rut(edited.rut);
+
+  // Permit initial identification of an anonymous draft. Otherwise require
+  // one unchanged identifier before offering to keep the clinical data.
+  return (
+    (!originalName && !originalRut && Boolean(editedName || editedRut)) ||
+    Boolean(originalName && originalName === editedName) ||
+    Boolean(originalRut && originalRut === editedRut)
+  );
+};

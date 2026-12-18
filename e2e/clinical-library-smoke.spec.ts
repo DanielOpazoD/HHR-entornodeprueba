@@ -357,6 +357,32 @@ test('fills the glycemia log from the census and generates a printable one-page 
   } finally {
     await paper.close();
   }
+  await editor.getByLabel('Filas', { exact: true }).fill('31');
+  await editor.getByLabel('Glicemia ayuno, fila 31', { exact: true }).fill('229');
+  await editor.getByLabel('Nombre y apellidos').fill('PERSONA FICTICIA B');
+  await editor.getByLabel('RUT', { exact: true }).fill('22222222-2');
+  const print = editor.getByRole('button', { name: 'Imprimir', exact: true });
+  await expect(print).toBeDisabled();
+  await expect(editor.getByRole('button', { name: 'Es la misma persona' })).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Iniciar ficha sin datos previos' }).click();
+  await expect(selector).toHaveValue('');
+  await print.click();
+  const reassigned = await page.evaluate(
+    () => (window as Window & { __hhrPrintedHtml?: string }).__hhrPrintedHtml ?? ''
+  );
+  const reassignedPaper = await page.context().newPage();
+  try {
+    await reassignedPaper.setContent(reassigned);
+    const sheets = reassignedPaper.locator('.sheet');
+    await expect(sheets).toHaveCount(2);
+    for (const sheet of await sheets.all()) {
+      await expect(sheet).toContainText('PERSONA FICTICIA B');
+      await expect(sheet).not.toContainText(/Pauta de prueba|Meta individual|12345678-5/);
+      await expect(sheet.getByRole('cell', { name: /^(105|229)$/ })).toHaveCount(0);
+    }
+  } finally {
+    await reassignedPaper.close();
+  }
 });
 
 test('completes and downloads an internal DIAT with no patient context', async ({ page }) => {
