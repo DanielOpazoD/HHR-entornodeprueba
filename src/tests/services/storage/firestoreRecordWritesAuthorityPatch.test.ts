@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   firestoreWriteLoggerWarn,
   firestoreWriteLoggerError,
+  mockAtomicUpdate,
   mockAssertFirestoreConcurrency,
   mockGetDoc,
 } = vi.hoisted(() => ({
   firestoreWriteLoggerWarn: vi.fn(),
   firestoreWriteLoggerError: vi.fn(),
+  mockAtomicUpdate: vi.fn(),
   mockAssertFirestoreConcurrency: vi.fn(),
   mockGetDoc: vi.fn(),
 }));
@@ -61,6 +63,7 @@ vi.mock('@/services/storage/firestore/firestoreShared', () => ({
 
 vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
   ConcurrencyError: class ConcurrencyError extends Error {},
+  updateRecordPartiallyAtomically: mockAtomicUpdate,
   assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
   createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
 }));
@@ -477,7 +480,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
       rayenSync,
       rayenSyncHistory: [event, { ...event, id: 'previous' }],
     };
-    await updateRecordPartial(date, partial, at, {
+    const options = {
       requireAtomicCas: true,
       returnCommittedRecord: true,
       historyPolicy: 'skip',
@@ -489,7 +492,8 @@ describe('firestoreRecordWrites authority patch routing', () => {
         mutationId: 'test',
         changedPaths: ['rayenSync', 'rayenSyncHistory'],
       },
-    });
+    } satisfies NonNullable<Parameters<typeof updateRecordPartial>[3]>;
+    await updateRecordPartial(date, partial, at, options);
     expect(mockAuthorityCallable).toHaveBeenCalledOnce();
     expect(mockAuthorityCallable).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -498,6 +502,22 @@ describe('firestoreRecordWrites authority patch routing', () => {
         patch: { rayenSync, rayenSyncHistory: [event] },
       })
     );
+    // Repairing that same run keeps the older event, even if the transaction fails.
+    mockAtomicUpdate.mockRejectedValueOnce(new Error('synthetic interruption'));
+    await expect(
+      updateRecordPartial(date, partial, at, {
+        ...options,
+        baseRecord: {
+          date,
+          dateTimestamp,
+          lastUpdated: at,
+          meta: { revision: 4 },
+          rayenSync,
+        } as never,
+      })
+    ).rejects.toThrow('synthetic interruption');
+    expect(mockAtomicUpdate.mock.calls[0][1].rayenSyncHistory).toEqual(partial.rayenSyncHistory);
+    expect(mockAuthorityCallable).toHaveBeenCalledOnce();
     expect(mockGetDoc).not.toHaveBeenCalled();
   });
 

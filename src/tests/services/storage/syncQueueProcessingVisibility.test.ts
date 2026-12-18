@@ -49,7 +49,7 @@ const project = (rows: SyncTask[]) => {
 
 describe('unconfirmed queue visibility', () => {
   it.each([
-    ['PENDING', 'Pendiente de confirmación'],
+    ['PENDING', 'Guardado pendiente'],
     ['PROCESSING', 'Enviando'],
   ] as const)('keeps an aged %s task visible with its current status', (status, label) => {
     const result = project([task(status)]);
@@ -71,7 +71,9 @@ describe('unconfirmed queue visibility', () => {
     const result = project(rows);
     expect(result.attention).toBe('action');
     expect(result.stats).toMatchObject({ pending: 2, failed: 1, conflict: 1, retrying: 0 });
-    expect(result.html).toContain('Guardado local · 2 por enviar · 2 por revisar');
+    expect(result.html).toContain('Cambios por revisar');
+    expect(result.html).toContain('Enviando');
+    expect(result.html).not.toContain('por enviar');
   });
   it('preserves retry age and operational budgets during an active send', () => {
     const telemetry = buildSyncQueueTelemetryFromRows(

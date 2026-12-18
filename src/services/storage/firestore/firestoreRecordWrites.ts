@@ -186,6 +186,8 @@ export const updateRecordPartial = async (
       partialData.dateTimestamp === options.baseRecord.dateTimestamp &&
       Object.keys(partialData).length === 3 &&
       rayenSync?.status === 'applied' &&
+      // Reconciliation keeps the existing run and must send the entire merged history.
+      rayenSync.runId !== options.baseRecord.rayenSync?.runId &&
       rayenSyncHistory?.find(
         event =>
           event.id === rayenSync.runId && event.status === 'applied' && event.sourceDate === date
