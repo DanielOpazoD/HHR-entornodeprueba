@@ -208,19 +208,22 @@ describe('Clinical panel reading density', () => {
     expect(smallOrShoutedClasses(container)).toEqual([]);
   });
 
-  it('keeps annulled notes collapsed, with identity and status visible, and allows reopening', () => {
-    render(<EvolutionCard entry={{ ...entry, crossedOut: true }} />);
-    expect(screen.getByText(entry.author)).toBeVisible();
-    expect(screen.getByText('Anulada')).toBeVisible();
-    expect(screen.queryByText(entry.text)).not.toBeInTheDocument();
-    const toggle = screen.getByRole('button', { name: 'Mostrar evolución anulada' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(screen.getByText(entry.text)).toHaveClass('line-through');
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar evolución anulada' }));
-    expect(screen.queryByText(entry.text)).not.toBeInTheDocument();
-  });
+  it.each([false, true])(
+    'keeps annulled notes collapsed and identifiable (compact=%s)',
+    compact => {
+      render(<EvolutionCard compact={compact} entry={{ ...entry, crossedOut: true }} />);
+      expect(screen.getByText(entry.author)).toBeVisible();
+      expect(screen.getByText('Anulada')).toBeVisible();
+      expect(screen.queryByText(entry.text)).not.toBeInTheDocument();
+      const toggle = screen.getByRole('button', { name: 'Mostrar evolución anulada' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(screen.getByText(entry.text)).toHaveClass('line-through');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar evolución anulada' }));
+      expect(screen.queryByText(entry.text)).not.toBeInTheDocument();
+    }
+  );
 
   it.each([false, true])('keeps non-annulled notes visible, including archived=%s', archived => {
     render(<EvolutionCard entry={{ ...entry, archived }} />);

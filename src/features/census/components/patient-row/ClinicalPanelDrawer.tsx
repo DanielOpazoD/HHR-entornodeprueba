@@ -330,8 +330,8 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           aria-label="Contenido de la ficha"
           tabIndex={0}
           className={clsx(
-            'min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
-            tab === 'evolutions' && panel ? 'bg-white' : 'bg-slate-50 p-1.5'
+            'min-h-0 flex-1 cursor-text select-text overflow-y-auto overscroll-contain break-words focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
+            tab === 'evolutions' && panel ? 'bg-white' : 'space-y-2 bg-slate-50 p-1.5'
           )}
         >
           {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
@@ -356,29 +356,24 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               </React.Suspense>
             </div>
           )}
-          {state.phase === 'ready' && tab === 'evolutions' && (
-            <>
-              {visibleEvolutions.length === 0 && (
-                <p className="py-10 text-center text-[13px] italic text-slate-600">
-                  {evolutionView === 'handoffs' && profession !== 'other'
-                    ? `Sin entregas de turno de ${profession === 'medical' ? 'medicina' : 'enfermería'} en los últimos 14 días.`
-                    : EMPTY_EVOLUTIONS[profession]}
-                </p>
-              )}
-              {visibleEvolutions.length > 0 && (
-                <div className="divide-y divide-slate-100">
-                  {visibleEvolutions.map(entry => (
-                    <EvolutionCard
-                      key={`${entry.kind}-${entry.id}`}
-                      entry={entry}
-                      compact
-                      isLatest={entry === latestVisibleEntry}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
-          )}
+          {state.phase === 'ready' &&
+            tab === 'evolutions' &&
+            (visibleEvolutions.length === 0 ? (
+              <p className="py-10 text-center text-[13px] italic text-slate-600">
+                {evolutionView === 'handoffs' && profession !== 'other'
+                  ? `Sin entregas de turno de ${profession === 'medical' ? 'medicina' : 'enfermería'} en los últimos 14 días.`
+                  : EMPTY_EVOLUTIONS[profession]}
+              </p>
+            ) : (
+              visibleEvolutions.map(entry => (
+                <EvolutionCard
+                  key={`${entry.kind}-${entry.id}`}
+                  entry={entry}
+                  compact
+                  isLatest={entry === latestVisibleEntry}
+                />
+              ))
+            ))}
 
           {state.phase === 'ready' && tab === 'indications' && (
             <>

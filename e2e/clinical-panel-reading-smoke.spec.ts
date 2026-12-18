@@ -227,20 +227,23 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   const content = drawer.getByTestId('clinical-panel-content');
   await expect(root).toHaveCSS('overflow-y', 'hidden');
   await expect(content).toHaveCSS('overflow-y', 'auto');
-  const headerBefore = await drawer
-    .locator('header')
-    .first()
-    .evaluate(element => element.getBoundingClientRect().top);
-  await drawer.getByTestId('clinical-panel-content').evaluate(element => {
-    element.scrollTop = element.scrollHeight;
-  });
-  const headerAfter = await drawer
-    .locator('header')
-    .first()
-    .evaluate(element => element.getBoundingClientRect().top);
-  expect(headerAfter).toBe(headerBefore);
-  expect(await content.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  await drawer.getByTestId('clinical-panel-content').evaluate(element => {
+  const headerBefore = await header.boundingBox();
+  const notes = content.locator('article');
+  const top = (await content.boundingBox())!.y;
+  for (const index of [0, 1]) {
+    const note = notes.nth(index);
+    await note.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await content.evaluate(element => {
+      element.scrollTop += 20;
+    });
+    const byline = note.locator('header');
+    await expect(byline).toContainText('Ana Prueba');
+    await expect(byline.locator('time')).toHaveText(`03-04-2026 ${12 - index}:00`);
+    expect((await byline.boundingBox())!.y).toBeCloseTo(top, 0);
+    expect((await note.boundingBox())!.y).toBeLessThan(top);
+  }
+  expect(await header.boundingBox()).toEqual(headerBefore);
+  await content.evaluate(element => {
     element.scrollTop = 0;
   });
   await page.screenshot({ path: test.info().outputPath('clinical-panel-desktop.png') });

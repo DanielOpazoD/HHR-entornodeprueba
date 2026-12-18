@@ -15,7 +15,11 @@ import type {
   ClinicalPanelIndicationDay,
   EvolutionProfession,
 } from '@/features/rayen-import/clinical-panel';
-import { formatDateDDMMYYYY, readClinicalTimestamp } from '@/utils/dateDisplayUtils';
+import {
+  formatDateDDMMYYYY,
+  formatDateTimeCL,
+  readClinicalTimestamp,
+} from '@/utils/dateDisplayUtils';
 
 /** Soft role-chip color per profession bucket, so the author's discipline reads without shouting. */
 const PROFESSION_CHIP: Record<EvolutionProfession, string> = {
@@ -24,10 +28,7 @@ const PROFESSION_CHIP: Record<EvolutionProfession, string> = {
   other: 'bg-violet-50 text-violet-800 ring-violet-100',
 };
 
-export const formatWhen = (raw: string): string => {
-  const stamp = readClinicalTimestamp(raw);
-  return stamp ? `${formatDateDDMMYYYY(stamp.iso)} ${stamp.hhmm}` : raw;
-};
+export const formatWhen = formatDateTimeCL;
 
 const formatTime = (raw: string): string => readClinicalTimestamp(raw)?.hhmm ?? '';
 
@@ -46,30 +47,40 @@ export const EvolutionCard: React.FC<{
 }> = ({ entry, isLatest = false, collapsible = false, compact = false }) => {
   const [expanded, setExpanded] = useState(isLatest);
   const [showAnnulledText, setShowAnnulledText] = useState(false);
-  // Only an ANNULLED (crossed-out) note is dimmed. Archived notes keep normal styling — just the
-  // "Archivada" tag — since being superseded doesn't make the text less readable.
+  const stamp = compact ? readClinicalTimestamp(entry.publishedAt) : null;
+  const author = entry.author || entry.role || 'Sin autor';
   return (
     <article
       className={clsx(
-        'border-l-2 border-transparent',
-        collapsible || compact ? 'px-2.5 py-2' : 'px-3 py-3.5',
-        isLatest && 'border-l-medical-600',
-        isLatest && (compact ? 'bg-teal-50/30' : 'bg-medical-50/40'),
-        entry.crossedOut && 'opacity-60'
+        'border-l-2',
+        isLatest ? 'border-l-medical-600' : 'border-transparent',
+        !compact && (collapsible ? 'px-2.5 py-2' : 'px-3 py-3.5'),
+        !compact && isLatest && 'bg-medical-50/40',
+        !compact && entry.crossedOut && 'opacity-60'
       )}
     >
       <header
-        className={`flex justify-between gap-3 ${collapsible ? 'items-center' : 'items-start'}`}
+        className={clsx(
+          'flex justify-between gap-3',
+          collapsible ? 'items-center' : 'items-start',
+          compact && 'sticky top-0 px-2.5 py-1',
+          compact && (isLatest ? 'bg-teal-50' : 'bg-slate-100')
+        )}
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span className="text-[13px] font-semibold text-slate-800">
-            {entry.author || entry.role || 'Sin autor'}
+          <span
+            className={clsx(
+              'text-[13px] font-semibold',
+              compact && isLatest ? 'text-teal-900' : 'text-slate-800'
+            )}
+          >
+            {author}
           </span>
           {entry.author && entry.role && (
             <span
               className={clsx(
                 compact
-                  ? 'text-xs text-slate-500'
+                  ? 'text-xs text-slate-600'
                   : [
                       'rounded px-1 py-px text-xs font-medium ring-1',
                       PROFESSION_CHIP[entry.profession ?? 'other'],
@@ -97,7 +108,7 @@ export const EvolutionCard: React.FC<{
             <button
               type="button"
               aria-expanded={expanded}
-              aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} evolución de ${entry.author || entry.role || 'Sin autor'} del ${formatWhen(entry.publishedAt)}`}
+              aria-label={`${expanded ? 'Ocultar' : 'Mostrar'} evolución de ${author} del ${formatWhen(entry.publishedAt)}`}
               onClick={() => setExpanded(value => !value)}
               className="order-last inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
             >
@@ -108,7 +119,14 @@ export const EvolutionCard: React.FC<{
             className="whitespace-nowrap text-xs tabular-nums text-slate-600"
             dateTime={entry.publishedAt}
           >
-            {formatWhen(entry.publishedAt)}
+            {stamp ? (
+              <>
+                {formatDateDDMMYYYY(stamp.iso)}{' '}
+                <span className="ml-1 font-semibold text-slate-800">{stamp.hhmm}</span>
+              </>
+            ) : (
+              formatWhen(entry.publishedAt)
+            )}
           </time>
           {entry.crossedOut && (
             <button
@@ -133,9 +151,9 @@ export const EvolutionCard: React.FC<{
       {(entry.crossedOut ? showAnnulledText : !collapsible || expanded) && (
         <div
           className={clsx(
-            'text-slate-800',
+            compact && entry.crossedOut ? 'text-slate-500' : 'text-slate-800',
             compact
-              ? 'mt-1 space-y-1.5 text-[12.5px] leading-[1.45] xl:text-[13px]'
+              ? 'space-y-1.5 px-2.5 pt-1.5 pb-2 text-[12.5px] leading-[1.5] xl:text-[13px]'
               : 'mt-2 max-w-[68ch] space-y-2.5 text-[13px] leading-relaxed xl:text-sm'
           )}
         >
