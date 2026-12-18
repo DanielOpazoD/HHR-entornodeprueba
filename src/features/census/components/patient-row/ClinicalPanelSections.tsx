@@ -42,7 +42,8 @@ export const EvolutionCard: React.FC<{
   entry: ClinicalPanelEntry;
   isLatest?: boolean;
   collapsible?: boolean;
-}> = ({ entry, isLatest = false, collapsible = false }) => {
+  compact?: boolean;
+}> = ({ entry, isLatest = false, collapsible = false, compact = false }) => {
   const [expanded, setExpanded] = useState(isLatest);
   const [showAnnulledText, setShowAnnulledText] = useState(false);
   // Only an ANNULLED (crossed-out) note is dimmed. Archived notes keep normal styling — just the
@@ -51,7 +52,7 @@ export const EvolutionCard: React.FC<{
     <article
       className={clsx(
         'border-l-2 border-transparent',
-        collapsible ? 'px-2.5 py-2' : 'px-3 py-3.5',
+        collapsible || compact ? 'px-2.5 py-2' : 'px-3 py-3.5',
         isLatest && 'border-l-medical-600 bg-medical-50/40',
         entry.crossedOut && 'opacity-60'
       )}
@@ -125,7 +126,14 @@ export const EvolutionCard: React.FC<{
         </div>
       </header>
       {(entry.crossedOut ? showAnnulledText : !collapsible || expanded) && (
-        <div className="mt-2 max-w-[68ch] space-y-2.5 text-[13px] leading-relaxed text-slate-800 xl:text-sm">
+        <div
+          className={clsx(
+            'text-slate-800',
+            compact
+              ? 'mt-1 space-y-1.5 text-[12.5px] leading-[1.45] xl:text-[13px]'
+              : 'mt-2 max-w-[68ch] space-y-2.5 text-[13px] leading-relaxed xl:text-sm'
+          )}
+        >
           {entry.text.split(/\r?\n\s*\r?\n/).map((paragraph, index) => (
             <p
               key={index}

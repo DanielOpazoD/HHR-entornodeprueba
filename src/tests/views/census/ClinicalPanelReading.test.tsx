@@ -250,16 +250,17 @@ describe('Clinical panel reading density', () => {
       />
     );
     expect(screen.getByText('Cama R1')).toBeVisible();
+    expect(screen.queryByText(/RUT|Pasaporte/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Eloísa en vivo|no se guarda en HHR/)).not.toBeInTheDocument();
   });
 
-  it('shows age, stay duration and diagnosis cleanly below the patient name at 12 px or more', () => {
+  it('shows formatted RUT, age and stay under the patient name at 12 px or more', () => {
     const { container } = render(
       <ClinicalPanelHeading
         patientName="Paciente de prueba"
         bedId="R1"
         patientAge="58"
-        diagnosis="Neumonía adquirida en la comunidad"
+        patientRun=" 123456785 "
         admissionDate="2026-07-13"
         censusDate="2026-07-17"
         isWide={false}
@@ -270,7 +271,22 @@ describe('Clinical panel reading density', () => {
     expect(screen.getByText('Cama R1')).toBeVisible();
     expect(screen.getByText('58a')).toBeVisible();
     expect(screen.getByText('4 días')).toBeVisible();
-    expect(screen.getByText('Neumonía adquirida en la comunidad')).toBeVisible();
+    expect(screen.getByText('RUT 12.345.678-5')).toBeVisible();
     expect(smallOrShoutedClasses(container)).toEqual([]);
+  });
+
+  it('keeps the passport number intact and omits the document placeholder', () => {
+    const props = {
+      patientName: 'Paciente de prueba',
+      bedId: 'R1',
+      isWide: false,
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <ClinicalPanelHeading {...props} patientRun="00012345" patientDocumentType="Pasaporte" />
+    );
+    expect(screen.getByText('Pasaporte 00012345')).toBeVisible();
+    rerender(<ClinicalPanelHeading {...props} patientRun="-" />);
+    expect(screen.queryByText(/RUT|Pasaporte/)).not.toBeInTheDocument();
   });
 });

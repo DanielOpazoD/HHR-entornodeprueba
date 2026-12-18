@@ -19,7 +19,7 @@ export const ClinicalPanelProfessionTabs: React.FC<{
   children: React.ReactNode;
 }> = ({ selected, onSelect, count, view, onViewChange, notesCount, handoffsCount, children }) => (
   <div
-    className="flex shrink-0 flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1.5"
+    className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-slate-200 bg-white px-1.5 py-1"
     role="group"
     aria-label="Filtrar evoluciones"
   >
@@ -31,7 +31,7 @@ export const ClinicalPanelProfessionTabs: React.FC<{
         aria-label={`${label} (${count(key)})`}
         aria-pressed={selected === key}
         className={clsx(
-          'shrink-0 rounded-md px-1 py-1.5 sm:px-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+          'shrink-0 rounded-md px-1 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
           selected === key
             ? 'bg-teal-50 font-semibold text-teal-800'
             : 'text-slate-600 hover:bg-slate-100'
@@ -43,7 +43,7 @@ export const ClinicalPanelProfessionTabs: React.FC<{
     ))}
     {selected !== 'other' && (
       <div
-        className="ml-1 flex shrink-0 items-center gap-0.5 border-l border-slate-200 pl-2"
+        className="ml-0.5 flex shrink-0 items-center gap-0.5 border-l border-slate-200 pl-1"
         role="group"
         aria-label="Tipo de evolución"
       >
@@ -58,7 +58,7 @@ export const ClinicalPanelProfessionTabs: React.FC<{
             aria-label={`${item.label} (${item.count})`}
             aria-pressed={view === item.key}
             className={clsx(
-              'shrink-0 rounded-md px-1 py-1.5 sm:px-1.5 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+              'shrink-0 rounded-md px-1 py-1 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
               view === item.key
                 ? 'bg-slate-100 font-semibold text-slate-800'
                 : 'text-slate-600 hover:bg-slate-100'

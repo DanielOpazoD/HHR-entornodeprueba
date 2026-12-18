@@ -209,6 +209,9 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await openPatientClinicalTopic(page, 'R1', 'Ficha clínica');
 
   const drawer = page.getByTestId('clinical-panel-drawer-R1');
+  const header = drawer.locator('header').first();
+  await expect(header.getByText('RUT 12.345.678-5')).toBeVisible();
+  await expect(header).not.toContainText('DIAGNÓSTICO PREVIEW');
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
   await expect(
     drawer.getByRole('navigation', { name: 'Secciones clínicas' }).getByRole('button')
@@ -258,6 +261,8 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await page.setViewportSize({ width: 375, height: 812 });
   const mobileBounds = await drawer.boundingBox();
   const overlayBounds = await page.getByTestId('clinical-panel-overlay').boundingBox();
+  await expect(header.getByText('RUT 12.345.678-5')).toBeVisible();
+  expect(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   expect(mobileBounds?.x).toBe(0);
   expect(mobileBounds?.width).toBe(overlayBounds?.width);
   await expect(drawer.getByRole('navigation', { name: 'Secciones clínicas' })).toBeVisible();
