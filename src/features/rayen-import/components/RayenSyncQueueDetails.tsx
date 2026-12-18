@@ -44,7 +44,8 @@ export const RayenSyncQueueDetails: React.FC<{
   const unavailable =
     stats.readState === 'unavailable' || stats.recentOperationsReadState === 'unavailable';
   const more = pagination?.hasMore && stopped > blocked.length + audit.length;
-  if (!unavailable && !blocked.length && !more) return null;
+  // Keep the disclosure mounted while the next page of edits is loading.
+  if (!unavailable && !blocked.length && !(pagination && stopped > audit.length)) return null;
   const run = async (id: number, action: (taskId: number) => Promise<boolean>) => {
     setBusy(true);
     setActionFailed(false);
