@@ -42,7 +42,6 @@ interface ClinicalPanelTriggerProps {
   patientName: string;
   patientRun: string;
   patientAge?: string;
-  diagnosis?: string;
   patientDocumentType?: 'RUT' | 'Pasaporte';
   clinicalEpisodeId?: string;
   encounterRouteHint?: 'medical' | 'nurse';
@@ -62,7 +61,13 @@ const focusOpener = (marker: HTMLElement | null): void => {
 const ClinicalPanelImportFallback: React.FC<{
   heading: Pick<
     ClinicalPanelTriggerProps,
-    'bedId' | 'patientName' | 'patientAge' | 'diagnosis' | 'admissionDate' | 'censusDate'
+    | 'bedId'
+    | 'patientName'
+    | 'patientAge'
+    | 'patientRun'
+    | 'patientDocumentType'
+    | 'admissionDate'
+    | 'censusDate'
   >;
   onClose: () => void;
   onRetry?: () => void;
@@ -142,7 +147,6 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
   patientName,
   patientRun,
   patientAge,
-  diagnosis,
   patientDocumentType,
   clinicalEpisodeId,
   encounterRouteHint,
@@ -167,6 +171,15 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
     focusOpener(triggerRef.current);
   }, [close]);
   if (!canOpen) return null;
+  const heading = {
+    bedId,
+    patientName,
+    patientRun,
+    patientDocumentType,
+    patientAge,
+    admissionDate,
+    censusDate,
+  };
   const navigation = isOpen
     ? resolveClinicalPanelNavigation(document, panelKey)
     : { previous: null, next: null };
@@ -185,7 +198,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
         <DeferredClinicalPanelDrawer
           fallback={retry => (
             <ClinicalPanelImportFallback
-              heading={{ bedId, patientName, patientAge, diagnosis, admissionDate, censusDate }}
+              heading={heading}
               onClose={closeAndRestoreFocus}
               onRetry={retry}
             />
@@ -193,15 +206,8 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
           render={DrawerModule => (
             <DrawerModule
               {...{
-                bedId,
-                patientName,
-                patientRun,
-                patientDocumentType,
-                patientAge,
-                diagnosis,
+                ...heading,
                 clinicalEpisodeId: episode,
-                admissionDate,
-                censusDate,
                 encounterRouteHint,
                 canNavigatePrevious: navigation.previous !== null,
                 canNavigateNext: navigation.next !== null,

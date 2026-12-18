@@ -5,7 +5,7 @@ export const clinicalPanelDrawerClass = (wide: boolean) =>
   (wide ? 'w-[680px]' : 'w-[460px] lg:w-[500px] xl:w-[532px]');
 
 export const clinicalPanelHeaderClass =
-  'shrink-0 border-b border-slate-200 bg-white px-3 py-2 lg:px-4 lg:py-3';
+  'flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-2.5 py-1.5';
 
 export const readClinicalPanelWidePreference = (): boolean => {
   try {

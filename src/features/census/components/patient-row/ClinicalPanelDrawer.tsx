@@ -76,7 +76,6 @@ interface ClinicalPanelDrawerProps {
   patientRun?: string;
   patientDocumentType?: 'RUT' | 'Pasaporte';
   patientAge?: string;
-  diagnosis?: string;
   clinicalEpisodeId: string;
   admissionDate?: string;
   censusDate?: string;
@@ -109,7 +108,6 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   patientRun = '',
   patientDocumentType,
   patientAge,
-  diagnosis,
   clinicalEpisodeId,
   admissionDate,
   censusDate,
@@ -209,7 +207,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
       aria-label={count === null ? label : `${label} (${count})`}
       aria-pressed={tab === key}
       className={clsx(
-        'flex-auto whitespace-nowrap border-b-2 px-1 py-2 text-xs font-medium lg:text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
+        'flex-auto whitespace-nowrap border-b-2 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
         tab === key
           ? 'border-teal-700 bg-teal-50/60 font-semibold text-teal-800'
           : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800'
@@ -246,7 +244,8 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             bedId={bedId}
             patientName={patientName}
             patientAge={patientAge}
-            diagnosis={diagnosis}
+            patientRun={patientRun}
+            patientDocumentType={patientDocumentType}
             admissionDate={admissionDate}
             censusDate={censusDate}
             isWide={isWide}
@@ -254,7 +253,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             onClose={onClose}
           />
           <div
-            className="mt-2 flex flex-wrap items-center gap-1.5"
+            className="flex min-w-0 grow basis-[350px] flex-wrap items-center gap-1"
             role="group"
             aria-label="Accesos del paciente"
           >
@@ -264,12 +263,12 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               clinicalEpisodeId={clinicalEpisodeId}
               routeHint={encounterRouteHint}
             />
-            <div className="flex shrink-0 items-center rounded-md border border-slate-200 bg-slate-50 p-0.5">
+            <div className="flex shrink-0 items-center rounded-md border border-slate-200 bg-slate-50">
               <button
                 type="button"
                 onClick={onNavigatePrevious}
                 disabled={!canNavigatePrevious}
-                className="inline-flex size-7 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
+                className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
                 title="Paciente anterior (Alt + ←)"
                 aria-label="Ir al paciente anterior"
               >
@@ -279,7 +278,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 type="button"
                 onClick={onNavigateNext}
                 disabled={!canNavigateNext}
-                className="inline-flex size-7 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
+                className="inline-flex size-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:text-slate-300"
                 title="Paciente siguiente (Alt + →)"
                 aria-label="Ir al paciente siguiente"
               >
@@ -293,7 +292,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               title="Informes de hospitalización"
               aria-label={`Abrir informes de hospitalización de ${patientName}`}
             >
-              <FileDown size={14} aria-hidden="true" />
+              <FileDown size={14} className="hidden sm:block" aria-hidden="true" />
               <span>Informes</span>
             </button>
             {onOpenClinicalExplorer && (
@@ -304,7 +303,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 title="Explorador clínico (experimental)"
                 aria-label={`Abrir explorador clínico de ${patientName}`}
               >
-                <Compass size={14} aria-hidden="true" />
+                <Compass size={14} className="hidden sm:block" aria-hidden="true" />
                 <span>Explorador</span>
               </button>
             )}
@@ -376,7 +375,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           role="region"
           aria-label="Contenido de la ficha"
           tabIndex={0}
-          className="min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words bg-slate-50 p-2 sm:p-3 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
+          className="min-h-0 flex-1 cursor-text select-text space-y-2 overflow-y-auto overscroll-contain break-words bg-slate-50 p-1.5 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
         >
           {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
           {state.phase === 'error' && tab !== 'antecedents' && (
@@ -415,6 +414,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                     <EvolutionCard
                       key={`${entry.kind}-${entry.id}`}
                       entry={entry}
+                      compact
                       isLatest={entry === latestVisibleEntry}
                     />
                   ))}
