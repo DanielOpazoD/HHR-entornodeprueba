@@ -8,7 +8,7 @@ import { EMPTY_PATIENT } from '@/constants/patient';
 describe('statsCalculator', () => {
   const createEmptyBeds = (): Record<string, PatientData> => ({});
 
-  it('counts CMA and UEA patients without consuming installed free beds a second time', () => {
+  it('retains CMA and UEA patients without counting their locations as hospital beds', () => {
     const beds = Object.fromEntries(
       REGULAR_BEDS.slice(0, 17).map(bed => [
         bed.id,
@@ -19,10 +19,20 @@ describe('statsCalculator', () => {
       beds[bedId] = { ...EMPTY_PATIENT, bedId, patientName: `Paciente ${bedId}` };
     }
     const stats = calculateStats(beds);
-    expect(stats.occupiedBeds).toBe(20);
+    expect(stats.occupiedBeds).toBe(17);
     expect(stats.totalHospitalized).toBe(20);
     expect(stats.serviceCapacity).toBe(18);
     expect(stats.availableCapacity).toBe(1);
+  });
+
+  it('ignores blocked UEA and administrative places when calculating capacity', () => {
+    const stats = calculateStats({
+      BOX2: { ...EMPTY_PATIENT, bedId: 'BOX2', isBlocked: true },
+      CMA_R1: { ...EMPTY_PATIENT, bedId: 'CMA_R1', isBlocked: true },
+      R1: { ...EMPTY_PATIENT, bedId: 'R1', isBlocked: true },
+    });
+    expect(stats.blockedBeds).toBe(1);
+    expect(stats.availableCapacity).toBe(HOSPITAL_CAPACITY - 1);
   });
 
   it('should calculate empty hospital stats', () => {
@@ -117,11 +127,12 @@ describe('statsCalculator', () => {
     const stats = calculateStats(beds);
 
     // R1: 1 Bed + 1 Nested Crib
-    // R2: 1 Bed (Cuna mode)
+    // R2: 1 independent crib
     // R3: the legacy flag remains visible until stored records are migrated.
     // R1 is not double-counted because it already has a real nested clinical crib.
 
-    expect(stats.occupiedBeds).toBe(3);
+    expect(stats.occupiedBeds).toBe(2);
+    expect(stats.availableCapacity).toBe(HOSPITAL_CAPACITY - 2);
     expect(stats.occupiedCribs).toBe(1);
     expect(stats.totalHospitalized).toBe(4);
     expect(stats.clinicalCribsCount).toBe(2); // R1 nested + R2 main

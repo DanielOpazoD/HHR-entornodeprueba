@@ -303,55 +303,44 @@ var REGULAR_BEDS = BEDS.filter((b) => !b.isExtra);
 // src/services/calculations/statsCalculator.ts
 var calculateStats = (beds) => {
   let occupiedBeds = 0;
-  let occupiedCribs = 0;
   let blockedBeds = 0;
+  let mainPatients = 0;
+  let independentCribs = 0;
+  let occupiedIndependentCribs = 0;
+  let occupiedCribs = 0;
   let companionCribs = 0;
-  let resourceCribs = 0;
-  let clinicalCribsCount = 0;
-  let availableCapacity = HOSPITAL_CAPACITY;
-  BEDS.forEach((bed) => {
+  for (const bed of BEDS) {
     const data = beds[bed.id];
-    if (!data) return;
-    if (bed.activationMode !== "occupied" && (data.isBlocked || data.patientName?.trim())) {
-      availableCapacity--;
-    }
+    if (!data) continue;
+    const countsAsBed = bed.activationMode !== "occupied";
     if (data.isBlocked) {
-      blockedBeds++;
-    } else {
-      const isMainOccupied = data.patientName && data.patientName.trim() !== "";
-      if (isMainOccupied) {
-        occupiedBeds++;
-      }
-      if (data.clinicalCrib?.patientName?.trim()) {
-        occupiedCribs++;
-      }
-      if (isMainOccupied && data.bedMode === "Cuna") {
-        clinicalCribsCount++;
-        resourceCribs++;
-      }
-      if (data.clinicalCrib?.patientName) {
-        clinicalCribsCount++;
-        resourceCribs++;
-      }
-      if (!isMainOccupied && data.bedMode === "Cuna") {
-        resourceCribs++;
-      }
-      if (data.hasCompanionCrib && !data.clinicalCrib?.patientName) {
-        companionCribs++;
-        resourceCribs++;
-      }
+      if (countsAsBed) blockedBeds++;
+      continue;
     }
-  });
+    const hasPatient = Boolean(data.patientName?.trim());
+    if (hasPatient) mainPatients++;
+    if (data.bedMode === "Cuna") {
+      independentCribs++;
+      if (hasPatient) occupiedIndependentCribs++;
+    } else if (countsAsBed && hasPatient) {
+      occupiedBeds++;
+    }
+    if (data.clinicalCrib?.patientName?.trim()) {
+      occupiedCribs++;
+    } else if (data.hasCompanionCrib) {
+      companionCribs++;
+    }
+  }
   return {
     occupiedBeds,
     occupiedCribs,
-    clinicalCribsCount,
+    clinicalCribsCount: occupiedIndependentCribs + occupiedCribs,
     companionCribs,
-    totalCribsUsed: resourceCribs,
-    totalHospitalized: occupiedBeds + occupiedCribs,
+    totalCribsUsed: independentCribs + occupiedCribs + companionCribs,
+    totalHospitalized: mainPatients + occupiedCribs,
     blockedBeds,
     serviceCapacity: HOSPITAL_CAPACITY,
-    availableCapacity
+    availableCapacity: HOSPITAL_CAPACITY - blockedBeds - occupiedBeds
   };
 };
 

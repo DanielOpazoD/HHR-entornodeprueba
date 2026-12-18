@@ -121,6 +121,23 @@ describe('censusHiddenSheetsAggregation', () => {
     expect(row.specialtyCounts[Specialty.PEDIATRIA]).toBe(1);
   });
 
+  it('uses only occupied hospital beds for the Excel occupancy rate', () => {
+    const record = buildRecord('2026-03-24', {
+      R1: buildPatient('R1'),
+      BOX3: buildPatient('BOX3'),
+      NEO2: buildPatient('NEO2', { bedMode: 'Cuna' }),
+    });
+    const [row] = buildSummaryRows(
+      buildLogicalSnapshotSheets([buildSnapshotSheet(record, '24-03-2026')])
+    );
+    expect(row).toMatchObject({
+      occupiedBeds: 1,
+      availableCapacity: 17,
+      cribs: 1,
+      occupancyRate: 1 / 18,
+    });
+  });
+
   it('does not count tombstoned movements in hidden-sheet summary rows', () => {
     const record = buildRecord(
       '2026-03-24',
