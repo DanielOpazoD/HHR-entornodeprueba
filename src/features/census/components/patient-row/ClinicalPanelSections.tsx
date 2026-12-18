@@ -53,7 +53,8 @@ export const EvolutionCard: React.FC<{
       className={clsx(
         'border-l-2 border-transparent',
         collapsible || compact ? 'px-2.5 py-2' : 'px-3 py-3.5',
-        isLatest && 'border-l-medical-600 bg-medical-50/40',
+        isLatest && 'border-l-medical-600',
+        isLatest && (compact ? 'bg-teal-50/30' : 'bg-medical-50/40'),
         entry.crossedOut && 'opacity-60'
       )}
     >
@@ -67,8 +68,12 @@ export const EvolutionCard: React.FC<{
           {entry.author && entry.role && (
             <span
               className={clsx(
-                'rounded px-1 py-px text-xs font-medium ring-1',
-                PROFESSION_CHIP[entry.profession ?? 'other']
+                compact
+                  ? 'text-xs text-slate-500'
+                  : [
+                      'rounded px-1 py-px text-xs font-medium ring-1',
+                      PROFESSION_CHIP[entry.profession ?? 'other'],
+                    ]
               )}
             >
               {entry.role}

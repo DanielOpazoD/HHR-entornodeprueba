@@ -40,7 +40,7 @@ describe('clinical panel deferred import', () => {
 
     fireEvent.click(trigger);
     const loadingDrawer = screen.getByTestId('clinical-panel-module-loading');
-    expect(loadingDrawer).toHaveClass('w-[680px]');
+    expect(loadingDrawer).toHaveClass('w-[624px]');
     expect(loadingDrawer).toHaveAttribute('aria-busy', 'true');
     expect(loadingDrawer).toHaveTextContent('Abriendo ficha clínica…');
     expect(loadingDrawer).toHaveTextContent('Cama R2');

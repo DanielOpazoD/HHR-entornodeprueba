@@ -23,7 +23,6 @@ vi.mock('@/features/census/components/patient-row/ClinicalPanelDrawer', () => ({
     censusDate,
     onNavigateNext,
     onOpenHospitalizationReports,
-    onOpenClinicalExplorer,
     onClose,
   }: {
     patientName: string;
@@ -33,14 +32,12 @@ vi.mock('@/features/census/components/patient-row/ClinicalPanelDrawer', () => ({
     censusDate?: string;
     onNavigateNext: () => void;
     onOpenHospitalizationReports: () => void;
-    onOpenClinicalExplorer?: () => void;
     onClose: () => void;
   }) => (
     <div role="dialog">
       Panel de {patientName}
       <span data-testid="drawer-route">{encounterRouteHint || 'sin ruta'}</span>
       <span data-testid="drawer-doc-type">{patientDocumentType || 'unset'}</span>
-      <span data-testid="drawer-explorer">{onOpenClinicalExplorer ? 'enabled' : 'disabled'}</span>
       <span data-testid="drawer-date-range">{`${admissionDate || ''}|${censusDate || ''}`}</span>
       <button type="button" onClick={onNavigateNext}>
         Siguiente paciente
@@ -354,7 +351,7 @@ describe('ClinicalPanelTrigger', () => {
     ).toBeVisible();
   });
 
-  it('forwards patientDocumentType and hides the clinical explorer trigger for passport holders', async () => {
+  it('forwards the document type when switching between a passport and a RUT', async () => {
     render(
       <>
         <ClinicalPanelTrigger
@@ -378,10 +375,8 @@ describe('ClinicalPanelTrigger', () => {
 
     openPanelOf('R3:141500');
     expect(await screen.findByTestId('drawer-doc-type')).toHaveTextContent('Pasaporte');
-    expect(screen.getByTestId('drawer-explorer')).toHaveTextContent('disabled');
 
     openPanelOf('R1:141501');
     expect(await screen.findByTestId('drawer-doc-type')).toHaveTextContent('RUT');
-    expect(screen.getByTestId('drawer-explorer')).toHaveTextContent('enabled');
   });
 });

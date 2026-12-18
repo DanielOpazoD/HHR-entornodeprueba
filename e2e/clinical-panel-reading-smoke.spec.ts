@@ -212,6 +212,8 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   const header = drawer.locator('header').first();
   await expect(header.getByText('RUT 12.345.678-5')).toBeVisible();
   await expect(header).not.toContainText('DIAGNÓSTICO PREVIEW');
+  await expect(drawer.getByRole('button', { name: /explorador/i })).toHaveCount(0);
+  expect((await drawer.boundingBox())?.width).toBeLessThanOrEqual(480);
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
   await expect(
     drawer.getByRole('navigation', { name: 'Secciones clínicas' }).getByRole('button')

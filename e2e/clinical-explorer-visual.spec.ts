@@ -12,10 +12,7 @@ import { installSavedSicSignature } from './fixtures/sicSavedSignature';
 import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 
 const openExplorerFromBed = async (page: Page, bedId: string): Promise<void> => {
-  await openPatientClinicalTopic(page, bedId, 'Ficha clínica');
-  const drawer = page.getByTestId(`clinical-panel-drawer-${bedId}`);
-  await expect(drawer).toBeVisible({ timeout: 20_000 });
-  await drawer.getByRole('button', { name: /Abrir explorador clínico de/ }).click();
+  await openPatientClinicalTopic(page, bedId, 'Explorador clínico');
   await expect(page.getByTestId('clinical-explorer')).toBeVisible({ timeout: 20_000 });
 };
 
