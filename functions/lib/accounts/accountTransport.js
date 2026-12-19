@@ -1,5 +1,6 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, genericFailure } = require('./accountPolicy');
+const { extractTrustedClientIp } = require('../http/trustedClientIp');
 
 /**
  * @typedef {{ count: number; until: number }} RateLimitCounterDoc
@@ -49,8 +50,8 @@ const limitFailure = () =>
  * @returns {Promise<import('firebase-admin/firestore').DocumentSnapshot | undefined>}
  */
 const rateLimit = async (firestore, context, key, readRef, timings) => {
-  // Express supplies the platform-normalized address; never trust a body/header address.
-  const ip = context?.rawRequest?.ip || context?.rawRequest?.socket?.remoteAddress || 'unknown';
+  // Prefer platform-appended rightmost proxy hop; never trust leftmost caller headers.
+  const ip = extractTrustedClientIp(context?.rawRequest) || 'unknown';
   const limits = firestore.collection('hhr_account_rate_limits');
   const ipRef = limits.doc(digest(`ip:${ip}`));
   const accountRef = limits.doc(digest(`account:${key}`));

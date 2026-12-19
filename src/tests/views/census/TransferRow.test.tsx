@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TransferRow } from '@/features/census/components/TransferRow';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
@@ -20,7 +20,9 @@ vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 vi.mock('@/features/rayen-import/census-status', () => ({
-  requestRayenStatisticalDischargeReport: downloadReport,
+  loadRayenHospitalizationBridge: vi.fn(async () => ({
+    requestRayenStatisticalDischargeReport: downloadReport,
+  })),
 }));
 
 describe('TransferRow', () => {
@@ -34,7 +36,7 @@ describe('TransferRow', () => {
 
   it.each(['900001', undefined, 'invalid'])(
     'offers the shared discharge download only for a valid episode (%s)',
-    clinicalEpisodeId => {
+    async clinicalEpisodeId => {
       const item = DataFactory.createMockTransfer({
         clinicalEpisodeId,
         movementProvenance: {
@@ -61,7 +63,7 @@ describe('TransferRow', () => {
       if (clinicalEpisodeId === '900001') {
         expect(button).toBeInTheDocument();
         fireEvent.click(button!);
-        expect(downloadReport).toHaveBeenCalledWith('900001');
+        await waitFor(() => expect(downloadReport).toHaveBeenCalledWith('900001'));
       } else {
         expect(button).not.toBeInTheDocument();
       }

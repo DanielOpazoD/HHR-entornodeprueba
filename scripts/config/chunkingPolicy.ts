@@ -304,7 +304,10 @@ export const chunkForModule = (
     return 'census-view';
   }
   if (normalizedId.endsWith('/src/components/ui/Time24Input.tsx')) return 'offline-shared-ui';
-  if (normalizedId.endsWith('/src/features/census/controllers/controllerResult.ts'))
+  if (
+    normalizedId.endsWith('/src/features/census/controllers/controllerResult.ts') ||
+    normalizedId.endsWith('/src/utils/strictIsoInstant.ts')
+  )
     return 'offline-shared-core';
   if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||

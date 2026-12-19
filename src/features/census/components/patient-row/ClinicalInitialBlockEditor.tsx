@@ -89,6 +89,9 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     !online &&
     delta?.specialtySelection !== undefined &&
     delta.specialtySelection !== latest.specialtySelection;
+  const hasOfflineSaveableChanges =
+    delta != null && (delta.pathology !== undefined || delta.treatingPhysicianKey !== undefined);
+  const onlySpecialtyBlockedOffline = specialtyOffline && !hasOfflineSaveableChanges;
   const physician = offer?.delta.treatingPhysicianKey ?? delta?.treatingPhysicianKey;
   const selected = physician
     ? findProfessionalByCatalogKey(professionalsCatalog, physician)
@@ -102,7 +105,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
   }
   const overlap = Object.keys(concurrent).length > 0;
   const conflict = overlap || recovery.conflict || !!(physician && !selected);
-  const cannotSave = !!offer || conflict || specialtyOffline;
+  const cannotSave = !!offer || conflict || onlySpecialtyBlockedOffline;
   useEffect(() => {
     if (epoch !== openedAt) onClose();
   }, [epoch, openedAt, onClose]);
@@ -173,9 +176,18 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
     const restoreSource = action === 'restore';
     if (readOnly || cannotSave || !author.isCurrent()) return;
     if (restoreSource && dirty) return;
+    const effectiveDelta = specialtyOffline
+      ? { ...delta, specialtySelection: undefined }
+      : (delta ?? {});
     const patch = restoreSource
       ? buildRestoreEloisaDiagnosisPatch()
-      : buildClinicalInitialBlockPatch(delta ?? {}, latest, professionalsCatalog, data, selected);
+      : buildClinicalInitialBlockPatch(
+          effectiveDelta,
+          latest,
+          professionalsCatalog,
+          data,
+          selected
+        );
     if (!patch) return;
     if (!Object.keys(patch).length || (await saveState.save(() => onMultipleUpdate?.(patch))))
       complete();
@@ -403,7 +415,9 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
           </fieldset>
           {specialtyOffline && (
             <p role="status" className="text-xs text-amber-800">
-              La especialidad requiere conexión. Vuelve a conectarte para guardar los cambios.
+              {hasOfflineSaveableChanges
+                ? 'Sin conexión: puedes guardar diagnóstico y médico; la especialidad requiere conexión.'
+                : 'La especialidad requiere conexión. Vuelve a conectarte para guardar los cambios.'}
             </p>
           )}
           {saveState.isSaving && (

@@ -68,5 +68,29 @@ describe('telemetry alert token verifier', () => {
     })}.forged-sig`;
     expect(await verify(`Bearer ${structurallyValid}`)).toBe(false);
     expect(fetchImpl).toHaveBeenCalled();
+
+    fetchImpl.mockClear();
+    const unauthorizedRole = `${encodeSegment({ alg: 'RS256', kid: 'k1' })}.${encodeSegment({
+      aud: 'hhr-pruebas',
+      iss: 'https://securetoken.google.com/hhr-pruebas',
+      sub: 'uid-2',
+      role: 'unauthorized',
+      exp: nowSec + 300,
+      iat: nowSec - 10,
+    })}.sig`;
+    expect(await verify(`Bearer ${unauthorizedRole}`)).toBe(false);
+
+    const expiredManagedSession = `${encodeSegment({ alg: 'RS256', kid: 'k1' })}.${encodeSegment({
+      aud: 'hhr-pruebas',
+      iss: 'https://securetoken.google.com/hhr-pruebas',
+      sub: 'hhrn_11111111-1111-4111-8111-111111111111',
+      hhrAccountVersion: 2,
+      role: 'nurse_hospital',
+      auth_time: nowSec - 43_201,
+      exp: nowSec + 300,
+      iat: nowSec - 10,
+    })}.sig`;
+    expect(await verify(`Bearer ${expiredManagedSession}`)).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

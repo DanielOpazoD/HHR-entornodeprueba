@@ -6,7 +6,7 @@
  * currently open Ficha Médico and Gestión de Camas tabs.
  */
 
-import { parseStrictIsoInstant } from '../mapping/localTimestamp';
+import { parseStrictIsoInstant } from '@/utils/strictIsoInstant';
 import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
 
 export const RAYEN_EXTENSION_HEALTH_REQUEST_TYPE = 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST';

@@ -2,21 +2,25 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StatisticalDischargeProvenanceBadge } from '@/features/census/components/StatisticalDischargeProvenanceBadge';
-import { requestRayenStatisticalDischargeReport } from '@/features/rayen-import/census-status';
+import type { RayenHospitalizationReportResult } from '@/features/rayen-import/census-status';
 
 const notifications = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const downloadReport = vi.hoisted(() =>
+  vi.fn<(episodeId: string) => Promise<RayenHospitalizationReportResult>>()
+);
 vi.mock('@/context/UIContext', () => ({ useNotification: () => notifications }));
 vi.mock('@/features/rayen-import/census-status', () => ({
-  requestRayenStatisticalDischargeReport: vi.fn(),
+  loadRayenHospitalizationBridge: vi.fn(async () => ({
+    requestRayenStatisticalDischargeReport: downloadReport,
+  })),
 }));
 
 describe('statistical discharge download feedback', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('shows progress during the real request lifecycle, prevents repeat clicks and permits retry', async () => {
-    const pending =
-      Promise.withResolvers<Awaited<ReturnType<typeof requestRayenStatisticalDischargeReport>>>();
-    vi.mocked(requestRayenStatisticalDischargeReport)
+    const pending = Promise.withResolvers<RayenHospitalizationReportResult>();
+    downloadReport
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce({ ok: true, opened: true });
     render(
@@ -37,7 +41,7 @@ describe('statistical discharge download feedback', () => {
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(busy).toHaveTextContent('Egreso');
     fireEvent.click(busy);
-    expect(requestRayenStatisticalDischargeReport).toHaveBeenCalledExactlyOnceWith('900001');
+    await waitFor(() => expect(downloadReport).toHaveBeenCalledExactlyOnceWith('900001'));
 
     await act(async () => pending.resolve({ ok: false, error: 'Error sintético' }));
     expect(notifications.error).toHaveBeenCalledWith(
@@ -49,6 +53,6 @@ describe('statistical discharge download feedback', () => {
     expect(retry).toHaveTextContent('Egreso');
     fireEvent.click(retry);
     await waitFor(() => expect(notifications.success).toHaveBeenCalledOnce());
-    expect(requestRayenStatisticalDischargeReport).toHaveBeenCalledTimes(2);
+    expect(downloadReport).toHaveBeenCalledTimes(2);
   });
 });

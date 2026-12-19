@@ -629,7 +629,8 @@ service cloud.firestore {
     function hasActiveManagedExtensionSession() {
       return request.auth != null &&
         request.auth.uid.matches('hhrn_[a-f0-9-]{36}') &&
-        hasManagedAccount() && hasValidManagedAccountCredentials();
+        hasManagedAccount() && hasValidManagedAccountCredentials() &&
+        managedAccount().role in ['admin', 'nurse_hospital'];
     }
     function hasNurseTemplatesSession(userId) {
       return request.auth != null && request.auth.uid == userId &&
