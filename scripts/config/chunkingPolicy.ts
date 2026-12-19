@@ -310,8 +310,18 @@ export const chunkForModule = (
   )
     return 'offline-shared-core';
   if (
+    normalizedId.endsWith('/src/services/storage/syncErrorCatalog.ts') ||
+    normalizedId.endsWith('/src/services/repositories/conflictResolutionUtils.ts') ||
+    normalizedId.endsWith('/src/services/repositories/conflictResolutionMovementMergePolicy.ts') ||
+    normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalDomainService.ts') ||
+    normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalAuthorityPolicy.ts')
+  ) {
+    return 'offline-shared-services';
+  }
+  if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
-    normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts')
+    normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts') ||
+    normalizedId.endsWith('/src/services/storage/firestore/firestoreServiceRuntime.ts')
   ) {
     return 'firestoreDatabaseProvider';
   }
