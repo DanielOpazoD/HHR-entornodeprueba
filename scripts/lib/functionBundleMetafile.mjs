@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { build } from 'esbuild';
 
 export const FUNCTION_BUNDLE_INPUTS_MANIFEST = 'functions/lib/generated/functionBundleInputs.json';
 
@@ -80,6 +79,9 @@ export const runFunctionBundleBuild = async ({
   plugins = [],
   check = process.argv.includes('--check'),
 }) => {
+  // Load esbuild lazily so callers like `check-function-deployment-ci.mjs --scope`
+  // can import `readFunctionBundleInputFilesSync` before `npm ci` installs node_modules.
+  const { build } = await import('esbuild');
   const result = await build({
     entryPoints: [entryPoint],
     outfile: output,

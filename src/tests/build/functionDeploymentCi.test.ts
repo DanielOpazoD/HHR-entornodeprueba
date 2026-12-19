@@ -583,4 +583,17 @@ describe('validated Functions deployment', () => {
     );
     expect(stepsWithDelete).toHaveLength(1);
   });
+
+  it('keeps functionBundleMetafile.mjs free of top-level npm imports so function-deploy-scope works before npm ci', () => {
+    const source = readFileSync(
+      path.resolve(process.cwd(), 'scripts/lib/functionBundleMetafile.mjs'),
+      'utf8'
+    );
+    const staticImports = [
+      ...source.matchAll(/^\s*import\s+[\s\S]*?\s+from\s+['"]([^'"]+)['"]/gm),
+    ].map(match => match[1]);
+    expect(staticImports.every(spec => spec.startsWith('node:') || spec.startsWith('.'))).toBe(
+      true
+    );
+  });
 });
