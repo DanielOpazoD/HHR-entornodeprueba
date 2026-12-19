@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './cliEntry.mjs';
 
 const folders = {
   'src/tests/emulator': 'vitest.emulator.config.ts',
@@ -62,7 +62,7 @@ export async function prepareFirestoreRules() {
     throw new Error(`No se prepararon las reglas del emulador: HTTP ${response.status}.`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isDirectCliEntry(import.meta.url)) {
   try {
     if (process.argv[2] === '--prepare') await prepareFirestoreRules();
     else if (process.argv[2] === '--command')

@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 
 const MAX_PR_FILES_PAGES = 30;
 const PR_FILES_PER_PAGE = 100;
@@ -286,9 +286,6 @@ const main = async () => {
   writeOutputs(process.env.GITHUB_OUTPUT, scope);
 };
 
-const invokedDirectly =
-  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-
-if (invokedDirectly) {
+if (isDirectCliEntry(import.meta.url)) {
   await main();
 }

@@ -13,25 +13,11 @@ import { getActiveHospitalId, getWoundCarePhotosPath } from '@/constants/firesto
 import type { WoundCareAuditActor, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { safeParseWoundCarePhoto } from '@/features/wound-care/schemas/woundCare';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { stripUndefinedValues } from '@/utils/recordGuards';
 
 // ============================================================================
 // Helpers
 // ============================================================================
-
-const sanitizeForFirestore = <T>(value: T): T => {
-  if (Array.isArray(value)) {
-    return value.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined) as T;
-  }
-
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, nested]) => nested !== undefined)
-      .map(([key, nested]) => [key, sanitizeForFirestore(nested)]);
-    return Object.fromEntries(entries) as T;
-  }
-
-  return value;
-};
 
 const validateReadPhoto = (record: WoundCarePhoto): WoundCarePhoto | null => {
   const parsed = safeParseWoundCarePhoto(record);
@@ -198,7 +184,7 @@ export const WoundCarePhotoRepository = {
     photo: WoundCarePhoto,
     hospitalId: string = getActiveHospitalId()
   ): Promise<WoundCarePhoto> {
-    const sanitized = sanitizeForFirestore(photo);
+    const sanitized = stripUndefinedValues(photo);
     await firestoreDb.setDoc(getWoundCarePhotosPath(hospitalId), photo.id, sanitized);
     return sanitized;
   },
@@ -239,7 +225,7 @@ export const WoundCarePhotoRepository = {
     await firestoreDb.updateDoc(getWoundCarePhotosPath(hospitalId), photoId, {
       isDeleted: true,
       deletedAt: new Date().toISOString(),
-      deletedBy: sanitizeForFirestore(deletedBy),
+      deletedBy: stripUndefinedValues(deletedBy),
     });
   },
 };

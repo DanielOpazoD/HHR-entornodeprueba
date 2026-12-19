@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BEDS } from '@/constants/beds';
 import { buildCensusMasterWorkbook } from '@/services/exporters/censusMasterWorkbook';
-import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailRequestPayload';
+import { buildCensusEmailRequestBody } from '@/services/integrations/censusEmailService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';

@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { checkDeclaredDependencies } from './lib/declaredDependenciesCheck.mjs';
 import { checkImportCycles } from './lib/importCyclesCheck.mjs';
 import {
@@ -437,7 +437,7 @@ export const runBoundaryChecks = (root = process.cwd()) => {
   };
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (isDirectCliEntry(import.meta.url)) {
   if (process.argv.includes('--ownership')) {
     const analysis = analyzeFolderDependencies();
     if (analysis.problems.length > 0) {

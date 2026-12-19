@@ -1,6 +1,8 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
-import { UnconfirmedCensusDelivery } from '@/services/integrations/censusEmailNetworkClient';
-import { triggerCensusEmail } from '@/services/integrations/censusEmailService';
+import {
+  triggerCensusEmail,
+  UnconfirmedCensusDelivery,
+} from '@/services/integrations/censusEmailService';
 import type { CensusEmailSendPayload } from '@/shared/contracts/censusEmail';
 import {
   createApplicationFailed,

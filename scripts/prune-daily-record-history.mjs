@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -54,7 +54,7 @@ export const runPruneHistoryCli = async ({
   }
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (isDirectCliEntry(import.meta.url)) {
   runPruneHistoryCli().catch(() => {
     console.error(
       'History prune failed. Use --project hhr-pruebas [--apply]; check ADC or emulator configuration.'

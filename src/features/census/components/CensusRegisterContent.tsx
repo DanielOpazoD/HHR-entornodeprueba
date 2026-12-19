@@ -3,7 +3,7 @@ import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import React, { Suspense, type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { BedDefinition } from '@/types/domain/beds';
-import type { Statistics } from '@/features/census/types/statistics';
+import type { CensusStatistics as Statistics } from '@/services/calculations/statsCalculator';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { CensusActionsProvider } from './CensusActionsContext';
 import { CensusMovementActionsProvider } from '../context/CensusMovementActionsContext';

@@ -13,6 +13,7 @@ import {
 } from '@/domain/clinical-documents/runtimeContracts';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { stripUndefinedValues } from '@/utils/recordGuards';
 import { repositoryValidationLogger } from './repositoryLoggers';
 import {
   deleteLocalClinicalDocument,
@@ -30,21 +31,6 @@ const localClinicalDocumentSubscribers = new Map<
 
 const sortDocuments = (documents: ClinicalDocumentRecord[]): ClinicalDocumentRecord[] =>
   [...documents].sort((left, right) => right.audit.updatedAt.localeCompare(left.audit.updatedAt));
-
-const sanitizeForFirestore = <T>(value: T): T => {
-  if (Array.isArray(value)) {
-    return value.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined) as T;
-  }
-
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, nested]) => nested !== undefined)
-      .map(([key, nested]) => [key, sanitizeForFirestore(nested)]);
-    return Object.fromEntries(entries) as T;
-  }
-
-  return value;
-};
 
 const selectLocalEpisodeDocuments = (
   documents: ClinicalDocumentRecord[],
@@ -160,7 +146,7 @@ export const ClinicalDocumentRepository = {
     record: ClinicalDocumentRecord,
     hospitalId: string = getActiveHospitalId()
   ): Promise<ClinicalDocumentRecord> {
-    const enriched = sanitizeForFirestore(enrichRecord(record));
+    const enriched = stripUndefinedValues(enrichRecord(record));
     if (!isFirestoreEnabled()) {
       return persistLocalClinicalDocument(enriched, hospitalId);
     }
@@ -173,7 +159,7 @@ export const ClinicalDocumentRepository = {
     record: ClinicalDocumentRecord,
     hospitalId: string = getActiveHospitalId()
   ): Promise<ClinicalDocumentRecord> {
-    const enriched = sanitizeForFirestore(enrichRecord(record));
+    const enriched = stripUndefinedValues(enrichRecord(record));
     if (!isFirestoreEnabled()) {
       return persistLocalClinicalDocument(enriched, hospitalId);
     }

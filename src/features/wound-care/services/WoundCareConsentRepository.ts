@@ -12,25 +12,11 @@ import { getActiveHospitalId, getWoundCareConsentsPath } from '@/constants/fires
 import type { WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import { safeParseWoundCareConsent } from '@/features/wound-care/schemas/woundCare';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
+import { stripUndefinedValues } from '@/utils/recordGuards';
 
 // ============================================================================
 // Helpers
 // ============================================================================
-
-const sanitizeForFirestore = <T>(value: T): T => {
-  if (Array.isArray(value)) {
-    return value.map(item => sanitizeForFirestore(item)).filter(item => item !== undefined) as T;
-  }
-
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, nested]) => nested !== undefined)
-      .map(([key, nested]) => [key, sanitizeForFirestore(nested)]);
-    return Object.fromEntries(entries) as T;
-  }
-
-  return value;
-};
 
 const validateReadConsent = (record: WoundCareConsent): WoundCareConsent | null => {
   const parsed = safeParseWoundCareConsent(record);
@@ -163,7 +149,7 @@ export const WoundCareConsentRepository = {
     consent: WoundCareConsent,
     hospitalId: string = getActiveHospitalId()
   ): Promise<WoundCareConsent> {
-    const sanitized = sanitizeForFirestore(consent);
+    const sanitized = stripUndefinedValues(consent);
     await firestoreDb.setDoc(getWoundCareConsentsPath(hospitalId), consent.id, sanitized);
     return sanitized;
   },
@@ -190,7 +176,7 @@ export const WoundCareConsentRepository = {
     await firestoreDb.updateDoc(getWoundCareConsentsPath(hospitalId), consentId, {
       status: 'revoked',
       revokedAt: patch.revokedAt,
-      revokedBy: patch.revokedBy ? sanitizeForFirestore(patch.revokedBy) : undefined,
+      revokedBy: patch.revokedBy ? stripUndefinedValues(patch.revokedBy) : undefined,
       revocationReason: patch.revocationReason,
     });
   },

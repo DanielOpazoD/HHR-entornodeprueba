@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { readFunctionBundleInputFilesSync } from './lib/functionBundleMetafile.mjs';
 
 export const FUNCTION_DEPLOYMENT_FILES = new Set([
@@ -434,4 +434,4 @@ const main = () => {
   process.exit(2);
 };
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main();
+if (isDirectCliEntry(import.meta.url)) main();

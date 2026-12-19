@@ -2,26 +2,19 @@ import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { isDirectCliEntry } from './cliEntry.mjs';
+import { walkFiles } from './sourceModules.mjs';
 
 const AREAS = ['src', 'netlify', 'e2e', 'scripts'];
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 const SPECIFIER =
   /(?:^|[\s;])(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]|(?:^|[^'"`\w.])import\s*\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[^'"`\w.])require\s*\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[^'"`\w.])vi\.mock\s*\(\s*['"]([^'"]+)['"]/g;
 
-const toPosix = value => value.split(path.sep).join('/');
-
-const walk = (root, relativeDir) => {
-  const absoluteDir = path.join(root, relativeDir);
-  if (!fs.existsSync(absoluteDir)) return [];
-  const files = [];
-  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
-    const relativePath = toPosix(path.join(relativeDir, entry.name));
-    if (entry.isDirectory()) files.push(...walk(root, relativePath));
-    else if (EXTENSIONS.has(path.extname(entry.name))) files.push(relativePath);
-  }
-  return files;
-};
+const walk = (root, relativeDir) =>
+  walkFiles(root, relativeDir, {
+    skipNodeModules: true,
+    skipHidden: true,
+    accept: relativePath => EXTENSIONS.has(path.extname(relativePath)),
+  });
 
 const builtins = new Set(builtinModules.flatMap(name => [name, `node:${name}`]));
 

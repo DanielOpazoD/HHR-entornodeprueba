@@ -19,7 +19,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import { walkFiles } from './lib/sourceModules.mjs';
 
 import {
   deviceClockTimeLines,
@@ -41,22 +42,11 @@ const CALENDAR_SOURCES = new Set([
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']);
 const isTestFile = relativePath =>
   relativePath.startsWith('src/tests/') || /\.(?:test|spec|stories)\./.test(relativePath);
-const walkIn = (root, relativeDir, accept) => {
-  const absoluteDir = path.join(root, relativeDir);
-  if (!fs.existsSync(absoluteDir)) return [];
-  const files = [];
-  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-    const relativePath = path.join(relativeDir, entry.name).split(path.sep).join('/');
-    if (entry.isDirectory()) files.push(...walkIn(root, relativePath, accept));
-    else if (
-      entry.isFile() &&
-      SOURCE_EXTENSIONS.has(path.extname(entry.name)) &&
-      accept(relativePath)
-    )
-      files.push(relativePath);
-  }
-  return files;
-};
+const walkIn = (root, relativeDir, accept) =>
+  walkFiles(root, relativeDir, {
+    accept: relativePath =>
+      SOURCE_EXTENSIONS.has(path.extname(relativePath)) && accept(relativePath),
+  });
 
 const CLOCK_SOURCE = 'src/utils/clinicalTimeZone.ts';
 const SHIFT_SOURCE = 'src/utils/clinicalDayScheduleUtils.ts';
@@ -215,7 +205,7 @@ export const checkClinicalClock = (root = process.cwd()) => {
   return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (isDirectCliEntry(import.meta.url)) {
   const { status, stdout, stderr } = checkClinicalClock();
   process.stdout.write(stdout);
   process.stderr.write(stderr);

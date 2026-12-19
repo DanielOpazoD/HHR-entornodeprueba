@@ -9,7 +9,7 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
 import {
   sendCensusEmailRequest,
   UnconfirmedCensusDelivery,
-} from '@/services/integrations/censusEmailNetworkClient';
+} from '@/services/integrations/censusEmailService';
 
 const sent = { success: true, message: 'Enviado', gmailId: 'test', censusDate: '2026-12-12' };
 const ok = () => Response.json({ ...sent, exportPassword: 'legacy' });

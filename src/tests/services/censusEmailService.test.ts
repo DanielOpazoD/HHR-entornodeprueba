@@ -1,22 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@/services/integrations/censusEmailRuntimePolicy', () => ({
-  getDevelopmentSendDisabledMessage: vi.fn(() => 'disabled'),
-  resolveCensusEmailRuntimePolicy: vi.fn(() => ({
-    endpoint: '/.netlify/functions/send-census-email',
-    allowDevelopmentEmailSend: true,
-  })),
-}));
-
-vi.mock('@/services/integrations/censusEmailNetworkClient', () => ({
-  sendCensusEmailRequest: vi.fn(),
-}));
-
-vi.mock('@/services/integrations/censusEmailSendPolicy', () => ({
-  assertCensusEmailSendingAllowed: vi.fn(),
-}));
-
-import { sendCensusEmailRequest } from '@/services/integrations/censusEmailNetworkClient';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveCensusEmailRecipients,
   triggerCensusEmail,
@@ -25,6 +7,12 @@ import {
 describe('censusEmailService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('VITE_ALLOW_DEV_EMAIL_SEND', 'true');
+    vi.stubEnv('VITE_CENSUS_EMAIL_ENDPOINT', '/.netlify/functions/send-census-email');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('returns the confirmed receipt', async () => {
@@ -34,9 +22,12 @@ describe('censusEmailService', () => {
       gmailId: 'test',
       censusDate: '2026-03-14',
     };
-    vi.mocked(sendCensusEmailRequest).mockResolvedValue(receipt);
+    const sendRequest = vi.fn().mockResolvedValue(receipt);
     await expect(
-      triggerCensusEmail({ date: '2026-03-14', recipients: ['test@example.invalid'] })
+      triggerCensusEmail(
+        { date: '2026-03-14', recipients: ['test@example.invalid'] },
+        { sendRequest }
+      )
     ).resolves.toEqual(receipt);
   });
 
@@ -58,14 +49,14 @@ describe('censusEmailService', () => {
       records: [{ beds: { R1: { patientName: 'Prueba privada' } } }],
       sheetDescriptors: [],
     };
-    vi.mocked(sendCensusEmailRequest).mockResolvedValue({
+    const sendRequest = vi.fn().mockResolvedValue({
       success: true,
       message: 'Enviado',
       gmailId: 'test',
       censusDate: payload.date,
     });
-    await triggerCensusEmail(legacy);
-    expect(sendCensusEmailRequest).toHaveBeenCalledWith({
+    await triggerCensusEmail(legacy, { sendRequest });
+    expect(sendRequest).toHaveBeenCalledWith({
       endpoint: '/.netlify/functions/send-census-email',
       body: JSON.stringify(payload),
     });

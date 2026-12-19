@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isDirectCliEntry } from '../lib/cliEntry.mjs';
 
 /**
  * Shared by the prebuilt preview and the Playwright-owned development server.
@@ -36,7 +35,7 @@ export const buildCriticalE2EEnvironment = (parent = process.env) => {
   };
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isDirectCliEntry(import.meta.url)) {
   const [command, ...args] = process.argv.slice(2);
   if (!command) throw new Error('A command is required for the isolated E2E environment.');
   const result = spawnSync(command, args, { stdio: 'inherit', env: buildCriticalE2EEnvironment() });

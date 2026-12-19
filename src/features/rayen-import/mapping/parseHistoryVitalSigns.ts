@@ -14,7 +14,7 @@
 
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import { encounterWallClockInRapaNui } from './encounterWallClock';
-import { FIELD_IDS, INSULIN_QUADRANT_IDS } from './parseVitalSigns';
+import { FIELD_IDS, INSULIN_QUADRANT_IDS, roundedPam } from './parseVitalSigns';
 import { str } from './parseEvaluationScales';
 
 interface RawHistoryVitalObsItem {
@@ -79,11 +79,6 @@ const PUBLISHED_LABEL_RE =
 
 const flag = (value: unknown): boolean =>
   value === true || value === 1 || /^(?:true|1|s|si|sí)$/i.test(str(value));
-
-const roundedPam = (systolic: number | null, diastolic: number | null): number | null =>
-  systolic != null && diastolic != null && systolic > 0 && diastolic > 0 && diastolic < systolic
-    ? Math.round((systolic + 2 * diastolic) / 3)
-    : null;
 
 const normalizeLabel = (raw: string): string =>
   raw
