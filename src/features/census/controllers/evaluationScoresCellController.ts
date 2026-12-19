@@ -278,13 +278,28 @@ const mergeHistoryCopies = (
 /** Defensive migration for histories stored before Resumen/Historial minute matching was added. */
 export const dedupeScoreHistory = (entries: EvaluationScoreEntry[]): EvaluationScoreEntry[] => {
   const deduped: EvaluationScoreEntry[] = [];
+  const buckets = new Map<string, number[]>();
   for (const entry of entries) {
-    const duplicateIndex = deduped.findIndex(candidate =>
-      sameCrossSourceApplication(candidate, entry)
-    );
-    const existing = duplicateIndex >= 0 ? deduped[duplicateIndex] : undefined;
-    if (!existing) deduped.push(entry);
-    else deduped[duplicateIndex] = mergeHistoryCopies(existing, entry);
+    const clock = clockParts(entry.recordedAt);
+    if (!clock) {
+      deduped.push(entry);
+      continue;
+    }
+    const bucketKey = `${entry.code}|${entry.recordedDate}|${entry.total ?? ''}|${clock.minute}`;
+    const candidateIndices = buckets.get(bucketKey);
+    const duplicateIndex = candidateIndices?.find(idx => {
+      const candidate = deduped[idx];
+      return candidate !== undefined && sameCrossSourceApplication(candidate, entry);
+    });
+    const existing = duplicateIndex !== undefined ? deduped[duplicateIndex] : undefined;
+    if (duplicateIndex === undefined || !existing) {
+      const nextIndex = deduped.length;
+      deduped.push(entry);
+      if (candidateIndices) candidateIndices.push(nextIndex);
+      else buckets.set(bucketKey, [nextIndex]);
+    } else {
+      deduped[duplicateIndex] = mergeHistoryCopies(existing, entry);
+    }
   }
   return deduped;
 };
@@ -330,12 +345,14 @@ const scaleInRapaNui = (entry: EvaluationScoreEntry): EvaluationScoreEntry => ({
   ...(entry.latestApplication && { latestApplication: inRapaNui(entry.latestApplication) }),
 });
 
-export const buildScoresCellModel = (
+const scoresCellModelCache = new WeakMap<PatientEvaluationScores, Map<string, ScoresCellModel>>();
+
+const computeScoresCellModel = (
   patient: PatientData,
+  stored: PatientEvaluationScores,
   censusIsoDay: string,
-  nursingScalesVisible = true
+  nursingScalesVisible: boolean
 ): ScoresCellModel => {
-  const stored: PatientEvaluationScores = patient.evaluationScores ?? {};
   let cudyr: CudyrCellModel | null = null;
   const importedCudyr = stored.cudyr;
   const category = importedCudyr?.category.trim().toUpperCase();
@@ -424,4 +441,34 @@ export const buildScoresCellModel = (
     cudyr,
     history,
   };
+};
+
+const EMPTY_SCORES_CELL_MODEL: ScoresCellModel = Object.freeze({
+  hasAny: false,
+  braden: null,
+  downton: null,
+  cudyr: null,
+  history: [],
+});
+
+export const buildScoresCellModel = (
+  patient: PatientData,
+  censusIsoDay: string,
+  nursingScalesVisible = true
+): ScoresCellModel => {
+  const stored = patient.evaluationScores;
+  if (!stored) return EMPTY_SCORES_CELL_MODEL;
+
+  const cacheKey = `${censusIsoDay}|${nursingScalesVisible ? '1' : '0'}|${patient.birthDate ?? ''}|${patient.age ?? ''}`;
+  let byContext = scoresCellModelCache.get(stored);
+  const cached = byContext?.get(cacheKey);
+  if (cached) return cached;
+
+  const model = computeScoresCellModel(patient, stored, censusIsoDay, nursingScalesVisible);
+  if (!byContext) {
+    byContext = new Map();
+    scoresCellModelCache.set(stored, byContext);
+  }
+  byContext.set(cacheKey, model);
+  return model;
 };

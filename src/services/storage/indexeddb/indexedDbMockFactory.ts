@@ -168,6 +168,12 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
                 .slice(0, n)
                 .map(([, item]) => item)
             ),
+          each: (visit: (item: TItem) => void) => {
+            reversed()
+              .slice(0, n)
+              .forEach(([, item]) => visit(item));
+            return Promise.resolve();
+          },
         }),
         keys: () => Promise.resolve(reversed().map(([key]) => key)),
         first: () => Promise.resolve(reversed().at(0)?.[1]),
@@ -253,6 +259,12 @@ const createMockTable = <TItem extends object, TKey extends string | number>({
                   .slice(0, n)
                   .map(([, value]) => value)
               ),
+            each: (visit: (item: TItem) => void) => {
+              reversedEntries()
+                .slice(0, n)
+                .forEach(([, value]) => visit(value));
+              return Promise.resolve();
+            },
           }),
           keys: () => Promise.resolve(reversedEntries().map(([key]) => key)),
           first: () => Promise.resolve(reversedEntries().at(0)?.[1]),

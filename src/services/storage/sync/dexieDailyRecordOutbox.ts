@@ -42,6 +42,7 @@ import {
   findReusableSyncTask,
   listDailyRecordProjectionHolders,
   matchesOwner,
+  selectReusableSyncTask,
 } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import {
   buildDailyRecordSyncContract,
@@ -239,7 +240,17 @@ export const foldWriteIntoOutbox = ({
       base: wholeRecordBase,
     });
   }
-  const rebased = stored && rebase ? rebase(stored, unresolved) : null;
+  // Common path: when the stored projection still matches the baseRecord the patch was
+  // prepared against, task.payload is already prepare(stored, patch), avoiding 3 redundant
+  // full-record Zod schema parses inside the Dexie RW transaction lock.
+  const canReusePreparedPatchPayload = Boolean(
+    stored &&
+    patchWrite &&
+    stored.lastUpdated === patchWrite.baseRecord.lastUpdated &&
+    hasSameComparableValue(stored, patchWrite.baseRecord)
+  );
+  const rebased =
+    stored && rebase && !canReusePreparedPatchPayload ? rebase(stored, unresolved) : null;
   const payload = rebased ?? (task.payload as DailyRecord);
   // A write that empties a bed or crib (a discharge, a transfer) strips unsent edits written for
   // the patient who leaves (ID-05) so they never carry onto the empty slot or its next occupant.
@@ -312,12 +323,14 @@ export const saveDailyRecordInOutbox = (
       );
   return hospitalDB
     .transaction('rw', hospitalDB.dailyRecords, hospitalDB.syncQueue, async () => {
-      // First: this may release a write without its copy, which must not be reused below.
-      const holders = await listDailyRecordProjectionHolders(record.date);
-      const existing = task.key
-        ? await findReusableSyncTask(task.type, task.key, task.ownerKey, task)
-        : null;
       const stored = await hospitalDB.dailyRecords.get(record.date);
+      // First: this may release a write without its copy, which must not be reused below.
+      const holders = await listDailyRecordProjectionHolders(record.date, Boolean(stored));
+      const existing = task.key
+        ? task.type === 'UPDATE_DAILY_RECORD' && task.key === `daily:${record.date}`
+          ? selectReusableSyncTask(holders, task.type, task.ownerKey, task)
+          : await findReusableSyncTask(task.type, task.key, task.ownerKey, task)
+        : null;
       if (!rebase) {
         assertFullSaveNoteBase(record, stored, wholeRecordBase);
       }

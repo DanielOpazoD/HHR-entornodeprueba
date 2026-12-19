@@ -185,6 +185,15 @@ describe('chunkingPolicy', () => {
     expect(chunkForModule('/repo/src/services/storage/firestore/FirestoreProvider.ts')).toBe(
       'firestoreDatabaseProvider'
     );
+    expect(chunkForModule('/repo/src/services/storage/firestore/firestoreRecordQueries.ts')).toBe(
+      'firestore-record-store'
+    );
+    expect(chunkForModule('/repo/src/services/storage/firestore/firestoreRecordWrites.ts')).toBe(
+      'firestore-record-store'
+    );
+    expect(
+      chunkForModule('/repo/src/services/storage/firestore/clinicalDerivedEpisodeReader.ts')
+    ).toBeUndefined();
     for (const file of [
       'public.ts',
       'index.ts',
@@ -203,18 +212,37 @@ describe('chunkingPolicy', () => {
     ).toBe(false);
   });
 
-  it('keeps icons shared by the sync controls and document editor independent of either feature', () => {
+  it('keeps icons shared by online-only features independent of either feature and out of offline precache', () => {
     const icon = '/repo/node_modules/lucide-react/dist/esm/icons/cloud-upload.js';
-    const importers = [
+    const onlineImporters = [
       '/repo/src/features/rayen-import/components/RayenImportButton.tsx',
       '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
     ];
-    const graph = {
-      getModuleIds: () => [icon, ...importers].values(),
+    const onlineGraph = {
+      getModuleIds: () => [icon, ...onlineImporters].values(),
       getModuleInfo: (id: string) =>
-        ({ isEntry: false, importedIds: [], importers: id === icon ? importers : [] }) as never,
+        ({
+          isEntry: false,
+          importedIds: [],
+          importers: id === icon ? onlineImporters : [],
+        }) as never,
     };
-    expect(chunkForModule(icon, graph)).toBe('vendor-icons-workspace');
+    expect(chunkForModule(icon, onlineGraph)).toBe('vendor-icons-online');
+
+    const mixedImporters = [
+      '/repo/src/features/census/components/CensusView.tsx',
+      '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
+    ];
+    const mixedGraph = {
+      getModuleIds: () => [icon, ...mixedImporters].values(),
+      getModuleInfo: (id: string) =>
+        ({
+          isEntry: false,
+          importedIds: [],
+          importers: id === icon ? mixedImporters : [],
+        }) as never,
+    };
+    expect(chunkForModule(icon, mixedGraph)).toBe('vendor-icons-workspace');
   });
 
   it('rewrites lucide-react named icon imports to direct icon ESM paths while preserving aliases and non-icon exports', () => {
