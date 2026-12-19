@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDirectCliEntry } from './lib/cliEntry.mjs';
+import { pathToFileURL } from 'node:url';
 
 const MAX_PR_FILES_PAGES = 30;
 const PR_FILES_PER_PAGE = 100;
@@ -286,6 +286,10 @@ const main = async () => {
   writeOutputs(process.env.GITHUB_OUTPUT, scope);
 };
 
-if (isDirectCliEntry(import.meta.url)) {
+// Keep self-contained (no relative imports): ci-scope checks out only this file via sparse-checkout.
+const invokedDirectly =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (invokedDirectly) {
   await main();
 }
