@@ -2,7 +2,7 @@ import { CensusActionCommandsContext } from '../context/censusActionContexts';
 import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
 import React, { Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import type { Statistics } from '@/features/census/types/statistics';
+import type { CensusStatistics as Statistics } from '@/services/calculations/statsCalculator';
 import { StaffSelector } from './StaffSelector';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 const StaffShiftDetailsModal = lazyWithRetry(() =>

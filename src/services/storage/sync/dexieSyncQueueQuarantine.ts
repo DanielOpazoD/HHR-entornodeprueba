@@ -79,13 +79,13 @@ export const listDailyRecordProjectionHolders = async (
   return [];
 };
 
-export const findReusableSyncTask = async (
+export const selectReusableSyncTask = (
+  candidates: readonly SyncTask[],
   type: SyncTask['type'],
-  key: string,
   ownerKey?: string | null,
   author?: Pick<SyncTask, 'writerRole'>
-): Promise<SyncTask | null> => {
-  const rows = (await hospitalDB.syncQueue.where('key').equals(key).toArray()).filter(
+): SyncTask | null => {
+  const rows = candidates.filter(
     task => task.type === type && matchesOwner(ownerKey, task.ownerKey) && !task.projectionReleased
   );
   // Only the latest day write can absorb a fresh edit. Folding across a role change would
@@ -99,6 +99,16 @@ export const findReusableSyncTask = async (
       : null;
   }
   return rows.find(task => REUSABLE_TASK_STATES.has(task.status)) ?? null;
+};
+
+export const findReusableSyncTask = async (
+  type: SyncTask['type'],
+  key: string,
+  ownerKey?: string | null,
+  author?: Pick<SyncTask, 'writerRole'>
+): Promise<SyncTask | null> => {
+  const rows = await hospitalDB.syncQueue.where('key').equals(key).toArray();
+  return selectReusableSyncTask(rows, type, ownerKey, author);
 };
 
 // Both actions belong to the original session, including across the transaction's read.
@@ -196,3 +206,17 @@ export const purgeExpiredRetainedSyncQueueTasks = (now = Date.now()): Promise<nu
         typeof task.retainedAt === 'number' && now - task.retainedAt >= RETAINED_SYNC_QUEUE_TTL_MS
     )
     .delete();
+
+/**
+ * Deletes a daily record and any orphaned UPDATE_DAILY_RECORD outbox tasks for that day in one
+ * atomic Dexie transaction so stale tasks neither crash local admission nor resurrect deleted days.
+ */
+export const deleteDailyRecordWithSyncTasks = (date: string): Promise<void> =>
+  hospitalDB.transaction('rw', [hospitalDB.dailyRecords, hospitalDB.syncQueue], async () => {
+    await hospitalDB.dailyRecords.delete(date);
+    await hospitalDB.syncQueue
+      .where('key')
+      .equals(`daily:${date}`)
+      .filter(task => task.type === 'UPDATE_DAILY_RECORD')
+      .delete();
+  });

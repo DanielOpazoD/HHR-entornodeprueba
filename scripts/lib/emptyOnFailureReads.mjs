@@ -9,8 +9,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { isDirectCliEntry } from './cliEntry.mjs';
+import { walkFiles } from './sourceModules.mjs';
 
 const AREAS = [
   'src/features/audit-documents/services',
@@ -49,21 +50,11 @@ const AREAS = [
 ];
 const ALLOW_COMMENT = /^\s*\/\/ empty-on-failure-allow optional-capability: [^\S\r\n]*\S.*$/;
 
-const toPosix = value => value.split(path.sep).join('/');
-
-const walk = (root, relativeDir) => {
-  const absoluteDir = path.join(root, relativeDir);
-  if (!fs.existsSync(absoluteDir)) return [];
-  if (fs.statSync(absoluteDir).isFile()) return [relativeDir];
-  const files = [];
-  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-    const relativePath = toPosix(path.join(relativeDir, entry.name));
-    if (entry.isDirectory()) files.push(...walk(root, relativePath));
-    else if (/\.(ts|tsx)$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name))
-      files.push(relativePath);
-  }
-  return files;
-};
+const walk = (root, relativeDir) =>
+  walkFiles(root, relativeDir, {
+    accept: relativePath =>
+      /\.(ts|tsx)$/.test(relativePath) && !/\.(test|spec)\./.test(relativePath),
+  });
 
 const readPropertyName = name => {
   if (!name) return null;
@@ -259,7 +250,7 @@ export const checkEmptyOnFailureReads = (root = process.cwd()) => {
   return { status: 1, stdout: '', stderr: `${lines.join('\n')}\n` };
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+if (isDirectCliEntry(import.meta.url)) {
   const { status, stdout, stderr } = checkEmptyOnFailureReads();
   process.stdout.write(stdout);
   process.stderr.write(stderr);

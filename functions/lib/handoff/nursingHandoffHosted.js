@@ -2,9 +2,12 @@ const { timingSafeEqual } = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, SESSION_SECONDS } = require('../accounts/accountPolicy');
 const { isAdminOrHospitalNurseRole } = require('../auth/rolePredicates');
+const { createLabRateLimiter } = require('../laboratory/labProxySantiago');
+const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const { createHandler } = require('./nursingHandoffExtension');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
+const HOSTED_HANDOFF_RATE_LIMIT_PER_MINUTE = 120;
 const lifetime = 4 * 60 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const proofFormat = /^[a-f0-9]{64}$/;
@@ -19,6 +22,7 @@ function createHostedHandler({
   now = Date.now,
 }) {
   const grants = firestore.collection('hhr_nursing_handoff_grants');
+  const isRateLimited = createLabRateLimiter(HOSTED_HANDOFF_RATE_LIMIT_PER_MINUTE);
   const resolveRole = async (email, context) => {
     const role = await resolveRoleForEmail(email, context);
     if (!isAdminOrHospitalNurseRole(role)) {
@@ -53,12 +57,33 @@ function createHostedHandler({
           : {}),
       },
     };
-    await grants.doc(deviceId).set({
+    const ref = grants.doc(deviceId);
+    const grantData = {
       proofHash: challenge,
       expiresAt,
       expireAt: new Date(expiresAt + 60 * 60 * 1000),
       actor,
-    });
+    };
+    if (typeof firestore.runTransaction === 'function') {
+      await firestore.runTransaction(async transaction => {
+        const existing = (await transaction.get(ref)).data();
+        if (
+          existing &&
+          typeof existing.expiresAt === 'number' &&
+          existing.expiresAt > issuedAt &&
+          existing.actor?.uid &&
+          existing.actor.uid !== uid
+        ) {
+          throw new HttpsError(
+            'permission-denied',
+            'Este dispositivo ya tiene una sesión activa de otro usuario.'
+          );
+        }
+        transaction.set(ref, grantData);
+      });
+    } else {
+      await ref.set(grantData);
+    }
     return { expiresAt };
   }
 
@@ -102,6 +127,10 @@ function createHostedHandler({
   });
 
   return async (data, context) => {
+    const clientIp = extractTrustedClientIp(context?.rawRequest);
+    if (clientIp && isRateLimited(`ip:${clientIp}`, now())) {
+      throw new HttpsError('resource-exhausted', 'Demasiadas solicitudes. Espera un momento.');
+    }
     const { action, deviceId, proof } = data ?? {};
     if (typeof deviceId !== 'string' || !uuid.test(deviceId)) {
       throw new HttpsError('invalid-argument', 'Conexión de HHR no válida.');

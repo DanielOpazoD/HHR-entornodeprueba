@@ -11,9 +11,13 @@ const readDischargeCorrections = async (hospital, data) => {
     invalid();
   const ids = data.clinicalEpisodeIds.map(id => text(id));
   if (new Set(ids).size !== ids.length) invalid();
-  const snapshots = await Promise.all(
-    ids.map(id => hospital.collection('cudyrDischargeCorrections').doc(dischargeKey(id)).get())
+  const refs = ids.map(id =>
+    hospital.collection('cudyrDischargeCorrections').doc(dischargeKey(id))
   );
+  const snapshots =
+    typeof hospital.firestore?.getAll === 'function'
+      ? await hospital.firestore.getAll(...refs)
+      : await Promise.all(refs.map(ref => ref.get()));
   return {
     corrections: snapshots.filter(snapshot => snapshot.exists).map(snapshot => snapshot.data()),
   };

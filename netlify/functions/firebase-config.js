@@ -50,7 +50,30 @@ const buildConfig = () => {
 const getMissingFields = config =>
   ['apiKey', 'projectId', 'appId'].filter(field => !String(config[field] || '').trim());
 
-export const handler = async () => {
+const SECURITY_HEADERS = {
+  'Content-Type': 'application/json',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+/**
+ * @param {{ httpMethod?: string }} [event]
+ * @returns {Promise<{ statusCode: number; headers: Record<string, string | undefined>; body: string }>}
+ */
+export const handler = async (event = {}) => {
+  const method = String(event?.httpMethod || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    return {
+      statusCode: 405,
+      headers: {
+        ...SECURITY_HEADERS,
+        Allow: 'GET, HEAD',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+      },
+      body: JSON.stringify({ message: 'Method Not Allowed' }),
+    };
+  }
+
   const config = buildConfig();
   const missingFields = getMissingFields(config);
 
@@ -58,7 +81,7 @@ export const handler = async () => {
     return {
       statusCode: 500,
       headers: {
-        'Content-Type': 'application/json',
+        ...SECURITY_HEADERS,
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       },
       body: JSON.stringify({
@@ -71,7 +94,7 @@ export const handler = async () => {
   return {
     statusCode: 200,
     headers: {
-      'Content-Type': 'application/json',
+      ...SECURITY_HEADERS,
       // Browser revalidates cheaply against Netlify Edge CDN (5 min fresh, 24 h SWR),
       // eliminating 1.2s Lambda cold starts on clean workstations while deploys purge edge cache.
       'Cache-Control': 'no-cache',

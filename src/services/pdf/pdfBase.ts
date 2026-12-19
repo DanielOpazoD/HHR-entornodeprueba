@@ -6,6 +6,7 @@
 import type { PDFDocument } from 'pdf-lib';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { loadPdfLibGenerationRuntime } from '@/services/pdf/pdfLibRuntime';
+import { downloadBlob } from '@/utils/downloadBlob';
 
 const RESERVED_WINDOW_PRINT_DELAY_MS = 450;
 const IFRAME_PRINT_DELAY_MS = 250;
@@ -102,14 +103,7 @@ export const saveAndDownloadPdf = async (
 
   // Fallback: classic download link
   const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = suggestedName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, suggestedName);
 };
 
 /**

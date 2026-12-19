@@ -99,6 +99,10 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
   { glob: '**/assets/decodeImageFrameWorker-*.js', reason: 'DICOM decoder worker is online-only.' },
   { glob: '**/assets/computeWorker-*.js', reason: 'DICOM compute worker is online-only.' },
   {
+    glob: '**/assets/vendor-icons-online-*.js',
+    reason: 'Lucide icons shared exclusively by online-only feature chunks.',
+  },
+  {
     glob: '**/assets/vendor-firebase-app-check-*.js',
     reason: 'App Check requires live attestation.',
   },

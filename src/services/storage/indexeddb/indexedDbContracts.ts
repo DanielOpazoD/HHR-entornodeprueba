@@ -22,7 +22,10 @@ export interface IndexedDbFilteredCollectionLike<TItem> {
 export interface IndexedDbReverseCollectionLike<TItem> {
   toArray(): Promise<TItem[]>;
   count(): Promise<number>;
-  limit(n: number): { toArray(): Promise<TItem[]> };
+  limit(n: number): {
+    toArray(): Promise<TItem[]>;
+    each(visit: (item: TItem) => void): Promise<void>;
+  };
   keys(): Promise<IndexableTypeArray>;
   first(): Promise<TItem | undefined>;
   filter(predicate: (item: TItem) => boolean): IndexedDbFilteredCollectionLike<TItem>;

@@ -188,7 +188,7 @@ describe('CensusActionsContext', () => {
           DataFactory.createMockPatient('R1', { patientName: 'Caso sintético' })
         );
       });
-      act(() => {
+      await act(async () => {
         if (action === 'discharge')
           result.current.commands.executeDischarge({ status: 'Vivo', time: '2500' });
         else result.current.commands.executeTransfer({ time: '25:00' });
@@ -365,7 +365,7 @@ describe('CensusActionsContext', () => {
     });
   });
 
-  it('ignores concurrent transfer execution while one request is in flight', () => {
+  it('ignores concurrent transfer execution while one request is in flight', async () => {
     const { result } = renderActions();
 
     act(() => {
@@ -382,7 +382,9 @@ describe('CensusActionsContext', () => {
       result.current.commands.executeTransfer();
     });
 
-    expect(addTransfer).toHaveBeenCalledTimes(1);
-    expect(result.current.state.transferState.isOpen).toBe(false);
+    await waitFor(() => {
+      expect(addTransfer).toHaveBeenCalledTimes(1);
+      expect(result.current.state.transferState.isOpen).toBe(false);
+    });
   });
 });

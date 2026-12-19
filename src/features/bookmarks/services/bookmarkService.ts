@@ -15,8 +15,12 @@ import { bookmarkLogger } from '@/features/bookmarks/services/bookmarkLoggers';
 import { COLLECTIONS, HOSPITAL_COLLECTIONS, getActiveHospitalId } from '@/constants/firestorePaths';
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
+import { normalizeBookmarkUrl } from '@/features/bookmarks/controllers/bookmarkEditorController';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { downloadBlob } from '@/utils/downloadBlob';
+
+const MAX_IMPORTED_BOOKMARKS = 200;
+const isSafeHttpUrl = (value: string): boolean => /^https?:\/\/.+/i.test(value);
 
 export interface BookmarkBarPreferences {
   alignment: 'left' | 'center' | 'right' | 'custom';
@@ -134,18 +138,25 @@ export const createBookmarkService = (
     try {
       const items = JSON.parse(jsonContent);
       if (!Array.isArray(items)) throw new Error('Formato inválido');
+      if (items.length > MAX_IMPORTED_BOOKMARKS) {
+        throw new Error(`Máximo ${MAX_IMPORTED_BOOKMARKS} marcadores por importación.`);
+      }
 
       const batch = writeBatch(runtime.getDb());
       const colRef = getBookmarksCollection();
 
       items.forEach(item => {
+        const rawUrl = typeof item?.url === 'string' ? normalizeBookmarkUrl(item.url) : '';
+        if (!isSafeHttpUrl(rawUrl) || rawUrl.length > 2048) {
+          throw new Error('Uno o más marcadores tienen una URL inválida.');
+        }
         const newDocRef = doc(colRef);
         batch.set(newDocRef, {
-          name: item.name || 'Sin nombre',
-          url: item.url || '#',
-          icon: item.icon || '🔗',
-          notes: item.notes || '',
-          order: item.order ?? 99,
+          name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Sin nombre',
+          url: rawUrl,
+          icon: typeof item.icon === 'string' && item.icon ? item.icon : '🔗',
+          notes: typeof item.notes === 'string' ? item.notes : '',
+          order: typeof item.order === 'number' && Number.isFinite(item.order) ? item.order : 99,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         });

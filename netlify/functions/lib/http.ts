@@ -143,9 +143,17 @@ export const buildCorsPreflightResponse = (
 
 export const getClientIp = (event: Pick<NetlifyEventLike, 'headers'>): string => {
   const h = event.headers;
+  const xff = getHeader(h, 'x-forwarded-for');
+  const rightmostXff = xff
+    ? xff
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean)
+        .at(-1)
+    : undefined;
   return (
     getHeader(h, 'x-nf-client-connection-ip') ||
-    getHeader(h, 'x-forwarded-for')?.split(',')[0]?.trim() ||
+    rightmostXff ||
     getHeader(h, 'client-ip') ||
     'unknown'
   );

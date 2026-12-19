@@ -39,6 +39,8 @@ const allowed = new Set([
   'hhr_account_recovery/expireAt',
   'hhr_nursing_handoff_grants/expireAt',
   'hhr_nursing_handoff_devices/expireAt',
+  'hhr_episode_labs/expireAt',
+  'hhr_episode_labs/text',
 ]);
 const config = JSON.parse(fs.readFileSync('firestore.indexes.json', 'utf8'));
 const policies = config.fieldOverrides;

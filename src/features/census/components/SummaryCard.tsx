@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Statistics } from '@/features/census/types/statistics';
+import type { CensusStatistics as Statistics } from '@/services/calculations/statsCalculator';
 import { DischargeData, TransferData } from '@/types/domain/movements';
 import { Activity, Bed } from 'lucide-react';
 import { getStatisticalDischarges } from '@/domain/movements/movementTombstonePolicy';

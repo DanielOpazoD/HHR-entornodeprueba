@@ -1,10 +1,7 @@
 import { browserPopupRedirectResolver, getRedirectResult, signInWithRedirect } from 'firebase/auth';
 import type { AuthSessionState } from '@/types/authSessionTypes';
 import { googleProvider } from '@/services/auth/authShared';
-import {
-  consumeE2ERedirectPendingUser,
-  readE2ERedirectMode,
-} from '@/services/auth/authE2ERedirectRuntime';
+import { consumeE2ERedirectPendingUser, readE2ERedirectMode } from '@/services/auth/authE2ERuntime';
 import {
   clearGoogleLoginAttemptHint,
   hasFirebaseRedirectUserHint,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailSendPolicy';
+import { assertCensusEmailSendingAllowed } from '@/services/integrations/censusEmailService';
 
 describe('censusEmailSendPolicy', () => {
   it('throws in development when sending is disabled', () => {

@@ -36,7 +36,7 @@ try {
     ],
     [
       'repo-hygiene',
-      /^(?:apps\/horas-extras\/|AGENTS\.md$|\.nvmrc$|netlify\.toml$)/i,
+      /^(?:apps\/horas-extras\/|\.nvmrc$|netlify\.toml$)/i,
       'Corrige higiene de repo o paridad de Node como indica el control.',
     ],
     [

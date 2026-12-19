@@ -47,35 +47,38 @@ export const BookmarkBar: React.FC = () => {
         )}
         style={customPaddingStyle}
       >
-        {bookmarks.map(bookmark => (
-          <div key={bookmark.id} className="relative group/item shrink-0">
-            <a
-              href={bookmark.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-slate-50 transition-all text-slate-600 text-[11px] font-medium border border-transparent hover:border-slate-100"
-              title={bookmark.notes || bookmark.url}
-            >
-              <span className="text-sm leading-none">{bookmark.icon || '🔗'}</span>
-              <span className="truncate max-w-[120px]">{bookmark.name}</span>
-            </a>
-
-            {/* Inline controls on hover */}
-            <div className="absolute top-0 right-0 opacity-0 group-hover/item:opacity-100 transition-opacity flex">
-              <button
-                aria-label={`Editar marcador ${bookmark.name}`}
-                onClick={e => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setPanel(bookmark);
-                }}
-                className="p-0.5 text-slate-300 hover:text-medical-600 bg-white border border-slate-100 rounded-full -mt-1 -mr-1 shadow-sm"
+        {bookmarks.map(bookmark => {
+          const safeHref = /^https?:\/\/.+/i.test(bookmark.url) ? bookmark.url : undefined;
+          return (
+            <div key={bookmark.id} className="relative group/item shrink-0">
+              <a
+                href={safeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-slate-50 transition-all text-slate-600 text-[11px] font-medium border border-transparent hover:border-slate-100"
+                title={bookmark.notes || bookmark.url}
               >
-                <Edit2 size={8} aria-hidden="true" />
-              </button>
+                <span className="text-sm leading-none">{bookmark.icon || '🔗'}</span>
+                <span className="truncate max-w-[120px]">{bookmark.name}</span>
+              </a>
+
+              {/* Inline controls on hover */}
+              <div className="absolute top-0 right-0 opacity-0 group-hover/item:opacity-100 transition-opacity flex">
+                <button
+                  aria-label={`Editar marcador ${bookmark.name}`}
+                  onClick={e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPanel(bookmark);
+                  }}
+                  className="p-0.5 text-slate-300 hover:text-medical-600 bg-white border border-slate-100 rounded-full -mt-1 -mr-1 shadow-sm"
+                >
+                  <Edit2 size={8} aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         {bookmarks.length === 0 && <div className="w-4" />}
       </div>

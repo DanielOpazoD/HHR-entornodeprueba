@@ -80,10 +80,6 @@ const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
 const CLINICAL_LIBRARY_OFFLINE_PATTERN =
   /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|FluidBalanceDetail|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
 
-// Offline-guaranteed leaf census row/device/detail dialogs & popovers (never statically imported by app shell).
-const OFFLINE_CENSUS_MODALS_PATTERN =
-  /\/src\/features\/census\/components\/(?:demographics\/|device-selector\/|PatientHistoryModal\.tsx|StaffShiftDetailsModal\.tsx|CensusEmptyBedAdmissionModals\.tsx|patient-row\/(?:PatientRowModals|PatientActionMenuPanel|DeliveryRoutePopoverPanel|VitalsDetailModal|ScoresDetailModal|ClinicalAlertsModal)\.tsx)$/;
-
 const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
   chunk: string;
   prefixes: readonly string[];
@@ -227,8 +223,12 @@ const resolveVendorChunk = (
         return 'vendor-react';
       }
       // A shared icon must not pull one feature's entire workspace into another.
-      // The census sync controls and the document editor share icons, for example.
-      if (importers.length > 1) return 'vendor-icons-workspace';
+      // Icons used exclusively by online-only features stay out of offline precache.
+      if (importers.length > 1) {
+        return importers.every(isOnlineOnlyImporter)
+          ? 'vendor-icons-online'
+          : 'vendor-icons-workspace';
+      }
     }
   }
 
@@ -310,13 +310,29 @@ export const chunkForModule = (
   )
     return 'offline-shared-core';
   if (
+    normalizedId.endsWith('/src/services/storage/syncErrorCatalog.ts') ||
+    normalizedId.endsWith('/src/services/repositories/conflictResolutionUtils.ts') ||
+    normalizedId.endsWith('/src/services/repositories/conflictResolutionMovementMergePolicy.ts') ||
+    normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalDomainService.ts') ||
+    normalizedId.endsWith('/src/services/repositories/dailyRecordClinicalAuthorityPolicy.ts')
+  ) {
+    return 'offline-shared-services';
+  }
+  if (
     normalizedId.endsWith('/src/services/storage/firestore/firestoreDatabaseProvider.ts') ||
-    normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts')
+    normalizedId.endsWith('/src/services/storage/firestore/FirestoreProvider.ts') ||
+    normalizedId.endsWith('/src/services/storage/firestore/firestoreServiceRuntime.ts')
   ) {
     return 'firestoreDatabaseProvider';
   }
   if (normalizedId.endsWith('/src/services/storage/firestore/firestoreCatalogService.ts')) {
     return 'firestoreCatalogService';
+  }
+  if (
+    normalizedWithoutQuery.includes('/src/services/storage/firestore/') &&
+    !normalizedWithoutQuery.endsWith('/clinicalDerivedEpisodeReader.ts')
+  ) {
+    return 'firestore-record-store';
   }
   if (SHARED_RUNTIME_LOADERS.some(has)) return 'shared-runtime-loaders';
   // Share a single request for the small rules needed at capture time.
@@ -365,9 +381,6 @@ export const chunkForModule = (
   if (!inNodeModules && graph) {
     if (CLINICAL_LIBRARY_OFFLINE_PATTERN.test(normalizedWithoutQuery)) {
       return 'clinical-library-offline';
-    }
-    if (OFFLINE_CENSUS_MODALS_PATTERN.test(normalizedWithoutQuery)) {
-      return 'offline-census-modals';
     }
     const shared = resolveOfflineSharedChunk(moduleId, normalizedId, graph);
     if (shared) return shared;

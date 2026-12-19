@@ -42,7 +42,7 @@ export const useCensusDischargeCommand = ({
       setDischargeState(closeDischargeModalState);
       return;
     }
-    const result = executeDischargeController({
+    const result = await executeDischargeController({
       dischargeState,
       data,
       stabilityRules: stabilityRulesRef.current,

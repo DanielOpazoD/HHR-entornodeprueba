@@ -213,7 +213,7 @@ export default defineConfig(({ mode }) => {
         process.env.VITEST === 'true' || process.env.NODE_ENV === 'test'
       ),
     },
-    esbuild: isProduction ? { drop: ['console', 'debugger'] } : undefined,
+    esbuild: isProduction ? { drop: ['console', 'debugger'], legalComments: 'none' } : undefined,
     build: {
       // Preload direct static dependencies in parallel on high-RTT links (Rapa Nui 3G/satellite)
       // while keeping online-only/heavy vendors (Excel, PDF, DICOM, HEIC, Moa, Rayen) strictly lazy.

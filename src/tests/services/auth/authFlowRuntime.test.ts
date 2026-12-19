@@ -6,17 +6,19 @@ import {
   authorizeCurrentFirebaseUser,
   authorizeFirebaseUser,
 } from '@/services/auth/authAccessResolution';
-import { consumeE2EPopupMockUser } from '@/services/auth/authE2EPopupRuntime';
+import { consumeE2EPopupMockUser } from '@/services/auth/authE2ERuntime';
 import { createCensusPerfModel } from '@/shared/runtime/censusPerfModel';
 
 const { mockRecordAuthPerfEvent } = vi.hoisted(() => ({ mockRecordAuthPerfEvent: vi.fn() }));
 vi.mock('@/shared/runtime/censusStartupPerf', () => ({
   recordAuthPerfEvent: mockRecordAuthPerfEvent,
 }));
-vi.mock('@/services/auth/authE2EPopupRuntime', () => ({
+vi.mock('@/services/auth/authE2ERuntime', () => ({
   consumeE2EPopupDelayMs: vi.fn(() => 0),
   consumeE2EPopupErrorCode: vi.fn(() => null),
   consumeE2EPopupMockUser: vi.fn(() => null),
+  consumeE2ERedirectPendingUser: vi.fn(() => null),
+  readE2ERedirectMode: vi.fn(() => null),
 }));
 
 import { signInWithGoogle } from '@/services/auth/authGoogleFlow';
@@ -62,11 +64,6 @@ vi.mock('@/services/auth/authRedirectSupportController', async importOriginal =>
     })),
   };
 });
-
-vi.mock('@/services/auth/authE2ERedirectRuntime', () => ({
-  consumeE2ERedirectPendingUser: vi.fn(() => null),
-  readE2ERedirectMode: vi.fn(() => null),
-}));
 
 vi.mock('@/services/auth/authBootstrapState', () => ({
   clearAuthBootstrapPending: vi.fn(),

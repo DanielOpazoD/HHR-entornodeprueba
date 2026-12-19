@@ -208,10 +208,9 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         const cachedRecord = queryClient.getQueryData<DailyRecordQueryResult>(
           getDailyRecordQueryKey(date)
         )?.record;
-        // Kept on this computer with its queue task: retrying, merged, queue-routed or held.
+        // Kept on this computer with its queue task: retrying, merged, queue-routed, offline-stored, or held.
         const waitsInQueue =
-          result.savedHere &&
-          (result.state === 'held' || (result.state === 'local' && result.cause !== 'stored'));
+          result.savedHere && (result.state === 'held' || result.state === 'local');
         if (
           waitsInQueue &&
           isClinicalEventsOnlyDailyRecordPatch(payload.partial) &&

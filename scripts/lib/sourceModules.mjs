@@ -17,18 +17,36 @@ export const isProductionFile = relativePath =>
   !/\.(?:test|spec|stories)\./.test(relativePath) &&
   !/\.d\.[cm]?ts$/.test(relativePath);
 
-export const listProductionSources = (root, relativeDir) => {
-  const absoluteDir = path.join(root, relativeDir);
-  if (!fs.existsSync(absoluteDir)) return [];
+export const walkFiles = (
+  root,
+  relativePathOrDir,
+  { accept = () => true, skipHidden = false, skipNodeModules = false } = {}
+) => {
+  const absolutePath = path.join(root, relativePathOrDir);
+  if (!fs.existsSync(absolutePath)) return [];
+  if (fs.statSync(absolutePath).isFile()) {
+    const normalized = toPosix(relativePathOrDir);
+    return accept(normalized) ? [normalized] : [];
+  }
   const files = [];
-  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
-    const relativePath = toPosix(path.join(relativeDir, entry.name));
-    if (entry.isDirectory()) files.push(...listProductionSources(root, relativePath));
-    else if (SOURCE_EXTENSIONS.includes(path.extname(entry.name)) && isProductionFile(relativePath))
+  for (const entry of fs.readdirSync(absolutePath, { withFileTypes: true })) {
+    if (skipNodeModules && entry.name === 'node_modules') continue;
+    if (skipHidden && entry.name.startsWith('.')) continue;
+    const relativePath = toPosix(path.join(relativePathOrDir, entry.name));
+    if (entry.isDirectory()) {
+      files.push(...walkFiles(root, relativePath, { accept, skipHidden, skipNodeModules }));
+    } else if (entry.isFile() && accept(relativePath)) {
       files.push(relativePath);
+    }
   }
   return files;
 };
+
+export const listProductionSources = (root, relativeDir) =>
+  walkFiles(root, relativeDir, {
+    accept: relativePath =>
+      SOURCE_EXTENSIONS.includes(path.extname(relativePath)) && isProductionFile(relativePath),
+  });
 
 /** TypeScript sources Vite serves for a `.js`-style specifier, as `./x.js` → `./x.ts`. */
 const TS_FOR_JS = [

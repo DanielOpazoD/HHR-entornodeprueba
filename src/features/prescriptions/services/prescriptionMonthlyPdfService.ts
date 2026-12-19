@@ -1,5 +1,6 @@
 import { resolvePrescriptionImageDownloadUrl } from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
+import { mapWithConcurrency } from '@/utils/concurrency';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { type PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 import {
@@ -123,28 +124,6 @@ const normalizeOptions = (
 });
 
 const resolveImageStoragePath = (record: PrescriptionRecord): string => record.image.storagePath;
-
-const mapWithConcurrency = async <TItem, TResult>(
-  items: TItem[],
-  limit: number,
-  mapper: (item: TItem, index: number) => Promise<TResult>
-): Promise<TResult[]> => {
-  const results = new Array<TResult>(items.length);
-  let nextIndex = 0;
-
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex;
-      nextIndex += 1;
-      const item = items[currentIndex];
-      if (item === undefined) continue;
-      results[currentIndex] = await mapper(item, currentIndex);
-    }
-  });
-
-  await Promise.all(workers);
-  return results;
-};
 
 const resolvePrintableImageAsset = async (
   storagePath: string,

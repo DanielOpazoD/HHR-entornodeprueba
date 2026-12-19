@@ -125,7 +125,7 @@ export const useCensusTransferCommand = ({
       setTransferState(closeTransferModalState);
       return;
     }
-    const result = executeTransferController({
+    const result = await executeTransferController({
       transferState,
       data: transferData,
       stabilityRules: stabilityRulesRef.current,

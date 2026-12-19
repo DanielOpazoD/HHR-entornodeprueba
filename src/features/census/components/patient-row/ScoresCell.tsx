@@ -8,7 +8,7 @@
  */
 
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
-import React, { lazy, useState } from 'react';
+import React, { lazy, useMemo, useState } from 'react';
 import { Bandage, ClipboardList, Footprints } from 'lucide-react';
 import type { BaseCellProps } from './inputCellTypes';
 import { PatientEmptyCell } from './PatientEmptyCell';
@@ -52,12 +52,17 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
     tab?: 'CUDYR' | 'BRADEN' | 'DOWNTON';
   }>({ open: false });
   const nursingScalesVisible = useNursingScalesVisible();
+  const model = useMemo(
+    () =>
+      isEmpty && !isSubRow
+        ? null
+        : buildScoresCellModel(data, currentDateString, nursingScalesVisible),
+    [isEmpty, isSubRow, data, currentDateString, nursingScalesVisible]
+  );
 
-  if (isEmpty && !isSubRow) {
+  if (!model) {
     return <PatientEmptyCell tdClassName="py-0.5 px-1 border-r border-slate-200 relative" />;
   }
-
-  const model = buildScoresCellModel(data, currentDateString, nursingScalesVisible);
   const hasCompleteManualCudyr = isCudyrScoreComplete(data.cudyr);
   const cudyrPending =
     !model.cudyr &&

@@ -55,18 +55,19 @@ export const executeMoveOrCopyController = async ({
   });
 };
 
-export const executeDischargeController = (
+export const executeDischargeController = async (
   input: ResolveDischargeParams & { actions: DischargeRuntimeActions }
 ) => {
   const result = resolveDischargeCommand(input);
   if (!result.ok) return result;
 
   const command = result.value;
+  let persisted: boolean | void;
   if (command.kind === 'addDischarge') {
-    input.actions.addDischarge(command.bedId, command.payload);
+    persisted = await input.actions.addDischarge(command.bedId, command.payload);
   } else {
     const { status, type, typeOther, time, movementDate, diagnosis } = command.payload;
-    input.actions.updateDischarge(
+    persisted = await input.actions.updateDischarge(
       command.id,
       status,
       type,
@@ -77,20 +78,31 @@ export const executeDischargeController = (
       diagnosis
     );
   }
+  if (persisted === false) {
+    return failWithCode(
+      'PERSISTENCE_FAILED',
+      'No se pudo guardar el alta. Revisa los datos e intenta nuevamente.'
+    );
+  }
   return result;
 };
 
-export const executeTransferController = (
+export const executeTransferController = async (
   input: ResolveTransferParams & { actions: TransferRuntimeActions }
 ) => {
   const result = resolveTransferCommand(input);
   if (!result.ok) return result;
 
   const command = result.value;
-  if (command.kind === 'addTransfer') {
-    input.actions.addTransfer(command.bedId, command.payload);
-  } else {
-    input.actions.updateTransfer(command.id, command.payload);
+  const persisted =
+    command.kind === 'addTransfer'
+      ? await input.actions.addTransfer(command.bedId, command.payload)
+      : await input.actions.updateTransfer(command.id, command.payload);
+  if (persisted === false) {
+    return failWithCode(
+      'PERSISTENCE_FAILED',
+      'No se pudo guardar el traslado. Revisa los datos e intenta nuevamente.'
+    );
   }
   return result;
 };

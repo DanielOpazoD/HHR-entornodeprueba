@@ -249,16 +249,20 @@ export const getPreviousDayWithMeta = async (date: string): Promise<DailyRecordR
   assertDailyRecordDate(date, 'getPreviousDay');
 
   const localRecord = await getPreviousDayFromIndexedDB(date);
-  if (localRecord) {
-    return createLocalRuntimeReadResult(localRecord.date, localRecord, 'previous');
-  }
 
   if (isFirestoreEnabled()) {
     const { getPreviousRecordDateFromFirestore } = await loadFirestoreRecordQueries();
-    const prevDate = await getPreviousRecordDateFromFirestore(date);
-    if (prevDate) {
+    const prevDate = await getPreviousRecordDateFromFirestore(date).catch(error => {
+      if (localRecord) return null;
+      throw error;
+    });
+    if (prevDate && (!localRecord || prevDate > localRecord.date)) {
       return getForDateWithMeta(prevDate);
     }
+  }
+
+  if (localRecord) {
+    return createLocalRuntimeReadResult(localRecord.date, localRecord, 'previous');
   }
 
   return createNotFoundDailyRecordReadResult(date, 'missing');

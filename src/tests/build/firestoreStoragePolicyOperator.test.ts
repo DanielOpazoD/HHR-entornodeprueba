@@ -37,7 +37,7 @@ describe('Firestore storage operator boundaries', () => {
   it('only changes field metadata and the narrowly scoped conflict, telemetry, lockout and ephemeral TTL policies', async () => {
     await run('hhr-pruebas', true);
     const writes = cliMock.mock.calls.filter(([, args]) => isUpdate(args));
-    expect(writes).toHaveLength(40);
+    expect(writes).toHaveLength(43);
     expect(
       writes
         .filter(([, args]) => args.some((arg: string) => arg.includes('clinicalDerived')))
@@ -65,6 +65,7 @@ describe('Firestore storage operator boundaries', () => {
       '--collection-group=hhr_account_invitations',
       '--collection-group=hhr_account_rate_limits',
       '--collection-group=hhr_account_recovery',
+      '--collection-group=hhr_episode_labs',
       '--collection-group=hhr_nursing_handoff_devices',
       '--collection-group=hhr_nursing_handoff_grants',
       '--collection-group=prescriptionPinLockouts',

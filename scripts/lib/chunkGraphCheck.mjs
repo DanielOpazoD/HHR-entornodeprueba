@@ -63,14 +63,18 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
   }
 
   const vendorGraph = new Map();
+  const fullGraph = new Map();
 
   for (const file of jsFiles) {
-    if (!isVendorChunk(file)) continue;
-
     const content = fs.readFileSync(path.join(assetsDir, file), 'utf8');
     const imports = extractAssetChunkImports(content);
-    const vendorDeps = imports.static.filter(isVendorChunk);
-    vendorGraph.set(file, vendorDeps);
+    const staticDeps = imports.static.filter(
+      dep => dep !== file && fs.existsSync(path.join(assetsDir, dep))
+    );
+    fullGraph.set(file, staticDeps);
+    if (isVendorChunk(file)) {
+      vendorGraph.set(file, staticDeps.filter(isVendorChunk));
+    }
   }
 
   const detectCycles = graph => {
@@ -115,6 +119,19 @@ export const checkChunkGraph = (rootDir = process.cwd()) => {
       logErr(`  ${cycle.join(' → ')}`);
     }
     logErr('');
+    return finish(1);
+  }
+
+  const appCycles = detectCycles(fullGraph);
+  if (appCycles.length > 0) {
+    logErr('[chunk-graph] ❌ Circular static dependencies between emitted chunks!\n');
+    for (const cycle of appCycles) {
+      logErr(`  ${cycle.join(' → ')}`);
+    }
+    logErr(
+      '\n  Circular static chunk imports cause TDZ crashes in production builds.\n' +
+        '  Move the shared module to an acyclic lower chunk in scripts/config/chunkingPolicy.ts.\n'
+    );
     return finish(1);
   }
 

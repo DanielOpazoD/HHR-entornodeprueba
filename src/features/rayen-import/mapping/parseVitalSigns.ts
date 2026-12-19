@@ -32,7 +32,7 @@ const num = (raw: string): number | null => {
 };
 
 /** Same calculation as Eloísa's vital-signs form (module 89366), rounded for the census detail. */
-const roundedPam = (systolic: number | null, diastolic: number | null): number | null =>
+export const roundedPam = (systolic: number | null, diastolic: number | null): number | null =>
   systolic != null && diastolic != null && systolic > 0 && diastolic > 0 && diastolic < systolic
     ? Math.round((systolic + 2 * diastolic) / 3)
     : null;

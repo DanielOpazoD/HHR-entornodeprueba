@@ -153,11 +153,11 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
       {openError && <span className="block text-[10px] font-normal text-red-600">{openError}</span>}
       <span className="block text-[10px] font-normal text-slate-400">{metadataLabel}</span>
     </button>
-  ) : attachment.downloadUrl ? (
+  ) : attachment.downloadUrl && /^https?:\/\/.+/i.test(attachment.downloadUrl) ? (
     <a
       href={attachment.downloadUrl}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className="min-w-0 flex-1 text-xs font-semibold text-slate-700 hover:text-medical-700"
     >
       <span className="block truncate">{attachment.displayName}</span>

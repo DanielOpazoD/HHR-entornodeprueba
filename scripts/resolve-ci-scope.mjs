@@ -286,6 +286,7 @@ const main = async () => {
   writeOutputs(process.env.GITHUB_OUTPUT, scope);
 };
 
+// Keep self-contained (no relative imports): ci-scope checks out only this file via sparse-checkout.
 const invokedDirectly =
   process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 

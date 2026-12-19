@@ -29,11 +29,17 @@ export const useStaffUsage = (identities: EloisaStaffIdentity[]): StaffUsage => 
     retry: false,
     queryFn: async () => {
       await ensureDbReady();
-      const records = await hospitalDB.dailyRecords.orderBy('date').reverse().limit(90).toArray();
-      return records.map(record => {
-        const { nurseNames, tensNames } = collectRecordedStaffNames(record);
-        return { nurses: nurseNames, tensDayShift: tensNames };
-      });
+      const snapshots: Array<{ nurses: string[]; tensDayShift: string[] }> = [];
+      // Stream via Dexie cursor instead of materializing up to 90 full DailyRecords simultaneously.
+      await hospitalDB.dailyRecords
+        .orderBy('date')
+        .reverse()
+        .limit(90)
+        .each(record => {
+          const { nurseNames, tensNames } = collectRecordedStaffNames(record);
+          snapshots.push({ nurses: nurseNames, tensDayShift: tensNames });
+        });
+      return snapshots;
     },
   });
   return useMemo(() => countStaffUsage(data ?? [], identities), [data, identities]);

@@ -61,6 +61,7 @@ export type CensusActionErrorCode =
   | 'ACTIONS_LOCKED'
   | 'DISCHARGE_TARGET_MISSING'
   | 'TRANSFER_TARGET_MISSING'
+  | 'PERSISTENCE_FAILED'
   | CensusActionValidationErrorCode;
 
 export type MoveOrCopyRuntimeErrorCode = CensusActionErrorCode | 'COPY_TO_DATE_FAILED';

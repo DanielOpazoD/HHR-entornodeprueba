@@ -11,3 +11,19 @@ export const isRecord = isPlainObject;
 /** Returns `value` as a plain record, or `{}` when it is not a plain object. */
 export const asRecord = (value: unknown): Record<string, unknown> =>
   isPlainObject(value) ? value : {};
+
+/** Recursively strips `undefined` entries from arrays and plain objects (safe for Firestore writes). */
+export const stripUndefinedValues = <T>(value: T): T => {
+  if (Array.isArray(value)) {
+    return value.map(item => stripUndefinedValues(item)).filter(item => item !== undefined) as T;
+  }
+
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, nested]) => nested !== undefined)
+      .map(([key, nested]) => [key, stripUndefinedValues(nested)]);
+    return Object.fromEntries(entries) as T;
+  }
+
+  return value;
+};

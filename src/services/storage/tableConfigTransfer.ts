@@ -5,6 +5,7 @@
 
 import { safeJsonParse } from '@/utils/jsonUtils';
 import { getTodayISO } from '@/utils/dateCoreUtils';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { migrateTableConfig, type TableConfig } from './tableConfigService';
 
 /**
@@ -12,14 +13,7 @@ import { migrateTableConfig, type TableConfig } from './tableConfigService';
  */
 export const exportTableConfig = (config: TableConfig): void => {
   const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `table-config-${getTodayISO()}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, `table-config-${getTodayISO()}.json`);
 };
 
 /**

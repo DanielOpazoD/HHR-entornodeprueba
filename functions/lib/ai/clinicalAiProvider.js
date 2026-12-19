@@ -77,12 +77,25 @@ const parseClinicalAIRoutingConfig = raw => {
   return Object.keys(normalized.actions).length > 0 ? normalized : null;
 };
 
+const ROUTING_CACHE_TTL_MS = 60_000;
+const routingCache = new Map();
+
 const loadClinicalAIRoutingConfig = async (firestore, hospitalId = HOSPITAL_ID) => {
   if (!firestore) return null;
+  const cacheKey = `${hospitalId}/${ROUTING_DOC_ID}`;
+  const cached = routingCache.get(cacheKey);
+  if (cached && cached.firestore === firestore && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
   try {
     const snap = await firestore.doc(`hospitals/${hospitalId}/settings/${ROUTING_DOC_ID}`).get();
-    if (!snap?.exists) return null;
-    return parseClinicalAIRoutingConfig(snap.data());
+    const parsed = snap?.exists ? parseClinicalAIRoutingConfig(snap.data()) : null;
+    routingCache.set(cacheKey, {
+      firestore,
+      value: parsed,
+      expiresAt: Date.now() + ROUTING_CACHE_TTL_MS,
+    });
+    return parsed;
   } catch {
     return null;
   }
@@ -151,6 +164,7 @@ const generateGeminiText = async ({
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
   const response = await fetchImpl(url, {
     method: 'POST',
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'Content-Type': 'application/json',
@@ -189,6 +203,7 @@ const generateOpenAICompatibleText = async ({
     config.endpoint || 'https://api.openai.com/v1/chat/completions',
     {
       method: 'POST',
+      redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
       headers: {
         'Content-Type': 'application/json',
@@ -223,6 +238,7 @@ const generateAnthropicText = async ({
 }) => {
   const response = await fetchImpl('https://api.anthropic.com/v1/messages', {
     method: 'POST',
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'Content-Type': 'application/json',

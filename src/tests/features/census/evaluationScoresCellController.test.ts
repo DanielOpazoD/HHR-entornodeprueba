@@ -440,4 +440,23 @@ describe('buildScoresCellModel — Downton and history', () => {
     expect(model.history).toEqual([]);
     expect(model.hasAny).toBe(false);
   });
+
+  it('memoizes derived models across unrelated patient edits while invalidating when age or day changes', () => {
+    const scores = { braden: entry({ total: 14, severity: 'Riesgo moderado' }) };
+    const first = buildScoresCellModel(
+      patient({ pathology: 'Neumonía', age: '65', evaluationScores: scores }),
+      '2026-07-10'
+    );
+    const afterUnrelatedEdit = buildScoresCellModel(
+      patient({ pathology: 'Neumonía comunitaria', age: '65', evaluationScores: scores }),
+      '2026-07-10'
+    );
+    const afterAgeChange = buildScoresCellModel(
+      patient({ pathology: 'Neumonía comunitaria', age: '4', evaluationScores: scores }),
+      '2026-07-10'
+    );
+
+    expect(afterUnrelatedEdit).toBe(first);
+    expect(afterAgeChange).not.toBe(first);
+  });
 });

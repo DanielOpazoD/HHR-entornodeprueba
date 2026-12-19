@@ -520,7 +520,26 @@ service cloud.firestore {
       }
       match /clinicalAttachments/{attachmentId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canWriteClinicalAttachment();
+        allow create: if canWriteClinicalAttachment() &&
+          request.resource.data.status == 'active' &&
+          request.resource.data.storagePath is string &&
+          request.resource.data.storagePath.matches('^clinical-attachments/.+') &&
+          (!('downloadUrl' in request.resource.data) ||
+            request.resource.data.downloadUrl == '' ||
+            (request.resource.data.downloadUrl is string &&
+              request.resource.data.downloadUrl.size() <= 2048 &&
+              request.resource.data.downloadUrl.matches('^https?://.+')));
+        allow update: if isAdmin() || (canWriteClinicalAttachment() &&
+          request.resource.data.storagePath == resource.data.storagePath &&
+          request.resource.data.patientRut == resource.data.patientRut &&
+          request.resource.data.episodeKey == resource.data.episodeKey &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          !(resource.data.status == 'deleted' && request.resource.data.status != 'deleted') &&
+          (!('downloadUrl' in request.resource.data) ||
+            request.resource.data.downloadUrl == '' ||
+            (request.resource.data.downloadUrl is string &&
+              request.resource.data.downloadUrl.size() <= 2048 &&
+              request.resource.data.downloadUrl.matches('^https?://.+'))));
         allow delete: if isAdmin();
       }
       match /clinicalDocumentTemplates/{templateId} {
@@ -596,7 +615,12 @@ service cloud.firestore {
       }
       match /bookmarks/{bookmarkId} {
         allow read: if canReadClinicalData();
-        allow write: if canEdit();
+        allow create, update: if canEdit() &&
+          (!('url' in request.resource.data) ||
+            (request.resource.data.url is string &&
+              request.resource.data.url.size() <= 2048 &&
+              request.resource.data.url.matches('^https?://.+')));
+        allow delete: if canEdit();
       }
       match /backupFiles/{fileId} {
         allow read: if canReadClinicalData();
@@ -610,7 +634,15 @@ service cloud.firestore {
       }
       match /woundCareConsents/{consentId} {
         allow read: if canReadClinicalData();
-        allow create: if canEdit();
+        allow create: if canEdit() &&
+          request.resource.data.status == 'signed' &&
+          request.resource.data.storagePath is string &&
+          request.resource.data.storagePath.matches('^wound-care/.+') &&
+          (!('downloadUrl' in request.resource.data) ||
+            request.resource.data.downloadUrl == '' ||
+            (request.resource.data.downloadUrl is string &&
+              request.resource.data.downloadUrl.size() <= 2048 &&
+              request.resource.data.downloadUrl.matches('^https?://.+')));
         allow update: if isAdmin() || (canEdit() && resource.data.status == 'signed' &&
           request.resource.data.status == 'revoked' &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt', 'revokedBy', 'revocationReason']));
@@ -618,7 +650,24 @@ service cloud.firestore {
       }
       match /woundCarePhotos/{photoId} {
         allow read: if canReadClinicalData();
-        allow create, update: if canEdit();
+        allow create: if canEdit() &&
+          request.resource.data.storagePath is string &&
+          request.resource.data.storagePath.matches('^wound-care/.+') &&
+          (!('downloadUrl' in request.resource.data) ||
+            request.resource.data.downloadUrl == '' ||
+            (request.resource.data.downloadUrl is string &&
+              request.resource.data.downloadUrl.size() <= 2048 &&
+              request.resource.data.downloadUrl.matches('^https?://.+')));
+        allow update: if isAdmin() || (canEdit() &&
+          request.resource.data.storagePath == resource.data.storagePath &&
+          request.resource.data.patientRut == resource.data.patientRut &&
+          request.resource.data.episodeKey == resource.data.episodeKey &&
+          !(resource.data.isDeleted == true && request.resource.data.isDeleted != true) &&
+          (!('downloadUrl' in request.resource.data) ||
+            request.resource.data.downloadUrl == '' ||
+            (request.resource.data.downloadUrl is string &&
+              request.resource.data.downloadUrl.size() <= 2048 &&
+              request.resource.data.downloadUrl.matches('^https?://.+'))));
         allow delete: if isAdmin();
       }
       match /functionsTelemetry/{entryId} {

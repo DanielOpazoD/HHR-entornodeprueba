@@ -11,7 +11,7 @@ import { CombinedSummaryCard, SummaryCard } from '@/features/census/components/S
 import { MoaCompanionSlot } from '@/features/census/components/moa/MoaCompanionSlot';
 import { moaScenes } from '@/features/census/components/moa/MoaSequence';
 import { MovementDateTimeField } from '@/features/census/components/movements/shared/MovementDateTimeField';
-import type { Statistics } from '@/features/census/types/statistics';
+import type { CensusStatistics as Statistics } from '@/services/calculations/statsCalculator';
 import { setMoaVisible } from '@/hooks/useMoaVisibility';
 import type { DischargeData } from '@/types/domain/movements';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';

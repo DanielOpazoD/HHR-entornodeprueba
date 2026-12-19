@@ -1,5 +1,6 @@
 import type { FullMetadata, StorageReference } from 'firebase/storage';
 import type { StorageListReport } from '@/types/backupArtifacts';
+export { mapWithConcurrency } from '@/utils/concurrency';
 
 export interface MonthInfo {
   number: string;
@@ -20,27 +21,6 @@ export interface StorageListResult<T> {
 export const DEFAULT_LIST_TIMEOUT_MS = 5000;
 export const DEFAULT_FILES_TIMEOUT_MS = 15000;
 export const DEFAULT_FILE_INFO_CONCURRENCY = 6;
-
-export const mapWithConcurrency = async <TInput, TOutput>(
-  items: TInput[],
-  concurrency: number,
-  mapper: (item: TInput, index: number) => Promise<TOutput>
-): Promise<TOutput[]> => {
-  if (items.length === 0) return [];
-
-  const workers = Math.max(1, Math.min(concurrency, items.length));
-  const results = new Array<TOutput>(items.length);
-  const iterator = items.entries();
-
-  const runWorker = async () => {
-    for (const [index, item] of iterator) {
-      results[index] = await mapper(item, index);
-    }
-  };
-
-  await Promise.all(Array.from({ length: workers }, () => runWorker()));
-  return results;
-};
 
 export const createStorageListReport = (): StorageListReport => ({
   skippedNotFound: 0,

@@ -6,6 +6,7 @@ import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
 import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
+import { deleteDailyRecordWithSyncTasks } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import {
   admitsPointRead,
   inspectIndexedDbAdmission,
@@ -260,7 +261,7 @@ export const deleteRecordStrict = async (date: string): Promise<LocalRecordWrite
           dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
           return { ok: true, operation: 'delete', store, dates: [date] };
         }
-        await db.dailyRecords.delete(date);
+        await deleteDailyRecordWithSyncTasks(date);
         dispatchDailyRecordStoreChanged({ operation: 'delete', dates: [date] });
         return { ok: true, operation: 'delete', store, dates: [date] };
       },
