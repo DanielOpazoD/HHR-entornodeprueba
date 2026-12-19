@@ -10,3 +10,6 @@ docs/archive/
 # Generated server bundle: its staleness check compares bytes with a fresh build, so prettier must
 # not reformat it (scripts/build-cudyr-source-parser.mjs).
 functions/lib/generated/
+
+# Minified clinical terminology dataset served to clients over high-latency links (Rapa Nui).
+public/data/cie10_spanish.json

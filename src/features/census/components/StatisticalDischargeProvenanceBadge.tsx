@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 
 import { useNotification } from '@/context/UIContext';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
-import { requestRayenStatisticalDischargeReport } from '@/features/rayen-import/census-status';
+import { loadRayenHospitalizationBridge } from '@/features/rayen-import/census-status';
 import type { MovementProvenance } from '@/types/domain/movements';
 import { resolveClinicalErrorMessage } from '@/utils/errorPresentation';
 
@@ -22,6 +22,7 @@ export const StatisticalDischargeProvenanceBadge: React.FC<
     if (isDownloading) return;
     setIsDownloading(true);
     try {
+      const { requestRayenStatisticalDischargeReport } = await loadRayenHospitalizationBridge();
       const result = await requestRayenStatisticalDischargeReport(clinicalEpisodeId);
       if (!result.ok) {
         notifyError(

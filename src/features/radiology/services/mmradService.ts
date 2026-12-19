@@ -1,6 +1,6 @@
 /**
  * MMRAD RIS Service
- * Fetches radiology exam data from the MMRAD RIS system via Netlify Function.
+ * Fetches radiology exam data from the MMRAD RIS system via the Santiago Cloud Function.
  */
 
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
@@ -8,6 +8,7 @@ import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiag
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import type { MMRADReportSections } from '@/domain/radiology/mmradReportSupport';
+import { createTimedAbortSignal } from '@/utils/fetchWithTimeout';
 import { formatRut } from '@/utils/rutUtils';
 
 const mmradLogger = createScopedLogger('mmradService');
@@ -15,32 +16,12 @@ const MMRAD_SEARCH_TIMEOUT_MS = 45_000;
 const MMRAD_RECEIPT_TIMEOUT_MS = 25_000;
 const MMRAD_PDF_TIMEOUT_MS = 30_000;
 
-const createTimedAbortSignal = (
-  timeoutMs: number,
-  externalSignal?: AbortSignal
-): { signal: AbortSignal; cleanup: () => void } => {
-  const controller = new AbortController();
-  const onExternalAbort = () => controller.abort(externalSignal?.reason);
-  if (externalSignal?.aborted) {
-    controller.abort(externalSignal.reason);
-  } else {
-    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-  }
-  const timer = setTimeout(
-    () =>
-      controller.abort(
-        new DOMException('La consulta a MMRAD superó el tiempo de espera.', 'AbortError')
-      ),
-    timeoutMs
+const createMmradTimedSignal = (timeoutMs: number, externalSignal?: AbortSignal) =>
+  createTimedAbortSignal(
+    timeoutMs,
+    externalSignal,
+    new DOMException('La consulta a MMRAD superó el tiempo de espera.', 'AbortError')
   );
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      clearTimeout(timer);
-      externalSignal?.removeEventListener('abort', onExternalAbort);
-    },
-  };
-};
 
 export interface MMRADExam {
   nombre_examen: string;
@@ -92,7 +73,7 @@ const buildMMRADProxyUrl = (query: string): string =>
 
 const resolveMmradUserFacingError = (message: string): string => {
   if (message.includes('Acceso denegado para MMRAD')) {
-    return `${message} En desarrollo local, entra por http://localhost:8888/ y vuelve a iniciar sesión si cambiaste de entorno.`;
+    return `${message} En desarrollo local, verifica el entorno de Functions y vuelve a iniciar sesión si cambiaste de entorno.`;
   }
 
   return message;
@@ -114,7 +95,7 @@ export const fetchMMRADPdfBlob = async (
   signal?.throwIfAborted();
   if (!isSessionShown()) throw new DOMException('Consulta cancelada.', 'AbortError');
 
-  const timed = signal ? null : createTimedAbortSignal(MMRAD_PDF_TIMEOUT_MS);
+  const timed = signal ? null : createMmradTimedSignal(MMRAD_PDF_TIMEOUT_MS);
   const requestSignal = signal ?? timed?.signal;
   try {
     const response = await fetch(buildMMRADPdfUrl(pdfLink), {
@@ -148,7 +129,7 @@ export const fetchMMRADPortalReceiptHtml = async (
   signal?.throwIfAborted();
   if (!isSessionShown()) throw new DOMException('Consulta cancelada.', 'AbortError');
 
-  const timed = createTimedAbortSignal(MMRAD_RECEIPT_TIMEOUT_MS, signal);
+  const timed = createMmradTimedSignal(MMRAD_RECEIPT_TIMEOUT_MS, signal);
   try {
     const response = await fetch(buildMMRADPortalReceiptUrl(receiptLink), {
       headers: authHeaders,
@@ -199,7 +180,7 @@ export const searchMMRADExams = async (
   if (dateTo) bodyPayload.to = dateTo;
   if (patientName?.trim()) bodyPayload.name = patientName.trim();
 
-  const timed = createTimedAbortSignal(MMRAD_SEARCH_TIMEOUT_MS, signal);
+  const timed = createMmradTimedSignal(MMRAD_SEARCH_TIMEOUT_MS, signal);
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -211,11 +192,11 @@ export const searchMMRADExams = async (
       signal: timed.signal,
     });
 
-    // Detect when Vite dev server returns HTML instead of JSON (Netlify Functions not available)
+    // Detect when a dev server returns HTML instead of JSON (Santiago Functions not reachable)
     const contentType = response.headers.get('content-type') || '';
     if (contentType.includes('text/html')) {
       throw new Error(
-        'Servidor MMRAD no disponible. En desarrollo local, usa "netlify dev" en vez de "npm run dev" para habilitar las funciones de Netlify.'
+        'Servidor MMRAD no disponible. Comprueba el entorno o configura VITE_FUNCTIONS_EMULATOR_HOST en desarrollo local.'
       );
     }
 

@@ -76,6 +76,7 @@ jobs:
     name: quality-checks
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    needs: [scope]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -85,9 +86,12 @@ jobs:
       - name: Setup CI dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
+      - name: Run docs-only hygiene checks
+        if: needs.scope.outputs.docs_only == 'true'
+        run: npm run check:repo-hygiene && npm run check:secret-leaks
+
       - name: Run repository quality checks
-        env:
-          FOLDER_BOOK_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        if: needs.scope.outputs.docs_only != 'true'
         run: npm run check:quality
 
   unit:
@@ -273,7 +277,6 @@ jobs:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
           PLAYWRIGHT_JSON_OUTPUT: reports/e2e/critical-playwright-report.json
-          E2E_FLOW_PLAYWRIGHT_JSON_OUTPUT: reports/e2e/flow-performance-playwright-report.json
           E2E_BUDGET_LOGIN_VISIBLE_MS: 4500
           E2E_BUDGET_AUTH_FEEDBACK_MS: 3000
           E2E_BUDGET_CENSO_VISIBLE_MS: 8000

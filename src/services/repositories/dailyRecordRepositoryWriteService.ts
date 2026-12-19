@@ -22,8 +22,11 @@ import {
   resolveRecordBaseRevision,
 } from '@/services/storage/sync/syncTaskContractPolicy';
 import {
+  ackDailyRecordSyncTask,
   queueDailyRecordSyncTaskWithLocalRecord,
   completeDirectDailyRecordSyncTask,
+  releaseDailyRecordPreOutboxHold,
+  renewDailyRecordPreOutboxHold,
 } from '@/services/storage/sync';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
@@ -42,10 +45,6 @@ import {
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { persistLocalAndAttemptRemoteSync } from '@/services/repositories/dailyRecordRemotePersistenceController';
 import { buildGranularPatchStaleVersionRetryHooks } from '@/services/repositories/dailyRecordStaleVersionRebase';
-import {
-  buildPreOutboxRemoteAckCallbacks,
-  buildPreOutboxRemoteAckOptions,
-} from '@/services/repositories/dailyRecordPreOutboxRemoteAckPolicy';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
 import { DataRegressionError, VersionMismatchError } from '@/utils/integrityGuard';
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';
@@ -64,6 +63,32 @@ import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { resolveUnsentDayBase } from '@/services/storage/sync/plainDayFieldReplay';
 import { isValidRemoteAuthorityRecord } from '@/services/repositories/dailyRecordRemotePersistenceState';
 import { assertAuthoringSessionCurrent } from '@/services/session/authoringSession';
+
+const PRE_OUTBOX_DIRECT_WRITE_HOLD_MS = 5_000;
+const PRE_OUTBOX_DIRECT_WRITE_HEARTBEAT_MS = 2_000;
+
+const buildPreOutboxRemoteAckOptions = (syncContract: {
+  tabId?: string;
+  clientId?: string;
+}): Omit<SyncQueueEnqueueOptions, 'authoringSession'> => ({
+  deferProcessing: true,
+  holdForMs: PRE_OUTBOX_DIRECT_WRITE_HOLD_MS,
+  preOutboxHoldOwner: syncContract.tabId || syncContract.clientId || 'unknown_direct_writer',
+  preOutboxHoldReason: 'awaiting_remote_ack',
+});
+
+const buildPreOutboxRemoteAckCallbacks = (record: DailyRecord, syncContract: SyncTaskContract) => ({
+  ackLocalAfterRemote: () => ackDailyRecordSyncTask(record, syncContract),
+  releaseLocalPreOutboxHold: () =>
+    releaseDailyRecordPreOutboxHold(record, syncContract).then(() => {}),
+  preOutboxHoldRenewal: {
+    renewLocalPreOutboxHold: () =>
+      renewDailyRecordPreOutboxHold(record, syncContract, PRE_OUTBOX_DIRECT_WRITE_HOLD_MS).then(
+        () => {}
+      ),
+    everyMs: PRE_OUTBOX_DIRECT_WRITE_HEARTBEAT_MS,
+  },
+});
 
 export const buildMissingBasePartialUpdateResult = (date: string) =>
   buildBlockedWriteResult(date, 'No se encontró un registro local válido para aplicar el cambio.');

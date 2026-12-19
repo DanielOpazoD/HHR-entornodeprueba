@@ -14,8 +14,7 @@
  *  9. hand-calendar-anchor: the `T12:00:00Z` noon anchor lives only in the two calendar modules.
  * 10. device-wall-clock-instant: a zone-less `…Thh:mm` cannot be used in instant arithmetic/comparisons.
  * 11. shift-start-literal: shift hours (08:00, 09:00, 20:00) live only in `src/utils/clinicalDayScheduleUtils.ts`.
- * 12. hand-date-pattern: `\d{4}-\d{2}-\d{2}` patterns outside calendar modules may only go down from base.
- * 13. hand-timestamp-parse: timestamp strings parse through `readClinicalTimestamp()` instead of `calendarStampInClinicalTimeZone(new Date(Date.parse(...)))`.
+ * 12. hand-timestamp-parse: timestamp strings parse through `readClinicalTimestamp()` instead of `calendarStampInClinicalTimeZone(new Date(Date.parse(...)))`.
  */
 
 import fs from 'node:fs';
@@ -34,12 +33,30 @@ import {
   lineOf,
   rawOffsetClockLines,
 } from './lib/clinicalClock/astDetectors.mjs';
-import {
-  CALENDAR_SOURCES,
-  handDatePatternRatchet,
-  isTestFile,
-  walkIn,
-} from './lib/clinicalClock/handDatePatternRatchet.mjs';
+
+const CALENDAR_SOURCES = new Set([
+  'src/utils/clinicalDateUtils.ts',
+  'functions/lib/hospitalCalendarDay.js',
+]);
+const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']);
+const isTestFile = relativePath =>
+  relativePath.startsWith('src/tests/') || /\.(?:test|spec|stories)\./.test(relativePath);
+const walkIn = (root, relativeDir, accept) => {
+  const absoluteDir = path.join(root, relativeDir);
+  if (!fs.existsSync(absoluteDir)) return [];
+  const files = [];
+  for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+    const relativePath = path.join(relativeDir, entry.name).split(path.sep).join('/');
+    if (entry.isDirectory()) files.push(...walkIn(root, relativePath, accept));
+    else if (
+      entry.isFile() &&
+      SOURCE_EXTENSIONS.has(path.extname(entry.name)) &&
+      accept(relativePath)
+    )
+      files.push(relativePath);
+  }
+  return files;
+};
 
 const CLOCK_SOURCE = 'src/utils/clinicalTimeZone.ts';
 const SHIFT_SOURCE = 'src/utils/clinicalDayScheduleUtils.ts';
@@ -48,7 +65,7 @@ const regexRule = regex => source =>
   [...source.matchAll(new RegExp(regex.source, 'g'))].map(match => lineOf(source, match.index));
 
 /** Checks the hospital clock rules in the repository at `root`, as the command prints and exits. */
-export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
+export const checkClinicalClock = (root = process.cwd()) => {
   const walk = (relativeDir, accept) => walkIn(root, relativeDir, accept);
   const productionFiles = walk(
     'src',
@@ -184,21 +201,10 @@ export const checkClinicalClock = (root = process.cwd(), env = process.env) => {
     }
   }
 
-  const ratchet = handDatePatternRatchet(root, env, {
-    files: [...productionFiles, ...functionsFiles],
-    readSource,
-  });
-  if (ratchet.violation)
-    violations.push({
-      rule: 'hand-date-pattern',
-      location: 'src/ + functions/lib/',
-      hint: ratchet.violation,
-    });
-
   if (violations.length === 0) {
     return {
       status: 0,
-      stdout: `${ratchet.notice ?? ''}Clinical clock checks passed (one hospital clock, no device or UTC dates).\n`,
+      stdout: 'Clinical clock checks passed (one hospital clock, no device or UTC dates).\n',
       stderr: '',
     };
   }

@@ -9,6 +9,7 @@ const {
   parseSantiagoJsonBody,
   readResponseWithinLimit,
 } = require('../http/santiagoHttpBoundary');
+const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const { DEFAULT_HOSPITAL_ID } = require('../runtime/runtimeConfig');
 
 const proxyUrlSecret = defineSecret('SYSLAB_PROXY_URL');
@@ -122,9 +123,9 @@ const createLabRateLimiter = maxPerWindow => {
   };
 };
 
-// Express supplies the forwarding chain. Prefer the hop added closest to the runtime
-// for anonymous connection requests so a leftmost caller-supplied address cannot reset the limit.
-const resolveLabClientIp = req => req.ips?.at(-1) || req.ip || 'unknown';
+// Prefer the rightmost proxy hop appended closest to the runtime so a leftmost caller-supplied
+// X-Forwarded-For entry cannot bypass per-IP rate limits.
+const resolveLabClientIp = req => extractTrustedClientIp(req) || 'unknown';
 
 const writeLabTelemetry = (service, operation, status, startedAt) => {
   const context = { action: operation };

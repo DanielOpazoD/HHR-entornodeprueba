@@ -79,6 +79,9 @@ export function registerNurseTemplatesRules({
           .doc(path(owner))
           .get()
       );
+      await account(owner, { role: 'viewer' });
+      await assertFails(session(owner, { role: 'viewer' }).doc(path(owner)).get());
+      await assertFails(session(owner, { role: 'viewer' }).doc(path(owner)).set(template()));
     });
 
     it('only a title and a text of bounded size, with their dates, and a safe identifier', async () => {
@@ -151,6 +154,14 @@ export function registerNurseTemplatesRules({
 
         await account(owner, { status: 'suspended' });
         await assertFails(session(owner).doc(presetPath()).get());
+
+        await account(owner, { role: 'viewer' });
+        await assertFails(
+          session(owner, { role: 'viewer' })
+            .doc(presetPath('presetViewer01'))
+            .set(preset({ authorUid: owner }))
+        );
+        await assertFails(session(owner, { role: 'viewer' }).doc(presetPath()).delete());
 
         await account(owner);
         const db = session(owner);

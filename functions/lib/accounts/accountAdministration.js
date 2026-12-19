@@ -113,6 +113,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         uid,
         secretHash: digest(secret),
         expiresAt: at + INVITE_MS,
+        expireAt: new Date(at + INVITE_MS + 24 * 60 * 60 * 1000),
         version,
         status: 'issued',
       });
@@ -217,50 +218,77 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
         'resource-exhausted',
         'El padrón requiere paginación antes de ampliarse.'
       );
-    const accounts = await Promise.all(
-      snapshot.docs.map(async doc => {
-        const privateData = /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
-          (await firestore.collection(PRIVATE).doc(doc.id).get()).data()
-        );
-        const accountData = /** @type {import('./accountPolicy').AccountAccessDoc} */ (doc.data());
-        const { name, status, role, createdAt, updatedAt, credentialOperation } = accountData;
-        /** @type {import('./accountPolicy').AccountAuthUserRecord | null} */
-        let suspendedAuth = null;
-        if (status === 'suspended' && !credentialOperation && !accountData.suspendedFrom) {
-          try {
-            suspendedAuth = await auth.getUser(doc.id);
-          } catch (error) {
-            if (!isAuthUserNotFound(error)) throw error;
-          }
+    const privateRefs = snapshot.docs.map(doc => firestore.collection(PRIVATE).doc(doc.id));
+    /** @type {Map<string, import('./accountPolicy').AccountPrivateDoc | undefined>} */
+    const privateByUid = new Map();
+    if (privateRefs.length > 0) {
+      /** @type {import('./accountPolicy').AccountDocumentSnapshot[]} */
+      let privateSnapshots;
+      if (typeof firestore.getAll === 'function') {
+        privateSnapshots = [];
+        for (let offset = 0; offset < privateRefs.length; offset += 200) {
+          const chunk = privateRefs.slice(offset, offset + 200);
+          privateSnapshots.push(...(await firestore.getAll(...chunk)));
         }
-        return {
-          uid: doc.id,
-          name,
-          status,
-          role,
-          approvalVersion: status === 'awaiting_approval' ? accountData.version : null,
-          createdAt,
-          updatedAt,
-          rut: privateData?.rut || '',
-          recoveryEmail: privateData?.recoveryEmail || '',
-          requiresInitialPasswordOnEnable:
-            status === 'suspended' && accountData.suspendedFrom === 'pending',
-          canEnable:
-            status === 'suspended' &&
-            !credentialOperation &&
-            Boolean(resumableStatus(accountData, suspendedAuth)),
-          deletedAt: accountData.deletedAt || null,
-          recoveryRequired: Boolean(credentialOperation) || status === 'provisioning',
-        };
-      })
-    );
+      } else {
+        privateSnapshots = await Promise.all(privateRefs.map(ref => ref.get()));
+      }
+      for (const privateSnap of privateSnapshots) {
+        privateByUid.set(
+          privateSnap.id,
+          /** @type {import('./accountPolicy').AccountPrivateDoc | undefined} */ (
+            privateSnap.data()
+          )
+        );
+      }
+    }
+
+    const [accounts, policyDoc, auditSnap] = await Promise.all([
+      Promise.all(
+        snapshot.docs.map(async doc => {
+          const privateData = privateByUid.get(doc.id);
+          const accountData = /** @type {import('./accountPolicy').AccountAccessDoc} */ (
+            doc.data()
+          );
+          const { name, status, role, createdAt, updatedAt, credentialOperation } = accountData;
+          /** @type {import('./accountPolicy').AccountAuthUserRecord | null} */
+          let suspendedAuth = null;
+          if (status === 'suspended' && !credentialOperation && !accountData.suspendedFrom) {
+            try {
+              suspendedAuth = await auth.getUser(doc.id);
+            } catch (error) {
+              if (!isAuthUserNotFound(error)) throw error;
+            }
+          }
+          return {
+            uid: doc.id,
+            name,
+            status,
+            role,
+            approvalVersion: status === 'awaiting_approval' ? accountData.version : null,
+            createdAt,
+            updatedAt,
+            rut: privateData?.rut || '',
+            recoveryEmail: privateData?.recoveryEmail || '',
+            requiresInitialPasswordOnEnable:
+              status === 'suspended' && accountData.suspendedFrom === 'pending',
+            canEnable:
+              status === 'suspended' &&
+              !credentialOperation &&
+              Boolean(resumableStatus(accountData, suspendedAuth)),
+            deletedAt: accountData.deletedAt || null,
+            recoveryRequired: Boolean(credentialOperation) || status === 'provisioning',
+          };
+        })
+      ),
+      firestore.doc(POLICY).get(),
+      firestore.collection('hhr_account_audit').orderBy('at', 'desc').limit(20).get(),
+    ]);
     return {
       accounts,
       writeUntil,
-      individualOnly: (await firestore.doc(POLICY).get()).data()?.enabled === true,
-      recentAudit: (
-        await firestore.collection('hhr_account_audit').orderBy('at', 'desc').limit(20).get()
-      ).docs.map(doc => ({ id: doc.id, ...doc.data() })),
+      individualOnly: policyDoc.data()?.enabled === true,
+      recentAudit: auditSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })),
     };
   };
 
@@ -366,7 +394,7 @@ const createAccountAdministration = ({ auth, firestore, helpers, now = Date.now 
     }
     // Keep a verified administrator at cutover; neither UI nor account endpoints can remove it.
     if (
-      adminAuth.uid !== protectedGoogle['daniel.opazo@hospitalhangaroa.cl'] ||
+      !isAdminRole(protectedRoles[adminAuth.uid]) ||
       adminAuth.token.email_verified !== true ||
       adminAuth.token.firebase?.sign_in_provider !== 'google.com'
     )

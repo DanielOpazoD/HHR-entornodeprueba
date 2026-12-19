@@ -3,6 +3,7 @@
  * (zero Firebase Web/Admin SDK imports, preserving Netlify runtime isolation).
  */
 import { createVerify } from 'node:crypto';
+import { isUserRole } from '../../../../src/shared/access/roleAccessMatrix';
 
 const GOOGLE_SECURETOKEN_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -10,6 +11,7 @@ const DEFAULT_PROJECT_ID = 'hhr-pruebas';
 const DEFAULT_CERT_TTL_MS = 5 * 60_000;
 const MAX_CERT_TTL_MS = 60 * 60_000;
 const CERT_FETCH_TIMEOUT_MS = 4_000;
+const MANAGED_SESSION_TTL_SEC = 43_200;
 
 interface JwtHeader {
   alg?: unknown;
@@ -23,6 +25,8 @@ interface JwtPayload {
   exp?: unknown;
   iat?: unknown;
   auth_time?: unknown;
+  role?: unknown;
+  hhrAccountVersion?: unknown;
 }
 
 export interface AlertTokenVerifierOptions {
@@ -130,7 +134,13 @@ export const createAlertTokenVerifier = (options: AlertTokenVerifierOptions = {}
       (payload.auth_time !== undefined &&
         (typeof payload.auth_time !== 'number' ||
           !Number.isFinite(payload.auth_time) ||
-          payload.auth_time > nowSec + 60))
+          payload.auth_time > nowSec + 60)) ||
+      (payload.role !== undefined && !isUserRole(payload.role)) ||
+      (payload.sub.startsWith('hhrn_') &&
+        (typeof payload.hhrAccountVersion !== 'number' ||
+          !Number.isFinite(payload.hhrAccountVersion) ||
+          typeof payload.auth_time !== 'number' ||
+          nowSec >= payload.auth_time + MANAGED_SESSION_TTL_SEC))
     ) {
       return false;
     }

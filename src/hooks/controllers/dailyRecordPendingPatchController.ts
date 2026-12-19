@@ -8,6 +8,7 @@ import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/exp
 import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { buildSyncMutationIdentity } from '@/services/storage/sync/syncMutationIdentity';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
+import { authoringSessionScope } from '@/services/session/authoringSession';
 import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,
@@ -26,6 +27,7 @@ interface PendingPatchEntry {
   mutationId: string;
   clientId: string;
   tabId: string;
+  ownerKey?: string;
 }
 
 type PendingPatchStore = Record<string, PendingPatchEntry[]>;
@@ -68,6 +70,8 @@ const normalizePersistedEntry = (value: unknown, now: number): PendingPatchEntry
     typeof value.mutationId === 'string' && value.mutationId ? value.mutationId : id;
   const clientId = typeof value.clientId === 'string' && value.clientId ? value.clientId : '';
   const tabId = typeof value.tabId === 'string' && value.tabId ? value.tabId : '';
+  const ownerKey =
+    typeof value.ownerKey === 'string' && value.ownerKey.trim() ? value.ownerKey.trim() : undefined;
 
   if (!id || !mutationId || expiresAt <= now) {
     return undefined;
@@ -88,7 +92,17 @@ const normalizePersistedEntry = (value: unknown, now: number): PendingPatchEntry
     mutationId,
     clientId,
     tabId,
+    ...(ownerKey ? { ownerKey } : {}),
   };
+};
+
+const isOwnedByCurrentSession = (entry: PendingPatchEntry): boolean => {
+  const activeScope = authoringSessionScope();
+  // When an active session scope is known, never surface entries stamped by another user or session.
+  if (activeScope && entry.ownerKey && entry.ownerKey !== activeScope) {
+    return false;
+  }
+  return true;
 };
 
 const writePersistedStore = (store: PendingPatchStore): void => {
@@ -185,8 +199,10 @@ const getPendingEntriesForDate = (date: string): PendingPatchEntry[] => {
   const now = Date.now();
   const memoryEntries = getMemoryEntriesForDate(date)
     .map(entry => normalizePersistedEntry(entry, now))
-    .filter((entry): entry is PendingPatchEntry => Boolean(entry));
-  const persistedEntries = readPersistedStore()[date] ?? [];
+    .filter((entry): entry is PendingPatchEntry =>
+      Boolean(entry && isOwnedByCurrentSession(entry))
+    );
+  const persistedEntries = (readPersistedStore()[date] ?? []).filter(isOwnedByCurrentSession);
   const entriesById = new Map<string, PendingPatchEntry>();
 
   [...memoryEntries, ...persistedEntries].forEach(entry => {
@@ -253,6 +269,7 @@ export const registerPendingDailyRecordPatch = (
     const id = bed && resolveAccreditedClinicalEpisodeId(base?.beds[bed]);
     if (bed && id) episodeByBed[bed] = id;
   }
+  const ownerKey = authoringSessionScope() || undefined;
   const entry: PendingPatchEntry = {
     episodeByBed,
     id: `${mutationIdentity.mutationId}_${++pendingPatchSequence}`,
@@ -260,6 +277,7 @@ export const registerPendingDailyRecordPatch = (
     createdAt: now,
     expiresAt: now + PENDING_DAILY_RECORD_PATCH_TTL_MS,
     ...mutationIdentity,
+    ...(ownerKey ? { ownerKey } : {}),
   };
   const entries = [...getPendingEntriesForDate(date), entry];
   writeMemoryEntriesForDate(date, entries);

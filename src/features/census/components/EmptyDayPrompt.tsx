@@ -6,7 +6,8 @@ import {
   type CensusEmptyStateDiagnostic,
 } from '@/features/census/controllers/censusEmptyStateDiagnostic';
 import { dailyRecordObservability } from '@/services/repositories/dailyRecordOperationalTelemetry';
-import { RayenDayBootstrapButton, resolveCensusSyncTarget } from '@/features/rayen-import/public';
+import { RayenDayBootstrapButton } from '@/features/rayen-import/public';
+import { resolveCensusSyncTarget } from '@/shared/census/censusSyncTarget';
 import { ErrorBoundary } from 'react-error-boundary';
 const CensusEmptyMoa = lazy(() =>
   import('@/features/census/components/moa/MoaCompanion').then(module => ({

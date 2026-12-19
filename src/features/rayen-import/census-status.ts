@@ -5,7 +5,6 @@ export { useRayenFillStatus, useRayenFillProgress } from './hooks/useRayenFillSt
 export type { RayenFillProgress } from './hooks/useRayenFillStatus';
 export { mapRayenInvasiveDeviceEntries } from './mapping/mapDeviceToInstance';
 export { mergeReportDevices } from './domain/mergeReportDevices';
-export { requestRayenStatisticalDischargeReport } from './bridge/hospitalizationReportsBridge';
 export const loadRayenHospitalizationBridge = () => import('./bridge/hospitalizationReportsBridge');
 export type {
   RayenHospitalizationDocumentType,

@@ -56,11 +56,13 @@ const createAccountRecovery = ({
     const challengeId = randomUUID();
     // Every valid RUT takes the same public path; eligibility and email run in the trigger.
     await firestore.runTransaction(async tx => {
+      const expiresAt = now() + 10 * 60000;
       tx.create(firestore.collection(RECOVERY).doc(challengeId), {
         rutHash: digest(rut),
         status: 'requested',
         attempts: 0,
-        expiresAt: now() + 10 * 60000,
+        expiresAt,
+        expireAt: new Date(expiresAt + 60 * 60 * 1000),
       });
     });
     return { challengeId };

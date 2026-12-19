@@ -205,4 +205,33 @@ describe('clinical editor confirmed saves', () => {
     });
     expect(onMultipleUpdate).toHaveBeenCalledWith(expect.objectContaining({ specialty: 'Otro' }));
   });
+
+  it('allows saving diagnosis offline even when specialty also changed, omitting specialty from the offline patch', async () => {
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    try {
+      const onMultipleUpdate = vi.fn().mockResolvedValue(true);
+      render(<ClinicalInitialBlockEditor {...props} onMultipleUpdate={onMultipleUpdate} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Editar diagnóstico/ }));
+      fireEvent.change(screen.getByLabelText('Especialidad'), { target: { value: 'Cirugía' } });
+      expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+        target: { value: 'Neumonía adquirida en la comunidad' },
+      });
+      expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'puedes guardar diagnóstico y médico; la especialidad requiere conexión'
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      });
+      expect(onMultipleUpdate).toHaveBeenCalledWith({
+        pathology: 'Neumonía adquirida en la comunidad',
+      });
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: originalOnLine });
+    }
+  });
 });

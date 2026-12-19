@@ -68,6 +68,14 @@ export const ONLINE_ONLY_ASSETS = Object.freeze([
     glob: '**/assets/RayenImportButton-*.js',
     reason: 'Eloisa/Rayen import requires live extension session.',
   },
+  {
+    glob: '**/assets/replanRayenStructure-*.js',
+    reason: 'Eloisa/Rayen historical reconciliation and enrichment logic is online-only.',
+  },
+  {
+    glob: '**/assets/hospitalizationReportsBridge-*.js',
+    reason: 'Hospitalization report downloads require live Eloisa extension.',
+  },
   { glob: '**/assets/ClinicalPanelDrawer-*.js', reason: 'Clinical drawer reads live Eloisa data.' },
   {
     glob: '**/assets/PatientDocumentManagerDialog-*.js',

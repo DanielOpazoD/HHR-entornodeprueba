@@ -1,6 +1,7 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { normalizeEmail } = require('../auth/authEmailUtils');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
+const { extractTrustedClientIp } = require('./trustedClientIp');
 
 // HHR's published sites and deploy previews (aligned with mmradDicomSantiagoFunction.js).
 const ALLOWED_ORIGINS = new Set([
@@ -306,10 +307,8 @@ const parseSantiagoJsonBody = (req, maxBytes = 256_000) => {
  */
 const resolveRequestClientKey = (req, uid) => {
   if (uid) return `uid:${uid}`;
-  const forwarded =
-    typeof req.get === 'function' ? req.get('x-forwarded-for') : req.headers?.['x-forwarded-for'];
-  const firstIp = (String(forwarded || req.ip || 'unknown').split(',')[0] ?? '').trim();
-  return `ip:${firstIp || 'unknown'}`;
+  const trustedIp = extractTrustedClientIp(req);
+  return `ip:${trustedIp || 'unknown'}`;
 };
 
 /**

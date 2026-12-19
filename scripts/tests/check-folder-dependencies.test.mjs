@@ -726,12 +726,10 @@ describe('one direction rule between the folders of src/', () => {
       ],
     ]) {
       const root = createRepository(files);
-      const env = { ...process.env };
-      delete env.FOLDER_BOOK_BASE;
       const result = spawnSync(
         process.execPath,
         [path.resolve('scripts/check-folder-dependencies.mjs')],
-        { cwd: root, encoding: 'utf8', env }
+        { cwd: root, encoding: 'utf8' }
       );
       assert.equal(result.error, undefined);
       assert.equal(result.status, status);

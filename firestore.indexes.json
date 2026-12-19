@@ -187,6 +187,36 @@
       "collectionGroup": "functionsTelemetry",
       "fieldPath": "timings",
       "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_account_rate_limits",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_account_invitations",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_account_recovery",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_nursing_handoff_grants",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_nursing_handoff_devices",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
     }
   ]
 }

@@ -4,4 +4,4 @@ if [ ! -d node_modules ]; then
   echo "Falta node_modules: enlázalo con ln -s /ruta/al/node_modules node_modules o instala las dependencias con npm ci." >&2
   exit 1
 fi
-npm run check:changed
+npm run typecheck:local && npm run check:changed

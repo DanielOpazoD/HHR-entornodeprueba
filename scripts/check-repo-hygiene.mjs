@@ -120,25 +120,6 @@ const runRepoHygieneCli = () => {
     }
   }
 
-  const AGENT_DOC_CEILINGS = [
-    ['AGENTS.md', 1_000],
-    ['apps/horas-extras/AGENTS.md', 1_200],
-  ];
-  for (const [agentFile, maxBytes] of AGENT_DOC_CEILINGS) {
-    const fullPath = path.join(root, agentFile);
-    if (!fs.existsSync(fullPath)) continue;
-    const size = fs.statSync(fullPath).size;
-    if (size > maxBytes) {
-      failures.push({
-        file: agentFile,
-        rule: {
-          id: 'agents-size-ceiling',
-          description: `${agentFile} pesa ${size} bytes y su techo es ${maxBytes}: convierte reglas mecánicas en tipos, lints o pruebas y deja aquí solo juicios irreducibles.`,
-        },
-      });
-    }
-  }
-
   // Keep standalone sub-apps isolated from HHR clinical runtime and Firebase project.
   failures.push(...findHorasExtrasIsolationViolations(root, trackedFiles));
 

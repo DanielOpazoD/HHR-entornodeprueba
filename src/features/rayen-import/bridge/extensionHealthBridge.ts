@@ -6,8 +6,11 @@
  * currently open Ficha Médico and Gestión de Camas tabs.
  */
 
-import { parseStrictIsoInstant } from '../mapping/localTimestamp';
-import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
+import { parseStrictIsoInstant } from '@/utils/strictIsoInstant';
+import {
+  requestViaBridgeChannel,
+  subscribeToBridgeMessage,
+} from '@/services/transport/extensionRequestChannel';
 
 export const RAYEN_EXTENSION_HEALTH_REQUEST_TYPE = 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST';
 export const RAYEN_EXTENSION_HEALTH_RESULT_TYPE = 'HHR_RAYEN_EXTENSION_HEALTH_RESULT';
@@ -155,18 +158,11 @@ const readHealth = (data: Record<string, unknown>): RayenExtensionHealthCheck =>
  */
 export const subscribeToRayenExtensionHealthPush = (
   onReport: (report: RayenExtensionHealthReport) => void
-): (() => void) => {
-  if (typeof window === 'undefined') return () => {};
-  const onMessage = (event: MessageEvent): void => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
-    const data = event.data as Record<string, unknown> | null;
-    if (!data || data.type !== RAYEN_EXTENSION_HEALTH_PUSH_TYPE) return;
+): (() => void) =>
+  subscribeToBridgeMessage(RAYEN_EXTENSION_HEALTH_PUSH_TYPE, data => {
     const { report } = readHealth(data);
     if (report) onReport(report);
-  };
-  window.addEventListener('message', onMessage);
-  return () => window.removeEventListener('message', onMessage);
-};
+  });
 
 export const requestRayenExtensionHealth = (
   timeoutMs = RAYEN_EXTENSION_PASSIVE_HEALTH_TIMEOUT_MS,

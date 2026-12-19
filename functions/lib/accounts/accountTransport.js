@@ -1,8 +1,9 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, genericFailure } = require('./accountPolicy');
+const { extractTrustedClientIp } = require('../http/trustedClientIp');
 
 /**
- * @typedef {{ count: number; until: number }} RateLimitCounterDoc
+ * @typedef {{ count: number; until: number; expireAt?: Date }} RateLimitCounterDoc
  * @typedef {{ attempts?: number, beforeReadMs?: number, readMs?: number, afterReadMs?: number }} RateLimitTimings
  * @typedef {{ passwordRequestMs: number; revocationCheckMs: number }} VerifyPasswordTimings
  * @typedef {{
@@ -23,6 +24,8 @@ const { digest, genericFailure } = require('./accountPolicy');
  * }} PasswordVerifierFn
  */
 
+const RATE_LIMIT_TTL_GRACE_MS = 60 * 60 * 1000;
+
 /**
  * @param {RateLimitCounterDoc | undefined} data
  * @param {number} limit
@@ -32,9 +35,9 @@ const { digest, genericFailure } = require('./accountPolicy');
 const nextLimitCounter = (data, limit, now) => {
   const fresh = Boolean(data && data.until > now);
   const count = fresh && data ? data.count : 0;
-  return count >= limit
-    ? null
-    : { count: count + 1, until: fresh && data ? data.until : now + 5 * 60000 };
+  if (count >= limit) return null;
+  const until = fresh && data ? data.until : now + 5 * 60000;
+  return { count: count + 1, until, expireAt: new Date(until + RATE_LIMIT_TTL_GRACE_MS) };
 };
 
 const limitFailure = () =>
@@ -49,8 +52,8 @@ const limitFailure = () =>
  * @returns {Promise<import('firebase-admin/firestore').DocumentSnapshot | undefined>}
  */
 const rateLimit = async (firestore, context, key, readRef, timings) => {
-  // Express supplies the platform-normalized address; never trust a body/header address.
-  const ip = context?.rawRequest?.ip || context?.rawRequest?.socket?.remoteAddress || 'unknown';
+  // Prefer platform-appended rightmost proxy hop; never trust leftmost caller headers.
+  const ip = extractTrustedClientIp(context?.rawRequest) || 'unknown';
   const limits = firestore.collection('hhr_account_rate_limits');
   const ipRef = limits.doc(digest(`ip:${ip}`));
   const accountRef = limits.doc(digest(`account:${key}`));
