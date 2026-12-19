@@ -118,7 +118,7 @@ describe('mmradService', () => {
     );
   });
 
-  it('surfaces a clearer authorization error for local Netlify dev sessions', async () => {
+  it('surfaces a clearer authorization error for local development sessions', async () => {
     mockFetch.mockResolvedValue({
       ok: false,
       headers: new Headers({ 'content-type': 'application/json' }),
@@ -130,7 +130,7 @@ describe('mmradService', () => {
     });
 
     await expect(searchMMRADExams({ rut: '12.345.678-9' })).rejects.toThrow(
-      /http:\/\/localhost:8888\/.*vuelve a iniciar sesión/i
+      /verifica el entorno de Functions.*vuelve a iniciar sesión/i
     );
   });
 

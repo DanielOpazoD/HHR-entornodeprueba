@@ -34,6 +34,7 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
   }),
 }));
 
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import {
   cleanRutForSyslab,
   getSyslabBaseUrl,
@@ -271,6 +272,20 @@ describe('searchSyslabExams', () => {
     mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
 
     await expect(searchSyslabExams('12345678')).rejects.toThrow('Failed to fetch');
+  });
+
+  it('drops an in-flight search if the authenticated session changes before completion', async () => {
+    setSessionGeneration('syslab-gen-a', 'user:nurse-a');
+    mockFetch.mockImplementationOnce(async () => {
+      setSessionGeneration('syslab-gen-b', 'user:nurse-b');
+      return {
+        ok: true,
+        json: () => Promise.resolve({ success: true, data: [] }),
+      };
+    });
+
+    await expect(searchSyslabExams('12345678-9')).rejects.toMatchObject({ name: 'AbortError' });
+    setSessionGeneration(null);
   });
 
   it('handles JSON parse failure on error response gracefully', async () => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -13,6 +13,11 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+import {
+  LIGHTBOX_MAX_SCALE,
+  LIGHTBOX_MIN_SCALE,
+  useImageLightboxZoom,
+} from '@/hooks/useImageLightboxZoom';
 
 interface PrescriptionImageLightboxProps {
   imageUrl: string | null;
@@ -29,10 +34,6 @@ interface PrescriptionImageLightboxProps {
   onRetry?: () => void;
 }
 
-const MIN_SCALE = 1;
-const MAX_SCALE = 5;
-const SCALE_STEP = 0.5;
-
 export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps> = ({
   imageUrl,
   altText = 'Receta',
@@ -47,89 +48,22 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
   errorMessage = null,
   onRetry,
 }) => {
-  const [scale, setScale] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [translate, setTranslate] = useState({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
-  const panOriginRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const { modalRef } = useBaseModalLifecycle({ isOpen: true, onClose });
+  const zoom = useImageLightboxZoom({ idleCursor: 'zoom-in' });
+  const { zoomIn, zoomOut, resetZoom, rotateClockwise, reset, setZoom } = zoom;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'ArrowLeft' && canGoPrevious) onPrevious?.();
       if (event.key === 'ArrowRight' && canGoNext) onNext?.();
-      if (event.key === '+' || event.key === '=')
-        setScale(s => Math.min(MAX_SCALE, s + SCALE_STEP));
-      if (event.key === '-') setScale(s => Math.max(MIN_SCALE, s - SCALE_STEP));
-      if (event.key === '0') {
-        setScale(1);
-        setTranslate({ x: 0, y: 0 });
-      }
-      if (event.key.toLowerCase() === 'r') setRotation(r => (r + 90) % 360);
+      if (event.key === '+' || event.key === '=') zoomIn();
+      if (event.key === '-') zoomOut();
+      if (event.key === '0') resetZoom();
+      if (event.key.toLowerCase() === 'r') rotateClockwise();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canGoNext, canGoPrevious, onNext, onPrevious]);
-
-  const reset = useCallback(() => {
-    setScale(1);
-    setRotation(0);
-    setTranslate({ x: 0, y: 0 });
-  }, []);
-
-  const zoomIn = useCallback(() => setScale(s => Math.min(MAX_SCALE, s + SCALE_STEP)), []);
-  const zoomOut = useCallback(() => {
-    setScale(s => {
-      const next = Math.max(MIN_SCALE, s - SCALE_STEP);
-      if (next === 1) setTranslate({ x: 0, y: 0 });
-      return next;
-    });
-  }, []);
-
-  const handleWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const delta = event.deltaY < 0 ? SCALE_STEP : -SCALE_STEP;
-    setScale(s => {
-      const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, s + delta));
-      if (next === 1) setTranslate({ x: 0, y: 0 });
-      return next;
-    });
-  }, []);
-
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLImageElement>) => {
-      if (scale <= 1) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setIsPanning(true);
-      panOriginRef.current = {
-        x: event.clientX,
-        y: event.clientY,
-        tx: translate.x,
-        ty: translate.y,
-      };
-    },
-    [scale, translate.x, translate.y]
-  );
-
-  const handlePointerMove = useCallback(
-    (event: React.PointerEvent<HTMLImageElement>) => {
-      if (!isPanning || !panOriginRef.current) return;
-      const { x, y, tx, ty } = panOriginRef.current;
-      setTranslate({
-        x: tx + (event.clientX - x),
-        y: ty + (event.clientY - y),
-      });
-    },
-    [isPanning]
-  );
-
-  const handlePointerUp = useCallback((event: React.PointerEvent<HTMLImageElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    setIsPanning(false);
-    panOriginRef.current = null;
-  }, []);
+  }, [canGoNext, canGoPrevious, onNext, onPrevious, zoomIn, zoomOut, resetZoom, rotateClockwise]);
 
   return createPortal(
     <div
@@ -139,18 +73,18 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
       aria-modal="true"
       aria-label="Vista ampliada de la receta"
       className="fixed inset-0 z-[200] flex flex-col bg-black/90 backdrop-blur-sm outline-none"
-      onWheel={handleWheel}
+      onWheel={zoom.handlers.onWheel}
     >
       <header className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/40 px-3 py-2 text-white">
         <p className="text-xs font-semibold uppercase tracking-wider opacity-80">
-          {Math.round(scale * 100)}%
+          {Math.round(zoom.scale * 100)}%
         </p>
         <div className="flex items-center gap-1">
           {counterLabel && <span className="px-2 text-xs text-white/70">{counterLabel}</span>}
           <button
             type="button"
             onClick={zoomOut}
-            disabled={scale <= MIN_SCALE}
+            disabled={zoom.scale <= LIGHTBOX_MIN_SCALE}
             className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2 py-1 text-xs hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Reducir zoom"
           >
@@ -159,7 +93,7 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
           <button
             type="button"
             onClick={zoomIn}
-            disabled={scale >= MAX_SCALE}
+            disabled={zoom.scale >= LIGHTBOX_MAX_SCALE}
             className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2 py-1 text-xs hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Aumentar zoom"
           >
@@ -167,7 +101,7 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
           </button>
           <button
             type="button"
-            onClick={() => setRotation(r => (r + 90) % 360)}
+            onClick={rotateClockwise}
             className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2 py-1 text-xs hover:bg-white/10"
             aria-label="Rotar 90°"
           >
@@ -179,7 +113,7 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
             className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2 py-1 text-xs hover:bg-white/10"
             aria-label="Restablecer"
           >
-            {scale === 1 ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
+            {zoom.isZoomed ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
           {onDelete && (
             <button
@@ -208,9 +142,11 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
       </header>
 
       <div
-        className="relative flex flex-1 select-none items-center justify-center overflow-hidden"
+        className="relative flex flex-1 select-none items-center justify-center overflow-hidden touch-none"
+        onTouchMove={zoom.handlers.onTouchMove}
+        onTouchEnd={zoom.handlers.onTouchEnd}
         onClick={event => {
-          if (event.target === event.currentTarget && scale === 1) onClose();
+          if (event.target === event.currentTarget && !zoom.isZoomed) onClose();
         }}
       >
         {onPrevious && (
@@ -248,21 +184,19 @@ export const PrescriptionImageLightbox: React.FC<PrescriptionImageLightboxProps>
             src={imageUrl}
             alt={altText}
             draggable={false}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            onPointerDown={zoom.handlers.onPointerDown}
+            onPointerMove={zoom.handlers.onPointerMove}
+            onPointerUp={zoom.handlers.onPointerUp}
+            onPointerCancel={zoom.handlers.onPointerCancel}
             onDoubleClick={() => {
-              if (scale > 1) {
+              if (zoom.isZoomed) {
                 reset();
               } else {
-                setScale(2);
+                setZoom(2);
               }
             }}
             style={{
-              transform: `translate(${translate.x}px, ${translate.y}px) scale(${scale}) rotate(${rotation}deg)`,
-              transition: isPanning ? 'none' : 'transform 120ms ease-out',
-              cursor: scale > 1 ? (isPanning ? 'grabbing' : 'grab') : 'zoom-in',
+              ...zoom.style,
               maxWidth: '100%',
               maxHeight: '100%',
             }}

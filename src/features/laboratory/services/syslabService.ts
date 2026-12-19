@@ -18,7 +18,9 @@
 
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { createScopedLogger } from '@/services/utils/loggerScope';
+import { createTimedAbortSignal } from '@/utils/fetchWithTimeout';
 import {
   fetchSyslabDetailsThroughExtension,
   cleanRutForSyslab,
@@ -150,6 +152,10 @@ export interface SyslabConnectionStatus {
   message: string;
 }
 
+const assertSessionShown = (isSessionShown: () => boolean): void => {
+  if (!isSessionShown()) throw new DOMException('Consulta cancelada.', 'AbortError');
+};
+
 /**
  * Fetch with timeout and single retry for transient network failures.
  */
@@ -163,18 +169,15 @@ const fetchWithRetry = async (
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     options.signal?.throwIfAborted();
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      const timed = createTimedAbortSignal(timeoutMs, options.signal);
       let response: Response;
       try {
         response = await fetch(url, {
           ...options,
-          signal: options.signal
-            ? AbortSignal.any([options.signal, controller.signal])
-            : controller.signal,
+          signal: timed.signal,
         });
       } finally {
-        clearTimeout(timeout);
+        timed.cleanup();
       }
 
       if (!response.ok) {
@@ -211,7 +214,9 @@ const fetchWithRetry = async (
 };
 
 export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> => {
+  const isSessionShown = sessionEpochGuard();
   const extensionStatus = await preferredExtensionStatus();
+  if (!isSessionShown()) return { available: false, message: 'Consulta cancelada.' };
   if (extensionStatus?.bridgeAvailable) {
     return {
       available: extensionStatus.connected,
@@ -228,6 +233,7 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
   }
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
+  if (!isSessionShown()) return { available: false, message: 'Consulta cancelada.' };
   const useProxy = shouldUseSantiagoProxy();
   const url = useProxy ? buildSyslabProxyUrl('health') : `${getSyslabBaseUrl()}/health`;
 
@@ -251,6 +257,7 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
       connected: false,
       error: error instanceof Error ? error.message : 'Syslab no disponible',
     }));
+    if (!isSessionShown()) return { available: false, message: 'Consulta cancelada.' };
     const connected = Boolean(data.connected ?? data.success ?? response.ok);
 
     return {
@@ -273,14 +280,17 @@ export const checkSyslabConnection = async (): Promise<SyslabConnectionStatus> =
  * The legacy Netlify/Express proxy is used only when explicitly configured.
  */
 export const searchSyslabExams = async (rut: string): Promise<SyslabSearchResponse> => {
+  const isSessionShown = sessionEpochGuard();
   const cleanRut = cleanRutForSyslab(rut);
   if (!/^\d{5,9}$/.test(cleanRut)) throw new Error('El RUT seleccionado no es válido para Syslab.');
   const networkProbe = usesAutomaticSyslab() ? await preferredExtensionStatus() : null;
+  assertSessionShown(isSessionShown);
   const extensionResult = networkProbe
     ? await searchSyslabThroughExtension(rut, networkProbe)
     : usesRemoteSyslab()
       ? null
       : await searchSyslabThroughExtension(rut);
+  assertSessionShown(isSessionShown);
   if (extensionResult?.bridgeAvailable) {
     if (extensionResult.error) throw new Error(extensionResult.error);
     if (extensionResult.data) return extensionResult.data;
@@ -297,6 +307,7 @@ export const searchSyslabExams = async (rut: string): Promise<SyslabSearchRespon
   }
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
+  assertSessionShown(isSessionShown);
 
   const useProxy = shouldUseSantiagoProxy();
   const url = useProxy
@@ -310,7 +321,9 @@ export const searchSyslabExams = async (rut: string): Promise<SyslabSearchRespon
       }
     : { headers: authHeaders };
   const response = await fetchWithRetry(url, request);
-  return readSyslabJson<SyslabSearchResponse>(response);
+  const result = await readSyslabJson<SyslabSearchResponse>(response);
+  assertSessionShown(isSessionShown);
+  return result;
 };
 
 /**
@@ -323,9 +336,16 @@ export const fetchSyslabExamDetails = async (
   links: string[],
   options: SyslabDetailsOptions = {}
 ): Promise<SyslabDetailsResponse> => {
+  const isSessionShown = sessionEpochGuard();
+  const guardedOptions: SyslabDetailsOptions = {
+    ...options,
+    isCurrent: () => isSessionShown() && (options.isCurrent?.() ?? true),
+  };
   if (links.length > 0 && links.every(link => link.startsWith('hhr-syslab-remote://report/'))) {
     const { readRemoteSyslabDetailsJob } = await import('./syslabJobs');
-    return readRemoteSyslabDetailsJob(links, options);
+    const result = await readRemoteSyslabDetailsJob(links, guardedOptions);
+    assertSessionShown(isSessionShown);
+    return result;
   }
   const extensionLink = links.find(isSyslabExtensionLink);
   if (extensionLink) {
@@ -335,17 +355,25 @@ export const fetchSyslabExamDetails = async (
         'La selección mezcla búsquedas de laboratorio incompatibles. Actualiza el visor.'
       );
     }
-    return readSyslabDetailsInBatches(links, fetchSyslabDetailsThroughExtension, options);
+    const result = await readSyslabDetailsInBatches(
+      links,
+      fetchSyslabDetailsThroughExtension,
+      guardedOptions
+    );
+    assertSessionShown(isSessionShown);
+    return result;
   }
 
   if (!directWebTransportConfigured()) throw new Error(DIRECT_WEB_UNAVAILABLE_MESSAGE);
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
+  assertSessionShown(isSessionShown);
   const url = shouldUseSantiagoProxy()
     ? buildSyslabProxyUrl('details')
     : `${getSyslabBaseUrl()}/api/exams/details`;
 
   const fetchDetailsBatch = async (batchLinks: string[]): Promise<SyslabDetailsResponse> => {
+    assertSessionShown(isSessionShown);
     const response = await fetchWithRetry(
       url,
       {
@@ -356,16 +384,19 @@ export const fetchSyslabExamDetails = async (
       },
       60_000 // 60s timeout for PDF parsing
     );
-    return await readSyslabJson<SyslabDetailsResponse>(response);
+    const result = await readSyslabJson<SyslabDetailsResponse>(response);
+    assertSessionShown(isSessionShown);
+    return result;
   };
 
-  return readSyslabDetailsInBatches(links, fetchDetailsBatch, options);
+  return readSyslabDetailsInBatches(links, fetchDetailsBatch, guardedOptions);
 };
 
 export const fetchSyslabPdfArrayBuffer = async (
   examLink: string,
   signal?: AbortSignal
 ): Promise<ArrayBuffer> => {
+  const isSessionShown = sessionEpochGuard();
   signal?.throwIfAborted();
   if (isSyslabExtensionLink(examLink)) {
     throw new Error('Este informe se abre de forma segura mediante la extensión Eloísa.');
@@ -374,6 +405,8 @@ export const fetchSyslabPdfArrayBuffer = async (
   if (!directWebTransportConfigured()) throw new Error(DIRECT_WEB_UNAVAILABLE_MESSAGE);
 
   const authHeaders = await resolveCurrentUserAuthHeaders();
+  signal?.throwIfAborted();
+  assertSessionShown(isSessionShown);
   const useProxy = shouldUseSantiagoProxy();
   const url = useProxy
     ? buildSyslabProxyUrl('pdf')
@@ -386,7 +419,10 @@ export const fetchSyslabPdfArrayBuffer = async (
       }
     : { headers: authHeaders };
   const response = await fetchWithRetry(url, { ...request, signal }, 60_000);
-  return response.arrayBuffer();
+  const buffer = await response.arrayBuffer();
+  signal?.throwIfAborted();
+  assertSessionShown(isSessionShown);
+  return buffer;
 };
 
 export const fetchSyslabPdfBlobUrl = async (

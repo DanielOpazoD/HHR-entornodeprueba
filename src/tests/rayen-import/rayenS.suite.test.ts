@@ -1,6 +1,6 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
-import { stableStringify } from '@/features/rayen-import/domain/rayenStableStringify';
+import { stableStringify } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
 import { RayenHistoricalCorrectionAfterCommitError } from '@/features/rayen-import/hooks/confirmRayenImport';
 import { runRayenStructuralPersistenceLifecycle } from '@/features/rayen-import/hooks/rayenSnapshotPersistenceExecution';
 import {

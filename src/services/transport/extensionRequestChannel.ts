@@ -1,14 +1,32 @@
 import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
-type BridgeMessage = Record<string, unknown>;
+export type BridgeMessage = Record<string, unknown>;
+
+const isSameOriginWindowMessage = (event: MessageEvent): event is MessageEvent<BridgeMessage> => {
+  if (event.source !== window || event.origin !== window.location.origin) return false;
+  const data: unknown = event.data;
+  return Boolean(data && typeof data === 'object');
+};
 
 // One window listener while requests are outstanding. Each reply reaches only its own decoder.
 const pending = new Map<string, (data: BridgeMessage) => void>();
 const receive = (event: MessageEvent) => {
-  if (event.source !== window || event.origin !== window.location.origin) return;
-  const data: unknown = event.data;
-  if (!data || typeof data !== 'object') return;
-  const { reqId } = data as BridgeMessage;
-  if (typeof reqId === 'string') pending.get(reqId)?.(data as BridgeMessage);
+  if (!isSameOriginWindowMessage(event)) return;
+  const { reqId } = event.data;
+  if (typeof reqId === 'string') pending.get(reqId)?.(event.data);
+};
+
+/** Subscribes to same-origin extension push messages of a single `type`. */
+export const subscribeToBridgeMessage = (
+  messageType: string,
+  onMessage: (data: BridgeMessage) => void
+): (() => void) => {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: MessageEvent): void => {
+    if (!isSameOriginWindowMessage(event)) return;
+    if (event.data.type === messageType) onMessage(event.data);
+  };
+  window.addEventListener('message', handler);
+  return () => window.removeEventListener('message', handler);
 };
 
 interface BridgeRequest<T> {

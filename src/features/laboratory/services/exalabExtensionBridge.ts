@@ -1,4 +1,7 @@
-import { requestViaBridgeChannel } from '@/services/transport/extensionRequestChannel';
+import {
+  requestViaBridgeChannel,
+  subscribeToBridgeMessage,
+} from '@/services/transport/extensionRequestChannel';
 /**
  * Page side of the Eloísa extension's silent Exalab reconnection. The extension answers only
  * booleans and outcomes; Exalab cookies travel from the extension straight to the bridge.
@@ -83,15 +86,5 @@ export const forgetExalabAutoConnect = (): void => {
 };
 
 /** The extension announces (without values) that Exalab got a new session in this browser. */
-export const onExalabSessionAvailable = (listener: () => void): (() => void) => {
-  const handler = (event: MessageEvent) => {
-    if (
-      event.source === window &&
-      event.origin === window.location.origin &&
-      event.data?.type === 'HHR_EXALAB_SESSION_AVAILABLE'
-    )
-      listener();
-  };
-  window.addEventListener('message', handler);
-  return () => window.removeEventListener('message', handler);
-};
+export const onExalabSessionAvailable = (listener: () => void): (() => void) =>
+  subscribeToBridgeMessage('HHR_EXALAB_SESSION_AVAILABLE', () => listener());

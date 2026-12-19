@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { notifyManager } from '@tanstack/query-core';
+import { notifyManager } from '@tanstack/react-query';
 import { act, configure } from '@testing-library/react';
 import { wrapConsoleForOperationalNoise } from '@/tests/utils/operationalConsoleNoiseFilter';
 

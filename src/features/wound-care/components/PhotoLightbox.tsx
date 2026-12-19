@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { formatFileSize, formatCompressionRatio } from '../controllers/photoUploadController';
-import { usePhotoLightboxZoom } from '../hooks/usePhotoLightboxZoom';
+import { useImageLightboxZoom } from '@/hooks/useImageLightboxZoom';
 import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCarePhotoTime';
 import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -65,7 +65,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   const [editDesc, setEditDesc] = useState('');
   const [isSavingDesc, setIsSavingDesc] = useState(false);
   const [descError, setDescError] = useState<string | null>(null);
-  const zoom = usePhotoLightboxZoom();
+  const zoom = useImageLightboxZoom();
   const { reset: resetZoom, zoomIn, zoomOut } = zoom;
   const canEditDescription = Boolean(onEditDescription);
   const { url: resolvedPhotoUrl } = useAuthenticatedStorageUrl({
