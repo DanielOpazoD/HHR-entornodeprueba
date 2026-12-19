@@ -34,6 +34,11 @@ const allowed = new Set([
   'cudyrSupplementFiles/base64',
   'cudyrContextEvidence/base64',
   'specialtyAiRequests/expireAt',
+  'hhr_account_rate_limits/expireAt',
+  'hhr_account_invitations/expireAt',
+  'hhr_account_recovery/expireAt',
+  'hhr_nursing_handoff_grants/expireAt',
+  'hhr_nursing_handoff_devices/expireAt',
 ]);
 const config = JSON.parse(fs.readFileSync('firestore.indexes.json', 'utf8'));
 const policies = config.fieldOverrides;
