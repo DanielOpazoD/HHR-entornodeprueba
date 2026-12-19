@@ -302,19 +302,36 @@ export const loadCudyrReport = async (
     ]);
   }
   // Audit is fetched only for episodes that have a correction, including withdrawn dates.
-  for (const correction of input.corrections)
-    await collect('Auditoría de altas', async () => {
-      const entries = await pages(async (cursor?: string) => {
-        const page = await ports.readAudit({
-          kind: 'discharge-audit',
-          clinicalEpisodeId: correction.clinicalEpisodeId,
-          limit: 100,
-          ...(cursor ? { cursor } : {}),
+  // Run with bounded concurrency (4) while preserving deterministic correction order.
+  const DISCHARGE_AUDIT_CONCURRENCY = 4;
+  const auditChunks: Array<typeof input.dischargeAudit> = new Array(input.corrections.length);
+  let nextCorrectionIndex = 0;
+  const runAuditWorker = async (): Promise<void> => {
+    while (nextCorrectionIndex < input.corrections.length) {
+      const index = nextCorrectionIndex++;
+      const correction = input.corrections[index];
+      if (!correction) continue;
+      await collect('Auditoría de altas', async () => {
+        auditChunks[index] = await pages(async (cursor?: string) => {
+          const page = await ports.readAudit({
+            kind: 'discharge-audit',
+            clinicalEpisodeId: correction.clinicalEpisodeId,
+            limit: 100,
+            ...(cursor ? { cursor } : {}),
+          });
+          return { rows: page.entries, next: page.nextCursor };
         });
-        return { rows: page.entries, next: page.nextCursor };
       });
-      input.dischargeAudit.push(...entries);
-    });
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(DISCHARGE_AUDIT_CONCURRENCY, input.corrections.length) }, () =>
+      runAuditWorker()
+    )
+  );
+  for (const entries of auditChunks) {
+    if (entries?.length) input.dischargeAudit.push(...entries);
+  }
   let supplements: Awaited<ReturnType<typeof loadCudyrSupplements>> = [];
   let censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>> = [];
   let reviews: Awaited<ReturnType<typeof loadCudyrVerifiedContexts>> = [];
@@ -355,28 +372,17 @@ export const loadCudyrReport = async (
   ]);
   check();
   input.generatedAt = new Date().toISOString();
-  const dataset = applyCudyrCensusEvidence(
-    applyCudyrMonthlyAbsenceLinks(
-      applyCudyrVerifiedContexts(
-        applyCudyrFirstNightRecovery(
-          applyCudyrMonthlySources(
-            applyCudyrCensusContinuity(
-              buildCudyrReport(input),
-              new Set(
-                reviews.flatMap(review => review.reconstructedDays?.map(day => day.date) || [])
-              )
-            ),
-            supplements
-          ),
-          supplements.map(source => source.report)
-        ),
-        supplements,
-        reviews
-      ),
-      supplements
-    ),
-    censusSources
+  const reconstructedDays = new Set(
+    reviews.flatMap(review => review.reconstructedDays?.map(day => day.date) || [])
   );
+  const supplementReports = supplements.map(source => source.report);
+  const baseDataset = buildCudyrReport(input);
+  const withContinuity = applyCudyrCensusContinuity(baseDataset, reconstructedDays);
+  const withMonthlySources = applyCudyrMonthlySources(withContinuity, supplements);
+  const withFirstNight = applyCudyrFirstNightRecovery(withMonthlySources, supplementReports);
+  const withVerified = applyCudyrVerifiedContexts(withFirstNight, supplements, reviews);
+  const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements);
+  const dataset = applyCudyrCensusEvidence(withAbsences, censusSources);
   const approved = await applyCudyrCensusApprovals(dataset, reviews);
   const readIncomplete = input.issues.length > 0;
   check();

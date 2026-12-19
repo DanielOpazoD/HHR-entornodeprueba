@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { PatientFieldValue } from '@/types/valueTypes';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useConfirmDialog } from '@/context/UIContext';
-import { derivePatientRowState } from '../../controllers/patientRowStateController';
+import { derivePatientRowState } from '../../controllers/patientRowMainViewController';
 import { buildPatientRowBindings } from '../../controllers/patientRowBindingsController';
 import type { PatientRowSaveResult } from './inputCellTypes';
 import type {

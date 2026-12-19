@@ -1,7 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
-import type { PatientRowDerivedState } from '@/features/census/controllers/patientRowStateController';
+import type { PatientRowDerivedState } from '@/features/census/controllers/patientRowMainViewController';
 import type {
   ClinicalCribInputChangeHandlers,
   MainPatientInputChangeHandlers,

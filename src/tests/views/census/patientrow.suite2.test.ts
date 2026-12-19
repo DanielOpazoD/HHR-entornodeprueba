@@ -16,6 +16,7 @@ import {
 } from '@/features/census/controllers/patientRowInputController';
 import {
   buildPatientMainRowViewState,
+  derivePatientRowState,
   resolvePatientMainRowActionsAvailability,
   resolvePatientMainRowClassName,
   shouldShowBedTypeToggle,
@@ -24,7 +25,6 @@ import {
   resolvePatientRowDemographicsBinding,
   resolvePatientRowModalMountState,
 } from '@/features/census/controllers/patientRowModalRenderController';
-import { derivePatientRowState } from '@/features/census/controllers/patientRowStateController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientData } from '@/types/domain/patient';
 import { describe, expect, it, vi } from 'vitest';

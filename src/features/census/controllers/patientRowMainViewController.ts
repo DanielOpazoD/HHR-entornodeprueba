@@ -1,5 +1,26 @@
 import clsx from 'clsx';
 import type { PatientRowCapabilities } from '@/features/census/controllers/patientRowCapabilitiesController';
+import type { PatientRowStateContract } from '@/features/census/components/patient-row/patientRowContracts';
+import { hasMeaningfulPatientIdentity } from '@/utils/patientDocumentIdentity';
+
+export interface PatientRowDerivedState {
+  isCunaMode: boolean;
+  hasCompanion: boolean;
+  hasClinicalCrib: boolean;
+  isBlocked: boolean;
+  isEmpty: boolean;
+}
+
+export const derivePatientRowState = (
+  data: PatientRowStateContract | null | undefined
+): PatientRowDerivedState => ({
+  isCunaMode: data?.bedMode === 'Cuna',
+  hasCompanion: data?.hasCompanionCrib || false,
+  hasClinicalCrib: !!(data?.clinicalCrib && data.clinicalCrib.bedMode),
+  isBlocked: data?.isBlocked || false,
+  isEmpty: !hasMeaningfulPatientIdentity(data),
+});
+
 interface ResolveBedTypeToggleVisibilityParams {
   bedId: string;
   readOnly: boolean;
@@ -13,7 +34,7 @@ export const shouldShowBedTypeToggle = ({
 }: ResolveBedTypeToggleVisibilityParams): boolean => !readOnly && !isEmpty && bedId.startsWith('R');
 
 interface ResolvePatientMainRowClassNameParams {
-  bedId: string;
+  bedId?: string;
   isBlocked: boolean;
   isUpc?: boolean;
   patientName?: string;
@@ -51,23 +72,6 @@ interface BuildPatientMainRowViewStateParams {
   patientName?: string;
 }
 
-const buildPatientMainRowPresentation = ({
-  bedId,
-  readOnly,
-  isEmpty,
-  isBlocked,
-  capabilities,
-  patientName,
-}: Pick<
-  BuildPatientMainRowViewStateParams,
-  'bedId' | 'readOnly' | 'isEmpty' | 'isBlocked' | 'capabilities' | 'patientName'
->) => ({
-  canToggleBedType: shouldShowBedTypeToggle({ bedId, readOnly, isEmpty }),
-  rowClassName: resolvePatientMainRowClassName({ bedId, isBlocked, patientName }),
-  rowActionsAvailability: resolvePatientMainRowActionsAvailability(capabilities),
-  showBlockedContent: isBlocked,
-});
-
 export interface PatientMainRowViewState {
   canToggleBedType: boolean;
   rowClassName: string;
@@ -88,12 +92,9 @@ export const buildPatientMainRowViewState = ({
   isBlocked,
   capabilities,
   patientName,
-}: BuildPatientMainRowViewStateParams): PatientMainRowViewState =>
-  buildPatientMainRowPresentation({
-    bedId,
-    readOnly,
-    isEmpty,
-    isBlocked,
-    capabilities,
-    patientName,
-  });
+}: BuildPatientMainRowViewStateParams): PatientMainRowViewState => ({
+  canToggleBedType: shouldShowBedTypeToggle({ bedId, readOnly, isEmpty }),
+  rowClassName: resolvePatientMainRowClassName({ isBlocked, patientName }),
+  rowActionsAvailability: resolvePatientMainRowActionsAvailability(capabilities),
+  showBlockedContent: isBlocked,
+});

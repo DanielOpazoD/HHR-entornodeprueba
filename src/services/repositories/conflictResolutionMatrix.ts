@@ -17,8 +17,10 @@ import {
   ConflictResolutionTraceContext,
   createConflictResolutionTraceContext,
   resolveScalarWithTrace,
+  staleEpisodeTrace,
 } from '@/services/repositories/conflictResolutionTrace';
 import {
+  PATIENT_ID_ARRAY_FIELDS,
   mergeObject,
   mergeArrayById,
   mergeBeds,
@@ -30,16 +32,144 @@ import {
   isMovementField,
   type MovementField,
 } from '@/domain/movements/movementReclassificationConcurrencyPolicy';
-import { buildCompatibleDayShiftStaffingMirror } from '@/services/staff/dailyRecordStaffing';
-import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
 import {
-  type StaffingField,
-  STAFFING_SLOT_ARRAY_FIELDS,
-  resolveStaffingSlotArray,
-} from '@/services/repositories/conflictResolutionStaffingMergeUtils';
-import { resolvePathValueWithMatrix } from '@/services/repositories/conflictResolutionPathMatrix';
+  buildCompatibleDayShiftStaffingMirror,
+  resolveStoredDayShiftSlots,
+} from '@/services/staff/dailyRecordStaffing';
+import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
+import { resolvePatientFieldSyncOwnership } from '@/services/repositories/dailyRecordSyncOwnershipPolicy';
+import {
+  shouldPreserveLocalPatientNarrative,
+  EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS,
+} from '@/services/repositories/patientEpisodeNarrativePolicy';
+import { explicitPatientDevices } from '@/services/repositories/conflictResolutionDeviceMergeUtils';
+import { isSameEpisodeForExplicitCensusPatch } from '@/services/repositories/explicitLocalCensusPatchPolicy';
+import { isClinicalAuthorityBedField } from '@/services/storage/dailyRecordAuthorityContract';
 import { CLINICAL_DERIVED_LAYOUT_FIELD } from '@/constants/clinicalDerived';
 import { adoptStoredClinicalDerivedState } from '@/domain/clinical-derived/clinicalDerivedWriteHygiene';
+
+const isVacantStaffingSlot = (value: string | null | undefined): boolean => {
+  const normalized = String(value ?? '').trim();
+  return normalized === '' || normalized === '--' || normalized === 'Vacante';
+};
+
+const STAFFING_SLOT_ARRAY_FIELDS = ['nursesNightShift', 'tensDayShift', 'tensNightShift'] as const;
+type StaffingField = 'nursesDayShift' | (typeof STAFFING_SLOT_ARRAY_FIELDS)[number];
+
+const resolveStaffingSlotArray = (
+  remote: DailyRecord,
+  local: DailyRecord,
+  path: StaffingField,
+  preferLocal: boolean,
+  traceContext: ConflictResolutionTraceContext,
+  preservePreferredVacancies = false
+): string[] => {
+  const slots = (record: DailyRecord) =>
+    path === 'nursesDayShift' ? resolveStoredDayShiftSlots(record) : record[path] || [];
+  const preferred = slots(preferLocal ? local : remote);
+  const secondary = slots(preferLocal ? remote : local);
+  const length = Math.max(preferred.length, secondary.length);
+
+  traceContext.add({
+    path,
+    strategy: 'merge_fixed_staffing_slots',
+    winner: 'merged',
+    reason: preservePreferredVacancies
+      ? 'staffing_slots_preserve_explicit_preferred_vacancies'
+      : preferLocal
+        ? 'staffing_slots_prefer_local_fill_vacancies'
+        : 'staffing_slots_prefer_remote_fill_vacancies',
+  });
+
+  return Array.from({ length }, (_, index) => {
+    const preferredValue = preferred[index] ?? '';
+    const secondaryValue = secondary[index] ?? '';
+    if (preservePreferredVacancies || !isVacantStaffingSlot(preferredValue)) {
+      return preferredValue;
+    }
+    return isVacantStaffingSlot(secondaryValue) ? preferredValue : secondaryValue;
+  });
+};
+
+const resolvePathValueWithMatrix = (
+  remote: DailyRecord,
+  local: DailyRecord,
+  path: string,
+  traceContext: ConflictResolutionTraceContext
+): unknown => {
+  const parts = path.split('.');
+  const bedId = parts[1];
+  const isCribPath = parts[2] === 'clinicalCrib' && Boolean(parts[3]);
+  const patientField = isCribPath ? parts[3] : parts[2];
+
+  const scalar = () =>
+    resolveScalarWithTrace(
+      path,
+      getValueAtPath(remote, path),
+      getValueAtPath(local, path),
+      true,
+      traceContext
+    );
+  if (!bedId || !patientField) return scalar();
+
+  const remoteBed = remote.beds[bedId];
+  const localBed = local.beds[bedId];
+  const remotePatient = isCribPath ? remoteBed?.clinicalCrib : remoteBed;
+  const localPatient = isCribPath ? localBed?.clinicalCrib : localBed;
+  const isSameParentBed = !isCribPath || isSameEpisodeForExplicitCensusPatch(remoteBed, localBed);
+
+  if (isClinicalAuthorityBedField(patientField)) {
+    if (isSameParentBed && isSameEpisodeForExplicitCensusPatch(remotePatient, localPatient)) {
+      traceContext.add({
+        path,
+        strategy: 'copy_local_value',
+        winner: 'local',
+        reason: 'explicit_local_census_patch_same_episode',
+      });
+      return getValueAtPath(local, path);
+    }
+    traceContext.add({
+      path,
+      strategy: 'copy_remote_value',
+      winner: 'remote',
+      reason: 'explicit_local_census_patch_different_episode',
+    });
+    return getValueAtPath(remote, path);
+  }
+
+  const ownership = resolvePatientFieldSyncOwnership(patientField);
+  if (ownership === 'remoteCanonical') return scalar();
+
+  const narrative = ownership === 'localNarrative';
+  const structured = EPISODE_SCOPED_PATIENT_STRUCTURED_FIELDS.has(patientField);
+  const keepRemote =
+    !isSameParentBed ||
+    ((narrative || structured) &&
+      !shouldPreserveLocalPatientNarrative(remotePatient, localPatient));
+  if (keepRemote) {
+    traceContext.add(staleEpisodeTrace(path, narrative));
+    return getValueAtPath(remote, path);
+  }
+
+  if (PATIENT_ID_ARRAY_FIELDS.has(patientField)) {
+    return mergeArrayById(
+      getValueAtPath(remote, path) as unknown[],
+      getValueAtPath(local, path) as unknown[],
+      traceContext,
+      path
+    );
+  }
+
+  if (patientField === 'devices') {
+    return explicitPatientDevices(
+      (getValueAtPath(local, path) as string[]) || [],
+      path,
+      traceContext
+    );
+  }
+
+  return scalar();
+};
 
 interface ConflictResolutionOptions {
   changedPaths?: string[];
