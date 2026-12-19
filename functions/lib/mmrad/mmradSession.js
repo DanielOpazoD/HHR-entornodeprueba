@@ -112,23 +112,28 @@ const fetchWithHeaders = async (url, options = {}, redirects = 0) => {
   return fetchWithHeaders(nextUrl, nextOptions, redirects + 1);
 };
 
+const MAX_HTML_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 const decodeResponseHtml = async (response, encoding = 'utf-8') => {
-  if (typeof response.arrayBuffer === 'function') {
-    const buffer = await response.arrayBuffer();
-    if (encoding === 'auto') {
-      const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
-      if (/charset\s*=\s*(?:iso-8859-1|latin1|windows-1252)/i.test(contentType)) {
-        return new TextDecoder('latin1').decode(buffer);
-      }
-      try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-      } catch {
-        return new TextDecoder('latin1').decode(buffer);
-      }
-    }
-    return new TextDecoder(encoding).decode(buffer);
+  const bytes =
+    response.body || typeof response.arrayBuffer === 'function'
+      ? await readResponseWithinLimit(response, MAX_HTML_RESPONSE_BYTES)
+      : Buffer.from(await response.text(), 'utf8');
+  if (!bytes || bytes.byteLength > MAX_HTML_RESPONSE_BYTES) {
+    throw new BoundedResponseTooLargeError();
   }
-  return response.text();
+  if (encoding === 'auto') {
+    const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+    if (/charset\s*=\s*(?:iso-8859-1|latin1|windows-1252)/i.test(contentType)) {
+      return new TextDecoder('latin1').decode(bytes);
+    }
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder('latin1').decode(bytes);
+    }
+  }
+  return new TextDecoder(encoding).decode(bytes);
 };
 
 const loginToMMRAD = async signal => {

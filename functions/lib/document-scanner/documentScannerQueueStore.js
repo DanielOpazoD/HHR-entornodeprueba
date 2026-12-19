@@ -253,13 +253,15 @@ const completeConfirmedPurge = async ({ firestore, storage, ref, record }) => {
     const quotaRef = getQuotaRef(firestore);
     const quotaSnapshot = current.quotaSlotHeld ? await transaction.get(quotaRef) : null;
     const completedAt = new Date();
+    const tombstoneExpiresAt = new Date(completedAt.getTime() + COMPLETION_TOMBSTONE_MS);
     transaction.set(ref, {
       id: current.id,
       state: 'completed',
       submissionKeyHash: current.submissionKeyHash,
       submissionPayloadHash: current.submissionPayloadHash,
       completedAt: completedAt.toISOString(),
-      tombstoneExpiresAt: new Date(completedAt.getTime() + COMPLETION_TOMBSTONE_MS).toISOString(),
+      tombstoneExpiresAt: tombstoneExpiresAt.toISOString(),
+      expireAt: tombstoneExpiresAt,
     });
     if (current.quotaSlotHeld) {
       const quota = quotaSnapshot?.exists ? quotaSnapshot.data() || {} : {};

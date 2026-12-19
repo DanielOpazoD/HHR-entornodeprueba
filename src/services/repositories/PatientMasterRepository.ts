@@ -162,12 +162,13 @@ export const createPatientMasterRepository = (
 
   const searchPatients = async (
     searchTerm: string,
-    limitCount: number = 20
+    limitCount: number = 20,
+    signal?: AbortSignal
   ): Promise<MasterPatient[]> => {
     const normalizedTerm = normalizePatientSearchTerm(searchTerm);
     const searchTokens = tokenizePatientSearchTerm(searchTerm);
     const safeLimit = sanitizePatientQueryLimit(limitCount);
-    if (!normalizedTerm || searchTokens.length === 0) return [];
+    if (!normalizedTerm || searchTokens.length === 0 || signal?.aborted) return [];
 
     const path = getCollectionPath();
     try {
@@ -211,7 +212,9 @@ export const createPatientMasterRepository = (
       let cursor: QueryDocumentSnapshot<DocumentData> | undefined;
       const pageSize = 250;
       while (true) {
+        if (signal?.aborted) return matches;
         const page = await getPatientsPaginated(pageSize, cursor);
+        if (signal?.aborted) return matches;
         for (const patient of page.patients)
           if (patientMatchesSearchTokens(patient, searchTokens)) matches.push(patient);
         matches.sort((a, b) => a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' }));

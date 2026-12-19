@@ -1,5 +1,6 @@
 import { isCensusSyncProtected, SYNC_READ_ONLY_MESSAGE } from '@/hooks/useCensusSyncProtection';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { useNotification } from '@/context/UIContext';
 import { useRepositories } from '@/context/RepositoryContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -34,16 +35,21 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
   const { success, warning, error: notifyError } = useNotification();
   const { dailyRecord } = useRepositories();
   const { logDailyRecordCreated } = useAuditContext();
+  const isCreatingDayRef = useRef(false);
+  const isResettingDayRef = useRef(false);
 
   /**
    * Creates the current date as a copy of `sourceDate`, the only way the empty day offers.
    */
   const createDay = useCallback(
     async (sourceDate: string) => {
+      if (isCreatingDayRef.current) return false;
       if (isCensusSyncProtected()) {
         warning('Censo en actualización', SYNC_READ_ONLY_MESSAGE);
         return false;
       }
+      const isCurrentSession = sessionEpochGuard();
+      isCreatingDayRef.current = true;
       try {
         if (resolveCreateDayCopyAvailability(currentDateString, new Date()).isCopyLocked) {
           recordOperationalTelemetry({
@@ -62,6 +68,7 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
         }
 
         const copySourceMeta = await dailyRecord.getForDateWithMeta(sourceDate, true);
+        if (!isCurrentSession()) return false;
         if (!copySourceMeta.record) {
           warning(
             'No se encontró registro anterior',
@@ -75,6 +82,7 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
           copyFromDate: sourceDate,
           repository: dailyRecord,
         });
+        if (!isCurrentSession()) return false;
         const initResult = initOutcome.data?.initialization;
         const newRecord = initOutcome.data?.record;
         if (!initResult || !newRecord) {
@@ -115,6 +123,7 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
         logDailyRecordCreated(currentDateString, sourceDate);
         return true;
       } catch (error) {
+        if (!isCurrentSession()) return false;
         const errorName = extractOperationalErrorName(error);
         recordOperationalTelemetry({
           category: 'create_day',
@@ -126,6 +135,8 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
         });
         notifyError('No se pudo crear el día', getUserFriendlyErrorMessage(error));
         return false;
+      } finally {
+        isCreatingDayRef.current = false;
       }
     },
     [
@@ -143,34 +154,42 @@ export const usePersistence = ({ currentDateString, setRecord }: UsePersistenceP
    * Deletes the current day's record.
    */
   const resetDay = useCallback(async () => {
+    if (isResettingDayRef.current) return;
     if (isCensusSyncProtected()) {
       warning('Censo en actualización', SYNC_READ_ONLY_MESSAGE);
       return;
     }
-    // Fail closed: audit-first via the delete use-case. If the audit cannot be written, the record is
-    // NOT deleted — a daily record is never removed without a guaranteed audit trail (Ley 20.584).
-    const outcome = await executeDeleteDailyRecord({
-      date: currentDateString,
-      deletedBy: getCurrentUserEmail(),
-      deleteRecord: date => dailyRecord.delete(date),
-    });
-    if (outcome.status === 'failed') {
-      // The outcome is 'failed' for both an audit-write failure (abort) and a delete failure, so the
-      // message stays generic rather than attributing every case to auditing.
-      notifyError('No se pudo eliminar', 'No se eliminó el registro del día.');
-      return;
-    }
-    recordOperationalTelemetry(
-      {
-        category: 'create_day',
-        status: 'success',
-        operation: 'delete_daily_record',
+    const isCurrentSession = sessionEpochGuard();
+    isResettingDayRef.current = true;
+    try {
+      // Fail closed: audit-first via the delete use-case. If the audit cannot be written, the record is
+      // NOT deleted — a daily record is never removed without a guaranteed audit trail (Ley 20.584).
+      const outcome = await executeDeleteDailyRecord({
         date: currentDateString,
-      },
-      { allowSuccess: true }
-    );
-    setRecord(null);
-    success('Registro eliminado', 'El registro del día ha sido eliminado.');
+        deletedBy: getCurrentUserEmail(),
+        deleteRecord: date => dailyRecord.delete(date),
+      });
+      if (!isCurrentSession()) return;
+      if (outcome.status === 'failed') {
+        // The outcome is 'failed' for both an audit-write failure (abort) and a delete failure, so the
+        // message stays generic rather than attributing every case to auditing.
+        notifyError('No se pudo eliminar', 'No se eliminó el registro del día.');
+        return;
+      }
+      recordOperationalTelemetry(
+        {
+          category: 'create_day',
+          status: 'success',
+          operation: 'delete_daily_record',
+          date: currentDateString,
+        },
+        { allowSuccess: true }
+      );
+      setRecord(null);
+      success('Registro eliminado', 'El registro del día ha sido eliminado.');
+    } finally {
+      isResettingDayRef.current = false;
+    }
   }, [currentDateString, setRecord, success, notifyError, dailyRecord, warning]);
 
   return {

@@ -84,6 +84,7 @@ export const createAlertTokenVerifier = (options: AlertTokenVerifierOptions = {}
     }
     try {
       const response = await fetchImpl(GOOGLE_SECURETOKEN_CERTS_URL, {
+        redirect: 'error',
         signal: AbortSignal.timeout(CERT_FETCH_TIMEOUT_MS),
       });
       if (!response.ok) return null;

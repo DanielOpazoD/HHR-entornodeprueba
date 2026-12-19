@@ -228,6 +228,12 @@
       "collectionGroup": "hhr_episode_labs",
       "fieldPath": "text",
       "indexes": []
+    },
+    {
+      "collectionGroup": "scannedDocumentQueue",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
     }
   ]
 }

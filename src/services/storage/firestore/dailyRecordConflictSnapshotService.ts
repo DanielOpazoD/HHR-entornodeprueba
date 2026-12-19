@@ -3,6 +3,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  query,
   Timestamp,
   writeBatch,
   type DocumentData,
@@ -147,7 +149,7 @@ export const listConflictVersionSnapshots = async (
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
 ): Promise<ConflictVersionSnapshot[]> => {
   const snapshotsRef = collection(getRecordDocRef(date, runtime), DAILY_RECORD_CONFLICT_SNAPSHOTS);
-  const querySnapshot = await getDocs(snapshotsRef);
+  const querySnapshot = await getDocs(query(snapshotsRef, limit(50)));
   const nowMs = Date.now();
   return querySnapshot.docs
     .map(snap => ({ id: snap.id, data: snap.data() }))

@@ -31,7 +31,8 @@ function createChecklistHandler({ firestore, resolveRoleForEmail, now = () => ne
     const action = data?.action;
     if (action === 'templates') {
       const all = new Map(builtins);
-      (await catalog.get()).forEach(doc => all.set(doc.id, doc.data()));
+      const catalogQuery = typeof catalog.limit === 'function' ? catalog.limit(100) : catalog;
+      (await catalogQuery.get()).forEach(doc => all.set(doc.id, doc.data()));
       const sorted = [...all.values()].sort((a, b) =>
         String(a?.title || '').localeCompare(String(b?.title || ''), 'es-CL')
       );
@@ -68,7 +69,10 @@ function createChecklistHandler({ firestore, resolveRoleForEmail, now = () => ne
         typeof data.scaleGroup === 'string' && data.scaleGroup.trim()
           ? data.scaleGroup.trim()
           : null;
-      const snap = await records.where('episode', '==', data.episode).get();
+      const episodeQuery = records.where('episode', '==', data.episode);
+      const boundedEpisodeQuery =
+        typeof episodeQuery.limit === 'function' ? episodeQuery.limit(200) : episodeQuery;
+      const snap = await boundedEpisodeQuery.get();
       const found = [];
       snap.forEach(doc => {
         const payload = doc.data();

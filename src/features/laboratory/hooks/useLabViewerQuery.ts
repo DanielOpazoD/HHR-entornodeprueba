@@ -33,7 +33,7 @@ export interface UseLabViewerQueryReturn {
   resetQueryState: () => void;
   selectPatient: (rut: string) => void;
   setSelectedRut: (rut: string) => void;
-  search: () => Promise<void>;
+  search: (rutOverride?: string) => Promise<void>;
   openPdf: (exam: SyslabExamItem) => void;
   closePdf: () => void;
 }
@@ -170,16 +170,23 @@ export const useLabViewerQuery = ({
     [resetQueryState]
   );
 
-  const search = useCallback(async () => {
-    if (!selectedRut) {
-      return;
-    }
+  const search = useCallback(
+    async (rutOverride?: string) => {
+      const targetRut = typeof rutOverride === 'string' ? rutOverride.trim() : selectedRut;
+      if (!targetRut) {
+        return;
+      }
+      if (typeof rutOverride === 'string' && targetRut !== selectedRut) {
+        setSelectedRut(targetRut);
+      }
 
-    setError(null);
-    setPdfExam(null);
-    setSearchEnabled(true);
-    await queryClient.invalidateQueries({ queryKey: labQueryKey });
-  }, [selectedRut, queryClient, labQueryKey]);
+      setError(null);
+      setPdfExam(null);
+      setSearchEnabled(true);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.laboratory.byPatient(targetRut) });
+    },
+    [selectedRut, queryClient]
+  );
 
   const openPdf = useCallback((exam: SyslabExamItem) => setPdfExam(exam), []);
   const closePdf = useCallback(() => setPdfExam(null), []);

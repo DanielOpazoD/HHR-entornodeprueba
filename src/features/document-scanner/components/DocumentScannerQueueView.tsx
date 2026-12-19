@@ -23,20 +23,37 @@ export const DocumentScannerQueueView: React.FC = () => {
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [confirmedIds, setConfirmedIds] = React.useState<Set<string>>(() => new Set());
   const [purgingId, setPurgingId] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
+  const requestIdRef = React.useRef(0);
 
-  const showDocuments = React.useCallback(
-    (read: ReturnType<typeof listScannedDocuments>) =>
-      read
-        .then(
-          result => setDocuments(result.documents),
-          (error: unknown) =>
-            setErrorMessage(
-              error instanceof Error ? error.message : 'No se pudo cargar la bandeja temporal.'
-            )
-        )
-        .finally(() => setLoading(false)),
-    []
-  );
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  const showDocuments = React.useCallback((read: ReturnType<typeof listScannedDocuments>) => {
+    const requestId = ++requestIdRef.current;
+    return read
+      .then(
+        result => {
+          if (!mountedRef.current || requestIdRef.current !== requestId) return;
+          setDocuments(result.documents);
+        },
+        (error: unknown) => {
+          if (!mountedRef.current || requestIdRef.current !== requestId) return;
+          setErrorMessage(
+            error instanceof Error ? error.message : 'No se pudo cargar la bandeja temporal.'
+          );
+        }
+      )
+      .finally(() => {
+        if (!mountedRef.current || requestIdRef.current !== requestId) return;
+        setLoading(false);
+      });
+  }, []);
   const loadDocuments = () => {
     setLoading(true);
     setErrorMessage(null);
@@ -144,11 +161,11 @@ export const DocumentScannerQueueView: React.FC = () => {
                   </div>
 
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {document.downloadUrl ? (
+                    {document.downloadUrl && /^https?:\/\/.+/i.test(document.downloadUrl) ? (
                       <a
                         href={document.downloadUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-bold text-white"
                       >
                         <ExternalLink size={17} /> Abrir PDF para subir

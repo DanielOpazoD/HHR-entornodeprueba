@@ -37,23 +37,36 @@ export const useClinicalAttachmentList = (
     if (!scope) return;
     const read = { key: scope.key, updates: [] as UpdateList[] };
     pending.current = read;
-    void load(scope).then(outcome => {
-      if (pending.current !== read) return;
-      pending.current = null;
-      if (outcome.status === 'failed') {
+    void load(scope)
+      .then(outcome => {
+        if (pending.current !== read) return;
+        pending.current = null;
+        if (outcome.status === 'failed') {
+          setResult(
+            previous =>
+              previous && {
+                ...previous,
+                loading: false,
+                error: outcome.userSafeMessage || 'No se pudieron cargar los archivos.',
+              }
+          );
+          return;
+        }
+        const items = read.updates.reduce((items, update) => update(items), outcome.data);
+        setResult({ scope, items, loading: false });
+      })
+      .catch(() => {
+        if (pending.current !== read) return;
+        pending.current = null;
         setResult(
           previous =>
             previous && {
               ...previous,
               loading: false,
-              error: outcome.userSafeMessage || 'No se pudieron cargar los archivos.',
+              error: 'No se pudieron cargar los archivos.',
             }
         );
-        return;
-      }
-      const items = read.updates.reduce((items, update) => update(items), outcome.data);
-      setResult({ scope, items, loading: false });
-    });
+      });
     return () => {
       pending.current = null;
     };

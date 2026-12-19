@@ -15,6 +15,7 @@ import type {
 } from '@/features/prescriptions/services/prescriptionMonthlyPdfPrintDocument';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 export type {
   PrescriptionMonthlyPdfColorMode,
   PrescriptionMonthlyPdfImageQuality,
@@ -26,6 +27,8 @@ const PRINT_TRIGGER_DELAY_MS = 150;
 const PRINT_CLEANUP_TIMEOUT_MS = 60_000;
 const IMAGE_PROXY_REQUEST_TIMEOUT_MS = 10_000;
 const IMAGE_PROXY_MAX_CONCURRENT_REQUESTS = 4;
+
+let activePrintCleanup: (() => void) | null = null;
 
 export const DEFAULT_PRESCRIPTION_MONTHLY_PDF_OPTIONS: PrescriptionMonthlyPdfOptions = {
   prescriptionsPerPage: 2,
@@ -195,6 +198,8 @@ export const exportMonthlyPrescriptionsPdf = async ({
     throw new Error('No hay recetas registradas para el mes seleccionado.');
   }
 
+  const isCurrentSession = sessionEpochGuard();
+  activePrintCleanup?.();
   document.getElementById(PRESCRIPTION_MONTHLY_PRINT_ROOT_ID)?.remove();
   document.getElementById(PRESCRIPTION_MONTHLY_PRINT_STYLE_ID)?.remove();
 
@@ -202,16 +207,35 @@ export const exportMonthlyPrescriptionsPdf = async ({
   const authHeaders = PRESCRIPTION_PDF_IMAGE_QUALITY_PRESETS[resolvedOptions.imageQuality]
     ? await resolveCurrentUserAuthHeaders().catch(() => ({}))
     : {};
-  const imageAssets = await mapWithConcurrency(
-    scope.records,
-    IMAGE_PROXY_MAX_CONCURRENT_REQUESTS,
-    async record =>
-      resolvePrintableImageAsset(
-        resolveImageStoragePath(record),
-        resolvedOptions.imageQuality,
-        authHeaders
-      )
-  );
+  const createdRevokers: Array<() => void> = [];
+  let imageAssets: PrintablePrescriptionImageAsset[];
+  try {
+    imageAssets = await mapWithConcurrency(
+      scope.records,
+      IMAGE_PROXY_MAX_CONCURRENT_REQUESTS,
+      async record => {
+        if (!isCurrentSession()) {
+          throw new Error('La sesión cambió durante la generación del PDF mensual.');
+        }
+        const asset = await resolvePrintableImageAsset(
+          resolveImageStoragePath(record),
+          resolvedOptions.imageQuality,
+          authHeaders
+        );
+        if (asset.revoke) createdRevokers.push(asset.revoke);
+        return asset;
+      }
+    );
+  } catch (error) {
+    createdRevokers.forEach(revoke => revoke());
+    throw error;
+  }
+  if (!isCurrentSession()) {
+    createdRevokers.forEach(revoke => revoke());
+    throw new Error('La sesión cambió durante la generación del PDF mensual.');
+  }
+
+  activePrintCleanup?.();
   const imageUrls = imageAssets.map(asset => asset.url);
   const optimizationFallbackCount = imageAssets.filter(asset => asset.optimizationFallback).length;
   const { root, style } = createPrescriptionMonthlyPrintDocument({
@@ -227,20 +251,37 @@ export const exportMonthlyPrescriptionsPdf = async ({
   document.body.append(root);
 
   let cleanedUp = false;
+  let expiryTimerId: number | null = null;
+  let triggerTimerId: number | null = null;
+  let unsubscribeSession: (() => void) | null = null;
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
+    if (activePrintCleanup === cleanup) activePrintCleanup = null;
+    if (expiryTimerId !== null) window.clearTimeout(expiryTimerId);
+    if (triggerTimerId !== null) window.clearTimeout(triggerTimerId);
+    unsubscribeSession?.();
     root.remove();
     style.remove();
     imageAssets.forEach(asset => asset.revoke?.());
     document.title = originalTitle;
     window.removeEventListener('afterprint', cleanup);
   };
+  activePrintCleanup = cleanup;
+  unsubscribeSession = onSessionChange(cleanup);
 
   window.addEventListener('afterprint', cleanup, { once: true });
-  window.setTimeout(cleanup, PRINT_CLEANUP_TIMEOUT_MS);
+  expiryTimerId = window.setTimeout(cleanup, PRINT_CLEANUP_TIMEOUT_MS);
   await waitForPrescriptionMonthlyPrintImages(root);
-  window.setTimeout(() => {
+  if (cleanedUp || !isCurrentSession()) {
+    cleanup();
+    return { exportedCount: 0, fileName, optimizationFallbackCount };
+  }
+  triggerTimerId = window.setTimeout(() => {
+    if (cleanedUp || !isCurrentSession()) {
+      cleanup();
+      return;
+    }
     window.print();
   }, PRINT_TRIGGER_DELAY_MS);
 

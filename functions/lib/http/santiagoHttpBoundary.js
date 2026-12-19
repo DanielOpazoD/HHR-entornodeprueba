@@ -79,6 +79,7 @@ const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1
  *     };
  *   } | null;
  *   arrayBuffer?(): Promise<ArrayBuffer>;
+ *   text?(): Promise<string>;
  * }} FetchResponseLike
  */
 
@@ -323,11 +324,15 @@ const readResponseWithinLimit = async (response, maxBytes) => {
     return null;
   }
   if (!response.body || typeof response.body.getReader !== 'function') {
-    if (typeof response.arrayBuffer !== 'function') {
-      return Buffer.alloc(0);
+    if (typeof response.arrayBuffer === 'function') {
+      const buffer = Buffer.from(await response.arrayBuffer());
+      return buffer.length > maxBytes ? null : buffer;
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return buffer.length > maxBytes ? null : buffer;
+    if (typeof response.text === 'function') {
+      const buffer = Buffer.from(await response.text(), 'utf8');
+      return buffer.length > maxBytes ? null : buffer;
+    }
+    return Buffer.alloc(0);
   }
   const reader = response.body.getReader();
   /** @type {Uint8Array[]} */

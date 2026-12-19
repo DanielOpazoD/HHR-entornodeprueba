@@ -46,7 +46,8 @@ const loadPatientMasterRepository = createCachedRuntimeLoader(
 
 export const searchMasterPatients = async (
   searchTerm: string,
-  limitCount: number = SEARCH_MASTER_PATIENTS_DEFAULT_LIMIT
+  limitCount: number = SEARCH_MASTER_PATIENTS_DEFAULT_LIMIT,
+  signal?: AbortSignal
 ): Promise<ApplicationOutcome<MasterPatient[]>> => {
   const normalizedInput = normalizeSearchMasterPatientsInput({ searchTerm, limitCount });
   if (!normalizedInput.searchTerm) return createApplicationSuccess([]);
@@ -76,7 +77,8 @@ export const searchMasterPatients = async (
     const repository = await loadPatientMasterRepository();
     const patients = await repository.searchPatients(
       normalizedInput.searchTerm,
-      normalizedInput.limitCount
+      normalizedInput.limitCount,
+      signal
     );
     return createApplicationSuccess(patients);
   } catch (error) {

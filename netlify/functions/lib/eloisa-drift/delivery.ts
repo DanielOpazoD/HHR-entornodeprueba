@@ -142,6 +142,7 @@ export const fetchEloisaMapSnippet = async (
   }
   try {
     const response = await fetcher(rawUrl, {
+      redirect: 'error',
       signal: AbortSignal.timeout(MAP_FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {

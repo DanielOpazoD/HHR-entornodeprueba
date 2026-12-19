@@ -1,6 +1,7 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 
 import type { UserRole } from '@/types/authRoleTypes';
 import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
@@ -33,6 +34,7 @@ interface UseClinicalDocumentWorkspaceImportActionsParams {
   canEdit: boolean;
   notify: NotificationPort;
   acceptCreatedDocument: (document: ClinicalDocumentRecord) => void;
+  isEpisodeScopeCurrent?: (episodeKey: string) => boolean;
 }
 
 const readClinicalDocumentJsonFileText = (file: File): Promise<string> => {
@@ -90,7 +92,11 @@ export const useClinicalDocumentWorkspaceImportActions = ({
   canEdit,
   notify,
   acceptCreatedDocument,
+  isEpisodeScopeCurrent = () => true,
 }: UseClinicalDocumentWorkspaceImportActionsParams) => {
+  const isImportingJsonRef = useRef(false);
+  const isImportingAiRef = useRef(false);
+
   const handleImportJson = useCallback(
     async (file: File) => {
       if (!canEdit || !user) {
@@ -100,7 +106,12 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         );
         return;
       }
+      if (isImportingJsonRef.current) return;
 
+      const isCurrentSession = sessionEpochGuard();
+      const startedEpisodeKey = episode.episodeKey;
+      const isStillActive = () => isCurrentSession() && isEpisodeScopeCurrent(startedEpisodeKey);
+      isImportingJsonRef.current = true;
       try {
         const actor = buildClinicalDocumentActor(user, role);
         const importDraftOutcome = prepareClinicalDocumentJsonImportDraft(
@@ -108,6 +119,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           actor,
           { hospitalId, episode }
         );
+        if (!isStillActive()) return;
         const importError = resolveClinicalDocumentOutcomeError(
           importDraftOutcome,
           'El archivo JSON no corresponde a un documento clínico válido.'
@@ -152,12 +164,15 @@ export const useClinicalDocumentWorkspaceImportActions = ({
             issues: [outcomeError || 'No se pudo guardar el documento importado.'],
             context: { importedDocumentId: importDraftOutcome.data.id, fileName: file.name },
           });
-          notify.error(
-            'No se pudo importar el documento',
-            outcomeError || 'Ocurrió un error al guardar el documento importado.'
-          );
+          if (isStillActive()) {
+            notify.error(
+              'No se pudo importar el documento',
+              outcomeError || 'Ocurrió un error al guardar el documento importado.'
+            );
+          }
           return;
         }
+        if (!isStillActive()) return;
 
         acceptCreatedDocument(result.data);
         notify.success(
@@ -177,10 +192,14 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           issues: [errorMessage],
           context: { fileName: file.name },
         });
-        notify.error('No se pudo importar el documento', errorMessage);
+        if (isStillActive()) {
+          notify.error('No se pudo importar el documento', errorMessage);
+        }
+      } finally {
+        isImportingJsonRef.current = false;
       }
     },
-    [canEdit, episode, hospitalId, notify, role, user, acceptCreatedDocument]
+    [canEdit, episode, hospitalId, notify, role, user, acceptCreatedDocument, isEpisodeScopeCurrent]
   );
 
   const handleImportWithAi = useCallback(
@@ -192,9 +211,15 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         );
         return;
       }
+      if (isImportingAiRef.current) return;
 
+      const isCurrentSession = sessionEpochGuard();
+      const startedEpisodeKey = episode.episodeKey;
+      const isStillActive = () => isCurrentSession() && isEpisodeScopeCurrent(startedEpisodeKey);
+      isImportingAiRef.current = true;
       try {
         const textOutcome = await extractClinicalDocumentAiImportFileText(file);
+        if (!isStillActive()) return;
         const textError = resolveClinicalDocumentOutcomeError(
           textOutcome,
           'No se pudo extraer texto del archivo.'
@@ -214,6 +239,7 @@ export const useClinicalDocumentWorkspaceImportActions = ({
         }
 
         const transformOutcome = await transformClinicalDocumentAiImportText(textOutcome.data);
+        if (!isStillActive()) return;
         const transformError = resolveClinicalDocumentOutcomeError(
           transformOutcome,
           'No se pudo transformar el texto con IA.'
@@ -259,18 +285,21 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           'No se pudo guardar la epicrisis generada con IA.'
         );
         if (outcomeError || !result.data) {
-          reportClinicalDocumentAiImportFailure({
-            episode,
-            fileName: file.name,
-            notify,
-            message: outcomeError || 'No se pudo guardar la epicrisis generada con IA.',
-            userMessage:
-              outcomeError || 'Ocurrió un error al guardar la epicrisis generada con IA.',
-            stage: 'save_draft',
-            context: { importedDocumentId: aiImportedRecord.id },
-          });
+          if (isStillActive()) {
+            reportClinicalDocumentAiImportFailure({
+              episode,
+              fileName: file.name,
+              notify,
+              message: outcomeError || 'No se pudo guardar la epicrisis generada con IA.',
+              userMessage:
+                outcomeError || 'Ocurrió un error al guardar la epicrisis generada con IA.',
+              stage: 'save_draft',
+              context: { importedDocumentId: aiImportedRecord.id },
+            });
+          }
           return;
         }
+        if (!isStillActive()) return;
 
         acceptCreatedDocument(result.data);
         notify.success(
@@ -282,17 +311,31 @@ export const useClinicalDocumentWorkspaceImportActions = ({
           error,
           'No se pudo importar el documento con IA.'
         );
-        reportClinicalDocumentAiImportFailure({
-          episode,
-          fileName: file.name,
-          notify,
-          message: errorMessage,
-          userMessage: buildClinicalDocumentAiImportStoppedMessage(errorMessage),
-          stage: 'unexpected',
-        });
+        if (isStillActive()) {
+          reportClinicalDocumentAiImportFailure({
+            episode,
+            fileName: file.name,
+            notify,
+            message: errorMessage,
+            userMessage: buildClinicalDocumentAiImportStoppedMessage(errorMessage),
+            stage: 'unexpected',
+          });
+        }
+      } finally {
+        isImportingAiRef.current = false;
       }
     },
-    [canEdit, episode, hospitalId, notify, patient, role, user, acceptCreatedDocument]
+    [
+      canEdit,
+      episode,
+      hospitalId,
+      notify,
+      patient,
+      role,
+      user,
+      acceptCreatedDocument,
+      isEpisodeScopeCurrent,
+    ]
   );
 
   return { handleImportJson, handleImportWithAi };
