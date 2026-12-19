@@ -69,12 +69,6 @@ const isLabTimeout = error =>
     error.name === 'TimeoutError' ||
     ('code' in error && error.code === 'ETIMEDOUT'));
 
-const readLabQuery = req => {
-  const url = req.originalUrl || req.url || '';
-  const start = url.indexOf('?');
-  return new URLSearchParams(start < 0 ? '' : url.slice(start + 1));
-};
-
 const isInvalidLabBody = req =>
   Buffer.isBuffer(req.body) ||
   (req.rawBody?.length ?? 0) > MAX_REQUEST_BODY_BYTES ||
@@ -106,21 +100,6 @@ const getLaboratoryOwner = ({ aud, sub }) => {
   return createHash('sha256')
     .update(JSON.stringify([aud, sub, hospitalId]))
     .digest('hex');
-};
-
-const createLabRateLimiter = maxPerWindow => {
-  const buckets = new Map();
-  return (key, now = Date.now()) => {
-    if (buckets.size > 500) {
-      for (const [stored, timestamps] of buckets) {
-        if (now - timestamps.at(-1) >= RATE_WINDOW_MS) buckets.delete(stored);
-      }
-    }
-    const hits = (buckets.get(key) || []).filter(hit => now - hit < RATE_WINDOW_MS);
-    hits.push(now);
-    buckets.set(key, hits.slice(-maxPerWindow));
-    return hits.length > maxPerWindow;
-  };
 };
 
 // Prefer the rightmost proxy hop appended closest to the runtime so a leftmost caller-supplied
@@ -166,7 +145,6 @@ module.exports = {
   applyLabCors,
   authenticateLabRequest,
   createLabProxyFetch,
-  createLabRateLimiter,
   createLabSantiagoFunction,
   getLaboratoryOwner,
   isInvalidLabBody,
@@ -174,7 +152,6 @@ module.exports = {
   parseLabJson,
   readLabJson,
   readLabProxyConfig,
-  readLabQuery,
   readLabResponse,
   resolveLabClientIp,
   resolveLabProxyConfig,

@@ -91,21 +91,27 @@ resolve_storage_emulator_host() {
   return 1
 }
 
-write_firestore_emulator_config() {
+write_emulator_config() {
   local target_path="$1"
-  local emulator_host="$2"
+  local firestore_host="$2"
+  local storage_host="${3:-}"
+  local mode="${4:-}"
 
-  node --input-type=module - "$target_path" "$emulator_host" "${3:-}" <<'NODE'
+  node --input-type=module - "$target_path" "$firestore_host" "$storage_host" "$mode" <<'NODE'
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-const [targetPath, emulatorHost, mode] = process.argv.slice(2);
-const [host, portValue] = emulatorHost.split(':');
-const port = Number.parseInt(portValue, 10);
 
-if (!host || !Number.isFinite(port)) {
-  throw new Error(`Invalid FIRESTORE_EMULATOR_HOST: ${emulatorHost}`);
-}
+const [targetPath, firestoreHost, storageHost, mode] = process.argv.slice(2);
+const parseEndpoint = (raw, label) => {
+  const [host, portValue] = raw.split(':');
+  const port = Number.parseInt(portValue, 10);
+  if (!host || !Number.isFinite(port)) throw new Error(`Invalid ${label}: ${raw}`);
+  return { host, port };
+};
+
+const firestore = parseEndpoint(firestoreHost, 'FIRESTORE_EMULATOR_HOST');
+const storage = storageHost ? parseEndpoint(storageHost, 'FIREBASE_STORAGE_EMULATOR_HOST') : null;
 
 const source = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
 const absolutize = value =>
@@ -119,21 +125,19 @@ if (source.firestore) {
   };
 }
 if (source.storage) {
-  source.storage = {
-    ...source.storage,
-    rules: absolutize(source.storage.rules),
-  };
+  source.storage = { ...source.storage, rules: absolutize(source.storage.rules) };
 }
 source.emulators = {
   ...(source.emulators || {}),
-  firestore: {
-    ...((source.emulators && source.emulators.firestore) || {}),
-    host,
-    port,
-  },
+  firestore: { ...((source.emulators && source.emulators.firestore) || {}), ...firestore },
+  ...(storage
+    ? { storage: { ...((source.emulators && source.emulators.storage) || {}), ...storage } }
+    : {}),
 };
 if (mode === 'isolated') {
-  const { pickEmulatorPorts } = await import(pathToFileURL(path.resolve('scripts/lib/emulatorPorts.mjs')).href);
+  const { pickEmulatorPorts } = await import(
+    pathToFileURL(path.resolve('scripts/lib/emulatorPorts.mjs')).href
+  );
   const ports = await pickEmulatorPorts(['firestore', 'hub', 'logging']);
   source.emulators = { ui: { enabled: false } };
   for (const [name, freePort] of Object.entries(ports)) {
@@ -144,58 +148,25 @@ fs.writeFileSync(targetPath, `${JSON.stringify(source, null, 2)}\n`);
 NODE
 }
 
+write_firestore_emulator_config() {
+  write_emulator_config "$1" "$2" "" "${3:-}"
+}
+
 write_storage_emulator_config() {
-  local target_path="$1"
-  local emulator_host="$2"
-
-  node - "$target_path" "$emulator_host" "$FIRESTORE_EMULATOR_HOST" <<'NODE'
-const fs = require('node:fs');
-const path = require('node:path');
-const [targetPath, emulatorHost, firestoreHost] = process.argv.slice(2);
-const [host, portValue] = emulatorHost.split(':');
-const port = Number.parseInt(portValue, 10);
-
-if (!host || !Number.isFinite(port)) {
-  throw new Error(`Invalid FIREBASE_STORAGE_EMULATOR_HOST: ${emulatorHost}`);
-}
-
-const source = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
-const absolutize = value =>
-  typeof value === 'string' && !path.isAbsolute(value) ? path.resolve(value) : value;
-
-if (source.storage) {
-  source.storage = {
-    ...source.storage,
-    rules: absolutize(source.storage.rules),
-  };
-}
-if (source.firestore) {
-  source.firestore.rules = absolutize(source.firestore.rules);
-  source.firestore.indexes = absolutize(source.firestore.indexes);
-}
-const [firestoreHostname, firestorePort] = firestoreHost.split(':');
-source.emulators = {
-  ...(source.emulators || {}),
-  firestore: { host: firestoreHostname, port: Number(firestorePort) },
-  storage: {
-    ...((source.emulators && source.emulators.storage) || {}),
-    host,
-    port,
-  },
-};
-fs.writeFileSync(targetPath, `${JSON.stringify(source, null, 2)}\n`);
-NODE
+  write_emulator_config "$1" "$FIRESTORE_EMULATOR_HOST" "$2" ""
 }
 
 run_firestore_emulator_exec() (
   local command="$1"
+  local mode="${2:-}"
+  local project="${3:-}"
   local firebase_bin
   firebase_bin="$(resolve_local_firebasetools)" || return 1
 
   export NO_UPDATE_NOTIFIER="${NO_UPDATE_NOTIFIER:-1}"
   export CI="${CI:-1}"
   export FIRESTORE_EMULATOR_HOST
-  if [[ "${2:-}" == "isolated" ]]; then
+  if [[ "$mode" == "isolated" ]]; then
     FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
   else
     FIRESTORE_EMULATOR_HOST="$(resolve_firestore_emulator_host)" || return 1
@@ -206,13 +177,14 @@ run_firestore_emulator_exec() (
   temp_root="${temp_root%/}"
   firebase_config="$(mktemp "$temp_root/hhr-firebase-emulator.XXXXXX")"
   trap 'rm -f "$firebase_config"' EXIT
-  write_firestore_emulator_config "$firebase_config" "$FIRESTORE_EMULATOR_HOST" "${2:-}"
-  if [[ "${2:-}" == "isolated" ]]; then
+  write_firestore_emulator_config "$firebase_config" "$FIRESTORE_EMULATOR_HOST" "$mode"
+  if [[ "$mode" == "isolated" ]]; then
     FIRESTORE_EMULATOR_HOST="$(node -e 'const c=JSON.parse(require("node:fs").readFileSync(process.argv[1])); console.log(`${c.emulators.firestore.host}:${c.emulators.firestore.port}`)' "$firebase_config")"
+    project="${project:-demo-hhr-emulator-file}"
   fi
 
-  if [[ "${2:-}" == "isolated" ]]; then
-    "$firebase_bin" emulators:exec --config "$firebase_config" --project demo-hhr-emulator-file --only firestore "$command"
+  if [[ -n "$project" ]]; then
+    "$firebase_bin" emulators:exec --config "$firebase_config" --project "$project" --only firestore "$command"
   else
     "$firebase_bin" emulators:exec --config "$firebase_config" --only firestore "$command"
   fi

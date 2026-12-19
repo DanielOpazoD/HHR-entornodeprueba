@@ -17,6 +17,8 @@ const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1
  * @typedef {{
  *   method?: string;
  *   url?: string;
+ *   originalUrl?: string;
+ *   query?: Record<string, unknown>;
  *   ip?: string;
  *   headers?: Record<string, string | string[] | undefined>;
  *   body?: unknown;
@@ -137,6 +139,52 @@ const createRateLimiter = (maxPerWindow = 60, windowMs = 60_000) => {
     windows.set(key, current);
     return current.count > maxPerWindow;
   };
+};
+
+/**
+ * @param {number} [maxPerWindow]
+ * @param {number} [windowMs]
+ * @returns {(key: string, now?: number) => boolean}
+ */
+const createSlidingRateLimiter = (maxPerWindow = 60, windowMs = 60_000) => {
+  /** @type {Map<string, number[]>} */
+  const buckets = new Map();
+  return (key, now = Date.now()) => {
+    if (buckets.size > 500) {
+      for (const [stored, timestamps] of buckets) {
+        const latest = timestamps.at(-1);
+        if (latest === undefined || now - latest >= windowMs) buckets.delete(stored);
+      }
+    }
+    const hits = (buckets.get(key) || []).filter(hit => now - hit < windowMs);
+    hits.push(now);
+    buckets.set(key, hits.slice(-maxPerWindow));
+    return hits.length > maxPerWindow;
+  };
+};
+
+/**
+ * @param {SantiagoHttpRequest} req
+ * @returns {URLSearchParams}
+ */
+const readQueryParams = req => {
+  const rawUrl =
+    typeof req.originalUrl === 'string'
+      ? req.originalUrl
+      : typeof req.url === 'string'
+        ? req.url
+        : '';
+  const queryStart = rawUrl.indexOf('?');
+  if (queryStart >= 0) {
+    return new URLSearchParams(rawUrl.slice(queryStart + 1));
+  }
+  const params = new URLSearchParams();
+  if (req.query && typeof req.query === 'object') {
+    for (const [key, value] of Object.entries(req.query)) {
+      if (typeof value === 'string') params.set(key, value);
+    }
+  }
+  return params;
 };
 
 /**
@@ -406,8 +454,10 @@ module.exports = {
   authenticateSantiagoRequest,
   createRateLimiter,
   createSantiagoHttpFunction,
+  createSlidingRateLimiter,
   isOriginAllowed,
   parseSantiagoJsonBody,
+  readQueryParams,
   readResponseWithinLimit,
   resolveAllowedCorsOrigins,
   resolveRequestClientKey,

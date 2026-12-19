@@ -1,5 +1,5 @@
 import { supplementMonths } from './cudyrSupplementService';
-import { callCudyrFunction } from './cudyrFunctionsCall';
+import { callCudyrFunction, readAllCudyrPages } from './cudyrFunctionsCall';
 import { readInCudyrWorker } from './cudyrWorkerRead';
 import type { CudyrCensusSource, ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 import {
@@ -10,20 +10,20 @@ export const loadCudyrCensusSources = async (from: string, to: string, signal: A
   const guard = guardAuthoringSession({ signal });
   const result: ArchivedCudyrCensus[] = [];
   for (const month of supplementMonths(from, to)) {
-    let cursor: string | null = null;
-    const seen = new Set<string>();
-    do {
-      const page: { reports: ArchivedCudyrCensus[]; nextCursor: string | null } =
-        await callCudyrFunction(
+    const monthReports = await readAllCudyrPages<
+      ArchivedCudyrCensus,
+      { reports: ArchivedCudyrCensus[]; nextCursor: string | null }
+    >(
+      cursor =>
+        callCudyrFunction(
           'readCudyrHistory',
           { kind: 'daily-census-sources', month, ...(cursor ? { cursor } : {}) },
           guard
-        );
-      result.push(...page.reports);
-      cursor = page.nextCursor;
-      if (cursor && seen.has(cursor)) throw new Error('Paginación censal incompleta.');
-      if (cursor) seen.add(cursor);
-    } while (cursor);
+        ),
+      page => page.reports,
+      'Paginación censal incompleta.'
+    );
+    result.push(...monthReports);
   }
   return result;
 };

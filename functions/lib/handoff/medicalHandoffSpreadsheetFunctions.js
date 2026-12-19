@@ -1,6 +1,7 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { requireAuthenticatedEmail } = require('../auth/authPolicies');
 const { canWriteDailyRecordRole } = require('../auth/rolePredicates');
+const { isPlainObject } = require('../runtime/plainValue');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 const { readResponseWithinLimit } = require('../http/santiagoHttpBoundary');
 
@@ -47,8 +48,6 @@ const FIELD_LIMITS = Object.freeze({
   specialty: 120,
   treatingPhysician: 180,
 });
-
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const parseTextField = (value, fieldName, { required = false } = {}) => {
   if (typeof value !== 'string') {

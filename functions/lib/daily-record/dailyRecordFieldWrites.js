@@ -20,6 +20,8 @@
  * request whose edit is still stored (`isStillWrittenBy`). An entry at or before the mark that
  * covers its path, or whose digest no longer matches the stored value, never credits a field.
  */
+const { isPlainObject, readValueAtPath } = require('../runtime/plainValue');
+
 const MAX_FIELD_WRITES = 300;
 
 /**
@@ -38,12 +40,6 @@ const MAX_FIELD_WRITES = 300;
  *   outsideBedsIncompleteThrough?: number,
  * }} FieldWritesMap
  */
-
-/**
- * @param {unknown} value
- * @returns {value is JsonRecord}
- */
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * @param {unknown} value
@@ -101,27 +97,6 @@ const fieldValueDigest = value => {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 };
-
-/**
- * @param {unknown} record
- * @param {string} path
- * @returns {unknown}
- */
-const readValueAtPath = (record, path) =>
-  String(path)
-    .split('.')
-    .reduce(
-      /**
-       * @param {unknown} current
-       * @param {string} segment
-       * @returns {unknown}
-       */
-      (current, segment) =>
-        current !== null && typeof current === 'object'
-          ? /** @type {JsonRecord} */ (current)[segment]
-          : undefined,
-      record
-    );
 
 /** A requested path the request leaves out: unlike `null`, it asks for no stored field at all. */
 const ABSENT = Symbol('absent path');

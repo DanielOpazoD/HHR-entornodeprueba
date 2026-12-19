@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateCensusPassword, getCensusPassword } from '@/utils/passwordGenerator';
+import { generateCensusPassword } from '@/utils/passwordGenerator';
 
 describe('passwordGenerator', () => {
   it('should generate a non-predictable 12-char grouped password without ambiguous characters', () => {
@@ -18,9 +18,5 @@ describe('passwordGenerator', () => {
   it('should reject invalid census dates', () => {
     expect(() => generateCensusPassword('invalid')).toThrow(/Invalid census date/);
     expect(() => generateCensusPassword('2025-00-01')).toThrow(/Invalid census date/);
-  });
-
-  it('should have getCensusPassword as an alias', () => {
-    expect(getCensusPassword).toBe(generateCensusPassword);
   });
 });

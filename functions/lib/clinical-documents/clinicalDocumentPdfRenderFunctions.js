@@ -1,7 +1,7 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canRenderClinicalDocumentPdfRole } = require('../auth/rolePredicates');
 const { resolveCallerRole } = require('../auth/authEmailUtils');
-const { createLabRateLimiter } = require('../laboratory/labProxySantiago');
+const { createSlidingRateLimiter } = require('../http/santiagoHttpBoundary');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
 const MAX_HTML_LENGTH = 650_000;
@@ -246,7 +246,7 @@ const createClinicalDocumentPdfRenderFunctions = ({
   resolveRoleForEmail,
   renderPdfFromHtmlOverride = undefined,
 }) => {
-  const isRenderRateLimited = createLabRateLimiter(PDF_RENDER_RATE_LIMIT_PER_MINUTE);
+  const isRenderRateLimited = createSlidingRateLimiter(PDF_RENDER_RATE_LIMIT_PER_MINUTE);
 
   const renderHandler = async (data, context) => {
     await assertRenderAccess(context, resolveRoleForEmail);

@@ -1,5 +1,5 @@
 import { mapRayenBed } from './bedMapping';
-import { buildSortableLocalTimestamp } from './localTimestamp';
+import { buildSortableLocalTimestamp } from '@/utils/strictIsoInstant';
 import { normalizeRut } from '@/utils/rutUtils';
 
 export interface PatientBedMovement {

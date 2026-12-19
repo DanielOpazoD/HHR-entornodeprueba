@@ -274,9 +274,146 @@ const writePostCommitHistorySnapshot = async ({ docRef, date, pendingHistoryData
   return Date.now() - historyStartedAt;
 };
 
+/**
+ * @param {{
+ *   firestore: FirestoreLike,
+ *   docRef: FirestoreDocumentRefLike,
+ *   date: string,
+ *   mode: string,
+ *   origin: string,
+ *   dryRun: boolean,
+ *   authority: ClinicalAuthorityResult,
+ *   coverage: ClinicalEpisodeCoverage,
+ *   syncContract?: SyncContractInput,
+ *   operation?: string,
+ *   revision?: number,
+ *   mutationId?: string,
+ *   recordState?: AuthorityRecordState,
+ *   pendingHistoryData: JsonRecord | null,
+ *   startedAt: number,
+ *   timings: AuthorityTimings,
+ *   clinicalDerived?: JsonRecord | null,
+ * }} params
+ * @returns {Promise<AuthorityResponse>}
+ */
+const finalizeDailyRecordWriteSuccess = async ({
+  firestore,
+  docRef,
+  date,
+  mode,
+  origin,
+  dryRun,
+  authority,
+  coverage,
+  syncContract,
+  operation,
+  revision,
+  mutationId,
+  recordState,
+  pendingHistoryData,
+  startedAt,
+  timings,
+  clinicalDerived,
+}) => {
+  await Promise.all([
+    writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData }),
+    recordAuthorityTelemetry({
+      firestore,
+      date,
+      mode,
+      origin,
+      dryRun,
+      authority,
+      coverage,
+      syncContract,
+      operation,
+      status: 'success',
+      startedAt,
+      timings,
+      clinicalDerived,
+    }),
+  ]);
+  return buildAuthorityResponse({
+    date,
+    mode,
+    authority,
+    coverage,
+    revision,
+    mutationId,
+    recordState,
+  });
+};
+
+/**
+ * @param {{
+ *   error: unknown,
+ *   firestore: FirestoreLike,
+ *   email: string,
+ *   date: string,
+ *   mode: string,
+ *   origin: string,
+ *   dryRun: boolean,
+ *   authority?: ClinicalAuthorityResult,
+ *   coverage?: ClinicalEpisodeCoverage,
+ *   syncContract?: SyncContractInput,
+ *   operation?: string,
+ *   startedAt: number,
+ *   timings: AuthorityTimings,
+ *   clinicalDerived?: JsonRecord | null,
+ *   logLabel: string,
+ *   internalMessage: string,
+ * }} params
+ * @returns {Promise<never>}
+ */
+const handleDailyRecordWriteFailure = async ({
+  error,
+  firestore,
+  email,
+  date,
+  mode,
+  origin,
+  dryRun,
+  authority,
+  coverage,
+  syncContract,
+  operation,
+  startedAt,
+  timings,
+  clinicalDerived,
+  logLabel,
+  internalMessage,
+}) => {
+  const handledError = asSpecialtyHttpsError(error);
+  if (handledError instanceof HttpsError) {
+    await recordAuthorityTelemetry({
+      firestore,
+      date,
+      mode,
+      origin,
+      dryRun,
+      authority,
+      coverage,
+      syncContract,
+      operation,
+      status: 'failure',
+      errorCode: handledError.code,
+      errorMessage: handledError.message,
+      startedAt,
+      timings,
+      clinicalDerived,
+    });
+    throw handledError;
+  }
+
+  console.error(logLabel, sanitizeLogValue({ email, date, error: handledError }));
+  throw new HttpsError('internal', internalMessage);
+};
+
 module.exports = {
   asSpecialtyHttpsError,
   buildAuthorityResponse,
+  finalizeDailyRecordWriteSuccess,
+  handleDailyRecordWriteFailure,
   idempotentAuthority,
   recordAuthorityTelemetry,
   sanitizeTelemetryErrorMessage,

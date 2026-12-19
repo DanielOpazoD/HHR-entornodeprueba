@@ -109,14 +109,8 @@ jobs:
       - name: Setup Node.js and root dependencies
         uses: ./.github/actions/setup-ci-dependencies
 
-      - name: Verify shared CUDYR parser
-        run: node scripts/build-cudyr-source-parser.mjs --check
-
-      - name: Verify shared daily record contracts
-        run: node scripts/build-shared-functions-contracts.mjs --check
-
-      - name: Verify shared census email bundle
-        run: node scripts/build-census-email-bundle.mjs --check
+      - name: Verify shared functions bundles and contracts
+        run: npm run check:shared-functions-contracts
 
       - name: Install function dependencies
         working-directory: functions

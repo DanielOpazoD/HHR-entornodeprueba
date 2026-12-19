@@ -45,8 +45,3 @@ export const generateCensusPassword = (censusDate: string): string => {
     return chunk;
   }).join('-');
 };
-
-/**
- * Alias for generateCensusPassword for backwards compatibility.
- */
-export const getCensusPassword = generateCensusPassword;

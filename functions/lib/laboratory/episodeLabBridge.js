@@ -2,9 +2,9 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { addCalendarDays, isCalendarDay } = require('../hospitalCalendarDay');
 const { isValidRut } = require('../mmrad/mmradRutSupport');
 const { resolveFirebaseProjectId } = require('../runtime/runtimeConfig');
+const { createSlidingRateLimiter } = require('../http/santiagoHttpBoundary');
 const {
   createLabProxyFetch,
-  createLabRateLimiter,
   getLaboratoryOwner,
   readLabJson,
   readLabResponse,
@@ -87,8 +87,8 @@ async function readOrderPdf(fetchLab, orders, { examId, date, time }) {
 // Device grants never become Firebase tokens. Keep the private bridge credential
 // and all sealed report links on the server. Never accept a report URL from the caller.
 function createEpisodeLabBridge({ config = readLabProxyConfig, fetchImpl = fetch } = {}) {
-  const searches = createLabRateLimiter(20);
-  const polls = createLabRateLimiter(60);
+  const searches = createSlidingRateLimiter(20);
+  const polls = createSlidingRateLimiter(60);
   return async (actor, data) => {
     const { episode, action, patientRun, admission, jobId, offset } = data;
     if (typeof episode !== 'string' || !/^[a-f0-9]{64}$/.test(episode)) throw invalid();

@@ -1,5 +1,5 @@
 import { absoluteInstantInRapaNui } from './encounterWallClock';
-import { buildSortableLocalTimestamp, parseStrictIsoInstant } from './localTimestamp';
+import { buildSortableLocalTimestamp, parseStrictIsoInstant } from '@/utils/strictIsoInstant';
 
 export const flag = (value: unknown): boolean => {
   if (value === true || value === 1) return true;

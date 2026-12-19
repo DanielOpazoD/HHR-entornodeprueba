@@ -7,39 +7,8 @@ const {
   RAYEN_CLINICAL_FIELDS,
 } = require('../generated/sharedDailyRecordContracts.cjs');
 const { FORBIDDEN_PATCH_PATH_SEGMENTS } = require('./dailyRecordWriteRequest');
+const { clonePlainValue, isPlainObject } = require('../runtime/plainValue');
 const { setValueAtPath } = require('./dailyRecordWriteRecordState');
-
-/**
- * @param {unknown} value
- * @returns {value is JsonRecord}
- */
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/**
- * @template T
- * @param {T} value
- * @returns {T}
- */
-const clonePlainValue = value => {
-  if (Array.isArray(value)) return /** @type {T} */ (value.map(clonePlainValue));
-  if (
-    value instanceof Date ||
-    (typeof value === 'object' &&
-      value !== null &&
-      'toDate' in value &&
-      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
-  ) {
-    return value;
-  }
-  if (isPlainObject(value)) {
-    return /** @type {T} */ (
-      Object.fromEntries(
-        Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
-      )
-    );
-  }
-  return value;
-};
 
 /**
  * @param {JsonRecord | null | undefined} patient

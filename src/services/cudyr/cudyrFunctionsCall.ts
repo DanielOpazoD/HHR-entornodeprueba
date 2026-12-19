@@ -36,3 +36,24 @@ export const callCudyrFunction = async <Result, Request = unknown>(
     checkSession: () => guard.check(),
   });
 };
+
+export const readAllCudyrPages = async <Item, Page extends { nextCursor: string | null }>(
+  fetchPage: (cursor: string | null) => Promise<Page>,
+  extractItems: (page: Page) => readonly Item[],
+  incompleteErrorMessage: string,
+  maxPages = 1000
+): Promise<Item[]> => {
+  const items: Item[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await fetchPage(cursor);
+    items.push(...extractItems(page));
+    cursor = page.nextCursor;
+    if (cursor && (seen.has(cursor) || seen.size >= maxPages)) {
+      throw new Error(incompleteErrorMessage);
+    }
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return items;
+};

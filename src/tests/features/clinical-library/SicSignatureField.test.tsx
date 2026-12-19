@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 import {
   ClinicalFormSignatureField,
   SicSignatureField,
-  useSicSignature,
 } from '@/features/clinical-library/components/tools/forms/SicSignatureField';
 import { useUserSignatureImage } from '@/hooks/useUserSignatureImage';
 import type { UserSignatureAssetKind } from '@/services/user-profile/userSignatureService';
@@ -12,7 +12,7 @@ import type { UserSignatureAssetKind } from '@/services/user-profile/userSignatu
 vi.mock('@/hooks/useUserSignatureImage', () => ({ useUserSignatureImage: vi.fn() }));
 
 const Wrapper = ({ uid }: { uid: string }) => (
-  <SicSignatureField signature={useSicSignature(uid)} />
+  <SicSignatureField signature={useDocumentSignatureSelection(uid)} />
 );
 
 describe('Clinical form signature and stamp selection', () => {
@@ -88,7 +88,7 @@ describe('Clinical form signature and stamp selection', () => {
   it('surfaces failed saved reads and rejects invalid or oversized attachments for signature and stamp', () => {
     vi.mocked(useUserSignatureImage).mockReturnValue({ status: 'error', url: null });
     const DirectWrapper = ({ uid }: { uid: string }) => (
-      <ClinicalFormSignatureField signature={useSicSignature(uid)} />
+      <ClinicalFormSignatureField signature={useDocumentSignatureSelection(uid)} />
     );
     render(<DirectWrapper uid="one" />);
 

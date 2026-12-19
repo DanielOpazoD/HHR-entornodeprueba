@@ -1,3 +1,4 @@
+import { createLocalProfileStore } from '@/utils/localStorageStore';
 import {
   firestoreDb,
   type IDatabaseProvider,
@@ -30,32 +31,20 @@ interface UserSettingsDocument {
 }
 
 const USER_SETTINGS_COLLECTION = 'userSettings';
-const LOCAL_INDICATIONS_PROFILE_STORAGE_KEY = 'hhr_clinical_document_indications_profiles_v1';
+const localIndicationsProfiles = createLocalProfileStore<ClinicalDocumentIndicationsCatalog>(
+  'hhr_clinical_document_indications_profiles_v1'
+);
 
 const normalizeOwner = (owner: ClinicalDocumentIndicationsCatalogOwner) => ({
   uid: String(owner.uid || '').trim(),
   email: String(owner.email || '').trim(),
 });
 
-const readLocalProfiles = (): Record<string, ClinicalDocumentIndicationsCatalog> => {
-  try {
-    const raw = globalThis.localStorage?.getItem(LOCAL_INDICATIONS_PROFILE_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, ClinicalDocumentIndicationsCatalog>) : {};
-  } catch {
-    return {};
-  }
-};
+const readLocalProfiles = (): Record<string, ClinicalDocumentIndicationsCatalog> =>
+  localIndicationsProfiles.readAll();
 
 const writeLocalProfile = (profile: ClinicalDocumentIndicationsCatalog): void => {
-  try {
-    const profiles = readLocalProfiles();
-    globalThis.localStorage?.setItem(
-      LOCAL_INDICATIONS_PROFILE_STORAGE_KEY,
-      JSON.stringify({ ...profiles, [profile.uid]: profile })
-    );
-  } catch {
-    // Local-only mode should never block clinical document editing.
-  }
+  localIndicationsProfiles.write(profile.uid, profile);
 };
 
 const assertOwnerUid = (owner: ClinicalDocumentIndicationsCatalogOwner): string => {

@@ -81,32 +81,8 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     ? changedFiles.map(normalizePath).filter(Boolean)
     : [];
 
-  if (eventName === 'push') {
-    if (truncated || normalized.length === 0) {
-      return {
-        docsOnly: false,
-        runDicom: true,
-        runPerf: true,
-        reason: truncated ? 'push-files-truncated' : 'push-files-unavailable',
-      };
-    }
-    const nonClinical = classifyNonClinicalOnly(normalized, 'push');
-    if (nonClinical) {
-      return nonClinical;
-    }
-    const runDicom = normalized.some(file =>
-      DICOM_TRIGGER_PATTERNS.some(pattern => pattern.test(file))
-    );
-    const runPerf = normalized.some(triggersPerf);
-    return {
-      docsOnly: false,
-      runDicom,
-      runPerf,
-      reason: 'scoped-push',
-    };
-  }
-
-  if (eventName !== 'pull_request') {
+  const scopeTag = eventName === 'push' ? 'push' : eventName === 'pull_request' ? 'pr' : null;
+  if (!scopeTag) {
     return {
       docsOnly: false,
       runDicom: true,
@@ -120,11 +96,11 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
       docsOnly: false,
       runDicom: true,
       runPerf: true,
-      reason: truncated ? 'pr-files-truncated' : 'pr-files-unavailable',
+      reason: truncated ? `${scopeTag}-files-truncated` : `${scopeTag}-files-unavailable`,
     };
   }
 
-  const nonClinical = classifyNonClinicalOnly(normalized, 'pr');
+  const nonClinical = classifyNonClinicalOnly(normalized, scopeTag);
   if (nonClinical) {
     return nonClinical;
   }
@@ -138,7 +114,7 @@ export const classifyCiScope = ({ eventName, changedFiles, truncated = false }) 
     docsOnly: false,
     runDicom,
     runPerf,
-    reason: 'scoped-pr',
+    reason: `scoped-${scopeTag}`,
   };
 };
 

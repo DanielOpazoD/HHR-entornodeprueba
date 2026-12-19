@@ -5,6 +5,7 @@ const {
   createRateLimiter,
   createSantiagoHttpFunction,
   parseSantiagoJsonBody,
+  readQueryParams,
   resolveRequestClientKey,
 } = require('../http/santiagoHttpBoundary');
 const { searchMistypedCheckDigitExams } = require('./mmradRutSupport');
@@ -19,19 +20,6 @@ const {
 } = require('./mmradSearchHtml');
 
 const ALLOWED_ROLES_SET = new Set(MMRAD_ALLOWED_ROLES);
-
-const readQueryParams = req => {
-  if (typeof req.url === 'string' && req.url.includes('?')) {
-    return new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1));
-  }
-  const params = new URLSearchParams();
-  if (req.query && typeof req.query === 'object') {
-    for (const [key, value] of Object.entries(req.query)) {
-      if (typeof value === 'string') params.set(key, value);
-    }
-  }
-  return params;
-};
 
 const MAX_POST_BODY_BYTES = 16_384;
 

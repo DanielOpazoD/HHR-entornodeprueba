@@ -3,6 +3,7 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { DOCUMENTARY_FIELD_CONTRACT_VERSION } = require('./rayenDocumentaryCudyrPolicy');
 const { RAYEN_CLINICAL_FIELDS } = require('../generated/sharedDailyRecordContracts.cjs');
 const { addCalendarDays } = require('../hospitalCalendarDay');
+const { clonePlainValue, isPlainObject } = require('../runtime/plainValue');
 
 const MAX_BATCH_TARGETS = 32;
 const MAX_BATCH_BYTES = 500_000;
@@ -43,37 +44,6 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
  * @returns {number}
  */
 const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
-
-/**
- * @param {unknown} value
- * @returns {value is JsonRecord}
- */
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/**
- * @template T
- * @param {T} value
- * @returns {T}
- */
-const clonePlainValue = value => {
-  if (Array.isArray(value)) return /** @type {T} */ (value.map(item => clonePlainValue(item)));
-  if (
-    value instanceof Date ||
-    (value !== null &&
-      typeof value === 'object' &&
-      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
-  ) {
-    return value;
-  }
-  if (isPlainObject(value)) {
-    return /** @type {T} */ (
-      Object.fromEntries(
-        Object.entries(value).map(([key, nested]) => [key, clonePlainValue(nested)])
-      )
-    );
-  }
-  return value;
-};
 
 /**
  * @param {unknown} value

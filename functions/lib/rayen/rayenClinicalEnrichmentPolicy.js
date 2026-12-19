@@ -1,4 +1,5 @@
 const { HttpsError } = require('firebase-functions/v2/https');
+const { toMillis } = require('../runtime/plainValue');
 const {
   ALLOWED_FIELDS,
   MAX_BATCH_TARGETS,
@@ -39,25 +40,6 @@ const resolveRecordRevision = record => {
   const meta = isPlainObject(record?.meta) ? record.meta : null;
   const revision = Number(meta?.revision);
   return Number.isFinite(revision) && revision >= 0 ? revision : 0;
-};
-
-/**
- * @param {unknown} value
- * @returns {number}
- */
-const toMillis = value => {
-  if (!value) return 0;
-  if (
-    typeof value === 'object' &&
-    typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function'
-  ) {
-    return /** @type {FirestoreTimestampLike} */ (value).toDate().getTime();
-  }
-  const millis =
-    value instanceof Date || typeof value === 'string' || typeof value === 'number'
-      ? new Date(value).getTime()
-      : Number.NaN;
-  return Number.isFinite(millis) ? millis : 0;
 };
 
 /**

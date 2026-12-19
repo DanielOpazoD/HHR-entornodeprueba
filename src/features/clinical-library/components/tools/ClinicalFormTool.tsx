@@ -15,7 +15,8 @@ import type {
 } from '../../domain/forms/clinicalFormTypes';
 import { generateClinicalFormPdf } from '../../services/clinicalFormPdf';
 import { ClinicalFormEditor } from './forms/ClinicalFormEditor';
-import { ClinicalFormSignatureField, useSicSignature } from './forms/SicSignatureField';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import { ClinicalFormSignatureField } from './forms/SicSignatureField';
 import type { ToolComponentProps } from './ToolFrame';
 
 export { LibraryExitConfirmation } from '../LibraryExitConfirmation';
@@ -92,7 +93,7 @@ const ClinicalFormSession: React.FC<
   const definition = getClinicalForm(formId);
   const positionTarget = useMemo(() => buildPositionTarget(definition), [definition]);
   const supportsSignature = Boolean(positionTarget);
-  const signature = useSicSignature(supportsSignature ? uid : null);
+  const signature = useDocumentSignatureSelection(supportsSignature ? uid : null);
   const [placements, setPlacements] = useState<
     Partial<Record<ClinicalFormId, NormalizedSignaturePlacement>>
   >({});

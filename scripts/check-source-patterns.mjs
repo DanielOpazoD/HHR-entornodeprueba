@@ -6,8 +6,9 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { checkEmptyOnFailureReads } from './lib/emptyOnFailureReads.mjs';
+import { walkFiles } from './lib/sourceModules.mjs';
 
 const SOURCE_FILE = /\.(?:[jt]sx?)$/;
 
@@ -168,22 +169,15 @@ const checkTimeFormatterCalls = (file, source, violations) => {
   }
 };
 
-const walk = (root, directory, pattern = SOURCE_FILE) =>
-  fs.existsSync(directory)
-    ? fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-        const absolute = path.join(directory, entry.name);
-        if (entry.isDirectory()) {
-          if (entry.name === 'node_modules' || entry.name === 'dist') return [];
-          return walk(root, absolute, pattern);
-        }
-        return entry.isFile() && pattern.test(entry.name) && !entry.name.endsWith('.d.ts')
-          ? [path.relative(root, absolute).split(path.sep).join('/')]
-          : [];
-      })
-    : [];
+const walkSourceFiles = (root, relativeDir, pattern = SOURCE_FILE) =>
+  walkFiles(root, relativeDir, {
+    skipNodeModules: true,
+    accept: file =>
+      !file.includes('/dist/') && pattern.test(path.basename(file)) && !file.endsWith('.d.ts'),
+  });
 
 export const checkSourcePatterns = (root = process.cwd()) => {
-  const files = walk(root, path.join(root, 'src')).sort();
+  const files = walkSourceFiles(root, 'src').sort();
   const violations = [];
   for (const file of files) {
     const rules = RULES.filter(rule => rule.files(file));
@@ -202,7 +196,7 @@ export const checkSourcePatterns = (root = process.cwd()) => {
   }
 
   // Check functions/lib/ for 24-hour clock formatters and AM/PM literals.
-  for (const file of walk(root, path.join(root, 'functions', 'lib'), /\.(?:[cm]?js|ts)$/)) {
+  for (const file of walkSourceFiles(root, 'functions/lib', /\.(?:[cm]?js|ts)$/)) {
     if (isTestNamed(file)) continue;
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     checkTimeFormatterCalls(file, source, violations);
@@ -242,7 +236,7 @@ export const checkSourcePatterns = (root = process.cwd()) => {
   return { status: 1, stdout: '', stderr, violations, fileCount: files.length };
 };
 
-if (Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isDirectCliEntry(import.meta.url)) {
   const result = checkSourcePatterns(process.cwd());
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);

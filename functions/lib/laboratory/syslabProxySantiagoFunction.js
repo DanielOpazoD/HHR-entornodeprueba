@@ -1,14 +1,13 @@
+const { createSlidingRateLimiter, readQueryParams } = require('../http/santiagoHttpBoundary');
 const {
   RETRY_AFTER_SECONDS,
   applyLabCors,
   authenticateLabRequest,
   createLabProxyFetch,
-  createLabRateLimiter,
   createLabSantiagoFunction,
   getLaboratoryOwner,
   isLabTimeout,
   readLabProxyConfig,
-  readLabQuery,
   writeLabTelemetry,
 } = require('./labProxySantiago');
 const { CLASSIC_ACTIONS, handleSyslabClassicAction } = require('./syslabClassicActions');
@@ -27,8 +26,8 @@ const createSyslabProxySantiagoHandler = ({
   fetchImpl = (url, init) => fetch(url, init),
   logRequest = writeLabTelemetry,
 }) => {
-  const clinicalLimit = createLabRateLimiter(20);
-  const progressLimit = createLabRateLimiter(60);
+  const clinicalLimit = createSlidingRateLimiter(20);
+  const progressLimit = createSlidingRateLimiter(60);
 
   return async (req, res) => {
     if (applyLabCors(req, res)) return;
@@ -36,7 +35,7 @@ const createSyslabProxySantiagoHandler = ({
     const auth = await authenticateLabRequest(req, { verifyIdToken, resolveRoleForEmail });
     if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
 
-    const query = readLabQuery(req);
+    const query = readQueryParams(req);
     const action = query.get('action') ?? '';
     const limited = isJobProgressReadAction(action) ? progressLimit : clinicalLimit;
     if (limited(auth.uid)) {

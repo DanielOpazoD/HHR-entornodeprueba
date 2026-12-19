@@ -1,5 +1,6 @@
 // Validates and normalizes the input of the daily-record authority callables.
 const { HttpsError } = require('firebase-functions/v2/https');
+const { isPlainObject } = require('../runtime/plainValue');
 const { parseSpecialtyIntent } = require('../specialty/specialtyDecisionContract');
 
 /**
@@ -37,12 +38,6 @@ const assertStringField = (value, fieldName) => {
 
   return value.trim();
 };
-
-/**
- * @param {unknown} value
- * @returns {value is JsonRecord}
- */
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * @param {unknown} value
