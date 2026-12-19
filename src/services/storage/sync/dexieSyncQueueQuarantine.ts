@@ -196,3 +196,17 @@ export const purgeExpiredRetainedSyncQueueTasks = (now = Date.now()): Promise<nu
         typeof task.retainedAt === 'number' && now - task.retainedAt >= RETAINED_SYNC_QUEUE_TTL_MS
     )
     .delete();
+
+/**
+ * Deletes a daily record and any orphaned UPDATE_DAILY_RECORD outbox tasks for that day in one
+ * atomic Dexie transaction so stale tasks neither crash local admission nor resurrect deleted days.
+ */
+export const deleteDailyRecordWithSyncTasks = (date: string): Promise<void> =>
+  hospitalDB.transaction('rw', [hospitalDB.dailyRecords, hospitalDB.syncQueue], async () => {
+    await hospitalDB.dailyRecords.delete(date);
+    await hospitalDB.syncQueue
+      .where('key')
+      .equals(`daily:${date}`)
+      .filter(task => task.type === 'UPDATE_DAILY_RECORD')
+      .delete();
+  });

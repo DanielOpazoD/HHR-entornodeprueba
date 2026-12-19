@@ -178,6 +178,26 @@ describe('useCensusTransferCommand', () => {
     );
   });
 
+  it('keeps the transfer modal open and logs failure when persistence returns false', async () => {
+    const { result, addTransfer, setTransferState, notifyError } = createHook();
+    addTransfer.mockResolvedValueOnce(false);
+
+    await act(async () => {
+      await result.current({ time: '11:00' });
+    });
+
+    expect(addTransfer).toHaveBeenCalledTimes(1);
+    expect(setTransferState).not.toHaveBeenCalled();
+    expect(notifyError).toHaveBeenCalledTimes(1);
+    expect(mockRecordCriticalClinicalAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'census_transfer_created',
+        outcome: 'failed',
+        context: { errorCode: 'PERSISTENCE_FAILED' },
+      })
+    );
+  });
+
   it('notifies error and records failed telemetry when transfer validation fails', async () => {
     const { result, addTransfer, notifyError } = createHook({ bedId: null });
 

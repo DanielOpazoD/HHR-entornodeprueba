@@ -71,7 +71,7 @@ export const usePatientTransfers = (
   const addTransfer: AddTransferAction = useCallback(
     (bedId, payload) => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const resolution = resolveAddTransferMovement({
         record: currentRecord,
         bedId,
@@ -80,7 +80,7 @@ export const usePatientTransfers = (
         createEmptyPatient,
         provenance: buildManualMovementProvenanceSeed(actor),
       });
-      void executeMovementCreation({
+      return executeMovementCreation({
         kind: 'transfer',
         bedId,
         resolution,
@@ -88,9 +88,12 @@ export const usePatientTransfers = (
         onSuccess: value => {
           logTransferEntry(value.auditEntry, currentRecord.date);
         },
-      }).catch(error => {
-        logTransferPersistenceFailure('create', error);
-      });
+      })
+        .then(() => true)
+        .catch(error => {
+          logTransferPersistenceFailure('create', error);
+          return false;
+        });
     },
     [actor, executeMovementCreation, logTransferEntry, recordRef]
   );

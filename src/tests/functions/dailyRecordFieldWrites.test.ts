@@ -244,6 +244,11 @@ describe('the map a write leaves', () => {
     const writes = storedFieldWrites(fencedNext);
     expect(isLastWrittenBy(writes, 'beds.R1.pathology', ['m-P1'], fencedNext)).toBe(true);
     expect(isLastWrittenBy(writes, 'night', ['m-P1'], fencedNext)).toBe(false);
+    // Even before a second server write arrives (`!serverStamped`), the Rayen fence keeps bed-tree
+    // attribution credible while non-bed paths lose credibility immediately after the direct write.
+    const directWrites = storedFieldWrites(direct);
+    expect(isLastWrittenBy(directWrites, 'beds.R1.pathology', ['m-P1'], direct)).toBe(true);
+    expect(isLastWrittenBy(directWrites, 'night', ['m-P1'], direct)).toBe(false);
     // Without the fence at either write, the direct write may have changed any field.
     for (const [before, now] of [
       [true, false],

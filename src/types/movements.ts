@@ -40,7 +40,10 @@ export interface PreparedTransferPaperwork {
   draft: TransferPaperworkDraft;
 }
 
-export type AddDischargeAction = (bedId: string, payload: DischargeAddCommandPayload) => void;
+export type AddDischargeAction = (
+  bedId: string,
+  payload: DischargeAddCommandPayload
+) => void | Promise<boolean>;
 
 export type UpdateDischargeAction = (
   id: string,
@@ -51,14 +54,17 @@ export type UpdateDischargeAction = (
   movementDate?: string,
   ieehData?: IeehData,
   diagnosis?: string
-) => void;
+) => void | Promise<boolean>;
 
 export type DeleteDischargeAction = (id: string) => void;
 export type UndoDischargeAction = (id: string) => void;
 export type ConvertDischargeToCmaAction = (id: string) => void;
 export type ConvertDischargeToTransferAction = (id: string) => void;
 
-export type AddTransferAction = (bedId: string, payload: TransferCommandPayload) => void;
+export type AddTransferAction = (
+  bedId: string,
+  payload: TransferCommandPayload
+) => void | Promise<boolean>;
 
 export type UpdateTransferAction = (
   id: string,

@@ -250,6 +250,29 @@ describe('indexedDbAdmissionResilience', () => {
     expect(telemetrySpy).not.toHaveBeenCalled();
   });
 
+  it('removes orphaned UPDATE_DAILY_RECORD syncQueue tasks atomically when deleting a day', async () => {
+    const record = DataFactory.createMockDailyRecord(DATE, {
+      lastUpdated: '2026-03-19T12:00:00.000Z',
+    });
+    await saveRecordStrict(record);
+    await indexedDbCore.hospitalDB.syncQueue.add({
+      opId: 'orphan-delete-op-1',
+      type: 'UPDATE_DAILY_RECORD',
+      status: 'PENDING',
+      payload: record,
+      timestamp: Date.now(),
+      retryCount: 0,
+      key: `daily:${DATE}`,
+    });
+
+    const deleteResult = await deleteRecordStrict(DATE);
+    expect(deleteResult.ok).toBe(true);
+    expect(await indexedDbCore.hospitalDB.dailyRecords.get(DATE)).toBeUndefined();
+    expect(
+      await indexedDbCore.hospitalDB.syncQueue.where('key').equals(`daily:${DATE}`).count()
+    ).toBe(0);
+  });
+
   it('does not emit indexeddb_get_error_logs telemetry when session changes mid-read', async () => {
     await saveErrorLog({
       id: 'err-1',

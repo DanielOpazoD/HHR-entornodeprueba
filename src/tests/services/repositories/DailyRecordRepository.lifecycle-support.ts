@@ -54,6 +54,7 @@ const { indexedDbFacadeMock, firestoreMock, logErrorMock } = vi.hoisted(() => ({
     getRecordFromFirestore: vi.fn(),
     getRecordFromFirestoreDetailed: vi.fn(),
     getAvailableDatesFromFirestore: vi.fn().mockResolvedValue([]),
+    getPreviousRecordDateFromFirestore: vi.fn().mockResolvedValue(null),
     saveNurseCatalogToFirestore: vi.fn(),
     saveTensCatalogToFirestore: vi.fn(),
     getNurseCatalogFromFirestore: vi.fn().mockResolvedValue([]),
@@ -122,6 +123,7 @@ vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
   getRecordFromFirestore: firestoreMock.getRecordFromFirestore,
   getRecordFromFirestoreDetailed: firestoreMock.getRecordFromFirestoreDetailed,
   getAvailableDatesFromFirestore: firestoreMock.getAvailableDatesFromFirestore,
+  getPreviousRecordDateFromFirestore: firestoreMock.getPreviousRecordDateFromFirestore,
   subscribeToRecord: firestoreMock.subscribeToRecord,
 }));
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({

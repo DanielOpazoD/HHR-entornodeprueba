@@ -158,7 +158,7 @@ describe('censusActionRuntimeController', () => {
   const dischargeState = { ...createInitialDischargeState(), bedId: 'R1', isOpen: true };
   const transferState = { ...createInitialTransferState(), bedId: 'R2', isOpen: true };
 
-  it('adds the joint discharge with its date and crib status', () => {
+  it('adds the joint discharge with its date and crib status', async () => {
     const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
     const data = {
       status: 'Vivo',
@@ -167,7 +167,7 @@ describe('censusActionRuntimeController', () => {
       type: 'Domicilio (Habitual)',
       dischargeTarget: 'both',
     } as const;
-    const result = executeDischargeController({
+    const result = await executeDischargeController({
       ...common,
       dischargeState: { ...dischargeState, clinicalCribStatus: 'Vivo' },
       data,
@@ -183,9 +183,9 @@ describe('censusActionRuntimeController', () => {
     expect(actions.updateDischarge).not.toHaveBeenCalled();
   });
 
-  it('edits only the discharge, retaining the form time and the diagnosis argument position', () => {
+  it('edits only the discharge, retaining the form time and the diagnosis argument position', async () => {
     const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
-    const result = executeDischargeController({
+    const result = await executeDischargeController({
       ...common,
       dischargeState: { ...dischargeState, bedId: null, recordId: 'd-1', time: '11:05' },
       data: { status: 'Fallecido', diagnosis: ' Diagnóstico actualizado ' },
@@ -205,7 +205,7 @@ describe('censusActionRuntimeController', () => {
     expect(actions.addDischarge).not.toHaveBeenCalled();
   });
 
-  it('adds a transfer using the selected destination, escort and date', () => {
+  it('adds a transfer using the selected destination, escort and date', async () => {
     const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
     const destination = {
       evacuationMethod: 'Avión comercial',
@@ -213,7 +213,7 @@ describe('censusActionRuntimeController', () => {
       transferEscort: 'Médico',
     } as const;
     const data = { time: '16:20', movementDate: '2026-02-15' };
-    const result = executeTransferController({
+    const result = await executeTransferController({
       ...common,
       transferState: { ...transferState, ...destination },
       data,
@@ -233,9 +233,9 @@ describe('censusActionRuntimeController', () => {
     [' Diagnóstico actualizado ', 'Diagnóstico actualizado'],
     ['   ', undefined],
     [undefined, 'Diagnóstico previo'],
-  ])('edits a transfer with diagnosis input %s', (diagnosis, expected) => {
+  ])('edits a transfer with diagnosis input %s', async (diagnosis, expected) => {
     const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
-    const result = executeTransferController({
+    const result = await executeTransferController({
       ...common,
       transferState: {
         ...transferState,
@@ -259,7 +259,7 @@ describe('censusActionRuntimeController', () => {
     });
   });
 
-  it('rejects both new movements while locked', () => {
+  it('rejects both new movements while locked', async () => {
     const stabilityRules = { ...unlockedRules, canPerformActions: false, lockReason: 'Bloqueado' };
     const actions = {
       addDischarge: vi.fn(),
@@ -269,10 +269,10 @@ describe('censusActionRuntimeController', () => {
     };
     const locked = { ok: false, error: { code: 'ACTIONS_LOCKED', message: 'Bloqueado' } };
     expect(
-      executeDischargeController({ ...common, stabilityRules, actions, dischargeState })
+      await executeDischargeController({ ...common, stabilityRules, actions, dischargeState })
     ).toEqual(locked);
     expect(
-      executeTransferController({ ...common, stabilityRules, actions, transferState })
+      await executeTransferController({ ...common, stabilityRules, actions, transferState })
     ).toEqual(locked);
     for (const write of Object.values(actions)) expect(write).not.toHaveBeenCalled();
   });
@@ -280,10 +280,10 @@ describe('censusActionRuntimeController', () => {
   it.each([
     [{ time: '2500' }, 'INVALID_TIME_FORMAT', 'time'],
     [{ type: 'Otra', typeOther: '   ' }, 'DISCHARGE_TYPE_OTHER_REQUIRED', 'typeOther'],
-  ] as const)('prevents discharge for %s', (data, code, field) => {
+  ] as const)('prevents discharge for %s', async (data, code, field) => {
     const actions = { addDischarge: vi.fn(), updateDischarge: vi.fn() };
     expect(
-      executeDischargeController({
+      await executeDischargeController({
         ...common,
         dischargeState,
         data: { status: 'Vivo', ...data },
@@ -305,10 +305,10 @@ describe('censusActionRuntimeController', () => {
       'TRANSFER_EVACUATION_METHOD_OTHER_REQUIRED',
       'evacuationMethodOther',
     ],
-  ] as const)('prevents transfer for %s', (patch, code, field) => {
+  ] as const)('prevents transfer for %s', async (patch, code, field) => {
     const actions = { addTransfer: vi.fn(), updateTransfer: vi.fn() };
     expect(
-      executeTransferController({
+      await executeTransferController({
         ...common,
         transferState: { ...transferState, ...patch },
         actions,
@@ -316,6 +316,31 @@ describe('censusActionRuntimeController', () => {
     ).toMatchObject({ ok: false, error: { code, field } });
     expect(actions.addTransfer).not.toHaveBeenCalled();
     expect(actions.updateTransfer).not.toHaveBeenCalled();
+  });
+
+  it('returns PERSISTENCE_FAILED when movement persistence resolves false', async () => {
+    const actions = {
+      addDischarge: vi.fn().mockResolvedValue(false),
+      updateDischarge: vi.fn(),
+      addTransfer: vi.fn().mockResolvedValue(false),
+      updateTransfer: vi.fn(),
+    };
+    expect(
+      await executeDischargeController({
+        ...common,
+        dischargeState,
+        data: { status: 'Vivo', time: '09:30' },
+        actions,
+      })
+    ).toMatchObject({ ok: false, error: { code: 'PERSISTENCE_FAILED' } });
+    expect(
+      await executeTransferController({
+        ...common,
+        transferState,
+        data: { time: '16:20' },
+        actions,
+      })
+    ).toMatchObject({ ok: false, error: { code: 'PERSISTENCE_FAILED' } });
   });
 });
 

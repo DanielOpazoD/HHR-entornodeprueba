@@ -1277,6 +1277,22 @@ describe('the save queue against its reference model', () => {
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
 
+  it('drains an offline bed correction after a lost diagnosis answer and a direct remote handoff write', async () => {
+    const m = await resetWorld();
+    await loseAnswer.run(m, {});
+    await writeOnA('handoffNovedadesNightShift').run(m, {});
+    await network(false).run(m, {});
+    await editOnB(BED_PATH).run(m, {});
+    await checkSettledAfterDrain(m);
+    expect(await readServer()).toMatchObject({
+      handoffNovedadesNightShift: 'A2',
+      beds: expect.objectContaining({
+        [BED]: expect.objectContaining({ pathology: 'B3' }),
+      }),
+    });
+    expect(await hospitalDB.syncQueue.count()).toBe(0);
+  });
+
   describe('an unrelated offline edit after a conflict', () => {
     let statusAfterEdit: SyncTask['status'];
     beforeAll(async () => {

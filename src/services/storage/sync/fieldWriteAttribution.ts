@@ -91,6 +91,7 @@ export const storedFieldWrites = (remoteData: Record<string, unknown>): FieldWri
   const revision = resolveOptionalBaseRevision(meta.revision);
   const stamp = stampOf(remoteData.lastUpdated);
   const serverStamped = stamp !== undefined && stamp === stampOf(meta.updatedAt);
+  const fenced = map.fenced === true;
   const current = revision !== undefined && resolveOptionalBaseRevision(map.revision) === revision;
   const incompleteThrough = resolveOptionalBaseRevision(map.incompleteThrough) ?? -1;
   const outsideBedsIncompleteThrough =
@@ -108,10 +109,11 @@ export const storedFieldWrites = (remoteData: Record<string, unknown>): FieldWri
           clientId: isRecord(writer) ? textOf(writer.clientId) : undefined,
           digest: textOf(entry.digest),
           credible:
-            serverStamped &&
             current &&
             written > incompleteThrough &&
-            (isBedTreePath(path) || written > outsideBedsIncompleteThrough),
+            (isBedTreePath(path)
+              ? serverStamped || (fenced && stamp !== undefined)
+              : serverStamped && written > outsideBedsIncompleteThrough),
         },
       ];
     }

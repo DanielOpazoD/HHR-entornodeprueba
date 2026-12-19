@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildPatient,
+  firestoreMock,
   mockDate,
   mockRecord,
   Repository,
@@ -58,6 +59,24 @@ describe('DailyRecordRepository reads', () => {
 
     expect(result.source).toBe('indexeddb');
     expect(result.compatibilityTier).toBe('local_runtime');
+    expect(result.record?.date).toBe('2024-12-31');
+  });
+
+  it('prefers a newer remote previous day over a stale local IndexedDB day when online', async () => {
+    vi.mocked(idbRecordService.getPreviousDayRecord).mockResolvedValue({
+      ...mockRecord,
+      date: '2024-12-28',
+    });
+    firestoreMock.getPreviousRecordDateFromFirestore.mockResolvedValueOnce('2024-12-31');
+    vi.mocked(idbRecordService.getRecordForDateStrict).mockResolvedValueOnce(null);
+    vi.mocked(firestoreService.getRecordFromFirestore).mockResolvedValueOnce({
+      ...mockRecord,
+      date: '2024-12-31',
+    });
+
+    const result = await Repository.getPreviousDayWithMeta(mockDate);
+
+    expect(result.source).toBe('firestore');
     expect(result.record?.date).toBe('2024-12-31');
   });
 

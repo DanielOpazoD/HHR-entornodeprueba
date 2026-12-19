@@ -456,14 +456,13 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
       notaGuardada: 'NOCHE BASE',
     },
   },
-  // Disagree: kept on this computer and in its queue, yet the census shows it only after a read.
   'un evento clínico sin servidor configurado: solo en este equipo': {
     from: 'usePatchDailyRecordMutation.ts onSuccess (solo local)',
     patch: EVENT_PATCH,
     read: shownEvents,
     arrange: () => (server.enabled = false),
     expected: {
-      vista: 'vuelve al valor anterior',
+      vista: 'conserva la edición',
       cuadro: 'local',
       aviso:
         'Cambio sólo local: La actualización quedó guardada en este dispositivo, sin confirmación del servidor.',

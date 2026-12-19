@@ -75,7 +75,7 @@ export const usePatientDischarges = (
   const addDischarge: AddDischargeAction = useCallback(
     (bedId, payload) => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const resolution = resolveAddDischargeMovement({
         record: currentRecord,
         bedId,
@@ -84,7 +84,7 @@ export const usePatientDischarges = (
         createEmptyPatient,
         provenance: buildManualMovementProvenanceSeed(actor),
       });
-      void executeMovementCreation({
+      return executeMovementCreation({
         kind: 'discharge',
         bedId,
         resolution,
@@ -92,9 +92,12 @@ export const usePatientDischarges = (
         onSuccess: value => {
           logDischargeEntries(value.auditEntries, currentRecord.date);
         },
-      }).catch(error => {
-        logDischargePersistenceFailure('create', error);
-      });
+      })
+        .then(() => true)
+        .catch(error => {
+          logDischargePersistenceFailure('create', error);
+          return false;
+        });
     },
     [actor, executeMovementCreation, logDischargeEntries, recordRef]
   );
@@ -102,9 +105,9 @@ export const usePatientDischarges = (
   const updateDischarge: UpdateDischargeAction = useCallback(
     (id, status, dischargeType, dischargeTypeOther, time, movementDate, ieehData, diagnosis) => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const previous = currentRecord.discharges.find(discharge => discharge.id === id);
-      void executeMovementMutation(recordToMutate =>
+      return executeMovementMutation(recordToMutate =>
         resolveUpdateDischargeMovement({
           record: recordToMutate,
           id,
@@ -137,9 +140,11 @@ export const usePatientDischarges = (
               logDischargeAuditFailure('diagnosis_change', error);
             }
           }
+          return true;
         })
         .catch(error => {
           logDischargePersistenceFailure('update', error);
+          return false;
         });
     },
     [executeMovementMutation, logDischargeDiagnosisChange, recordRef]
