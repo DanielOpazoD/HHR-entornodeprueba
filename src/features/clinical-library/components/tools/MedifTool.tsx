@@ -12,7 +12,8 @@ import {
   MEDIF_STAMP_RECT,
   MEDIF_TEMPLATE_URL,
 } from '../../services/medifPdf';
-import { ClinicalFormSignatureField, useSicSignature } from './forms/SicSignatureField';
+import { useDocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
+import { ClinicalFormSignatureField } from './forms/SicSignatureField';
 import type { ToolComponentProps } from './ToolFrame';
 import { MedifEditor } from './medif/MedifEditor';
 
@@ -51,7 +52,7 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
       })),
     [options]
   );
-  const signature = useSicSignature(uid);
+  const signature = useDocumentSignatureSelection(uid);
   const [placement, setPlacement] = useState<NormalizedSignaturePlacement | null>(null);
 
   const resolvePdfAssets = () => {

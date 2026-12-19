@@ -38,7 +38,7 @@ export interface UseLabViewerReturn {
   analysisData: LabAnalysisData | null;
   analysisView: AnalysisViewTab;
   selectPatient: (rut: string) => void;
-  search: () => Promise<void>;
+  search: (rutOverride?: string) => Promise<void>;
   openPdf: (exam: SyslabExamItem) => void;
   closePdf: () => void;
   reset: () => void;
@@ -124,12 +124,15 @@ export const useLabViewer = (
     [cancelPdfDownload, resetAnalysis, resetSelection, selectQueryPatient]
   );
 
-  const search = useCallback(async () => {
-    cancelPdfDownload();
-    resetSelection();
-    resetAnalysis();
-    await runSearch();
-  }, [cancelPdfDownload, resetAnalysis, resetSelection, runSearch]);
+  const search = useCallback(
+    async (rutOverride?: string) => {
+      cancelPdfDownload();
+      resetSelection();
+      resetAnalysis();
+      await runSearch(rutOverride);
+    },
+    [cancelPdfDownload, resetAnalysis, resetSelection, runSearch]
+  );
 
   const reset = useCallback(() => {
     cancelPdfDownload();

@@ -1,5 +1,7 @@
 // TypeSafe System One Choice API, verified against docs.typesafe.ai/api and
 // /primitives/choice on 2026-09-23. No model output can write a patient.
+const { readResponseWithinLimit } = require('../http/santiagoHttpBoundary');
+
 const MODEL = 'jev-1.13.0';
 const ENDPOINT = 'https://api.typesafe.ai/v1/systemone';
 const PROMPT_VERSION = 'hhr-specialty-choice-v2';
@@ -177,27 +179,9 @@ const validateResponse = payload => {
  * @returns {Promise<unknown>}
  */
 const readBoundedResponse = async response => {
-  if (!response.body?.getReader) {
-    const text = await response.text();
-    if (Buffer.byteLength(text) > 64 * 1024) throw new JevAdapterError('JEV_RESPONSE_TOO_LARGE');
-    return JSON.parse(text);
-  }
-  const reader = response.body.getReader();
-  /** @type {Buffer[]} */
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > 64 * 1024) throw new JevAdapterError('JEV_RESPONSE_TOO_LARGE');
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const bytes = await readResponseWithinLimit(response, 64 * 1024);
+  if (!bytes) throw new JevAdapterError('JEV_RESPONSE_TOO_LARGE');
+  return JSON.parse(bytes.toString('utf8'));
 };
 
 /**
@@ -220,6 +204,7 @@ const evaluateWithJev = async (request, { apiKey, fetchImpl = fetch } = {}) => {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
+      redirect: 'error',
       signal: AbortSignal.timeout(8000),
     });
   } catch {

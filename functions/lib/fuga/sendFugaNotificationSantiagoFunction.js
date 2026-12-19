@@ -12,9 +12,8 @@ const {
   DEFAULT_FUGA_EMAIL_DOMAINS,
   EMAIL_ADDRESS_REGEX,
   MAX_EMAIL_RECIPIENTS,
+  assertAllowedMailRecipients,
   createConfiguredRecipientListLoader,
-  evaluateRecipientPolicy,
-  resolveAllowedDomains,
   validateRecipientList,
 } = require('../mail/recipientPolicy');
 
@@ -192,28 +191,17 @@ const createSendFugaNotificationSantiagoHandler = ({
       return res.status(400).json({ error: recipientValidation.error });
     }
 
-    if (!isAdminRole(auth.role)) {
-      const allowedDomains = resolveAllowedDomains(
-        env,
-        'FUGA_EMAIL_ALLOWED_DOMAINS',
-        DEFAULT_FUGA_EMAIL_DOMAINS
-      );
-      const allowedExactEmails = new Set([
-        ...normalizeRecipientList(env?.FUGA_PSYCHIATRY_RECIPIENTS),
-        ...(await loadConfiguredListEmails()),
-      ]);
-      const policy = evaluateRecipientPolicy({
-        recipients: recipientValidation.recipients,
-        role: auth.role,
-        allowedDomains,
-        allowedExactEmails,
-      });
-      if (!policy.allowed) {
-        return res.status(403).json({
-          error:
-            'Uno o más destinatarios no pertenecen a listas ni dominios institucionales autorizados. Solicita autorización a un administrador.',
-        });
-      }
+    const recipientPolicy = await assertAllowedMailRecipients({
+      recipients: recipientValidation.recipients,
+      role: auth.role,
+      env,
+      envKey: 'FUGA_EMAIL_ALLOWED_DOMAINS',
+      defaultDomains: DEFAULT_FUGA_EMAIL_DOMAINS,
+      extraExactEmails: normalizeRecipientList(env?.FUGA_PSYCHIATRY_RECIPIENTS),
+      loadConfiguredListEmails,
+    });
+    if (!recipientPolicy.allowed) {
+      return res.status(403).json({ error: recipientPolicy.error });
     }
 
     const subject = `Notificación de fuga paciente ${payload.patientName} - ${formatDateDDMMYYYY(payload.recordDate)}`;

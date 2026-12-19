@@ -22,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
   updateDoc: vi.fn().mockResolvedValue(undefined),
   deleteDoc: vi.fn().mockResolvedValue(undefined),
   getDocs: vi.fn(),
+  limit: vi.fn(),
   query: vi.fn(),
   orderBy: vi.fn(),
   onSnapshot: vi.fn(),

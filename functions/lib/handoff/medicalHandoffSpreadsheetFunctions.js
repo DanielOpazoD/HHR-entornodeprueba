@@ -1,9 +1,12 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { requireAuthenticatedEmail } = require('../auth/authPolicies');
 const { canWriteDailyRecordRole } = require('../auth/rolePredicates');
+const { isPlainObject } = require('../runtime/plainValue');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
+const { readResponseWithinLimit } = require('../http/santiagoHttpBoundary');
 
 const MAX_ROWS = 80;
+const MAX_GATEWAY_RESPONSE_BYTES = 256 * 1024;
 const APPS_SCRIPT_TIMEOUT_MS = 50_000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STABLE_KEY_PATTERN = /^[A-Za-z0-9:._-]+$/;
@@ -45,8 +48,6 @@ const FIELD_LIMITS = Object.freeze({
   specialty: 120,
   treatingPhysician: 180,
 });
-
-const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const parseTextField = (value, fieldName, { required = false } = {}) => {
   if (typeof value !== 'string') {
@@ -268,7 +269,9 @@ const createMedicalHandoffSpreadsheetFunctions = ({
 
     let gatewayResponse;
     try {
-      gatewayResponse = JSON.parse(await response.text());
+      const bytes = await readResponseWithinLimit(response, MAX_GATEWAY_RESPONSE_BYTES);
+      if (!bytes) throw new Error('gateway_response_too_large');
+      gatewayResponse = JSON.parse(bytes.toString('utf8'));
     } catch (_error) {
       auditFailure('invalid_response');
       throw new HttpsError('unavailable', 'Google Sheets devolvió una respuesta inesperada.');

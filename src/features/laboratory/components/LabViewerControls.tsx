@@ -22,7 +22,7 @@ interface LabViewerControlsProps {
   selectedRut: string;
   isLoading: boolean;
   onPatientChange: (rut: string) => void;
-  onSearch: () => void;
+  onSearch: (rutOverride?: string) => void;
 }
 
 export const LabViewerControls: React.FC<LabViewerControlsProps> = ({
@@ -39,8 +39,7 @@ export const LabViewerControls: React.FC<LabViewerControlsProps> = ({
     const trimmed = manualRut.trim();
     if (!trimmed) return;
     onPatientChange(trimmed);
-    // Trigger search after setting the RUT
-    setTimeout(() => onSearch(), 50);
+    onSearch(trimmed);
   }, [manualRut, onPatientChange, onSearch]);
 
   const handleManualKeyDown = useCallback(
@@ -74,7 +73,7 @@ export const LabViewerControls: React.FC<LabViewerControlsProps> = ({
           </select>
         </div>
         <button
-          onClick={onSearch}
+          onClick={() => onSearch()}
           disabled={!selectedRut || isLoading}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm shadow-teal-600/20 transition-all hover:bg-teal-700 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
         >

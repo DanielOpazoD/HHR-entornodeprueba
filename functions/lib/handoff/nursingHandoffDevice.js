@@ -15,7 +15,8 @@ const { SANTIAGO_REGION, createSantiagoCallable } = require('../runtime/santiago
 const { isAdminOrHospitalNurseRole, isAdminRole } = require('../auth/rolePredicates');
 const { createEpisodeRadiology } = require('../mmrad/episodeRadiology');
 const { createEpisodeLabBridge } = require('../laboratory/episodeLabBridge');
-const { createLabRateLimiter, labProxySecrets } = require('../laboratory/labProxySantiago');
+const { createSlidingRateLimiter } = require('../http/santiagoHttpBoundary');
+const { labProxySecrets } = require('../laboratory/labProxySantiago');
 const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const { createEpisodeLabs } = require('./episodeLabs');
 const { createHandler } = require('./nursingHandoffExtension');
@@ -350,7 +351,7 @@ function createNursingHandoffDeviceFunctions(deps, env = process.env) {
   )
     return {};
   const { operate, register } = createDeviceHandoffHandlers(deps);
-  const isDeviceRateLimited = createLabRateLimiter(DEVICE_HANDOFF_RATE_LIMIT_PER_MINUTE);
+  const isDeviceRateLimited = createSlidingRateLimiter(DEVICE_HANDOFF_RATE_LIMIT_PER_MINUTE);
   return {
     registerNursingHandoffDeviceSantiago: createSantiagoCallable(register, {
       memory: '256MiB',

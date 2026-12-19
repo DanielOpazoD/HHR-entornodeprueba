@@ -1,4 +1,4 @@
-import { buildSortableLocalTimestamp, parseStrictIsoInstant } from './localTimestamp';
+import { buildSortableLocalTimestamp, parseStrictIsoInstant } from '@/utils/strictIsoInstant';
 import { clinicalWallTimestamp } from '@/utils/clinicalTimeFormat';
 
 /** Converts an absolute instant to the sortable wall clock used by Rayen's Rapa Nui reports. */

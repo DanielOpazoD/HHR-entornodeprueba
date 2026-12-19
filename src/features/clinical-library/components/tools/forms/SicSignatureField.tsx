@@ -2,10 +2,9 @@ import React, { Suspense, useState } from 'react';
 import { Move, RotateCcw, Settings2 } from 'lucide-react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import type { PdfSignaturePositionTarget } from '@/components/shared/PdfSignaturePositionerModal';
-import {
-  useDocumentSignatureSelection,
-  type DocumentSignatureAssetSlot,
-  type DocumentSignatureSelection,
+import type {
+  DocumentSignatureAssetSlot,
+  DocumentSignatureSelection,
 } from '@/hooks/useDocumentSignatureSelection';
 import type { NormalizedSignaturePlacement } from '@/utils/signaturePlacementUtils';
 
@@ -13,10 +12,6 @@ const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/User
 const PdfSignaturePositionerModal = lazyWithRetry(
   () => import('@/components/shared/PdfSignaturePositionerModal')
 );
-
-/** Backwards-compatible hook alias for signature + stamp selection on clinical forms. */
-export const useSicSignature = (uid: string | null): DocumentSignatureSelection =>
-  useDocumentSignatureSelection(uid);
 
 interface AssetRowProps {
   slot: DocumentSignatureAssetSlot;

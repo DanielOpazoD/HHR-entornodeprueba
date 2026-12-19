@@ -14,7 +14,7 @@
 import { resolveClinicalDayForDateTime } from '@/utils/clinicalDayAdmissionUtils';
 import { mainlandWallClockInstant } from '@/utils/clinicalTimeFormat';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
-import { buildSortableLocalTimestamp } from './localTimestamp';
+import { buildSortableLocalTimestamp } from '@/utils/strictIsoInstant';
 
 export interface StatisticalEgresoStamp {
   /** HHR clinical census day (YYYY-MM-DD), after the 08:00/09:00 handoff rule. */

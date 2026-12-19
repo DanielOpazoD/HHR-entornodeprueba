@@ -143,6 +143,7 @@ const readDatabaseMetadata = async firestore => {
   )}/databases/${encodeURIComponent(String(firestoreMeta.databaseId || ''))}`;
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
+    redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
@@ -174,8 +175,22 @@ const readRestoreBackup = async (firestore, ref, backupId, now) =>
       /** @type {RestoreEpisodeDocument[]} */
       const docs = [];
       const episodeBackupIds = Array.isArray(data.episodeBackupIds) ? data.episodeBackupIds : [];
-      for (const id of episodeBackupIds) {
-        const piece = await transaction.get(ref.collection('conflictSnapshots').doc(String(id)));
+      const episodeRefs = episodeBackupIds.map(id =>
+        ref.collection('conflictSnapshots').doc(String(id))
+      );
+      const txWithBatch =
+        /** @type {typeof transaction & { getAll?: (...refs: unknown[]) => Promise<unknown[]> }} */ (
+          transaction
+        );
+      const pieces =
+        episodeRefs.length === 0
+          ? []
+          : typeof txWithBatch.getAll === 'function'
+            ? /** @type {Awaited<ReturnType<typeof transaction.get>>[]} */ (
+                await txWithBatch.getAll(...episodeRefs)
+              )
+            : await Promise.all(episodeRefs.map(pieceRef => transaction.get(pieceRef)));
+      for (const piece of pieces) {
         const value = piece.data();
         if (
           !piece.exists ||

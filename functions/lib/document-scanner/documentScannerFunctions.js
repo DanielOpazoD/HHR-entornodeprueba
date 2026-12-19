@@ -215,11 +215,28 @@ const createSubmitScannedDocumentHandler =
     }
   };
 
+const ACTIVE_SCANNER_QUEUE_STATES = [
+  'pending_eloisa',
+  'uploading',
+  'cleanup_pending',
+  'purge_pending',
+];
+const MAX_LIST_SCANNED_DOCUMENTS = 200;
+
 const createListScannedDocumentsHandler =
   ({ firestore, storage, resolveRoleForEmail }) =>
   async (_data, context) => {
     await requireAllowedClinician(context, resolveRoleForEmail);
-    const snapshot = await getQueueRef(firestore).get();
+    const queueRef = getQueueRef(firestore);
+    const activeQuery =
+      typeof queueRef.where === 'function'
+        ? queueRef.where('state', 'in', ACTIVE_SCANNER_QUEUE_STATES)
+        : queueRef;
+    const boundedQuery =
+      typeof activeQuery.limit === 'function'
+        ? activeQuery.limit(MAX_LIST_SCANNED_DOCUMENTS)
+        : activeQuery;
+    const snapshot = await boundedQuery.get();
     const records = [];
     const cleanupCandidates = [];
     const confirmedPurgeCandidates = [];

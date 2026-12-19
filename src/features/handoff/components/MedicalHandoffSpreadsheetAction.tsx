@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileSpreadsheet, LoaderCircle } from 'lucide-react';
 
 import { useNotification } from '@/context/UIContext';
@@ -13,6 +13,7 @@ import {
   type OpenMedicalHandoffSpreadsheetResult,
 } from '@/features/handoff/services/medicalHandoffSpreadsheetService';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { getErrorMessage } from '@/types/valueTypes';
 import type { BedDefinition } from '@/types/domain/beds';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
@@ -36,6 +37,13 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
 }) => {
   const { success, error } = useNotification();
   const [isLoading, setIsLoading] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const { date } = record;
   const hasPatients = visibleBeds.some(bed => isExportableHandoffPatient(record.beds[bed.id]));
   const buildRows = useCallback(
@@ -63,6 +71,7 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
       return;
     }
 
+    const isCurrentSession = sessionEpochGuard();
     const pendingWindow = defaultBrowserWindowRuntime.open('about:blank', '_blank');
     if (pendingWindow) {
       pendingWindow.opener = null;
@@ -72,6 +81,10 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
     setIsLoading(true);
     try {
       const result = await openSpreadsheet({ date, rows });
+      if (!isCurrentSession() || !mountedRef.current) {
+        pendingWindow?.close();
+        return;
+      }
       setOpened({ source: buildRows, url: result.spreadsheetUrl });
       if (pendingWindow && !pendingWindow.closed) {
         pendingWindow.location.replace(result.spreadsheetUrl);
@@ -90,13 +103,14 @@ export const MedicalHandoffSpreadsheetAction: React.FC<MedicalHandoffSpreadsheet
       );
     } catch (caughtError) {
       pendingWindow?.close();
+      if (!isCurrentSession() || !mountedRef.current) return;
       error(
         'No se pudo abrir la planilla',
         getErrorMessage(caughtError) ||
           'Revisa la configuración institucional e intenta nuevamente.'
       );
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current) setIsLoading(false);
     }
   };
 

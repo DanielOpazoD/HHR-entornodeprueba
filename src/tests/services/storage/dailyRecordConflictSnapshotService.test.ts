@@ -20,6 +20,12 @@ vi.mock('firebase/firestore', async () => {
     doc: vi.fn((parent: unknown, id: string) => ({ kind: 'doc', parent, id })),
     getDoc: (...args: unknown[]) => mockGetDoc(...args),
     getDocs: (...args: unknown[]) => mockGetDocs(...args),
+    limit: vi.fn((count: number) => ({ kind: 'limit', count })),
+    query: vi.fn((target: unknown, ...constraints: unknown[]) => ({
+      kind: 'query',
+      target,
+      constraints,
+    })),
     Timestamp: MockTimestamp,
     writeBatch: vi.fn(() => ({ set: mockBatchSet, commit: mockBatchCommit })),
   };

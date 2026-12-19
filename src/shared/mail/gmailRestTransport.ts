@@ -141,6 +141,7 @@ export const sendGmailRestMessage = async ({
       refresh_token: credentials.refreshToken,
       grant_type: 'refresh_token',
     }),
+    redirect: 'error',
     ...(signal ? { signal } : {}),
   });
   if (!tokenResponse.ok) {
@@ -161,6 +162,7 @@ export const sendGmailRestMessage = async ({
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ raw }),
+    redirect: 'error',
     ...(signal ? { signal } : {}),
   });
   if (!sendResponse.ok) {

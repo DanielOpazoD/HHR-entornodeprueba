@@ -113,11 +113,15 @@ export const usePrescriptionUploadController = ({
   const compressedRef = useRef<CompressedPrescriptionImageBundle | null>(null);
   const mountedRef = useRef(true);
   const compressionRequestIdRef = useRef(0);
+  const patientOptionsRequestIdRef = useRef(0);
+  const loadedOptionsPinKeyRef = useRef<string | null>(null);
+  const isSubmittingRef = useRef(false);
   const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
   const [hasCompressedImage, setHasCompressedImage] = useState(false);
   const pinRef = useRef<string | null>(null);
 
   const loadPatientOptions = useCallback(async () => {
+    const requestId = ++patientOptionsRequestIdRef.current;
     setPatientOptionsPhase('loading');
     setPatientOptionsError(null);
     try {
@@ -125,11 +129,14 @@ export const usePrescriptionUploadController = ({
         pin: pinRef.current ?? undefined,
         date: todayIso(),
       });
+      if (!mountedRef.current || patientOptionsRequestIdRef.current !== requestId) return;
+      loadedOptionsPinKeyRef.current = pinRef.current ?? '__auth__';
       setPatientOptions(result.patientOptions);
       setPatientOptionsSourceDate(result.sourceDate ?? result.date);
       setIsPatientOptionsFallbackFromPreviousDay(Boolean(result.isFallbackFromPreviousDay));
       setPatientOptionsPhase('ready');
     } catch (error) {
+      if (!mountedRef.current || patientOptionsRequestIdRef.current !== requestId) return;
       setPatientOptions([]);
       setPatientOptionsSourceDate(null);
       setIsPatientOptionsFallbackFromPreviousDay(false);
@@ -142,6 +149,8 @@ export const usePrescriptionUploadController = ({
 
   useEffect(() => {
     if (phase !== 'ready') return;
+    const currentPinKey = pinRef.current ?? '__auth__';
+    if (loadedOptionsPinKeyRef.current === currentPinKey) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (!cancelled) void loadPatientOptions();
@@ -188,10 +197,13 @@ export const usePrescriptionUploadController = ({
     setErrorMessage(null);
     try {
       await validatePrescriptionAccessPin({ pin });
+      if (!mountedRef.current) return;
       pinRef.current = pin;
+      loadedOptionsPinKeyRef.current = null;
       setReadonlyViewerAccessPin(pin);
       setPhase('ready');
     } catch (error) {
+      if (!mountedRef.current) return;
       setErrorMessage(resolveClinicalErrorMessage(error, 'No se pudo validar el PIN. Reintenta.'));
     }
   }, []);
@@ -234,6 +246,7 @@ export const usePrescriptionUploadController = ({
   );
 
   const submitForm = useCallback(async () => {
+    if (isSubmittingRef.current) return;
     setErrorMessage(null);
     const compressed = compressedRef.current;
     if (!compressed) {
@@ -255,6 +268,7 @@ export const usePrescriptionUploadController = ({
       return;
     }
 
+    isSubmittingRef.current = true;
     setPhase('uploading');
     try {
       const result = await submitPrescriptionPhoto({
@@ -271,11 +285,15 @@ export const usePrescriptionUploadController = ({
         fullImageWidth: compressed.full.width,
         fullImageHeight: compressed.full.height,
       });
+      if (!mountedRef.current) return;
       setLastResult(result);
       setPhase('success');
     } catch (error) {
+      if (!mountedRef.current) return;
       setErrorMessage(resolveClinicalErrorMessage(error, 'No se pudo subir la receta. Reintenta.'));
       setPhase('error');
+    } finally {
+      isSubmittingRef.current = false;
     }
   }, [patientOptions, values]);
 

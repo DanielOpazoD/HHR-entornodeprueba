@@ -4,6 +4,7 @@ import type {
   RayenClinicalEnrichmentRolloutRecommendation,
   RayenClinicalEnrichmentRolloutSummary,
 } from '@/features/admin/types/functionsTelemetry';
+import { TelemetryRolloutCard, type TelemetryRolloutBadge } from './TelemetryRolloutCard';
 
 interface Props {
   summary: RayenClinicalEnrichmentRolloutSummary;
@@ -11,7 +12,7 @@ interface Props {
 
 const recommendationCopy: Record<
   RayenClinicalEnrichmentRolloutRecommendation,
-  { label: string; tone: string; icon: React.ReactNode }
+  TelemetryRolloutBadge
 > = {
   insufficient_data: {
     label: 'Sin evidencia del lote',
@@ -30,53 +31,35 @@ const recommendationCopy: Record<
   },
 };
 
-const Metric: React.FC<{ label: string; value: number }> = ({ label, value }) => (
-  <div className="rounded-lg border border-current/10 bg-white/70 px-3 py-2">
-    <div className="text-[11px] uppercase font-semibold opacity-70">{label}</div>
-    <div className="text-lg font-bold leading-tight">{value}</div>
-  </div>
-);
-
-export const RayenClinicalEnrichmentRolloutCard: React.FC<Props> = ({ summary }) => {
-  const recommendation = recommendationCopy[summary.recommendation];
-
-  return (
-    <section className={`rounded-2xl shadow-sm border p-4 mb-6 ${recommendation.tone}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Gauge size={18} />
-            <h2 className="text-sm font-bold uppercase tracking-wide">
-              Lote clínico transaccional
-            </h2>
-          </div>
-          <p className="mt-1 text-xs opacity-75">
-            Monitoreo de ejecuciones transaccionales. Un fallo o una paridad no confirmada reinicia
-            la racha sin borrar la auditoría.
-            {summary.parityContractVersion > 0
-              ? ` Evidencia del contrato v${summary.parityContractVersion}.`
-              : ''}
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-2 self-start rounded-lg bg-white/75 px-3 py-1.5 text-xs font-bold">
-          {recommendation.icon}
-          {recommendation.label}
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 text-sm">
-        <Metric label="Racha OK" value={summary.cleanEnforcedWrites} />
-        <Metric label="Horas limpias" value={summary.cleanEvidenceHours} />
-        <Metric label="Enforced" value={summary.enforcedWrites} />
-        <Metric label="Fallas" value={summary.failureCount} />
-        <Metric label="Bloqueos" value={summary.blockedCount} />
-        <Metric label="Permisos denegados" value={summary.permissionDeniedCount} />
-        <Metric label="Horas auditadas" value={summary.evidenceHours} />
-      </div>
+export const RayenClinicalEnrichmentRolloutCard: React.FC<Props> = ({ summary }) => (
+  <TelemetryRolloutCard
+    title="Lote clínico transaccional"
+    titleIcon={<Gauge size={18} />}
+    description={
+      <>
+        Monitoreo de ejecuciones transaccionales. Un fallo o una paridad no confirmada reinicia la
+        racha sin borrar la auditoría.
+        {summary.parityContractVersion > 0
+          ? ` Evidencia del contrato v${summary.parityContractVersion}.`
+          : ''}
+      </>
+    }
+    badge={recommendationCopy[summary.recommendation]}
+    gridClassName="grid-cols-2 md:grid-cols-4 lg:grid-cols-6"
+    metrics={[
+      { label: 'Racha OK', value: summary.cleanEnforcedWrites },
+      { label: 'Horas limpias', value: summary.cleanEvidenceHours },
+      { label: 'Enforced', value: summary.enforcedWrites },
+      { label: 'Fallas', value: summary.failureCount },
+      { label: 'Bloqueos', value: summary.blockedCount },
+      { label: 'Permisos denegados', value: summary.permissionDeniedCount },
+      { label: 'Horas auditadas', value: summary.evidenceHours },
+    ]}
+    footer={
       <p className="mt-2 text-xs opacity-70">
         La racha muestra ejecuciones sin fallos; los demás contadores conservan la auditoría del
         contrato.
       </p>
-    </section>
-  );
-};
+    }
+  />
+);

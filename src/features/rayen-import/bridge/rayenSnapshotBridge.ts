@@ -7,7 +7,7 @@ import {
   type RayenSyncBundle,
 } from '../contracts/rayenSnapshot';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
-import { parseStrictIsoInstant } from '../mapping/localTimestamp';
+import { parseStrictIsoInstant } from '@/utils/strictIsoInstant';
 
 export const RAYEN_IMPORT_MESSAGE_TYPE = 'HHR_RAYEN_CENSUS_SNAPSHOT';
 export const RAYEN_IMPORT_ERROR_MESSAGE_TYPE = 'HHR_RAYEN_IMPORT_ERROR';

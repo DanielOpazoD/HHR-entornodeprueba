@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FlaskConical } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -6,7 +6,9 @@ import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
 import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import type { CensusLabPatient } from '@/features/laboratory/census-inbox';
+import { buildCensusLaboratoryCohort } from '@/features/census/controllers/censusLaboratoryController';
+import type { UnifiedBedRow } from '@/features/census/types/censusTableTypes';
+import type { PatientData } from '@/types/domain/patient';
 import type { CensusLabDateRange } from '@/shared/contracts/censusLaboratory';
 
 const Inbox = lazyWithRetry(() =>
@@ -16,12 +18,12 @@ const Inbox = lazyWithRetry(() =>
 );
 
 export const CensusLaboratoryMenuEntry = ({
-  patients,
-  excluded,
+  unifiedRows,
+  beds,
   censusDate,
 }: {
-  patients: CensusLabPatient[];
-  excluded: number;
+  unifiedRows: readonly UnifiedBedRow[];
+  beds: Record<string, PatientData>;
   censusDate: string;
 }) => {
   const target = useCensusToolbarMenuTarget();
@@ -30,6 +32,11 @@ export const CensusLaboratoryMenuEntry = ({
   const scope = `${currentUser?.uid}:${currentUser?.role}:${epoch}:${censusDate}`;
   const [opened, setOpened] = useState<string | null>(null);
   const [period, setPeriod] = useState<{ scope: string; range?: CensusLabDateRange } | null>(null);
+  const isOpen = opened === scope;
+  const cohort = useMemo(
+    () => (isOpen ? buildCensusLaboratoryCohort(unifiedRows, beds, censusDate) : null),
+    [isOpen, unifiedRows, beds, censusDate]
+  );
   return (
     <>
       {target &&
@@ -46,7 +53,7 @@ export const CensusLaboratoryMenuEntry = ({
           </button>,
           target
         )}
-      {opened === scope && (
+      {isOpen && cohort && (
         <Suspense
           fallback={
             <p role="status">
@@ -56,8 +63,8 @@ export const CensusLaboratoryMenuEntry = ({
           }
         >
           <Inbox
-            patients={patients}
-            excluded={excluded}
+            patients={cohort.patients}
+            excluded={cohort.excluded}
             censusDate={censusDate}
             dateRange={period?.scope === scope ? period.range : undefined}
             onDateRangeChange={range => setPeriod({ scope, range })}

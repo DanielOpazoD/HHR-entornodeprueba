@@ -62,14 +62,47 @@ const createClinicalAiSantiagoHandler = ({
     return resolveClinicalAIProviderConfig({ env, action, routingConfig });
   };
 
-  const handleAdminStatus = async (req, res) => {
-    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+  /**
+   * @param {any} req
+   * @param {any} res
+   * @param {{
+   *   method: string,
+   *   allowedRoles: ReadonlySet<string>,
+   *   limiter?: ((key: string, now?: number) => boolean) | null,
+   *   wrapAuthError?: (error: string) => unknown,
+   * }} options
+   */
+  const guardRoute = async (
+    req,
+    res,
+    { method, allowedRoles, limiter = null, wrapAuthError = error => ({ error }) }
+  ) => {
+    if (req.method !== method) {
+      res.status(405).json({ error: 'Method not allowed' });
+      return null;
+    }
     const auth = await authenticateSantiagoRequest(req, {
       verifyIdToken,
       resolveRoleForEmail,
-      allowedRoles: ADMIN_ONLY_ROLES,
+      allowedRoles,
     });
-    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+    if (!auth.ok) {
+      res.status(auth.status).json(wrapAuthError(auth.error));
+      return null;
+    }
+    if (limiter && limiter(resolveRequestClientKey(req, auth.uid))) {
+      res
+        .status(429)
+        .set({ 'Retry-After': '60' })
+        .json({ error: 'Demasiadas solicitudes. Reintenta en un minuto.' });
+      return null;
+    }
+    return auth;
+  };
+
+  const handleAdminStatus = async (req, res) => {
+    const auth = await guardRoute(req, res, { method: 'GET', allowedRoles: ADMIN_ONLY_ROLES });
+    if (!auth) return undefined;
     return res.status(200).json({
       providers: listClinicalAIProviderAvailability(env).map(({ provider, configured, model }) => ({
         provider,
@@ -80,13 +113,12 @@ const createClinicalAiSantiagoHandler = ({
   };
 
   const handleAdminTest = async (req, res) => {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    const auth = await authenticateSantiagoRequest(req, {
-      verifyIdToken,
-      resolveRoleForEmail,
+    const auth = await guardRoute(req, res, {
+      method: 'POST',
       allowedRoles: ADMIN_ONLY_ROLES,
+      wrapAuthError: message => ({ ok: false, message }),
     });
-    if (!auth.ok) return res.status(auth.status).json({ ok: false, message: auth.error });
+    if (!auth) return undefined;
     const body = parseSantiagoJsonBody(req, 16_000);
     if (!body.ok) return res.status(body.status).json({ ok: false, message: body.error });
     const { action, provider, model } = body.value;
@@ -136,19 +168,12 @@ const createClinicalAiSantiagoHandler = ({
   };
 
   const handleCie10Search = async (req, res) => {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    const auth = await authenticateSantiagoRequest(req, {
-      verifyIdToken,
-      resolveRoleForEmail,
+    const auth = await guardRoute(req, res, {
+      method: 'POST',
       allowedRoles: CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
+      limiter: limiters.cie10,
     });
-    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-    if (limiters.cie10(resolveRequestClientKey(req, auth.uid))) {
-      return res
-        .status(429)
-        .set({ 'Retry-After': '60' })
-        .json({ error: 'Demasiadas solicitudes. Reintenta en un minuto.' });
-    }
+    if (!auth) return undefined;
     const providerConfig = await resolveProvider('cie10_search');
     if (!providerConfig) {
       return res.status(200).json({ available: false, results: [], message: 'AI not configured' });
@@ -209,19 +234,12 @@ const createClinicalAiSantiagoHandler = ({
   };
 
   const handleClinicalDocumentImport = async (req, res) => {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    const auth = await authenticateSantiagoRequest(req, {
-      verifyIdToken,
-      resolveRoleForEmail,
+    const auth = await guardRoute(req, res, {
+      method: 'POST',
       allowedRoles: CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
+      limiter: limiters.docImport,
     });
-    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-    if (limiters.docImport(resolveRequestClientKey(req, auth.uid))) {
-      return res
-        .status(429)
-        .set({ 'Retry-After': '60' })
-        .json({ error: 'Demasiadas solicitudes. Reintenta en un minuto.' });
-    }
+    if (!auth) return undefined;
     const providerConfig = await resolveProvider('clinical_document_import');
     if (!providerConfig) {
       return res.status(200).json({ available: false, message: 'AI not configured' });
@@ -262,19 +280,12 @@ const createClinicalAiSantiagoHandler = ({
   };
 
   const handleAttachmentName = async (req, res) => {
-    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    const auth = await authenticateSantiagoRequest(req, {
-      verifyIdToken,
-      resolveRoleForEmail,
+    const auth = await guardRoute(req, res, {
+      method: 'POST',
       allowedRoles: CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
+      limiter: limiters.attachmentName,
     });
-    if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
-    if (limiters.attachmentName(resolveRequestClientKey(req, auth.uid))) {
-      return res
-        .status(429)
-        .set({ 'Retry-After': '60' })
-        .json({ error: 'Demasiadas solicitudes. Reintenta en un minuto.' });
-    }
+    if (!auth) return undefined;
     const body = parseSantiagoJsonBody(req, 32_000);
     if (!body.ok) return res.status(body.status).json({ error: body.error });
     const attachment = body.value.attachment;

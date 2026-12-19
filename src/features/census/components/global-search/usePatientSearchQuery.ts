@@ -20,6 +20,7 @@ export function usePatientSearchQuery() {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const searchIdRef = useRef(0);
 
   const setQuery = useCallback((q: string) => {
@@ -28,6 +29,8 @@ export function usePatientSearchQuery() {
     setSelectedIndex(0);
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     // Every change of the query retires the search already on its way, also a change that starts none.
     const currentId = ++searchIdRef.current;
 
@@ -42,9 +45,11 @@ export function usePatientSearchQuery() {
     setIsSearching(true);
 
     debounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
       try {
-        const outcome = await searchMasterPatients(trimmed);
-        if (currentId !== searchIdRef.current) return;
+        const outcome = await searchMasterPatients(trimmed, undefined, controller.signal);
+        if (currentId !== searchIdRef.current || controller.signal.aborted) return;
         if (outcome.status === 'success') {
           setResults(outcome.data);
           return;
@@ -52,7 +57,7 @@ export function usePatientSearchQuery() {
 
         setSearchError(outcome.userSafeMessage || 'No se pudo consultar el índice de pacientes.');
       } catch {
-        if (currentId === searchIdRef.current) {
+        if (currentId === searchIdRef.current && !controller.signal.aborted) {
           setSearchError('No se pudo consultar el índice de pacientes.');
         }
       } finally {
@@ -67,6 +72,8 @@ export function usePatientSearchQuery() {
   useEffect(
     () => () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       searchIdRef.current++;
     },
     []

@@ -15,7 +15,6 @@ const {
   readPriorDayForCarryover,
   settleClinicalDerivedFullSave,
 } = require('./clinicalDerivedStore');
-const { sanitizeLogValue } = require('../logging/redaction');
 const { collectClinicalEpisodeCoverage } = require('../generated/sharedDailyRecordContracts.cjs');
 const { protectSpecialtyDecisions } = require('../specialty/specialtyDecisionContract');
 const { applyPendingSpecialtyRules, isCurrentRapaNuiDay } = require('../specialty/specialtyRules');
@@ -46,11 +45,10 @@ const {
   hasAlreadyAppliedMutation,
 } = require('./dailyRecordWriteRecordState');
 const {
-  asSpecialtyHttpsError,
-  buildAuthorityResponse,
+  finalizeDailyRecordWriteSuccess,
+  handleDailyRecordWriteFailure,
   idempotentAuthority,
   recordAuthorityTelemetry,
-  writePostCommitHistorySnapshot,
 } = require('./dailyRecordAuthorityOutcome');
 const { changedFieldPaths, requestedValues } = require('./dailyRecordFieldWrites');
 
@@ -376,61 +374,42 @@ const createFullSaveHandler =
       });
       txnMs = Date.now() - txnStartedAt;
 
-      const [resolvedHistoryMs] = await Promise.all([
-        writePostCommitHistorySnapshot({ docRef, date, pendingHistoryData }),
-        recordAuthorityTelemetry({
-          firestore,
-          date,
-          mode,
-          origin,
-          dryRun,
-          authority: responseAuthority,
-          coverage: responseCoverage,
-          syncContract,
-          status: 'success',
-          startedAt,
-          timings: buildTimings(),
-          clinicalDerived: clinicalDerivedTelemetry,
-        }),
-      ]);
-      historyMs = resolvedHistoryMs;
-
-      return buildAuthorityResponse({
+      return await finalizeDailyRecordWriteSuccess({
+        firestore,
+        docRef,
         date,
         mode,
+        origin,
+        dryRun,
         authority: responseAuthority,
         coverage: responseCoverage,
+        syncContract,
         revision,
         mutationId: normalizeShortString(syncContract?.mutationId),
         recordState,
+        pendingHistoryData,
+        startedAt,
+        timings: buildTimings(),
+        clinicalDerived: clinicalDerivedTelemetry,
       });
     } catch (error) {
-      const handledError = asSpecialtyHttpsError(error);
-      if (handledError instanceof HttpsError) {
-        await recordAuthorityTelemetry({
-          firestore,
-          date,
-          mode,
-          origin,
-          dryRun,
-          authority,
-          coverage,
-          syncContract,
-          status: 'failure',
-          errorCode: handledError.code,
-          errorMessage: handledError.message,
-          startedAt,
-          timings: buildTimings(),
-          clinicalDerived: clinicalDerivedTelemetry,
-        });
-        throw handledError;
-      }
-
-      console.error(
-        'Error saving daily record with clinical authority',
-        sanitizeLogValue({ email, date, error: handledError })
-      );
-      throw new HttpsError('internal', 'Failed to save daily record with clinical authority.');
+      return await handleDailyRecordWriteFailure({
+        error,
+        firestore,
+        email,
+        date,
+        mode,
+        origin,
+        dryRun,
+        authority,
+        coverage,
+        syncContract,
+        startedAt,
+        timings: buildTimings(),
+        clinicalDerived: clinicalDerivedTelemetry,
+        logLabel: 'Error saving daily record with clinical authority',
+        internalMessage: 'Failed to save daily record with clinical authority.',
+      });
     }
   };
 

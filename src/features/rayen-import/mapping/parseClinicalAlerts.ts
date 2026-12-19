@@ -1,5 +1,5 @@
 import type { PatientClinicalAlert } from '@/types/domain/clinicalAlerts';
-import { parseStrictIsoInstant } from './localTimestamp';
+import { parseStrictIsoInstant } from '@/utils/strictIsoInstant';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 
 /** Eloísa caps a note at 255 characters; the census keeps a bounded copy of each. */

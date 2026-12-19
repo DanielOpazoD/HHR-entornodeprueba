@@ -12,7 +12,7 @@
  * HHR always reads the hospital clock, so each stamp is converted here by the clock of its field.
  */
 import type { NursingActivitySource } from '../contracts/nursingShiftInference';
-import { buildSortableLocalTimestamp } from './localTimestamp';
+import { buildSortableLocalTimestamp } from '@/utils/strictIsoInstant';
 import { absoluteInstantInRapaNui, encounterWallClockInRapaNui } from './encounterWallClock';
 import { clinicalWallTimestamp, mainlandWallClockInstant } from '@/utils/clinicalTimeFormat';
 

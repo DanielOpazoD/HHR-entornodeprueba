@@ -23,6 +23,8 @@ interface DeleteClinicalDocumentFromWorkspaceParams {
   notify: NotificationPort;
   patient: ClinicalDocumentsWorkspacePatientContract;
   selectedDocumentId: string | null;
+  getSelectedDocumentId?: () => string | null;
+  isWorkspaceActive?: () => boolean;
   setSelectedDocumentId: (documentId: string | null) => void;
   setDraft: Dispatch<SetStateAction<ClinicalDocumentRecord | null>>;
   lastPersistedSnapshotRef: MutableRefObject<string>;
@@ -36,6 +38,8 @@ export const deleteClinicalDocumentFromWorkspace = async ({
   notify,
   patient,
   selectedDocumentId,
+  getSelectedDocumentId,
+  isWorkspaceActive = () => true,
   setSelectedDocumentId,
   setDraft,
   lastPersistedSnapshotRef,
@@ -88,7 +92,11 @@ export const deleteClinicalDocumentFromWorkspace = async ({
       return;
     }
 
-    if (shouldClearSelectedClinicalDocument(selectedDocumentId, document.id)) {
+    const currentSelectedDocumentId = getSelectedDocumentId
+      ? getSelectedDocumentId()
+      : selectedDocumentId;
+    if (!isWorkspaceActive()) return;
+    if (shouldClearSelectedClinicalDocument(currentSelectedDocumentId, document.id)) {
       setSelectedDocumentId(null);
       setDraft(null);
       lastPersistedSnapshotRef.current = '';

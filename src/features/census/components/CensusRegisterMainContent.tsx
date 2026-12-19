@@ -14,24 +14,28 @@ interface CensusRegisterMainContentProps {
   scoresAction?: React.ReactNode;
 }
 
-export const CensusRegisterMainContent: React.FC<CensusRegisterMainContentProps> = ({
-  currentDateString,
-  readOnly,
-  accessProfile,
-  attentionFilter = 'all',
-  onClearAttentionFilter,
-  scoresAction,
-}) => (
-  <SectionErrorBoundary sectionName="Tabla de Pacientes" fallbackHeight="400px">
-    <UpcClassificationWindowProvider currentDateString={currentDateString} readOnly={readOnly}>
-      <CensusTable
-        currentDateString={currentDateString}
-        readOnly={readOnly}
-        accessProfile={accessProfile}
-        attentionFilter={attentionFilter}
-        onClearAttentionFilter={onClearAttentionFilter}
-        scoresAction={scoresAction}
-      />
-    </UpcClassificationWindowProvider>
-  </SectionErrorBoundary>
+export const CensusRegisterMainContent: React.FC<CensusRegisterMainContentProps> = React.memo(
+  function CensusRegisterMainContent({
+    currentDateString,
+    readOnly,
+    accessProfile,
+    attentionFilter = 'all',
+    onClearAttentionFilter,
+    scoresAction,
+  }) {
+    return (
+      <SectionErrorBoundary sectionName="Tabla de Pacientes" fallbackHeight="400px">
+        <UpcClassificationWindowProvider currentDateString={currentDateString} readOnly={readOnly}>
+          <CensusTable
+            currentDateString={currentDateString}
+            readOnly={readOnly}
+            accessProfile={accessProfile}
+            attentionFilter={attentionFilter}
+            onClearAttentionFilter={onClearAttentionFilter}
+            scoresAction={scoresAction}
+          />
+        </UpcClassificationWindowProvider>
+      </SectionErrorBoundary>
+    );
+  }
 );

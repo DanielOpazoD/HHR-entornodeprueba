@@ -1,18 +1,20 @@
-const { isOriginAllowed } = require('../http/santiagoHttpBoundary');
+const {
+  createSlidingRateLimiter,
+  isOriginAllowed,
+  readQueryParams,
+} = require('../http/santiagoHttpBoundary');
 const {
   MAX_LAB_LINK_LENGTH,
   RETRY_AFTER_SECONDS,
   applyLabCors,
   authenticateLabRequest,
   createLabProxyFetch,
-  createLabRateLimiter,
   createLabSantiagoFunction,
   getLaboratoryOwner,
   isInvalidLabBody,
   isLabTimeout,
   parseLabJson,
   readLabProxyConfig,
-  readLabQuery,
   readLabResponse,
   resolveLabClientIp,
   writeLabTelemetry,
@@ -57,12 +59,12 @@ const createExalabProxySantiagoHandler = ({
   fetchImpl = (url, init) => fetch(url, init),
   logRequest = writeLabTelemetry,
 }) => {
-  const clinicalLimit = createLabRateLimiter(20);
-  const statusLimit = createLabRateLimiter(60);
-  const connectLimit = createLabRateLimiter(20);
+  const clinicalLimit = createSlidingRateLimiter(20);
+  const statusLimit = createSlidingRateLimiter(60);
+  const connectLimit = createSlidingRateLimiter(20);
 
   return async (req, res) => {
-    const query = readLabQuery(req);
+    const query = readQueryParams(req);
     const action = query.get('action') ?? '';
     const target = ACTIONS.get(action);
     const error = (status, message) => res.status(status).json({ success: false, error: message });

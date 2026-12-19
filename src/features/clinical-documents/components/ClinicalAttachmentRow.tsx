@@ -105,8 +105,12 @@ export const ClinicalAttachmentRow: React.FC<ClinicalAttachmentRowProps> = ({
     try {
       const blob = await ClinicalAttachmentRepository.loadBlob(attachment.storagePath);
       const objectUrl = URL.createObjectURL(blob);
-      const opened = defaultBrowserWindowRuntime.open(objectUrl, '_blank', 'noopener,noreferrer');
-      if (!opened) {
+      // Note: window.open(..., 'noopener,noreferrer') always returns null per HTML spec even when
+      // the tab opens, which caused an unwanted duplicate download fallback. Detach opener explicitly.
+      const opened = defaultBrowserWindowRuntime.open(objectUrl, '_blank');
+      if (opened) {
+        opened.opener = null;
+      } else {
         const anchor = document.createElement('a');
         anchor.href = objectUrl;
         anchor.download = attachment.displayName || attachment.originalFileName || 'adjunto';

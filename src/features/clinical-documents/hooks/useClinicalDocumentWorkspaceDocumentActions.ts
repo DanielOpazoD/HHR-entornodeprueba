@@ -1,6 +1,7 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 
 import type { UserRole } from '@/types/authRoleTypes';
 import type { ClinicalDocumentEpisodeContext } from '@/features/clinical-documents/domain/clinicalDocumentEpisodeTypes';
@@ -71,6 +72,21 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
   const { logClinicalDocumentCreated } = useAuditContext();
   const isCreatingRef = useRef(false);
   const duplicatingIdRef = useRef<string | null>(null);
+  const activeScopeRef = useRef({
+    mounted: true,
+    episodeKey: episode.episodeKey,
+    selectedDocumentId,
+  });
+  useLayoutEffect(() => {
+    activeScopeRef.current = {
+      mounted: true,
+      episodeKey: episode.episodeKey,
+      selectedDocumentId,
+    };
+    return () => {
+      activeScopeRef.current.mounted = false;
+    };
+  }, [episode.episodeKey, selectedDocumentId]);
   const [isCreatingDocument, setIsCreatingDocument] = useState(false);
   const [duplicatingDocumentId, setDuplicatingDocumentId] = useState<string | null>(null);
 
@@ -81,10 +97,16 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
       templateId = document.templateId,
       date = document.sourceDailyRecordDate
     ) => {
+      void logClinicalDocumentCreated(document.id, templateId, document.title, rut, date);
+      if (
+        !activeScopeRef.current.mounted ||
+        activeScopeRef.current.episodeKey !== document.episodeKey
+      ) {
+        return;
+      }
       lastPersistedSnapshotRef.current = serializeClinicalDocument(document);
       setSelectedDocumentId(document.id);
       setDraft(document);
-      void logClinicalDocumentCreated(document.id, templateId, document.title, rut, date);
     },
     [lastPersistedSnapshotRef, setSelectedDocumentId, setDraft, logClinicalDocumentCreated]
   );
@@ -97,6 +119,13 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
     if (isCreatingRef.current) {
       return;
     }
+
+    const isCurrentSession = sessionEpochGuard();
+    const startedEpisodeKey = episode.episodeKey;
+    const isStillActive = () =>
+      isCurrentSession() &&
+      activeScopeRef.current.mounted &&
+      activeScopeRef.current.episodeKey === startedEpisodeKey;
 
     isCreatingRef.current = true;
     setIsCreatingDocument(true);
@@ -132,12 +161,15 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
           issues: [outcomeError || 'No se pudo crear el documento clínico.'],
           context: { templateId },
         });
-        notify.error(
-          'No se pudo crear el documento',
-          outcomeError || 'Ocurrió un error al crear el borrador clínico.'
-        );
+        if (isStillActive()) {
+          notify.error(
+            'No se pudo crear el documento',
+            outcomeError || 'Ocurrió un error al crear el borrador clínico.'
+          );
+        }
         return;
       }
+      if (!isStillActive()) return;
       acceptCreatedDocument(result.data, patient.rut, templateId, episode.sourceDailyRecordDate);
       notify.success(`${result.data.title} creada`, 'Se generó el borrador inicial del documento.');
     } catch (error) {
@@ -152,10 +184,12 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         date: episode.sourceDailyRecordDate,
         issues: [errorMessage],
       });
-      notify.error('No se pudo crear el documento', errorMessage);
+      if (isStillActive()) {
+        notify.error('No se pudo crear el documento', errorMessage);
+      }
     } finally {
       isCreatingRef.current = false;
-      setIsCreatingDocument(false);
+      if (activeScopeRef.current.mounted) setIsCreatingDocument(false);
     }
   }, [
     canEdit,
@@ -180,6 +214,10 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         deletedBy: user?.email ?? '',
         notify,
         patient,
+        getSelectedDocumentId: () => activeScopeRef.current.selectedDocumentId,
+        isWorkspaceActive: () =>
+          activeScopeRef.current.mounted &&
+          activeScopeRef.current.episodeKey === document.episodeKey,
         selectedDocumentId,
         setSelectedDocumentId,
         setDraft,
@@ -212,6 +250,13 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
         return;
       }
 
+      const isCurrentSession = sessionEpochGuard();
+      const startedEpisodeKey = episode.episodeKey;
+      const isStillActive = () =>
+        isCurrentSession() &&
+        activeScopeRef.current.mounted &&
+        activeScopeRef.current.episodeKey === startedEpisodeKey;
+
       duplicatingIdRef.current = document.id;
       setDuplicatingDocumentId(document.id);
       try {
@@ -237,12 +282,15 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
             issues: [outcomeError || 'No se pudo duplicar el documento clínico.'],
             context: { sourceDocumentId: document.id },
           });
-          notify.error(
-            'No se pudo duplicar el documento',
-            outcomeError || 'Ocurrió un error al duplicar el documento clínico.'
-          );
+          if (isStillActive()) {
+            notify.error(
+              'No se pudo duplicar el documento',
+              outcomeError || 'Ocurrió un error al duplicar el documento clínico.'
+            );
+          }
           return;
         }
+        if (!isStillActive()) return;
 
         acceptCreatedDocument(result.data, patient.rut);
         notify.success(
@@ -262,13 +310,21 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
           issues: [errorMessage],
           context: { sourceDocumentId: document.id },
         });
-        notify.error('No se pudo duplicar el documento', errorMessage);
+        if (isStillActive()) {
+          notify.error('No se pudo duplicar el documento', errorMessage);
+        }
       } finally {
         duplicatingIdRef.current = null;
-        setDuplicatingDocumentId(null);
+        if (activeScopeRef.current.mounted) setDuplicatingDocumentId(null);
       }
     },
-    [canEdit, hospitalId, notify, patient, role, user, acceptCreatedDocument]
+    [canEdit, episode.episodeKey, hospitalId, notify, patient, role, user, acceptCreatedDocument]
+  );
+
+  const isEpisodeScopeCurrent = useCallback(
+    (episodeKey: string) =>
+      activeScopeRef.current.mounted && activeScopeRef.current.episodeKey === episodeKey,
+    []
   );
 
   const { handleImportJson, handleImportWithAi } = useClinicalDocumentWorkspaceImportActions({
@@ -280,6 +336,7 @@ export const useClinicalDocumentWorkspaceDocumentActions = ({
     canEdit,
     notify,
     acceptCreatedDocument,
+    isEpisodeScopeCurrent,
   });
 
   return {

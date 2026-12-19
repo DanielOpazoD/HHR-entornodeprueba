@@ -1,4 +1,4 @@
-const { ADMIN_OR_HOSPITAL_NURSE_ROLES, isAdminRole } = require('../auth/rolePredicates');
+const { ADMIN_OR_HOSPITAL_NURSE_ROLES } = require('../auth/rolePredicates');
 const {
   applySantiagoCors,
   authenticateSantiagoRequest,
@@ -11,10 +11,9 @@ const { sendGmailMessage } = require('../mail/gmailRestClient');
 const {
   DEFAULT_CENSUS_EMAIL_DOMAINS,
   MAX_EMAIL_RECIPIENTS,
+  assertAllowedMailRecipients,
   createConfiguredRecipientListLoader,
-  evaluateRecipientPolicy,
   normalizeEmailAddress,
-  resolveAllowedDomains,
   validateRecipientList,
 } = require('../mail/recipientPolicy');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
@@ -161,32 +160,19 @@ const createSendCensusEmailSantiagoHandler = ({
       return res.status(400).type('text/plain').send(recipientValidation.error);
     }
 
-    if (!isAdminRole(auth.role)) {
-      const allowedDomains = resolveAllowedDomains(
-        env,
-        'CENSUS_EMAIL_ALLOWED_DOMAINS',
-        DEFAULT_CENSUS_EMAIL_DOMAINS
-      );
-      const allowedExactEmails = new Set([
-        ...(Array.isArray(runtime.CENSUS_DEFAULT_RECIPIENTS)
-          ? runtime.CENSUS_DEFAULT_RECIPIENTS.map(normalizeEmailAddress)
-          : []),
-        ...(await loadConfiguredListEmails()),
-      ]);
-      const policy = evaluateRecipientPolicy({
-        recipients: recipientValidation.recipients,
-        role: auth.role,
-        allowedDomains,
-        allowedExactEmails,
-      });
-      if (!policy.allowed) {
-        return res
-          .status(403)
-          .type('text/plain')
-          .send(
-            'Uno o más destinatarios no pertenecen a listas ni dominios institucionales autorizados. Solicita autorización a un administrador.'
-          );
-      }
+    const recipientPolicy = await assertAllowedMailRecipients({
+      recipients: recipientValidation.recipients,
+      role: auth.role,
+      env,
+      envKey: 'CENSUS_EMAIL_ALLOWED_DOMAINS',
+      defaultDomains: DEFAULT_CENSUS_EMAIL_DOMAINS,
+      extraExactEmails: Array.isArray(runtime.CENSUS_DEFAULT_RECIPIENTS)
+        ? runtime.CENSUS_DEFAULT_RECIPIENTS.map(normalizeEmailAddress)
+        : [],
+      loadConfiguredListEmails,
+    });
+    if (!recipientPolicy.allowed) {
+      return res.status(403).type('text/plain').send(recipientPolicy.error);
     }
 
     const db = resolveFirestore();

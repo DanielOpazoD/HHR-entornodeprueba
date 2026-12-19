@@ -552,12 +552,18 @@ const listPrescriptionRecordsForDate = async (
   const collectionRef = getPrescriptionsRef(firestore);
   const startMs = hospitalDayStart(date);
   const endMs = hospitalDayStart(addCalendarDays(date, 1));
-  const query =
+  const filteredQuery =
     typeof collectionRef.where === 'function' && Number.isFinite(startMs) && Number.isFinite(endMs)
       ? collectionRef
           .where('createdAt', '>=', new Date(startMs).toISOString())
           .where('createdAt', '<', new Date(endMs).toISOString())
       : collectionRef;
+  const query =
+    typeof (
+      /** @type {{ limit?: (n: number) => typeof filteredQuery }} */ (filteredQuery).limit
+    ) === 'function'
+      ? /** @type {{ limit: (n: number) => typeof filteredQuery }} */ (filteredQuery).limit(500)
+      : filteredQuery;
   const snapshot = await query.get();
   /** @type {JsonRecord[]} */
   const records = [];

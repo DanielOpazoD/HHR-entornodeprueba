@@ -3,41 +3,12 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { resolveCurrentRevision, toIsoTimestamp } = require('./dailyRecordWriteVersionGuards');
 const { CLINICAL_DERIVED_MOVED_FIELDS } = require('../generated/sharedDailyRecordContracts.cjs');
 const { isStillWrittenBy, nextFieldWrites } = require('./dailyRecordFieldWrites');
+const { clonePlainValue, readValueAtPath } = require('../runtime/plainValue');
 const {
   FORBIDDEN_PATCH_PATH_SEGMENTS,
   isPlainObject,
   normalizeShortString,
 } = require('./dailyRecordWriteRequest');
-
-/**
- * @template T
- * @param {T} value
- * @returns {T}
- */
-const clonePlainValue = value => {
-  if (Array.isArray(value)) {
-    return /** @type {T} */ (value.map(item => clonePlainValue(item)));
-  }
-
-  if (
-    value instanceof Date ||
-    (value !== null &&
-      typeof value === 'object' &&
-      typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function')
-  ) {
-    return value;
-  }
-
-  if (isPlainObject(value)) {
-    return /** @type {T} */ (
-      Object.fromEntries(
-        Object.entries(value).map(([key, nestedValue]) => [key, clonePlainValue(nestedValue)])
-      )
-    );
-  }
-
-  return value;
-};
 
 /**
  * @param {JsonRecord} target
@@ -160,27 +131,6 @@ const buildSlimHistorySnapshot = (record, now) => {
   delete snapshot.rayenSyncHistory;
   return snapshot;
 };
-
-/**
- * @param {unknown} record
- * @param {string} path
- * @returns {unknown}
- */
-const readValueAtPath = (record, path) =>
-  String(path)
-    .split('.')
-    .reduce(
-      /**
-       * @param {unknown} current
-       * @param {string} segment
-       * @returns {unknown}
-       */
-      (current, segment) => {
-        if (!current || typeof current !== 'object') return undefined;
-        return /** @type {JsonRecord} */ (current)[segment];
-      },
-      record
-    );
 
 // Keep track of fields that the server, rather than the incoming patch,
 // changes while preserving a confirmed episode or applying a rule. A partial

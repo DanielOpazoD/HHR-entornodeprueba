@@ -2,7 +2,7 @@ const { timingSafeEqual } = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, SESSION_SECONDS } = require('../accounts/accountPolicy');
 const { isAdminOrHospitalNurseRole } = require('../auth/rolePredicates');
-const { createLabRateLimiter } = require('../laboratory/labProxySantiago');
+const { createSlidingRateLimiter } = require('../http/santiagoHttpBoundary');
 const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const { createHandler } = require('./nursingHandoffExtension');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
@@ -22,7 +22,7 @@ function createHostedHandler({
   now = Date.now,
 }) {
   const grants = firestore.collection('hhr_nursing_handoff_grants');
-  const isRateLimited = createLabRateLimiter(HOSTED_HANDOFF_RATE_LIMIT_PER_MINUTE);
+  const isRateLimited = createSlidingRateLimiter(HOSTED_HANDOFF_RATE_LIMIT_PER_MINUTE);
   const resolveRole = async (email, context) => {
     const role = await resolveRoleForEmail(email, context);
     if (!isAdminOrHospitalNurseRole(role)) {

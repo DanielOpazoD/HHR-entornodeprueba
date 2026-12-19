@@ -17,7 +17,8 @@ interface UseCensusActionRuntimeRefsParams {
   actionState: ActionState;
   dischargeState: DischargeState;
   transferState: TransferState;
-  record: DailyRecord | null;
+  record?: DailyRecord | null;
+  readRecord?: () => DailyRecord | null;
   stabilityRules: StabilityRules;
   clearPatient: RowActionRuntimeActions['clearPatient'];
   moveOrCopyPatient: MoveOrCopyRuntimeActions['moveOrCopyPatient'];
@@ -68,7 +69,13 @@ export const useCensusActionRuntimeRefs = (
       actionStateRef: projectRef(snapshotRef, 'actionState'),
       dischargeStateRef: projectRef(snapshotRef, 'dischargeState'),
       transferStateRef: projectRef(snapshotRef, 'transferState'),
-      recordRef: projectRef(snapshotRef, 'record'),
+      recordRef: {
+        get current() {
+          return snapshotRef.current.readRecord
+            ? snapshotRef.current.readRecord()
+            : (snapshotRef.current.record ?? null);
+        },
+      },
       stabilityRulesRef: projectRef(snapshotRef, 'stabilityRules'),
       clearPatientRef: projectRef(snapshotRef, 'clearPatient'),
       moveOrCopyPatientRef: projectRef(snapshotRef, 'moveOrCopyPatient'),

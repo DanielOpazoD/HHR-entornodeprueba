@@ -1,5 +1,5 @@
 import { isValidRut, normalizeForeignDocument, normalizeRut } from '@/utils/rutUtils';
-import { buildSortableLocalTimestamp } from './localTimestamp';
+import { buildSortableLocalTimestamp } from '@/utils/strictIsoInstant';
 
 export interface StatisticalUnitTransfer {
   changedAt: string;

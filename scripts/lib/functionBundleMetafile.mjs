@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
+import { build } from 'esbuild';
 
 export const FUNCTION_BUNDLE_INPUTS_MANIFEST = 'functions/lib/generated/functionBundleInputs.json';
 
@@ -66,4 +67,49 @@ export const readFunctionBundleInputFilesSync = (
 ) => {
   const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   return Object.values(parsed).flat();
+};
+
+export const runFunctionBundleBuild = async ({
+  entryPoint,
+  output,
+  bundleKey,
+  label,
+  scriptPath,
+  banner,
+  external = [],
+  plugins = [],
+  check = process.argv.includes('--check'),
+}) => {
+  const result = await build({
+    entryPoints: [entryPoint],
+    outfile: output,
+    write: !check,
+    bundle: true,
+    metafile: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    ...(external.length ? { external } : {}),
+    ...(plugins.length ? { plugins } : {}),
+    banner: { js: banner },
+  });
+
+  if (check) {
+    let current = '';
+    try {
+      current = await readFile(output, 'utf8');
+    } catch {
+      throw new Error(`${label} is missing (${output}). Run node ${scriptPath}.`);
+    }
+    if (current !== result.outputFiles[0].text) {
+      throw new Error(`${label} is stale. Run node ${scriptPath}.`);
+    }
+  }
+
+  await syncFunctionBundleInputsManifest({
+    bundleKey,
+    metafile: result.metafile,
+    check,
+    rebuild: `node ${scriptPath}`,
+  });
 };

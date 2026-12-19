@@ -1,4 +1,5 @@
 const { HttpsError } = require('firebase-functions/v2/https');
+const { toMillis } = require('../runtime/plainValue');
 
 /**
  * @param {DailyRecordDoc | JsonRecord | null | undefined} record
@@ -45,25 +46,6 @@ const assertExpectedRevision = ({ snapshot, syncContract }) => {
       `revision_mismatch: Daily record base revision ${baseRevision} does not match remote revision ${currentRevision}.`
     );
   }
-};
-
-/**
- * @param {unknown} value
- * @returns {number}
- */
-const toMillis = value => {
-  if (!value) return 0;
-  if (
-    typeof value === 'object' &&
-    typeof (/** @type {{ toDate?: unknown }} */ (value).toDate) === 'function'
-  ) {
-    return /** @type {FirestoreTimestampLike} */ (value).toDate().getTime();
-  }
-  const millis =
-    value instanceof Date || typeof value === 'string' || typeof value === 'number'
-      ? new Date(value).getTime()
-      : Number.NaN;
-  return Number.isFinite(millis) ? millis : 0;
 };
 
 /**

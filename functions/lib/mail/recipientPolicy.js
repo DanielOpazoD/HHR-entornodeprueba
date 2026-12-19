@@ -47,6 +47,11 @@ const resolveAllowedDomains = (env, envKey, defaults) => {
   return new Set(configured.length > 0 ? [...defaults, ...configured] : defaults);
 };
 
+/**
+ * @param {unknown} rawRecipients
+ * @param {{ maxRecipients?: number }} [options]
+ * @returns {{ ok: true, recipients: string[] } | { ok: false, error: string }}
+ */
 const validateRecipientList = (rawRecipients, { maxRecipients = MAX_EMAIL_RECIPIENTS } = {}) => {
   if (!Array.isArray(rawRecipients)) {
     return { ok: false, error: 'La lista de destinatarios no es válida.' };
@@ -139,11 +144,50 @@ const evaluateRecipientPolicy = ({
   return { allowed: disallowed.length === 0, disallowed };
 };
 
+const UNAUTHORIZED_RECIPIENTS_MESSAGE =
+  'Uno o más destinatarios no pertenecen a listas ni dominios institucionales autorizados. Solicita autorización a un administrador.';
+
+/**
+ * @param {{
+ *   recipients: string[],
+ *   role: string,
+ *   env: Record<string, string | undefined>,
+ *   envKey: string,
+ *   defaultDomains: readonly string[],
+ *   extraExactEmails?: Iterable<string>,
+ *   loadConfiguredListEmails: () => Promise<Iterable<string>>,
+ * }} options
+ * @returns {Promise<{ allowed: true } | { allowed: false, error: string }>}
+ */
+const assertAllowedMailRecipients = async ({
+  recipients,
+  role,
+  env,
+  envKey,
+  defaultDomains,
+  extraExactEmails = [],
+  loadConfiguredListEmails,
+}) => {
+  if (isAdminRole(role)) return { allowed: true };
+  const allowedDomains = resolveAllowedDomains(env, envKey, defaultDomains);
+  const allowedExactEmails = new Set([...extraExactEmails, ...(await loadConfiguredListEmails())]);
+  const policy = evaluateRecipientPolicy({
+    recipients,
+    role,
+    allowedDomains,
+    allowedExactEmails,
+  });
+  return policy.allowed
+    ? { allowed: true }
+    : { allowed: false, error: UNAUTHORIZED_RECIPIENTS_MESSAGE };
+};
+
 module.exports = {
   DEFAULT_CENSUS_EMAIL_DOMAINS,
   DEFAULT_FUGA_EMAIL_DOMAINS,
   EMAIL_ADDRESS_REGEX,
   MAX_EMAIL_RECIPIENTS,
+  assertAllowedMailRecipients,
   createConfiguredRecipientListLoader,
   evaluateRecipientPolicy,
   isValidEmailAddress,

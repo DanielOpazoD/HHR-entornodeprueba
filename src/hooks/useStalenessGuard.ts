@@ -38,9 +38,14 @@ export const useStalenessGuard = (): void => {
       const hiddenDuration = Date.now() - hiddenSince;
       if (hiddenDuration < MIN_HIDDEN_DURATION_MS) return;
 
-      // Tab was hidden for a meaningful period — refetch daily record data
+      // Tab was hidden for a meaningful period — refetch daily record data and any staff catalog
+      // not backed by a live subscription (staleTime === Infinity).
       queryClient.invalidateQueries({ queryKey: queryKeys.dailyRecord.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.staff.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.staff.all,
+        predicate: query =>
+          !query.observers.some(observer => observer.options.staleTime === Infinity),
+      });
     };
 
     // Start before the clinical gate's bubble listener. It can then join this

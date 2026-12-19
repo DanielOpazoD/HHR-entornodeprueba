@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createLocalStorageSyncStore } from '@/utils/localStorageStore';
 
 /**
  * View choice of this computer for the census table (2026-11-04, the owner's request): nursing
@@ -9,46 +10,23 @@ export interface CensusViewPreferences {
   alertsView: boolean;
 }
 
-const preferenceKey = 'hhr_census_view_v1';
 const DEFAULTS: CensusViewPreferences = { alertsView: false };
-const listeners = new Set<() => void>();
-let snapshot: CensusViewPreferences | undefined;
-
-const read = (): CensusViewPreferences => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(preferenceKey) ?? 'null');
+const preferencesStore = createLocalStorageSyncStore<CensusViewPreferences>('hhr_census_view_v1', {
+  fallback: DEFAULTS,
+  parse: raw => {
+    const stored = JSON.parse(raw ?? 'null');
     return { alertsView: stored?.alertsView === true };
-  } catch {
-    return DEFAULTS;
-  }
-};
-
-const getSnapshot = (): CensusViewPreferences => (snapshot ??= read());
-const notify = () => listeners.forEach(listener => listener());
-const onStorage = (event: StorageEvent) => {
-  if (event.key !== preferenceKey && event.key !== null) return;
-  snapshot = undefined;
-  notify();
-};
-
-const subscribe = (listener: () => void) => {
-  if (!listeners.size) window.addEventListener('storage', onStorage);
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (!listeners.size) window.removeEventListener('storage', onStorage);
-  };
-};
+  },
+  serialize: value => JSON.stringify(value),
+});
 
 export const setCensusViewPreference = (change: Partial<CensusViewPreferences>): void => {
-  snapshot = { ...getSnapshot(), ...change };
-  try {
-    localStorage.setItem(preferenceKey, JSON.stringify(snapshot));
-  } catch {
-    // Keep the choice for this session when storage is unavailable.
-  }
-  notify();
+  preferencesStore.set({ ...preferencesStore.getSnapshot(), ...change });
 };
 
 export const useCensusViewPreferences = (): CensusViewPreferences =>
-  useSyncExternalStore(subscribe, getSnapshot, () => DEFAULTS);
+  useSyncExternalStore(
+    preferencesStore.subscribe,
+    preferencesStore.getSnapshot,
+    preferencesStore.getServerSnapshot
+  );

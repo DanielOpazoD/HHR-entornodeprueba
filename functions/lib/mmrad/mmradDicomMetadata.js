@@ -95,7 +95,7 @@ const loadUniversitasManifest = async (link, signal) => {
   const { cookie, ttlMs } = shareCookieFrom(collectSetCookies(redirect), session);
   const response = await fetch(
     `${UNIVERSITAS_ORIGIN}/api/public/manifest?${new URLSearchParams({ session })}`,
-    { signal, headers: { Accept: 'application/json', Cookie: cookie } }
+    { signal, redirect: 'error', headers: { Accept: 'application/json', Cookie: cookie } }
   );
   const manifest = JSON.parse(
     new TextDecoder().decode(await readBoundedResponse(response, 5_000_000))

@@ -99,24 +99,32 @@ const readCudyrCensusSources = async (hospital, data) => {
   }
   const snapshot = await q.limit(33).get(),
     reports = snapshot.docs.slice(0, 32).map(d => d.data());
-  await Promise.all(
-    reports.map(async report => {
-      const file = await hospital.collection('cudyrSupplementFiles').doc(report.fileHash).get();
-      if (!file.exists) invalid();
-      const parsed = parseCensusSource({
-        confirmed: true,
-        source: report.source,
-        base64: file.data().base64,
-        observedAt: report.observedAt,
-      });
-      if (
-        parsed.fileHash !== report.fileHash ||
-        parsed.id !== report.id ||
-        report.date !== parsed.source.date
-      )
-        invalid();
-    })
-  );
+  const uniqueHashes = [...new Set(reports.map(report => report.fileHash))];
+  const filesCol = hospital.collection('cudyrSupplementFiles');
+  const fileRefs = uniqueHashes.map(hash => filesCol.doc(hash));
+  const fileSnaps =
+    fileRefs.length === 0
+      ? []
+      : typeof hospital.firestore?.getAll === 'function'
+        ? await hospital.firestore.getAll(...fileRefs)
+        : await Promise.all(fileRefs.map(ref => ref.get()));
+  const filesByHash = new Map(uniqueHashes.map((hash, index) => [hash, fileSnaps[index]]));
+  for (const report of reports) {
+    const file = filesByHash.get(report.fileHash);
+    if (!file?.exists) invalid();
+    const parsed = parseCensusSource({
+      confirmed: true,
+      source: report.source,
+      base64: file.data().base64,
+      observedAt: report.observedAt,
+    });
+    if (
+      parsed.fileHash !== report.fileHash ||
+      parsed.id !== report.id ||
+      report.date !== parsed.source.date
+    )
+      invalid();
+  }
   return { reports, nextCursor: snapshot.size > 32 ? reports.at(-1).id : null };
 };
 module.exports = { parseCensusSource, saveCudyrCensusSource, readCudyrCensusSources };

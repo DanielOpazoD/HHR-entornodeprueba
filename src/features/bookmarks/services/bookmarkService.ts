@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -48,7 +49,7 @@ export const createBookmarkService = (
     );
 
   const subscribeToBookmarks = (onUpdate: (bookmarks: Bookmark[]) => void) => {
-    const bookmarksQuery = query(getBookmarksCollection(), orderBy('order', 'asc'));
+    const bookmarksQuery = query(getBookmarksCollection(), orderBy('order', 'asc'), limit(100));
 
     return onSnapshot(
       bookmarksQuery,
@@ -109,7 +110,7 @@ export const createBookmarkService = (
 
   const exportBookmarksToJson = async () => {
     try {
-      const bookmarksQuery = query(getBookmarksCollection(), orderBy('order', 'asc'));
+      const bookmarksQuery = query(getBookmarksCollection(), orderBy('order', 'asc'), limit(100));
       const snapshot = await getDocs(bookmarksQuery);
       const bookmarks = snapshot.docs.map(currentDoc => {
         const data = currentDoc.data();

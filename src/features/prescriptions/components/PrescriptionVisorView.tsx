@@ -63,15 +63,16 @@ export const PrescriptionVisorView: React.FC = () => {
       clear: boolean;
     }) => {
       if (!selected) return;
+      const targetId = selected.id;
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await defaultPrescriptionPort.reassignPatient(selected.id, {
+      const updated = await defaultPrescriptionPort.reassignPatient(targetId, {
         bedId: patch.clear ? undefined : patch.bedId,
         patientName: patch.clear ? undefined : patch.patientName,
         patientRut: patch.clear ? undefined : patch.patientRut,
         reassignedBy,
         reassignedAt: new Date().toISOString(),
       });
-      setSelected(updated);
+      setSelected(prev => (prev?.id === targetId ? updated : prev));
     },
     [auth.currentUser, selected]
   );
@@ -79,13 +80,14 @@ export const PrescriptionVisorView: React.FC = () => {
   const handleUpdateType = useCallback(
     async (nextType: PrescriptionType) => {
       if (!selected) return;
+      const targetId = selected.id;
       const updatedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await defaultPrescriptionPort.updateType(selected.id, {
+      const updated = await defaultPrescriptionPort.updateType(targetId, {
         prescriptionType: nextType,
         updatedBy,
         updatedAt: new Date().toISOString(),
       });
-      setSelected(updated);
+      setSelected(prev => (prev?.id === targetId ? updated : prev));
     },
     [auth.currentUser, selected]
   );

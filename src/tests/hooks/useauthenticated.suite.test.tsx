@@ -149,11 +149,7 @@ describe('useAuthenticatedStorageUrl', () => {
           'clinical-attachments/hhr/10000117-9/ep-1/att_private/informe.pdf'
         )
       );
-      expect(openSpy).toHaveBeenCalledWith(
-        'blob:https://hhr.test/obj-1',
-        '_blank',
-        'noopener,noreferrer'
-      );
+      expect(openSpy).toHaveBeenCalledWith('blob:https://hhr.test/obj-1', '_blank');
     });
   });
 });

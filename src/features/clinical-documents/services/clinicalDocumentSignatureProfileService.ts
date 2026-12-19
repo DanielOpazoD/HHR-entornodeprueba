@@ -1,3 +1,4 @@
+import { createLocalProfileStore } from '@/utils/localStorageStore';
 import {
   firestoreDb,
   type IDatabaseProvider,
@@ -24,29 +25,17 @@ interface UserSettingsDocument {
 }
 
 const USER_SETTINGS_COLLECTION = 'userSettings';
-const LOCAL_SIGNATURE_PROFILE_STORAGE_KEY = 'hhr_clinical_signature_profiles_v1';
+const localSignatureProfiles = createLocalProfileStore<ClinicalDocumentSignatureProfile>(
+  'hhr_clinical_signature_profiles_v1'
+);
 
 const normalizeSignatureText = (value: string): string => value.trim().replace(/\s+/g, ' ');
 
-const readLocalProfiles = (): Record<string, ClinicalDocumentSignatureProfile> => {
-  try {
-    const raw = globalThis.localStorage?.getItem(LOCAL_SIGNATURE_PROFILE_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, ClinicalDocumentSignatureProfile>) : {};
-  } catch {
-    return {};
-  }
-};
+const readLocalProfiles = (): Record<string, ClinicalDocumentSignatureProfile> =>
+  localSignatureProfiles.readAll();
 
 const writeLocalProfile = (profile: ClinicalDocumentSignatureProfile): void => {
-  try {
-    const profiles = readLocalProfiles();
-    globalThis.localStorage?.setItem(
-      LOCAL_SIGNATURE_PROFILE_STORAGE_KEY,
-      JSON.stringify({ ...profiles, [profile.uid]: profile })
-    );
-  } catch {
-    // Local-only mode should never block clinical document editing.
-  }
+  localSignatureProfiles.write(profile.uid, profile);
 };
 
 const parseProfile = (

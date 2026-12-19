@@ -168,7 +168,12 @@ export const useClinicalDocumentWorkspaceExportActions = ({
         ? 'exclude'
         : 'include';
     const isCurrent = startPrint();
-    const opened = await openClinicalDocumentPrint(selectedDocument, isCurrent, { annexMode });
+    let opened = false;
+    try {
+      opened = await openClinicalDocumentPrint(selectedDocument, isCurrent, { annexMode });
+    } catch {
+      opened = false;
+    }
     if (!isCurrent()) return;
     if (!opened) {
       recordOperationalTelemetry({
@@ -223,14 +228,19 @@ export const useClinicalDocumentWorkspaceExportActions = ({
 
     const pageTitle = `Anexo del documento - ${selectedDocument.patientName || selectedDocument.title}`;
     const isCurrent = startPrint();
-    const opened = await openClinicalDocumentPrint(
-      {
-        ...selectedDocument,
-        title: pageTitle,
-      },
-      isCurrent,
-      { annexMode: 'annex_only' }
-    );
+    let opened = false;
+    try {
+      opened = await openClinicalDocumentPrint(
+        {
+          ...selectedDocument,
+          title: pageTitle,
+        },
+        isCurrent,
+        { annexMode: 'annex_only' }
+      );
+    } catch {
+      opened = false;
+    }
     if (!isCurrent()) return;
     if (!opened) {
       notify.warning('No se pudo imprimir el anexo', 'Recarga la página e inténtalo nuevamente.');

@@ -4,7 +4,7 @@
  * modal (FR, EVA, observations). Read-only: Ficha Médico is the source of truth.
  */
 
-import React, { lazy, useState } from 'react';
+import React, { lazy, useMemo, useState } from 'react';
 import type { BaseCellProps } from './inputCellTypes';
 import { PatientEmptyCell } from './PatientEmptyCell';
 import { ClinicalDetailLoadBoundary } from './ClinicalDetailLoadBoundary';
@@ -103,26 +103,41 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
   layoutGeneration,
 }) => {
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const skipVitals = isEmpty && !isSubRow;
 
-  if (isEmpty && !isSubRow) {
+  const vitalsSummary = useMemo(() => {
+    if (skipVitals) return null;
+    const vitalProfile = resolveVitalSignsProfile({
+      age: data.age,
+      birthDate: data.birthDate,
+      referenceDate: data.vitalSigns?.recordedDate,
+    });
+    const vitals = buildVitalSignsView(data.vitalSigns, vitalProfile);
+    const readingsByKey = new Map<VitalReadingView['key'], VitalReadingView>();
+    if (vitals) {
+      for (const reading of vitals.readings) {
+        readingsByKey.set(reading.key, reading);
+      }
+    }
+    const readingsDescription = CELL_READINGS.map(({ key, label }) => {
+      const reading = readingsByKey.get(key);
+      return reading
+        ? `${label} ${reading.value} ${reading.unit}${STATUS_DESCRIPTION[reading.status]}`
+        : `${label} sin informar`;
+    }).join('; ');
+    return {
+      vitalProfile,
+      vitals,
+      readingsByKey,
+      accessibleName: `Signos vitales: ${readingsDescription}. Abrir detalle`,
+    };
+  }, [skipVitals, data.age, data.birthDate, data.vitalSigns]);
+
+  if (!vitalsSummary) {
     return <PatientEmptyCell tdClassName="py-0.5 px-1 border-r border-slate-200 relative" />;
   }
 
-  const vitalProfile = resolveVitalSignsProfile({
-    age: data.age,
-    birthDate: data.birthDate,
-    referenceDate: data.vitalSigns?.recordedDate,
-  });
-  const vitals = buildVitalSignsView(data.vitalSigns, vitalProfile);
-  const readingByKey = (key: VitalReadingView['key']): VitalReadingView | undefined =>
-    vitals?.readings.find(reading => reading.key === key);
-  const readingsDescription = CELL_READINGS.map(({ key, label }) => {
-    const reading = readingByKey(key);
-    return reading
-      ? `${label} ${reading.value} ${reading.unit}${STATUS_DESCRIPTION[reading.status]}`
-      : `${label} sin informar`;
-  }).join('; ');
-  const accessibleName = `Signos vitales: ${readingsDescription}. Abrir detalle`;
+  const { vitalProfile, vitals, readingsByKey, accessibleName } = vitalsSummary;
   return (
     <td className="py-0.5 px-1 border-r border-slate-200 relative">
       {vitals || data.fluidBalance ? (
@@ -137,7 +152,7 @@ export const VitalsCell: React.FC<VitalsCellProps> = ({
         >
           <span className={GRID_CLASS}>
             {CELL_READINGS.map(({ key, label }) => {
-              const reading = readingByKey(key);
+              const reading = readingsByKey.get(key);
               return (
                 <span key={key} className={READING_CLASS}>
                   <span className="font-medium text-slate-500">{label}</span>
