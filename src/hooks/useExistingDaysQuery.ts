@@ -76,6 +76,14 @@ export const useExistingDaysQuery = (
         return;
       }
 
+      const knownPresence = detail?.hasPatientDataByDate;
+      if (knownPresence && savedDates.every(date => Object.hasOwn(knownPresence, date))) {
+        if (!savedDates.every(date => knownPresence[date])) {
+          rescanMonth();
+        }
+        return;
+      }
+
       void doStoredDaysHavePatientData(savedDates).then(stillMarked => {
         if (!stillMarked) rescanMonth();
       }, rescanMonth);

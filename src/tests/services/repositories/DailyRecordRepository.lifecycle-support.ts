@@ -108,6 +108,15 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getAllDates: indexedDbFacadeMock.getAllDates,
   getRecordsRange: indexedDbFacadeMock.getRecordsRange,
   getRecordsForMonth: indexedDbFacadeMock.getRecordsForMonth,
+  visitRecordsForMonth: async (
+    year: number,
+    month: number,
+    visit: (record: unknown) => void,
+    throughDate?: string
+  ) => {
+    const records = await indexedDbFacadeMock.getRecordsForMonth(year, month, throughDate);
+    records.forEach(visit);
+  },
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbCatalogService', () => ({
   saveCatalog: indexedDbFacadeMock.saveCatalog,

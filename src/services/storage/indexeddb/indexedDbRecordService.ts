@@ -5,7 +5,10 @@ import { recordOperationalErrorTelemetry } from '@/services/observability/operat
 import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
-import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
+import {
+  dispatchDailyRecordStoreChanged,
+  hasDailyRecordPatientData,
+} from './indexedDbRecordEvents';
 import { deleteDailyRecordWithSyncTasks } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import {
   admitsPointRead,
@@ -83,6 +86,40 @@ export const getAllRecords = async (): Promise<Record<string, DailyRecord>> => {
       message: 'No fue posible obtener todos los registros locales.',
       severity: 'warning',
       userSafeMessage: 'No fue posible recuperar todos los registros locales.',
+    });
+    throw error;
+  }
+};
+
+export const visitRecordsForMonth = async (
+  year: number,
+  month: number,
+  visit: (record: DailyRecord) => void,
+  throughDate?: string
+): Promise<void> => {
+  try {
+    await ensureDbReady();
+    if (isDatabaseInFallbackMode()) {
+      const records = await localPersistence.records.getRecordsForMonth(year, month);
+      for (const record of records) {
+        if (!throughDate || record.date <= throughDate) visit(record);
+      }
+      return;
+    }
+    const prefix = buildMonthRecordPrefix(year, month);
+    const dates = db.dailyRecords.where('date');
+    const range =
+      throughDate && throughDate < prefix + '-31'
+        ? dates.between(prefix, throughDate, true, true)
+        : dates.startsWith(prefix);
+    await range.each(visit);
+  } catch (error) {
+    recordOperationalErrorTelemetry('indexeddb', 'indexeddb_get_records_for_month', error, {
+      code: 'indexeddb_get_records_for_month_failed',
+      message: `No fue posible obtener registros del mes ${year}-${month}.`,
+      severity: 'warning',
+      userSafeMessage: 'No fue posible recuperar registros del mes solicitado.',
+      context: { year, month },
     });
     throw error;
   }
@@ -219,7 +256,11 @@ export const saveRecordStrict = async (
           await db.dailyRecords.put(record);
         }
         syncLocalRecordOverrideMirror(record);
-        dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
+        dispatchDailyRecordStoreChanged({
+          operation: 'save',
+          dates: [record.date],
+          hasPatientDataByDate: { [record.date]: hasDailyRecordPatientData(record) },
+        });
         return result;
       },
       { ensureReady: ensureDbReady }

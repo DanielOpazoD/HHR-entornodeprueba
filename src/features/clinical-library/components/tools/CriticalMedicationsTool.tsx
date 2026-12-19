@@ -12,7 +12,7 @@ import {
   type CriticalMedication,
   type RouteAllowance,
 } from '../../domain/criticalMedications';
-import { normalizeSearchText } from '../../domain/librarySearch';
+import { foldSearchText } from '@/utils/stringUtils';
 import { buildCriticalMedicationsDocument } from '../../controllers/criticalMedicationsPrint';
 import { printHtmlDocument } from '../../services/printHtmlDocument';
 import { SegmentedControl, TextField } from './ToolField';
@@ -76,12 +76,15 @@ const MedicationRow: React.FC<{ medication: CriticalMedication; variant: Ampoule
   );
 };
 
+const normalizeMedicationSearch = (value: string): string =>
+  foldSearchText(value).replace(/\s+/g, ' ');
+
 export const CriticalMedicationsTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) => {
   const [variant, setVariant] = useState<AmpouleVariant>('amp5');
   const [query, setQuery] = useState('');
-  const needle = normalizeSearchText(query);
+  const needle = normalizeMedicationSearch(query);
   const visible = CRITICAL_MEDICATIONS.filter(
-    medication => !needle || normalizeSearchText(medication.name).includes(needle)
+    medication => !needle || normalizeMedicationSearch(medication.name).includes(needle)
   );
   const sheet = CRITICAL_MEDICATIONS_SHEET;
 

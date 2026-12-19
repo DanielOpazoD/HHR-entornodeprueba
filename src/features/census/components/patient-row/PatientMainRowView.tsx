@@ -79,6 +79,11 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
     ]
   );
 
+  const clinicalAccess = useMemo(
+    () => buildPatientClinicalAccessBinding(actionSectionBinding),
+    [actionSectionBinding]
+  );
+
   return (
     <tr
       className={`${mainRowViewState.rowClassName} group/patient-row ${isPendingClear ? 'bg-amber-50/70 opacity-75' : ''}`}
@@ -126,7 +131,7 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
           readOnly={readOnly}
           clinicalEditingDisabled={clinicalEditingDisabled}
           accessProfile={accessProfile}
-          clinicalAccess={buildPatientClinicalAccessBinding(actionSectionBinding)}
+          clinicalAccess={clinicalAccess}
         />
       )}
     </tr>

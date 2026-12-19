@@ -3,17 +3,19 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { admitRemoteDailyRecords } from '@/services/repositories/dailyRecordLocalCachePersistence';
 import {
   getRecordsForDates,
-  getRecordsForMonth,
   getRecordsRange,
+  visitRecordsForMonth,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
-
-const hasPatientData = (record: DailyRecord): boolean =>
-  Object.values(record.beds ?? {}).some(bed => !!bed.patientName?.trim());
+import { hasDailyRecordPatientData } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
 export const fetchExistingDaysInMonth = async (year: number, month: number): Promise<number[]> => {
-  const records = await getRecordsForMonth(year, month);
-
-  return records.filter(hasPatientData).map(d => parseInt(d.date.split('-')[2] ?? ''));
+  const days: number[] = [];
+  await visitRecordsForMonth(year, month, record => {
+    if (hasDailyRecordPatientData(record)) {
+      days.push(parseInt(record.date.split('-')[2] ?? ''));
+    }
+  });
+  return days;
 };
 
 /** True when every given day is stored on this device and still has a patient. */
@@ -23,7 +25,7 @@ export const doStoredDaysHavePatientData = async (dates: string[]): Promise<bool
   const records = await getRecordsForDates([...requested]);
   return (
     records.length === requested.size &&
-    records.every(record => requested.delete(record.date) && hasPatientData(record))
+    records.every(record => requested.delete(record.date) && hasDailyRecordPatientData(record))
   );
 };
 

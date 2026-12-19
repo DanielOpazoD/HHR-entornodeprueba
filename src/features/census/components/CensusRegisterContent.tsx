@@ -33,7 +33,6 @@ import '../styles/censusLayout.css';
 import type { RenderCensusMedicalHandoffAction } from '@/features/census/contracts/censusMedicalHandoffAction';
 import { listClinicalExplorerPatients } from '@/features/census/controllers/clinicalExplorerController';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
-import { buildCensusLaboratoryCohort } from '../controllers/censusLaboratoryController';
 import { ClinicalExplorerBar } from './clinical-explorer/ClinicalExplorerBar';
 import {
   LazyClinicalExplorerView,
@@ -160,13 +159,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
     () => (shouldComputeAuxiliaryData ? listClinicalExplorerPatients(unifiedRows) : []),
     [shouldComputeAuxiliaryData, unifiedRows]
   );
-  const laboratoryCohort = useMemo(
-    () =>
-      shouldComputeAuxiliaryData
-        ? buildCensusLaboratoryCohort(unifiedRows, beds, currentDateString)
-        : null,
-    [shouldComputeAuxiliaryData, unifiedRows, beds, currentDateString]
-  );
   const examRequestCandidates = useMemo(
     () => (shouldComputeAuxiliaryData ? listCensusExamRequestCandidates(unifiedRows) : []),
     [shouldComputeAuxiliaryData, unifiedRows]
@@ -199,8 +191,12 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
         {onlineStartup && shouldComputeAuxiliaryData ? (
           <ClinicalExplorerMenuEntry censusDate={currentDateString} patients={explorerPatients} />
         ) : null}
-        {onlineStartup && laboratoryCohort ? (
-          <CensusLaboratoryMenuEntry {...laboratoryCohort} censusDate={currentDateString} />
+        {onlineStartup && shouldComputeAuxiliaryData ? (
+          <CensusLaboratoryMenuEntry
+            unifiedRows={unifiedRows}
+            beds={beds}
+            censusDate={currentDateString}
+          />
         ) : null}
 
         {/* The census stays mounted behind the explorer so returning keeps its state and edits. */}

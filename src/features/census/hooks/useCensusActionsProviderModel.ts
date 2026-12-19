@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
-import { useDailyRecordRecord, useDailyRecordStability } from '@/context/DailyRecordContext';
+import { useDailyRecordRecordReader, useDailyRecordStability } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -36,7 +36,7 @@ interface UseCensusActionsProviderModelResult {
 export const useCensusActionsProviderModel = ({
   getCurrentTime = getCurrentClockTimeHHMM,
 }: UseCensusActionsProviderModelParams = {}): UseCensusActionsProviderModelResult => {
-  const record = useDailyRecordRecord();
+  const readRecord = useDailyRecordRecordReader();
   const stabilityRules = useDailyRecordStability() ?? DEFAULT_LOCKED_STABILITY;
   const { clearPatient, moveOrCopyPatient, copyPatientToDate } = useDailyRecordBedActions();
   const { addDischarge, updateDischarge, addTransfer, updateTransfer, addCMA } =
@@ -47,7 +47,7 @@ export const useCensusActionsProviderModel = ({
   const { stateValue, handleEditDischarge, handleEditTransfer } = useCensusActionStateStore();
   const runtimeRefs = useCensusActionRuntimeRefs({
     ...stateValue,
-    record,
+    readRecord,
     stabilityRules,
     clearPatient,
     moveOrCopyPatient,

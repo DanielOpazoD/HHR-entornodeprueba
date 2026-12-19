@@ -1,3 +1,4 @@
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   broadcastDailyRecordStoreChanged,
   onSyncBroadcastMessage,
@@ -11,7 +12,12 @@ export interface DailyRecordStoreChangedEventDetail {
   /** `release`: a stopped day write gave back its fields (`paths`); the day is read again. */
   operation: 'save' | 'delete' | 'clear' | 'release';
   paths?: string[];
+  /** Known patient presence per saved date so calendar markers can skip an IndexedDB re-read. */
+  hasPatientDataByDate?: Record<string, boolean>;
 }
+
+export const hasDailyRecordPatientData = (record: Pick<DailyRecord, 'beds'>): boolean =>
+  Object.values(record.beds ?? {}).some(bed => Boolean(bed.patientName?.trim()));
 
 const buildMonthPrefix = (year: number, monthOneBased: number): string =>
   `${year}-${String(monthOneBased).padStart(2, '0')}-`;

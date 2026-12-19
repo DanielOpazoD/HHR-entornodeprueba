@@ -12,7 +12,10 @@ import {
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { ensureDbReady, hospitalDB as db, isDatabaseInFallbackMode } from './indexedDbCore';
 import { runWithIndexedDbConnectionRecovery } from './indexedDbCoreSupport';
-import { dispatchDailyRecordStoreChanged } from './indexedDbRecordEvents';
+import {
+  dispatchDailyRecordStoreChanged,
+  hasDailyRecordPatientData,
+} from './indexedDbRecordEvents';
 
 class IndexedDbAdmissionSupersededError extends Error {
   constructor() {
@@ -256,7 +259,20 @@ export const admitLocalRecords = async (
     for (const result of results) {
       if (result.record) syncLocalRecordOverrideMirror(result.record);
     }
-    if (changed.length) dispatchDailyRecordStoreChanged({ operation: 'save', dates: changed });
+    if (changed.length) {
+      const changedSet = new Set(changed);
+      const hasPatientDataByDate: Record<string, boolean> = {};
+      for (const result of results) {
+        if (result.record && changedSet.has(result.date)) {
+          hasPatientDataByDate[result.date] = hasDailyRecordPatientData(result.record);
+        }
+      }
+      dispatchDailyRecordStoreChanged({
+        operation: 'save',
+        dates: changed,
+        hasPatientDataByDate,
+      });
+    }
     publishAdmissionEffects(occurrences);
     return results;
   } catch (error) {

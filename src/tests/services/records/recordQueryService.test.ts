@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
   getRecordsForMonth: mocks.month,
+  visitRecordsForMonth: async (year: number, month: number, visit: (record: unknown) => void) => {
+    const records = await mocks.month(year, month);
+    records.forEach(visit);
+  },
   getRecordsRange: mocks.localRange,
   getRecordsForDates: mocks.dates,
 }));
