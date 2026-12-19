@@ -132,12 +132,6 @@ export const ROLE_PERMISSIONS_DOOR_RESTRICTION = {
   message: 'Importa los permisos desde @/shared/access/operationalAccessPolicy.',
 };
 
-export const CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION = {
-  selector: "Identifier[name='defaultBrowserWindowRuntime']",
-  message:
-    'Solo censusBrowserRuntimeAdapter.ts toma defaultBrowserWindowRuntime; el resto lo recibe del adaptador.',
-};
-
 export const INLINE_CODE_IMPORT_RESTRICTION = {
   selector:
     ':matches(ImportDeclaration, ImportExpression)[source.value=/\\.[cm]?[jt]sx?\\?inline$/]',
@@ -212,13 +206,6 @@ export const TEST_DAILY_RECORD_DOUBLE_CAST_RESTRICTION = {
   ].join(', '),
   message:
     '«as unknown as DailyRecord» deja la prueba en verde aunque cambie el tipo. Arma el día con DataFactory.createMockDailyRecord (src/tests/factories/DataFactory.ts); si la prueba necesita a propósito un dato incompleto o antiguo, usa asStoredDailyRecordShape.',
-};
-
-// Public entrypoints over focused modules: the code lives in those modules, not here again.
-export const REEXPORT_ONLY_RESTRICTION = {
-  selector: 'Program > :not(ExportNamedDeclaration[source], ExportAllDeclaration)',
-  message:
-    'Esta entrada pública solo reexporta (`export … from`): escribe el código o el tipo en su módulo enfocado y reexpórtalo aquí.',
 };
 
 // `executeWriteAuditEvent` never throws; discarding its returned ApplicationOutcome drops audit

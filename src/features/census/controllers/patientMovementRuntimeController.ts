@@ -1,8 +1,7 @@
-import { createCensusDialogRuntime } from './censusBrowserRuntimeAdapter';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const patientMovementRuntimeLogger = createScopedLogger('PatientMovementRuntime');
-const defaultDialogRuntime = createCensusDialogRuntime();
 
 export interface PatientMovementRuntime {
   alert: (message: string) => void;
@@ -11,7 +10,7 @@ export interface PatientMovementRuntime {
 
 export const patientMovementBrowserRuntime: PatientMovementRuntime = {
   alert: (message: string) => {
-    defaultDialogRuntime.alert(message);
+    defaultBrowserWindowRuntime.alert(message);
   },
   warn: (message: string) => {
     patientMovementRuntimeLogger.warn(message);

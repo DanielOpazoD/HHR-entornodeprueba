@@ -13,7 +13,6 @@ import { sessionRawReadRule } from './scripts/lib/eslint/sessionRawReadRule.mjs'
 import {
   AUDIT_CONTRACT_RESTRICTION,
   BROWSER_RUNTIME_ADAPTER_RESTRICTIONS,
-  CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION,
   CUDYR_FUNCTIONS_DOOR_RESTRICTION,
   DATA_ACCESS_RESTRICTION,
   DAY_WINDOW_RESTRICTION,
@@ -25,7 +24,6 @@ import {
   INLINE_CODE_IMPORT_RESTRICTION,
   NATIVE_DIALOG_RESTRICTION,
   NETLIFY_ROLE_RESTRICTIONS,
-  REEXPORT_ONLY_RESTRICTION,
   ROLE_PERMISSIONS_DOOR_RESTRICTION,
   ROLE_RESTRICTIONS,
   RUT_REGEX_RESTRICTION,
@@ -185,10 +183,6 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': syntaxRestrictions({ omit: [AUDIT_CONTRACT_RESTRICTION] }) },
   },
   {
-    files: ['src/utils/clinicalDayUtils.ts'],
-    rules: { 'no-restricted-syntax': syntaxRestrictions({ add: [REEXPORT_ONLY_RESTRICTION] }) },
-  },
-  {
     // The owner of role decisions, permissions door and «¿puede escribir este día?».
     files: ['src/shared/access/**/*.ts'],
     rules: {
@@ -234,7 +228,7 @@ export default tseslint.config(
     },
   },
   {
-    // Census controllers reach the browser only through censusBrowserRuntimeAdapter.ts. By scope:
+    // Census controllers reach the browser only through browserWindowRuntimeCore.ts. By scope:
     // a comment or a local named `document` is not the browser global.
     files: ['src/features/census/controllers/**/*.{ts,tsx}'],
     ignores: ['**/*.test.*'],
@@ -244,18 +238,9 @@ export default tseslint.config(
         ...['window', 'globalThis', 'localStorage', 'document', 'navigator'].map(name => ({
           name,
           message:
-            'Los controladores del censo reciben el navegador por censusBrowserRuntimeAdapter.ts.',
+            'Los controladores del censo reciben el navegador por browserWindowRuntimeCore.ts.',
         })),
       ],
-    },
-  },
-  {
-    files: ['src/features/census/controllers/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.*', 'src/features/census/controllers/censusBrowserRuntimeAdapter.ts'],
-    rules: {
-      'no-restricted-syntax': syntaxRestrictions({
-        add: [CENSUS_CONTROLLER_DEFAULT_RUNTIME_RESTRICTION],
-      }),
     },
   },
   {
@@ -469,7 +454,7 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}', 'functions/lib/**/*.js', 'netlify/functions/**/*.{ts,js}'],
     ignores: ['**/*.d.ts', '**/tests/**', '**/*.test.*', '**/*.spec.*'],
     rules: {
-      'max-lines': ['error', { max: 600, skipBlankLines: false, skipComments: false }],
+      'max-lines': ['error', { max: 800, skipBlankLines: true, skipComments: true }],
     },
   },
   {

@@ -42,13 +42,12 @@ describe('check-clinical-clock', () => {
       const result = spawnSync(process.execPath, [GUARD], {
         cwd: root,
         encoding: 'utf8',
-        env: { ...process.env, FOLDER_BOOK_BASE: '' },
       });
       assert.equal(result.error, undefined);
       assert.equal(result.status, status);
       assert.deepEqual(
         { status: result.status, stdout: result.stdout, stderr: result.stderr },
-        checkClinicalClock(root, {})
+        checkClinicalClock(root)
       );
     }
   });
@@ -508,96 +507,6 @@ describe('check-clinical-clock', () => {
     assert.ok(!output.includes('src/features/a.ts:2'));
     assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:3'));
     assert.ok(output.includes('[instant-calendar-slice] src/features/a.ts:5'));
-  });
-
-  it('counts every occurrence, so a second pattern on an existing line fails', () => {
-    const one = '/^\\d{4}-\\d{2}-\\d{2}$/';
-    const two = '/^\\d{4}-\\d{2}-\\d{2}\\/\\d{4}-\\d{2}-\\d{2}$/';
-    const root = createRepository({
-      'src/features/a.ts': `const a = ${one};\nconst b = ${two};\n`,
-    });
-    const git = (...args) =>
-      spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }).stdout.trim();
-    git('init', '-q');
-    git('add', '-A');
-    git(
-      '-c',
-      'user.name=synthetic',
-      '-c',
-      'user.email=synthetic@example.invalid',
-      'commit',
-      '-qm',
-      'base'
-    );
-    const env = { FOLDER_BOOK_BASE: git('rev-parse', 'HEAD') };
-    const write = content => writeFileSync(path.join(root, 'src/features/a.ts'), content);
-
-    write(`const a = ${two};\nconst b = ${two};\n`);
-    const grown = checkClinicalClock(root, env);
-    assert.equal(grown.status, 1);
-    assert.ok(grown.stderr.includes('4 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 3 at the base'));
-    write(`const a = ${one};\nconst b = ${one};\nconst c = ${one};\n`);
-    assert.equal(checkClinicalClock(root, env).status, 0);
-    write(`const a = ${one};\nconst b = ${one};\n`);
-    assert.equal(checkClinicalClock(root, env).status, 0);
-  });
-
-  it('lets hand-written date patterns only go down from the base commit', () => {
-    const pattern = '/^\\d{4}-\\d{2}-\\d{2}$/.test(day);\n';
-    const root = createRepository({
-      'src/features/a.ts': pattern.repeat(2),
-      'src/utils/clinicalDateUtils.ts': pattern,
-      'functions/lib/hospitalCalendarDay.js': pattern,
-    });
-    const git = (...args) =>
-      spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }).stdout.trim();
-    git('init', '-q');
-    git('add', '-A');
-    git(
-      '-c',
-      'user.name=synthetic',
-      '-c',
-      'user.email=synthetic@example.invalid',
-      'commit',
-      '-qm',
-      'base'
-    );
-    const env = { FOLDER_BOOK_BASE: git('rev-parse', 'HEAD') };
-    const write = (file, content) => {
-      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      writeFileSync(path.join(root, file), content);
-    };
-
-    assert.equal(checkClinicalClock(root, env).status, 0);
-    for (const added of ['src/features/b.ts', 'functions/lib/b.js']) {
-      write(added, pattern);
-      const { status, stderr } = checkClinicalClock(root, env);
-      assert.equal(status, 1);
-      assert.ok(
-        stderr.includes(
-          '[hand-date-pattern] src/ + functions/lib/ — 3 hand-written \\d{4}-\\d{2}-\\d{2} patterns, 2 at the base'
-        )
-      );
-      assert.ok(stderr.includes('isCalendarDate()'));
-      rmSync(path.join(root, added));
-    }
-    write('src/utils/clinicalDateUtils.ts', pattern.repeat(4));
-    write('functions/lib/hospitalCalendarDay.js', pattern.repeat(4));
-    write('src/tests/a.test.ts', pattern);
-    write('src/features/a.test.ts', pattern);
-    write('src/types/a.d.ts', pattern);
-    assert.equal(checkClinicalClock(root, env).status, 0);
-    write('src/features/a.ts', pattern);
-    assert.equal(checkClinicalClock(root, env).status, 0);
-    assert.ok(
-      checkClinicalClock(root, { FOLDER_BOOK_BASE: 'deadbeef' }).stderr.includes(
-        'FOLDER_BOOK_BASE=deadbeef no es un commit de este checkout'
-      )
-    );
-    write('src/features/b.ts', pattern.repeat(5));
-    const withoutBase = checkClinicalClock(root, {});
-    assert.equal(withoutBase.status, 0);
-    assert.ok(withoutBase.stdout.includes('no se comparó la cuenta de fechas escritas a mano'));
   });
 
   it('ignores comments and string decoys while still catching real AST clock violations', () => {

@@ -65,13 +65,12 @@ describe('census controllers reach the browser only through the adapter', () => 
     [`${CONTROLLERS}a.ts`, 'export const s = () => localStorage;'],
     [`${CONTROLLERS}a.ts`, 'export const title = () => document.title;'],
     [`${CONTROLLERS}a.ts`, 'export const copy = () => navigator.clipboard;'],
-    [`${CONTROLLERS}censusBrowserRuntimeAdapter.ts`, 'export const x = () => window.x;'],
     [`${CONTROLLERS}nested/a.tsx`, 'export const title = () => document.title;'],
     [`${CONTROLLERS}a.ts`, "export const hasWindow = () => typeof window !== 'undefined';"],
     [`${CONTROLLERS}a.ts`, 'export const pass = (use: (w: unknown) => void) => use(window);'],
   ])('rejects the browser global in %s: %s', async (filePath, code) => {
     const [message] = await messages(code, filePath);
-    expect(message?.message).toContain('censusBrowserRuntimeAdapter.ts');
+    expect(message?.message).toContain('browserWindowRuntimeCore.ts');
   });
 
   it.each([

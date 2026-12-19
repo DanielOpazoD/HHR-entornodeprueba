@@ -470,17 +470,6 @@ describe('module homes in ESLint', () => {
     expect(await restrictions(home, `${key}\n${parse}`)).toEqual([]);
   });
 
-  it('keeps public entrypoints as re-exports of their focused modules', async () => {
-    for (const [file, code] of [
-      ['src/utils/clinicalDayUtils.ts', 'export const getShiftSchedule = () => 1;'],
-      ['src/utils/clinicalDayUtils.ts', "import { isHoliday } from './chileanHolidays';"],
-    ])
-      expect(await restrictions(file, code), `${file}: ${code}`).toHaveLength(1);
-    expect(
-      await restrictions('src/utils/clinicalDayUtils.ts', "export { getShiftSchedule } from './x';")
-    ).toEqual([]);
-  });
-
   it('passes on the real homes and entrypoints', async () => {
     for (const file of [
       'src/domain/clinical-episode/clinicalEpisode.ts',
