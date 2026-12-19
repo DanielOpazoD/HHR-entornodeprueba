@@ -3,7 +3,7 @@ const { digest, genericFailure } = require('./accountPolicy');
 const { extractTrustedClientIp } = require('../http/trustedClientIp');
 
 /**
- * @typedef {{ count: number; until: number }} RateLimitCounterDoc
+ * @typedef {{ count: number; until: number; expireAt?: Date }} RateLimitCounterDoc
  * @typedef {{ attempts?: number, beforeReadMs?: number, readMs?: number, afterReadMs?: number }} RateLimitTimings
  * @typedef {{ passwordRequestMs: number; revocationCheckMs: number }} VerifyPasswordTimings
  * @typedef {{
@@ -24,6 +24,8 @@ const { extractTrustedClientIp } = require('../http/trustedClientIp');
  * }} PasswordVerifierFn
  */
 
+const RATE_LIMIT_TTL_GRACE_MS = 60 * 60 * 1000;
+
 /**
  * @param {RateLimitCounterDoc | undefined} data
  * @param {number} limit
@@ -33,9 +35,9 @@ const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const nextLimitCounter = (data, limit, now) => {
   const fresh = Boolean(data && data.until > now);
   const count = fresh && data ? data.count : 0;
-  return count >= limit
-    ? null
-    : { count: count + 1, until: fresh && data ? data.until : now + 5 * 60000 };
+  if (count >= limit) return null;
+  const until = fresh && data ? data.until : now + 5 * 60000;
+  return { count: count + 1, until, expireAt: new Date(until + RATE_LIMIT_TTL_GRACE_MS) };
 };
 
 const limitFailure = () =>

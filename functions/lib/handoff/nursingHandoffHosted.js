@@ -53,7 +53,12 @@ function createHostedHandler({
           : {}),
       },
     };
-    await grants.doc(deviceId).set({ proofHash: challenge, expiresAt, actor });
+    await grants.doc(deviceId).set({
+      proofHash: challenge,
+      expiresAt,
+      expireAt: new Date(expiresAt + 60 * 60 * 1000),
+      actor,
+    });
     return { expiresAt };
   }
 

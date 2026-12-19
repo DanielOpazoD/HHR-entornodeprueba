@@ -35,6 +35,12 @@ const setup = () => {
   return { ...fixture, firestore, batchReads };
 };
 
+const counter = (count: number, until = windowEnd) => ({
+  count,
+  until,
+  expireAt: new Date(until + 60 * 60 * 1000),
+});
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('atomic account and IP rate limits', () => {
@@ -43,8 +49,8 @@ describe('atomic account and IP rate limits', () => {
     await expect(rateLimit(f.firestore, context, accountKey)).resolves.toBeUndefined();
     expect(f.firestore.runTransaction).toHaveBeenCalledTimes(1);
     expect(f.batchReads).toEqual([[ipPath, accountPath]]);
-    expect(f.documents.get(ipPath)).toEqual({ count: 1, until: windowEnd });
-    expect(f.documents.get(accountPath)).toEqual({ count: 1, until: windowEnd });
+    expect(f.documents.get(ipPath)).toEqual(counter(1));
+    expect(f.documents.get(accountPath)).toEqual(counter(1));
   });
 
   it('batches an optional lookup and exposes it only after the transaction commits', async () => {
@@ -96,8 +102,8 @@ describe('atomic account and IP rate limits', () => {
     expect((await result)?.data()).toEqual({ uid: 'synthetic-account' });
     expect(timings).toEqual({ attempts: 1, beforeReadMs: 5, readMs: 14, afterReadMs: 13 });
     expect(f.batchReads).toEqual([[ipPath, accountPath, lookupRef.path]]);
-    expect(f.documents.get(ipPath)).toEqual({ count: 1, until: windowEnd });
-    expect(f.documents.get(accountPath)).toEqual({ count: 1, until: windowEnd });
+    expect(f.documents.get(ipPath)).toEqual(counter(1));
+    expect(f.documents.get(accountPath)).toEqual(counter(1));
   });
 
   it('returns the lookup snapshot from the committed retry rather than an abandoned attempt', async () => {
@@ -180,7 +186,7 @@ describe('atomic account and IP rate limits', () => {
       code: 'resource-exhausted',
       message: 'Espera unos minutos antes de volver a intentar.',
     });
-    expect(f.documents.get(ipPath)).toEqual({ count: 6, until: windowEnd });
+    expect(f.documents.get(ipPath)).toEqual(counter(6));
     expect(f.documents.get(accountPath)).toEqual({ count: 10, until: windowEnd });
     expect(f.firestore.runTransaction).toHaveBeenCalledTimes(1);
   });
@@ -211,14 +217,12 @@ describe('atomic account and IP rate limits', () => {
         until: accountExpired ? timestamp : windowEnd + 20,
       });
       await rateLimit(f.firestore, context, accountKey);
-      expect(f.documents.get(ipPath)).toEqual({
-        count: ipExpired ? 1 : 6,
-        until: ipExpired ? windowEnd : windowEnd + 10,
-      });
-      expect(f.documents.get(accountPath)).toEqual({
-        count: accountExpired ? 1 : 6,
-        until: accountExpired ? windowEnd : windowEnd + 20,
-      });
+      expect(f.documents.get(ipPath)).toEqual(
+        counter(ipExpired ? 1 : 6, ipExpired ? windowEnd : windowEnd + 10)
+      );
+      expect(f.documents.get(accountPath)).toEqual(
+        counter(accountExpired ? 1 : 6, accountExpired ? windowEnd : windowEnd + 20)
+      );
     }
   );
 
@@ -229,8 +233,8 @@ describe('atomic account and IP rate limits', () => {
     );
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(10);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(5);
-    expect(f.documents.get(ipPath)).toEqual({ count: 15, until: windowEnd });
-    expect(f.documents.get(accountPath)).toEqual({ count: 10, until: windowEnd });
+    expect(f.documents.get(ipPath)).toEqual(counter(15));
+    expect(f.documents.get(accountPath)).toEqual(counter(10));
   });
 
   it('admits exactly one hundred concurrent IP attempts across different accounts', async () => {
@@ -242,7 +246,7 @@ describe('atomic account and IP rate limits', () => {
     );
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(100);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(5);
-    expect(f.documents.get(ipPath)).toEqual({ count: 100, until: windowEnd });
+    expect(f.documents.get(ipPath)).toEqual(counter(100));
     const accountCounters = [...f.documents.entries()].filter(([path]) => path !== ipPath);
     expect(accountCounters).toHaveLength(100);
     expect(accountCounters.every(([, data]) => data.count === 1)).toBe(true);
@@ -260,7 +264,7 @@ describe('atomic account and IP rate limits', () => {
     async ({ rawRequest, expectedIp }) => {
       const f = setup();
       await rateLimit(f.firestore, { rawRequest }, accountKey);
-      expect(f.documents.get(pathFor(`ip:${expectedIp}`))).toEqual({ count: 1, until: windowEnd });
+      expect(f.documents.get(pathFor(`ip:${expectedIp}`))).toEqual(counter(1));
       expect(f.documents.has(pathFor('ip:untrusted'))).toBe(false);
     }
   );

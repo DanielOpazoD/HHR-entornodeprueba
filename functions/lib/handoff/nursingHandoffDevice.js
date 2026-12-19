@@ -189,13 +189,15 @@ function createDeviceHandoffHandlers({
         throw enrollmentError();
       }
       const issuedAt = now();
+      const expiresAt = issuedAt + GRANT_TTL_MS;
       tx.create(ref, {
         uid,
         ...registration,
         proofHash: challenge,
         authenticatedAt: authTime,
         issuedAt,
-        expiresAt: issuedAt + GRANT_TTL_MS,
+        expiresAt,
+        expireAt: new Date(expiresAt + 24 * 60 * 60 * 1000),
       });
       return { registered: true };
     });
