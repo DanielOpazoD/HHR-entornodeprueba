@@ -285,7 +285,7 @@ describe('functions minsalFunctions', () => {
       originalSpecialty: 'Oftalmología',
       reportingSpecialty: null,
       active: false,
-      clientIp: '198.51.100.11',
+      clientIp: '10.0.0.1',
       userAgent: 'DeactivateAgent',
     });
     expect(Object.values(fake.state.auditLogs)[0]).toMatchObject({
@@ -295,7 +295,7 @@ describe('functions minsalFunctions', () => {
       details: expect.objectContaining({
         reportingSpecialty: null,
         active: false,
-        clientIp: '198.51.100.11',
+        clientIp: '10.0.0.1',
       }),
     });
   });

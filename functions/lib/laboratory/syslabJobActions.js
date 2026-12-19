@@ -1,8 +1,54 @@
 const { isInvalidLabBody, parseLabJson, readLabJson } = require('./labProxySantiago');
+const { isAllowedLabLink } = require('./syslabClassicActions');
 
 const ALLOWED_JOB_STATUSES = new Set([200, 202, 400, 401, 404, 409, 429, 503]);
 const JOB_ID_ACTIONS = new Set(['job-status', 'job-result', 'job-cancel', 'job-retry']);
 const JOB_ACTIONS = new Set([...JOB_ID_ACTIONS, 'job-create', 'census-state', 'census-review']);
+const MAX_DETAILS_JOB_LINKS = 100;
+const MAX_CENSUS_JOB_PATIENTS = 80;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isBoundedText = (value, maxLength) =>
+  typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+
+const sanitizeCensusPatientsPayload = raw => {
+  if (!Array.isArray(raw.patients) || raw.patients.length > MAX_CENSUS_JOB_PATIENTS) {
+    return null;
+  }
+  const patients = [];
+  for (const item of raw.patients) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const { rutBody, episodeId, admissionDate } = item;
+    if (
+      typeof rutBody !== 'string' ||
+      !/^\d{5,9}$/.test(rutBody.trim()) ||
+      (episodeId !== undefined &&
+        episodeId !== null &&
+        (typeof episodeId !== 'string' || episodeId.length > 128)) ||
+      (admissionDate !== undefined &&
+        admissionDate !== null &&
+        (typeof admissionDate !== 'string' ||
+          (admissionDate !== '' && !ISO_DATE_RE.test(admissionDate))))
+    ) {
+      return null;
+    }
+    patients.push({
+      rutBody: rutBody.trim(),
+      ...(episodeId !== undefined ? { episodeId } : {}),
+      ...(admissionDate !== undefined ? { admissionDate } : {}),
+    });
+  }
+  const result = { patients };
+  if (raw.date !== undefined) {
+    if (typeof raw.date !== 'string' || !ISO_DATE_RE.test(raw.date)) return null;
+    result.date = raw.date;
+  }
+  if (raw.recordDate !== undefined) {
+    if (typeof raw.recordDate !== 'string' || !ISO_DATE_RE.test(raw.recordDate)) return null;
+    result.recordDate = raw.recordDate;
+  }
+  return result;
+};
 
 const isJobProgressReadAction = action =>
   action === 'job-status' || action === 'job-result' || action === 'census-state';
@@ -41,14 +87,38 @@ const handleSyslabJobAction = async (action, fetchLab, req, query, owner, res) =
   } else {
     const body = parseLabJson(req);
     if (!body.ok) return res.status(400).json({ error: 'Solicitud no válida.' });
-    payload = body.value;
+    const raw = body.value;
     if (action === 'job-create') {
-      if (payload.kind !== 'details' && payload.kind !== 'census') {
+      if (raw.kind === 'details') {
+        if (
+          !Array.isArray(raw.links) ||
+          raw.links.length < 1 ||
+          raw.links.length > MAX_DETAILS_JOB_LINKS ||
+          !raw.links.every(link => isAllowedLabLink(link))
+        ) {
+          return res.status(400).json({ error: 'Enlaces de informe no válidos.' });
+        }
+        payload = { kind: 'details', links: raw.links };
+        path = '/api/jobs/details';
+      } else if (raw.kind === 'census') {
+        const sanitized = sanitizeCensusPatientsPayload(raw);
+        if (!sanitized) return res.status(400).json({ error: 'Listado de pacientes no válido.' });
+        payload = { kind: 'census', ...sanitized };
+        path = '/api/jobs/census';
+      } else {
         return res.status(400).json({ error: 'Tipo no válido.' });
       }
-      path = `/api/jobs/${payload.kind}`;
+    } else if (action === 'census-state') {
+      const sanitized = sanitizeCensusPatientsPayload(raw);
+      if (!sanitized) return res.status(400).json({ error: 'Listado de pacientes no válido.' });
+      payload = sanitized;
+      path = '/api/census/state';
     } else {
-      path = action === 'census-state' ? '/api/census/state' : '/api/census/review';
+      if (!isBoundedText(raw.id, 128) || !isBoundedText(raw.revision, 128)) {
+        return res.status(400).json({ error: 'Revisión de laboratorio no válida.' });
+      }
+      payload = { id: raw.id.trim(), revision: raw.revision.trim() };
+      path = '/api/census/review';
     }
   }
 

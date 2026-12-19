@@ -16,8 +16,15 @@ describe('public Netlify bootstrap functions edge caching and region', () => {
     const okResponse = await firebaseConfigHandler();
     expect(okResponse.statusCode).toBe(200);
     expect(okResponse.headers['Cache-Control']).toBe('no-cache');
+    expect(okResponse.headers['X-Content-Type-Options']).toBe('nosniff');
+    expect(okResponse.headers['Referrer-Policy']).toBe('no-referrer');
     expect(okResponse.headers['Netlify-CDN-Cache-Control']).toContain('max-age=300');
     expect(okResponse.headers['CDN-Cache-Control']).toContain('stale-while-revalidate=86400');
+
+    const postResponse = await firebaseConfigHandler({ httpMethod: 'POST' });
+    expect(postResponse.statusCode).toBe(405);
+    expect(postResponse.headers['Allow']).toBe('GET, HEAD');
+    expect(postResponse.headers['X-Content-Type-Options']).toBe('nosniff');
 
     vi.stubEnv('VITE_FIREBASE_API_KEY', '');
     const errorResponse = await firebaseConfigHandler();

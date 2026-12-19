@@ -73,7 +73,10 @@ export const PrescriptionRepository = {
 
     const documents = await firestoreDb.getDocs<PrescriptionRecord>(
       getPrescriptionsCollectionPath(hospitalId),
-      { orderBy: [{ field: 'createdAt', direction: 'desc' }] }
+      {
+        orderBy: [{ field: 'createdAt', direction: 'desc' }],
+        limit: DEFAULT_PRESCRIPTION_SUBSCRIPTION_LIMIT,
+      }
     );
 
     return sortByCreatedAtDesc(
@@ -98,6 +101,7 @@ export const PrescriptionRepository = {
           { field: 'createdAt', operator: '<=', value: toIsoDate },
         ],
         orderBy: [{ field: 'createdAt', direction: 'desc' }],
+        limit: DEFAULT_PRESCRIPTION_SUBSCRIPTION_LIMIT,
       }
     );
 

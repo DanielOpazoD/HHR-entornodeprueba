@@ -71,7 +71,9 @@ function createEpisodeLabs({ firestore, authorize, assertWriteAccess, now }) {
       }
       const content = JSON.stringify(snapshot);
       if (Buffer.byteLength(content) > 750000) throw invalid();
-      tx.set(ref, { text: content, updatedBy: actor.auth.uid, updatedAt: now() });
+      const updatedAt = now();
+      const expireAt = new Date(updatedAt + 90 * 24 * 60 * 60 * 1000);
+      tx.set(ref, { text: content, updatedBy: actor.auth.uid, updatedAt, expireAt });
       return snapshot;
     });
   };

@@ -217,6 +217,17 @@
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_episode_labs",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "hhr_episode_labs",
+      "fieldPath": "text",
+      "indexes": []
     }
   ]
 }

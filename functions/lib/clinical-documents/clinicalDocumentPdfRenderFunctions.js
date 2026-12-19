@@ -1,9 +1,12 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canRenderClinicalDocumentPdfRole } = require('../auth/rolePredicates');
 const { resolveCallerRole } = require('../auth/authEmailUtils');
+const { createLabRateLimiter } = require('../laboratory/labProxySantiago');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
 const MAX_HTML_LENGTH = 650_000;
+const MAX_PAGE_SUBREQUESTS = 50;
+const PDF_RENDER_RATE_LIMIT_PER_MINUTE = 15;
 const IGNORED_OBSERVATION_PROTOCOLS = new Set(['data:', 'blob:', 'about:']);
 const ALLOWED_HTTPS_ORIGINS = new Set([
   'https://hhr-hospitalizados.app',
@@ -170,10 +173,16 @@ const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependenc
 
   let detachRequestObserver = () => {};
   const observer = createExternalRequestObserver();
+  let subrequestCount = 0;
 
   const handleRequest = request => {
     observer.onRequest(request);
     if (typeof request?.abort !== 'function' || typeof request?.continue !== 'function') {
+      return;
+    }
+    subrequestCount += 1;
+    if (subrequestCount > MAX_PAGE_SUBREQUESTS) {
+      void Promise.resolve(request.abort('blockedbyclient')).catch(() => {});
       return;
     }
     try {
@@ -237,8 +246,17 @@ const createClinicalDocumentPdfRenderFunctions = ({
   resolveRoleForEmail,
   renderPdfFromHtmlOverride = undefined,
 }) => {
+  const isRenderRateLimited = createLabRateLimiter(PDF_RENDER_RATE_LIMIT_PER_MINUTE);
+
   const renderHandler = async (data, context) => {
     await assertRenderAccess(context, resolveRoleForEmail);
+    const callerKey = context?.auth?.uid || context?.auth?.token?.email || 'anonymous';
+    if (isRenderRateLimited(callerKey)) {
+      throw new HttpsError(
+        'resource-exhausted',
+        'Demasiadas generaciones de PDF en poco tiempo. Espera un momento.'
+      );
+    }
 
     const rawHtml = assertString(data?.html, 'html');
     const sanitizedHtml = sanitizeHtmlPayload(rawHtml);

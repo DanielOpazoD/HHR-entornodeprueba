@@ -310,10 +310,8 @@ export const createAuditCoreService = (
       try {
         const queryOptions: QueryOptions = {
           orderBy: [{ field: 'timestamp', direction: 'desc' }],
+          limit: typeof limitCount === 'number' ? limitCount : 500,
         };
-        if (typeof limitCount === 'number') {
-          queryOptions.limit = limitCount;
-        }
 
         return await database.getDocs<AuditLogEntry>(COLLECTION_NAME(), queryOptions);
       } catch (error) {
@@ -356,6 +354,8 @@ export const createAuditCoreService = (
       try {
         const logs = await database.getDocs<AuditLogEntry>(COLLECTION_NAME(), {
           where: [{ field: 'recordDate', operator: '==', value: date }],
+          orderBy: [{ field: 'timestamp', direction: 'desc' }],
+          limit: 500,
         });
         return sortAuditLogsByNewestTimestamp(logs);
       } catch (error) {

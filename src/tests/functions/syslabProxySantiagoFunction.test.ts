@@ -265,8 +265,12 @@ describe('syslabProxySantiago', () => {
       .update(JSON.stringify([TEST_PROJECT, TEST_UID, 'hanga_roa']))
       .digest('hex');
     const operations = [
-      { action: 'job-create', body: { kind: 'details' }, path: '/api/jobs/details' },
-      { action: 'job-create', body: { kind: 'census' }, path: '/api/jobs/census' },
+      {
+        action: 'job-create',
+        body: { kind: 'details', links: [REPORT] },
+        path: '/api/jobs/details',
+      },
+      { action: 'job-create', body: { kind: 'census', patients: [] }, path: '/api/jobs/census' },
       {
         action: 'job-status',
         body: { id: JOB_ID, owner: 'fixture-other' },
@@ -307,6 +311,27 @@ describe('syslabProxySantiago', () => {
     ).toBe(400);
     expect(
       (await call({ action: 'job-create', method: 'POST', body: { kind: 'invalid' } })).statusCode
+    ).toBe(400);
+    expect(
+      (
+        await call({
+          action: 'job-create',
+          method: 'POST',
+          body: { kind: 'details', links: ['http://169.254.169.254/latest/meta-data/'] },
+        })
+      ).statusCode
+    ).toBe(400);
+    expect(
+      (
+        await call({
+          action: 'job-create',
+          method: 'POST',
+          body: { kind: 'census', patients: [{ rutBody: '../bad' }] },
+        })
+      ).statusCode
+    ).toBe(400);
+    expect(
+      (await call({ action: 'census-review', method: 'POST', body: { id: '' } })).statusCode
     ).toBe(400);
     verifyIdToken.mockResolvedValueOnce({ uid: TEST_UID, email: 'fixture@example.test' });
     expect((await call({ action: 'job-status', query: { id: JOB_ID } })).statusCode).toBe(401);

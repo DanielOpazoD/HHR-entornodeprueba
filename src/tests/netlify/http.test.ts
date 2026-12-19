@@ -284,12 +284,12 @@ describe('http utilities', () => {
       ).toBe('1.2.3.4');
     });
 
-    it('falls back to x-forwarded-for (first IP)', () => {
+    it('falls back to x-forwarded-for rightmost trusted proxy hop', () => {
       expect(
         getClientIp({
           headers: { 'x-forwarded-for': '10.0.0.1, 10.0.0.2', 'client-ip': '9.9.9.9' },
         })
-      ).toBe('10.0.0.1');
+      ).toBe('10.0.0.2');
     });
 
     it('falls back to client-ip', () => {

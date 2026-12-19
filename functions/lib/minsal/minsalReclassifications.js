@@ -1,5 +1,6 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isAdminRole } = require('../auth/rolePredicates');
+const { extractTrustedClientIp } = require('../http/trustedClientIp');
 const { assertSupportedHospitalId } = require('../runtime/hospitalPolicy');
 const {
   normalizeMovementReportingSnapshot,
@@ -31,14 +32,7 @@ const getHeader = (rawRequest, headerName) => {
   return headers[headerName.toLowerCase()] || headers[headerName] || null;
 };
 
-const extractClientIp = context => {
-  const request = context && context.rawRequest;
-  const forwardedFor = getHeader(request, 'x-forwarded-for');
-  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-    return (forwardedFor.split(',')[0] || '').trim() || null;
-  }
-  return (request && request.ip) || null;
-};
+const extractClientIp = context => extractTrustedClientIp(context?.rawRequest) || null;
 
 const getActor = context => {
   const token = (context && context.auth && context.auth.token) || {};
