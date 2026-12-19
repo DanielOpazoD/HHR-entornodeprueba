@@ -75,11 +75,13 @@ export const searchMasterPatients = async (
 
   try {
     const repository = await loadPatientMasterRepository();
-    const patients = await repository.searchPatients(
-      normalizedInput.searchTerm,
-      normalizedInput.limitCount,
-      signal
-    );
+    const patients = signal
+      ? await repository.searchPatients(
+          normalizedInput.searchTerm,
+          normalizedInput.limitCount,
+          signal
+        )
+      : await repository.searchPatients(normalizedInput.searchTerm, normalizedInput.limitCount);
     return createApplicationSuccess(patients);
   } catch (error) {
     return createApplicationFailed(

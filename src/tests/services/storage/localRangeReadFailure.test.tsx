@@ -17,10 +17,12 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 
 vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => false }));
 const date = '2026-04-02';
-const failRead = () =>
-  vi
-    .spyOn(asDexieDatabase(hospitalDB).Collection.prototype, 'toArray')
-    .mockRejectedValue(new Error('synthetic range failure'));
+const failRead = () => {
+  const error = new Error('synthetic range failure');
+  const proto = asDexieDatabase(hospitalDB).Collection.prototype;
+  vi.spyOn(proto, 'each').mockRejectedValue(error);
+  return vi.spyOn(proto, 'toArray').mockRejectedValue(error);
+};
 
 describe('failed real local range reads', () => {
   beforeEach(async () => {
