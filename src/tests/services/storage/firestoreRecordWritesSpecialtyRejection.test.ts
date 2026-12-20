@@ -1,100 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const {
-  firestoreWriteLoggerWarn,
-  firestoreWriteLoggerError,
-  mockAssertFirestoreConcurrency,
-  mockGetDoc,
-} = vi.hoisted(() => ({
-  firestoreWriteLoggerWarn: vi.fn(),
-  firestoreWriteLoggerError: vi.fn(),
-  mockAssertFirestoreConcurrency: vi.fn(),
-  mockGetDoc: vi.fn(),
-}));
-
-const { mockEnsureUserRoleClaim, mockResolveFirebaseUserRole, mockGetCurrentUser, mockAuthReady } =
-  vi.hoisted(() => ({
-    mockEnsureUserRoleClaim: vi.fn(),
-    mockResolveFirebaseUserRole: vi.fn(),
-    mockGetCurrentUser: vi.fn(),
-    mockAuthReady: Promise.resolve(),
-  }));
-
-const { mockHttpsCallable, mockAuthorityCallable, mockGetFunctions } = vi.hoisted(() => ({
-  mockHttpsCallable: vi.fn(),
-  mockAuthorityCallable: vi.fn(),
-  mockGetFunctions: vi.fn().mockResolvedValue({ name: 'functions-runtime' }),
-}));
-
-vi.mock('firebase/firestore', async () => {
-  const actual = await vi.importActual('firebase/firestore');
-
-  class MockTimestamp {
-    static now = vi.fn(() => new MockTimestamp());
-  }
-
-  return {
-    ...actual,
-    collection: vi.fn(),
-    deleteDoc: vi.fn(),
-    doc: vi.fn(),
-    getDoc: mockGetDoc,
-    setDoc: vi.fn(),
-    Timestamp: MockTimestamp,
-    updateDoc: vi.fn(),
-  };
-});
-
-vi.mock('firebase/functions', () => ({
-  httpsCallable: (...args: unknown[]) => mockHttpsCallable(...args),
-}));
-
-vi.mock('@/services/utils/networkUtils', () => ({
-  withRetry: vi.fn((operation: () => Promise<unknown> | unknown) => operation()),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreShared', () => ({
-  flattenObject: vi.fn((value: Record<string, unknown>) => value),
-  getRecordDocRef: vi.fn((date: string) => ({ date })),
-  sanitizeForFirestore: vi.fn((value: unknown) => value),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
-  ConcurrencyError: class ConcurrencyError extends Error {},
-  assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
-  createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-}));
-
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreWriteLogger: {
-    warn: firestoreWriteLoggerWarn,
-    error: firestoreWriteLoggerError,
-  },
-}));
-
-vi.mock('@/services/auth/authClaimSyncService', () => ({
-  ensureUserRoleClaim: (...args: unknown[]) => mockEnsureUserRoleClaim(...args),
-}));
-
-vi.mock('@/services/auth/authAccessResolution', () => ({
-  resolveFirebaseUserRole: (...args: unknown[]) => mockResolveFirebaseUserRole(...args),
-}));
-
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: mockAuthReady,
-    getCurrentUser: () => mockGetCurrentUser(),
-  },
-}));
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: () => mockGetFunctions(),
-    getRegionalFunctions: () => mockGetFunctions(),
-  },
-}));
-
-import { setDoc, updateDoc } from 'firebase/firestore';
+import {
+  mockCallable as mockAuthorityCallable,
+  mockEnsureUserRoleClaim,
+  mockGetCurrentUser,
+  mockHttpsCallable,
+  mockResolveFirebaseUserRole,
+} from './firestoreRecordWritesTestSupport';
+import { getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
 
 describe('protected specialty rejection routing', () => {
@@ -105,10 +17,10 @@ describe('protected specialty rejection routing', () => {
     mockEnsureUserRoleClaim.mockResolvedValue(undefined);
     mockHttpsCallable.mockReturnValue(mockAuthorityCallable);
     mockAuthorityCallable.mockResolvedValue({ data: { success: true } });
-    mockGetDoc.mockResolvedValue({
+    vi.mocked(getDoc).mockResolvedValue({
       exists: () => true,
       data: () => ({ schemaVersion: 2, clinicalBatchMode: 'enforced' }),
-    });
+    } as never);
   });
 
   it.each(['functions/permission-denied', 'permission-denied', 'functions/not-found', 'not-found'])(

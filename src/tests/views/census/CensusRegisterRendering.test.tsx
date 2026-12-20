@@ -2,15 +2,14 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  DailyRecordProvider,
-  useDailyRecordMeta,
-  useDailyRecordMovements,
-} from '@/context/DailyRecordContext';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { CensusRegisterSections } from '@/features/census/components/CensusRegisterSections';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const renders = vi.hoisted(() => ({ discharges: vi.fn(), transfers: vi.fn(), cma: vi.fn() }));
 const MovementProbe = ({ bucket }: { bucket: keyof typeof renders }) => {
@@ -31,16 +30,6 @@ vi.mock('@/features/census/components/TransfersSection', () => ({
 }));
 vi.mock('@/features/census/components/CMASection', () => ({
   CMASection: () => <MovementProbe bucket="cma" />,
-}));
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionState: () => ({
-    actionState: { type: null },
-    dischargeState: { isOpen: false },
-    transferState: { isOpen: false },
-  }),
-}));
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ showNurseManager: false, showTensManager: false }),
 }));
 vi.mock('@/features/census/components/CensusModals', () => ({
   CensusModals: ({
@@ -70,18 +59,14 @@ describe('census register rendering through the real provider', () => {
       record: DailyRecord,
       nextProps: React.ComponentProps<typeof CensusRegisterSections> = props
     ) => (
-      <DailyRecordProvider
-        value={
-          {
-            record,
-            syncStatus: 'saved',
-            lastSyncTime: null,
-            bootstrapPhase: 'record_ready',
-          } as DailyRecordContextType
-        }
+      <CensusTestHarness
+        dailyRecord={createCensusTestDailyRecordValue({
+          record,
+          overrides: { syncStatus: 'saved' },
+        })}
       >
         <CensusRegisterSections {...nextProps} />
-      </DailyRecordProvider>
+      </CensusTestHarness>
     );
     const view = render(viewOf(base));
     for (let i = 1; i <= 20; i++)

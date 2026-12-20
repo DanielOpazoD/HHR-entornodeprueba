@@ -57,20 +57,8 @@ vi.mock('@/features/cudyr/public', () => ({
 vi.mock('@/features/rayen-import/RayenImportButton', () => ({
   RayenImportButton: () => <button>Sincronización recuperada</button>,
 }));
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ nursesList: [], tensList: [] }),
-}));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => ({ date: '2026-10-15' }),
-  useDailyRecordBeds: () => ({}),
-  useOptionalDailyRecordBeds: () => ({}),
-  useDailyRecordStaff: () => ({ date: '2026-10-15' }),
-  useDailyRecordMovements: () => null,
-}));
-vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
-  useCensusStaffActions: () => ({}),
-}));
 vi.mock('@/features/census/components/StaffSelector', () => ({ StaffSelector: () => null }));
+
 const online = (value: boolean) =>
   Object.defineProperty(navigator, 'onLine', { configurable: true, value });
 afterEach(() => {
@@ -91,18 +79,24 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
       online(permanent || panel === 'sync');
       const reload = fault.reload.mockReset();
       const confirm = fault.confirm.mockReset().mockReturnValue(false);
+      const { CensusTestHarness, createCensusTestDailyRecordValue } =
+        await import('@/tests/support/censusTestHarness');
       const { CensusSummarySwitcher } =
         await import('@/features/census/components/CensusSummarySwitcher');
       const { CensusStaffHeader } = await import('@/features/census/components/CensusStaffHeader');
       render(
-        <>
+        <CensusTestHarness
+          dailyRecord={createCensusTestDailyRecordValue({
+            date: '2026-10-15',
+          })}
+        >
           <input aria-label="Edición local" defaultValue="Texto pendiente" />
           {panel === 'cudyr' ? (
             <CensusSummarySwitcher date="2026-10-15" stats={DataFactory.createMockStatistics()} />
           ) : (
             <CensusStaffHeader stats={null} />
           )}
-        </>
+        </CensusTestHarness>
       );
       if (panel === 'cudyr')
         fireEvent.click(screen.getByRole('button', { name: 'Mostrar cumplimiento CUDYR mensual' }));

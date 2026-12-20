@@ -19,7 +19,8 @@ import {
 
 export const useDischargesSectionModel = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
-  const discharges = useDailyRecordMovements()?.discharges;
+  const movements = useDailyRecordMovements();
+  const discharges = movements ? movements.discharges : null;
   const {
     undoDischarge,
     deleteDischarge,

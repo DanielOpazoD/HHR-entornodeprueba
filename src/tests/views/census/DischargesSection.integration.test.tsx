@@ -1,25 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { UIProvider } from '@/context/UIContext';
 import { DischargesSection } from '@/features/census/components/DischargesSection';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
-import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordMeta: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const access = vi.hoisted(() => ({ role: 'nurse_hospital', canPerformActions: true }));
 vi.mock('@/context/AuthContext', async importOriginal => ({
@@ -45,7 +34,6 @@ vi.mock('@/hooks/useScrollLock', () => ({
 }));
 
 describe('DischargesSection integration', () => {
-  const asHookValue = <T,>(value: Partial<T>): T => value as T;
   const undoDischarge = vi.fn().mockResolvedValue(undefined);
   const deleteDischarge = vi.fn().mockResolvedValue(undefined);
   const handleEditDischarge = vi.fn();
@@ -54,39 +42,31 @@ describe('DischargesSection integration', () => {
     patientName: 'Paciente Integración Alta',
   });
 
+  const renderSection = (discharges: DailyRecord['discharges'] = [dischargeItem]) =>
+    render(
+      <CensusTestHarness
+        dailyRecord={createCensusTestDailyRecordValue({
+          date: '2026-02-14',
+          discharges,
+        })}
+        movementActions={createCensusTestMovementActionsValue({
+          undoDischarge,
+          deleteDischarge,
+        })}
+        actionCommands={{ handleEditDischarge }}
+      >
+        <DischargesSection />
+      </CensusTestHarness>
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useDailyRecordMeta).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
-        date: '2026-02-14',
-      })
-    );
-    vi.mocked(useCensusMovementActions).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusMovementActions>>({
-        undoDischarge,
-        deleteDischarge,
-      })
-    );
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordMovements>>({
-        discharges: [dischargeItem],
-        transfers: [],
-        cma: [],
-      })
-    );
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusActionCommands>>({
-        handleEditDischarge,
-      })
-    );
+    access.role = 'nurse_hospital';
+    access.canPerformActions = true;
   });
 
   it('executes undo/edit/delete through real confirm dialog flow', async () => {
-    render(
-      <UIProvider>
-        <DischargesSection />
-      </UIProvider>
-    );
+    renderSection();
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Deshacer (Restaurar a Cama)' }));
@@ -125,24 +105,8 @@ describe('DischargesSection integration', () => {
       clinicalEpisodeId: '900200',
     });
 
-    beforeEach(() => {
-      access.role = 'nurse_hospital';
-      access.canPerformActions = true;
-      vi.mocked(useDailyRecordMovements).mockReturnValue(
-        asHookValue<ReturnType<typeof useDailyRecordMovements>>({
-          discharges: [duplicate],
-          transfers: [],
-          cma: [],
-        })
-      );
-    });
-
     const markFromMenu = async () => {
-      render(
-        <UIProvider>
-          <DischargesSection />
-        </UIProvider>
-      );
+      renderSection([duplicate]);
       fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
       const moreButton = screen.queryByRole('button', { name: 'Más opciones' });
       if (moreButton) {
@@ -196,11 +160,7 @@ describe('DischargesSection integration', () => {
       ['a day closed to actions', () => (access.canPerformActions = false)],
     ])('is not offered on %s', async (_case, restrict) => {
       restrict();
-      render(
-        <UIProvider>
-          <DischargesSection />
-        </UIProvider>
-      );
+      renderSection([duplicate]);
       fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
       await screen.findByRole('menuitem', { name: 'Editar' });
 
@@ -213,18 +173,7 @@ describe('DischargesSection integration', () => {
       // Two newborns saved as «RN» on the same day share this hash (W21-ID2).
       ['whose episode is a legacy hash', 'legacy_ep_l0nbd'],
     ])('is not offered for an alta %s', async (_case, clinicalEpisodeId) => {
-      vi.mocked(useDailyRecordMovements).mockReturnValue(
-        asHookValue<ReturnType<typeof useDailyRecordMovements>>({
-          discharges: [{ ...dischargeItem, clinicalEpisodeId }],
-          transfers: [],
-          cma: [],
-        })
-      );
-      render(
-        <UIProvider>
-          <DischargesSection />
-        </UIProvider>
-      );
+      renderSection([{ ...dischargeItem, clinicalEpisodeId }]);
       fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
       await screen.findByRole('menuitem', { name: 'Editar' });
 

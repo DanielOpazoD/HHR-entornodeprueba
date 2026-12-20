@@ -302,6 +302,8 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordRepositoryPort: globalDailyRecordRepositoryPortMock,
 }));
 
+const IS_DOM_TEST_ENVIRONMENT = typeof document !== 'undefined';
+
 const mockStaffContextValue = {
   nursesList: ['Enfermera 1', 'Enfermera 2'],
   tensList: ['TENS 1', 'TENS 2'],
@@ -311,11 +313,6 @@ const mockStaffContextValue = {
   saveNurses: vi.fn(),
   saveTens: vi.fn(),
 };
-vi.mock('@/context/StaffContext', async () => ({
-  StaffContext: (await import('react')).createContext(undefined),
-  StaffProvider: ({ children }: { children: React.ReactNode }) => children,
-  useStaffContext: () => mockStaffContextValue,
-}));
 
 const mockStabilityRules = {
   isDateLocked: false,
@@ -325,9 +322,6 @@ const mockStabilityRules = {
   canPerformActions: true,
   lockReason: undefined,
 };
-vi.mock('@/hooks/useStabilityRules', () => ({
-  useStabilityRules: () => mockStabilityRules,
-}));
 
 const mockAuthSession = {
   signOut: vi.fn(),
@@ -354,12 +348,6 @@ const mockAuthContextValue = {
   isFirebaseConnected: true,
   signOut: vi.fn().mockResolvedValue(undefined),
 };
-vi.mock('@/context/AuthContext', async () => ({
-  // No provider by default: components that read the context directly see nobody signed in.
-  AuthContext: (await import('react')).createContext(undefined),
-  AuthProvider: ({ children }: { children: React.ReactNode }) => children,
-  useAuth: () => mockAuthContextValue,
-}));
 
 const mockAuditContextValue = {
   logPatientAdmission: vi.fn(),
@@ -379,10 +367,6 @@ const mockAuditContextValue = {
   fetchLogs: vi.fn().mockResolvedValue([]),
   userId: 'test-user-123',
 };
-vi.mock('@/context/AuditContext', () => ({
-  AuditProvider: ({ children }: { children: React.ReactNode }) => children,
-  useAuditContext: () => mockAuditContextValue,
-}));
 
 const mockVersionContextValue = {
   isOutdated: false,
@@ -394,9 +378,32 @@ const mockVersionContextValue = {
   checkRuntimeContract: vi.fn(),
   forceUpdate: vi.fn(),
 };
-vi.mock('@/context/VersionContext', () => ({
-  VersionProvider: ({ children }: { children: React.ReactNode }) => children,
-  useVersion: () => mockVersionContextValue,
-}));
+
+// Pure Node domain/repository/script suites never mount React UI trees: only register React
+// context/hook defaults when a DOM environment is active so Node tests run against real modules.
+if (IS_DOM_TEST_ENVIRONMENT) {
+  vi.doMock('@/context/StaffContext', async () => ({
+    StaffContext: (await import('react')).createContext(undefined),
+    StaffProvider: ({ children }: { children: React.ReactNode }) => children,
+    useStaffContext: () => mockStaffContextValue,
+  }));
+  vi.doMock('@/hooks/useStabilityRules', () => ({
+    useStabilityRules: () => mockStabilityRules,
+  }));
+  vi.doMock('@/context/AuthContext', async () => ({
+    // No provider by default: components that read the context directly see nobody signed in.
+    AuthContext: (await import('react')).createContext(undefined),
+    AuthProvider: ({ children }: { children: React.ReactNode }) => children,
+    useAuth: () => mockAuthContextValue,
+  }));
+  vi.doMock('@/context/AuditContext', () => ({
+    AuditProvider: ({ children }: { children: React.ReactNode }) => children,
+    useAuditContext: () => mockAuditContextValue,
+  }));
+  vi.doMock('@/context/VersionContext', () => ({
+    VersionProvider: ({ children }: { children: React.ReactNode }) => children,
+    useVersion: () => mockVersionContextValue,
+  }));
+}
 
 export { mockAuditContextValue, mockAuthContextValue };

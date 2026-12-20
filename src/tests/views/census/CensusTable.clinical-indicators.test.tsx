@@ -1,51 +1,17 @@
 // @vitest-environment jsdom
-import React from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  useDailyRecordBeds,
-  useDailyRecordRecord,
-  useDailyRecordMeta,
-  useDailyRecordMovements,
-} from '@/context/DailyRecordContext';
-import {
-  useDailyRecordBedActions,
-  useDailyRecordDayActions,
-} from '@/context/useDailyRecordScopedActions';
-import { useTableConfig } from '@/context/TableConfigContext';
-import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useAuth } from '@/context/AuthContext';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
 import { CensusTable } from '@/features/census/components/CensusTable';
-import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
 import { useClinicalDerivedEpisodeGeneration } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
+import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '../../factories/DataFactory';
-
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: vi.fn(),
-  useNotification: vi.fn(),
-}));
-
-vi.mock('@/context/TableConfigContext', () => ({
-  useTableConfig: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-  useDailyRecordBeds: vi.fn(),
-  useDailyRecordMeta: vi.fn(),
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: vi.fn(),
-  useDailyRecordDayActions: vi.fn(),
-}));
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(),
@@ -84,32 +50,6 @@ vi.mock('@/features/census/components/EmptyBedRow', () => ({
   ),
 }));
 
-vi.mock('@/features/census/components/ResizableHeader', () => ({
-  ResizableHeader: ({
-    children,
-    className,
-    onResize,
-  }: {
-    children: React.ReactNode;
-    className?: string;
-    onResize?: (width: number) => void;
-  }) => (
-    <th className={className}>
-      <span
-        role="button"
-        tabIndex={0}
-        data-testid={`resize-${String(children)}`}
-        onClick={() => onResize?.(120)}
-        onKeyDown={() => onResize?.(120)}
-      >
-        {children}
-      </span>
-    </th>
-  ),
-}));
-
-const asContextReturn = <T,>(value: Partial<T>): T => value as T;
-
 /** Renders which marker generation the census table hands to each row's episode. */
 function GenerationProbeRow(props: unknown) {
   const { data } = props as { data?: { clinicalEpisodeId?: string } };
@@ -124,115 +64,20 @@ function GenerationProbeRow(props: unknown) {
 }
 
 describe('CensusTable clinical indicators', () => {
-  const mockRecord = DataFactory.createMockDailyRecord('2025-01-08', {
-    activeExtraBeds: ['E1'],
-  });
-  const mockHandleRowAction = vi.fn();
-  const mockResetDay = vi.fn();
+  const renderTable = (options: { record?: DailyRecord; beds?: DailyRecord['beds'] } = {}) => {
+    const dailyRecord = options.record
+      ? createCensusTestDailyRecordValue({ record: options.record })
+      : createCensusTestDailyRecordValue({
+          date: '2025-01-08',
+          beds: options.beds ?? {},
+          activeExtraBeds: ['E1'],
+        });
 
-  const createUiMock = (): ReturnType<typeof useConfirmDialog> =>
-    asContextReturn<ReturnType<typeof useConfirmDialog>>({
-      notify: vi.fn(),
-      success: vi.fn(),
-      error: vi.fn(),
-      warning: vi.fn(),
-      info: vi.fn(),
-      dismiss: vi.fn(),
-      dismissAll: vi.fn(),
-      confirm: vi.fn(),
-      alert: vi.fn(),
-    });
-
-  const createTableConfigMock = (): ReturnType<typeof useTableConfig> =>
-    asContextReturn<ReturnType<typeof useTableConfig>>({
-      config: {
-        columns: {
-          actions: 50,
-          bed: 80,
-          type: 60,
-          name: 200,
-          access: 64,
-          rut: 100,
-          age: 50,
-          diagnosis: 200,
-          specialty: 80,
-          status: 100,
-          admission: 100,
-          dmi: 60,
-          scores: 56,
-          cqx: 60,
-          upc: 60,
-        },
-        pageMargin: 20,
-        version: 1,
-        lastUpdated: '2026-02-20T00:00:00.000Z',
-      },
-      isEditMode: false,
-      isLoading: false,
-      setEditMode: vi.fn(),
-      updateColumnWidth: vi.fn(),
-      updatePageMargin: vi.fn(),
-      resetToDefaults: vi.fn(),
-      exportConfig: vi.fn(),
-      importConfig: vi.fn(),
-    });
-
-  const applyDefaultMocks = () => {
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'viewer',
-        isLoading: false,
-        isAuthenticated: false,
-        isEditor: false,
-        isViewer: true,
-        isFirebaseConnected: true,
-        signOut: vi.fn(),
-      })
+    return render(
+      <CensusTestHarness dailyRecord={dailyRecord}>
+        <CensusTable currentDateString="2025-01-08" />
+      </CensusTestHarness>
     );
-
-    vi.mocked(useDailyRecordRecord).mockReturnValue(mockRecord);
-
-    vi.mocked(useDailyRecordDayActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({
-        resetDay: mockResetDay,
-      })
-    );
-    vi.mocked(useDailyRecordBedActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBedActions>>({
-        updatePatient: vi.fn(),
-      })
-    );
-
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMovements>>({
-        discharges: [],
-        transfers: [],
-        cma: [],
-      })
-    );
-
-    vi.mocked(useDailyRecordBeds).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBeds>>({})
-    );
-    vi.mocked(useDailyRecordMeta).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMeta>>({
-        date: mockRecord.date,
-        rayenCoverageCompletedAt: '',
-        activeExtraBeds: ['E1'],
-      })
-    );
-
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      asContextReturn<ReturnType<typeof useCensusActionCommands>>({
-        handleRowAction: mockHandleRowAction,
-      })
-    );
-
-    const uiMock = createUiMock();
-    vi.mocked(useConfirmDialog).mockReturnValue(uiMock);
-    vi.mocked(useNotification).mockReturnValue(uiMock);
-    vi.mocked(useTableConfig).mockReturnValue(createTableConfigMock());
   };
 
   beforeEach(() => {
@@ -240,7 +85,16 @@ describe('CensusTable clinical indicators', () => {
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({});
     vi.useRealTimers();
     patientRowMock.mockClear();
-    applyDefaultMocks();
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'viewer',
+      isLoading: false,
+      isAuthenticated: false,
+      isEditor: false,
+      isViewer: true,
+      isFirebaseConnected: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
   });
 
   afterEach(() => {
@@ -248,7 +102,7 @@ describe('CensusTable clinical indicators', () => {
   });
 
   it('should disable clinical document presence lookup for non-clinical roles', () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -260,21 +114,19 @@ describe('CensusTable clinical indicators', () => {
 
   it('should defer clinical document presence lookup for clinical roles until after initial table paint', async () => {
     vi.useFakeTimers();
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'nurse_hospital',
-        isLoading: false,
-        isAuthenticated: false,
-        isEditor: true,
-        isViewer: false,
-        isFirebaseConnected: true,
-        remoteSyncStatus: 'ready',
-        signOut: vi.fn(),
-      })
-    );
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'nurse_hospital',
+      isLoading: false,
+      isAuthenticated: false,
+      isEditor: true,
+      isViewer: false,
+      isFirebaseConnected: true,
+      remoteSyncStatus: 'ready',
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
 
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -303,27 +155,20 @@ describe('CensusTable clinical indicators', () => {
       admissionTime: '07:30',
     });
 
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'nurse_hospital',
-        isLoading: false,
-        isAuthenticated: false,
-        isEditor: true,
-        isViewer: false,
-        isFirebaseConnected: true,
-        remoteSyncStatus: 'ready',
-        signOut: vi.fn(),
-      })
-    );
-    vi.mocked(useDailyRecordBeds).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBeds>>({
-        R1: patient,
-      })
-    );
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'nurse_hospital',
+      isLoading: false,
+      isAuthenticated: false,
+      isEditor: true,
+      isViewer: false,
+      isFirebaseConnected: true,
+      remoteSyncStatus: 'ready',
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({ R1: 2 });
 
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable({ beds: { R1: patient } });
 
     expect(patientRowMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -343,17 +188,12 @@ describe('CensusTable clinical indicators', () => {
       R3: DataFactory.createMockPatient('R3', { clinicalEpisodeId: 'ep_repeated' }),
     };
     const renderWithRecord = (date: string, marked: boolean) => {
-      vi.mocked(useDailyRecordRecord).mockReturnValue(
-        DataFactory.createMockDailyRecord(date, {
-          beds,
-          ...(marked ? { clinicalDerivedLayout: { version: 1, generation: GENERATION } } : {}),
-        })
-      );
-      vi.mocked(useDailyRecordBeds).mockReturnValue(
-        asContextReturn<ReturnType<typeof useDailyRecordBeds>>(beds)
-      );
+      const record = DataFactory.createMockDailyRecord(date, {
+        beds,
+        ...(marked ? { clinicalDerivedLayout: { version: 1, generation: GENERATION } } : {}),
+      });
       patientRowMock.mockImplementation(GenerationProbeRow);
-      const { container, unmount } = render(<CensusTable currentDateString="2025-01-08" />);
+      const { container, unmount } = renderTable({ record });
       const generations = Object.fromEntries(
         [...container.querySelectorAll('[data-testid="patient-row"]')].map(row => [
           row.getAttribute('data-episode'),

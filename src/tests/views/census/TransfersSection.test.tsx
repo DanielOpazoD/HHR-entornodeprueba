@@ -1,43 +1,17 @@
 // @vitest-environment jsdom
-vi.mock('@/hooks/useStabilityRules', () => ({
-  useStabilityRules: () => ({ canPerformActions: true }),
-}));
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TransfersSection } from '@/features/census/components/TransfersSection';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
-import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
-import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
-import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { DataFactory, asStoredDailyRecordShape } from '../../factories/DataFactory';
 import {
-  buildMockCensusActionCommands,
-  buildMockDailyRecordMovements,
-  buildMockMovementActions,
-  buildMockUIContext,
-} from '@/tests/factories/censusContextMocks';
-
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordMeta: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: vi.fn(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: vi.fn(),
-  useNotification: vi.fn(),
-}));
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { DataFactory } from '../../factories/DataFactory';
 
 describe('TransfersSection', () => {
-  type MovementsValue = ReturnType<typeof useDailyRecordMovements>;
-
   const mockOnUndo = vi.fn();
   const mockOnDelete = vi.fn();
   const mockConvertTransferToHomeDischarge = vi.fn();
@@ -67,50 +41,47 @@ describe('TransfersSection', () => {
     fireEvent.click(screen.getByRole('menuitem', { name }));
   };
 
+  const renderSection = (
+    options: {
+      transfers?: DailyRecord['transfers'];
+      hasRecord?: boolean;
+    } = {}
+  ) =>
+    render(
+      <CensusTestHarness
+        ui={createCensusTestUIValue({ confirm: mockConfirm, error: mockNotifyError })}
+        dailyRecord={
+          options.hasRecord === false
+            ? createCensusTestDailyRecordValue({ record: null })
+            : createCensusTestDailyRecordValue({
+                date: '2024-12-11',
+                transfers: options.transfers ?? [],
+              })
+        }
+        movementActions={createCensusTestMovementActionsValue({
+          undoTransfer: mockOnUndo,
+          deleteTransfer: mockOnDelete,
+          convertTransferToHomeDischarge: mockConvertTransferToHomeDischarge,
+          convertTransferToCma: mockConvertTransferToCma,
+        })}
+        actionCommands={{ handleEditTransfer: mockHandleEdit }}
+      >
+        <TransfersSection />
+      </CensusTestHarness>
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      buildMockCensusActionCommands({ handleEditTransfer: mockHandleEdit })
-    );
-    const uiContext = buildMockUIContext({ confirm: mockConfirm, error: mockNotifyError });
-    vi.mocked(useConfirmDialog).mockReturnValue(uiContext);
-    vi.mocked(useNotification).mockReturnValue(uiContext);
     mockConfirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordMeta).mockReturnValue({
-      date: '2024-12-11',
-      rayenCoverageCompletedAt: '',
-      activeExtraBeds: [],
-      bedTypeOverrides: {},
-    });
-    vi.mocked(useCensusMovementActions).mockReturnValue(
-      buildMockMovementActions({
-        undoTransfer: mockOnUndo,
-        deleteTransfer: mockOnDelete,
-        convertTransferToHomeDischarge: mockConvertTransferToHomeDischarge,
-        convertTransferToCma: mockConvertTransferToCma,
-      })
-    );
-    vi.mocked(useDailyRecordMovements).mockReturnValue(buildMockDailyRecordMovements());
   });
 
   it('renders empty message when no transfers', () => {
-    vi.mocked(useDailyRecordMeta).mockReturnValue({
-      date: '2024-12-11',
-      rayenCoverageCompletedAt: '',
-      activeExtraBeds: [],
-      bedTypeOverrides: {},
-    });
-
-    render(<TransfersSection />);
+    renderSection();
     expect(screen.getByText('Sin registros para el día seleccionado.')).toBeInTheDocument();
   });
 
   it('renders transfer list and triggers actions', async () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ transfers: mockTransfers })
-    );
-
-    render(<TransfersSection />);
+    renderSection({ transfers: mockTransfers });
 
     expect(screen.getByText('Jane Smith')).toBeInTheDocument();
     expect(screen.getByText('R2')).toBeInTheDocument();
@@ -147,11 +118,7 @@ describe('TransfersSection', () => {
         evacuationMethod: 'Aerocardal',
       }),
     ];
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ transfers: customTransfers })
-    );
-
-    render(<TransfersSection />);
+    renderSection({ transfers: customTransfers });
 
     expect(screen.getByText('Custom Clinic')).toBeInTheDocument();
     expect(screen.getByText('Hospital B')).toBeInTheDocument();
@@ -162,10 +129,7 @@ describe('TransfersSection', () => {
   });
 
   it('offers both classification corrections for a transfer', async () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ transfers: mockTransfers })
-    );
-    render(<TransfersSection />);
+    renderSection({ transfers: mockTransfers });
 
     clickTransferAction(/convertir a alta domicilio/i);
     await waitFor(() => expect(mockConvertTransferToHomeDischarge).toHaveBeenCalledWith('t1'));
@@ -174,20 +138,13 @@ describe('TransfersSection', () => {
     await waitFor(() => expect(mockConvertTransferToCma).toHaveBeenCalledWith('t1'));
   });
 
-  it('returns null if transfers is null', () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asStoredDailyRecordShape<MovementsValue>({
-        transfers: null,
-        discharges: [],
-        cma: [],
-      })
-    );
-    const { container } = render(<TransfersSection />);
+  it('returns null when daily record movements slice is absent', () => {
+    const { container } = renderSection({ hasRecord: false });
     expect(container.firstChild).toBeNull();
   });
 
   it('displays next-day date for madrugada transfer times', () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue({
+    renderSection({
       transfers: [
         DataFactory.createMockTransfer({
           id: 't-night',
@@ -195,23 +152,13 @@ describe('TransfersSection', () => {
           patientName: 'Night Transfer',
         }),
       ],
-      discharges: [],
-      cma: [],
     });
-
-    render(<TransfersSection />);
     expect(screen.getByText('12-12-2024')).toBeInTheDocument();
   });
 
   it('does not execute undo/delete when confirmation is rejected', async () => {
     mockConfirm.mockResolvedValue(false);
-    vi.mocked(useDailyRecordMovements).mockReturnValue({
-      transfers: mockTransfers,
-      discharges: [],
-      cma: [],
-    });
-
-    render(<TransfersSection />);
+    renderSection({ transfers: mockTransfers });
 
     clickTransferAction(/deshacer/i);
 
@@ -230,13 +177,7 @@ describe('TransfersSection', () => {
 
   it('shows error notification when confirm dialog fails', async () => {
     mockConfirm.mockRejectedValue(new Error('dialog failed'));
-    vi.mocked(useDailyRecordMovements).mockReturnValue({
-      transfers: mockTransfers,
-      discharges: [],
-      cma: [],
-    });
-
-    render(<TransfersSection />);
+    renderSection({ transfers: mockTransfers });
 
     clickTransferAction(/deshacer/i);
 

@@ -12,7 +12,8 @@ import {
 
 export const useTransfersSectionModel = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
-  const transfers = useDailyRecordMovements()?.transfers;
+  const movements = useDailyRecordMovements();
+  const transfers = movements ? movements.transfers : null;
   const {
     updateTransfer,
     undoTransfer,

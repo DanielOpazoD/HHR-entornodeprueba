@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { CensusView } from '@/features/census/components/CensusView';
 import {
   beginRayenFill,
@@ -10,15 +11,19 @@ import {
   resetRayenFillProgress,
 } from '@/features/rayen-import/hooks/useRayenFillStatus';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import {
+  CensusTestHarness,
+  createCensusTestContextValue,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
 
 /**
  * Costura real del arranque desde Eloísa.
  *
- * Hasta aquí cada mitad se probaba con la otra sustituida: el prompt con un botón falso, el
- * botón de importación con un `autoStartRequestId` fijo. Ninguna prueba cruzaba el tramo que
- * falló en producción: EmptyDayPrompt → RayenDayBootstrapButton → estado de CensusView → cambio
- * de rama → CensusRegisterContent → CensusStaffHeader → RayenImportButton. Aquí ese tramo es
- * código real; sólo se sustituyen el modelo de pantalla, los contextos y la extensión.
+ * El tramo EmptyDayPrompt → RayenDayBootstrapButton → estado de CensusView → cambio de rama →
+ * CensusRegisterContent → CensusStaffHeader → RayenImportButton corre sobre los providers reales
+ * (`CensusTestHarness`); sólo se sustituyen el modelo de pantalla, la sesión autorizada y la
+ * extensión Eloísa.
  */
 
 const CLINICAL_TODAY = '2026-09-10';
@@ -31,8 +36,7 @@ const bootstrapArgs = [
 
 const mocks = vi.hoisted(() => ({
   screenModel: vi.fn(),
-  dailyRecordData: vi.fn(),
-  dailyRecordStatus: vi.fn(),
+  dailyRecordState: vi.fn(),
   triggerImport: vi.fn(),
   readCensus: vi.fn(async (date: string) => ({ date })),
   refreshHealth: vi.fn(),
@@ -44,11 +48,6 @@ vi.mock('@/features/census/hooks/useCensusViewScreenModel', () => ({
   useCensusViewScreenModel: () => mocks.screenModel(),
 }));
 
-vi.mock('@/context/RepositoryContext', () => {
-  const dailyRecord = { getAuthoritativeForDate: mocks.readCensus };
-  return { useRepositories: () => ({ dailyRecord }) };
-});
-
 vi.mock('@/context', () => ({
   useAuth: () => ({
     sessionState: { status: 'authorized', user: { uid: 'user-1' } },
@@ -58,65 +57,10 @@ vi.mock('@/context', () => ({
   }),
 }));
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ warning: vi.fn() }),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mocks.dailyRecordData()?.record ?? null,
-  useDailyRecordStatus: () => mocks.dailyRecordStatus(),
-  useDailyRecordBeds: () => ({}),
-  useOptionalDailyRecordBeds: () => ({}),
-  useDailyRecordStaff: () => ({
-    nursesDayShift: [],
-    nursesNightShift: [],
-    tensDayShift: [],
-    tensNightShift: [],
-  }),
-  useDailyRecordMovements: () => ({ discharges: [], transfers: [], cma: [] }),
-}));
-
-vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
-  useCensusStaffActions: () => ({
-    updateShiftStaff: vi.fn(),
-    updateDetailedStaffing: vi.fn(),
-  }),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  CensusMovementActionsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ nursesList: [], tensList: [] }),
-}));
-
-vi.mock('@/context/CensusContext', () => ({
-  useCensusContext: () => ({
-    dateNav: { clinicalToday: CLINICAL_TODAY, goToClinicalToday: () => {} },
-  }),
-}));
-
 vi.mock('@/hooks/useClinicalToday', () => ({
   useClinicalToday: () => CLINICAL_TODAY,
 }));
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn() },
-}));
-
-vi.mock('@/components/ui/ViewLoader', () => ({
-  ViewLoader: () => <div data-testid="view-loader" />,
-}));
-vi.mock('@/components/shared/SectionErrorBoundary', () => ({
-  SectionErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-vi.mock('@/features/census/components/CensusActionsContext', () => ({
-  CensusActionsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-vi.mock('@/features/census/components/CensusPrintHeader', () => ({
-  CensusPrintHeader: () => null,
-}));
 vi.mock('@/features/census/components/CensusRegisterMainContent', () => ({
   CensusRegisterMainContent: () => <div data-testid="census-table" />,
 }));
@@ -125,9 +69,6 @@ vi.mock('@/features/census/components/CensusRegisterSections', () => ({
 }));
 vi.mock('@/features/census/components/StaffSelector', () => ({
   StaffSelector: ({ role }: { role: 'nurse' | 'tens' }) => <div data-testid={`${role}-selector`} />,
-}));
-vi.mock('@/features/census/components/SummaryCard', () => ({
-  CombinedSummaryCard: () => null,
 }));
 
 vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
@@ -153,10 +94,6 @@ vi.mock('@/features/rayen-import/hooks/useRayenImport', () => ({
     );
     return mocks.rayenImport();
   },
-}));
-
-vi.mock('@/features/rayen-import/components/RayenImportPreviewModal', () => ({
-  RayenImportPreviewModal: () => null,
 }));
 
 const readyHealth = {
@@ -238,21 +175,39 @@ const createCensusWorld = (date = CLINICAL_TODAY, previousRecordDate?: string) =
           },
         }
   );
-  mocks.dailyRecordData.mockImplementation(() => ({
-    bootstrapPhase: world.hasRecord ? 'record_ready' : 'confirmed_empty',
-    record: world.hasRecord ? { date, beds: {} } : null,
-  }));
+  mocks.dailyRecordState.mockImplementation(() =>
+    world.hasRecord
+      ? createCensusTestDailyRecordValue({ date, beds: {} })
+      : createCensusTestDailyRecordValue({ record: null })
+  );
   return world;
 };
 
+const censusRepositories = {
+  dailyRecord: {
+    ...defaultDailyRecordRepositoryPort,
+    getAuthoritativeForDate: mocks.readCensus as unknown as (
+      date: string
+    ) => ReturnType<typeof defaultDailyRecordRepositoryPort.getAuthoritativeForDate>,
+  },
+};
+
+const censusContextValue = createCensusTestContextValue(CLINICAL_TODAY);
+
 const censusElement = (date = CLINICAL_TODAY) => (
-  <CensusView
-    selectedDay={Number(date.slice(-2))}
-    selectedMonth={8}
-    currentDateString={date}
-    showBedManagerModal={false}
-    onCloseBedManagerModal={vi.fn()}
-  />
+  <CensusTestHarness
+    repositories={censusRepositories}
+    censusContext={censusContextValue}
+    dailyRecord={mocks.dailyRecordState()}
+  >
+    <CensusView
+      selectedDay={Number(date.slice(-2))}
+      selectedMonth={8}
+      currentDateString={date}
+      showBedManagerModal={false}
+      onCloseBedManagerModal={vi.fn()}
+    />
+  </CensusTestHarness>
 );
 const renderCensus = (date = CLINICAL_TODAY) => render(censusElement(date));
 
@@ -269,16 +224,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-09-10T17:00:00.000Z'));
     vi.clearAllMocks();
-    mocks.dailyRecordStatus.mockReturnValue({
-      bootstrapPhase: 'confirmed_empty',
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      isInitialRemoteHydrationPending: false,
-      isSaving: false,
-      hasError: false,
-      isIdle: true,
-      isSaved: false,
-    });
+    mocks.dailyRecordState.mockReturnValue(createCensusTestDailyRecordValue({ record: null }));
     mocks.refreshHealth.mockResolvedValue(readyHealth);
     mocks.extensionHealth.mockReturnValue({ ...readyHealth, refresh: mocks.refreshHealth });
     mocks.rayenImport.mockReturnValue(importState());
@@ -343,13 +289,14 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     vi.setSystemTime(new Date('2026-09-23T17:00:00.000Z'));
     const historicalDay = '2026-07-09';
     const world = createCensusWorld(historicalDay, '2026-07-08');
-    renderCensus(historicalDay);
+    const view = renderCensus(historicalDay);
 
     const bootstrapButton = await screen.findByTestId('create-from-rayen-btn');
     await act(async () => {
       fireEvent.click(bootstrapButton);
     });
 
+    view.rerender(censusElement(historicalDay));
     await waitForRayenToolbar();
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1), { timeout: 10000 });
     expect(world.createDayCalls).toEqual([['2026-07-08']]);
@@ -402,6 +349,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     await act(async () => {
       fireEvent.click(bootstrapButton);
     });
+    view.rerender(censusElement());
     await waitForRayenToolbar();
     await waitFor(() => expect(mocks.triggerImport).toHaveBeenCalledTimes(1));
 
@@ -456,7 +404,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
   /** Lets the person look at yesterday, which has a census, and come back to the copied day. */
   const showYesterdayWhileAway = () => {
     const today = mocks.screenModel.getMockImplementation()!;
-    const todayData = mocks.dailyRecordData.getMockImplementation()!;
+    const todayData = mocks.dailyRecordState.getMockImplementation()!;
     const visible = { date: CLINICAL_TODAY };
     const yesterday = '2026-09-09';
     mocks.screenModel.mockImplementation(() =>
@@ -478,9 +426,9 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
           }
         : today()
     );
-    mocks.dailyRecordData.mockImplementation(() =>
+    mocks.dailyRecordState.mockImplementation(() =>
       visible.date === yesterday
-        ? { bootstrapPhase: 'record_ready', record: { date: yesterday, beds: {} } }
+        ? createCensusTestDailyRecordValue({ date: yesterday, beds: {} })
         : todayData()
     );
     return {
@@ -577,7 +525,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
   });
 
   it("drops the copied day's sync when the session changes while another day is shown", async () => {
-    setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a');
+    act(() => setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a'));
     try {
       const { view, previousFill } = await copyWhileReading();
 
@@ -598,7 +546,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
 
       expect(mocks.triggerImport).not.toHaveBeenCalled();
     } finally {
-      setSessionGeneration(null);
+      act(() => setSessionGeneration(null));
     }
   });
 
@@ -607,7 +555,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
     ['the same person in a new session', 'synthetic-generation-b', 'synthetic-owner-a'],
     ['a logout', null, null],
   ])('drops a pending start when %s takes over the session', async (_label, generation, owner) => {
-    setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a');
+    act(() => setSessionGeneration('synthetic-generation-a', 'synthetic-owner-a'));
     try {
       const { previousFill } = await copyWhileReading();
 
@@ -619,7 +567,7 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
 
       expect(mocks.triggerImport).not.toHaveBeenCalled();
     } finally {
-      setSessionGeneration(null);
+      act(() => setSessionGeneration(null));
     }
   });
 
@@ -666,10 +614,11 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
             },
           };
     });
-    mocks.dailyRecordData.mockImplementation(() => ({
-      bootstrapPhase: hasRecord[visibleDate] ? 'record_ready' : 'confirmed_empty',
-      record: hasRecord[visibleDate] ? { date: visibleDate, beds: {} } : null,
-    }));
+    mocks.dailyRecordState.mockImplementation(() =>
+      hasRecord[visibleDate]
+        ? createCensusTestDailyRecordValue({ date: visibleDate, beds: {} })
+        : createCensusTestDailyRecordValue({ record: null })
+    );
     const show = (date: string) => {
       visibleDate = date;
       return censusElement(date);

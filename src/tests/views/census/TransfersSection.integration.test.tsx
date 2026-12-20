@@ -1,28 +1,13 @@
 // @vitest-environment jsdom
-vi.mock('@/hooks/useStabilityRules', () => ({
-  useStabilityRules: () => ({ canPerformActions: true }),
-}));
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { UIProvider } from '@/context/UIContext';
 import { TransfersSection } from '@/features/census/components/TransfersSection';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
-import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordMeta: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+} from '@/tests/support/censusTestHarness';
 
 vi.mock('@/hooks/useScrollLock', () => ({
   useScrollLock: () => {},
@@ -30,7 +15,6 @@ vi.mock('@/hooks/useScrollLock', () => ({
 }));
 
 describe('TransfersSection integration', () => {
-  const asHookValue = <T,>(value: Partial<T>): T => value as T;
   const undoTransfer = vi.fn().mockResolvedValue(undefined);
   const deleteTransfer = vi.fn().mockResolvedValue(undefined);
   const handleEditTransfer = vi.fn();
@@ -41,29 +25,6 @@ describe('TransfersSection integration', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useDailyRecordMeta).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordMeta>>({
-        date: '2026-02-14',
-      })
-    );
-    vi.mocked(useCensusMovementActions).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusMovementActions>>({
-        undoTransfer,
-        deleteTransfer,
-      })
-    );
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asHookValue<ReturnType<typeof useDailyRecordMovements>>({
-        discharges: [],
-        transfers: [transferItem],
-        cma: [],
-      })
-    );
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusActionCommands>>({
-        handleEditTransfer,
-      })
-    );
   });
 
   const clickTransferMenuAction = (name: string) => {
@@ -73,9 +34,19 @@ describe('TransfersSection integration', () => {
 
   it('executes undo/edit/delete through real confirm dialog flow', async () => {
     render(
-      <UIProvider>
+      <CensusTestHarness
+        dailyRecord={createCensusTestDailyRecordValue({
+          date: '2026-02-14',
+          transfers: [transferItem],
+        })}
+        movementActions={createCensusTestMovementActionsValue({
+          undoTransfer,
+          deleteTransfer,
+        })}
+        actionCommands={{ handleEditTransfer }}
+      >
         <TransfersSection />
-      </UIProvider>
+      </CensusTestHarness>
     );
 
     clickTransferMenuAction('Deshacer (Restaurar a Cama)');
