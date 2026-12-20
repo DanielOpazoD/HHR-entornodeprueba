@@ -1,6 +1,6 @@
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { EgresoLookupResult } from '../contracts/egresoLookup';
-import { isSameForeignDocument, normalizeRut } from '@/utils/rutUtils';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 
 export const collectEgresoLookupTargets = (
   diff: CensusImportDiff,
@@ -10,12 +10,12 @@ export const collectEgresoLookupTargets = (
     .filter(entry => entry.rut && entry.encounterId)
     .filter(
       entry =>
-        !existingResults.some(
-          result =>
-            result.encounterId === entry.encounterId &&
-            (entry.documentType === 'Pasaporte'
-              ? isSameForeignDocument(result.run, entry.rut)
-              : normalizeRut(result.run) === normalizeRut(String(entry.rut)))
+        !existingResults.some(result =>
+          matchesEgresoLookup(
+            { run: entry.rut, encounterId: entry.encounterId, documentType: entry.documentType },
+            result,
+            EGRESO_LOOKUP_SITE_RULES.pendingCoverage
+          )
         )
     )
     .map(entry => ({

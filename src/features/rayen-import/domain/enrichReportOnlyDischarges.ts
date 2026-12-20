@@ -18,6 +18,7 @@ import {
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import { reportRowStamp, correctedReportClock, reportClocks } from './egresoReportStamps';
 import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
+import { matchesEgresoLookup } from './egresoLookupIdentity';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 import {
   recoverHistoricalReportEpisodes,
@@ -209,15 +210,7 @@ const enrichFromGestionCamas = async (
     targets.map(async ({ key, row, target }, index) => {
       const targetIsPassport = 'documentType' in target && target.documentType === 'Pasaporte';
       const lookup = target.encounterId
-        ? lookupResults.find(
-            result =>
-              String(result.encounterId ?? '').trim() === target.encounterId &&
-              (targetIsPassport
-                ? isSameForeignDocument(result.run, target.run) ||
-                  (!hasNonRutLetter(result.run ?? '') &&
-                    normalizeRut(result.run) === normalizeRut(target.run))
-                : normalizeRut(result.run) === normalizeRut(target.run))
-          )
+        ? lookupResults.find(result => matchesEgresoLookup(target, result))
         : lookupResults[index];
       const encounterId = String(lookup?.encounterId ?? '').trim();
       if (!/^\d+$/.test(encounterId) || !lookup?.egreso || lookup.error) return;

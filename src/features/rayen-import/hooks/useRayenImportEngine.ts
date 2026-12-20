@@ -98,7 +98,9 @@ export const useRayenImportEngine = ({
   const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
   const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
   const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
-  const [{ run: runSerializedPersistence }] = useState(createRayenSyncPersistenceQueue);
+  const [{ run: runSerializedPersistence, runAuthored: runAuthoredPersistence }] = useState(
+    createRayenSyncPersistenceQueue
+  );
   const currentRecordRef = useRef(currentRecord);
   useEffect(() => {
     currentRecordRef.current = currentRecord;
@@ -146,14 +148,18 @@ export const useRayenImportEngine = ({
     loadDailyRecord: loadAuthoritativeStructuralRecord,
     actor: syncActor,
   });
+  // Both capture the session before the queue: a run is filed or closed by whoever ran it.
   const failRunSerialized = useCallback(
-    (...args: Parameters<typeof failRun>) => runSerializedPersistence(() => failRun(...args)),
-    [failRun, runSerializedPersistence]
+    (...[reason, runId, error, captureCheck]: Parameters<typeof failRun>) =>
+      runAuthoredPersistence(session => failRun(reason, runId, error, captureCheck, session)),
+    [failRun, runAuthoredPersistence]
   );
   const completeRunSerialized = useCallback(
-    (...args: Parameters<typeof completeRun>) =>
-      runSerializedPersistence(() => completeRun(...args)),
-    [completeRun, runSerializedPersistence]
+    (...[record, summary, staffing, runId, options]: Parameters<typeof completeRun>) =>
+      runAuthoredPersistence(session =>
+        completeRun(record, summary, staffing, runId, { ...options, session })
+      ),
+    [completeRun, runAuthoredPersistence]
   );
   const selectedDate = selectedCensusDate ?? currentRecord?.date;
   const selectedDateRef = useRef(selectedDate);

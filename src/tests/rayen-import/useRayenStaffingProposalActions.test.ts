@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
+import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { useRayenStaffingProposalActions } from '@/features/rayen-import/hooks/useRayenStaffingProposalActions';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
@@ -122,5 +124,66 @@ describe('useRayenStaffingProposalActions: applying the proposal', () => {
     await expect(confirm()).resolves.toBe(true);
     expect(setProposal).toHaveBeenCalledWith(null);
     expect(mocks.reportOutcome).toHaveBeenLastCalledWith('resolved');
+  });
+});
+
+/**
+ * A shared computer: the roster is written in the name of whoever confirmed it. The session is
+ * captured before the first wait, so a person who signs in meanwhile neither writes it nor is told
+ * how it ended.
+ */
+describe('useRayenStaffingProposalActions: the session that confirmed', () => {
+  const admit = (owner: string, generation: string) => {
+    localStorage.setItem(SESSION_OWNER_KEY, owner);
+    setSessionGeneration(generation, owner);
+  };
+  const landed = write({ date: DATE, savedHere: true, state: 'local', cause: 'retrying' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    admit('owner-A', 'first');
+    mocks.ensureFresh.mockResolvedValue({ record: day });
+    mocks.patch.mockResolvedValue(landed);
+  });
+  afterEach(() => {
+    localStorage.removeItem(SESSION_OWNER_KEY);
+    setSessionGeneration(null);
+  });
+
+  it('writes under the session that confirmed', async () => {
+    const { confirm } = renderActions();
+
+    await expect(confirm()).resolves.toBe(true);
+    expect(mocks.patch.mock.calls[0]?.[2].authoringSession).toMatchObject({
+      ownerKey: 'owner-A',
+      generation: 'first',
+    });
+  });
+
+  it('writes nothing when another person signs in during the freshness read', async () => {
+    mocks.ensureFresh.mockImplementationOnce(async () => {
+      admit('owner-B', 'second');
+      return { record: day };
+    });
+    const { confirm, setProposal, setError } = renderActions();
+
+    await expect(confirm()).resolves.toBe(false);
+    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(setProposal).not.toHaveBeenCalled();
+    expect(setError).toHaveBeenLastCalledWith(null);
+    expect(mocks.reportOutcome).toHaveBeenLastCalledWith('applying');
+  });
+
+  it('refreshes and reports nothing when another person signs in during the write', async () => {
+    mocks.patch.mockImplementationOnce(async () => {
+      admit('owner-B', 'second');
+      return landed;
+    });
+    const { confirm, setProposal } = renderActions();
+
+    await expect(confirm()).resolves.toBe(false);
+    expect(mocks.ensureFresh).toHaveBeenCalledOnce();
+    expect(setProposal).not.toHaveBeenCalled();
+    expect(mocks.reportOutcome).toHaveBeenLastCalledWith('applying');
   });
 });

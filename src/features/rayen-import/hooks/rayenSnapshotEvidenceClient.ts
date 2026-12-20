@@ -8,7 +8,7 @@ import {
 import { isRayenHealthFresh } from './useRayenExtensionHealth';
 import { createPatientFlowRequestCache } from '../domain/patientFlowRequestCache';
 import { isRayenTimeoutMessage } from '../domain/rayenSyncPerformance';
-import { hasNonRutLetter, isSameForeignDocument, normalizeRut } from '@/utils/rutUtils';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';
 import type { EgresoLookupResult } from '../contracts/egresoLookup';
 
 interface EvidenceCounters {
@@ -114,23 +114,23 @@ export const createRayenSnapshotEvidenceClient = (
             () => []
           );
           batch.forEach(([key, target], index) => {
-            const run = typeof target === 'string' ? target : target.run;
-            const encounterId = typeof target === 'string' ? '' : target.encounterId;
-            const isPassport = typeof target !== 'string' && target.documentType === 'Pasaporte';
+            const requested =
+              typeof target === 'string' ? { run: target, encounterId: '' } : target;
             const result = response[index];
-            const documentMatches = isPassport
-              ? isSameForeignDocument(result?.run, run) ||
-                (Boolean(encounterId) &&
-                  !hasNonRutLetter(result?.run ?? '') &&
-                  normalizeRut(result?.run) === normalizeRut(run))
-              : normalizeRut(result?.run) === normalizeRut(run);
-            const matches =
-              result && documentMatches && (!encounterId || result.encounterId === encounterId);
+            const matches = matchesEgresoLookup(
+              requested,
+              result,
+              EGRESO_LOOKUP_SITE_RULES.capture
+            );
             results.set(
               key,
               matches
                 ? result
-                : { run, encounterId, error: 'La consulta de este egreso quedó pendiente.' }
+                : {
+                    run: requested.run,
+                    encounterId: requested.encounterId,
+                    error: 'La consulta de este egreso quedó pendiente.',
+                  }
             );
             if (
               matches &&

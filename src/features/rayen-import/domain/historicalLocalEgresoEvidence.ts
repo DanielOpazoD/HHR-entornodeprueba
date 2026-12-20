@@ -5,6 +5,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from './egresoLookupIdentity';
 import { historicalEncounterFromLocal } from './historicalEncounterFromLocal';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 import type { PatientFlowReportResult } from '../bedTraceabilityResolver';
@@ -68,14 +69,10 @@ const exactVerifiedDischargeAt = async (
 ): Promise<string | null> => {
   const egreso = result?.egreso;
   const isPassport = occupant.encounter.documentType === 'Pasaporte';
-  const lookupDocumentMatches = isPassport
-    ? isSameForeignDocument(result?.run, occupant.encounter.run)
-    : normalizeRut(result?.run) === normalizeRut(occupant.encounter.run);
   if (
     !egreso ||
     result?.error ||
-    result?.encounterId !== occupant.encounter.encounterId ||
-    !lookupDocumentMatches ||
+    !matchesEgresoLookup(occupant.encounter, result, EGRESO_LOOKUP_SITE_RULES.historicalOccupant) ||
     egreso.hasAdministrativeDischarge === false ||
     String(egreso.id ?? occupant.encounter.encounterId) !== occupant.encounter.encounterId
   )

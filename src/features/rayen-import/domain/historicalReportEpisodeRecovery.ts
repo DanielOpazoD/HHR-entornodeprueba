@@ -16,6 +16,7 @@ import { parseStatisticalDischargeEvidence } from '../mapping/parseStatisticalDi
 import { censusNightCloseTimestamp, toIsoCensusDay } from './censusDayPolicy';
 import { previousCensusEgresoIdentity } from './previousCensusEgresoCandidates';
 import { decodePdfBase64 } from './historicalStatisticalDischargeRecovery';
+import { matchesEgresoLookup } from './egresoLookupIdentity';
 
 export interface HistoricalReportEpisodeDependencies {
   lookupHospitalizations: (run: string) => Promise<RayenHospitalizationReportResult>;
@@ -114,9 +115,8 @@ export const recoverHistoricalReportEpisodes = async (
       const results = await dependencies.lookupEgresos([
         { run: row.run, encounterId: episode.encId },
       ]);
-      const exact = results.find(
-        result =>
-          normalizeRut(result.run) === normalizeRut(row.run) && result.encounterId === episode.encId
+      const exact = results.find(result =>
+        matchesEgresoLookup({ run: row.run, encounterId: episode.encId }, result)
       );
       if (!exact?.egreso || exact.error || exact.egreso.hasAdministrativeDischarge === false)
         return row;
