@@ -83,7 +83,7 @@ declare global {
       options?: { merge?: boolean; mergeFields?: string[] }
     ): FirestoreTransactionLike | void;
     update(ref: FirestoreDocumentRefLike, data: JsonRecord): FirestoreTransactionLike | void;
-    create?(ref: FirestoreDocumentRefLike, data: JsonRecord): FirestoreTransactionLike | void;
+    create(ref: FirestoreDocumentRefLike, data: JsonRecord): FirestoreTransactionLike | void;
     delete(ref: FirestoreDocumentRefLike): FirestoreTransactionLike | void;
   }
 
@@ -107,6 +107,8 @@ declare global {
       options?: { readOnly?: boolean; readTime?: FirestoreTimestampLike }
     ): Promise<T>;
   }
+
+  type FirestoreDatabaseLike = FirestoreLike | import('firebase-admin/firestore').Firestore;
 
   interface FirebaseAuthTokenLike {
     email?: string;
@@ -132,21 +134,20 @@ declare global {
     headers?: Record<string, string | string[] | undefined>;
     query?: Record<string, unknown>;
     body?: unknown;
-    get?(headerName: string): string | undefined;
-    header?(headerName: string): string | undefined;
+    get?(headerName: string): string | string[] | undefined;
+    header?(headerName: string): string | string[] | undefined;
     socket?: { remoteAddress?: string };
     connection?: { remoteAddress?: string };
-    [key: string]: unknown;
   }
 
   interface HttpResponseLike {
     status(code: number): HttpResponseLike;
+    type(contentType: string): HttpResponseLike;
     json(body: unknown): unknown;
     send(body?: unknown): unknown;
-    set(field: string, value: string): HttpResponseLike;
+    set(field: string | Record<string, string>, value?: string): HttpResponseLike;
     setHeader?(field: string, value: string | string[]): void;
     end(chunk?: unknown): unknown;
-    [key: string]: unknown;
   }
 
   interface CallableContextLike {
@@ -156,7 +157,7 @@ declare global {
   }
 
   type ResolveRoleForEmailFn = (
-    email: string,
+    email: string | undefined,
     context?: CallableContextLike
   ) => Promise<string | null | undefined>;
 

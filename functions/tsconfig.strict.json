@@ -2,19 +2,22 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "strict": true,
-    "noImplicitAny": true,
-    "strictFunctionTypes": true,
-    "strictBindCallApply": true,
-    "strictPropertyInitialization": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
-    "noEmit": true,
-    "skipLibCheck": true
+    "noImplicitAny": true
   },
   "include": [
-    "lib/daily-record/**/*.js",
     "lib/accounts/**/*.js",
+    "lib/auth/**/*.js",
+    "lib/census/**/*.js",
+    "lib/clinical-documents/**/*.js",
+    "lib/daily-record/**/*.js",
+    "lib/fuga/**/*.js",
+    "lib/http/**/*.js",
+    "lib/logging/**/*.js",
+    "lib/mail/**/*.js",
     "lib/prescriptions/**/*.js",
+    "lib/rayen/**/*.js",
+    "lib/runtime/**/*.js",
+    "lib/specialty/**/*.js",
     "types/**/*.d.ts"
   ],
   "exclude": ["node_modules", "lib/generated/**"]

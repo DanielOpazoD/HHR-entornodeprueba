@@ -1,16 +1,15 @@
-import { defineConfig, devices } from '@playwright/test';
-
-import { TEST_DEVICE_TIME_ZONE, pinTestTimeZone } from './scripts/config/testTimeZone';
+import { defineConfig } from '@playwright/test';
+import {
+  TEST_DEVICE_TIME_ZONE,
+  buildPlaywrightPreviewCommand,
+  pinTestTimeZone,
+  resolveConfiguredPlaywrightProjects,
+} from './scripts/config/playwrightSharedBase';
 
 pinTestTimeZone();
 
 const previewPort = Number.parseInt(process.env.PLAYWRIGHT_WEB_SERVER_PORT || '4173', 10);
 const previewOrigin = `http://127.0.0.1:${previewPort}`;
-const previewServer = `npm run preview -- --host 127.0.0.1 --port ${previewPort} --strictPort`;
-const previewCommand =
-  process.env.PLAYWRIGHT_SKIP_PREVIEW_BUILD === '1'
-    ? previewServer
-    : `npm run build && ${previewServer}`;
 const previewLane = process.env.PLAYWRIGHT_PREVIEW_LANE;
 const previewArtifactsDir =
   process.env.PLAYWRIGHT_PREVIEW_ARTIFACTS_DIR ||
@@ -41,14 +40,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
+  projects: resolveConfiguredPlaywrightProjects('chromium'),
   webServer: {
-    command: previewCommand,
+    command: buildPlaywrightPreviewCommand('127.0.0.1', previewPort),
     url: previewOrigin,
     reuseExistingServer: false,
     timeout: 180000,

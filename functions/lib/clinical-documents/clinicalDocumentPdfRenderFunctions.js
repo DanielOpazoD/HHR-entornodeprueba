@@ -29,6 +29,19 @@ const PDF_BROWSER_VIEWPORT = {
   width: 1920,
 };
 
+/**
+ * @typedef {{
+ *   url?: () => string;
+ *   resourceType?: () => string;
+ *   abort?: (errorCode?: string) => unknown;
+ *   continue?: () => unknown;
+ * }} PuppeteerRequestLike
+ */
+
+/**
+ * @param {unknown} value
+ * @param {string} fieldName
+ */
 const assertString = (value, fieldName) => {
   if (typeof value !== 'string' || !value.trim()) {
     throw new HttpsError('invalid-argument', `Missing required field: ${fieldName}`);
@@ -36,6 +49,10 @@ const assertString = (value, fieldName) => {
   return value;
 };
 
+/**
+ * @param {CallableContextLike | undefined} context
+ * @param {ResolveRoleForEmailFn} resolveRoleForEmail
+ */
 const assertRenderAccess = async (context, resolveRoleForEmail) => {
   if (!context?.auth) {
     throw new HttpsError('unauthenticated', 'User must be authenticated.');
@@ -50,6 +67,7 @@ const assertRenderAccess = async (context, resolveRoleForEmail) => {
   }
 };
 
+/** @param {string} html */
 const sanitizeHtmlPayload = html => {
   if (html.length > MAX_HTML_LENGTH) {
     throw new HttpsError('invalid-argument', 'HTML payload exceeds max size.');
@@ -60,12 +78,14 @@ const sanitizeHtmlPayload = html => {
   return html;
 };
 
+/** @template T @param {{ default?: T } & T} moduleValue @returns {T} */
 const resolveChromiumDependency = moduleValue => moduleValue?.default || moduleValue;
 
 /**
  * Classifies an observed Puppeteer request URL to its origin only so logs never
  * contain credentials, Storage object paths (which may carry patient RUTs),
  * query tokens, or fragments.
+ * @param {unknown} rawUrl
  */
 const isAllowedPdfRenderRequestUrl = rawUrl => {
   if (typeof rawUrl !== 'string' || !rawUrl) return false;
@@ -85,6 +105,7 @@ const isAllowedPdfRenderRequestUrl = rawUrl => {
   return ALLOWED_NETLIFY_PREVIEW_HOST_RE.test(parsed.hostname) && !parsed.port;
 };
 
+/** @param {unknown} rawUrl */
 const classifyObservedRequestOrigin = rawUrl => {
   if (typeof rawUrl !== 'string' || !rawUrl) return null;
   let parsed;
@@ -108,6 +129,7 @@ const createExternalRequestObserver = () => {
   let totalCount = 0;
   let truncated = false;
 
+  /** @param {PuppeteerRequestLike | null | undefined} request */
   const onRequest = request => {
     try {
       const rawUrl = typeof request?.url === 'function' ? request.url() : '';
@@ -159,6 +181,10 @@ const loadPuppeteerDependencies = () => {
   }
 };
 
+/**
+ * @param {string} html
+ * @param {typeof loadPuppeteerDependencies} [loadDependencies]
+ */
 const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependencies) => {
   const { chromium, puppeteer } = loadDependencies();
   const executablePath = await chromium.executablePath();
@@ -175,6 +201,7 @@ const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependenc
   const observer = createExternalRequestObserver();
   let subrequestCount = 0;
 
+  /** @param {PuppeteerRequestLike | null | undefined} request */
   const handleRequest = request => {
     observer.onRequest(request);
     if (typeof request?.abort !== 'function' || typeof request?.continue !== 'function') {
@@ -242,12 +269,22 @@ const renderPdfFromHtml = async (html, loadDependencies = loadPuppeteerDependenc
   }
 };
 
+/**
+ * @param {{
+ *   resolveRoleForEmail: ResolveRoleForEmailFn;
+ *   renderPdfFromHtmlOverride?: ((html: string) => Promise<Buffer>) | undefined;
+ * }} deps
+ */
 const createClinicalDocumentPdfRenderFunctions = ({
   resolveRoleForEmail,
   renderPdfFromHtmlOverride = undefined,
 }) => {
   const isRenderRateLimited = createSlidingRateLimiter(PDF_RENDER_RATE_LIMIT_PER_MINUTE);
 
+  /**
+   * @param {Record<string, unknown> | null | undefined} data
+   * @param {CallableContextLike | undefined} context
+   */
   const renderHandler = async (data, context) => {
     await assertRenderAccess(context, resolveRoleForEmail);
     const callerKey = context?.auth?.uid || context?.auth?.token?.email || 'anonymous';

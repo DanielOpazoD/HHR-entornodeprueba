@@ -15,26 +15,48 @@ const EMPTY_PARITY_DIAGNOSTICS = Object.freeze({
   mismatchCheckpointFieldCount: 0,
 });
 
+/**
+ * @typedef {{
+ *   bedId?: string;
+ *   clinicalCrib?: boolean;
+ *   fields: Record<string, unknown>;
+ * }} EnrichmentTargetSummaryInput
+ */
+
+/** @param {readonly EnrichmentTargetSummaryInput[]} patches */
 const countFields = patches =>
   patches.reduce((total, target) => total + Object.keys(target.fields).length, 0);
 
+/** @param {unknown} value */
 const correlationId = value =>
   typeof value === 'string' && value.length > 0 ? digestValue(value).slice(0, 16) : null;
 
+/** @param {{ date?: unknown; authorityDate?: unknown }} input */
 const resolveTargetScope = ({ date, authorityDate }) =>
   typeof date === 'string' && typeof authorityDate === 'string' && date !== authorityDate
     ? 'historical'
     : 'current';
 
+/**
+ * @param {{ targetScope: string }} requestSummary
+ * @param {number} transactionAttempts
+ */
 const buildPersistenceFailureDetails = (requestSummary, transactionAttempts) => ({
   targetScope: requestSummary.targetScope,
   transactionAttempts,
   transactionRetries: Math.max(0, transactionAttempts - 1),
 });
 
-const summarizeRequest = data => {
-  const patches = Array.isArray(data?.patches) ? data.patches : [];
-  const checkpoints = Array.isArray(data?.checkpoints) ? data.checkpoints : [];
+/** @param {unknown} rawData */
+const summarizeRequest = rawData => {
+  const data =
+    rawData && typeof rawData === 'object' && !Array.isArray(rawData)
+      ? /** @type {Record<string, unknown>} */ (rawData)
+      : {};
+  /** @type {Array<Record<string, unknown>>} */
+  const patches = Array.isArray(data.patches) ? data.patches : [];
+  /** @type {Array<Record<string, unknown>>} */
+  const checkpoints = Array.isArray(data.checkpoints) ? data.checkpoints : [];
   const targetKeys = new Set(
     [...patches, ...checkpoints].map(
       target =>
@@ -82,6 +104,21 @@ const summarizeRequest = data => {
   };
 };
 
+/**
+ * @param {{
+ *   date: string;
+ *   authorityDate: string;
+ *   mode: string;
+ *   targets: EnrichmentTargetSummaryInput[];
+ *   patches: EnrichmentTargetSummaryInput[];
+ *   checkpoints: EnrichmentTargetSummaryInput[];
+ *   expectedLastUpdated?: string;
+ *   baseRevision?: number | string;
+ *   fieldContractVersion: number;
+ *   runId?: string;
+ *   mutationId?: string;
+ * }} payload
+ */
 const summarizePayload = payload => ({
   date: payload.date,
   mode: payload.mode,
@@ -106,10 +143,24 @@ const summarizePayload = payload => ({
   mutationCorrelationId: correlationId(payload.mutationId),
 });
 
+/**
+ * @typedef {{
+ *   callbackMs: number;
+ *   documentReadMs: number;
+ *   specialtyAuditMs: number;
+ *   otherCallbackMs?: number;
+ *   outsideCallbackMs?: number;
+ * }} TransactionTimingsMs
+ */
+
+/** @param {() => number} monotonicNow */
 const createEnrichmentTimingTracker = monotonicNow => {
   const handlerStartedAt = monotonicNow();
+  /** @param {number} start */
   const elapsed = start => Math.max(0, Math.round(monotonicNow() - start));
+  /** @type {Record<string, number>} */
   const serverTimingsMs = {};
+  /** @type {TransactionTimingsMs | undefined} */
   let transactionTimingsMs;
   let phaseStartedAt = handlerStartedAt;
   /** @type {string | null} */
@@ -118,10 +169,12 @@ const createEnrichmentTimingTracker = monotonicNow => {
   return {
     serverTimingsMs,
     getTransactionTimings: () => transactionTimingsMs,
+    /** @param {string} nextPhase */
     beginPhase(nextPhase) {
       phase = nextPhase;
       phaseStartedAt = monotonicNow();
     },
+    /** @param {string} name */
     finishPhase(name) {
       serverTimingsMs[name] = elapsed(phaseStartedAt);
       phase = null;
@@ -137,15 +190,26 @@ const createEnrichmentTimingTracker = monotonicNow => {
       phaseStartedAt = monotonicNow();
       transactionTimingsMs = { callbackMs: 0, documentReadMs: 0, specialtyAuditMs: 0 };
     },
+    /** @param {number} callbackStartedAt */
     recordCallbackDuration(callbackStartedAt) {
-      transactionTimingsMs.callbackMs += Math.max(0, monotonicNow() - callbackStartedAt);
+      if (transactionTimingsMs) {
+        transactionTimingsMs.callbackMs += Math.max(0, monotonicNow() - callbackStartedAt);
+      }
     },
+    /**
+     * @template T
+     * @param {'callbackMs' | 'documentReadMs' | 'specialtyAuditMs'} key
+     * @param {() => Promise<T>} operation
+     * @returns {Promise<T>}
+     */
     async measureTransactionOperation(key, operation) {
       const start = monotonicNow();
       try {
         return await operation();
       } finally {
-        transactionTimingsMs[key] += Math.max(0, monotonicNow() - start);
+        if (transactionTimingsMs) {
+          transactionTimingsMs[key] += Math.max(0, monotonicNow() - start);
+        }
       }
     },
     finalizeTransactionTimings() {
@@ -157,7 +221,10 @@ const createEnrichmentTimingTracker = monotonicNow => {
         specialtyAuditMs: Math.round(specialtyAuditMs),
         otherCallbackMs: Math.max(0, Math.round(callbackMs - documentReadMs - specialtyAuditMs)),
         // Includes SDK commit, retries/backoff and scheduling; not a pure commit measurement.
-        outsideCallbackMs: Math.max(0, Math.round(serverTimingsMs.transactionMs - callbackMs)),
+        outsideCallbackMs: Math.max(
+          0,
+          Math.round((serverTimingsMs.transactionMs || 0) - callbackMs)
+        ),
       };
     },
   };

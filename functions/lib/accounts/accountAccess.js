@@ -23,7 +23,7 @@ const isIndividualAccountCaller = context =>
 
 // null means the legacy policy applies; unauthorized is a definitive denial.
 /**
- * @param {import('./accountPolicy').AccountFirestore} firestore
+ * @param {import('./accountPolicy').AccountFirestore | FirestoreDatabaseLike} firestore
  * @param {import('./accountPolicy').AccountCallableContext | null | undefined} context
  * @returns {Promise<string | null>}
  */

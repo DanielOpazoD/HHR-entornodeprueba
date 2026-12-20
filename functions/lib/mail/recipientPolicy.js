@@ -21,9 +21,11 @@ const DEFAULT_FUGA_EMAIL_DOMAINS = Object.freeze([
   'pdi.cl',
 ]);
 
+/** @param {unknown} value */
 const normalizeEmailAddress = value =>
   typeof value === 'string' ? value.trim().toLowerCase() : '';
 
+/** @param {unknown} value */
 const isValidEmailAddress = value => {
   const normalized = normalizeEmailAddress(value);
   return (
@@ -33,12 +35,18 @@ const isValidEmailAddress = value => {
   );
 };
 
+/** @param {unknown} raw */
 const parseDomainList = raw =>
   String(raw || '')
     .split(/[;,\s]+/)
     .map(item => item.trim().toLowerCase().replace(/^@/, ''))
     .filter(domain => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain));
 
+/**
+ * @param {Record<string, string | undefined> | undefined} env
+ * @param {string} envKey
+ * @param {readonly string[]} defaults
+ */
 const resolveAllowedDomains = (env, envKey, defaults) => {
   const configured = [
     ...parseDomainList(env?.[envKey]),
@@ -84,7 +92,12 @@ const validateRecipientList = (rawRecipients, { maxRecipients = MAX_EMAIL_RECIPI
 };
 
 /**
- * @param {{ firestore?: any, getFirestore?: (() => any) | null, ttlMs?: number, now?: () => number }} options
+ * @param {{
+ *   firestore?: FirestoreDatabaseLike | null;
+ *   getFirestore?: (() => FirestoreDatabaseLike | null) | null;
+ *   ttlMs?: number;
+ *   now?: () => number;
+ * }} options
  */
 const createConfiguredRecipientListLoader = ({
   firestore = null,
@@ -92,6 +105,7 @@ const createConfiguredRecipientListLoader = ({
   ttlMs = RECIPIENT_LIST_CACHE_TTL_MS,
   now = Date.now,
 }) => {
+  /** @type {Set<string> | null} */
   let cachedEmails = null;
   let expiresAt = 0;
 
@@ -102,14 +116,17 @@ const createConfiguredRecipientListLoader = ({
     if (cachedEmails && current < expiresAt) return cachedEmails;
     try {
       const snapshot = await db.collection('emailRecipientLists').limit(100).get();
+      /** @type {Set<string>} */
       const emails = new Set();
-      snapshot.forEach(doc => {
-        const list = doc.data()?.recipients;
-        if (!Array.isArray(list)) return;
-        for (const item of list) {
-          if (isValidEmailAddress(item)) emails.add(normalizeEmailAddress(item));
+      snapshot.forEach?.(
+        /** @param {FirestoreDocumentSnapshotLike} doc */ doc => {
+          const list = doc.data()?.recipients;
+          if (!Array.isArray(list)) return;
+          for (const item of list) {
+            if (isValidEmailAddress(item)) emails.add(normalizeEmailAddress(item));
+          }
         }
-      });
+      );
       cachedEmails = emails;
       expiresAt = current + ttlMs;
       return emails;
@@ -119,6 +136,10 @@ const createConfiguredRecipientListLoader = ({
   };
 };
 
+/**
+ * @param {string} email
+ * @param {Iterable<string>} allowedDomains
+ */
 const isDomainAllowed = (email, allowedDomains) => {
   const atIndex = email.lastIndexOf('@');
   if (atIndex < 0) return false;
@@ -129,6 +150,14 @@ const isDomainAllowed = (email, allowedDomains) => {
   return false;
 };
 
+/**
+ * @param {{
+ *   recipients: string[];
+ *   role: string | null | undefined;
+ *   allowedDomains: Iterable<string>;
+ *   allowedExactEmails?: Set<string>;
+ * }} input
+ */
 const evaluateRecipientPolicy = ({
   recipients,
   role,

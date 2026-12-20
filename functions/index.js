@@ -6,6 +6,7 @@
 const appContext = require('./lib/appContext');
 const { HOSPITAL_CAPACITY } = appContext;
 
+/** @type {ReturnType<typeof import('./lib/auth/authHelpersFactory').createAuthHelpers> | null} */
 let cachedRoleHelpers = null;
 const getRoleHelpers = () => {
   if (!cachedRoleHelpers) {
@@ -15,9 +16,12 @@ const getRoleHelpers = () => {
   return cachedRoleHelpers;
 };
 
+/** @param {string} token */
 const verifyIdToken = token => appContext.auth.verifyIdToken(token, true);
+/** @type {ResolveRoleForEmailFn} */
 const resolveRoleForEmail = (email, context) =>
   getRoleHelpers().resolveRoleForEmail(email, context);
+/** @param {CallableContextLike | undefined} context */
 const hasCallableClinicalAccess = context => getRoleHelpers().hasCallableClinicalAccess(context);
 
 /** @type {Array<{ exports: string[], load: () => Record<string, unknown> }>} */

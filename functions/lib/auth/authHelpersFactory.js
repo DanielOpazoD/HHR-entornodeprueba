@@ -7,7 +7,9 @@ const { GENERAL_LOGIN_ROLES } = require('./authConfig');
 const { normalizeEmail } = require('./authEmailUtils');
 const { sanitizeLogValue } = require('../logging/redaction');
 
+/** @param {{ firestore: FirestoreDatabaseLike }} deps */
 const createAuthHelpers = ({ firestore }) => {
+  /** @type {ResolveRoleForEmailFn} */
   const resolveRoleForEmail = async (email, context) => {
     const cleanEmail = normalizeEmail(email);
     const individualRolePromise = resolveIndividualAccountRole(firestore, context);
@@ -19,8 +21,10 @@ const createAuthHelpers = ({ firestore }) => {
           .doc('roles')
           .get()
           .then(
-            doc => ({ ok: true, doc }),
-            error => ({ ok: false, error })
+            /** @param {FirestoreDocumentSnapshotLike} doc */
+            doc => /** @type {const} */ ({ ok: true, doc }),
+            /** @param {unknown} error */
+            error => /** @type {const} */ ({ ok: false, error })
           )
       : null;
 
@@ -56,13 +60,14 @@ const createAuthHelpers = ({ firestore }) => {
     return 'unauthorized';
   };
 
+  /** @param {CallableContextLike | undefined} context */
   const hasCallableClinicalAccess = async context => {
     if (!context?.auth) return false;
 
     const callerEmail = normalizeEmail(context.auth.token?.email);
     if (!callerEmail) return false;
     const resolvedRole = await resolveRoleForEmail(callerEmail, context);
-    return GENERAL_LOGIN_ROLES.has(resolvedRole);
+    return Boolean(resolvedRole && GENERAL_LOGIN_ROLES.has(resolvedRole));
   };
 
   return {

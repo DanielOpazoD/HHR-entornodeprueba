@@ -8,6 +8,20 @@ const { requireAuthenticatedEmail } = require('./authPolicies');
 const { sanitizeLogValue } = require('../logging/redaction');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
+/**
+ * @typedef {{
+ *   normalizeEmail: (email: unknown) => string;
+ *   resolveRoleForEmail: ResolveRoleForEmailFn;
+ *   hasCallableClinicalAccess: (context?: CallableContextLike) => Promise<boolean>;
+ *   isIndividualAccessEnabled: () => Promise<boolean>;
+ * }} AuthHelpers
+ */
+
+/**
+ * @param {FirebaseAuthLike} adminAuth
+ * @param {string} uid
+ * @param {string | null} role
+ */
 const applyRoleClaim = async (adminAuth, uid, role) => {
   const userRecord = await adminAuth.getUser(uid);
   const nextClaims = { ...(userRecord.customClaims || {}) };
@@ -21,7 +35,12 @@ const applyRoleClaim = async (adminAuth, uid, role) => {
   await adminAuth.setCustomUserClaims(uid, nextClaims);
 };
 
+/** @param {{ resolveRoleForEmail: ResolveRoleForEmailFn }} deps */
 const createCheckUserRoleFunction = ({ resolveRoleForEmail }) => {
+  /**
+   * @param {unknown} _data
+   * @param {CallableContextLike} context
+   */
   const checkUserRoleHandler = async (_data, context) => {
     const email = requireAuthenticatedEmail(context);
 
@@ -46,7 +65,12 @@ const createCheckUserRoleFunction = ({ resolveRoleForEmail }) => {
   });
 };
 
+/** @param {{ auth: FirebaseAuthLike; helpers: AuthHelpers }} deps */
 const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
+  /**
+   * @param {unknown} _data
+   * @param {CallableContextLike} context
+   */
   const syncCurrentUserRoleClaimHandler = async (_data, context) => {
     const email = requireAuthenticatedEmail(context);
     const authContext = context.auth;
@@ -56,16 +80,13 @@ const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
 
     try {
       const resolvedRole = await helpers.resolveRoleForEmail(email, context);
+      const normalizedRole = !resolvedRole || resolvedRole === 'unauthorized' ? null : resolvedRole;
       if (authContext.uid.startsWith('hhrn_')) {
-        return { role: resolvedRole === 'unauthorized' ? null : resolvedRole, synced: false };
+        return { role: normalizedRole, synced: false };
       }
-      await applyRoleClaim(
-        auth,
-        authContext.uid,
-        resolvedRole === 'unauthorized' ? null : resolvedRole
-      );
+      await applyRoleClaim(auth, authContext.uid, normalizedRole);
       return {
-        role: resolvedRole === 'unauthorized' ? null : resolvedRole,
+        role: normalizedRole,
         synced: true,
       };
     } catch (error) {
@@ -74,6 +95,10 @@ const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
     }
   };
 
+  /**
+   * @param {Record<string, unknown> | null | undefined} data
+   * @param {CallableContextLike} context
+   */
   const setUserRoleHandler = async (data, context) => {
     await assertRoleMutationAccess({ context, resolveRoleForEmail: helpers.resolveRoleForEmail });
 
@@ -121,6 +146,7 @@ const createAuthRoleMutationFunctions = ({ auth, helpers }) => {
   };
 };
 
+/** @param {{ auth: FirebaseAuthLike; helpers: AuthHelpers }} deps */
 const createAuthFunctions = ({ auth, helpers }) => ({
   ...createAuthRoleMutationFunctions({ auth, helpers }),
   checkUserRoleSantiago: createCheckUserRoleFunction({

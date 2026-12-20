@@ -34,8 +34,9 @@ const LOCAL_DEV_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1
  * @typedef {{
  *   headersSent?: boolean;
  *   status(code: number): SantiagoHttpResponse;
+ *   type(contentType: string): SantiagoHttpResponse;
  *   json(body: unknown): unknown;
- *   send?(body?: unknown): unknown;
+ *   send(body?: unknown): unknown;
  *   set(field: string, value: string): SantiagoHttpResponse;
  *   set(fields: Record<string, string>): SantiagoHttpResponse;
  *   setHeader?(field: string, value: string | string[]): void;

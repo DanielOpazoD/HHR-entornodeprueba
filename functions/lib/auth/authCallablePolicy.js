@@ -3,6 +3,9 @@ const { MANAGED_ASSIGNABLE_ROLES } = require('./authConfig');
 const { normalizeEmail } = require('./authEmailUtils');
 const { isAdminRole } = require('./rolePredicates');
 
+/**
+ * @param {{ context?: CallableContextLike; resolveRoleForEmail: ResolveRoleForEmailFn }} input
+ */
 const assertRoleMutationAccess = async ({ context, resolveRoleForEmail }) => {
   const email = normalizeEmail(context?.auth?.token?.email);
   if (!context?.auth || !email || !isAdminRole(await resolveRoleForEmail(email, context))) {
@@ -10,6 +13,7 @@ const assertRoleMutationAccess = async ({ context, resolveRoleForEmail }) => {
   }
 };
 
+/** @param {Record<string, unknown> | null | undefined} data */
 const parseRoleMutationRequest = data => {
   const rawEmail = typeof data?.email === 'string' ? data.email : '';
   const rawRole = typeof data?.role === 'string' ? data.role : '';
@@ -17,6 +21,10 @@ const parseRoleMutationRequest = data => {
   return { rawEmail, rawRole };
 };
 
+/**
+ * @param {string} email
+ * @param {string} role
+ */
 const assertAssignableRole = (email, role) => {
   if (!email || !role) {
     throw new HttpsError('invalid-argument', 'Email and role are required');
