@@ -11,7 +11,7 @@ import type {
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { type SyncQueueOperation } from '@/features/rayen-import/hooks/syncQueueMonitorController';
+import { type SyncQueueOperation } from '@/features/rayen-import/workflow/syncQueueMonitorController';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it } from 'vitest';

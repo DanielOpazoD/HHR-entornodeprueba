@@ -6,7 +6,7 @@ import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQue
 import {
   buildSyncQueueStats,
   EMPTY_SYNC_QUEUE_STATS,
-} from '@/features/rayen-import/hooks/syncQueueMonitorController';
+} from '@/features/rayen-import/workflow/syncQueueMonitorController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';

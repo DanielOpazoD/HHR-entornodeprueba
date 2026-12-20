@@ -28,7 +28,7 @@ import {
 import {
   STRUCTURAL_PERSIST_TIMEOUT_MESSAGE,
   runRayenStructuralPersistenceLifecycle,
-} from '@/features/rayen-import/hooks/rayenSnapshotPersistenceExecution';
+} from '@/features/rayen-import/workflow/rayenSnapshotPersistenceExecution';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

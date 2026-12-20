@@ -1,24 +1,11 @@
-import type { AuthoringSession } from '@/services/session/authoringSession';
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
-import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
-import {
-  isRetryableSyncError,
-  queueDailyRecordSyncTaskWithLocalRecord,
-} from '@/services/storage/sync';
-import {
-  calculateDensity,
-  checkRegression,
-  DataRegressionError,
-  VersionMismatchError,
-} from '@/utils/integrityGuard';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import {
+  attemptConflictAutoMergeRecovery,
   buildRecoveryTaskMeta,
   resolveRetryOrigin,
-} from '@/services/repositories/dailyRecordWriteRecoveryController';
-import { resolveConcurrencyRemoteWriteRecovery } from '@/services/repositories/dailyRecordWriteConcurrencyRecoveryController';
+} from '@/services/repositories/dailyRecordConflictAutoMergeController';
+import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import {
   pendingWriteOutcome,
   settleWriteResult,
@@ -27,7 +14,24 @@ import {
 } from '@/services/repositories/dailyRecordWriteState';
 import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { dailyRecordWriteLogger } from '@/services/repositories/repositoryLoggers';
-import { isSavedByQueueRouteError } from '@/services/storage/syncErrorCatalog';
+import type { AuthoringSession } from '@/services/session/authoringSession';
+import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
+import {
+  isRetryableSyncError,
+  queueDailyRecordSyncTaskWithLocalRecord,
+} from '@/services/storage/sync';
+import {
+  FIELD_CHANGED_ELSEWHERE_MESSAGE,
+  isFieldChangedElsewhereError,
+  isSavedByQueueRouteError,
+} from '@/services/storage/syncErrorCatalog';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import {
+  calculateDensity,
+  checkRegression,
+  DataRegressionError,
+  VersionMismatchError,
+} from '@/utils/integrityGuard';
 
 const isConcurrencyError = (error: unknown): boolean =>
   error instanceof Error && error.name === 'ConcurrencyError';
@@ -98,6 +102,74 @@ export const runRemoteSaveIntegrityCheck = async (
     if (error instanceof DataRegressionError || error instanceof VersionMismatchError) throw error;
     dailyRecordWriteLogger.warn('Could not perform integrity check, proceeding anyway', error);
   }
+};
+
+/** Another writer changed the day first and nothing merged it: a person reviews it. */
+const unresolvedConflict = (
+  current: DailyRecordWriteResult,
+  error: unknown,
+  userSafeMessage: string
+): RemoteWriteStep => ({
+  result: settleWriteResult(current, unrecoverableWriteOutcome(current), {
+    userSafeMessage,
+    blockingError: error instanceof Error ? error : undefined,
+    concurrencyConflict: true,
+  }),
+  next: 'return',
+});
+
+export const resolveConcurrencyRemoteWriteRecovery = async (
+  date: string,
+  record: DailyRecord,
+  changedPaths: string[],
+  error: unknown,
+  current: DailyRecordWriteResult,
+  authoringSession: AuthoringSession,
+  allowAutoMerge: boolean = true
+): Promise<RemoteWriteStep> => {
+  if (!allowAutoMerge) {
+    return unresolvedConflict(
+      current,
+      error,
+      'El egreso fue modificado por otro usuario. Recarga el censo antes de reclasificarlo.'
+    );
+  }
+
+  const fieldChangedElsewhere = isFieldChangedElsewhereError(error);
+  const mergeResult = await attemptConflictAutoMergeRecovery(
+    date,
+    record,
+    changedPaths,
+    authoringSession,
+    fieldChangedElsewhere ? error : undefined
+  );
+  if (mergeResult.status === 'auto_merged' && fieldChangedElsewhere) {
+    // Held as a conflict that keeps this device's text: nothing was integrated, and sending it
+    // again would only meet the same refusal.
+    return {
+      result: settleWriteResult(
+        current,
+        { state: 'held', reason: 'field_changed_elsewhere' },
+        { userSafeMessage: FIELD_CHANGED_ELSEWHERE_MESSAGE, concurrencyConflict: true }
+      ),
+      next: 'return',
+    };
+  }
+  if (mergeResult.status === 'auto_merged') {
+    return {
+      result: settleWriteResult(current, pendingWriteOutcome(current, 'merged'), {
+        userSafeMessage: 'Se resolvió un conflicto remoto mediante fusión automática.',
+        concurrencyConflict: true,
+      }),
+      next: 'return',
+    };
+  }
+
+  return unresolvedConflict(
+    current,
+    error,
+    'Se detectó un conflicto remoto que requiere revisión manual.'
+  );
 };
 
 const QUEUED_MESSAGE =

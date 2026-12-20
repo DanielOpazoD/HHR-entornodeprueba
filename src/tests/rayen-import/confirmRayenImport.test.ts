@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   applyConfirmedRayenImport,
   RayenStructuralPlanChangedError,
-} from '@/features/rayen-import/hooks/confirmRayenImport';
+} from '@/features/rayen-import/workflow/confirmRayenImport';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { ApplyResult } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';

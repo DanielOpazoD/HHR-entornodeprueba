@@ -11,7 +11,7 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
 import { scrubInvalidEpisodesFromDiff } from '@/features/rayen-import/domain/invalidClinicalEpisodePolicy';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import {
   mapInvasiveDevices,
   mapRayenInvasiveDeviceEntries,

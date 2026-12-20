@@ -8,7 +8,7 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 
 // Eloísa lists episode 111 as hospitalized but without room or bed, while HHR already has it in
 // H4C1. Today the complete capture leaves the episode both as an unresolved location and as a

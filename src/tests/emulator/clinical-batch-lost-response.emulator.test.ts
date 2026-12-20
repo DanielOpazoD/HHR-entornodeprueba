@@ -10,11 +10,11 @@ import {
   createDailyRecordWriteAuthorityFunctions,
   makeContext,
 } from '@/tests/functions/dailyRecordWriteAuthorityFunctions.test-support';
-import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
-import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/hooks/applyHistoricalCudyr';
+import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/workflow/applyHistoricalCudyr';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';
 import type { DocumentaryCudyr } from '@/features/rayen-import/domain/documentaryCudyr';

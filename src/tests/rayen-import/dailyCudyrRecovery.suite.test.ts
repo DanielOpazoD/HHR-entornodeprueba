@@ -5,7 +5,7 @@ import {
   parsedSource,
   patient,
 } from './dailyCudyrRecovery.fixtures';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { recoverDailyCudyrGap } from '@/features/rayen-import/services/dailyCudyrRecoveryPlan';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';

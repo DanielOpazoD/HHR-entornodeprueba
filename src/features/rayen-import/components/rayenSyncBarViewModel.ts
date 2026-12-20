@@ -2,7 +2,7 @@ import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { countReviewChanges } from './rayenImportUpdatePresentation';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { RayenSyncMeta } from '@/types/domain/dailyRecord';
-import type { RayenSyncStage } from '../hooks/rayenSyncExecutionState';
+import type { RayenSyncStage } from '../workflow/rayenSyncExecutionState';
 import type { RayenFillProgress } from '../hooks/useRayenFillStatus';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 import { formatClinicalDayMonthYear } from '@/utils/clinicalTimeFormat';

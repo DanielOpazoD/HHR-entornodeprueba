@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
-import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 

@@ -6,7 +6,7 @@ import { classifyRayenSnapshotError } from '@/features/rayen-import/domain/rayen
 import {
   getRayenImportErrorMessage,
   visibleErrorTechnicalDetail,
-} from '@/features/rayen-import/hooks/rayenImportState';
+} from '@/features/rayen-import/workflow/rayenImportState';
 import { RayenImportFlowStatus } from '@/features/rayen-import/components/RayenImportFlowStatus';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
@@ -15,7 +15,7 @@ import { RayenSyncQueueDetails } from '@/features/rayen-import/components/RayenS
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import type { RayenFillProgress } from '@/features/rayen-import/hooks/useRayenFillStatus';
-import { STRUCTURAL_PERSIST_TIMEOUT_MESSAGE } from '@/features/rayen-import/hooks/rayenSnapshotPersistenceExecution';
+import { STRUCTURAL_PERSIST_TIMEOUT_MESSAGE } from '@/features/rayen-import/workflow/rayenSnapshotPersistenceExecution';
 
 /**
  * What a person reads in the sync box and its «Ver detalle»: calm wording, no technical source

@@ -8,7 +8,7 @@ import {
 import { requestPatientFlowReport } from '@/features/rayen-import/bridge/patientFlowBridge';
 import { requestStatisticalDischargeEvidence } from '@/features/rayen-import/bridge/statisticalDischargeEvidenceBridge';
 import { requestEgresoLookup } from '@/features/rayen-import/bridge/rayenImportBridge';
-import { createRayenSnapshotEvidenceClient } from '@/features/rayen-import/hooks/rayenSnapshotEvidenceClient';
+import { createRayenSnapshotEvidenceClient } from '@/features/rayen-import/workflow/rayenSnapshotEvidenceClient';
 
 vi.mock('@/features/rayen-import/bridge/extensionHealthBridge', async importOriginal => ({
   ...(await importOriginal<

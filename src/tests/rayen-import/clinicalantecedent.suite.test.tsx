@@ -18,8 +18,8 @@ import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHisto
 import {
   applyConfirmedRayenImport,
   hasSkippedPreviousDayCorrections,
-} from '@/features/rayen-import/hooks/confirmRayenImport';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+} from '@/features/rayen-import/workflow/confirmRayenImport';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

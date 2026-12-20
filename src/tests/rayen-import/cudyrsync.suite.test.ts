@@ -9,7 +9,7 @@ import {
   CUDYR_ARCHIVE_CONCURRENCY,
   persistCudyrSyncCapture,
 } from '@/features/rayen-import/domain/persistCudyrSyncCapture';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import {
   captureCudyrMonthlyReport,
   cudyrMonthlyReportPorts,

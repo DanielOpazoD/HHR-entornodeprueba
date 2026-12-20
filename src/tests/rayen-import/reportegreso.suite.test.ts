@@ -8,7 +8,7 @@ import {
   patient,
 } from './dailyCudyrRecovery.fixtures';
 import { assertDocumentaryCudyrTarget } from '@/features/rayen-import/domain/documentaryCudyr';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import {
   correctedEgresoFields,
   parseStatisticalEgresoInstant,

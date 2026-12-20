@@ -1,23 +1,46 @@
-import type { AuthoringSession } from '@/services/session/authoringSession';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
+import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { buildConflictAutoMergeAuditDetails } from '@/services/repositories/conflictResolutionAuditSummary';
+import { classifyConflictChangedContexts } from '@/services/repositories/conflictResolutionDomainPolicy';
 import { resolveDailyRecordConflictWithTrace } from '@/services/repositories/conflictResolutionMatrix';
 import { evaluateDailyRecordConflictPostMergeInvariants } from '@/services/repositories/dailyRecordConflictPostMergeInvariantChecker';
-import { buildConflictAutoMergeAuditDetails } from '@/services/repositories/conflictResolutionAuditSummary';
 import { logRepositoryConflictAutoMerged } from '@/services/repositories/ports/repositoryAuditPort';
 import { dailyRecordWriteSupportLogger } from '@/services/repositories/repositoryLoggers';
-import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
-import {
-  buildRecoveryTaskMeta,
-  resolveEffectiveChangedPaths,
-} from '@/services/repositories/dailyRecordWriteRecoveryController';
-import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';
-import { buildDailyRecordSyncContract } from '@/services/storage/sync/syncTaskContractPolicy';
-import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
+import type { AuthoringSession } from '@/services/session/authoringSession';
 import {
   buildConflictId,
   saveConflictVersionSnapshots,
 } from '@/services/storage/firestore/dailyRecordConflictSnapshotService';
+import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
+import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync';
+import { buildDailyRecordSyncContract } from '@/services/storage/sync/syncTaskContractPolicy';
+import type { SyncTaskContract } from '@/services/storage/syncQueueTypes';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+
+export const resolveEffectiveChangedPaths = (changedPaths: string[]): string[] =>
+  changedPaths.length > 0 ? changedPaths : ['*'];
+
+export const resolveRetryOrigin = (
+  changedPaths: string[]
+): 'full_save_retry' | 'partial_update_retry' =>
+  resolveEffectiveChangedPaths(changedPaths).includes('*')
+    ? 'full_save_retry'
+    : 'partial_update_retry';
+
+export const buildRecoveryTaskMeta = (
+  changedPaths: string[],
+  origin: 'full_save_retry' | 'partial_update_retry' | 'conflict_auto_merge',
+  expectedVersion?: string
+) => {
+  const effectiveChangedPaths = resolveEffectiveChangedPaths(changedPaths);
+  return {
+    contexts: classifyConflictChangedContexts(effectiveChangedPaths),
+    origin,
+    syncContract: {
+      ...(expectedVersion ? { expectedVersion } : {}),
+      changedPaths: effectiveChangedPaths,
+    },
+  };
+};
 
 /** `auto_merged`: the queue stored the merged day here together with its task. */
 interface ConflictAutoMergeRecoveryResult {

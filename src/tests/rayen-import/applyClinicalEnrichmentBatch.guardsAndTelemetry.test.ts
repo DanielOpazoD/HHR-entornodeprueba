@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyClinicalEnrichmentBatch,
   applyClinicalFillBatch,
-} from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+} from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/domain/rebuildClinicalEnrichmentOperations';
 import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-import/bridge/rayenClinicalEnrichmentBatchClient';
 import {

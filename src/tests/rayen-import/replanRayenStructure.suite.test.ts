@@ -10,7 +10,7 @@ import {
   applyCensusImportDiff,
   buildDischarge,
 } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';

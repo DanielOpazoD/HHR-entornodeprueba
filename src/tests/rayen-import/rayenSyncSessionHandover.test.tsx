@@ -6,14 +6,14 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
-import { createRayenImportConfirmation } from '@/features/rayen-import/hooks/rayenImportConfirmation';
-import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
-import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/workflow/rayenSnapshotPreview';
+import { createRayenImportConfirmation } from '@/features/rayen-import/workflow/rayenImportConfirmation';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
+import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import { useRayenSyncExecutionController } from '@/features/rayen-import/hooks/useRayenSyncExecutionController';
-import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/hooks/rayenSyncPersistenceQueue';
-import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/hooks/rayenImportState';
+import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/workflow/rayenSyncPersistenceQueue';
+import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/workflow/rayenImportState';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
@@ -34,12 +34,12 @@ import {
  */
 
 const ports = vi.hoisted(() => ({ plan: vi.fn() }));
-vi.mock('@/features/rayen-import/hooks/prepareRayenStructuralPlan', () => ({
+vi.mock('@/features/rayen-import/workflow/prepareRayenStructuralPlan', () => ({
   prepareRayenStructuralPlan: ports.plan,
 }));
-vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async original => ({
+vi.mock('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation', async original => ({
   ...(await original<
-    typeof import('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation')
+    typeof import('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation')
   >()),
   prepareRayenSnapshotEvidence: () => ({
     valid: true,

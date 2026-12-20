@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/hooks/applyHistoricalCudyr';
+import { applyHistoricalCudyrBatchAuthoritatively } from '@/features/rayen-import/workflow/applyHistoricalCudyr';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +27,7 @@ vi.mock('@/features/rayen-import/clinicalFillRunner', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/rayen-import/clinicalFillRunner')>()),
   runClinicalFill: mocks.runClinicalFill,
 }));
-vi.mock('@/features/rayen-import/hooks/applyClinicalEnrichmentBatch', () => ({
+vi.mock('@/features/rayen-import/workflow/applyClinicalEnrichmentBatch', () => ({
   applyClinicalFillBatch: mocks.applyFillBatch,
 }));
 vi.mock('@/services/staff/eloisaStaffRegistry', () => ({ registerEloisaStaff: vi.fn() }));
@@ -41,7 +41,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
 
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
 import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
-import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const DATE = '2026-11-02';

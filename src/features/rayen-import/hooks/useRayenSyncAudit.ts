@@ -1,4 +1,4 @@
-import { rayenCheckpointOptions } from './rayenCensusPersistenceGuard';
+import { rayenCheckpointOptions } from '../domain/rayenCensusPersistenceGuard';
 import {
   guardAuthoringSession,
   type AuthoringSession,

@@ -6,7 +6,7 @@ import { persistClinicalBatch } from '@/features/rayen-import/domain/clinicalBat
 import type { ClinicalFillCandidate } from '@/features/rayen-import/domain/clinicalFillCandidates';
 import { createClinicalFormsAuthorizationRecovery } from '@/features/rayen-import/domain/clinicalFormsAuthorizationRecovery';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
-import { applyClinicalFillBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { classifyRayenWriteCause } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
 import { RayenSyncEventSchema } from '@/schemas/zod/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';

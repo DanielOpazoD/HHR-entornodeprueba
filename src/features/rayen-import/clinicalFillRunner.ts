@@ -75,12 +75,12 @@ const readFailure = (result: PromiseSettledResult<ClinicalReadFailure> | { statu
 
 export { countClinicalFillEligiblePatients } from './domain/clinicalFillCandidates';
 export { createClinicalFillWatchdog } from './domain/clinicalFillWatchdog';
-export { retryFieldConflicts } from './hooks/clinicalFieldConflictRetry';
+export { retryFieldConflicts } from './workflow/clinicalFieldConflictRetry';
 export { extractDeviceTextItems } from './mapping/extractDeviceTextItems';
 export {
   createDailyCudyrRecoveryReader,
   collectDailyCudyrRecoveryEpisodes,
-} from './hooks/dailyCudyrRecoveryReader';
+} from './workflow/dailyCudyrRecoveryReader';
 
 export const runClinicalFill = async (
   record: DailyRecord,

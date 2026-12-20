@@ -12,7 +12,7 @@ import {
 import {
   resolveClinicalFillDay,
   createRayenClinicalFill,
-} from '@/features/rayen-import/hooks/rayenClinicalFill';
+} from '@/features/rayen-import/workflow/rayenClinicalFill';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

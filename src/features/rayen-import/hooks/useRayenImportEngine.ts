@@ -13,27 +13,27 @@ import {
   INITIAL_RAYEN_IMPORT_STATE,
   visibleErrorTechnicalDetail,
   type RayenImportState,
-} from './rayenImportState';
+} from '../workflow/rayenImportState';
 import { useRayenSyncAudit } from './useRayenSyncAudit';
-import { createRayenClinicalFill } from './rayenClinicalFill';
-import { createRayenSnapshotPreview } from './rayenSnapshotPreview';
+import { createRayenClinicalFill } from '../workflow/rayenClinicalFill';
+import { createRayenSnapshotPreview } from '../workflow/rayenSnapshotPreview';
 import { useTreatingPhysicianCatalogSync } from './useTreatingPhysicianCatalogSync';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { savedStaffRows } from '@/services/staff/eloisaStaffIdentity';
 import { invalidateRayenFillAttempt, reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { useRayenStaffingProposalActions } from './useRayenStaffingProposalActions';
 import { hasPendingStaffingDecision } from '../domain/applyNursingShiftProposal';
-import { createRayenSyncRecordAccess } from './rayenSyncRecordAccess';
-import { createRayenCensusDiffApplication } from './rayenCensusDiffApplication';
+import { createRayenSyncRecordAccess } from '../workflow/rayenSyncRecordAccess';
+import { createRayenCensusDiffApplication } from '../workflow/rayenCensusDiffApplication';
 import { shouldPreservePostImportFlow } from '../domain/rayenPreviewClosePolicy';
 import { useRayenImportCapture } from './useRayenImportCapture';
 import { useRayenSyncExecutionController } from './useRayenSyncExecutionController';
 import {
   isRayenSyncExecutionActive,
   isRayenSyncExecutionCancellableBeforeCommit,
-} from './rayenSyncExecutionState';
-import { createRayenSyncPersistenceQueue } from './rayenSyncPersistenceQueue';
-import { createRayenImportConfirmation } from './rayenImportConfirmation';
+} from '../workflow/rayenSyncExecutionState';
+import { createRayenSyncPersistenceQueue } from '../workflow/rayenSyncPersistenceQueue';
+import { createRayenImportConfirmation } from '../workflow/rayenImportConfirmation';
 import { useRayenStaffingProposalReview } from './useRayenStaffingProposalReview';
 import type { HistoricalCudyrBatchItem } from '../contracts/clinicalFillContracts';
 import {
@@ -43,7 +43,7 @@ import {
 } from '../contracts/clinicalStageResult';
 import { isConfirmedRayenCensusHandoff } from '../domain/rayenCensusPersistenceGuard';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { createRayenSyncRequestController } from './rayenSyncRequestLifecycle';
+import { createRayenSyncRequestController } from '../workflow/rayenSyncRequestLifecycle';
 
 /** Loaded with the sync run, not with the census button. */
 const loadInvalidEpisodeIds = async () =>
@@ -210,18 +210,20 @@ export const useRayenImportEngine = ({
       runId: string,
       checkSession?: () => void
     ) =>
-      import('./applyHistoricalCudyr').then(({ applyHistoricalCudyrBatchAuthoritatively }) => {
-        checkSession?.();
-        return applyHistoricalCudyrBatchAuthoritatively({
-          checkSession,
-          dailyRecord,
-          sourceRecord,
-          censusDay,
-          items,
-          role,
-          runId,
-        });
-      }),
+      import('../workflow/applyHistoricalCudyr').then(
+        ({ applyHistoricalCudyrBatchAuthoritatively }) => {
+          checkSession?.();
+          return applyHistoricalCudyrBatchAuthoritatively({
+            checkSession,
+            dailyRecord,
+            sourceRecord,
+            censusDay,
+            items,
+            role,
+            runId,
+          });
+        }
+      ),
     [dailyRecord, role]
   );
   const {

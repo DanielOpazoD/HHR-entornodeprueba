@@ -14,7 +14,7 @@ import {
   reconcileNursingShiftProposal,
 } from '../domain/applyNursingShiftProposal';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
-import { getRayenImportErrorMessage } from './rayenImportState';
+import { getRayenImportErrorMessage } from '../workflow/rayenImportState';
 import { reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { isNursingStaffingCollectionContextCurrent } from '../domain/nursingStaffingCollectionContext';
 

@@ -7,14 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   INITIAL_RAYEN_IMPORT_STATE,
   type RayenImportState,
-} from '@/features/rayen-import/hooks/rayenImportState';
+} from '@/features/rayen-import/workflow/rayenImportState';
 import {
   RAYEN_SYNC_STAGE_TRANSITIONS,
   isRayenSyncExecutionCurrent,
   isRayenSyncStageTransitionAllowed,
   rayenSyncExecutionReducer,
   type RayenSyncStage,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import { useRayenSyncExecutionController } from '@/features/rayen-import/hooks/useRayenSyncExecutionController';
 import { createActiveExecutionHarness, createExecutionHarness } from './support/executionHarness';
 

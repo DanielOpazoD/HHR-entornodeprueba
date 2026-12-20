@@ -5,13 +5,13 @@ import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoRe
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import {
   resolveSyncReportRequest,
   syncReportRange,
   toIsoReportDate,
-} from '@/features/rayen-import/hooks/reportDateHelpers';
+} from '@/features/rayen-import/workflow/reportDateHelpers';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { describe, expect, it, vi } from 'vitest';

@@ -10,7 +10,7 @@ import { createSyncQueueEngine } from '@/services/storage/sync/syncQueueEngine';
 import { createFirestoreSyncTransport } from '@/services/storage/sync/firestoreSyncTransport';
 import { toSyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
 import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
-import { buildSyncQueueStats } from '@/features/rayen-import/hooks/syncQueueMonitorController';
+import { buildSyncQueueStats } from '@/features/rayen-import/workflow/syncQueueMonitorController';
 import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { RayenSyncQueueDetails } from '@/features/rayen-import/components/RayenSyncQueueDetails';
 import type { SyncTask, SyncTaskContract } from '@/services/storage/syncQueueTypes';

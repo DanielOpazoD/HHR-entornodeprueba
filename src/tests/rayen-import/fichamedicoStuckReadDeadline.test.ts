@@ -10,7 +10,7 @@ import '~/eloisa-extension/fichamedico/fichamedico-transport-runtime.js';
 import '~/eloisa-extension/contratos/clinical-read-error-contract.js';
 import '~/eloisa-extension/censo/capture-read-recovery.js';
 
-import { createRayenSyncRequestController } from '@/features/rayen-import/hooks/rayenSyncRequestLifecycle';
+import { createRayenSyncRequestController } from '@/features/rayen-import/workflow/rayenSyncRequestLifecycle';
 
 // Combined scenario: Ficha Médico tabs that answer the health ping but never answer the census
 // read. The extension tries ready tabs one after another, each with its own message deadline,

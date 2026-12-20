@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { buildUndoCmaPatch } from '@/features/census/controllers/cmaUndoPatchUseCase';
-import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
+import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 
 const date = '2026-10-10';
 const createScenario = (rut = '11.111.111-1') => {

@@ -318,3 +318,13 @@ export const resolveStructuralStageResult = (
     conflicts: handoff.isolatedConflicts,
   };
 };
+
+/** The audit must be confirmed in its own run; it never queues behind the next capture. */
+export const rayenCheckpointOptions = (baseRecord: DailyRecord) =>
+  ({
+    baseRecord,
+    historyPolicy: 'skip',
+    requireAtomicCas: true,
+    requireConfirmedRecord: true,
+    requireRemoteAuthorityFirst: true,
+  }) as const;

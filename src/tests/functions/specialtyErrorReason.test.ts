@@ -11,7 +11,7 @@ import {
   createRayenClinicalEnrichmentFunctions,
   makePayload,
 } from './rayenClinicalEnrichmentFunctions.test-support';
-import { getRayenImportErrorMessage } from '@/features/rayen-import/hooks/rayenImportState';
+import { getRayenImportErrorMessage } from '@/features/rayen-import/workflow/rayenImportState';
 import {
   normalizeDailyRecordAuthorityError,
   shouldRetryDailyRecordAuthorityError,

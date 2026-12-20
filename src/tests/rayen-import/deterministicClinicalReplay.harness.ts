@@ -8,7 +8,7 @@ import type { RayenHistoryScaleEvent } from '@/features/rayen-import/bridge/raye
 import type { RayenInvasiveDeviceEntry } from '@/features/rayen-import/mapping/mapDeviceToInstance';
 import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { presentRayenSyncOutcome } from '@/features/rayen-import/components/rayenSyncPresentation';
-import { prepareRayenSyncTemporalContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
+import { prepareRayenSyncTemporalContext } from '@/features/rayen-import/workflow/rayenSyncTemporalContext';
 import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';

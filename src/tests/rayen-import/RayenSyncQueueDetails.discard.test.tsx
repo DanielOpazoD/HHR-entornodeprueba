@@ -8,7 +8,7 @@ import { reconcileAuthorizedSessionOwner } from '@/services/session/sessionScope
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { buildSyncQueueTelemetryFromRows } from '@/services/storage/sync/syncQueueTelemetryController';
 import { toSyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
-import { buildSyncQueueStats } from '@/features/rayen-import/hooks/syncQueueMonitorController';
+import { buildSyncQueueStats } from '@/features/rayen-import/workflow/syncQueueMonitorController';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
 const OWNER = 'user:synthetic-panel-discard';

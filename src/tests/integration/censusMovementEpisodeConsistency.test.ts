@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { normalizeMovementBedConsistency } from '@/services/repositories/clinicalMovementBedConsistencyPolicy';
-import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
+import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 
 const date = '2026-10-10';
 const createPatient = (episode: string, rut = '') =>

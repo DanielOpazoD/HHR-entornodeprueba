@@ -6,7 +6,7 @@ import type {
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';
 

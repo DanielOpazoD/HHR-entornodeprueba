@@ -13,7 +13,7 @@ import {
   describeStructuralConflicts,
 } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import type { ConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 
 // Synthetic identities only. Equal RUNs are intentional: they must not collapse distinct subjects.
 const TODAY = '2026-09-02';

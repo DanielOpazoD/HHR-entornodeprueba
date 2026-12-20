@@ -3,18 +3,18 @@ import { act, renderHook } from '@testing-library/react';
 import { createExecutionHarness } from './support/executionHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
-import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/hooks/rayenImportState';
+import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/workflow/rayenImportState';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
   rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   createRayenSyncRunRegistry,
   stepRayenSyncExecution,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
 
 const bridge = vi.hoisted(() => ({
   subscribeSnapshots: vi.fn(() => vi.fn()),
@@ -26,7 +26,7 @@ vi.mock('@/features/rayen-import/bridge/rayenSnapshotBridge', () => ({
   subscribeToRayenImportErrors: bridge.subscribeErrors,
 }));
 
-vi.mock('@/features/rayen-import/hooks/reportDateHelpers', () => ({
+vi.mock('@/features/rayen-import/workflow/reportDateHelpers', () => ({
   toIsoReportDate: (candidate: DailyRecord) => candidate.date,
   resolveSyncReportRequest: (candidate: DailyRecord) =>
     candidate.date === '2026-08-03'

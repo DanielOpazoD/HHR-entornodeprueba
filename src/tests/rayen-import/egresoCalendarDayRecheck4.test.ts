@@ -80,7 +80,7 @@ async function reread(applied: DailyRecord) {
 }
 
 import { isRayenSyncBundle } from '@/features/rayen-import/bridge/rayenSnapshotBridge';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { recoverPreviousCensusDischarges } from '@/features/rayen-import/domain/recoverPreviousCensusDischarges';
 import {
   correctedStamp,

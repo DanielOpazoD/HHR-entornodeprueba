@@ -10,7 +10,7 @@ import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensu
 import type { ApplyContext } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { persistClinicalBatch } from '@/features/rayen-import/domain/clinicalBatchPersistence';
 import { isNeonatalPatient } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
-import { applyClinicalFillBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import {
   ageFromBirthDate,

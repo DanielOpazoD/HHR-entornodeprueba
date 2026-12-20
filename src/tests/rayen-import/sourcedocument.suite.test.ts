@@ -11,7 +11,7 @@ import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensu
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
 import { findManualPatientDuplicate } from '@/features/rayen-import/domain/manualPatientImportPolicy';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { getRayenImportErrorMessage } from '@/features/rayen-import/hooks/rayenImportState';
+import { getRayenImportErrorMessage } from '@/features/rayen-import/workflow/rayenImportState';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { AdmissionDatePolicyViolationError } from '@/domain/clinical-episode/admissionDatePolicy';
 import { buildRayenSyncDiagnosticReport } from '@/features/rayen-import/domain/rayenSyncDiagnosticReport';
-import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/hooks/rayenImportState';
-import type { RayenImportState } from '@/features/rayen-import/hooks/rayenImportState';
+import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/workflow/rayenImportState';
+import type { RayenImportState } from '@/features/rayen-import/workflow/rayenImportState';
 import {
   beginRayenFill,
   endRayenFill,

@@ -23,7 +23,7 @@ vi.mock('@/features/rayen-import/bridge/rayenSnapshotBridge', () => ({
   subscribeToRayenImportErrors: bridge.subscribeErrors,
 }));
 
-vi.mock('@/features/rayen-import/hooks/reportDateHelpers', () => ({
+vi.mock('@/features/rayen-import/workflow/reportDateHelpers', () => ({
   toIsoReportDate: (candidate: DailyRecord) => candidate.date,
   resolveSyncReportRequest: () => ({
     target: {

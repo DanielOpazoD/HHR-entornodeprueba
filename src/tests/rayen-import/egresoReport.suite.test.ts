@@ -3,7 +3,7 @@ import { EMPTY_PATIENT } from '@/constants/patient';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

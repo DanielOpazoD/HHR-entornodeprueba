@@ -26,7 +26,7 @@ import {
 } from '@/features/rayen-import/domain/egresoReportPolicy';
 import { resolveHistoricalCudyrBatchOperation } from '@/features/rayen-import/domain/historicalCudyrPatch';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { collectDailyCudyrRecoveryEpisodes } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { collectDailyCudyrRecoveryEpisodes } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { resolveReportDischarge } from '@/features/rayen-import/domain/egresoReportStamps';
 import {
   planDailyCudyrGaps,

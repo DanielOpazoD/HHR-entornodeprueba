@@ -8,7 +8,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
-import { createRayenSyncRecordAccess } from '@/features/rayen-import/hooks/rayenSyncRecordAccess';
+import { createRayenSyncRecordAccess } from '@/features/rayen-import/workflow/rayenSyncRecordAccess';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import {

@@ -25,7 +25,7 @@ import {
   resolveCollisionDrafts,
   type CollisionDraft,
 } from './rayenImportUpdatePresentation';
-import type { RayenSyncStage } from '../hooks/rayenSyncExecutionState';
+import type { RayenSyncStage } from '../workflow/rayenSyncExecutionState';
 import { EquivalentBedCollisionReview } from './EquivalentBedCollisionReview';
 import { reservedRayenStructuralTargetBedIds } from '../domain/bedOccupancyCollisionPolicy';
 import { RayenAdmissionReview } from './RayenAdmissionReview';

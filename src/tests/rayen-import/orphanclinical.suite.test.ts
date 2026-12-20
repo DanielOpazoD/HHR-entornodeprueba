@@ -6,7 +6,7 @@ import type {
 } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import {
   collectSafeClinicalEpisodeIds,
   describeStructuralConflicts,

@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as runner from '@/features/rayen-import/clinicalFillRunner';
-import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/workflow/rayenClinicalFill';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type {
@@ -24,7 +24,7 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
 // A split day's view can re-read the day; by default these synthetic days have no documents.
 const derived = vi.hoisted(() => ({ view: vi.fn() }));
 const plainView = (day: unknown) => Promise.resolve({ record: day, day });
-vi.mock('@/features/rayen-import/hooks/clinicalFillDerivedView', () => ({
+vi.mock('@/features/rayen-import/workflow/clinicalFillDerivedView', () => ({
   readClinicalFillDerivedView: derived.view,
 }));
 

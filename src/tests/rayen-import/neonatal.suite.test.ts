@@ -20,7 +20,7 @@ import { requiresReview } from '@/features/rayen-import/domain/censusReconciliat
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { assertNeonatalSourceChangesReviewed } from '@/features/rayen-import/domain/reviewedNeonatalSourcePlacement';
-import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/hooks/confirmRayenImport';
+import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/workflow/confirmRayenImport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it } from 'vitest';
 

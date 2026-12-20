@@ -33,7 +33,7 @@ import {
   buildRecoveryTaskMeta,
   resolveEffectiveChangedPaths,
   resolveRetryOrigin,
-} from '@/services/repositories/dailyRecordWriteRecoveryController';
+} from '@/services/repositories/dailyRecordConflictAutoMergeController';
 import {
   assessSchemaCompatibility,
   migrateRecordSchemaToCurrent,

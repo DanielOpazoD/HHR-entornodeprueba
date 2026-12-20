@@ -8,7 +8,7 @@ import {
   dischargeRow,
   REFERENCE,
 } from './clinicalCribDischargePromotion.fixtures';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import {
   getRecordForDateStrict,

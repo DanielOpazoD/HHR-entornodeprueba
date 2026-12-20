@@ -6,12 +6,12 @@ import {
   buildRayenSyncSessionReport,
   summarizeSyncMeasurements,
 } from '@/features/rayen-import/domain/rayenSyncSessionReport';
-import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/hooks/rayenSyncPersistenceQueue';
+import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/workflow/rayenSyncPersistenceQueue';
 import {
   createRayenSyncExecutionContext,
   prepareRayenSyncTemporalContext,
   validatePreparedRayenSyncContextAtCompletion,
-} from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
+} from '@/features/rayen-import/workflow/rayenSyncTemporalContext';
 import { RayenSyncMetaSchema } from '@/schemas/zod/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

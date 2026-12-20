@@ -5,8 +5,8 @@ import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus'
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { applyEgresoLookupFallback } from '@/features/rayen-import/domain/applyEgresoLookupFallback';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
-import { collectEgresoLookupTargets } from '@/features/rayen-import/hooks/rayenSnapshotLookupTargets';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { collectEgresoLookupTargets } from '@/features/rayen-import/workflow/rayenSnapshotLookupTargets';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';

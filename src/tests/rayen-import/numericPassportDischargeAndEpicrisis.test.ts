@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { enrichReportOnlyDischarges } from '@/features/rayen-import/domain/enrichReportOnlyDischarges';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import {
   recoverMissingSnapshotPlacements,
   resolveOccupiedBedTraceability,
 } from '@/features/rayen-import/bedTraceabilityResolver';
 import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
-import { collectEgresoLookupTargets } from '@/features/rayen-import/hooks/rayenSnapshotLookupTargets';
+import { collectEgresoLookupTargets } from '@/features/rayen-import/workflow/rayenSnapshotLookupTargets';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

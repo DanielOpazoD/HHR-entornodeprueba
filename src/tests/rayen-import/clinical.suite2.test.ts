@@ -27,9 +27,9 @@ import {
 import { hasApplicableCensusChanges } from '@/features/rayen-import/domain/rayenPreviewClosePolicy';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
-import { applyClinicalFillBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
-import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
+import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
+import { areRayenStructuralPlansEquivalent } from '@/features/rayen-import/workflow/confirmRayenImport';
+import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/workflow/rayenSnapshotPlanningDecision';
 import { planRayenCensusImport } from '@/features/rayen-import/importRayenCensusUseCase';
 import { DischargeDataSchema } from '@/schemas/zod/movements';
 import { mergeMovementArrayById } from '@/services/repositories/conflictResolutionMovementMergePolicy';

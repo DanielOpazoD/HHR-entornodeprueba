@@ -1,22 +1,22 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { stableStringify } from '@/features/rayen-import/domain/rayenStructuralPersistenceBase';
-import { RayenHistoricalCorrectionAfterCommitError } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { runRayenStructuralPersistenceLifecycle } from '@/features/rayen-import/hooks/rayenSnapshotPersistenceExecution';
+import { RayenHistoricalCorrectionAfterCommitError } from '@/features/rayen-import/workflow/confirmRayenImport';
+import { runRayenStructuralPersistenceLifecycle } from '@/features/rayen-import/workflow/rayenSnapshotPersistenceExecution';
 import {
   canSyncWithoutMovementConfirmation,
   resolveRayenSnapshotPlanningStage,
-} from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
+} from '@/features/rayen-import/workflow/rayenSnapshotPlanningDecision';
 import {
   executeRayenStructuralPersistence,
   summarizeRayenStructuralCommit,
-} from '@/features/rayen-import/hooks/rayenStructuralCommitOutcome';
+} from '@/features/rayen-import/workflow/rayenStructuralCommitOutcome';
 import {
   consumeRayenStructuralReviewTiming,
   startRayenStructuralReviewTiming,
-} from '@/features/rayen-import/hooks/rayenStructuralConvergence';
-import type { RayenStructuralReplan } from '@/features/rayen-import/hooks/rayenStructuralConvergence';
-import { hasUnchangedRayenStructuralState } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
+} from '@/features/rayen-import/workflow/rayenStructuralConvergence';
+import type { RayenStructuralReplan } from '@/features/rayen-import/workflow/rayenStructuralConvergence';
+import { hasUnchangedRayenStructuralState } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';
 

@@ -17,7 +17,7 @@ import {
 import { persistOperationalTelemetryEvents } from '@/services/observability/operationalTelemetryStore';
 import { listQuarantinedOperations } from '@/features/rayen-import/components/localSyncPresentation';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { SyncTransportPort } from '@/services/storage/sync/syncQueuePorts';
 
