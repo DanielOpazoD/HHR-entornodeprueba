@@ -76,7 +76,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordMovements: () => ({ discharges: [], transfers: [], cma: [] }),
 }));
 
-vi.mock('@/features/census/hooks/useCensusStaffActions', () => ({
+vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
   useCensusStaffActions: () => ({
     updateShiftStaff: vi.fn(),
     updateDetailedStaffing: vi.fn(),

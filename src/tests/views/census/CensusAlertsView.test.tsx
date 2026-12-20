@@ -10,7 +10,8 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 import type { PatientClinicalAlert } from '@/types/domain/clinicalAlerts';
 
 const scales = vi.hoisted(() => ({ visible: true }));
-vi.mock('@/features/census/hooks/useNursingScalesVisible', () => ({
+vi.mock('@/features/census/hooks/useCensusViewPreferences', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/census/hooks/useCensusViewPreferences')>()),
   useNursingScalesVisible: () => scales.visible,
 }));
 

@@ -10,7 +10,7 @@ import { resolveResetDayMenuEntryState } from '@/features/census/controllers/cen
 import { getCensusHeaderColumns } from '@/features/census/controllers/censusTableColumnProfileController';
 import type { CensusTableHeaderProps } from '@/features/census/types/censusTableComponentContracts';
 import { useUpcClassificationWindowOpener } from './patient-row/UpcClassificationWindowContext';
-import { useNursingScalesVisible } from '@/features/census/hooks/useNursingScalesVisible';
+import { useNursingScalesVisible } from '@/features/census/hooks/useCensusViewPreferences';
 import {
   setCensusViewPreference,
   useCensusViewPreferences,

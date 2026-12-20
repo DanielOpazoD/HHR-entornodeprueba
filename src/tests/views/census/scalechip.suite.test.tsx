@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { ScaleChip } from '@/features/census/components/patient-row/ScaleChip';
 import { ScoresCell } from '@/features/census/components/patient-row/ScoresCell';
-import { NursingScalesVisibleContext } from '@/features/census/hooks/useNursingScalesVisible';
+import { NursingScalesVisibleContext } from '@/features/census/hooks/useCensusViewPreferences';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Bandage } from 'lucide-react';

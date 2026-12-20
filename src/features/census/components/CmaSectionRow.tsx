@@ -9,7 +9,7 @@ import { CensusMovementActionsMenu } from '@/features/census/components/CensusMo
 import { CMA_INTERVENTION_TYPES } from '@/features/census/controllers/censusCmaController';
 import { buildCmaClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
 import { resolveCmaUndoButtonTitle } from '@/features/census/controllers/censusMovementTableHeaders';
-import { useCensusMovementActionsCellModel } from '@/features/census/hooks/useCensusMovementActionsCellModel';
+import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
 import { CensusMovementPatientIdentity } from './CensusMovementPatientIdentity';
 import { UNREPORTED_MOVEMENT_VALUE } from './CensusMovementPrimaryCells';
@@ -55,7 +55,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       setDraftDiagnosis(item.diagnosis || '');
       setShowEditDialog(true);
     };
-    const actionViewModels = useCensusMovementActionsCellModel([
+    const actionViewModels: CensusMovementActionDescriptor[] = [
       {
         kind: 'undo',
         title: resolveCmaUndoButtonTitle(item),
@@ -90,7 +90,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
         title: 'Eliminar registro',
         onClick: () => void onDelete(item),
       },
-    ]);
+    ];
 
     const saveEditDialog = () => {
       onUpdate(item.id, {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -27,7 +27,6 @@ export const useMoveCopyTargetRecord = ({
   const [isLoading, setIsLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const requestIdRef = useRef(0);
   const getRecordForDateRef = useLatestRef(getRecordForDate);
   const currentRecordDate = currentRecord?.date ?? '';
   const useCurrentRecord = !selectedDate || selectedDate === currentRecordDate;
@@ -51,23 +50,22 @@ export const useMoveCopyTargetRecord = ({
   useEffect(() => {
     if (!isOpen || useCurrentRecord) return;
 
-    const requestId = ++requestIdRef.current;
     let disposed = false;
 
     const loadTargetRecord = async () => {
       try {
         const fetchedRecord = await getRecordForDateRef.current(selectedDate);
-        if (!disposed && requestId === requestIdRef.current) {
+        if (!disposed) {
           setTargetRecord(fetchedRecord);
           setLoadFailed(false);
         }
       } catch {
-        if (!disposed && requestId === requestIdRef.current) {
+        if (!disposed) {
           setTargetRecord(null);
           setLoadFailed(true);
         }
       } finally {
-        if (!disposed && requestId === requestIdRef.current) {
+        if (!disposed) {
           setIsLoading(false);
         }
       }

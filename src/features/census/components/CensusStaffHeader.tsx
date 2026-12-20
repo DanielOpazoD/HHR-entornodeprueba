@@ -17,7 +17,7 @@ import {
   useDailyRecordMovements,
 } from '@/context/DailyRecordContext';
 import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
-import { useCensusStaffActions } from '../hooks/useCensusStaffActions';
+import { useCensusStaffActions } from '../hooks/useShiftStaffManagement';
 import { useStaffContext } from '@/context/StaffContext';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';

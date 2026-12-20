@@ -1,3 +1,4 @@
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useStabilityRules } from '@/hooks/useStabilityRules';
@@ -5,7 +6,6 @@ import { canEditAppModule } from '@/shared/access/operationalAccessPolicy';
 import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useCensusActionCommands } from '../context/censusActionContexts';
-import { useCensusMovementData } from './useCensusMovementData';
 import { useMovementSectionModel } from './useMovementSectionModel';
 import type { DischargeData } from '@/types/domain/movements';
 import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
@@ -18,7 +18,8 @@ import {
 } from '../controllers/censusMovementActionConfirmController';
 
 export const useDischargesSectionModel = () => {
-  const { recordDate, discharges } = useCensusMovementData();
+  const recordDate = useDailyRecordMeta()?.date || '';
+  const discharges = useDailyRecordMovements()?.discharges;
   const {
     undoDischarge,
     deleteDischarge,

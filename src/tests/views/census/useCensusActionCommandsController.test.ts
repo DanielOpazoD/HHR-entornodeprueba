@@ -2,7 +2,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useCensusActionCommandsController } from '@/features/census/hooks/useCensusActionCommandsController';
+import { useCensusActionCommandsController } from '@/features/census/hooks/useCensusActionsProviderModel';
 import { useCensusDischargeCommand } from '@/features/census/hooks/useCensusDischargeCommand';
 import { useCensusMoveOrCopyCommand } from '@/features/census/hooks/useCensusMoveOrCopyCommand';
 import { useCensusRowActionCommand } from '@/features/census/hooks/useCensusRowActionCommand';

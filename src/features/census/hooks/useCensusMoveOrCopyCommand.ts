@@ -6,7 +6,7 @@ import {
   buildMoveOrCopyUnexpectedNotification,
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
-import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
+import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionsProviderModel';
 import { useCensusModalCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import type { ActionState } from '@/domain/censusActionContracts';
 

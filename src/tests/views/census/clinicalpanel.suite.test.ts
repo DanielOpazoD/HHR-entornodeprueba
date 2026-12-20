@@ -11,7 +11,7 @@ import {
   getTransferPaperworkDocumentStatus,
 } from '@/features/census/controllers/transferPaperworkController';
 import { useBedManagerModalModel } from '@/features/census/hooks/useBedManagerModalModel';
-import { useCensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
+import { useCensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionsProviderModel';
 import {
   resolveTransferPaperworkPack,
   transferPaperworkPacks,

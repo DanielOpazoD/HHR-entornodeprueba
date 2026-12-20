@@ -1,11 +1,19 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useCallback, useMemo, type CSSProperties } from 'react';
 
 import { resolveCensusTableProjection } from '@/features/census/controllers/censusTableColumnProfileController';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
-import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
+import { useCensusTableModel } from '@/features/census/hooks/useCensusTableModel';
+import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
 import { canReadClinicalDocuments } from '@/shared/access/clinicalDocumentAccessPolicy';
-import { useDailyRecordMovements } from '@/context/DailyRecordContext';
+import {
+  useDailyRecordBeds,
+  useDailyRecordMeta,
+  useDailyRecordMovements,
+} from '@/context/DailyRecordContext';
+import { useDailyRecordDayActions } from '@/context/useDailyRecordScopedActions';
+import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useAuth } from '@/context/AuthContext';
+import { useTableConfig, type TableColumnConfig } from '@/context/TableConfigContext';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { useDeferredCensusEnhancement } from '@/features/census/hooks/useDeferredCensusEnhancement';
@@ -17,7 +25,9 @@ interface UseCensusTableBindingsModelParams {
   accessProfile?: CensusAccessProfile;
 }
 
+const NO_EXTRA_BEDS: string[] = [];
 const EMPTY_DISCHARGED_RUTS: ReadonlySet<string> = new Set();
+
 /**
  * Builds a set of RUTs that were discharged on this census day.
  * Used to detect same-day readmissions for the new-admission badge.
@@ -44,18 +54,42 @@ export const useCensusTableBindingsModel = ({
   clinicalEditingDisabled = false,
   accessProfile = 'default',
 }: UseCensusTableBindingsModelParams) => {
-  const { remoteSyncStatus } = useAuth();
+  const { role, remoteSyncStatus } = useAuth();
   const postRemoteStartupReady = usePostRemoteStartupReady();
-  const tableViewModel = useCensusTableRuntime({ currentDateString });
-  const canReadClinical = canReadClinicalDocuments(tableViewModel.role);
+  const beds = useDailyRecordBeds();
+  const meta = useDailyRecordMeta();
+  const { resetDay } = useDailyRecordDayActions();
+  const { handleRowAction } = useCensusActionCommands();
+  const { confirm } = useConfirmDialog();
+  const { warning } = useNotification();
+  const { config, isEditMode, updateColumnWidth } = useTableConfig();
+  const { columns } = config;
+
+  const { unifiedRows, bedTypes, canDeleteRecord, resetDayDeniedMessage, handleClearAll } =
+    useCensusTableModel({
+      currentDateString,
+      role,
+      beds,
+      activeExtraBeds: meta?.activeExtraBeds || NO_EXTRA_BEDS,
+      overrides: meta?.bedTypeOverrides,
+      resetDay,
+      confirm,
+      warning,
+    });
+
+  const handleColumnResize = useCallback(
+    (column: keyof TableColumnConfig) => (width: number) => {
+      updateColumnWidth(column, width);
+    },
+    [updateColumnWidth]
+  );
+
+  const canReadClinical = canReadClinicalDocuments(role);
   const canResolveClinicalDocumentPresence = useDeferredCensusEnhancement(
-    Boolean(tableViewModel.beds) &&
-      canReadClinical &&
-      remoteSyncStatus === 'ready' &&
-      postRemoteStartupReady
+    Boolean(beds) && canReadClinical && remoteSyncStatus === 'ready' && postRemoteStartupReady
   );
   const clinicalDocumentCountsByBedId = useClinicalDocumentPresenceByBed({
-    unifiedRows: tableViewModel.unifiedRows,
+    unifiedRows,
     enabled: canResolveClinicalDocumentPresence,
   });
 
@@ -68,8 +102,8 @@ export const useCensusTableBindingsModel = ({
   // Keep projected columns, table style, and header props referentially stable across patient
   // edits so React.memo on CensusTableHeader and EmptyBedRow stays intact.
   const tableProjection = useMemo(
-    () => resolveCensusTableProjection(tableViewModel.columns, accessProfile),
-    [accessProfile, tableViewModel.columns]
+    () => resolveCensusTableProjection(columns, accessProfile),
+    [accessProfile, columns]
   );
 
   const tableStyle = useMemo(
@@ -81,58 +115,58 @@ export const useCensusTableBindingsModel = ({
     () => ({
       readOnly,
       columns: tableProjection.projectedColumns,
-      isEditMode: tableViewModel.isEditMode,
-      canDeleteRecord: tableViewModel.canDeleteRecord,
-      resetDayDeniedMessage: tableViewModel.resetDayDeniedMessage,
-      onClearAll: tableViewModel.handleClearAll,
+      isEditMode,
+      canDeleteRecord,
+      resetDayDeniedMessage,
+      onClearAll: handleClearAll,
       accessProfile,
-      onResizeColumn: tableViewModel.handleColumnResize,
+      onResizeColumn: handleColumnResize,
     }),
     [
       accessProfile,
+      canDeleteRecord,
+      handleClearAll,
+      handleColumnResize,
+      isEditMode,
       readOnly,
+      resetDayDeniedMessage,
       tableProjection.projectedColumns,
-      tableViewModel.canDeleteRecord,
-      tableViewModel.handleClearAll,
-      tableViewModel.handleColumnResize,
-      tableViewModel.isEditMode,
-      tableViewModel.resetDayDeniedMessage,
     ]
   );
 
   const bodyProps = useMemo(
     () => ({
-      unifiedRows: tableViewModel.unifiedRows,
+      unifiedRows,
       currentDateString,
       readOnly,
       clinicalEditingDisabled,
       columns: tableProjection.projectedColumns,
       visibleColumnCount: tableProjection.visibleColumnCount,
-      bedTypes: tableViewModel.bedTypes,
-      role: tableViewModel.role,
+      bedTypes,
+      role,
       accessProfile,
       clinicalDocumentCountsByBedId,
       dischargedRuts,
-      onAction: tableViewModel.handleRowAction,
+      onAction: handleRowAction,
     }),
     [
       accessProfile,
+      bedTypes,
       clinicalDocumentCountsByBedId,
       clinicalEditingDisabled,
       currentDateString,
       dischargedRuts,
+      handleRowAction,
       readOnly,
+      role,
       tableProjection.projectedColumns,
       tableProjection.visibleColumnCount,
-      tableViewModel.bedTypes,
-      tableViewModel.handleRowAction,
-      tableViewModel.role,
-      tableViewModel.unifiedRows,
+      unifiedRows,
     ]
   );
 
   const bindings = useMemo(() => {
-    if (!tableViewModel.beds) {
+    if (!beds) {
       return null;
     }
 
@@ -141,11 +175,11 @@ export const useCensusTableBindingsModel = ({
       bodyProps,
       tableStyle,
     };
-  }, [bodyProps, headerProps, tableStyle, tableViewModel.beds]);
+  }, [beds, bodyProps, headerProps, tableStyle]);
 
   return {
-    isReady: Boolean(tableViewModel.beds) && Boolean(bindings),
-    recordDate: tableViewModel.meta?.date,
+    isReady: Boolean(beds) && Boolean(bindings),
+    recordDate: meta?.date,
     bindings,
   };
 };

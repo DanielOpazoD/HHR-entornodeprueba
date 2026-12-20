@@ -1,6 +1,5 @@
 import React from 'react';
 import { resolveMovementDateTimeDisplayValue } from '@/features/census/controllers/censusMovementDatePresentationController';
-import { useCensusMovementActionsCellModel } from '@/features/census/hooks/useCensusMovementActionsCellModel';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
 import type { MovementProvenance } from '@/types/domain/movements';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
@@ -41,18 +40,14 @@ export const CensusMovementActionsCell: React.FC<CensusMovementActionsCellProps>
   actions,
   context,
   children,
-}) => {
-  const actionViewModels = useCensusMovementActionsCellModel(actions);
-
-  return (
-    <td className="py-1.5 px-2.5 print:hidden align-middle">
-      <div className="flex flex-wrap items-center justify-end gap-1.5 h-full">
-        <CensusMovementActionsMenu actions={actionViewModels} context={context} />
-        {children}
-      </div>
-    </td>
-  );
-};
+}) => (
+  <td className="py-1.5 px-2.5 print:hidden align-middle">
+    <div className="flex flex-wrap items-center justify-end gap-1.5 h-full">
+      <CensusMovementActionsMenu actions={actions} context={context} />
+      {children}
+    </div>
+  </td>
+);
 
 interface StatisticalDischargeReportAction {
   clinicalEpisodeId: string;

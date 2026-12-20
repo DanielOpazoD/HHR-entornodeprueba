@@ -16,7 +16,7 @@ import {
   useCensusMovementActions,
 } from '@/features/census/context/CensusMovementActionsContext';
 import type { CensusAttentionFilter } from '@/features/census/controllers/rowAcuityController';
-import { useCensusStaffActions } from '@/features/census/hooks/useCensusStaffActions';
+import { useCensusStaffActions } from '@/features/census/hooks/useShiftStaffManagement';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { createMockDailyRecordContext } from '@/tests/integration/setup';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';

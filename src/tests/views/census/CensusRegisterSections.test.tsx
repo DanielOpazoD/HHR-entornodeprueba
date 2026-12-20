@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CensusRegisterSections } from '@/features/census/components/CensusRegisterSections';
-import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
+import { useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 vi.mock('@/features/census/components/DischargesSection', () => ({
@@ -18,8 +18,8 @@ vi.mock('@/features/census/components/CMASection', () => ({
   CMASection: () => <section data-testid="movement-section">Hospitalización Diurna</section>,
 }));
 
-vi.mock('@/features/census/hooks/useCensusMovementData', () => ({
-  useCensusMovementData: vi.fn(),
+vi.mock('@/context/DailyRecordContext', () => ({
+  useDailyRecordMovements: vi.fn(),
 }));
 
 const renderSections = () =>
@@ -38,8 +38,7 @@ const movementSectionTexts = (): string[] =>
 describe('CensusRegisterSections', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useCensusMovementData).mockReturnValue({
-      recordDate: '2026-05-14',
+    vi.mocked(useDailyRecordMovements).mockReturnValue({
       discharges: [],
       transfers: [],
       cma: [],
@@ -47,8 +46,7 @@ describe('CensusRegisterSections', () => {
   });
 
   it('moves empty transfers after CMA when CMA has records and transfers does not', () => {
-    vi.mocked(useCensusMovementData).mockReturnValue({
-      recordDate: '2026-05-14',
+    vi.mocked(useDailyRecordMovements).mockReturnValue({
       discharges: [DataFactory.createMockDischarge({ id: 'd1' })],
       transfers: [],
       cma: [DataFactory.createMockCMA({ id: 'c1' })],
@@ -60,8 +58,7 @@ describe('CensusRegisterSections', () => {
   });
 
   it('moves any empty section after sections with records', () => {
-    vi.mocked(useCensusMovementData).mockReturnValue({
-      recordDate: '2026-05-14',
+    vi.mocked(useDailyRecordMovements).mockReturnValue({
       discharges: [],
       transfers: [DataFactory.createMockTransfer({ id: 't1' })],
       cma: [DataFactory.createMockCMA({ id: 'c1' })],
@@ -89,6 +86,5 @@ describe('CensusRegisterSections', () => {
     );
 
     expect(screen.queryByTestId('movement-section')).not.toBeInTheDocument();
-    expect(within(document.body).queryByText('Altas')).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Scissors } from 'lucide-react';
 
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -11,10 +12,10 @@ import {
 import { CensusMovementSection } from '@/features/census/components/CensusMovementSection';
 import { CmaSectionRow } from '@/features/census/components/CmaSectionRow';
 import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
-import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
 
 export const CMASection: React.FC = () => {
-  const { cma, recordDate } = useCensusMovementData();
+  const recordDate = useDailyRecordMeta()?.date || '';
+  const cma = useDailyRecordMovements()?.cma;
   const { convertCmaToHomeDischarge, convertCmaToTransfer, deleteCMA, undoCMA, updateCMA } =
     useCensusMovementActions();
   const { updatePatientMultiple } = useDailyRecordBedActions();

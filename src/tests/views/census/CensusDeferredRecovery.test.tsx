@@ -67,7 +67,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStaff: () => ({ date: '2026-10-15' }),
   useDailyRecordMovements: () => null,
 }));
-vi.mock('@/features/census/hooks/useCensusStaffActions', () => ({
+vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
   useCensusStaffActions: () => ({}),
 }));
 vi.mock('@/features/census/components/StaffSelector', () => ({ StaffSelector: () => null }));

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import type { UpcChecklistAuditActor, UpcRoundEvaluation } from '@/domain/upc/upcContracts';
 import { resolveUpcEpisodeIdentity } from '@/domain/upc/upcRoundSubject';
+import { useSingleFlightAsyncCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import { UpcBedCriteriaDraftPanel } from './UpcBedCriteriaDraftPanel';
 import { UpcClassificationRowItem } from './UpcClassificationRowItem';
 import {
@@ -53,15 +54,8 @@ const UpcRound: React.FC<
   const [retry, setRetry] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const initialPatient = useRef<HTMLButtonElement>(null);
-  const inFlight = useRef(false);
-  const mounted = useRef(true);
+  const { runSingleFlightAsync, isInFlight, isMounted } = useSingleFlightAsyncCommand();
   const pending = useRef<Record<string, UpcRoundEvaluation>>({});
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const rows = useMemo(
     () => buildUpcClassificationRows(beds, currentDateString),
     [beds, currentDateString]
@@ -100,7 +94,7 @@ const UpcRound: React.FC<
   };
 
   const editDraft = (row: UpcClassificationRow, change: (draft: UpcRowDraft) => UpcRowDraft) => {
-    if (!canEdit || inFlight.current) return;
+    if (!canEdit || isInFlight()) return;
     const draft = change(draftFor(row));
     setDrafts(current => {
       const next = { ...current };
@@ -125,7 +119,7 @@ const UpcRound: React.FC<
     });
 
   const requestClose = () => {
-    if (inFlight.current) return;
+    if (isInFlight()) return;
     if (selectedCount)
       setMessage(
         'Tienes marcaciones sin confirmar. Pulsa «Confirmar cambios» o «Cancelar» para cerrar.'
@@ -134,7 +128,7 @@ const UpcRound: React.FC<
   };
 
   const confirmChanges = async () => {
-    if (!actor || !canEdit || !selectedCount || inFlight.current) return;
+    if (!actor || !canEdit || !selectedCount || isInFlight()) return;
     const changes = Object.values(drafts);
     const stale = changes.filter(
       draft => !upcDraftStillMatches(draft, subjectOf(draft.row), pending.current[draft.row.key])
@@ -166,22 +160,22 @@ const UpcRound: React.FC<
           evaluatedAt
         ))
     );
-    inFlight.current = true;
-    setIsSaving(true);
-    setMessage('');
-    setRetry(false);
-    try {
-      // The shared census writer presents the single server outcome for this round.
-      const confirmed = await confirmUpcRound(evaluations);
-      if (!mounted.current) return;
-      if (confirmed) onClose();
-      else setRetry(true);
-    } catch {
-      if (mounted.current) setRetry(true);
-    } finally {
-      inFlight.current = false;
-      if (mounted.current) setIsSaving(false);
-    }
+    await runSingleFlightAsync(async () => {
+      setIsSaving(true);
+      setMessage('');
+      setRetry(false);
+      try {
+        // The shared census writer presents the single server outcome for this round.
+        const confirmed = await confirmUpcRound(evaluations);
+        if (!isMounted()) return;
+        if (confirmed) onClose();
+        else setRetry(true);
+      } catch {
+        if (isMounted()) setRetry(true);
+      } finally {
+        if (isMounted()) setIsSaving(false);
+      }
+    });
   };
 
   const selectedDraft = selectedRow && draftFor(selectedRow);

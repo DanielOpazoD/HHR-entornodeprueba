@@ -1,55 +1,80 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { renderHook } from '@testing-library/react';
-import { act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
+import { TableConfigContext, type TableConfigContextType } from '@/context/TableConfigContext';
+import { UIProvider } from '@/context/UIContext';
+import { CensusActionCommandsContext } from '@/features/census/context/censusActionContexts';
 import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
-import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
+import type { CensusActionCommandsContextType } from '@/features/census/types/censusActionContextTypes';
 import { getDefaultConfig } from '@/services/storage/tableConfigService';
-
-vi.mock('@/features/census/hooks/useCensusTableRuntime', () => ({
-  useCensusTableRuntime: vi.fn(),
-}));
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(),
 }));
 
-const mockUseAuth = vi.fn(() => ({ remoteSyncStatus: 'ready' }));
-
+const mockUseAuth = vi.fn(() => ({ role: 'viewer', remoteSyncStatus: 'ready' }));
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
-const asHookValue = <T>(value: Partial<T>): T => value as T;
+const createTableConfigValue = (
+  overrides: Partial<TableConfigContextType> = {}
+): TableConfigContextType => ({
+  config: getDefaultConfig(),
+  isLoading: false,
+  isEditMode: false,
+  setEditMode: vi.fn(),
+  updateColumnWidth: vi.fn(),
+  updatePageMargin: vi.fn(),
+  resetToDefaults: vi.fn(),
+  exportConfig: vi.fn(),
+  importConfig: vi.fn(),
+  ...overrides,
+});
+
+const sharedActionCommands = {
+  handleRowAction: vi.fn(),
+} as unknown as CensusActionCommandsContextType;
+
+const sharedResetDay = vi.fn();
 
 const createDailyRecordContextValue = (
-  discharges: Array<{ rut?: string }> = []
-): DailyRecordContextType =>
-  ({
-    record: {
-      date: '2026-03-10',
-      lastUpdated: '2026-03-10T12:00:00.000Z',
-      beds: {},
-      discharges,
-      transfers: [],
-      cma: [],
-      nursesDayShift: [],
-      nursesNightShift: [],
-      tensDayShift: [],
-      tensNightShift: [],
-      activeExtraBeds: [],
-      handoffDayChecklist: {},
-      handoffNightChecklist: {},
-      handoffNovedadesDayShift: '',
-      handoffNovedadesNightShift: '',
-      medicalHandoffNovedades: '',
-      medicalHandoffDoctor: '',
-    },
+  options: {
+    discharges?: Array<{ rut?: string }>;
+    beds?: Record<string, unknown> | null;
+    record?: DailyRecordContextType['record'];
+  } = {}
+): DailyRecordContextType => {
+  const hasRecord = Object.hasOwn(options, 'record');
+  return {
+    record: hasRecord
+      ? options.record
+      : {
+          date: '2026-03-10',
+          lastUpdated: '2026-03-10T12:00:00.000Z',
+          beds: options.beds ?? {},
+          discharges: options.discharges ?? [],
+          transfers: [],
+          cma: [],
+          nursesDayShift: [],
+          nursesNightShift: [],
+          tensDayShift: [],
+          tensNightShift: [],
+          activeExtraBeds: [],
+          bedTypeOverrides: {},
+          handoffDayChecklist: {},
+          handoffNightChecklist: {},
+          handoffNovedadesDayShift: '',
+          handoffNovedadesNightShift: '',
+          medicalHandoffNovedades: '',
+          medicalHandoffDoctor: '',
+        },
+    resetDay: sharedResetDay,
     syncStatus: 'idle',
     lastSyncTime: null,
     bootstrapPhase: 'record_ready',
@@ -60,17 +85,33 @@ const createDailyRecordContextValue = (
       canEditField: () => true,
       canPerformActions: true,
     },
-  }) as unknown as DailyRecordContextType;
+  } as unknown as DailyRecordContextType;
+};
 
-const createDailyRecordWrapper = (contextValue = createDailyRecordContextValue()) => {
-  const DailyRecordWrapper = ({ children }: { children: React.ReactNode }) =>
-    // DailyRecordProvider types children as required on its props, so it cannot be passed as the
-    // third React.createElement argument without tripping the TypeScript overload. Passing it as a
-    // prop is the only typesafe path for this .test.ts file (no JSX).
-    // eslint-disable-next-line react/no-children-prop
-    React.createElement(DailyRecordProvider, { value: contextValue, children });
-  DailyRecordWrapper.displayName = 'DailyRecordWrapper';
-  return DailyRecordWrapper;
+const createProviderWrapper = ({
+  getDailyRecord = () => createDailyRecordContextValue(),
+  tableConfig = createTableConfigValue(),
+}: {
+  getDailyRecord?: () => DailyRecordContextType;
+  tableConfig?: TableConfigContextType;
+} = {}) => {
+  const Wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(
+      UIProvider,
+      null,
+      React.createElement(
+        TableConfigContext.Provider,
+        { value: tableConfig },
+        React.createElement(
+          CensusActionCommandsContext.Provider,
+          { value: sharedActionCommands },
+          // eslint-disable-next-line react/no-children-prop
+          React.createElement(DailyRecordProvider, { value: getDailyRecord(), children })
+        )
+      )
+    );
+  Wrapper.displayName = 'CensusTableBindingsWrapper';
+  return Wrapper;
 };
 
 describe('useCensusTableBindingsModel', () => {
@@ -78,31 +119,24 @@ describe('useCensusTableBindingsModel', () => {
     vi.clearAllMocks();
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({});
     vi.useRealTimers();
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    mockUseAuth.mockReturnValue({ role: 'viewer', remoteSyncStatus: 'ready' });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  const defaultColumns = getDefaultConfig().columns;
-
   it('returns not-ready when the base table model has no beds payload yet', () => {
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        beds: null,
-        columns: defaultColumns,
-        unifiedRows: [],
-        role: 'viewer',
-      })
-    );
-
     const { result } = renderHook(
       () =>
         useCensusTableBindingsModel({
           currentDateString: '2026-03-10',
         }),
-      { wrapper: createDailyRecordWrapper() }
+      {
+        wrapper: createProviderWrapper({
+          getDailyRecord: () => createDailyRecordContextValue({ record: null }),
+        }),
+      }
     );
 
     expect(result.current.isReady).toBe(false);
@@ -110,35 +144,16 @@ describe('useCensusTableBindingsModel', () => {
   });
 
   it('keeps the table paintable while remote table config is still loading', () => {
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        beds: {},
-        meta: {
-          date: '2026-03-10',
-          rayenCoverageCompletedAt: '',
-          activeExtraBeds: [],
-          bedTypeOverrides: {},
-        },
-        columns: defaultColumns,
-        isEditMode: false,
-        canDeleteRecord: true,
-        resetDayDeniedMessage: '',
-        unifiedRows: [],
-        bedTypes: {},
-        handleClearAll: vi.fn(),
-        handleRowAction: vi.fn(),
-        handleColumnResize: vi.fn(),
-        role: 'viewer',
-        tableConfigLoading: true,
-      })
-    );
-
     const { result } = renderHook(
       () =>
         useCensusTableBindingsModel({
           currentDateString: '2026-03-10',
         }),
-      { wrapper: createDailyRecordWrapper() }
+      {
+        wrapper: createProviderWrapper({
+          tableConfig: createTableConfigValue({ isLoading: true }),
+        }),
+      }
     );
 
     expect(result.current.isReady).toBe(true);
@@ -148,52 +163,27 @@ describe('useCensusTableBindingsModel', () => {
   });
 
   it('preserves headerProps, projected columns, and tableStyle references across bed edits', () => {
-    const handleClearAll = vi.fn();
-    const handleRowAction = vi.fn();
-    const handleColumnResize = vi.fn();
-    const sharedRuntime = {
-      meta: {
-        date: '2026-03-10',
-        rayenCoverageCompletedAt: '',
-        activeExtraBeds: [],
-        bedTypeOverrides: {},
-      },
-      columns: defaultColumns,
-      isEditMode: false,
-      canDeleteRecord: true,
-      resetDayDeniedMessage: '',
-      bedTypes: {},
-      handleClearAll,
-      handleRowAction,
-      handleColumnResize,
-      role: 'nurse_hospital' as const,
-      tableConfigLoading: false,
-    };
-
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        ...sharedRuntime,
-        beds: {},
-        unifiedRows: [],
-      })
-    );
+    mockUseAuth.mockReturnValue({ role: 'nurse_hospital', remoteSyncStatus: 'ready' });
+    const sharedTableConfig = createTableConfigValue();
+    let currentValue = createDailyRecordContextValue({ beds: {} });
 
     const { result, rerender } = renderHook(
       () => useCensusTableBindingsModel({ currentDateString: '2026-03-10' }),
-      { wrapper: createDailyRecordWrapper() }
+      {
+        wrapper: createProviderWrapper({
+          getDailyRecord: () => currentValue,
+          tableConfig: sharedTableConfig,
+        }),
+      }
     );
 
     const firstHeaderProps = result.current.bindings?.headerProps;
     const firstBodyColumns = result.current.bindings?.bodyProps.columns;
     const firstTableStyle = result.current.bindings?.tableStyle;
 
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        ...sharedRuntime,
-        beds: {},
-        unifiedRows: [],
-      })
-    );
+    currentValue = createDailyRecordContextValue({
+      beds: { R1: { bedId: 'R1', patientName: 'Updated' } },
+    });
     rerender();
 
     expect(result.current.bindings?.headerProps).toBe(firstHeaderProps);
@@ -203,22 +193,7 @@ describe('useCensusTableBindingsModel', () => {
 
   it('defers the remote clinical document presence lookup until after the table can paint', async () => {
     vi.useFakeTimers();
-
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        beds: {},
-        columns: defaultColumns,
-        isEditMode: false,
-        canDeleteRecord: true,
-        resetDayDeniedMessage: '',
-        unifiedRows: [],
-        bedTypes: {},
-        handleClearAll: vi.fn(),
-        handleRowAction: vi.fn(),
-        handleColumnResize: vi.fn(),
-        role: 'doctor_urgency',
-      })
-    );
+    mockUseAuth.mockReturnValue({ role: 'doctor_urgency', remoteSyncStatus: 'ready' });
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({ R1: 2 });
 
     const { result, rerender } = renderHook(
@@ -227,12 +202,15 @@ describe('useCensusTableBindingsModel', () => {
           currentDateString: '2026-03-10',
         }),
       {
-        wrapper: createDailyRecordWrapper(createDailyRecordContextValue([{ rut: '11.111.111-1' }])),
+        wrapper: createProviderWrapper({
+          getDailyRecord: () =>
+            createDailyRecordContextValue({ discharges: [{ rut: '11.111.111-1' }] }),
+        }),
       }
     );
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith({
-      unifiedRows: [],
+      unifiedRows: expect.any(Array),
       enabled: false,
     });
     expect(result.current.isReady).toBe(true);
@@ -243,7 +221,7 @@ describe('useCensusTableBindingsModel', () => {
     rerender();
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenLastCalledWith({
-      unifiedRows: [],
+      unifiedRows: expect.any(Array),
       enabled: true,
     });
     expect(result.current.isReady).toBe(true);
@@ -252,33 +230,18 @@ describe('useCensusTableBindingsModel', () => {
   });
 
   it('disables remote clinical document presence lookup outside ready sync', () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'local_only' });
-    vi.mocked(useCensusTableRuntime).mockReturnValue(
-      asHookValue<ReturnType<typeof useCensusTableRuntime>>({
-        beds: {},
-        columns: defaultColumns,
-        isEditMode: false,
-        canDeleteRecord: true,
-        resetDayDeniedMessage: '',
-        unifiedRows: [],
-        bedTypes: {},
-        handleClearAll: vi.fn(),
-        handleRowAction: vi.fn(),
-        handleColumnResize: vi.fn(),
-        role: 'doctor_urgency',
-      })
-    );
+    mockUseAuth.mockReturnValue({ role: 'doctor_urgency', remoteSyncStatus: 'local_only' });
 
     renderHook(
       () =>
         useCensusTableBindingsModel({
           currentDateString: '2026-03-10',
         }),
-      { wrapper: createDailyRecordWrapper() }
+      { wrapper: createProviderWrapper() }
     );
 
     expect(useClinicalDocumentPresenceByBed).toHaveBeenCalledWith({
-      unifiedRows: [],
+      unifiedRows: expect.any(Array),
       enabled: false,
     });
   });

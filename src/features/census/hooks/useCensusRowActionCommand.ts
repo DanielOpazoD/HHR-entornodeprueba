@@ -15,7 +15,7 @@ import {
   buildRowActionUnexpectedNotification,
   type CensusActionNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
-import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionRuntimeRefs';
+import type { CensusActionRuntimeRefs } from '@/features/census/hooks/useCensusActionsProviderModel';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import type { ActionState, DischargeState, TransferState } from '@/domain/censusActionContracts';
 

@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useTableConfig } from '@/context/TableConfigContext';
-import { NursingScalesVisibleContext } from '@/features/census/hooks/useNursingScalesVisible';
+import { NursingScalesVisibleContext } from '@/features/census/hooks/useCensusViewPreferences';
 import { hasCustomCensusWidths } from '../controllers/censusTableColumnProfileController';
 import { CensusTableViewport } from './CensusTableViewport';
 import { CensusTableHeader } from '@/features/census/components/CensusTableHeader';
