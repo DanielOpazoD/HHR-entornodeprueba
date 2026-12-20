@@ -16,7 +16,7 @@ import {
   startRayenStructuralReviewTiming,
 } from '@/features/rayen-import/hooks/rayenStructuralConvergence';
 import type { RayenStructuralReplan } from '@/features/rayen-import/hooks/rayenStructuralConvergence';
-import { hasUnchangedRayenStructuralState } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
+import { hasUnchangedRayenStructuralState } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it, vi } from 'vitest';
 

@@ -13,8 +13,8 @@ import {
 import { markDailyRecordRemoteConfirmed } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { setRemoteConfirmedDailyRecordQueryData } from '@/hooks/controllers/dailyRecordConfirmedCacheController';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
-import type { ConfirmedRayenCensusApplyResult } from './useRayenCensusDiffApplication';
-import { assertRayenCensusPersistenceConfirmed } from './rayenCensusPersistenceGuard';
+import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
+import { assertRayenCensusPersistenceConfirmed } from '../domain/rayenCensusPersistenceGuard';
 import { matchesDischargeSubject } from '../domain/dischargeSubjectIdentity';
 import { recordedOutcomeMatchesDischarge } from '../domain/censusDischargeHistory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

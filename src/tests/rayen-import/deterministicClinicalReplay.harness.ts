@@ -9,7 +9,7 @@ import type { RayenInvasiveDeviceEntry } from '@/features/rayen-import/mapping/m
 import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { presentRayenSyncOutcome } from '@/features/rayen-import/components/rayenSyncPresentation';
 import { prepareRayenSyncTemporalContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';

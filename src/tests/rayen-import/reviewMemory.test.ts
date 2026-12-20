@@ -22,7 +22,7 @@ import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus'
 import {
   describeStructuralConflicts,
   collectSafeClinicalEpisodeIds,
-} from '@/features/rayen-import/hooks/rayenStructuralConvergence';
+} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { recurringIssues } from '@/features/rayen-import/domain/recurringIssues';
 import { reviewDevices } from '@/features/rayen-import/domain/deviceReview';
 import { applyPatches } from '@/utils/patchUtils';

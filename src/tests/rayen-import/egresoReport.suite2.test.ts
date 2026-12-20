@@ -5,7 +5,7 @@ import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoRep
 import { createEmptyCensusImportDiff } from '@/features/rayen-import/domain/censusImportDiffFactory';
 import { selectEligibleEgresoRows } from '@/features/rayen-import/domain/egresoReportEligibility';
 import { requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
-import { collectSafeClinicalEpisodeIds } from '@/features/rayen-import/hooks/rayenStructuralConvergence';
+import { collectSafeClinicalEpisodeIds } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

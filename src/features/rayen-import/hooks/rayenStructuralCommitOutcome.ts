@@ -4,8 +4,8 @@ import {
   hasSkippedPreviousDayCorrections,
   type ConfirmedRayenImportResult,
 } from './confirmRayenImport';
-import { applyRayenHistoricalCorrectionState } from './rayenCensusPersistenceGuard';
-import type { ConfirmedRayenCensusApplyResult } from './useRayenCensusDiffApplication';
+import { applyRayenHistoricalCorrectionState } from '../domain/rayenCensusPersistenceGuard';
+import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
 import { defaultMonotonicNow, elapsedMilliseconds } from '../domain/rayenSyncPerformance';
 
 export const summarizeRayenStructuralCommit = (

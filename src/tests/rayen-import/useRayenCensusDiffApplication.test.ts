@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
-import type { RayenCensusPersistencePayload } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+import type { RayenCensusPersistencePayload } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { useRayenCensusDiffApplication } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
 import { QueryClient } from '@tanstack/react-query';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
@@ -98,7 +98,7 @@ describe('useRayenCensusDiffApplication', () => {
       } as DailyRecord,
     }));
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord,
@@ -168,7 +168,7 @@ describe('useRayenCensusDiffApplication', () => {
     });
     const loadAuthoritativeRecord = vi.fn().mockResolvedValue(baseRecord);
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord,
@@ -242,7 +242,7 @@ describe('useRayenCensusDiffApplication', () => {
     } as DailyRecord;
     const loadAuthoritativeRecord = vi.fn().mockResolvedValueOnce(stampedAuthoritative);
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord: vi.fn<SaveDailyRecordFn>(),
@@ -329,7 +329,7 @@ describe('useRayenCensusDiffApplication', () => {
     });
     const loadAuthoritativeRecord = vi.fn().mockResolvedValue(authoritativeRecord);
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord,
         saveDailyRecord: vi.fn<SaveDailyRecordFn>(),
@@ -374,7 +374,7 @@ describe('useRayenCensusDiffApplication', () => {
       throw conflict;
     });
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: (): RayenSyncRun => ({
           id: 'run-stale-plan',
           startedAt: '2026-08-08T01:00:00.000Z',
@@ -441,7 +441,7 @@ describe('useRayenCensusDiffApplication', () => {
     }));
     const checkpointDailyRecord = vi.fn<CheckpointDailyRecordFn>();
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord: () => ({ record: stamped }),
         saveDailyRecord,
@@ -498,7 +498,7 @@ describe('useRayenCensusDiffApplication', () => {
     }));
     const checkpointDailyRecord = vi.fn<CheckpointDailyRecordFn>();
     const { result } = renderHook(() =>
-      useRayenCensusDiffApplication({
+      createRayenCensusDiffApplication({
         ensureRun: () => run,
         applyRunToRecord: () => ({ record: stamped }),
         saveDailyRecord,

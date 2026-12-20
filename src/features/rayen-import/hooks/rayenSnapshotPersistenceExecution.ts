@@ -20,7 +20,7 @@ import {
   type RayenSyncExecutionIdentity,
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
-import type { ConfirmedRayenCensusApplyResult } from './useRayenCensusDiffApplication';
+import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
 
 export type CommittedRayenStructuralPersistenceOutcome = Exclude<
   RayenStructuralPersistenceOutcome,
@@ -132,6 +132,7 @@ interface PersistRayenStructureThenClinicalInput extends RayenPersistenceContext
   applyPreviousDays: boolean;
   /** Returns the plan to write, or null when this execution may no longer write it. */
   preparePlan: () => RayenStructuralWritePlan | null;
+  monotonicNow?: () => number;
 }
 
 /**
@@ -144,21 +145,15 @@ export const persistRayenStructureThenClinical = async ({
   afterReview,
   applyPreviousDays,
   preparePlan,
-  executionRef,
-  dispatchExecution,
+  execution: { ref: executionRef, dispatch: dispatchExecution, run: registry },
   setState,
   selectedDateRef,
-  preparedSyncContextRef,
-  structuralReplanRef,
-  structuralPersistenceExecutionKeysRef,
   runSerializedPersistence,
   dailyRecord,
   isAdmin,
-  ensureRun,
+  audit: { ensureRun, failRun, recordRunPerformance },
   applyDiff,
   loadAuthoritativeStructuralRecord,
-  recordRunPerformance,
-  failRun,
   runClinicalStage,
   monotonicNow = defaultMonotonicNow,
 }: PersistRayenStructureThenClinicalInput): Promise<void> => {
@@ -186,8 +181,6 @@ export const persistRayenStructureThenClinical = async ({
         structuralConflicts: outcome.commit.structuralConflicts,
         skippedItems: outcome.commit.skippedItems,
       });
-      preparedSyncContextRef.current = null;
-      structuralReplanRef.current = null;
       if (isDateVisible()) {
         setState(previous => ({
           ...previous,
@@ -214,18 +207,18 @@ export const persistRayenStructureThenClinical = async ({
   const finishFailedPersistence = (error: unknown) => {
     if (!isCurrent()) return;
     if (isRayenStructuralPlanChangedError(error)) {
-      const preparedContext = preparedSyncContextRef.current;
+      const preparedContext = registry.prepared.current;
       if (preparedContext?.runId === runId) {
-        preparedSyncContextRef.current = { ...preparedContext, record: error.freshRecord };
+        registry.prepared.current = { ...preparedContext, record: error.freshRecord };
       }
       transition(
         error.replannedDiff.conflicts.length > 0
           ? { type: 'needs_review', scope: 'structure' }
           : { type: 'awaiting_review' }
       );
-      const replan = structuralReplanRef.current;
+      const replan = registry.replan.current;
       if (matchesRayenStructuralReplan(replan, identity)) {
-        structuralReplanRef.current = startRayenStructuralReviewTiming(replan, monotonicNow);
+        registry.replan.current = startRayenStructuralReviewTiming(replan, monotonicNow);
       }
       setState(previous => ({
         ...previous,
@@ -237,8 +230,6 @@ export const persistRayenStructureThenClinical = async ({
       }));
       return;
     }
-    preparedSyncContextRef.current = null;
-    structuralReplanRef.current = null;
     transition({ type: 'failed' });
     // The classified cause is what separates «the session lost permission» from «the server
     // refused» in the history; a committed structure keeps its error out of the apply evidence.
@@ -258,7 +249,7 @@ export const persistRayenStructureThenClinical = async ({
 
   await runRayenStructuralPersistenceLifecycle({
     executionKey: rayenSyncExecutionKey(identity),
-    activeExecutionKeys: structuralPersistenceExecutionKeysRef.current,
+    activeExecutionKeys: registry.persisting,
     isCurrent,
     startPersistence: () => {
       plan = preparePlan();

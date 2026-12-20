@@ -10,7 +10,7 @@ import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepar
 import {
   collectSafeClinicalEpisodeIds,
   describeStructuralConflicts,
-} from '@/features/rayen-import/hooks/rayenStructuralConvergence';
+} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { parseAdmissionVitalSigns } from '@/features/rayen-import/mapping/parseAdmissionVitalSigns';
 import { parseClinicalAlerts } from '@/features/rayen-import/mapping/parseClinicalAlerts';
 import { parseClinicalPanel } from '@/features/rayen-import/mapping/parseClinicalPanel';

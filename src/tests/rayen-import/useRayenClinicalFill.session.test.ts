@@ -2,7 +2,7 @@
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
 
@@ -58,7 +58,7 @@ describe('clinical phase session changes', () => {
     } as DailyRecord;
     setSessionGeneration('synthetic-generation-a');
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         completeRun,

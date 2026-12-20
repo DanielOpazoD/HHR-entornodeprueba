@@ -29,7 +29,7 @@ import {
   selectRebuiltBatchOperations,
   withClinicalBatchRetryCount,
   withPersistenceFailureEvidence,
-} from './clinicalEnrichmentBatchExecutionSupport';
+} from '../domain/clinicalEnrichmentBatchExecutionSupport';
 
 const authorityRevision = (record: DailyRecord): unknown =>
   (record as DailyRecord & { meta?: { revision?: unknown } }).meta?.revision;

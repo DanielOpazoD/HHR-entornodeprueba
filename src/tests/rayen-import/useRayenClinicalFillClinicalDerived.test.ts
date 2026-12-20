@@ -40,8 +40,8 @@ vi.mock('@/features/rayen-import/hooks/useRayenFillStatus', () => ({
 }));
 
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
 const DATE = '2026-11-02';
@@ -109,7 +109,7 @@ const renderFill = (loadDailyRecord: () => Promise<DailyRecord>) => {
   const completeRun = vi.fn().mockResolvedValue(undefined);
   const patchDailyRecord = vi.fn().mockResolvedValue(undefined);
   const { result } = renderHook(() =>
-    useRayenClinicalFill({
+    createRayenClinicalFill({
       nurseCatalog: [],
       tensCatalog: [],
       loadDailyRecord: vi.fn(loadDailyRecord),

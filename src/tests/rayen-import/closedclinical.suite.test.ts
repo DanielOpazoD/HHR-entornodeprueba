@@ -14,7 +14,7 @@ import {
   applyConfirmedRayenImport,
   RayenStructuralPlanChangedError,
 } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

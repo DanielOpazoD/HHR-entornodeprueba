@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
   useRef,
   type Dispatch,
@@ -18,10 +19,14 @@ import {
   isRayenSyncExecutionSettled,
   isRayenSyncStageTransitionAllowed,
   matchesRayenSyncExecution,
-  rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
+import {
+  createRayenSyncRunRegistry,
+  stepRayenSyncExecution,
+  type RayenSyncExecutionHandle,
+} from './rayenSyncRunRegistry';
 
 interface UseRayenSyncExecutionControllerInput {
   importState: RayenImportState;
@@ -37,6 +42,7 @@ export const useRayenSyncExecutionController = ({
   const protecting = !isRayenSyncExecutionSettled(execution.stage);
   useLayoutEffect(() => (protecting ? protectCensusDuringSync() : undefined), [protecting]);
   const executionRef = useRef(execution);
+  const [run] = useState(createRayenSyncRunRegistry);
   const importStateRef = useRef(importState);
   const clinicalRunIdRef = useRef<string | null>(null);
 
@@ -45,45 +51,52 @@ export const useRayenSyncExecutionController = ({
    * Async capture callbacks must not wait for React's next render before seeing cancellation,
    * supersession or a newly selected date.
    */
-  const dispatchExecution = useCallback((action: RayenSyncExecutionAction) => {
-    const previousExecution = executionRef.current;
-    const nextExecution = rayenSyncExecutionReducer(previousExecution, action);
-    const actionWasAccepted = nextExecution !== previousExecution;
+  const dispatchExecution = useCallback(
+    (action: RayenSyncExecutionAction) => {
+      const previousExecution = executionRef.current;
+      const nextExecution = stepRayenSyncExecution(previousExecution, action, run);
+      const actionWasAccepted = nextExecution !== previousExecution;
 
-    if (
-      action.type === 'transition' &&
-      !actionWasAccepted &&
-      matchesRayenSyncExecution(previousExecution, action) &&
-      !isRayenSyncStageTransitionAllowed(previousExecution.stage, action.stage)
-    ) {
-      // The identity matched but the graph did not: a stage tried to move backwards or skip the
-      // structural commit. The reducer kept the state; leave a trace so it is not silent.
-      reportRayenSyncWarning('sync_stage_transition_rejected', {
-        runId: action.runId,
-        from: previousExecution.stage?.type ?? null,
-        to: action.stage.type,
-      });
-    }
+      if (
+        action.type === 'transition' &&
+        !actionWasAccepted &&
+        matchesRayenSyncExecution(previousExecution, action) &&
+        !isRayenSyncStageTransitionAllowed(previousExecution.stage, action.stage)
+      ) {
+        // The identity matched but the graph did not: a stage tried to move backwards or skip the
+        // structural commit. The reducer kept the state; leave a trace so it is not silent.
+        reportRayenSyncWarning('sync_stage_transition_rejected', {
+          runId: action.runId,
+          from: previousExecution.stage?.type ?? null,
+          to: action.stage.type,
+        });
+      }
 
-    if (
-      action.type === 'transition' &&
-      action.stage.type === 'syncing_clinical' &&
-      actionWasAccepted
-    ) {
-      clinicalRunIdRef.current = action.runId;
-    } else if (
-      action.type === 'prepare' ||
-      action.type === 'reset' ||
-      (action.type === 'cancel' && actionWasAccepted)
-    ) {
-      clinicalRunIdRef.current = null;
-    }
+      if (
+        action.type === 'transition' &&
+        action.stage.type === 'syncing_clinical' &&
+        actionWasAccepted
+      ) {
+        clinicalRunIdRef.current = action.runId;
+      } else if (
+        action.type === 'prepare' ||
+        action.type === 'reset' ||
+        (action.type === 'cancel' && actionWasAccepted)
+      ) {
+        clinicalRunIdRef.current = null;
+      }
 
-    if (actionWasAccepted) {
-      executionRef.current = nextExecution;
-      setExecution(nextExecution);
-    }
-  }, []);
+      if (actionWasAccepted) {
+        executionRef.current = nextExecution;
+        setExecution(nextExecution);
+      }
+    },
+    [run]
+  );
+  const handle = useMemo<RayenSyncExecutionHandle>(
+    () => ({ ref: executionRef, dispatch: dispatchExecution, run }),
+    [dispatchExecution, run]
+  );
 
   useEffect(() => {
     importStateRef.current = importState;
@@ -184,6 +197,8 @@ export const useRayenSyncExecutionController = ({
   return {
     execution,
     executionRef,
+    /** State, dispatch and what the run holds, as the persistence routes take them. */
+    handle,
     keepsPreviewOpen: isRayenSyncPreviewStage(execution.stage),
     dispatchExecution,
     setImportStateCurrent,

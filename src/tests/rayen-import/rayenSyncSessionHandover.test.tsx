@@ -6,10 +6,10 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { useRayenSnapshotPreview } from '@/features/rayen-import/hooks/useRayenSnapshotPreview';
-import { useRayenImportConfirmation } from '@/features/rayen-import/hooks/useRayenImportConfirmation';
-import { useRayenCensusDiffApplication } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
+import { createRayenImportConfirmation } from '@/features/rayen-import/hooks/rayenImportConfirmation';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
 import { useRayenSyncExecutionController } from '@/features/rayen-import/hooks/useRayenSyncExecutionController';
 import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/hooks/rayenSyncPersistenceQueue';
@@ -36,9 +36,6 @@ import {
 const ports = vi.hoisted(() => ({ plan: vi.fn() }));
 vi.mock('@/features/rayen-import/hooks/prepareRayenStructuralPlan', () => ({
   prepareRayenStructuralPlan: ports.plan,
-}));
-vi.mock('@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync', () => ({
-  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => ({ snapshot }),
 }));
 vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async original => ({
   ...(await original<
@@ -160,18 +157,14 @@ const runSync = async (route: Route, handover: Handover) => {
   }
   const writes: string[] = [];
   const live = { current: base };
-  const preparedSyncContextRef = {
-    current: {
-      runId,
-      selectedDate: date,
-      record: base,
-      target: { clinicalDay: date, kind: 'current' },
-      range: { dateStart: date, dateEnd: date },
-    },
-  };
   const selectedDateRef = { current: date };
-  const structuralReplanRef = { current: null };
-  const structuralPersistenceExecutionKeysRef = { current: new Set<string>() };
+  const preparedContext = {
+    runId,
+    selectedDate: date,
+    record: base,
+    target: { clinicalDay: date, kind: 'current' },
+    range: { dateStart: date, dateEnd: date },
+  };
   const write = async (record: DailyRecord, label: string) => {
     writes.push(`${label}+${record.rayenSyncHistory?.[0]?.status}@${sessionLabel()}`);
     await days.put(record);
@@ -200,7 +193,7 @@ const runSync = async (route: Route, handover: Handover) => {
         live.current = (await days.get(date)) as DailyRecord;
       },
     } as never);
-    const applyDiff = useRayenCensusDiffApplication({
+    const applyDiff = createRayenCensusDiffApplication({
       ensureRun: audit.ensureRun,
       applyRunToRecord: audit.applyRunToRecord,
       queryClient,
@@ -221,7 +214,7 @@ const runSync = async (route: Route, handover: Handover) => {
       loadAuthoritativeRecord: async () => (await days.get(date)) as DailyRecord,
       recordRunPerformance: audit.recordRunPerformance,
     } as never);
-    const fill = useRayenClinicalFill({
+    const fill = createRayenClinicalFill({
       nurseCatalog: [],
       tensCatalog: [],
       loadDailyRecord: () => days.get(date),
@@ -231,15 +224,14 @@ const runSync = async (route: Route, handover: Handover) => {
     } as never);
     const common = {
       setState: controller.setImportStateCurrent,
-      dispatchExecution: controller.dispatchExecution,
-      executionRef: controller.executionRef,
+      execution: controller.handle,
       selectedDateRef,
-      preparedSyncContextRef: preparedSyncContextRef as never,
-      structuralReplanRef,
-      structuralPersistenceExecutionKeysRef,
-      ensureRun: audit.ensureRun,
-      failRun: (...args: Parameters<typeof audit.failRun>) =>
-        queue.run(() => audit.failRun(...args)),
+      audit: {
+        ensureRun: audit.ensureRun,
+        failRun: (...args: Parameters<typeof audit.failRun>) =>
+          queue.run(() => audit.failRun(...args)),
+        recordRunPerformance: audit.recordRunPerformance,
+      },
       applyDiff: (...args: Parameters<typeof applyDiff>) => {
         dayTurnRequested.resolve();
         return applyDiff(...args);
@@ -250,7 +242,6 @@ const runSync = async (route: Route, handover: Handover) => {
       },
       isAdmin: true,
       dailyRecord: { getAuthoritativeForDate: async () => null } as never,
-      recordRunPerformance: audit.recordRunPerformance,
       loadAuthoritativeStructuralRecord: async () => base,
       runClinicalStage: async (request: Parameters<typeof fill>[0]) => {
         writes.push(`clinical@${sessionLabel()}`);
@@ -259,13 +250,14 @@ const runSync = async (route: Route, handover: Handover) => {
         return result;
       },
     };
-    const preview = useRayenSnapshotPreview({
+    const preview = createRayenSnapshotPreview({
       persistence: common,
       getRun: audit.getRun,
       clearSyncTimeout: () => undefined,
       loadInvalidEpisodeIds: async () => new Set<string>(),
+      prepareTreatingPhysicianSnapshot: input => ({ snapshot: input }),
     });
-    const confirm = useRayenImportConfirmation({
+    const confirm = createRayenImportConfirmation({
       persistence: common,
       state,
       currentRecord: base,
@@ -282,6 +274,7 @@ const runSync = async (route: Route, handover: Handover) => {
         runId,
         selectedDate: date,
       });
+      hook.result.current.controller.handle.run.prepared.current = preparedContext as never;
       hook.result.current.controller.dispatchExecution({
         type: 'activate',
         context: { runId, requestId, selectedDate: date, clinicalDay: date, policy } as never,

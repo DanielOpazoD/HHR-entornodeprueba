@@ -1,12 +1,5 @@
 import { loadClinicalFillTools } from './clinicalFillStageSteps';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
@@ -60,9 +53,8 @@ import {
   isRayenSyncExecutionCancellableBeforeCommit,
   isRayenSyncExecutionCurrent,
   isRayenSyncExecutionSettled,
-  type RayenSyncExecutionAction,
-  type RayenSyncExecutionState,
 } from './rayenSyncExecutionState';
+import type { RayenSyncExecutionHandle } from './rayenSyncRunRegistry';
 import { useRayenImportCaptureSubscriptions } from './useRayenImportCaptureSubscriptions';
 
 interface UseRayenImportCaptureInput {
@@ -71,13 +63,11 @@ interface UseRayenImportCaptureInput {
   selectedDate?: string;
   policy: RayenImportPolicy;
   policyStatus: RayenImportPolicyStatus;
-  dispatchExecution?: Dispatch<RayenSyncExecutionAction>;
-  executionRef: RefObject<RayenSyncExecutionState>;
+  execution: RayenSyncExecutionHandle;
   setState: Dispatch<SetStateAction<RayenImportState>>;
   setStaffingProposal: Dispatch<SetStateAction<NursingStaffingProposal | null>>;
   setStaffingProposalError: Dispatch<SetStateAction<string | null>>;
   syncRequestController: RayenSyncRequestController;
-  preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
   loadFreshRecord: (date: string) => Promise<DailyRecord>;
   startRun: (
     health?: RayenExtensionHealthState,
@@ -107,13 +97,11 @@ export const useRayenImportCapture = ({
   selectedDate: routeSelectedDate,
   policy,
   policyStatus,
-  dispatchExecution = () => undefined,
-  executionRef,
+  execution,
   setState,
   setStaffingProposal,
   setStaffingProposalError,
   syncRequestController,
-  preparedSyncContextRef,
   loadFreshRecord,
   startRun,
   failRun,
@@ -121,6 +109,7 @@ export const useRayenImportCapture = ({
   recordRunPerformance,
   previewSnapshot,
 }: UseRayenImportCaptureInput) => {
+  const { ref: executionRef, dispatch: dispatchExecution, run: registry } = execution;
   const capturePreparationLockRef = useRef<CapturePreparationLock | null>(null);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -138,18 +127,14 @@ export const useRayenImportCapture = ({
       onSessionChange(() => {
         const { stage } = executionRef.current;
         // Preparation has its own session guard. Never cancel a write that already started.
-        if (
-          !preparedSyncContextRef.current ||
-          !isRayenSyncExecutionCancellableBeforeCommit(stage)
-        ) {
+        if (!registry.prepared.current || !isRayenSyncExecutionCancellableBeforeCommit(stage)) {
           return;
         }
         syncRequestController.cancel();
-        preparedSyncContextRef.current = null;
         dispatchExecution({ type: 'cancel' });
         setState(INITIAL_RAYEN_IMPORT_STATE);
       }),
-    [syncRequestController, dispatchExecution, executionRef, preparedSyncContextRef, setState]
+    [syncRequestController, dispatchExecution, executionRef, registry, setState]
   );
 
   const startCaptureRequest = useCallback(
@@ -174,7 +159,6 @@ export const useRayenImportCapture = ({
           selectedDate,
           stage: { type: 'failed' },
         });
-        preparedSyncContextRef.current = null;
         recordRunPerformance({ counters: { timeouts: 1 } }, runId);
         void failRun('snapshot_timeout', runId, undefined, 'capture_no_answer');
         setState(previous => ({
@@ -189,7 +173,6 @@ export const useRayenImportCapture = ({
       dispatchExecution,
       executionRef,
       failRun,
-      preparedSyncContextRef,
       recordRunPerformance,
       setState,
       syncRequestController,
@@ -198,11 +181,9 @@ export const useRayenImportCapture = ({
 
   useRayenImportCaptureSubscriptions({
     mountedRef,
-    dispatchExecution,
-    executionRef,
+    execution,
     setState,
     syncRequestController,
-    preparedSyncContextRef,
     startCaptureRequest,
     failRun,
     recordRunPerformance,
@@ -233,7 +214,6 @@ export const useRayenImportCapture = ({
         }
         const activeRunId = activeExecution.context?.runId ?? activeExecution.pending?.runId;
         syncRequestController.cancel();
-        preparedSyncContextRef.current = null;
         dispatchExecution({ type: 'cancel', runId: activeRunId });
         cancelRun?.();
       }
@@ -254,7 +234,6 @@ export const useRayenImportCapture = ({
         // run/request can be created. Otherwise a prior terminal state can hide the new error.
         dispatchExecution({ type: 'reset' });
         syncRequestController.cancel();
-        preparedSyncContextRef.current = null;
         if (policyStatus !== 'ready') {
           setState(previous => ({
             ...previous,
@@ -357,7 +336,6 @@ export const useRayenImportCapture = ({
             selectedDate,
             stage: { type: 'failed' },
           });
-          preparedSyncContextRef.current = null;
           void failRun('snapshot_error', run.id);
           setState(previous => ({
             ...previous,
@@ -374,7 +352,7 @@ export const useRayenImportCapture = ({
           return 'started';
         }
 
-        preparedSyncContextRef.current = preparedContext;
+        registry.prepared.current = preparedContext;
         recordRunPerformance(
           {
             coordination: {
@@ -406,7 +384,7 @@ export const useRayenImportCapture = ({
       failRun,
       executionRef,
       loadFreshRecord,
-      preparedSyncContextRef,
+      registry,
       recordRunPerformance,
       routeSelectedDate,
       policy,

@@ -11,8 +11,8 @@ import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/cl
 import {
   collectSafeClinicalEpisodeIds,
   describeStructuralConflicts,
-} from '@/features/rayen-import/hooks/rayenStructuralConvergence';
-import type { ConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
+import type { ConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
 
 // Synthetic identities only. Equal RUNs are intentional: they must not collapse distinct subjects.

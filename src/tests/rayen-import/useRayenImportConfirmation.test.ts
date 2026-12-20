@@ -8,7 +8,12 @@ import {
   RayenHistoricalCorrectionAfterCommitError,
   RayenStructuralPlanChangedError,
 } from '@/features/rayen-import/hooks/confirmRayenImport';
-import { useRayenImportConfirmation } from '@/features/rayen-import/hooks/useRayenImportConfirmation';
+import { createRayenImportConfirmation } from '@/features/rayen-import/hooks/rayenImportConfirmation';
+import type { RayenSyncExecutionAction } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  stepRayenSyncExecution,
+  type RayenSyncRunRegistry,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 import type { RayenImportState } from '@/features/rayen-import/hooks/rayenImportState';
 import type {
   ClinicalFillRequest,
@@ -103,7 +108,6 @@ const renderConfirmation = ({
   structuralPersistenceExecutionKeys?: Set<string>;
 } = {}) => {
   const setState = vi.fn();
-  const dispatchExecution = vi.fn();
   const failRun = vi.fn().mockResolvedValue(undefined);
   const preparedSyncContextRef = { current: { record, runId: 'run-1' } };
   const structuralReplanRef = {
@@ -119,30 +123,44 @@ const renderConfirmation = ({
   const structuralPersistenceExecutionKeysRef = {
     current: structuralPersistenceExecutionKeys,
   };
+  const runRegistry: RayenSyncRunRegistry = {
+    prepared: preparedSyncContextRef as never,
+    replan: structuralReplanRef,
+    persisting: structuralPersistenceExecutionKeys,
+  };
+  const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
+    executionRef.current = stepRayenSyncExecution(
+      executionRef.current as never,
+      action,
+      runRegistry
+    ) as never;
+  });
   const hook = renderHook(() =>
-    useRayenImportConfirmation({
+    createRayenImportConfirmation({
       currentRecord: record,
       currentRecordRef: { current: record },
       state: initialState,
       queryClient: new QueryClient(),
+      monotonicNow,
       persistence: {
         setState,
-        executionRef: executionRef as never,
-        dispatchExecution,
-        preparedSyncContextRef: preparedSyncContextRef as never,
-        structuralReplanRef,
-        structuralPersistenceExecutionKeysRef,
+        execution: {
+          ref: executionRef as never,
+          dispatch: dispatchExecution,
+          run: runRegistry,
+        },
         selectedDateRef: { current: record.date },
         dailyRecord: {} as never,
         isAdmin: false,
-        ensureRun: vi.fn().mockReturnValue({ id: 'run-1' }),
-        failRun,
-        recordRunPerformance,
+        audit: {
+          ensureRun: vi.fn().mockReturnValue({ id: 'run-1' }),
+          failRun,
+          recordRunPerformance,
+        },
         applyDiff: vi.fn() as never,
         runClinicalStage,
         loadAuthoritativeStructuralRecord: vi.fn(),
         runSerializedPersistence: operation => operation(),
-        monotonicNow,
       },
     })
   );

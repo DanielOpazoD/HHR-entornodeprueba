@@ -13,7 +13,7 @@ import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { getLocalForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
-import { useRayenCensusDiffApplication } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '../services/repositories/dailyRecordWriteResultParityServer.test-support';
@@ -186,7 +186,7 @@ it('recovers a legacy history conflict on the next sync, preserving concurrent e
   } as CensusImportDiff;
   const saveDailyRecord = vi.fn();
   const { result } = renderHook(() =>
-    useRayenCensusDiffApplication({
+    createRayenCensusDiffApplication({
       ensureRun: () => run,
       applyRunToRecord: base => ({
         record: {

@@ -13,14 +13,20 @@ import {
   RayenStructuralPlanChangedError,
   type ConfirmedRayenImportResult,
 } from '@/features/rayen-import/hooks/confirmRayenImport';
-import type { ApplyRayenCensusDiff } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
+import type { ApplyRayenCensusDiff } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
 import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
 import {
   RAYEN_SYNC_TIME_ZONE,
+  type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  stepRayenSyncExecution,
+  type RayenSyncRunRegistry,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 import { RayenPlanningStop } from '@/features/rayen-import/domain/rayenPlanningStop';
-import { useRayenSnapshotPreview } from '@/features/rayen-import/hooks/useRayenSnapshotPreview';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
+import { useTreatingPhysicianCatalogSync } from '@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync';
 import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
 
 const mocks = vi.hoisted(() => ({
@@ -153,7 +159,6 @@ const renderPreview = ({
   loadInvalidEpisodeIds?: () => Promise<ReadonlySet<string>>;
 } = {}) => {
   const setState = vi.fn();
-  const dispatchExecution = vi.fn();
   const runClinicalStage = vi.fn().mockResolvedValue({ status: 'complete' });
   const failRun = vi.fn().mockResolvedValue(undefined);
   const recordRunPerformance = vi.fn();
@@ -195,6 +200,14 @@ const renderPreview = ({
   };
   const structuralReplanRef = { current: null };
   const structuralPersistenceExecutionKeysRef = { current: new Set<string>() };
+  const runRegistry: RayenSyncRunRegistry = {
+    prepared: preparedSyncContextRef,
+    replan: structuralReplanRef,
+    persisting: structuralPersistenceExecutionKeysRef.current,
+  };
+  const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
+    executionRef.current = stepRayenSyncExecution(executionRef.current, action, runRegistry);
+  });
   const run = {
     id: 'run-1',
     sourceDate: record.date,
@@ -203,32 +216,36 @@ const renderPreview = ({
     policy: { mode: 'preview' as const, clinicalBatchMode: 'enforced' as const, revision: 1 },
     reviewRequirement,
   };
-  const hook = renderHook(() =>
-    useRayenSnapshotPreview({
+  const hook = renderHook(() => {
+    const prepareTreatingPhysicianSnapshot = useTreatingPhysicianCatalogSync();
+    return createRayenSnapshotPreview({
       clearSyncTimeout: vi.fn(),
       getRun: vi.fn().mockReturnValue(run),
       loadInvalidEpisodeIds,
+      prepareTreatingPhysicianSnapshot,
+      monotonicNow,
       persistence: {
         dailyRecord,
         isAdmin: false,
         setState,
-        dispatchExecution,
-        executionRef,
+        execution: {
+          ref: executionRef,
+          dispatch: dispatchExecution,
+          run: runRegistry,
+        },
         selectedDateRef: { current: record.date },
         applyDiff: vi.fn<ApplyRayenCensusDiff>(),
         runClinicalStage,
-        failRun,
-        ensureRun: vi.fn().mockReturnValue(run),
-        recordRunPerformance,
-        preparedSyncContextRef,
-        structuralReplanRef,
-        structuralPersistenceExecutionKeysRef,
+        audit: {
+          failRun,
+          ensureRun: vi.fn().mockReturnValue(run),
+          recordRunPerformance,
+        },
         runSerializedPersistence: operation => operation(),
         loadAuthoritativeStructuralRecord: vi.fn(),
-        monotonicNow,
       },
-    })
-  );
+    });
+  });
   return {
     ...hook,
     dispatchExecution,

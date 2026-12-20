@@ -8,7 +8,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
-import { useRayenSyncRecordAccess } from '@/features/rayen-import/hooks/useRayenSyncRecordAccess';
+import { createRayenSyncRecordAccess } from '@/features/rayen-import/hooks/rayenSyncRecordAccess';
 import { usePatchDailyRecordMutation } from '@/hooks/usePatchDailyRecordMutation';
 import { getDailyRecordQueryKey } from '@/hooks/controllers/dailyRecordQueryController';
 import {
@@ -138,7 +138,7 @@ const mountTab = (cache: DailyRecord, visible: DailyRecord, runId = 'R2') => {
   const hook = renderHook(
     () => {
       const mutation = usePatchDailyRecordMutation(date);
-      const { loadFreshClinicalRecord } = useRayenSyncRecordAccess(dailyRecord);
+      const { loadFreshClinicalRecord } = createRayenSyncRecordAccess(dailyRecord);
       const audit = useRayenSyncAudit({
         currentRecordRef,
         patchDailyRecord: mutation.mutateAsync,
@@ -431,7 +431,7 @@ describe('Rayen audit through the query mutation and durable outbox', () => {
     const hook = renderHook(
       ({ activeDate }: { activeDate: string }) => {
         const mutation = usePatchDailyRecordMutation(activeDate);
-        const { loadFreshClinicalRecord } = useRayenSyncRecordAccess(dailyRecord);
+        const { loadFreshClinicalRecord } = createRayenSyncRecordAccess(dailyRecord);
         const audit = useRayenSyncAudit({
           currentRecordRef,
           patchDailyRecord: mutation.mutateAsync,

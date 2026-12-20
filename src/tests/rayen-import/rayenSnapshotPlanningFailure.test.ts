@@ -16,7 +16,12 @@ import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { errorService } from '@/services/utils/errorService';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
-import { useRayenSnapshotPreview } from '@/features/rayen-import/hooks/useRayenSnapshotPreview';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
+import type { RayenSyncExecutionAction } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  stepRayenSyncExecution,
+  type RayenSyncRunRegistry,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 
 // The real planner runs: the snapshot preview, the structural plan and its replan. Only the
 // extension edges (the evidence client) and the catalog side effect are simulated. Episode 111 is
@@ -32,10 +37,6 @@ vi.mock('@/features/rayen-import/hooks/rayenSnapshotEvidenceClient', () => ({
     fetchStatisticalDischarge: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
     lookupHospitalizations: vi.fn().mockResolvedValue([]),
   }),
-}));
-
-vi.mock('@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync', () => ({
-  useTreatingPhysicianCatalogSync: () => (snapshot: unknown) => ({ snapshot }),
 }));
 
 // The capture clock is not under test: the evidence belongs to the requested census.
@@ -104,7 +105,6 @@ const initialState: RayenImportState = {
 
 const renderPreview = (dailyRecord: Partial<DailyRecordRepositoryPort>) => {
   const setState = vi.fn();
-  const dispatchExecution = vi.fn();
   const failRun = vi.fn().mockResolvedValue(undefined);
   const applyDiff = vi.fn();
   const runClinicalStage = vi.fn();
@@ -130,6 +130,18 @@ const renderPreview = (dailyRecord: Partial<DailyRecordRepositoryPort>) => {
       outcome: { structuralConflicts: 0, skippedItems: 0 },
     },
   };
+  const runRegistry: RayenSyncRunRegistry = {
+    prepared: preparedSyncContextRef as never,
+    replan: { current: null },
+    persisting: new Set<string>(),
+  };
+  const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
+    executionRef.current = stepRayenSyncExecution(
+      executionRef.current as never,
+      action,
+      runRegistry
+    ) as never;
+  });
   const run = {
     id: 'run-1',
     sourceDate: record.date,
@@ -138,25 +150,28 @@ const renderPreview = (dailyRecord: Partial<DailyRecordRepositoryPort>) => {
     policy: { mode: 'preview', clinicalBatchMode: 'enforced', revision: 1 },
   };
   const hook = renderHook(() =>
-    useRayenSnapshotPreview({
+    createRayenSnapshotPreview({
       clearSyncTimeout: vi.fn(),
       getRun: vi.fn().mockReturnValue(run),
       loadInvalidEpisodeIds: vi.fn().mockResolvedValue(new Set<string>()),
+      prepareTreatingPhysicianSnapshot: input => ({ snapshot: input }),
       persistence: {
         dailyRecord: dailyRecord as DailyRecordRepositoryPort,
         isAdmin: false,
         setState,
-        dispatchExecution,
-        executionRef: executionRef as never,
+        execution: {
+          ref: executionRef as never,
+          dispatch: dispatchExecution,
+          run: runRegistry,
+        },
         selectedDateRef: { current: record.date },
         applyDiff: applyDiff as never,
         runClinicalStage,
-        failRun,
-        ensureRun: vi.fn().mockReturnValue(run),
-        recordRunPerformance: vi.fn(),
-        preparedSyncContextRef: preparedSyncContextRef as never,
-        structuralReplanRef: { current: null },
-        structuralPersistenceExecutionKeysRef: { current: new Set<string>() },
+        audit: {
+          failRun,
+          ensureRun: vi.fn().mockReturnValue(run),
+          recordRunPerformance: vi.fn(),
+        },
         runSerializedPersistence: operation => operation(),
         loadAuthoritativeStructuralRecord: vi.fn(),
       },

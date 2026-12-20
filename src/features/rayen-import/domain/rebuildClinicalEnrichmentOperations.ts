@@ -1,4 +1,4 @@
-import { coalesceClinicalBatchOperations } from '../hooks/clinicalEnrichmentBatchExecutionSupport';
+import { coalesceClinicalBatchOperations } from './clinicalEnrichmentBatchExecutionSupport';
 import type { PatientData } from '@/types/domain/patient';
 
 import { clinicalValuesEqual } from './clinicalIncrementalSync';

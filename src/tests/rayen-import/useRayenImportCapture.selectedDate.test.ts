@@ -3,10 +3,12 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
+import {
+  createRayenSyncRunRegistry,
+  stepRayenSyncExecution,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
-  rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
@@ -71,17 +73,20 @@ describe('useRayenImportCapture selected-date supersession', () => {
     const executionRef: { current: RayenSyncExecutionState } = {
       current: INITIAL_RAYEN_SYNC_EXECUTION_STATE,
     };
+    const runRegistry = createRayenSyncRunRegistry();
     const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
-      executionRef.current = rayenSyncExecutionReducer(executionRef.current, action);
+      executionRef.current = stepRayenSyncExecution(executionRef.current, action, runRegistry);
     });
-    const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = { current: null };
     const cancelRun = vi.fn();
     const clearSyncTimeout = vi.fn();
     const commonInput = {
       policy,
       policyStatus: 'ready' as const,
-      dispatchExecution,
-      executionRef,
+      execution: {
+        ref: executionRef,
+        dispatch: dispatchExecution,
+        run: runRegistry,
+      },
       setState: vi.fn(),
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
@@ -90,7 +95,6 @@ describe('useRayenImportCapture selected-date supersession', () => {
         cancel: clearSyncTimeout,
         getRunId: vi.fn().mockReturnValue('run-new'),
       },
-      preparedSyncContextRef,
       loadFreshRecord,
       startRun,
       failRun: vi.fn().mockResolvedValue(undefined),

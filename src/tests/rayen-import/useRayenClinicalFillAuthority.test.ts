@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
@@ -47,7 +47,7 @@ const createRecord = (runId: string, withEvidence = false) =>
 
 const renderClinicalFill = (overrides: Record<string, unknown> = {}) =>
   renderHook(() =>
-    useRayenClinicalFill({
+    createRayenClinicalFill({
       nurseCatalog: [],
       tensCatalog: [],
       loadDailyRecord: vi.fn(),
