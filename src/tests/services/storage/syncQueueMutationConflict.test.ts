@@ -28,7 +28,8 @@ vi.mock('@/services/storage/firestore/dailyRecordAuthorityCallableClient', () =>
 }));
 
 import { getDoc, setDoc } from 'firebase/firestore';
-import { processSyncQueue, queueSyncTask } from '@/services/storage/sync';
+import { processSyncQueue } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

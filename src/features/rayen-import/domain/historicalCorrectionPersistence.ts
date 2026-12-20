@@ -6,7 +6,7 @@ import {
   toDailyRecordWriteError,
   type DailyRecordWriteResult,
 } from '@/services/repositories/contracts/dailyRecordResults';
-import { assertRayenCensusPersistenceConfirmed } from '../hooks/rayenCensusPersistenceGuard';
+import { assertRayenCensusPersistenceConfirmed } from './rayenCensusPersistenceGuard';
 
 /**
  * Whether a cross-day patch waits in this computer's queue instead of counting as applied: the

@@ -12,7 +12,7 @@ export const QUALITY_CHECKS = Object.freeze([
   Object.freeze({ id: 'check:folder-dependencies', group: 'boundaries' }),
   Object.freeze({ id: 'check:clinical-clock', group: 'boundaries' }),
   Object.freeze({ id: 'check:repo-hygiene', group: 'hygiene' }),
-  Object.freeze({ id: 'check:security', group: 'security' }),
+  Object.freeze({ id: 'check:secret-leaks', group: 'security' }),
 ]);
 
 /**

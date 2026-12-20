@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
@@ -35,7 +34,7 @@ import {
 import {
   isConfirmedRayenCensusHandoff,
   type ConfirmedRayenCensusHandoff,
-} from './rayenCensusPersistenceGuard';
+} from '../domain/rayenCensusPersistenceGuard';
 import { toIsoReportDate } from './reportDateHelpers';
 import {
   beginRayenFill,
@@ -45,7 +44,7 @@ import {
   reportRayenFillProgress,
 } from './useRayenFillStatus';
 
-interface UseRayenClinicalFillInput {
+export interface RayenClinicalFillInput {
   nurseCatalog: string[];
   tensCatalog: string[];
   loadDailyRecord: (date: string) => Promise<DailyRecord>;
@@ -77,7 +76,7 @@ const executeClinicalFillPass = async ({
   session,
   attemptId,
 }: {
-  input: UseRayenClinicalFillInput;
+  input: RayenClinicalFillInput;
   resolved: ResolvedClinicalFillRequest;
   revalidated: Extract<RevalidateClinicalFillOutcome, { ok: true }>;
   runner: ClinicalFillRunnerModule;
@@ -272,130 +271,118 @@ const executeClinicalFillPass = async ({
 };
 
 /** Runs the best-effort per-patient clinical enrichment and persists aggregate run evidence. */
-export const useRayenClinicalFill = ({
-  nurseCatalog,
-  tensCatalog,
-  loadDailyRecord,
-  loadCudyrIdentityContext,
-  applyHistoricalCudyrEnforcedBatch,
-  completeRun,
-  onStaffingProposal,
-  createId,
-  recordRunPerformance,
-}: UseRayenClinicalFillInput) =>
-  useCallback(
-    async (request: ClinicalFillRequest): Promise<ClinicalStageResult> => {
-      const session = guardAuthoringSession();
-      const sessionChanged = () => !session.isCurrent();
-      const { check } = session;
-      let activeAttemptId: number | undefined;
-      const resolved = resolveClinicalFillRequest(request);
-      const { source, record, allowedClinicalEpisodeIds, requestedRunId, queueKey } = resolved;
+export const createRayenClinicalFill =
+  ({
+    nurseCatalog,
+    tensCatalog,
+    loadDailyRecord,
+    loadCudyrIdentityContext,
+    applyHistoricalCudyrEnforcedBatch,
+    completeRun,
+    onStaffingProposal,
+    createId,
+    recordRunPerformance,
+  }: RayenClinicalFillInput) =>
+  async (request: ClinicalFillRequest): Promise<ClinicalStageResult> => {
+    const session = guardAuthoringSession();
+    const sessionChanged = () => !session.isCurrent();
+    const { check } = session;
+    let activeAttemptId: number | undefined;
+    const resolved = resolveClinicalFillRequest(request);
+    const { source, record, allowedClinicalEpisodeIds, requestedRunId, queueKey } = resolved;
 
-      const queued = await enqueueLatestRayenClinicalFill(
-        record.date,
-        queueKey,
-        async ({ startedAfterQueue }) => {
-          try {
-            check();
-            // The watchdog and the device text reader only exist while a fill runs, so they ship
-            // with the on-demand runner chunk (outside the PWA precache), not the import button.
-            const runner = await import('../clinicalFillRunner');
-            check();
+    const queued = await enqueueLatestRayenClinicalFill(
+      record.date,
+      queueKey,
+      async ({ startedAfterQueue }) => {
+        try {
+          check();
+          // The watchdog and the device text reader only exist while a fill runs, so they ship
+          // with the on-demand runner chunk (outside the PWA precache), not the import button.
+          const runner = await import('../clinicalFillRunner');
+          check();
 
-            const revalidated = await revalidateClinicalFillDay({
-              resolved,
-              startedAfterQueue,
-              runner,
-              loadDailyRecord,
-              completeRun,
-              check,
-            });
-            if (!revalidated.ok) return revalidated.result;
+          const revalidated = await revalidateClinicalFillDay({
+            resolved,
+            startedAfterQueue,
+            runner,
+            loadDailyRecord,
+            completeRun,
+            check,
+          });
+          if (!revalidated.ok) return revalidated.result;
 
-            if (!beginRayenFill(revalidated.candidates.length)) {
-              await completeRun(
+          if (!beginRayenFill(revalidated.candidates.length)) {
+            await completeRun(
+              revalidated.freshRecord,
+              {
+                total: revalidated.candidates.length,
+                patched: 0,
+                errors: [buildGlobalClinicalFillError('clinical_fill_busy')],
+              },
+              null,
+              requestedRunId,
+              { checkSession: check }
+            ).catch(() => undefined);
+            return {
+              status: 'failed',
+              retry: buildClinicalRetryToken(
+                withRevalidatedClinicalRecord(source, revalidated.freshRecord),
                 revalidated.freshRecord,
-                {
-                  total: revalidated.candidates.length,
-                  patched: 0,
-                  errors: [buildGlobalClinicalFillError('clinical_fill_busy')],
-                },
-                null,
-                requestedRunId,
-                { checkSession: check }
-              ).catch(() => undefined);
-              return {
-                status: 'failed',
-                retry: buildClinicalRetryToken(
-                  withRevalidatedClinicalRecord(source, revalidated.freshRecord),
-                  revalidated.freshRecord,
-                  allowedClinicalEpisodeIds
-                ),
-              };
-            }
-
-            const attemptId = getRayenFillAttemptId();
-            activeAttemptId = attemptId;
-
-            const { summary, committedAuditRecord, historicalCudyrEpisodeIds } =
-              await executeClinicalFillPass({
-                input: {
-                  nurseCatalog,
-                  tensCatalog,
-                  loadDailyRecord,
-                  loadCudyrIdentityContext,
-                  applyHistoricalCudyrEnforcedBatch,
-                  completeRun,
-                  onStaffingProposal,
-                  createId,
-                  recordRunPerformance,
-                },
-                resolved,
-                revalidated,
-                runner,
-                session,
-                attemptId,
-              });
-
-            return await finalizeClinicalFillRun({
-              resolved,
-              freshRecord: revalidated.freshRecord,
-              auditRunId: revalidated.auditRunId,
-              summary,
-              committedAuditRecord,
-              historicalCudyrEpisodeIds,
-              attemptId,
-              completeRun,
-              onStaffingProposal,
-              check,
-            });
-          } catch (error) {
-            if (!sessionChanged()) throw error;
-            if (activeAttemptId !== undefined) endRayenFill(0, true, activeAttemptId);
-            return { status: 'failed' };
+                allowedClinicalEpisodeIds
+              ),
+            };
           }
-        }
-      );
 
-      if (sessionChanged()) return { status: 'failed' };
-      if (queued.result) return queued.result;
-      return queued.outcome === 'superseded'
-        ? { status: 'failed' }
-        : {
-            status: 'failed',
-            retry: buildClinicalRetryToken(source, record, allowedClinicalEpisodeIds),
-          };
-    },
-    [
-      applyHistoricalCudyrEnforcedBatch,
-      completeRun,
-      createId,
-      loadDailyRecord,
-      loadCudyrIdentityContext,
-      nurseCatalog,
-      tensCatalog,
-      onStaffingProposal,
-      recordRunPerformance,
-    ]
-  );
+          const attemptId = getRayenFillAttemptId();
+          activeAttemptId = attemptId;
+
+          const { summary, committedAuditRecord, historicalCudyrEpisodeIds } =
+            await executeClinicalFillPass({
+              input: {
+                nurseCatalog,
+                tensCatalog,
+                loadDailyRecord,
+                loadCudyrIdentityContext,
+                applyHistoricalCudyrEnforcedBatch,
+                completeRun,
+                onStaffingProposal,
+                createId,
+                recordRunPerformance,
+              },
+              resolved,
+              revalidated,
+              runner,
+              session,
+              attemptId,
+            });
+
+          return await finalizeClinicalFillRun({
+            resolved,
+            freshRecord: revalidated.freshRecord,
+            auditRunId: revalidated.auditRunId,
+            summary,
+            committedAuditRecord,
+            historicalCudyrEpisodeIds,
+            attemptId,
+            completeRun,
+            onStaffingProposal,
+            check,
+          });
+        } catch (error) {
+          if (!sessionChanged()) throw error;
+          if (activeAttemptId !== undefined) endRayenFill(0, true, activeAttemptId);
+          return { status: 'failed' };
+        }
+      }
+    );
+
+    if (sessionChanged()) return { status: 'failed' };
+    if (queued.result) return queued.result;
+    return queued.outcome === 'superseded'
+      ? { status: 'failed' }
+      : {
+          status: 'failed',
+          retry: buildClinicalRetryToken(source, record, allowedClinicalEpisodeIds),
+        };
+  };

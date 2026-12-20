@@ -1,4 +1,5 @@
-import { isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { isValidRut } from '@/utils/rutUtils';
+import { matchesEgresoLookup } from './egresoLookupIdentity';
 import { decodeClinicalReadFailure } from '../contracts/clinicalReadError';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { EgresoLookupResult, EgresoLookupTarget } from '../contracts/egresoLookup';
@@ -28,8 +29,7 @@ export const readHistoricalPatientFlow = async (
       result =>
         !result.error &&
         result.egreso &&
-        result.encounterId === encounter.encounterId &&
-        normalizeRut(result.run) === normalizeRut(encounter.run) &&
+        matchesEgresoLookup({ run: encounter.run, encounterId: encounter.encounterId }, result) &&
         [result.egreso.id, result.egreso.encounterId].some(value => value != null) &&
         [result.egreso.id, result.egreso.encounterId]
           .filter(value => value != null)

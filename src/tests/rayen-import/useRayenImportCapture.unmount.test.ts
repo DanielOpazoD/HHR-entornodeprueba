@@ -35,7 +35,7 @@ const setup = () => {
   const setState = vi.fn();
   const hook = renderHook(() =>
     useRayenImportCapture({
-      ...execution,
+      execution: execution.execution,
       currentRecord: record,
       policy: { mode: 'preview', clinicalBatchMode: 'enforced', revision: 1 },
       policyStatus: 'ready',
@@ -43,7 +43,6 @@ const setup = () => {
       setStaffingProposal: vi.fn(),
       setStaffingProposalError: vi.fn(),
       syncRequestController: { start, cancel: vi.fn(), getRunId: () => 'run-1' },
-      preparedSyncContextRef: { current: null },
       loadFreshRecord: () => pending,
       startRun: () => ({
         id: 'run-1',

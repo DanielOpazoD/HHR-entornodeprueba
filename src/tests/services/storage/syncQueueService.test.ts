@@ -33,11 +33,11 @@ vi.mock('@/services/utils/errorService', async importOriginal => {
 
 import { getDoc, setDoc } from 'firebase/firestore';
 import {
-  queueSyncTask,
   processSyncQueue,
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
 } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

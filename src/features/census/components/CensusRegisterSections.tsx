@@ -3,7 +3,7 @@ import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 import { CMASection } from '@/features/census/components/CMASection';
 import { DischargesSection } from '@/features/census/components/DischargesSection';
 import { TransfersSection } from '@/features/census/components/TransfersSection';
-import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
+import { useDailyRecordMovements } from '@/context/DailyRecordContext';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -30,10 +30,10 @@ const movementSections = [
 ] as const;
 
 const CensusMovementRegisterSections = () => {
-  const movements = useCensusMovementData();
+  const movements = useDailyRecordMovements();
   const ordered = [
-    ...movementSections.filter(({ id }) => movements[id]?.length),
-    ...movementSections.filter(({ id }) => !movements[id]?.length),
+    ...movementSections.filter(({ id }) => movements?.[id]?.length),
+    ...movementSections.filter(({ id }) => !movements?.[id]?.length),
   ];
   return (
     <>

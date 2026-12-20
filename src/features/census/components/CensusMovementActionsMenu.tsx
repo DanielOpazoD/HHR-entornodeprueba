@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
-import type { CensusMovementActionViewModel } from '@/features/census/hooks/useCensusMovementActionsCellModel';
+import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
 import type { CensusMovementRowBaseViewModel } from '@/features/census/types/censusMovementRowViewModelTypes';
 import { formatCensusPatientName } from '@/features/census/domain/patientNameDisplayUtils';
 import {
@@ -14,8 +14,12 @@ export type CensusMovementMenuContext = Pick<
   'bedName' | 'patientName'
 >;
 
+interface CensusMovementActionViewModel extends CensusMovementActionDescriptor {
+  key: string;
+}
+
 interface CensusMovementActionsMenuProps {
-  actions: CensusMovementActionViewModel[];
+  actions: CensusMovementActionDescriptor[];
   context: CensusMovementMenuContext;
 }
 
@@ -74,12 +78,16 @@ export const CensusMovementActionsMenu: React.FC<CensusMovementActionsMenuProps>
   const menuRef = useRef<HTMLDivElement | null>(null);
   const patientName = formatCensusPatientName(context.patientName) || '—';
   const bedName = context.bedName || '—';
+  const keyedActions = useMemo<CensusMovementActionViewModel[]>(
+    () => actions.map((action, index) => ({ ...action, key: `${action.kind}-${index}` })),
+    [actions]
+  );
 
-  const primaryActions = actions.filter(
+  const primaryActions = keyedActions.filter(
     action => !isFinalAction(action) && !isSecondaryAction(action)
   );
-  const secondaryActions = actions.filter(isSecondaryAction);
-  const finalActions = actions.filter(isFinalAction);
+  const secondaryActions = keyedActions.filter(isSecondaryAction);
+  const finalActions = keyedActions.filter(isFinalAction);
   const foldSecondary = secondaryActions.length >= 2;
   const visiblePrimaryActions = foldSecondary
     ? primaryActions

@@ -1,5 +1,9 @@
 import { rayenCheckpointOptions } from './rayenCensusPersistenceGuard';
-import { guardAuthoringSession } from '@/services/session/authoringSession';
+import {
+  guardAuthoringSession,
+  type AuthoringSession,
+  type AuthoringSessionGuard,
+} from '@/services/session/authoringSession';
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
@@ -48,7 +52,7 @@ interface UseRayenSyncAuditInput {
   patchDailyRecord: (input: {
     date?: string;
     partial: DailyRecordPatch;
-    options: ReturnType<typeof rayenCheckpointOptions>;
+    options: ReturnType<typeof rayenCheckpointOptions> & { authoringSession: AuthoringSession };
   }) => Promise<unknown>;
   loadDailyRecord?: (date: string) => Promise<DailyRecord>;
   actor: string;
@@ -62,6 +66,8 @@ const MAX_METADATA_WRITE_RETRIES = 2;
 
 interface CompleteRayenSyncRunOptions {
   checkSession?: () => void;
+  /** Captured by the caller before any wait, such as the persistence queue. */
+  session?: AuthoringSessionGuard;
   retry?: boolean;
   structuralReview?: RayenSyncStructuralReviewEvidence;
 }
@@ -105,9 +111,10 @@ export const useRayenSyncAudit = ({
   const persistMetadataPatch = useCallback(
     async <T>(
       fallbackRecord: DailyRecord,
-      build: (freshRecord: DailyRecord) => { patch: DailyRecordPatch | null; value: T }
+      build: (freshRecord: DailyRecord) => { patch: DailyRecordPatch | null; value: T },
+      author: AuthoringSessionGuard
     ): Promise<T> => {
-      const { check } = guardAuthoringSession();
+      const { check, session } = author;
       const targetDate = fallbackRecord.date;
       let base = fallbackRecord;
       let lastError: unknown;
@@ -120,7 +127,7 @@ export const useRayenSyncAudit = ({
             await patchDailyRecord({
               date: targetDate,
               partial: prepared.patch,
-              options: rayenCheckpointOptions(base),
+              options: { ...rayenCheckpointOptions(base), authoringSession: session },
             })
           );
           check();
@@ -219,7 +226,7 @@ export const useRayenSyncAudit = ({
       requestedRunId?: string,
       options?: CompleteRayenSyncRunOptions
     ): Promise<void> => {
-      const session = guardAuthoringSession();
+      const session = options?.session ?? guardAuthoringSession();
       const check = () => {
         options?.checkSession?.();
         session.check();
@@ -253,29 +260,33 @@ export const useRayenSyncAudit = ({
         failureReason?: RayenSyncFailureReason,
         errorKind?: RayenSyncOperationalErrorKind
       ) => {
-        const saved = await persistMetadataPatch(fallback, base => {
-          check();
-          const applied = base.rayenSyncHistory?.find(event => event.id === runId);
-          if (!applied) return { patch: null, value: null };
-          const completed = completeRayenSyncEvent(
-            applied,
-            coverage,
-            staffing,
-            mergeRayenSyncPerformance(
-              claim?.run?.performance ?? applied.performance,
-              summary.performance
-            ),
-            options?.structuralReview ?? applied.structuralReview
-          );
-          const event: RayenSyncEvent = failureReason
-            ? { ...completed, status: 'failed', failureReason }
-            : completed;
-          const patch: DailyRecordPatch = {
-            rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
-          };
-          if (base.rayenSync?.runId === runId) patch.rayenSync = rayenSyncMetaFromEvent(event);
-          return { patch, value: event };
-        });
+        const saved = await persistMetadataPatch(
+          fallback,
+          base => {
+            check();
+            const applied = base.rayenSyncHistory?.find(event => event.id === runId);
+            if (!applied) return { patch: null, value: null };
+            const completed = completeRayenSyncEvent(
+              applied,
+              coverage,
+              staffing,
+              mergeRayenSyncPerformance(
+                claim?.run?.performance ?? applied.performance,
+                summary.performance
+              ),
+              options?.structuralReview ?? applied.structuralReview
+            );
+            const event: RayenSyncEvent = failureReason
+              ? { ...completed, status: 'failed', failureReason }
+              : completed;
+            const patch: DailyRecordPatch = {
+              rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
+            };
+            if (base.rayenSync?.runId === runId) patch.rayenSync = rayenSyncMetaFromEvent(event);
+            return { patch, value: event };
+          },
+          session
+        );
         check();
         if (!saved) {
           if (claim) lifecycle.releaseTerminal(claim);
@@ -342,8 +353,12 @@ export const useRayenSyncAudit = ({
       reason: RayenSyncFailureReason,
       runId?: string,
       error?: unknown,
-      captureCheck?: RayenCaptureFailureCheck
+      captureCheck?: RayenCaptureFailureCheck,
+      // The caller captures it before any wait, such as the persistence queue.
+      session: AuthoringSessionGuard = guardAuthoringSession()
     ): Promise<void> => {
+      // Whoever holds the tab now neither files nor closes the run of the person before.
+      if (!session.isCurrent()) return;
       const id = runId ?? lifecycle.getActiveRun()?.id;
       const run = id ? lifecycle.getRun(id) : undefined;
       const record = currentRecordRef.current;
@@ -359,19 +374,21 @@ export const useRayenSyncAudit = ({
         try {
           let targetRecord = matchingRecord;
           if (!targetRecord && run.sourceDate && loadDailyRecord) {
-            const { check } = guardAuthoringSession();
-            check();
             const loaded = await loadDailyRecord(run.sourceDate);
-            check();
+            session.check();
             if (loaded.date === run.sourceDate) targetRecord = loaded;
           }
           if (targetRecord) {
-            await persistMetadataPatch(targetRecord, base => ({
-              patch: {
-                rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
-              },
-              value: undefined,
-            }));
+            await persistMetadataPatch(
+              targetRecord,
+              base => ({
+                patch: {
+                  rayenSyncHistory: upsertRayenSyncEvent(base.rayenSyncHistory, event),
+                },
+                value: undefined,
+              }),
+              session
+            );
           }
         } catch (persistError) {
           reportRayenSyncWarning('sync_audit_persist_failed', {

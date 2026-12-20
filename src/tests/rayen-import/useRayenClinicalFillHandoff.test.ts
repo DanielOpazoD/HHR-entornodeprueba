@@ -8,11 +8,11 @@ import {
   markRayenHistoricalCorrectionsPending,
   markRayenHistoricalCorrectionsRequireFreshCapture,
   resolveConfirmedRayenCensusHandoff,
-} from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import {
   resolveClinicalFillDay,
-  useRayenClinicalFill,
-} from '@/features/rayen-import/hooks/useRayenClinicalFill';
+  createRayenClinicalFill,
+} from '@/features/rayen-import/hooks/rayenClinicalFill';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 
@@ -111,7 +111,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
     const loadDailyRecord = vi.fn();
     const completeRun = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord,
@@ -156,7 +156,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
     });
     const completeRun = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn(),
@@ -205,7 +205,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
     });
     const completeRun = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn(),
@@ -274,7 +274,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
     );
     const completeRun = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn(),
@@ -339,7 +339,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
       });
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord,
@@ -410,7 +410,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
       return Promise.resolve();
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord,
@@ -469,7 +469,7 @@ describe('useRayenClinicalFill confirmed census handoff', () => {
       });
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord,

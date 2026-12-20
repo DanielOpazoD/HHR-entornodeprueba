@@ -1,5 +1,8 @@
 import { useMemo, useCallback } from 'react';
 import type { ApplyDailyRecordPatch } from '@/application/shared/dailyRecordCoreContracts';
+import type { DailyRecordStaffActions } from '@/context/dailyRecordContextContracts';
+import { useDailyRecordStaff } from '@/context/DailyRecordContext';
+import { useDailyRecordPersistenceActions } from '@/context/useDailyRecordScopedActions';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import type {
   DailyRecordStaffingDetailsV1,
@@ -74,5 +77,25 @@ export const useDetailedStaffingManagement = (
       updateDetailedStaffing,
     }),
     [updateDetailedStaffing]
+  );
+};
+
+/**
+ * Shift-staffing actions composed inside the lazy census route rather than the global shell.
+ * Subscribes only to the narrow staff slice so unrelated bed/revision updates never re-render
+ * `CensusStaffHeader`.
+ */
+export const useCensusStaffActions = (): DailyRecordStaffActions => {
+  const staffData = useDailyRecordStaff();
+  const { patchRecord } = useDailyRecordPersistenceActions();
+  const { updateShiftStaff } = useShiftStaffManagement(staffData, patchRecord);
+  const { updateDetailedStaffing } = useDetailedStaffingManagement(staffData, patchRecord);
+
+  return useMemo(
+    () => ({
+      updateShiftStaff,
+      updateDetailedStaffing,
+    }),
+    [updateDetailedStaffing, updateShiftStaff]
   );
 };

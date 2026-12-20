@@ -64,7 +64,7 @@ export const getSyncTaskKey = (type: SyncTask['type'], payload: unknown): string
   return undefined;
 };
 
-export const anonymizeSyncActorId = (value: unknown): string | undefined => {
+const anonymizeSyncActorId = (value: unknown): string | undefined => {
   const text = String(value || '').trim();
   if (!text) return undefined;
 

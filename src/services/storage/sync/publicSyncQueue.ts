@@ -19,11 +19,7 @@ import type {
   SyncQueueTelemetry,
 } from '@/services/storage/sync/syncQueuePorts';
 import type { SyncQueueEnqueueOptions } from '@/services/storage/sync/syncQueueEnqueuePolicy';
-import {
-  authoredOptions,
-  guardAuthoringSession,
-  type PublicWriteOptions,
-} from '@/services/session/authoringSession';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { SyncQueueOperationSnapshot } from '@/services/storage/sync/syncQueueTaskFactory';
 import { classifySyncError, ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 import { createDomainObservability } from '@/services/observability/domainObservability';
@@ -151,8 +147,6 @@ export const {
   triggerProcessing: syncQueueEngine.triggerProcessing,
 });
 
-export const isConflictSyncError = (error: unknown): boolean =>
-  classifySyncError(error).category === 'conflict';
 export const isRetryableSyncError = (error: unknown): boolean => classifySyncError(error).retryable;
 
 export const getSyncQueueAlertCounts = async (): Promise<{
@@ -227,13 +221,13 @@ export const listRecentSyncQueueOperations = async (
 
 type TaskMeta = Pick<SyncTask, 'contexts' | 'origin' | 'recoveryPolicy' | 'syncContract'>;
 
-const enqueue = async (
-  type: SyncTask['type'],
+const enqueueDailyRecord = async (
   meta: TaskMeta | undefined,
   write: () => Promise<SyncQueueEnqueueResult>,
-  localRecord?: DailyRecord
+  localRecord: DailyRecord
 ): Promise<SyncQueueEnqueueResult> => {
-  const date = localRecord?.date;
+  const type: SyncTask['type'] = 'UPDATE_DAILY_RECORD';
+  const date = localRecord.date;
   try {
     const result = await runWithIndexedDbConnectionRecovery(write, { ensureReady: ensureDbReady });
     if (!result.accepted && result.mode === 'rejected_backpressure') {
@@ -259,31 +253,23 @@ const enqueue = async (
     return result;
   } catch (error) {
     // A stale local write is a conflict for the caller, not a storage failure.
-    const transactional = !!localRecord;
-    if (transactional && error instanceof ConcurrencyError) throw error;
-    syncObservability.logger.error(
-      transactional ? 'Failed to queue task with local record' : 'Failed to queue task',
-      error
-    );
+    if (error instanceof ConcurrencyError) throw error;
+    syncObservability.logger.error('Failed to queue task with local record', error);
     recordOperationalTelemetry({
       category: 'sync',
-      operation: transactional
-        ? 'sync_queue_transactional_enqueue_failure'
-        : 'sync_queue_enqueue_failure',
+      operation: 'sync_queue_transactional_enqueue_failure',
       status: 'failed',
       runtimeState: 'blocked',
       date,
       issues: [
         toSyncIssueMessage(
           error,
-          transactional
-            ? 'La cola de sincronizacion no pudo guardar el registro y la tarea.'
-            : 'La cola de sincronizacion no pudo recibir la tarea.'
+          'La cola de sincronizacion no pudo guardar el registro y la tarea.'
         ),
       ],
       context: withErrorName(error, {
         type,
-        ...(transactional && { date }),
+        date,
         contexts: meta?.contexts,
         origin: meta?.origin,
         recoveryPolicy: meta?.recoveryPolicy,
@@ -296,17 +282,6 @@ const enqueue = async (
       maxPendingTasks: SYNC_QUEUE_MAX_PENDING_TASKS,
     };
   }
-};
-
-export const queueSyncTask = async (
-  type: SyncTask['type'],
-  payload: unknown,
-  meta?: TaskMeta,
-  options: PublicWriteOptions<SyncQueueEnqueueOptions> = {}
-): Promise<SyncQueueEnqueueResult> => {
-  // Captured before the first wait: the task belongs to whoever asked, never to a later owner.
-  const authored = authoredOptions(options);
-  return enqueue(type, meta, () => syncQueueEngine.queueTask(type, payload, meta, authored));
 };
 
 /** The immutable CUDYR snapshot is the outbox payload: no separate local census write. */
@@ -324,8 +299,7 @@ export const queueDailyRecordSyncTaskWithLocalRecord = async (
   options: SyncQueueEnqueueOptions
 ): Promise<SyncQueueEnqueueResult> => {
   const type = 'UPDATE_DAILY_RECORD';
-  const result = await enqueue(
-    type,
+  const result = await enqueueDailyRecord(
     meta,
     () => syncQueueEngine.queueDailyRecordTaskWithLocalRecord(record, meta, options),
     record

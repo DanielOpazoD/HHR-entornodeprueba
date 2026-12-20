@@ -58,7 +58,7 @@ export const buildSyncQueueTelemetryFromRows = <T extends SyncQueueTelemetryRow>
   };
 };
 
-export const recordSyncQueueFailureTelemetry = (
+const recordSyncQueueFailureTelemetry = (
   task: Pick<SyncTask, 'id' | 'type' | 'key' | 'contexts'>,
   errorMessage: string,
   status: 'failed' | 'degraded',

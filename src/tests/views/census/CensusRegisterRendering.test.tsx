@@ -2,20 +2,24 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import {
+  DailyRecordProvider,
+  useDailyRecordMeta,
+  useDailyRecordMovements,
+} from '@/context/DailyRecordContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { CensusRegisterSections } from '@/features/census/components/CensusRegisterSections';
-import { useCensusMovementData } from '@/features/census/hooks/useCensusMovementData';
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 const renders = vi.hoisted(() => ({ discharges: vi.fn(), transfers: vi.fn(), cma: vi.fn() }));
 const MovementProbe = ({ bucket }: { bucket: keyof typeof renders }) => {
-  const data = useCensusMovementData();
+  const recordDate = useDailyRecordMeta()?.date || '';
+  const movements = useDailyRecordMovements();
   renders[bucket]();
   return (
     <output data-testid={bucket}>
-      {data.recordDate}:{data[bucket]?.length ?? 0}
+      {recordDate}:{movements?.[bucket]?.length ?? 0}
     </output>
   );
 };

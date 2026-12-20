@@ -5,13 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/hooks/rayenImportState';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
   rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  createRayenSyncRunRegistry,
+  stepRayenSyncExecution,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 
 const bridge = vi.hoisted(() => ({
   subscribeSnapshots: vi.fn(() => vi.fn()),
@@ -74,14 +77,14 @@ describe('useRayenImportCapture', () => {
     }));
     const recordRunPerformance = vi.fn();
     const getRunId = vi.fn().mockReturnValue('run-1');
-    const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = { current: null };
     const freshRecord = { ...record, lastUpdated: '2026-08-02T09:30:00.000Z' };
     const loadFreshRecord = vi.fn().mockResolvedValue(freshRecord);
     const previewSnapshot = vi.fn();
     const execution = createExecutionHarness();
+    const preparedSyncContextRef = execution.run.prepared;
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...execution,
+        execution: execution.execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -89,7 +92,6 @@ describe('useRayenImportCapture', () => {
         setStaffingProposal,
         setStaffingProposalError,
         syncRequestController: { start: startRequest, cancel: vi.fn(), getRunId },
-        preparedSyncContextRef,
         loadFreshRecord,
         startRun,
         failRun: vi.fn().mockResolvedValue(undefined),
@@ -159,7 +161,7 @@ describe('useRayenImportCapture', () => {
     const startRequest = vi.fn();
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -171,7 +173,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord,
         startRun,
         failRun: vi.fn().mockResolvedValue(undefined),
@@ -230,8 +231,11 @@ describe('useRayenImportCapture', () => {
         currentRecord: record,
         policy,
         policyStatus: 'ready',
-        dispatchExecution: vi.fn(),
-        executionRef,
+        execution: {
+          ref: executionRef,
+          dispatch: vi.fn(),
+          run: createRayenSyncRunRegistry(),
+        },
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
@@ -240,7 +244,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue(activeContext.runId),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun,
         failRun: vi.fn().mockResolvedValue(undefined),
@@ -268,18 +271,22 @@ describe('useRayenImportCapture', () => {
     const executionRef: { current: RayenSyncExecutionState } = {
       current: INITIAL_RAYEN_SYNC_EXECUTION_STATE,
     };
+    const runRegistry = createRayenSyncRunRegistry();
     const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
-      executionRef.current = rayenSyncExecutionReducer(executionRef.current, action);
+      executionRef.current = stepRayenSyncExecution(executionRef.current, action, runRegistry);
     });
-    const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = { current: null };
+    const preparedSyncContextRef = runRegistry.prepared;
     const failRun = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>
       useRayenImportCapture({
         currentRecord: record,
         policy,
         policyStatus: 'ready',
-        dispatchExecution,
-        executionRef,
+        execution: {
+          ref: executionRef,
+          dispatch: dispatchExecution,
+          run: runRegistry,
+        },
         setState: vi.fn(),
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
@@ -288,7 +295,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef,
         loadFreshRecord,
         startRun: vi.fn(() => ({
           id: 'run-1',
@@ -328,7 +334,7 @@ describe('useRayenImportCapture', () => {
     const startRequest = vi.fn();
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -340,7 +346,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockRejectedValue(new Error('lectura fallida')),
         startRun: vi.fn(() => ({
           id: 'run-1',
@@ -379,7 +384,7 @@ describe('useRayenImportCapture', () => {
     const startRequest = vi.fn();
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: unsupportedRecord,
         policy,
         policyStatus: 'ready',
@@ -391,7 +396,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-unsupported'),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(unsupportedRecord),
         startRun: vi.fn(() => ({
           id: 'run-unsupported',
@@ -426,10 +430,11 @@ describe('useRayenImportCapture', () => {
     const startRequest = vi.fn();
     const failRun = vi.fn().mockResolvedValue(undefined);
     const recordRunPerformance = vi.fn();
-    const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = { current: null };
+    const harness = createExecutionHarness();
+    const preparedSyncContextRef = harness.run.prepared;
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: harness.execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -441,7 +446,6 @@ describe('useRayenImportCapture', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef,
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun: vi.fn(() => ({
           id: 'run-1',

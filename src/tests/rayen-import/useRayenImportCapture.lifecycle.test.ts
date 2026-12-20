@@ -9,13 +9,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import { INITIAL_RAYEN_IMPORT_STATE } from '@/features/rayen-import/hooks/rayenImportState';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
-  rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  createRayenSyncRunRegistry,
+  stepRayenSyncExecution,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 
 const bridge = vi.hoisted(() => ({
   subscribeSnapshots: vi.fn(
@@ -76,7 +78,7 @@ describe('useRayenImportCapture lifecycle guards', () => {
     }));
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -88,7 +90,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue(null),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord,
         startRun,
         failRun,
@@ -116,24 +117,24 @@ describe('useRayenImportCapture lifecycle guards', () => {
     const clearSyncTimeout = vi.fn();
     const failRun = vi.fn().mockResolvedValue(undefined);
     const setState = vi.fn();
-    const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = {
-      current: {
-        runId: 'run-1',
-        record,
-        selectedDate: '2026-08-02',
-        target: {
-          kind: 'current',
-          calendarDay: '2026-08-02',
-          clinicalDay: '2026-08-02',
-          lookbackDays: 0,
-        },
-        range: { dateStart: '2026-08-02', dateEnd: '2026-08-02' },
-        preparedAt: '2026-08-02T10:00:00.000Z',
+    const harness = createActiveExecutionHarness();
+    harness.run.prepared.current = {
+      runId: 'run-1',
+      record,
+      selectedDate: '2026-08-02',
+      target: {
+        kind: 'current',
+        calendarDay: '2026-08-02',
+        clinicalDay: '2026-08-02',
+        lookbackDays: 0,
       },
+      range: { dateStart: '2026-08-02', dateEnd: '2026-08-02' },
+      preparedAt: '2026-08-02T10:00:00.000Z',
     };
+    const preparedSyncContextRef = harness.run.prepared;
     renderHook(() =>
       useRayenImportCapture({
-        ...createActiveExecutionHarness(),
+        execution: harness.execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -145,7 +146,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: clearSyncTimeout,
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef,
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun: vi.fn(),
         failRun,
@@ -180,7 +180,7 @@ describe('useRayenImportCapture lifecycle guards', () => {
     const recordRunPerformance = vi.fn();
     renderHook(() =>
       useRayenImportCapture({
-        ...createActiveExecutionHarness(),
+        execution: createActiveExecutionHarness().execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -192,7 +192,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue('run-1'),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun: vi.fn(),
         failRun,
@@ -241,7 +240,7 @@ describe('useRayenImportCapture lifecycle guards', () => {
     const setState = vi.fn();
     renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -253,7 +252,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue(null),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun: vi.fn(),
         failRun,
@@ -279,16 +277,20 @@ describe('useRayenImportCapture lifecycle guards', () => {
     const executionRef: { current: RayenSyncExecutionState } = {
       current: settledExecutionState('old-run', '2026-08-02'),
     };
+    const runRegistry = createRayenSyncRunRegistry();
     const dispatchExecution = vi.fn((action: RayenSyncExecutionAction) => {
-      executionRef.current = rayenSyncExecutionReducer(executionRef.current, action);
+      executionRef.current = stepRayenSyncExecution(executionRef.current, action, runRegistry);
     });
     const { result } = renderHook(() =>
       useRayenImportCapture({
         currentRecord: record,
         policy,
         policyStatus: 'fallback',
-        dispatchExecution,
-        executionRef,
+        execution: {
+          ref: executionRef,
+          dispatch: dispatchExecution,
+          run: runRegistry,
+        },
         setState,
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
@@ -297,7 +299,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue(null),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun,
         failRun: vi.fn(),
@@ -327,7 +328,7 @@ describe('useRayenImportCapture lifecycle guards', () => {
     const startRequest = vi.fn();
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...createExecutionHarness(),
+        execution: createExecutionHarness().execution,
         currentRecord: record,
         selectedDate: '2026-08-03',
         policy,
@@ -340,7 +341,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
           cancel: vi.fn(),
           getRunId: vi.fn().mockReturnValue(null),
         },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: vi.fn().mockResolvedValue(record),
         startRun,
         failRun: vi.fn(),
@@ -376,7 +376,7 @@ describe('useRayenImportCapture lifecycle guards', () => {
     );
     const { result } = renderHook(() =>
       useRayenImportCapture({
-        ...execution,
+        execution: execution.execution,
         currentRecord: record,
         policy,
         policyStatus: 'ready',
@@ -384,7 +384,6 @@ describe('useRayenImportCapture lifecycle guards', () => {
         setStaffingProposal: vi.fn(),
         setStaffingProposalError: vi.fn(),
         syncRequestController: { start, cancel: vi.fn(), getRunId: () => 'run-1' },
-        preparedSyncContextRef: { current: null },
         loadFreshRecord: async () => record,
         startRun: () => ({
           id: 'run-1',

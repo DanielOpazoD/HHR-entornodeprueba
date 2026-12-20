@@ -48,12 +48,13 @@ const setup = () => {
   });
   const failRun = vi.fn().mockResolvedValue(undefined);
   const recordRunPerformance = vi.fn();
-  const preparedSyncContextRef = { current: prepared as PreparedRayenSyncContext | null };
   const harness = createActiveExecutionHarness();
+  harness.run.prepared.current = prepared;
+  const preparedSyncContextRef = harness.run.prepared;
   const clearSyncTimeout = vi.fn();
   const view = renderHook(() =>
     useRayenImportCapture({
-      ...harness,
+      execution: harness.execution,
       currentRecord: record,
       policy: { mode: 'preview', clinicalBatchMode: 'enforced', revision: 1 },
       policyStatus: 'ready',
@@ -65,7 +66,6 @@ const setup = () => {
         cancel: clearSyncTimeout,
         getRunId: vi.fn((requestId: string) => (requestId === active ? 'run-1' : null)),
       },
-      preparedSyncContextRef,
       loadFreshRecord: vi.fn().mockResolvedValue(record),
       startRun: vi.fn(),
       failRun,

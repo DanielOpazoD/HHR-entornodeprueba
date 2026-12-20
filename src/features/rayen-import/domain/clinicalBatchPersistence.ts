@@ -13,7 +13,7 @@ import {
   isClinicalBatchTransportFailure,
   operationLogicalTargetKey,
   readPersistenceFailureEvidence,
-} from '../hooks/clinicalEnrichmentBatchExecutionSupport';
+} from './clinicalEnrichmentBatchExecutionSupport';
 
 interface PersistClinicalBatchInput {
   operations: ClinicalFillPatchOperation[];

@@ -17,7 +17,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
-import { useRayenCensusDiffApplication } from '@/features/rayen-import/hooks/useRayenCensusDiffApplication';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
 import { finalizeRayenHistoricalDischarges } from '@/features/rayen-import/hooks/finalizeRayenHistoricalDischarges';
 import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import { checkRegression } from '@/utils/integrityGuard';
@@ -105,7 +105,7 @@ const setup = async (emptyCrib = false) => {
   );
   const queryClient = new QueryClient();
   const hook = renderHook(() =>
-    useRayenCensusDiffApplication({
+    createRayenCensusDiffApplication({
       ensureRun: () => run,
       applyRunToRecord: stamp,
       saveDailyRecord: save,

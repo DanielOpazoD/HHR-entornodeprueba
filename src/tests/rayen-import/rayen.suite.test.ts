@@ -10,7 +10,7 @@ import {
 import { buildAppliedRayenSyncEvent } from '@/features/rayen-import/domain/rayenSyncHistory';
 import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { buildRayenCapturePerformance } from '@/features/rayen-import/domain/rayenSyncSourceQuality';
-import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+import { resolveConfirmedRayenCensusHandoff } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { classifyRayenApplyFailureReason } from '@/features/rayen-import/observability/rayenSyncDiagnostics';
 import { RayenSyncEventSchema } from '@/schemas/zod/dailyRecord';
 import { parseDailyRecordWithDefaultsReport } from '@/schemas/zodSafeParsers';

@@ -1,5 +1,15 @@
+import {
+  guardAuthoringSession,
+  type AuthoringSessionGuard,
+} from '@/services/session/authoringSession';
+
 export interface RayenSyncPersistenceQueue {
   run<T>(operation: () => Promise<T>): Promise<T>;
+  /**
+   * `run` with the session captured now, before the wait for its turn: the operation acts for
+   * whoever asked for it, never for the person who signed in while it was queued.
+   */
+  runAuthored<T>(operation: (author: AuthoringSessionGuard) => Promise<T>): Promise<T>;
 }
 
 /**
@@ -8,15 +18,20 @@ export interface RayenSyncPersistenceQueue {
  */
 export const createRayenSyncPersistenceQueue = (): RayenSyncPersistenceQueue => {
   let tail: Promise<void> = Promise.resolve();
+  const run = <T>(operation: () => Promise<T>): Promise<T> => {
+    const result = tail.then(operation);
+    tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    return result;
+  };
 
   return {
-    run<T>(operation: () => Promise<T>): Promise<T> {
-      const result = tail.then(operation);
-      tail = result.then(
-        () => undefined,
-        () => undefined
-      );
-      return result;
+    run,
+    runAuthored: operation => {
+      const author = guardAuthoringSession();
+      return run(() => operation(author));
     },
   };
 };

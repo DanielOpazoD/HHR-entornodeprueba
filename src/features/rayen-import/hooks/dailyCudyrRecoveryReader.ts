@@ -28,7 +28,7 @@ import { collectCudyrCaptureEpisodes } from '../domain/cudyrCapturePlan';
 import {
   collectSafeClinicalEpisodeIds,
   type StructuralConflict,
-} from './rayenStructuralConvergence';
+} from '../domain/rayenCensusPersistenceGuard';
 
 /** Discharges remain identified by episode even when another patient occupies their former bed. */
 export const collectDailyCudyrRecoveryEpisodes = ({

@@ -8,7 +8,7 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 import { useRepositories } from '@/context/RepositoryContext';
-import { readConfirmedCensus } from '../hooks/useRayenSyncRecordAccess';
+import { readConfirmedCensus } from '../hooks/rayenSyncRecordAccess';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useRayenImport, type UseRayenImportReturn } from '../hooks/useRayenImport';
 import { useRayenFillProgress, type RayenFillProgress } from '../hooks/useRayenFillStatus';

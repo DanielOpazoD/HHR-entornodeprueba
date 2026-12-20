@@ -6,6 +6,8 @@ const singleFlightLogger = createScopedLogger('SingleFlightAsyncCommand');
 
 interface SingleFlightCommandRunner {
   runSingleFlight: (task: () => Promise<void>) => boolean;
+  runSingleFlightAsync: <T>(task: () => Promise<T>) => Promise<T | undefined>;
+  isInFlight: () => boolean;
   isMounted: () => boolean;
 }
 
@@ -23,27 +25,42 @@ export const useSingleFlightAsyncCommand = (): SingleFlightCommandRunner => {
   }, []);
 
   const isMounted = useCallback(() => isMountedRef.current, []);
+  const isInFlight = useCallback(() => isInFlightRef.current, []);
 
-  const runSingleFlight = useCallback((task: () => Promise<void>): boolean => {
-    if (isInFlightRef.current) {
-      return false;
-    }
+  const runSingleFlightAsync = useCallback(
+    async <T>(task: () => Promise<T>): Promise<T | undefined> => {
+      if (isInFlightRef.current) {
+        return undefined;
+      }
 
-    isInFlightRef.current = true;
-    void (async () => {
+      isInFlightRef.current = true;
       try {
-        await task();
-      } catch (error) {
-        singleFlightLogger.error('Single-flight async command failed', error);
+        return await task();
       } finally {
         isInFlightRef.current = false;
       }
-    })();
-    return true;
-  }, []);
+    },
+    []
+  );
+
+  const runSingleFlight = useCallback(
+    (task: () => Promise<void>): boolean => {
+      if (isInFlightRef.current) {
+        return false;
+      }
+
+      void runSingleFlightAsync(task).catch(error => {
+        singleFlightLogger.error('Single-flight async command failed', error);
+      });
+      return true;
+    },
+    [runSingleFlightAsync]
+  );
 
   return {
     runSingleFlight,
+    runSingleFlightAsync,
+    isInFlight,
     isMounted,
   };
 };

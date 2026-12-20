@@ -26,7 +26,7 @@ import { readClinicalFillDerivedView } from './clinicalFillDerivedView';
 import {
   isConfirmedRayenCensusHandoff,
   type ConfirmedRayenCensusHandoff,
-} from './rayenCensusPersistenceGuard';
+} from '../domain/rayenCensusPersistenceGuard';
 import { endRayenFill } from './useRayenFillStatus';
 
 export const loadClinicalFillTools = () =>

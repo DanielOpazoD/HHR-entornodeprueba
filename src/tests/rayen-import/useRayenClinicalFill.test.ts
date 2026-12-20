@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import {
   mergeClinicalRetrySummary,
   resolveClinicalStageResult,
@@ -61,7 +61,7 @@ describe('useRayenClinicalFill', () => {
       ...enforcedRunEvidence(),
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn().mockResolvedValue(record),
@@ -116,7 +116,7 @@ describe('useRayenClinicalFill', () => {
       rayenSync: { runId: 'run-load-failed' },
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn().mockRejectedValue(new Error('offline')),
@@ -170,7 +170,7 @@ describe('useRayenClinicalFill', () => {
       ...enforcedRunEvidence(),
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: ['Camila Soto'],
         tensCatalog: [],
         loadDailyRecord: vi.fn().mockResolvedValue(record),
@@ -213,7 +213,7 @@ describe('useRayenClinicalFill', () => {
       ...enforcedRunEvidence(),
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn().mockResolvedValue(record),
@@ -244,7 +244,7 @@ describe('useRayenClinicalFill', () => {
       ...enforcedRunEvidence(),
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: vi.fn().mockResolvedValue(record),

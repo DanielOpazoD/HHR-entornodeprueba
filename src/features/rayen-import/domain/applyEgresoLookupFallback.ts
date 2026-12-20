@@ -6,30 +6,11 @@ import { encounterWallClockInRapaNui } from '../mapping/encounterWallClock';
 import type { CorrectedEgresoFields } from '../mapping/reportEgresoDateTime';
 import { correctedEgresoFields } from '../mapping/reportEgresoDateTime';
 import { applyEgresoReport } from './applyEgresoReport';
-import {
-  hasNonRutLetter,
-  isSameForeignDocument,
-  normalizeForeignDocument,
-  normalizeRut,
-} from '@/utils/rutUtils';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from './egresoLookupIdentity';
+import { hasNonRutLetter, normalizeForeignDocument, normalizeRut } from '@/utils/rutUtils';
 
 const lookupKey = (rut: string | undefined, encounterId: string | undefined): string =>
   `${hasNonRutLetter(rut ?? '') ? normalizeForeignDocument(rut) : normalizeRut(rut)}::${String(encounterId || '').trim()}`;
-
-const matchesPendingLookup = (
-  pending: Pick<PendingDischarge, 'rut' | 'encounterId'>,
-  result: Pick<EgresoLookupResult, 'run' | 'encounterId'>
-): boolean => {
-  const expectedEpisode = String(pending.encounterId || '').trim();
-  const returnedEpisode = String(result.encounterId || '').trim();
-  if (!expectedEpisode || expectedEpisode !== returnedEpisode) return false;
-  if (isSameForeignDocument(pending.rut, result.run)) return true;
-  return (
-    !hasNonRutLetter(result.run ?? '') &&
-    Boolean(normalizeRut(pending.rut)) &&
-    normalizeRut(pending.rut) === normalizeRut(result.run)
-  );
-};
 
 const reportEgresoKey = (egreso: ReportEgreso): string =>
   egreso.encounterId?.trim() ||
@@ -85,7 +66,11 @@ const eligibleLookups = (
   const eligible = new Map<string, EligibleLookup>();
   for (const result of lookupResults) {
     const pending = diff.pendingAdministrativeDischarges.find(entry =>
-      matchesPendingLookup(entry, result)
+      matchesEgresoLookup(
+        { run: entry.rut, encounterId: entry.encounterId, documentType: entry.documentType },
+        result,
+        EGRESO_LOOKUP_SITE_RULES.pendingFallback
+      )
     );
     if (
       !pending?.encounterId ||

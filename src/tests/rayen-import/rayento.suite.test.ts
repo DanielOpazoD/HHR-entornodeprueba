@@ -8,7 +8,7 @@ import { rebuildClinicalEnrichmentOperations } from '@/features/rayen-import/dom
 import {
   assertRayenCensusPersistenceConfirmed,
   isRayenCensusWriteSettled,
-} from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+} from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import {
   ageFromBirthDate,
   cleanDiagnosis,

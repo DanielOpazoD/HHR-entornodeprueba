@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as runner from '@/features/rayen-import/clinicalFillRunner';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type {
@@ -82,7 +82,7 @@ const render = () => {
   // The run's base is revision 1; a newer value for the second patient is saved meanwhile.
   const loadDailyRecord = vi.fn().mockResolvedValueOnce(census(1)).mockResolvedValue(census(2));
   const { result } = renderHook(() =>
-    useRayenClinicalFill({
+    createRayenClinicalFill({
       nurseCatalog: [],
       tensCatalog: [],
       loadDailyRecord,

@@ -7,7 +7,11 @@ import {
   callRayenClinicalEnrichmentBatch,
   type RayenClinicalEnrichmentBatchPayload,
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
-import { clinicalEnrichmentTargetKey } from './clinicalEnrichmentBatchPayload';
+
+export const clinicalEnrichmentTargetKey = (target: {
+  bedId: string;
+  clinicalCrib?: true;
+}): string => `${target.bedId}|${target.clinicalCrib ? 'crib' : 'patient'}`;
 
 const errorCode = (error: unknown): string =>
   String((error as { code?: unknown })?.code || '')

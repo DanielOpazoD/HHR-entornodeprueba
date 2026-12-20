@@ -17,6 +17,7 @@ import {
   encounterWallClockInRapaNui,
 } from './mapping/encounterWallClock';
 import { isSameForeignDocument, normalizeRut } from '@/utils/rutUtils';
+import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from './domain/egresoLookupIdentity';
 import { historicalEncounterFromLocal } from './domain/historicalEncounterFromLocal';
 import type { ClinicalReadErrorCode } from '@/types/domain/rayenSync';
 
@@ -136,14 +137,12 @@ const lookupConfirmsActiveEpisode = (
   rut: string,
   documentType?: PatientData['documentType']
 ): boolean => {
-  const isPassport = documentType === 'Pasaporte';
-  const normalizedRut = normalizeRut(rut);
-  const exact = results.find(
-    result =>
-      String(result.encounterId ?? '').trim() === episodeId &&
-      (isPassport
-        ? isSameForeignDocument(result.run, rut)
-        : Boolean(normalizedRut) && normalizeRut(result.run) === normalizedRut)
+  const exact = results.find(result =>
+    matchesEgresoLookup(
+      { run: rut, encounterId: episodeId, documentType },
+      result,
+      EGRESO_LOOKUP_SITE_RULES.activeEpisode
+    )
   );
   return Boolean(
     exact?.egreso &&

@@ -15,15 +15,11 @@ import {
 } from '../bridge/rayenClinicalEnrichmentBatchClient';
 import type { PatientEvaluationScores } from '@/types/domain/evaluationScores';
 import { CUDYR_DOCUMENTARY_SOURCE } from '@/features/rayen-import/domain/documentaryCudyr';
+import { clinicalEnrichmentTargetKey } from '../domain/clinicalEnrichmentBatchExecutionSupport';
 import { isRayenOwnedClinicalField } from '@/types/domain/rayenClinicalFields';
 
 const serializedBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value)).byteLength;
-
-export const clinicalEnrichmentTargetKey = (target: {
-  bedId: string;
-  clinicalCrib?: true;
-}): string => `${target.bedId}|${target.clinicalCrib ? 'crib' : 'patient'}`;
 
 const summarizeClinicalEnrichmentSections = (
   patches: RayenClinicalEnrichmentTarget[],

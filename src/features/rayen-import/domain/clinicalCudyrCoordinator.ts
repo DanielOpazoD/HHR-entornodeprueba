@@ -16,7 +16,7 @@ import type {
   DailyCudyrRecoveryResult,
 } from '../contracts/clinicalFillContracts';
 import { buildClinicalFillError } from '../observability/rayenSyncDiagnostics';
-import { readPersistenceFailureEvidence } from '../hooks/clinicalEnrichmentBatchExecutionSupport';
+import { readPersistenceFailureEvidence } from './clinicalEnrichmentBatchExecutionSupport';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
 import { clinicalValuesEqual } from './clinicalIncrementalSync';
 import {

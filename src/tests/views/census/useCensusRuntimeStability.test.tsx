@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { useCensusTableRuntime } from '@/features/census/hooks/useCensusTableRuntime';
+import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
 import { getDefaultConfig } from '@/services/storage/tableConfigService';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordBeds: () => dependencies.beds,
   useDailyRecordMeta: () => dependencies.meta,
+  useDailyRecordMovements: () => dependencies.movements,
 }));
 vi.mock('@/context/useDailyRecordScopedActions', () => ({
   useDailyRecordDayActions: () => ({ resetDay: dependencies.resetDay }),
@@ -20,7 +21,7 @@ vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ warning: dependencies.warning }),
 }));
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: dependencies.role }),
+  useAuth: () => ({ role: dependencies.role, remoteSyncStatus: 'local_only' }),
 }));
 vi.mock('@/context/TableConfigContext', () => ({
   useTableConfig: () => ({
@@ -29,6 +30,9 @@ vi.mock('@/context/TableConfigContext', () => ({
     isEditMode: false,
     updateColumnWidth: dependencies.updateColumnWidth,
   }),
+}));
+vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
+  useClinicalDocumentPresenceByBed: () => ({}),
 }));
 vi.mock('@/features/census/controllers/censusTableViewController', async original => ({
   ...(await original<typeof import('@/features/census/controllers/censusTableViewController')>()),
@@ -40,6 +44,7 @@ vi.mock('@/features/census/controllers/censusTableViewController', async origina
 const dependencies = {
   beds: {},
   meta: undefined,
+  movements: undefined,
   config: getDefaultConfig(),
   role: 'admin',
   resetDay: vi.fn(),
@@ -50,23 +55,23 @@ const dependencies = {
 };
 it('builds unchanged rows once across five renders without staff configuration', () => {
   const { result, rerender } = renderHook(() =>
-    useCensusTableRuntime({ currentDateString: '2026-11-06' })
+    useCensusTableBindingsModel({ currentDateString: '2026-11-06' })
   );
-  const rows = result.current.unifiedRows;
-  const initialResize = result.current.handleColumnResize;
+  const rows = result.current.bindings?.bodyProps.unifiedRows;
+  const initialResize = result.current.bindings?.headerProps.onResizeColumn;
   for (let i = 0; i < 4; i++) rerender();
   expect(buildCensusBedRows).toHaveBeenCalledTimes(1);
-  expect(result.current.unifiedRows).toBe(rows);
-  expect(result.current.handleColumnResize).toBe(initialResize);
+  expect(result.current.bindings?.bodyProps.unifiedRows).toBe(rows);
+  expect(result.current.bindings?.headerProps.onResizeColumn).toBe(initialResize);
   dependencies.beds = {};
   rerender();
   expect(buildCensusBedRows).toHaveBeenCalledTimes(2);
-  expect(result.current.unifiedRows).not.toBe(rows);
-  expect(result.current.handleColumnResize).toBe(initialResize);
+  expect(result.current.bindings?.bodyProps.unifiedRows).not.toBe(rows);
+  expect(result.current.bindings?.headerProps.onResizeColumn).toBe(initialResize);
 
   act(() => {
-    result.current.handleColumnResize('bed')(144);
-    result.current.handleColumnResize('diagnosis')(220);
+    result.current.bindings?.headerProps.onResizeColumn('bed')(144);
+    result.current.bindings?.headerProps.onResizeColumn('diagnosis')(220);
   });
 
   expect(dependencies.updateColumnWidth).toHaveBeenNthCalledWith(1, 'bed', 144);

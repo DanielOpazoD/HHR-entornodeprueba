@@ -19,7 +19,7 @@ import {
   isHistoricalPatchOnlyQueued,
   persistHistoricalOccupancyCorrection,
 } from '@/features/rayen-import/domain/historicalCorrectionPersistence';
-import { assertRayenCensusPersistenceConfirmed } from '@/features/rayen-import/hooks/rayenCensusPersistenceGuard';
+import { assertRayenCensusPersistenceConfirmed } from '@/features/rayen-import/domain/rayenCensusPersistenceGuard';
 import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

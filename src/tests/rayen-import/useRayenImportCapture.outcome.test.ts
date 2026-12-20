@@ -4,7 +4,6 @@ import { createExecutionHarness } from './support/executionHarness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
 import type { RayenExtensionHealthState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 
 /**
@@ -62,9 +61,9 @@ const downHealth: RayenExtensionHealthState = {
 };
 
 const renderCapture = (overrides: Partial<Parameters<typeof useRayenImportCapture>[0]> = {}) => {
-  const preparedSyncContextRef: { current: PreparedRayenSyncContext | null } = { current: null };
+  const { execution } = createExecutionHarness();
   const deps = {
-    ...createExecutionHarness(),
+    execution,
     currentRecord: record,
     policy,
     policyStatus: 'ready' as const,
@@ -72,7 +71,6 @@ const renderCapture = (overrides: Partial<Parameters<typeof useRayenImportCaptur
     setStaffingProposal: vi.fn(),
     setStaffingProposalError: vi.fn(),
     syncRequestController: { start: vi.fn(), cancel: vi.fn(), getRunId: vi.fn() },
-    preparedSyncContextRef,
     loadFreshRecord: vi.fn().mockResolvedValue(record),
     startRun: vi.fn(() => ({
       id: 'run-outcome',

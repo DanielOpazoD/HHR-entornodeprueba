@@ -1,12 +1,16 @@
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
   RAYEN_SYNC_TIME_ZONE,
-  rayenSyncExecutionReducer,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionContext,
   type RayenSyncExecutionState,
   type RayenSyncStage,
 } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import {
+  createRayenSyncRunRegistry,
+  stepRayenSyncExecution,
+  type RayenSyncExecutionHandle,
+} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
 import type { RayenImportPolicy } from '@/features/rayen-import/settings/rayenImportSettings';
 
 /**
@@ -18,10 +22,16 @@ export const createExecutionHarness = (
   initial: RayenSyncExecutionState = INITIAL_RAYEN_SYNC_EXECUTION_STATE
 ) => {
   const executionRef: { current: RayenSyncExecutionState } = { current: initial };
+  const run = createRayenSyncRunRegistry();
   const dispatchExecution = (action: RayenSyncExecutionAction) => {
-    executionRef.current = rayenSyncExecutionReducer(executionRef.current, action);
+    executionRef.current = stepRayenSyncExecution(executionRef.current, action, run);
   };
-  return { executionRef, dispatchExecution };
+  const execution: RayenSyncExecutionHandle = {
+    ref: executionRef,
+    dispatch: dispatchExecution,
+    run,
+  };
+  return { execution, executionRef, dispatchExecution, run };
 };
 
 const contextFor = (

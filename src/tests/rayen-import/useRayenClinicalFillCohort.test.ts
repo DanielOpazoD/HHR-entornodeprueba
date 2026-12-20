@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as runner from '@/features/rayen-import/clinicalFillRunner';
-import { useRayenClinicalFill } from '@/features/rayen-import/hooks/useRayenClinicalFill';
+import { createRayenClinicalFill } from '@/features/rayen-import/hooks/rayenClinicalFill';
 import { resetRayenClinicalFillQueueForTests } from '@/features/rayen-import/domain/rayenClinicalFillQueue';
 import type {
   ClinicalRetryToken,
@@ -70,7 +70,7 @@ describe('legacy clinical retry cohort', () => {
       ],
     });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: read,
@@ -137,7 +137,7 @@ describe('legacy clinical retry cohort', () => {
       })
       .mockResolvedValueOnce({ total: 1, patched: 1, errors: [] });
     const { result } = renderHook(() =>
-      useRayenClinicalFill({
+      createRayenClinicalFill({
         nurseCatalog: [],
         tensCatalog: [],
         loadDailyRecord: async () => original,

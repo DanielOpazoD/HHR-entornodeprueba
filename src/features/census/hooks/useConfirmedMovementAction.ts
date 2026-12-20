@@ -1,6 +1,7 @@
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import type { ConfirmOptions } from '@/context/UIContext';
 import { runConfirmedMovementAction } from '@/features/census/controllers/censusMovementActionConfirmController';
+import { useSingleFlightAsyncCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 
 interface UseConfirmedMovementActionParams {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
@@ -17,33 +18,28 @@ export const useConfirmedMovementAction = ({
   confirm,
   notifyError,
 }: UseConfirmedMovementActionParams) => {
-  const isInFlightRef = useRef(false);
+  const { runSingleFlightAsync } = useSingleFlightAsyncCommand();
 
   return useCallback(
     async ({ dialog, run, errorTitle }: ConfirmedActionInput): Promise<void> => {
-      if (isInFlightRef.current) {
-        return;
-      }
+      const result = await runSingleFlightAsync(() =>
+        runConfirmedMovementAction({
+          runtime: { confirm },
+          dialog: {
+            title: dialog.title || 'Confirmar acción',
+            message: dialog.message,
+            confirmText: dialog.confirmText || 'Confirmar',
+            cancelText: dialog.cancelText || 'Cancelar',
+            variant: dialog.variant || 'warning',
+          },
+          run,
+        })
+      );
 
-      isInFlightRef.current = true;
-      const result = await runConfirmedMovementAction({
-        runtime: { confirm },
-        dialog: {
-          title: dialog.title || 'Confirmar acción',
-          message: dialog.message,
-          confirmText: dialog.confirmText || 'Confirmar',
-          cancelText: dialog.cancelText || 'Cancelar',
-          variant: dialog.variant || 'warning',
-        },
-        run,
-      }).finally(() => {
-        isInFlightRef.current = false;
-      });
-
-      if (!result.ok) {
+      if (result && !result.ok) {
         notifyError(errorTitle, result.error.message);
       }
     },
-    [confirm, notifyError]
+    [confirm, notifyError, runSingleFlightAsync]
   );
 };

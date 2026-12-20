@@ -47,7 +47,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordMovements: () => mockedUseDailyRecordMovements(),
 }));
 
-vi.mock('@/features/census/hooks/useCensusStaffActions', () => ({
+vi.mock('@/features/census/hooks/useShiftStaffManagement', () => ({
   useCensusStaffActions: () => mockedUseDailyRecordStaffActions(),
 }));
 

@@ -13,13 +13,11 @@ export {
   ensureSyncQueueOnlineListener,
   getSyncQueueAlertCounts,
   getSyncQueueTelemetry,
-  isConflictSyncError,
   isRetryableSyncError,
   listRecentSyncQueueOperations,
   processSyncQueue,
   queueDailyRecordSyncTaskWithLocalRecord,
   replacePendingDailyRecordSyncTaskWithLocalRecord,
-  queueSyncTask,
   releaseDailyRecordPreOutboxHold,
   renewDailyRecordPreOutboxHold,
 } from '@/services/storage/sync/publicSyncQueue';

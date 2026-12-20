@@ -9,11 +9,8 @@ import * as rayenImportBridge from '../bridge/rayenSnapshotBridge';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { classifyRayenSnapshotError } from '../domain/rayenSnapshotErrorClassification';
 import type { RayenImportState } from './rayenImportState';
-import {
-  isRayenSyncExecutionCurrent,
-  type RayenSyncExecutionAction,
-  type RayenSyncExecutionState,
-} from './rayenSyncExecutionState';
+import { isRayenSyncExecutionCurrent } from './rayenSyncExecutionState';
+import type { RayenSyncExecutionHandle } from './rayenSyncRunRegistry';
 import type { RayenSyncRequestController } from './rayenSyncRequestLifecycle';
 import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
 
@@ -40,11 +37,9 @@ const passingCaptureRetryDelayMs = (error: string, stage?: string): number | nul
 
 interface UseRayenImportCaptureSubscriptionsInput {
   mountedRef: RefObject<boolean>;
-  dispatchExecution: Dispatch<RayenSyncExecutionAction>;
-  executionRef: RefObject<RayenSyncExecutionState>;
+  execution: RayenSyncExecutionHandle;
   setState: Dispatch<SetStateAction<RayenImportState>>;
   syncRequestController: RayenSyncRequestController;
-  preparedSyncContextRef: RefObject<PreparedRayenSyncContext | null>;
   startCaptureRequest: (prepared: PreparedRayenSyncContext, runId: string) => string;
   failRun: (
     reason: RayenSyncFailureReason,
@@ -64,11 +59,9 @@ interface UseRayenImportCaptureSubscriptionsInput {
 /** Subscribes to Eloísa capture snapshots and errors, including one silent transient retry. */
 export const useRayenImportCaptureSubscriptions = ({
   mountedRef,
-  dispatchExecution,
-  executionRef,
+  execution: { ref: executionRef, dispatch: dispatchExecution, run: registry },
   setState,
   syncRequestController,
-  preparedSyncContextRef,
   startCaptureRequest,
   failRun,
   recordRunPerformance,
@@ -92,7 +85,7 @@ export const useRayenImportCaptureSubscriptions = ({
         (error, requestId, timeoutStage, captureRetries) => {
           const runId = syncRequestController.getRunId(requestId);
           if (!runId) return;
-          const selectedDate = preparedSyncContextRef.current?.selectedDate;
+          const selectedDate = registry.prepared.current?.selectedDate;
           if (
             !isRayenSyncExecutionCurrent(executionRef.current, { runId, requestId, selectedDate })
           ) {
@@ -103,7 +96,7 @@ export const useRayenImportCaptureSubscriptions = ({
           // Gestión de Camas «no disponible» failed 4 of 102 runs in 13 days and the next click,
           // 1–2 minutes later, always worked. The capture only reads, so it gets one silent retry
           // before anyone is told; Gestión de Camas first gets a few seconds to wake up.
-          const prepared = preparedSyncContextRef.current;
+          const prepared = registry.prepared.current;
           const retryDelayMs = passingCaptureRetryDelayMs(error, timeoutStage);
           if (
             retryDelayMs !== null &&
@@ -120,7 +113,7 @@ export const useRayenImportCaptureSubscriptions = ({
               if (
                 !mountedRef.current ||
                 !context ||
-                preparedSyncContextRef.current !== prepared ||
+                registry.prepared.current !== prepared ||
                 !isRayenSyncExecutionCurrent(executionRef.current, {
                   runId,
                   requestId,
@@ -144,10 +137,9 @@ export const useRayenImportCaptureSubscriptions = ({
             type: 'transition',
             runId,
             requestId,
-            selectedDate: preparedSyncContextRef.current?.selectedDate,
+            selectedDate: registry.prepared.current?.selectedDate,
             stage: { type: 'failed' },
           });
-          preparedSyncContextRef.current = null;
           // Persist only the category and bounded counters, never the raw source error.
           if (captureRetries)
             recordRunPerformance({ counters: { retries: captureRetries } }, runId);
@@ -167,7 +159,7 @@ export const useRayenImportCaptureSubscriptions = ({
       executionRef,
       failRun,
       mountedRef,
-      preparedSyncContextRef,
+      registry,
       recordRunPerformance,
       setState,
       startCaptureRequest,

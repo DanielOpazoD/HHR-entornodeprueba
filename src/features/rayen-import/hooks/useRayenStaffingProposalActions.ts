@@ -1,4 +1,4 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
@@ -50,6 +50,8 @@ export const useRayenStaffingProposalActions = ({
 
   const confirm = useCallback(async () => {
     if (!proposal) return false;
+    // Before the first wait: the roster is written in the name of whoever confirmed it.
+    const author = guardAuthoringSession();
     reportRayenStaffingOutcome('applying');
     setIsBusy(true);
     setError(null);
@@ -69,6 +71,7 @@ export const useRayenStaffingProposalActions = ({
         { dailyRecord, queryClient },
         'clinical_patch'
       );
+      author.check();
       if (!fresh.record)
         throw new Error('La versión vigente del censo todavía no se leyó. Vuelve a intentar.');
       if (
@@ -106,8 +109,9 @@ export const useRayenStaffingProposalActions = ({
       }
       const result = await dailyRecord.updatePartial(proposal.censusDate, patch, {
         baseRecord: fresh.record,
-        authoringSession: captureAuthoringSession(),
+        authoringSession: author.session,
       });
+      author.check();
       if (isDailyRecordWriteRejectedResult(result)) {
         throw toDailyRecordWriteError(result, 'El guardado fue bloqueado.');
       }
@@ -116,10 +120,13 @@ export const useRayenStaffingProposalActions = ({
         { dailyRecord, queryClient },
         'clinical_patch'
       );
+      author.check();
       setProposal(null);
       reportRayenStaffingOutcome('resolved');
       return true;
     } catch (error) {
+      // Whoever holds the tab now neither confirmed this proposal nor is told how it ended.
+      if (!author.isCurrent()) return false;
       reportRayenStaffingOutcome('pending');
       setError(getRayenImportErrorMessage(error));
       return false;

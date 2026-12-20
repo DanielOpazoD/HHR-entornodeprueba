@@ -1,8 +1,8 @@
+import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useStabilityRules } from '@/hooks/useStabilityRules';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useCensusActionCommands } from '../context/censusActionContexts';
-import { useCensusMovementData } from './useCensusMovementData';
 import { useMovementSectionModel } from './useMovementSectionModel';
 import {
   buildMovementTypeConversionConfirmDialog,
@@ -11,7 +11,8 @@ import {
 } from '../controllers/censusMovementActionConfirmController';
 
 export const useTransfersSectionModel = () => {
-  const { recordDate, transfers } = useCensusMovementData();
+  const recordDate = useDailyRecordMeta()?.date || '';
+  const transfers = useDailyRecordMovements()?.transfers;
   const {
     updateTransfer,
     undoTransfer,

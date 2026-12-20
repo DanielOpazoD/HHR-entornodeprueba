@@ -15,34 +15,33 @@ import {
   type RayenImportState,
 } from './rayenImportState';
 import { useRayenSyncAudit } from './useRayenSyncAudit';
-import { useRayenClinicalFill } from './useRayenClinicalFill';
-import { useHistoricalCudyrPersistence } from './useHistoricalCudyrPersistence';
-import { useRayenSnapshotPreview } from './useRayenSnapshotPreview';
+import { createRayenClinicalFill } from './rayenClinicalFill';
+import { createRayenSnapshotPreview } from './rayenSnapshotPreview';
+import { useTreatingPhysicianCatalogSync } from './useTreatingPhysicianCatalogSync';
 import { useNursesQuery, useTensQuery } from '@/hooks/useStaffQuery';
 import { savedStaffRows } from '@/services/staff/eloisaStaffIdentity';
 import { invalidateRayenFillAttempt, reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { useRayenStaffingProposalActions } from './useRayenStaffingProposalActions';
 import { hasPendingStaffingDecision } from '../domain/applyNursingShiftProposal';
-import { useRayenSyncRecordAccess } from './useRayenSyncRecordAccess';
-import { useRayenCensusDiffApplication } from './useRayenCensusDiffApplication';
+import { createRayenSyncRecordAccess } from './rayenSyncRecordAccess';
+import { createRayenCensusDiffApplication } from './rayenCensusDiffApplication';
 import { shouldPreservePostImportFlow } from '../domain/rayenPreviewClosePolicy';
 import { useRayenImportCapture } from './useRayenImportCapture';
-import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
 import { useRayenSyncExecutionController } from './useRayenSyncExecutionController';
 import {
   isRayenSyncExecutionActive,
   isRayenSyncExecutionCancellableBeforeCommit,
 } from './rayenSyncExecutionState';
 import { createRayenSyncPersistenceQueue } from './rayenSyncPersistenceQueue';
-import { useRayenImportConfirmation } from './useRayenImportConfirmation';
-import type { RayenStructuralReplan } from './rayenStructuralConvergence';
+import { createRayenImportConfirmation } from './rayenImportConfirmation';
 import { useRayenStaffingProposalReview } from './useRayenStaffingProposalReview';
+import type { HistoricalCudyrBatchItem } from '../contracts/clinicalFillContracts';
 import {
   isClinicalRetryToken,
   type ClinicalFillRequest,
   type ClinicalStageResult,
 } from '../contracts/clinicalStageResult';
-import { isConfirmedRayenCensusHandoff } from './rayenCensusPersistenceGuard';
+import { isConfirmedRayenCensusHandoff } from '../domain/rayenCensusPersistenceGuard';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
 import { createRayenSyncRequestController } from './rayenSyncRequestLifecycle';
 
@@ -84,6 +83,7 @@ export const useRayenImportEngine = ({
   const {
     execution,
     executionRef,
+    handle: executionHandle,
     keepsPreviewOpen,
     dispatchExecution,
     setImportStateCurrent: setState,
@@ -95,10 +95,9 @@ export const useRayenImportEngine = ({
   const [syncRequestController] = useState(createRayenSyncRequestController);
   const clearSyncTimeout = syncRequestController.cancel;
   useEffect(() => clearSyncTimeout, [clearSyncTimeout]);
-  const preparedSyncContextRef = useRef<PreparedRayenSyncContext | null>(null);
-  const structuralReplanRef = useRef<RayenStructuralReplan | null>(null);
-  const structuralPersistenceExecutionKeysRef = useRef(new Set<string>());
-  const [{ run: runSerializedPersistence }] = useState(createRayenSyncPersistenceQueue);
+  const [{ run: runSerializedPersistence, runAuthored: runAuthoredPersistence }] = useState(
+    createRayenSyncPersistenceQueue
+  );
   const currentRecordRef = useRef(currentRecord);
   useEffect(() => {
     currentRecordRef.current = currentRecord;
@@ -111,7 +110,7 @@ export const useRayenImportEngine = ({
     loadFreshClinicalRecord,
     loadAuthoritativeStructuralRecord,
     loadLocalStructuralRecord,
-  } = useRayenSyncRecordAccess(dailyRecord);
+  } = useMemo(() => createRayenSyncRecordAccess(dailyRecord), [dailyRecord]);
   const syncActor = currentUser?.displayName || currentUser?.email || 'Usuario sin nombre';
   const saveRayenCensus = useCallback(
     (
@@ -146,14 +145,18 @@ export const useRayenImportEngine = ({
     loadDailyRecord: loadAuthoritativeStructuralRecord,
     actor: syncActor,
   });
+  // Both capture the session before the queue: a run is filed or closed by whoever ran it.
   const failRunSerialized = useCallback(
-    (...args: Parameters<typeof failRun>) => runSerializedPersistence(() => failRun(...args)),
-    [failRun, runSerializedPersistence]
+    (...[reason, runId, error, captureCheck]: Parameters<typeof failRun>) =>
+      runAuthoredPersistence(session => failRun(reason, runId, error, captureCheck, session)),
+    [failRun, runAuthoredPersistence]
   );
   const completeRunSerialized = useCallback(
-    (...args: Parameters<typeof completeRun>) =>
-      runSerializedPersistence(() => completeRun(...args)),
-    [completeRun, runSerializedPersistence]
+    (...[record, summary, staffing, runId, options]: Parameters<typeof completeRun>) =>
+      runAuthoredPersistence(session =>
+        completeRun(record, summary, staffing, runId, { ...options, session })
+      ),
+    [completeRun, runAuthoredPersistence]
   );
   const selectedDate = selectedCensusDate ?? currentRecord?.date;
   const selectedDateRef = useRef(selectedDate);
@@ -171,27 +174,56 @@ export const useRayenImportEngine = ({
       return;
     }
     clearSyncTimeout();
-    preparedSyncContextRef.current = null;
-    structuralReplanRef.current = null;
     dispatchExecution({ type: 'cancel' });
     dispatchExecution({ type: 'reset' });
     setState(INITIAL_RAYEN_IMPORT_STATE);
     if (cancellableBeforeCommit) cancelRun();
   }, [cancelRun, clearSyncTimeout, dispatchExecution, executionRef, selectedDate, setState]);
-  const applyDiff = useRayenCensusDiffApplication({
-    ensureRun,
-    applyRunToRecord,
-    saveDailyRecord: saveRayenCensus,
-    checkpointRepository: dailyRecord,
-    queryClient,
-    loadAuthoritativeRecord: loadAuthoritativeStructuralRecord,
-    loadLocalRecord: loadLocalStructuralRecord,
-    recordRunPerformance,
-  });
-  const { applyHistoricalCudyrEnforcedBatch } = useHistoricalCudyrPersistence({
-    dailyRecord,
-    role,
-  });
+  const applyDiff = useMemo(
+    () =>
+      createRayenCensusDiffApplication({
+        ensureRun,
+        applyRunToRecord,
+        saveDailyRecord: saveRayenCensus,
+        checkpointRepository: dailyRecord,
+        queryClient,
+        loadAuthoritativeRecord: loadAuthoritativeStructuralRecord,
+        loadLocalRecord: loadLocalStructuralRecord,
+        recordRunPerformance,
+      }),
+    [
+      applyRunToRecord,
+      dailyRecord,
+      ensureRun,
+      loadAuthoritativeStructuralRecord,
+      loadLocalStructuralRecord,
+      queryClient,
+      recordRunPerformance,
+      saveRayenCensus,
+    ]
+  );
+  const applyHistoricalCudyrEnforcedBatch = useCallback(
+    (
+      sourceRecord: DailyRecord,
+      censusDay: string,
+      items: HistoricalCudyrBatchItem[],
+      runId: string,
+      checkSession?: () => void
+    ) =>
+      import('./applyHistoricalCudyr').then(({ applyHistoricalCudyrBatchAuthoritatively }) => {
+        checkSession?.();
+        return applyHistoricalCudyrBatchAuthoritatively({
+          checkSession,
+          dailyRecord,
+          sourceRecord,
+          censusDay,
+          items,
+          role,
+          runId,
+        });
+      }),
+    [dailyRecord, role]
+  );
   const {
     staffingProposal,
     setStaffingProposal,
@@ -208,17 +240,29 @@ export const useRayenImportEngine = ({
     tensCatalog: tensList,
     loadFreshClinicalRecord,
   });
-  const fillClinicalData = useRayenClinicalFill({
-    nurseCatalog: nursesList,
-    tensCatalog: tensList,
-    loadDailyRecord: loadAuthoritativeStructuralRecord,
-    loadCudyrIdentityContext,
-    applyHistoricalCudyrEnforcedBatch,
-    completeRun: completeRunSerialized,
-    onStaffingProposal: () => undefined,
-    createId: () => crypto.randomUUID(),
-    recordRunPerformance,
-  });
+  const fillClinicalData = useMemo(
+    () =>
+      createRayenClinicalFill({
+        nurseCatalog: nursesList,
+        tensCatalog: tensList,
+        loadDailyRecord: loadAuthoritativeStructuralRecord,
+        loadCudyrIdentityContext,
+        applyHistoricalCudyrEnforcedBatch,
+        completeRun: completeRunSerialized,
+        onStaffingProposal: () => undefined,
+        createId: () => crypto.randomUUID(),
+        recordRunPerformance,
+      }),
+    [
+      applyHistoricalCudyrEnforcedBatch,
+      completeRunSerialized,
+      loadAuthoritativeStructuralRecord,
+      loadCudyrIdentityContext,
+      nursesList,
+      recordRunPerformance,
+      tensList,
+    ]
+  );
   const runClinicalStage = useCallback(
     async (request: ClinicalFillRequest): Promise<ClinicalStageResult> => {
       const result = await fillClinicalData(request);
@@ -234,22 +278,20 @@ export const useRayenImportEngine = ({
     },
     [executionRef, fillClinicalData, finishClinicalSync]
   );
+  const audit = useMemo(
+    () => ({ ensureRun, failRun: failRunSerialized, recordRunPerformance }),
+    [ensureRun, failRunSerialized, recordRunPerformance]
+  );
   const persistence = useMemo(
     () => ({
       dailyRecord,
       isAdmin,
       setState,
-      dispatchExecution,
-      executionRef,
+      execution: executionHandle,
       selectedDateRef,
       applyDiff,
       runClinicalStage,
-      failRun: failRunSerialized,
-      ensureRun,
-      recordRunPerformance,
-      preparedSyncContextRef,
-      structuralReplanRef,
-      structuralPersistenceExecutionKeysRef,
+      audit,
       runSerializedPersistence,
       loadAuthoritativeStructuralRecord,
     }),
@@ -257,39 +299,36 @@ export const useRayenImportEngine = ({
       dailyRecord,
       isAdmin,
       setState,
-      dispatchExecution,
-      executionRef,
-      selectedDateRef,
+      executionHandle,
       applyDiff,
       runClinicalStage,
-      failRunSerialized,
-      ensureRun,
-      recordRunPerformance,
-      preparedSyncContextRef,
-      structuralReplanRef,
-      structuralPersistenceExecutionKeysRef,
+      audit,
       runSerializedPersistence,
       loadAuthoritativeStructuralRecord,
     ]
   );
-  const previewSnapshot = useRayenSnapshotPreview({
-    persistence,
-    clearSyncTimeout,
-    getRun,
-    loadInvalidEpisodeIds,
-  });
+  const prepareTreatingPhysicianSnapshot = useTreatingPhysicianCatalogSync();
+  const previewSnapshot = useCallback(
+    (...args: Parameters<ReturnType<typeof createRayenSnapshotPreview>>) =>
+      createRayenSnapshotPreview({
+        persistence,
+        clearSyncTimeout,
+        getRun,
+        loadInvalidEpisodeIds,
+        prepareTreatingPhysicianSnapshot,
+      })(...args),
+    [clearSyncTimeout, getRun, persistence, prepareTreatingPhysicianSnapshot]
+  );
   const triggerImport = useRayenImportCapture({
     currentRecord,
     selectedDate,
     policy,
     policyStatus,
-    dispatchExecution,
-    executionRef,
+    execution: executionHandle,
     setState,
     setStaffingProposal,
     setStaffingProposalError,
     syncRequestController,
-    preparedSyncContextRef,
     loadFreshRecord: loadAuthoritativeStructuralRecord,
     startRun,
     failRun: failRunSerialized,
@@ -309,13 +348,17 @@ export const useRayenImportEngine = ({
       dailyRecord,
       queryClient,
     });
-  const confirm = useRayenImportConfirmation({
-    persistence,
-    currentRecord,
-    currentRecordRef,
-    state,
-    queryClient,
-  });
+  const confirm = useCallback(
+    (...args: Parameters<ReturnType<typeof createRayenImportConfirmation>>) =>
+      createRayenImportConfirmation({
+        persistence,
+        currentRecord,
+        currentRecordRef,
+        state: { diff: state.diff },
+        queryClient,
+      })(...args),
+    [currentRecord, persistence, queryClient, state.diff]
+  );
   const cancel = useCallback(() => {
     const { stage, context, pending } = executionRef.current;
     const cancellable = isRayenSyncExecutionCancellableBeforeCommit(stage);
@@ -327,8 +370,6 @@ export const useRayenImportEngine = ({
     if (cancellable) {
       dispatchExecution({ type: 'cancel', runId: context?.runId ?? pending?.runId });
       clearSyncTimeout();
-      preparedSyncContextRef.current = null;
-      structuralReplanRef.current = null;
       invalidateRayenFillAttempt();
       cancelRun();
     }
