@@ -8,6 +8,7 @@ const {
   isCalendarDay,
 } = require('../hospitalCalendarDay');
 const { redactError } = require('../logging/redaction');
+const { patientDocumentIdentityKey } = require('../runtime/rutSupport');
 const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
 
 /**
@@ -182,17 +183,6 @@ const omitUndefined = value => {
     return /** @type {T} */ (result);
   }
   return value;
-};
-
-// Keep document equivalence aligned with src/utils/rutUtils.ts (separate server runtime).
-/** @param {unknown} value */
-const patientDocumentIdentityKey = value => {
-  const text = String(value || '');
-  if (!/\d/.test(text)) return '';
-  const hasNonRutLetter = /\p{L}/u.test(text.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ''));
-  return hasNonRutLetter
-    ? `passport:${text.toUpperCase().replace(/[\s.-]/g, '')}`
-    : (text.match(/[0-9kK]/g) || []).join('').toUpperCase();
 };
 
 /** @param {unknown} movements @param {'discharge' | 'transfer'} scope @returns {UploadPatientOption[]} */

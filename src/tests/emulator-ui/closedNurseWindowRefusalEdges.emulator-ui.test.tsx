@@ -36,9 +36,9 @@ import {
   getSyncQueueTelemetry,
   listRecentSyncQueueOperations,
   processSyncQueue,
-  queueSyncTask,
   retryQuarantinedSyncTask,
 } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { resumeOwnedNursingHandoff } from '@/services/storage/sync/nursingHandoffSession';
 import { holdsDailyRecordProjection } from '@/services/storage/sync/dexieSyncQueueQuarantine';
 import * as authority from '@/services/storage/firestore/dailyRecordAuthorityCallableClient';

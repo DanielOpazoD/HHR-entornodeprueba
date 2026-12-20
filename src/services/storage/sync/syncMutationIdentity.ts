@@ -64,7 +64,7 @@ export const getSyncClientId = (): string => {
   return clientId;
 };
 
-export const getSyncTabId = (): string => {
+const getSyncTabId = (): string => {
   const storedTabId = readSessionStorage(SYNC_TAB_ID_STORAGE_KEY);
   if (storedTabId) {
     return storedTabId;

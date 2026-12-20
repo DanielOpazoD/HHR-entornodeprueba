@@ -88,11 +88,7 @@ const RULES = [
   },
   {
     id: 'critical-sync-outbox-contract',
-    files: file =>
-      isProduction(file) &&
-      file.startsWith('src/services/') &&
-      file !== 'src/services/storage/sync/publicSyncQueue.ts' &&
-      file !== 'src/services/storage/sync/index.ts',
+    files: file => isProduction(file) && file.startsWith('src/services/'),
     patterns: [/\bqueueSyncTask\b/g],
     fix: 'Usa los contratos explícitos del outbox en lugar de la API heredada queueSyncTask.',
   },

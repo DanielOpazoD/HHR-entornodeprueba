@@ -46,7 +46,6 @@
     "check:shared-functions-contracts": "node scripts/lib/parallelCommandRunner.mjs node scripts/build-cudyr-source-parser.mjs --check :: node scripts/build-shared-functions-contracts.mjs --check :: node scripts/build-census-email-bundle.mjs --check",
     "check:repo-hygiene": "node scripts/check-repo-hygiene.mjs",
     "check:secret-leaks": "node scripts/check-secret-leaks.mjs",
-    "check:security": "node scripts/check-secret-leaks.mjs",
     "check:dependency-vulnerabilities": "node scripts/check-dependency-vulnerabilities.mjs",
     "check:bundle-budget": "node scripts/check-bundle-budget.mjs",
     "check:quality": "node scripts/check-quality-aggregate.mjs",

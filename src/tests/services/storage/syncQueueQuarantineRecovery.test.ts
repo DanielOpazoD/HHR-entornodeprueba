@@ -37,9 +37,9 @@ import {
   discardQuarantinedSyncTask,
   processSyncQueue,
   queueDailyRecordSyncTaskWithLocalRecord,
-  queueSyncTask,
   retryQuarantinedSyncTask,
 } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

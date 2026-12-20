@@ -214,7 +214,7 @@ const writtenElsewhereSinceBase = (
  * restore of the original value is a change too). `queued` is the task as queued, whose
  * identifiers tell this computer's own writes.
  */
-export const pathsChangedElsewhere = (
+const pathsChangedElsewhere = (
   task: SyncTask,
   remoteData: Record<string, unknown>,
   remoteRecord: DailyRecord,

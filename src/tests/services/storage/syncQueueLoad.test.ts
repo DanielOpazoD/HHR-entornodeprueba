@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { getSyncQueueTelemetry, processSyncQueue, queueSyncTask } from '@/services/storage/sync';
+import { getSyncQueueTelemetry, processSyncQueue } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 vi.mock('firebase/firestore', async importOriginal => {

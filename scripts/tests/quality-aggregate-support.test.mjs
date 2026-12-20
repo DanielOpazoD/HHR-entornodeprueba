@@ -10,7 +10,7 @@ describe('quality aggregate support', () => {
     const ids = QUALITY_CHECKS.map(entry => entry.id);
     assert.ok(ids.length <= 6, `expected <= 6 quality checks, got ${ids.length}`);
     assert.ok(ids.includes('check:repo-hygiene'));
-    assert.ok(ids.includes('check:security'));
+    assert.ok(ids.includes('check:secret-leaks'));
     assert.ok(ids.includes('check:shared-functions-contracts'));
     assert.ok(!ids.includes('check:domain-hotspot-boundary'));
     const scripts = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts;

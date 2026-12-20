@@ -1,5 +1,6 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
+const { calculateRutVerifier } = require('../runtime/rutSupport');
 
 /**
  * @typedef {import('firebase-admin/firestore').Firestore} AccountFirestore
@@ -117,12 +118,7 @@ const normalizeRut = value => {
   const normalized = value.replace(/[.\s-]/g, '').toUpperCase();
   if (!/^[1-9]\d{6,7}[0-9K]$/.test(normalized)) throw genericFailure();
   const body = normalized.slice(0, -1);
-  let sum = 0;
-  [...body].reverse().forEach((digit, index) => {
-    sum += Number(digit) * (2 + (index % 6));
-  });
-  const remainder = 11 - (sum % 11);
-  const dv = remainder === 11 ? '0' : remainder === 10 ? 'K' : String(remainder);
+  const dv = calculateRutVerifier(body);
   if (dv !== normalized.at(-1)) throw genericFailure();
   return `${body}-${dv}`;
 };

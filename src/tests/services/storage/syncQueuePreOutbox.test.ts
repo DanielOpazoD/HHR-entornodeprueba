@@ -31,10 +31,10 @@ import { getDoc, setDoc } from 'firebase/firestore';
 import {
   ackDailyRecordSyncTask,
   queueDailyRecordSyncTaskWithLocalRecord,
-  queueSyncTask,
   releaseDailyRecordPreOutboxHold,
   renewDailyRecordPreOutboxHold,
 } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { STORAGE_KEY } from '@/services/storage/localpersistence/localPersistenceService';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';

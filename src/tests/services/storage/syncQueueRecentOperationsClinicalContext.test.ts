@@ -23,11 +23,8 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
 });
 
 import { getDoc, setDoc } from 'firebase/firestore';
-import {
-  listRecentSyncQueueOperations,
-  processSyncQueue,
-  queueSyncTask,
-} from '@/services/storage/sync';
+import { listRecentSyncQueueOperations, processSyncQueue } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 import { resetSyncMutationIdentityForTests } from '@/services/storage/sync/syncMutationIdentity';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 

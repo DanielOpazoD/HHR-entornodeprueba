@@ -43,7 +43,7 @@ export const buildSyncQueueTaskContextMeta = (
   };
 };
 
-export const buildSyncQueueTaskErrorMeta = (error: unknown, now: number = Date.now()) => {
+const buildSyncQueueTaskErrorMeta = (error: unknown, now: number = Date.now()) => {
   const classification = classifySyncError(error);
   return {
     classification,

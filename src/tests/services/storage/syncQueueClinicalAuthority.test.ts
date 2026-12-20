@@ -45,7 +45,8 @@ vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
 }));
 
 import { getDoc, setDoc } from 'firebase/firestore';
-import { processSyncQueue, queueSyncTask } from '@/services/storage/sync';
+import { processSyncQueue } from '@/services/storage/sync';
+import { queueSyncTask } from '@/tests/support/syncQueueTestSupport';
 
 const makeRecord = (date: string): DailyRecord =>
   ({
