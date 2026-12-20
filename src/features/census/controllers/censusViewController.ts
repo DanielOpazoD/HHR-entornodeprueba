@@ -5,7 +5,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CSSProperties } from 'react';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { CensusEmptyStateDiagnostic } from '@/features/census/controllers/censusEmptyStateDiagnostic';
-import type { RenderCensusMedicalHandoffAction } from '@/features/census/contracts/censusMedicalHandoffAction';
+import type { RenderCensusMedicalHandoffAction } from '@/features/census/types/censusMedicalHandoffAction';
 import type { DailyRecordBootstrapPhase } from '@/hooks/controllers/dailyRecordBootstrapController';
 import type { RemoteSyncRuntimeStatus } from '@/services/repositories/repositoryConfig';
 

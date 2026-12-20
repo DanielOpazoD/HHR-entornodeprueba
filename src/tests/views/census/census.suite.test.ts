@@ -19,7 +19,7 @@ import {
   normalizeOptionalText,
   validateDischargeExecutionInput,
   validateTransferExecutionInput,
-} from '@/features/census/validation/censusActionValidation';
+} from '@/features/census/domain/censusActionValidation';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { describe, expect, it, vi } from 'vitest';

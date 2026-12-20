@@ -2,7 +2,7 @@ import type { ActionState, MovementFields } from '@/domain/censusActionContracts
 import type {
   CensusActionValidationError,
   CensusActionValidationErrorCode,
-} from '@/features/census/validation/censusActionValidation';
+} from '@/features/census/domain/censusActionValidation';
 import type {
   DischargeAddCommandPayload,
   DischargeMovementActions,

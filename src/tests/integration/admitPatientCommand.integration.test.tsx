@@ -128,10 +128,9 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
       })
     );
 
-    // Outcome is ready
-    expect(outcome.status.status).toBe('ready');
-    expect(outcome.applicationOutcome.status).toBe('success');
-    expect(outcome.patient).toMatchObject({
+    // Outcome is success
+    expect(outcome.status).toBe('success');
+    expect(outcome.data).toMatchObject({
       bedId: 'H5C1',
       patientName: 'Paciente Demo',
       rut: '11.111.111-1',
@@ -149,9 +148,8 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
 
     expect(updatePartialMock).not.toHaveBeenCalled();
     expect(executeWriteAuditEventMock).not.toHaveBeenCalled();
-    expect(outcome.status.status).toBe('blocked');
-    expect(outcome.applicationOutcome.status).toBe('failed');
-    expect(outcome.applicationOutcome.issues[0]?.kind).toBe('permission');
+    expect(outcome.status).toBe('failed');
+    expect(outcome.issues[0]?.kind).toBe('permission');
   });
 
   it('reports failed when repository.updatePartial throws and never emits audit', async () => {
@@ -168,8 +166,8 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
 
     expect(updatePartialMock).toHaveBeenCalledTimes(1);
     expect(executeWriteAuditEventMock).not.toHaveBeenCalled();
-    expect(outcome.status.status).toBe('failed');
-    expect(outcome.applicationOutcome.issues[0]?.message).toBe('Firestore offline');
+    expect(outcome.status).toBe('failed');
+    expect(outcome.issues[0]?.message).toBe('Firestore offline');
   });
 
   it('reports degraded when persistence succeeds but audit is rejected by the policy', async () => {
@@ -191,12 +189,11 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
 
     expect(updatePartialMock).toHaveBeenCalledTimes(1);
     expect(executeWriteAuditEventMock).toHaveBeenCalledTimes(1);
-    expect(outcome.status.status).toBe('degraded');
-    expect(outcome.applicationOutcome.status).toBe('degraded');
-    expect(outcome.applicationOutcome.userSafeMessage).toMatch(/auditoría/i);
+    expect(outcome.status).toBe('degraded');
+    expect(outcome.userSafeMessage).toMatch(/auditoría/i);
     // The patient is still considered persisted — the database is the
     // source of truth, the audit miss is recoverable.
-    expect(outcome.patient).not.toBeNull();
+    expect(outcome.data).not.toBeNull();
   });
 
   it('omits pathology from the patch when it is undefined (does not write empty)', async () => {

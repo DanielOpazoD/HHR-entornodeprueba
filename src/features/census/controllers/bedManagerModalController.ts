@@ -1,6 +1,6 @@
 import type { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { BedBlockSchema } from '@/features/census/validation/inputSchemas';
+import { BedBlockSchema } from '@/features/census/domain/inputSchemas';
 import {
   failWithCode,
   ok,

@@ -9,7 +9,7 @@ import {
   EvacuationMethod,
   ReceivingCenter,
 } from '@/constants/clinicalMovementConstants';
-import { TimeSchema } from '@/features/census/validation/inputSchemas';
+import { TimeSchema } from '@/features/census/domain/inputSchemas';
 
 export type CensusActionValidationError =
   | { code: 'INVALID_TIME_FORMAT'; field: 'time'; message: string }

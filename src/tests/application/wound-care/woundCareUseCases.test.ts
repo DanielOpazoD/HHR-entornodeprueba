@@ -11,7 +11,7 @@ import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
   WoundCareStoragePort,
-} from '@/features/wound-care/use-cases/woundCarePort';
+} from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 import type {
   WoundCareAuditActor,
   WoundCareConsent,

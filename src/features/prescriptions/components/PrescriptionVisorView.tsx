@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { ArrowLeft, FileDown, Grid3x3, Inbox, List, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { executeDeletePrescription } from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
-import { defaultPrescriptionPort } from '@/features/prescriptions/use-cases/prescriptionPort';
+import { PrescriptionRepository } from '@/features/prescriptions/services/PrescriptionRepository';
 import {
   type PrescriptionRecord,
   type PrescriptionType,
@@ -65,7 +65,7 @@ export const PrescriptionVisorView: React.FC = () => {
       if (!selected) return;
       const targetId = selected.id;
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await defaultPrescriptionPort.reassignPatient(targetId, {
+      const updated = await PrescriptionRepository.reassignPatient(targetId, {
         bedId: patch.clear ? undefined : patch.bedId,
         patientName: patch.clear ? undefined : patch.patientName,
         patientRut: patch.clear ? undefined : patch.patientRut,
@@ -82,7 +82,7 @@ export const PrescriptionVisorView: React.FC = () => {
       if (!selected) return;
       const targetId = selected.id;
       const updatedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      const updated = await defaultPrescriptionPort.updateType(targetId, {
+      const updated = await PrescriptionRepository.updateType(targetId, {
         prescriptionType: nextType,
         updatedBy,
         updatedAt: new Date().toISOString(),
@@ -98,7 +98,7 @@ export const PrescriptionVisorView: React.FC = () => {
       target: { bedId: string; patientName: string; patientRut: string }
     ) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await defaultPrescriptionPort.reassignPatient(record.id, {
+      await PrescriptionRepository.reassignPatient(record.id, {
         bedId: target.bedId,
         patientName: target.patientName || undefined,
         patientRut: target.patientRut || undefined,
@@ -120,7 +120,7 @@ export const PrescriptionVisorView: React.FC = () => {
       }
     ) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await defaultPrescriptionPort.reassignPatient(record.id, {
+      await PrescriptionRepository.reassignPatient(record.id, {
         bedId: patch.clear ? undefined : patch.bedId,
         patientName: patch.clear ? undefined : patch.patientName,
         patientRut: patch.clear ? undefined : patch.patientRut,
@@ -134,7 +134,7 @@ export const PrescriptionVisorView: React.FC = () => {
   const handleGridAssignStock = useCallback(
     async (record: PrescriptionRecord) => {
       const reassignedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await defaultPrescriptionPort.reassignPatient(record.id, {
+      await PrescriptionRepository.reassignPatient(record.id, {
         assignmentScope: 'hospitalized_stock',
         reassignedBy,
         reassignedAt: new Date().toISOString(),
@@ -146,7 +146,7 @@ export const PrescriptionVisorView: React.FC = () => {
   const handleGridUpdateType = useCallback(
     async (record: PrescriptionRecord, nextType: PrescriptionType) => {
       const updatedBy = auth.currentUser?.email ?? auth.currentUser?.uid ?? 'desconocido';
-      await defaultPrescriptionPort.updateType(record.id, {
+      await PrescriptionRepository.updateType(record.id, {
         prescriptionType: nextType,
         updatedBy,
         updatedAt: new Date().toISOString(),

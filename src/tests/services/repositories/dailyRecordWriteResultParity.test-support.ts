@@ -13,7 +13,7 @@ import {
   resolveSaveOutcomeFeedback,
 } from '@/hooks/controllers/dailyRecordSyncNotificationController';
 import { assertDailyRecordWriteAccepted } from '@/hooks/controllers/dailyRecordWriteOutcomeGuard';
-import { createDailyRecordAdmitPatientPort } from '@/features/census/services/dailyRecordAdmitPatientPort';
+import { persistAdmitPatient } from '@/features/census/controllers/admitPatientController';
 import { assignSpecialtyManually } from '@/features/census/services/specialtyJevClient';
 import {
   isHistoricalPatchOnlyQueued,
@@ -178,16 +178,17 @@ export const observeConsumers = async (
     repositorio: await outcomeOf(() => assertDailyRecordRepositoryWriteAccepted(result)),
     ingreso: patch
       ? await outcomeOf(() =>
-          createDailyRecordAdmitPatientPort(async () => result)
-            .persistAdmission({
+          persistAdmitPatient(
+            {
               bedId: 'R1',
               patientName: 'PACIENTE SINTETICO INGRESO',
               rut: '12.345.678-5',
               admissionDate: PARITY_DATE,
               recordDate: PARITY_DATE,
               actor: 'synthetic-parity-A',
-            })
-            .then(() => 'sigue')
+            },
+            async () => result
+          ).then(() => 'sigue')
         )
       : 'no aplica',
     confirmado: {

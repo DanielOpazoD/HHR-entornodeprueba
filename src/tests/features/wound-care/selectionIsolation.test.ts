@@ -9,7 +9,7 @@ import type {
 import {
   defaultWoundCarePhotoPort,
   defaultWoundCareConsentPort,
-} from '@/features/wound-care/use-cases/woundCarePort';
+} from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 import { useWoundCareHistory } from '@/features/wound-care/hooks/useWoundCareHistory';
 
 const buildPhoto = (id: string, uploadedAt: string): WoundCarePhoto => ({

@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Users, Plus, Trash2, Cloud, AlertCircle, Pencil, Check, X } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { StaffNameSchema } from '@/features/census/validation/inputSchemas';
+import { StaffNameSchema } from '@/features/census/domain/inputSchemas';
 import {
   savedCatalogEdit,
   type SavedStaffCatalog,

@@ -4,7 +4,7 @@ import {
   EVACUATION_METHOD_OTHER,
 } from '@/constants/clinicalMovementConstants';
 import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
-import { validateTransferExecutionInput } from '@/features/census/validation/censusActionValidation';
+import { validateTransferExecutionInput } from '@/features/census/domain/censusActionValidation';
 import { resolveMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
 
 export interface TransferModalFieldErrors {

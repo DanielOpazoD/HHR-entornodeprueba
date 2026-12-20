@@ -5,7 +5,7 @@ import { useWoundCareHistory } from '@/features/wound-care/hooks/useWoundCareHis
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
-} from '@/features/wound-care/use-cases/woundCarePort';
+} from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 
 const { mockWoundCareHistoryLogger } = vi.hoisted(() => ({

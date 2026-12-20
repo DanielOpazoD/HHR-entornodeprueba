@@ -7,7 +7,7 @@ import {
   defaultDailyRecordReadPort,
   defaultDailyRecordWritePort,
 } from '@/application/ports/dailyRecordPort';
-import { defaultPatientMasterWritePort } from '@/features/admin/patient-flow/patientMasterPort';
+import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 import { DAILY_RECORD_STORE_CHANGED_EVENT } from '@/services/storage/indexeddb/indexedDbRecordEvents';
 
 vi.mock('@/application/ports/dailyRecordPort', () => ({
@@ -26,8 +26,8 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   },
 }));
 
-vi.mock('@/features/admin/patient-flow/patientMasterPort', () => ({
-  defaultPatientMasterWritePort: {
+vi.mock('@/services/repositories/PatientMasterRepository', () => ({
+  PatientMasterRepository: {
     bulkUpsertPatients: vi.fn(),
   },
 }));
@@ -43,7 +43,7 @@ describe('usePatientAnalysis — conflict resolution, migration & errors', () =>
   const dailyRecordAnalysisPort = vi.mocked(defaultDailyRecordAnalysisPort);
   const dailyRecordReadPort = vi.mocked(defaultDailyRecordReadPort);
   const dailyRecordWritePort = vi.mocked(defaultDailyRecordWritePort);
-  const patientMasterWritePort = vi.mocked(defaultPatientMasterWritePort);
+  const patientMasterWritePort = vi.mocked(PatientMasterRepository);
 
   beforeEach(() => {
     vi.clearAllMocks();

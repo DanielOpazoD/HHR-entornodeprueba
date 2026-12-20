@@ -29,8 +29,8 @@ import { useIsDailyRecordSyncCommit } from '@/features/census/hooks/useDailyReco
 import { resolveCensusOperationalState } from '@/features/census/controllers/censusOperationalStateController';
 import type { CensusAttentionFilter } from '@/features/census/controllers/rowAcuityController';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import '../styles/censusLayout.css';
-import type { RenderCensusMedicalHandoffAction } from '@/features/census/contracts/censusMedicalHandoffAction';
+import './censusLayout.css';
+import type { RenderCensusMedicalHandoffAction } from '@/features/census/types/censusMedicalHandoffAction';
 import { listClinicalExplorerPatients } from '@/features/census/controllers/clinicalExplorerController';
 import { buildCensusBedRows } from '@/features/census/controllers/censusTableViewController';
 import { ClinicalExplorerBar } from './clinical-explorer/ClinicalExplorerBar';

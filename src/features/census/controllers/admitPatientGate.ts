@@ -1,4 +1,4 @@
-import type { AdmitPatientInput } from '@/features/census/contracts/admitPatientContracts';
+import type { AdmitPatientInput } from '@/features/census/controllers/admitPatientController';
 import type { PatientData } from '@/types/domain/patient';
 import { hasMeaningfulPatientIdentity } from '@/utils/patientDocumentIdentity';
 

@@ -6,11 +6,21 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import type {
-  MigrationCounts,
-  PatientMasterWritePort,
-} from '@/features/admin/patient-flow/patientMasterPort';
+import type { MasterPatient } from '@/types/domain/patientMaster';
 import type { AuditPort } from '@/application/ports/auditPort';
+
+export interface MigrationCounts {
+  successes: number;
+  unchanged?: number;
+  errors: number;
+}
+
+export interface PatientMasterWritePort {
+  bulkUpsertPatients: (
+    patients: MasterPatient[],
+    confirmedNames?: ReadonlySet<string>
+  ) => Promise<MigrationCounts>;
+}
 import {
   buildPatientAnalysis,
   harmonizePatientConflictHistory,

@@ -12,7 +12,7 @@ import {
   resolveCensusViewBranch,
 } from '@/features/census/controllers/censusViewController';
 import { readPostDeployRecentRecordRefreshMarker } from '@/services/config/postDeployRecentRecordRefresh';
-import type { RenderCensusMedicalHandoffAction } from '../contracts/censusMedicalHandoffAction';
+import type { RenderCensusMedicalHandoffAction } from '../types/censusMedicalHandoffAction';
 
 interface UseCensusViewScreenModelParams {
   selectedDay: number;
