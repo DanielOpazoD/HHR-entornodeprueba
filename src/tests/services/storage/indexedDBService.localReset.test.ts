@@ -24,13 +24,12 @@ const setMockLocationWithReload = () => {
 };
 
 describe('Local App Reset', () => {
+  const acceptReset = async () => true;
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     vi.clearAllMocks();
     vi.useRealTimers();
-    // The manual reset asks first; these cases cover what it does once the person accepts.
-    window.confirm = vi.fn(() => true);
   });
 
   it('should clear all and reload (mocked reload)', async () => {
@@ -43,7 +42,7 @@ describe('Local App Reset', () => {
     const originalDelete = window.indexedDB.deleteDatabase;
     window.indexedDB.deleteDatabase = vi.fn();
 
-    await resetLocalDatabase();
+    await resetLocalDatabase(acceptReset);
 
     expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith('HangaRoaDB');
     expect(window.location.reload).toHaveBeenCalled();
@@ -142,7 +141,7 @@ describe('Local App Reset', () => {
       return request as unknown as IDBOpenDBRequest;
     });
 
-    await resetLocalDatabase();
+    await resetLocalDatabase(acceptReset);
 
     expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith('HangaRoaDB');
     expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith('firebaseLocalStorageDb');
@@ -170,7 +169,7 @@ describe('Local App Reset', () => {
       return deleteRequest as unknown as IDBOpenDBRequest;
     });
 
-    const resetPromise = resetLocalDatabase();
+    const resetPromise = resetLocalDatabase(acceptReset);
     await vi.waitFor(() => {
       expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith('firebaseLocalStorageDb');
     });
@@ -203,7 +202,7 @@ describe('Local App Reset', () => {
     localStorage.setItem('hhr_stale_cache', 'remove-me');
     sessionStorage.setItem('hhr_stale_cache', 'remove-me');
 
-    const resetPromise = resetLocalDatabase();
+    const resetPromise = resetLocalDatabase(acceptReset);
     await vi.waitFor(() => {
       expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith('firebaseLocalStorageDb');
     });

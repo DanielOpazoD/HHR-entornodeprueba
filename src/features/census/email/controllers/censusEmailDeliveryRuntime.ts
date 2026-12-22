@@ -23,16 +23,16 @@ type DeliveryParams = Omit<UseCensusEmailDeliveryActionsParams, 'status' | 'reco
   >;
 };
 
-async function showDeliveryResult(
+function showDeliveryResult(
   result: ApplicationOutcome<unknown>,
   testMode: boolean,
-  { setStatus, alert }: Pick<DeliveryParams, 'alert' | 'setStatus'>
+  { setStatus, warning, error }: Pick<DeliveryParams, 'warning' | 'error' | 'setStatus'>
 ) {
   if (isApplicationOutcomeNonFailure(result)) {
     setStatus('success');
     if (!isApplicationOutcomeSuccess(result)) {
-      const warning = joinApplicationIssueMessages(result.issues);
-      if (warning) await alert(warning, 'Envío completado con advertencias');
+      const message = joinApplicationIssueMessages(result.issues);
+      if (message) warning('Envío completado con advertencias', message);
     }
     return;
   }
@@ -42,7 +42,8 @@ async function showDeliveryResult(
   );
   setStatus('error', message);
   const validation = testMode && result.issues[0]?.kind === 'validation';
-  if (message) await alert(message, validation ? 'Modo prueba' : 'Error al enviar');
+  if (validation) warning('Modo prueba', message);
+  else error('Error al enviar', message);
 }
 
 // Only the date and mode live in this tab. Never retain recipients or the message.
@@ -53,7 +54,8 @@ export const deliverCensusEmail = async ({
   currentDateString,
   setStatus,
   confirm,
-  alert,
+  warning,
+  error,
   latestContext,
   ...input
 }: DeliveryParams): Promise<void> => {
@@ -62,7 +64,7 @@ export const deliverCensusEmail = async ({
   const confirmation = resolveSendCensusConfirmation({ ...input, currentDateString });
   if (!confirmation.ok) {
     setStatus('error', confirmation.error);
-    await alert(confirmation.error, 'Revisa los destinatarios');
+    warning('Revisa los destinatarios', confirmation.error);
     return;
   }
   const testMode = isAdminUser && testModeEnabled;
@@ -86,7 +88,7 @@ export const deliverCensusEmail = async ({
       : resolveUpcEmailBlockReason(latest.record, currentDateString);
   if (finalBlockReason) {
     setStatus('error', finalBlockReason);
-    await alert(finalBlockReason, 'Envío bloqueado');
+    warning('Envío bloqueado', finalBlockReason);
     return;
   }
 
@@ -100,5 +102,5 @@ export const deliverCensusEmail = async ({
   if (!session.isCurrent()) return;
   if (result.issues.some(issue => issue.code === 'delivery_unconfirmed')) unconfirmed.add(key);
   else if (isApplicationOutcomeNonFailure(result)) unconfirmed.delete(key);
-  await showDeliveryResult(result, testMode, { setStatus, alert });
+  showDeliveryResult(result, testMode, { setStatus, warning, error });
 };

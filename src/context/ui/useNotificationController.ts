@@ -1,9 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import type { Notification } from '@/context/uiContracts';
-import { createNotification, resolveNotificationDuration } from '@/context/ui/uiContextController';
+import {
+  selectNotificationSlot,
+  resolveNotificationDuration,
+} from '@/context/ui/uiContextController';
 
 export const useNotificationController = () => {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Synchronous snapshot for bursts within one render. Keep timers outside state updaters.
+  const visible = useRef<readonly Notification[]>([]);
+  const [notifications, setNotifications] = useState<readonly Notification[]>([]);
   const notificationTimersRef = useRef<Map<string, number>>(new Map());
 
   const clearNotificationTimer = useCallback((id: string) => {
@@ -22,29 +27,34 @@ export const useNotificationController = () => {
   const dismiss = useCallback(
     (id: string) => {
       clearNotificationTimer(id);
-      setNotifications(prev => prev.filter(notification => notification.id !== id));
+      visible.current = visible.current.filter(notification => notification.id !== id);
+      setNotifications(visible.current);
     },
     [clearNotificationTimer]
   );
 
   const dismissAll = useCallback(() => {
     clearAllNotificationTimers();
-    setNotifications([]);
+    visible.current = [];
+    setNotifications(visible.current);
   }, [clearAllNotificationTimers]);
 
   const notify = useCallback(
     (notification: Omit<Notification, 'id'>) => {
-      const nextNotification = createNotification(notification);
+      const slot = selectNotificationSlot(visible.current, notification);
+      if (!slot) return;
+      if (slot.removedId) clearNotificationTimer(slot.removedId);
+      clearNotificationTimer(slot.id);
+      visible.current = slot.visible;
+      setNotifications(slot.visible);
+
       const duration = resolveNotificationDuration(notification);
-
-      setNotifications(prev => [...prev, nextNotification]);
-
       if (duration > 0) {
-        const timeoutId = window.setTimeout(() => dismiss(nextNotification.id), duration);
-        notificationTimersRef.current.set(nextNotification.id, timeoutId);
+        const timeoutId = window.setTimeout(() => dismiss(slot.id), duration);
+        notificationTimersRef.current.set(slot.id, timeoutId);
       }
     },
-    [dismiss]
+    [dismiss, clearNotificationTimer]
   );
 
   const success = useCallback(

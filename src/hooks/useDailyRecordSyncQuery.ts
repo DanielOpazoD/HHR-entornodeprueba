@@ -221,11 +221,16 @@ export const useDailyRecordSyncQuery = (
           throw new DailyRecordFreshnessGateError(SYNC_READ_ONLY_MESSAGE);
         const { result } = await write(session);
         if (isAuthoringSessionCurrent(session)) {
-          presentSyncOutcomeFeedback(
-            patch ? resolvePatchOutcomeFeedback(result) : resolveSaveOutcomeFeedback(result),
-            patch ? 'Actualización' : 'Guardado',
-            { error: notifyError, success, warning }
-          );
+          const notice = patch
+            ? resolvePatchOutcomeFeedback(result)
+            : resolveSaveOutcomeFeedback(result);
+          if (notice && notice.channel !== 'success') {
+            presentSyncOutcomeFeedback(notice, patch ? 'Actualización' : 'Guardado', {
+              error: notifyError,
+              success,
+              warning,
+            });
+          }
         }
         assertDailyRecordWriteAccepted(result);
         if (patch && isAuthoringSessionCurrent(session))

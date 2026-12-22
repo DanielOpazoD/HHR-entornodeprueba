@@ -52,14 +52,14 @@ describe('AppContentOverlays', () => {
     vi.mocked(useReminderCenter).mockReturnValue(createShellReminderCenterMock({ isOpen: false }));
   });
 
-  it('mounts active shell overlays and global status components', () => {
+  it('mounts active shell overlays without a second storage warning', () => {
     render(
       <AppContentOverlays ui={buildUi()} runtime={buildRuntime()} overlayViews={overlayViews} />
     );
 
     expect(screen.queryByTestId('reminder-modal')).not.toBeInTheDocument();
     expect(screen.queryByTestId('patient-search-modal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('storage-badge')).toBeInTheDocument();
+    expect(screen.queryByTestId('storage-badge')).not.toBeInTheDocument();
     expect(screen.getByTestId('email-modal')).toBeInTheDocument();
   });
 

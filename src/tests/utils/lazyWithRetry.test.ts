@@ -96,7 +96,7 @@ describe('lazyWithRetry', () => {
     [true, chunkError()],
     [false, new Error('Unable to preload CSS for /assets/form.css')],
   ] as const)(
-    'contains a persistent chunk error after offline=%s and only reloads with consent (%s)',
+    'contains a persistent chunk error after offline=%s and only reloads on explicit click (%s)',
     async (offline, error) => {
       setOnline(!offline);
       const factory = vi.fn().mockRejectedValue(error);
@@ -117,9 +117,7 @@ describe('lazyWithRetry', () => {
       expect(reload).not.toHaveBeenCalled();
       expect(confirm).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
-      expect(reload).not.toHaveBeenCalled();
-      confirm.mockReturnValue(true);
-      fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
+      expect(confirm).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalledTimes(1);
     }
   );

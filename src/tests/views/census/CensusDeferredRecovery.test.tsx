@@ -105,8 +105,12 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
       await waitFor(() => expect(fault.loads).toHaveBeenCalledTimes(1));
       if (permanent) {
         expect(await screen.findByRole('alert')).toHaveTextContent('Guarda tus cambios');
+        expect(reload).not.toHaveBeenCalled();
+        expect(screen.getByRole('textbox')).toBe(draft);
+        expect(draft).toHaveValue('Texto pendiente');
         fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
-        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(confirm).not.toHaveBeenCalled();
+        expect(reload).toHaveBeenCalledTimes(1);
       } else {
         expect(screen.getByRole('status')).toBeVisible();
         online(true);
@@ -122,10 +126,10 @@ describe.each(['cudyr', 'sync'] as const)('deferred census %s recovery', panel =
             await screen.findByRole('button', { name: 'Sincronización recuperada' })
           ).toBeEnabled();
         expect(fault.loads).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('textbox')).toBe(draft);
+        expect(draft).toHaveValue('Texto pendiente');
+        expect(reload).not.toHaveBeenCalled();
       }
-      expect(screen.getByRole('textbox')).toBe(draft);
-      expect(draft).toHaveValue('Texto pendiente');
-      expect(reload).not.toHaveBeenCalled();
     }
   );
 });

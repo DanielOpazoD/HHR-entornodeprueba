@@ -6,20 +6,18 @@
  * recovery action while preserving the surrounding interface.
  */
 
-import { createElement, lazy, type ComponentProps, type ComponentType } from 'react';
+import {
+  createElement,
+  lazy,
+  type ComponentProps,
+  type ComponentType,
+  type ElementType,
+} from 'react';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { emitOperationalTelemetry } from '@/shared/observability/operationalTelemetrySink';
 
-export const reloadAfterChunkLoadFailure = () => {
-  if (
-    defaultBrowserWindowRuntime.confirm(
-      'Recargar la aplicación puede descartar cambios sin guardar. ¿Quieres continuar?'
-    )
-  ) {
-    defaultBrowserWindowRuntime.reload();
-  }
-};
+export const reloadAfterChunkLoadFailure = () => defaultBrowserWindowRuntime.reload();
 
 const ChunkLoadFailure = () =>
   createElement(
@@ -57,9 +55,7 @@ const waitForBrowserOnline = (): Promise<void> => {
   });
 };
 
-// ComponentType<any> preserves the wrapped lazy component props; unknown erases them.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyWithRetry<T extends ComponentType<any>>(
+export function lazyWithRetry<T extends Exclude<ElementType, string>>(
   factory: () => Promise<{ default: T }>
 ) {
   const load = async (): Promise<{ default: ComponentType<ComponentProps<T>> }> => {

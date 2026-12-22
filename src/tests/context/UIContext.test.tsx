@@ -417,3 +417,100 @@ describe('UIContext', () => {
     expect(dangerBtn).not.toHaveFocus();
   });
 });
+
+describe('avisos simultáneos', () => {
+  it('renueva solo el temporizador del aviso idéntico, incluso si pasa a ser persistente', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(useUI, { wrapper: UIProvider });
+      const notice = {
+        type: 'warning',
+        title: 'Pendiente',
+        message: 'Revisar',
+        duration: 100,
+      } as const;
+      act(() => {
+        result.current.notify(notice);
+        result.current.notify({ ...notice, message: 'Otro' });
+        result.current.notify({ ...notice, type: 'error' });
+      });
+      const original = screen.getByRole('alert');
+      act(() => {
+        vi.advanceTimersByTime(80);
+        result.current.notify({ ...notice, type: 'error' });
+      });
+      expect(screen.getByRole('alert')).toBe(original);
+      expect(screen.getAllByText('Pendiente')).toHaveLength(3);
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+      expect(screen.getAllByText('Pendiente')).toHaveLength(1);
+      act(() => {
+        vi.advanceTimersByTime(80);
+      });
+      expect(screen.queryByText('Pendiente')).toBeNull();
+      act(() => {
+        result.current.notify(notice);
+        result.current.notify({ ...notice, duration: 0 });
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByText('Pendiente')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('limita una ráfaga a tres avisos, protege errores y limpia los temporizadores desplazados', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(useUI, { wrapper: UIProvider });
+      const baseline = vi.getTimerCount();
+      act(() => {
+        result.current.error('A');
+        result.current.info('B');
+        result.current.warning('C');
+        result.current.error('D');
+      });
+      expect(screen.queryByText('B')).toBeNull();
+      expect(screen.getByText('C')).toBeVisible();
+      expect(vi.getTimerCount()).toBe(baseline + 3);
+      act(() => {
+        result.current.error('E');
+        result.current.info('F');
+      });
+      expect(screen.getAllByRole('alert').map(item => item.textContent)).toEqual(['A', 'D', 'E']);
+      expect(screen.queryByRole('status')).toBeNull();
+      act(() => result.current.error('G'));
+      expect(screen.getAllByRole('alert').map(item => item.textContent)).toEqual(['D', 'E', 'G']);
+      act(() => result.current.dismissAll());
+      expect(vi.getTimerCount()).toBe(baseline);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it.each(['Cancelar', 'Escape', 'Fondo', 'Cerrar diálogo', 'Confirmar'])(
+  'solo ejecuta la acción alternativa con el botón explícito (%s)',
+  async action => {
+    const { result } = renderHook(useUI, { wrapper: UIProvider });
+    const onCancelAction = vi.fn();
+    let answer!: Promise<boolean>;
+    act(() => {
+      answer = result.current.confirm({
+        message: 'Prueba',
+        cancelText: 'Volver a hoy',
+        onCancelAction,
+      });
+    });
+    const dialog = await screen.findByRole('dialog');
+    if (action === 'Escape') fireEvent.keyDown(dialog, { key: 'Escape' });
+    else if (action === 'Fondo') fireEvent.click(dialog.parentElement!);
+    else
+      fireEvent.click(
+        screen.getByRole('button', { name: action === 'Cancelar' ? 'Volver a hoy' : action })
+      );
+    await expect(answer).resolves.toBe(action === 'Confirmar');
+    expect(onCancelAction).toHaveBeenCalledTimes(action === 'Cancelar' ? 1 : 0);
+  }
+);

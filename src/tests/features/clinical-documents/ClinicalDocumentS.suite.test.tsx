@@ -8,6 +8,7 @@ import {
 } from './ClinicalDocumentSheet.testSupport';
 import { ClinicalDocumentSheet } from '@/features/clinical-documents/components/ClinicalDocumentSheet';
 import { ClinicalDocumentStatusBar } from '@/features/clinical-documents/components/ClinicalDocumentStatusBar';
+import { UIProvider } from '@/context/UIContext';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +55,6 @@ describe('ClinicalDocumentSheet.indications', () => {
 
     it('allows managing personal indication tabs', async () => {
       const document = buildDocument();
-      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
       const personalCatalog = buildPersonalIndicationsCatalog([
         {
           id: 'general',
@@ -75,7 +75,8 @@ describe('ClinicalDocumentSheet.indications', () => {
             indicationsCatalog: personalCatalog,
             isIndicationsPanelOpen: true,
           })}
-        />
+        />,
+        { wrapper: UIProvider }
       );
 
       expect(screen.queryByLabelText(/nueva pestaña de indicaciones/i)).not.toBeInTheDocument();
@@ -115,12 +116,15 @@ describe('ClinicalDocumentSheet.indications', () => {
       });
 
       fireEvent.click(screen.getByRole('button', { name: /eliminar pestaña fármacos/i }));
-      expect(defaultHandlers.deleteIndicationsTab).toHaveBeenCalledWith('farmacos');
-      expect(confirmSpy).toHaveBeenCalledWith(
+      expect(defaultHandlers.deleteIndicationsTab).not.toHaveBeenCalled();
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
         '¿Eliminar la pestaña "Fármacos" y sus indicaciones guardadas? Esta acción no se puede deshacer.'
       );
 
-      confirmSpy.mockRestore();
+      fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+      await waitFor(() =>
+        expect(defaultHandlers.deleteIndicationsTab).toHaveBeenCalledWith('farmacos')
+      );
     });
 
     it('allows adding a custom personal indication into the active tab', async () => {

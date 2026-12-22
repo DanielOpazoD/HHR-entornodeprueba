@@ -123,7 +123,7 @@ describe('AppContent', () => {
     expect(screen.getByTestId('datestrip')).toBeInTheDocument();
     expect(screen.getByTestId('bookmark-bar')).toBeInTheDocument();
     expect(screen.getByTestId('app-router')).toBeInTheDocument();
-    expect(screen.getByTestId('storage-badge')).toBeInTheDocument();
+    expect(screen.queryByTestId('storage-badge')).not.toBeInTheDocument();
     expect(screen.queryByTestId('reminder-modal')).not.toBeInTheDocument();
   });
 
@@ -239,6 +239,6 @@ describe('AppContent', () => {
     rerender(<AppContent ui={mockUI} />);
 
     expect(screen.queryByTestId('reminder-modal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('storage-badge')).toBeInTheDocument();
+    expect(screen.queryByTestId('storage-badge')).not.toBeInTheDocument();
   });
 });

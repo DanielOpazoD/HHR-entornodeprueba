@@ -228,22 +228,19 @@ async function runCase(outcome: string, change: boolean, whole: boolean) {
       Object.values(notices).forEach(n => expect(n).not.toHaveBeenCalled());
       await waitFor(() => expect(hook.result.current.syncStatus).toBe('idle'));
       expect(hook.result.current.hasSaveException).toBe(false);
+    } else if (outcome === 'success') {
+      await waitFor(() => expect(hook.result.current.syncStatus).toBe('saved'));
+      Object.values(notices).forEach(n => expect(n).not.toHaveBeenCalled());
     } else if (whole) {
-      if (outcome === 'success')
-        expect(notices.success).toHaveBeenCalledWith('Censo guardado', expect.any(String));
-      else
-        expect(notices.warning).toHaveBeenCalledWith(
-          'Guardado local sin sincronización',
-          expect.any(String)
-        );
+      expect(notices.warning).toHaveBeenCalledWith(
+        'Guardado local sin sincronización',
+        expect.any(String)
+      );
     } else {
-      if (outcome === 'success')
-        expect(notices.success).toHaveBeenCalledWith('Cambio guardado', expect.any(String));
-      else
-        expect(notices.error).toHaveBeenCalledWith(
-          outcome === 'conflict' ? 'Conflicto de Edición' : 'Cambio no guardado',
-          expect.any(String)
-        );
+      expect(notices.error).toHaveBeenCalledWith(
+        outcome === 'conflict' ? 'Conflicto de Edición' : 'Cambio no guardado',
+        expect.any(String)
+      );
     }
   } finally {
     release();

@@ -127,7 +127,7 @@ describe('remote-confirmed UPC journal', () => {
     await expect(saving).rejects.toThrow('UPC journal changed remotely');
     expect(result.current.record?.beds.R1.upcChecklist).toBeUndefined();
   });
-  it('confirms four signed evaluations with one repository write and one final notice', async () => {
+  it('confirms four signed evaluations with one repository write and a quiet saved status', async () => {
     const bedIds = ['R1', 'R2', 'NEO1', 'NEO2'];
     const beds = Object.fromEntries(
       bedIds.map(bedId => [
@@ -210,7 +210,8 @@ describe('remote-confirmed UPC journal', () => {
       });
       expect(await saving).toBe(true);
     });
-    expect(await screen.findAllByText('Cambio guardado')).toHaveLength(1);
+    await waitFor(() => expect(result.current.syncStatus).toBe('saved'));
+    expect(screen.queryByText('Cambio guardado')).toBeNull();
     expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(1);
   });
 });

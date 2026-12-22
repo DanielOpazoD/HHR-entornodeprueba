@@ -3,7 +3,8 @@ import { ClinicalDocumentIndicationsPanelHeader } from '@/features/clinical-docu
 import { ClinicalDocumentIndicationsTabSettings } from '@/features/clinical-documents/components/ClinicalDocumentIndicationsTabSettings';
 import { ClinicalDocumentLockBanner } from '@/features/clinical-documents/components/ClinicalDocumentLockBanner';
 import { ClinicalDocumentRichTextEditor } from '@/features/clinical-documents/components/ClinicalDocumentRichTextEditor';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { UIProvider } from '@/context/UIContext';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -91,9 +92,8 @@ describe('ClinicalDocumentIndicationsTabSettings', () => {
   ];
 
   describe('ClinicalDocumentIndicationsTabSettings', () => {
-    it('asks for confirmation before deleting a personal indications tab', () => {
+    it('asks for confirmation before deleting a personal indications tab', async () => {
       const onDeleteTab = vi.fn();
-      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
       render(
         <ClinicalDocumentIndicationsTabSettings
@@ -110,31 +110,31 @@ describe('ClinicalDocumentIndicationsTabSettings', () => {
           onSaveTab={vi.fn()}
           onCancelEditingTab={vi.fn()}
           onDeleteTab={onDeleteTab}
-        />
+        />,
+        { wrapper: UIProvider }
       );
 
       fireEvent.click(screen.getByRole('button', { name: /eliminar pestaña fármacos/i }));
 
-      expect(confirmSpy).toHaveBeenCalledWith(
+      expect(await screen.findByRole('dialog')).toHaveTextContent(
         '¿Eliminar la pestaña "Fármacos" y sus indicaciones guardadas? Esta acción no se puede deshacer.'
       );
       expect(onDeleteTab).not.toHaveBeenCalled();
 
-      confirmSpy.mockReturnValue(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(onDeleteTab).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: /eliminar pestaña fármacos/i }));
 
-      expect(onDeleteTab).toHaveBeenCalledWith('farmacos');
-
-      confirmSpy.mockRestore();
+      fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+      await waitFor(() => expect(onDeleteTab).toHaveBeenCalledExactlyOnceWith('farmacos'));
     });
 
-    it('keeps create, rename and delete tab actions explicit and testable', () => {
+    it('keeps create, rename and delete tab actions explicit and testable', async () => {
       const onCreateTab = vi.fn();
       const onStartEditingTab = vi.fn();
       const onSaveTab = vi.fn();
       const onCancelEditingTab = vi.fn();
       const onDeleteTab = vi.fn();
-      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
       const { rerender } = render(
         <ClinicalDocumentIndicationsTabSettings
@@ -151,7 +151,8 @@ describe('ClinicalDocumentIndicationsTabSettings', () => {
           onSaveTab={onSaveTab}
           onCancelEditingTab={onCancelEditingTab}
           onDeleteTab={onDeleteTab}
-        />
+        />,
+        { wrapper: UIProvider }
       );
 
       expect(screen.getByRole('button', { name: /crear pestaña de indicaciones/i })).toBeDisabled();
@@ -180,9 +181,8 @@ describe('ClinicalDocumentIndicationsTabSettings', () => {
 
       expect(onCreateTab).toHaveBeenCalledTimes(1);
       expect(onStartEditingTab).toHaveBeenCalledWith(tabs[0]);
-      expect(onDeleteTab).toHaveBeenCalledWith('farmacos');
-
-      confirmSpy.mockRestore();
+      fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+      await waitFor(() => expect(onDeleteTab).toHaveBeenCalledExactlyOnceWith('farmacos'));
     });
 
     it('renders save and cancel actions when a tab is being renamed', () => {

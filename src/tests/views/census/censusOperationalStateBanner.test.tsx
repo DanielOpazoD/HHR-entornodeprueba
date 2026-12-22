@@ -7,7 +7,7 @@ import { PatientInputClinicalSection } from '@/features/census/components/patien
 import { DataFactory } from '@/tests/factories/DataFactory';
 
 describe('PR 6: honest save state, quarantine banner and readOnlyReason', () => {
-  it('limits the banner to an error on the visible record', () => {
+  it('leaves save errors to the navbar and keeps a fallback for hosts without it', () => {
     const base = {
       branch: 'register',
       bootstrapPhase: 'record_ready',
@@ -22,6 +22,13 @@ describe('PR 6: honest save state, quarantine banner and readOnlyReason', () => 
     expect(screen.queryByTestId('census-operational-state-banner')).toBeNull();
     view.rerender(
       <CensusOperationalStateBanner
+        state={resolveCensusOperationalState({ ...base, syncStatus: 'error' })}
+      />
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    view.rerender(
+      <CensusOperationalStateBanner
+        hasSyncIndicator={false}
         state={resolveCensusOperationalState({ ...base, syncStatus: 'error' })}
       />
     );

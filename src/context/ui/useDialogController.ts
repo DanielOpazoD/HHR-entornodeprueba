@@ -20,7 +20,17 @@ export const useDialogController = () => {
 
   const confirm = useCallback(
     (options: ConfirmOptions): Promise<boolean> =>
-      new Promise(resolve => show(createConfirmDialogState(options, resolve))),
+      new Promise(resolve => {
+        const next = createConfirmDialogState(options, resolve);
+        const action = next.onCancelAction;
+        // A replaced dialog may still be mounted until the next React commit.
+        if (action) {
+          next.onCancelAction = () => {
+            if (pending.current === next) action();
+          };
+        }
+        show(next);
+      }),
     [show]
   );
 

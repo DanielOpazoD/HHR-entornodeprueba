@@ -12,6 +12,7 @@ vi.mock('@/features/census/email/controllers/censusEmailDeliveryRuntime', () => 
 it('loads delivery only on request and reports a failed load without confirming or sending', async () => {
   const setStatus = vi.fn();
   const confirm = vi.fn();
+  const error = vi.fn();
   const { result } = renderHook(() =>
     useCensusEmailDeliveryActions({
       record: null,
@@ -28,7 +29,8 @@ it('loads delivery only on request and reports a failed load without confirming 
       isAdminUser: true,
       setStatus,
       confirm,
-      alert: vi.fn(),
+      warning: vi.fn(),
+      error,
     })
   );
   expect(loadDelivery).not.toHaveBeenCalled();
@@ -40,6 +42,10 @@ it('loads delivery only on request and reports a failed load without confirming 
   );
   expect(setStatus).not.toHaveBeenCalledWith('success');
   expect(confirm).not.toHaveBeenCalled();
+  expect(error).toHaveBeenCalledWith(
+    'Error al enviar',
+    expect.stringContaining('No se pudo cargar')
+  );
 });
 
 it.each(['loading', 'success'] as const)(
@@ -62,7 +68,8 @@ it.each(['loading', 'success'] as const)(
         isAdminUser: true,
         setStatus: vi.fn(),
         confirm: vi.fn(),
-        alert: vi.fn(),
+        warning: vi.fn(),
+        error: vi.fn(),
       })
     );
     await act(async () => result.current.sendEmail());
