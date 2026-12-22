@@ -17,6 +17,8 @@ import type { PatientRowUiState } from '@/features/census/components/patient-row
 export interface PatientRowBedTypeToggleHandlers {
   readonly onToggleBedType: () => void;
   readonly onUpdateClinicalCrib: (action: 'remove') => void;
+  readonly onUpdateBlockedReason?: (reason: string) => void;
+  readonly onUnblockBed?: () => void;
 }
 
 export interface PatientRowModalSavers {

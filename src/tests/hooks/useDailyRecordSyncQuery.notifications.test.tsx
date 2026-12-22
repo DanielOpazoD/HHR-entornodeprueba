@@ -158,7 +158,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
     expect(repository.save).toHaveBeenCalledOnce();
   });
 
-  it('emits exactly one truthful notice for a server-confirmed save', async () => {
+  it('confirms a server save in the status without a routine toast', async () => {
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
@@ -176,8 +176,9 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
       expect(flushPendingCensusEdits()).toBeNull();
     });
 
-    expect(screen.getAllByText('Censo guardado')).toHaveLength(1);
-    expect(screen.getAllByText('Los cambios quedaron confirmados en el servidor.')).toHaveLength(1);
+    await waitFor(() => expect(result.current.syncStatus).toBe('saved'));
+    expect(screen.queryByText('Censo guardado')).toBeNull();
+    expect(screen.queryByText('Los cambios quedaron confirmados en el servidor.')).toBeNull();
     expect(screen.queryByText(/se guardaron localmente/i)).not.toBeInTheDocument();
   });
 

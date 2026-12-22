@@ -15,7 +15,8 @@ import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActio
 
 export const CMASection: React.FC = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
-  const cma = useDailyRecordMovements()?.cma;
+  const movements = useDailyRecordMovements();
+  const cma = movements ? movements.cma : null;
   const { convertCmaToHomeDischarge, convertCmaToTransfer, deleteCMA, undoCMA, updateCMA } =
     useCensusMovementActions();
   const { updatePatientMultiple } = useDailyRecordBedActions();

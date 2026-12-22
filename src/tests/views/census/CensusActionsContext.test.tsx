@@ -1,58 +1,26 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import {
-  CensusActionsProvider,
-  useCensusActionCommands,
-  useCensusActionState,
-  useCensusActions,
-} from '@/features/census/components/CensusActionsContext';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_EVACUATION_METHOD,
   DEFAULT_RECEIVING_CENTER,
   DEFAULT_TRANSFER_ESCORT,
 } from '@/constants/clinicalMovementConstants';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
+import {
+  CensusActionsProvider,
+  useCensusActionCommands,
+  useCensusActions,
+  useCensusActionState,
+} from '@/features/census/components/CensusActionsContext';
 import { DataFactory } from '@/tests/factories/DataFactory';
-
-const mockedUseDailyRecordData = vi.fn();
-const mockedUseDailyRecordBedActions = vi.fn();
-const mockedUseDailyRecordMovementActions = vi.fn();
-const mockedUseConfirmDialog = vi.fn();
-const mockedUseNotification = vi.fn();
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => mockedUseDailyRecordData().record,
-  useDailyRecordRecordReader: () => () => mockedUseDailyRecordData().record,
-  useDailyRecordStability: () => mockedUseDailyRecordData().stabilityRules,
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: () => mockedUseDailyRecordBedActions(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: () => mockedUseDailyRecordMovementActions(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => mockedUseConfirmDialog(),
-  useNotification: () => mockedUseNotification(),
-}));
-
-const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <CensusActionsProvider>{children}</CensusActionsProvider>
-);
-
-const renderActions = () =>
-  renderHook(
-    () => ({
-      state: useCensusActionState(),
-      commands: useCensusActionCommands(),
-    }),
-    { wrapper }
-  );
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 const buildCopyActionState = () => ({
   type: 'copy' as const,
@@ -70,69 +38,63 @@ const createDeferredVoid = () => {
 };
 
 describe('CensusActionsContext', () => {
+  let currentRecord: DailyRecord | null = null;
+  let clearPatient = vi.fn();
+  let moveOrCopyPatient = vi.fn();
+  let copyPatientToDate = vi.fn();
+  let confirm = vi.fn();
   const mockNotifyError = vi.fn();
   const addDischarge = vi.fn();
   const addTransfer = vi.fn();
+  const addCMA = vi.fn();
 
-  const setRecord = (record: DailyRecord | null) => {
-    mockedUseDailyRecordData.mockReturnValue({
-      record,
-      stabilityRules: {
-        isDateLocked: false,
-        isDayShiftLocked: false,
-        isNightShiftLocked: false,
-        canEditField: () => true,
-        canPerformActions: true,
-      },
-    });
-  };
+  const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <CensusTestHarness
+      ui={createCensusTestUIValue({ confirm, error: mockNotifyError })}
+      dailyRecord={createCensusTestDailyRecordValue({
+        record: currentRecord,
+        overrides: {
+          clearPatient,
+          moveOrCopyPatient,
+          copyPatientToDate,
+        },
+      })}
+      movementActions={createCensusTestMovementActionsValue({
+        addDischarge,
+        addTransfer,
+        addCMA,
+      })}
+    >
+      <CensusActionsProvider>{children}</CensusActionsProvider>
+    </CensusTestHarness>
+  );
+
+  const renderActions = () =>
+    renderHook(
+      () => ({
+        state: useCensusActionState(),
+        commands: useCensusActionCommands(),
+      }),
+      { wrapper }
+    );
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    setRecord(null);
-
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate: vi.fn().mockResolvedValue(undefined),
-    });
-
-    mockedUseDailyRecordMovementActions.mockReturnValue({
-      addDischarge,
-      updateDischarge: vi.fn(),
-      addTransfer,
-      updateTransfer: vi.fn(),
-      addCMA: vi.fn(),
-    });
-
-    mockedUseConfirmDialog.mockReturnValue({
-      confirm: vi.fn().mockResolvedValue(true),
-    });
-
-    mockedUseNotification.mockReturnValue({
-      error: mockNotifyError,
-      warning: vi.fn(),
-      success: vi.fn(),
-      info: vi.fn(),
-    });
+    currentRecord = null;
+    clearPatient = vi.fn();
+    moveOrCopyPatient = vi.fn();
+    copyPatientToDate = vi.fn().mockResolvedValue(undefined);
+    confirm = vi.fn().mockResolvedValue(true);
   });
 
-  const prepareCopy = (copyPatientToDate: ReturnType<typeof vi.fn>) => {
-    const record = DataFactory.createMockDailyRecord('2026-02-13', {
+  const prepareCopy = (nextCopyPatientToDate: typeof copyPatientToDate) => {
+    currentRecord = DataFactory.createMockDailyRecord('2026-02-13', {
       beds: {
         R1: DataFactory.createMockPatient('R1', { patientName: 'Paciente 1' }),
         R2: DataFactory.createMockPatient('R2', { patientName: '' }),
       },
     });
-
-    setRecord(record);
-
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate,
-    });
+    copyPatientToDate = nextCopyPatientToDate;
   };
 
   it('throws outside provider', () => {
@@ -227,8 +189,8 @@ describe('CensusActionsContext', () => {
 
   it('ignores concurrent move/copy execution while one request is pending', async () => {
     const deferredCopy = createDeferredVoid();
-    const copyPatientToDate = vi.fn().mockImplementation(() => deferredCopy.promise);
-    prepareCopy(copyPatientToDate);
+    const pendingCopy = vi.fn().mockImplementation(() => deferredCopy.promise);
+    prepareCopy(pendingCopy);
     const { result } = renderActions();
 
     act(() => {
@@ -240,7 +202,7 @@ describe('CensusActionsContext', () => {
       result.current.commands.executeMoveOrCopy('2026-02-14');
     });
 
-    expect(copyPatientToDate).toHaveBeenCalledTimes(1);
+    expect(pendingCopy).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       deferredCopy.resolve();
@@ -264,7 +226,7 @@ describe('CensusActionsContext', () => {
     });
 
     await waitFor(() => {
-      expect(copyPatientToDate).toHaveBeenCalledTimes(2);
+      expect(pendingCopy).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -272,7 +234,6 @@ describe('CensusActionsContext', () => {
     'opens %s directly for the selected bed',
     async action => {
       const { result } = renderActions();
-      const confirm = mockedUseConfirmDialog().confirm;
       const patient = DataFactory.createMockPatient('R1', { patientName: 'Caso sintético' });
       await act(async () => {
         await result.current.commands.handleRowAction(action, 'R1', patient);
@@ -297,8 +258,7 @@ describe('CensusActionsContext', () => {
   it.each(['clear', 'invalid', 'cma'] as const)(
     'leaves the record untouched when %s is cancelled',
     async action => {
-      const confirm = vi.fn().mockResolvedValue(false);
-      mockedUseConfirmDialog.mockReturnValue({ confirm });
+      confirm = vi.fn().mockResolvedValue(false);
       const { result } = renderActions();
       const patient = DataFactory.createMockPatient('R1', {
         patientName: 'Caso sintético',
@@ -308,24 +268,17 @@ describe('CensusActionsContext', () => {
         await result.current.commands.handleRowAction(action, 'R1', patient);
       });
       expect(confirm).toHaveBeenCalledOnce();
-      expect(mockedUseDailyRecordBedActions().clearPatient).not.toHaveBeenCalled();
-      expect(mockedUseDailyRecordMovementActions().addCMA).not.toHaveBeenCalled();
+      expect(clearPatient).not.toHaveBeenCalled();
+      expect(addCMA).not.toHaveBeenCalled();
       expect(mockNotifyError).not.toHaveBeenCalled();
     }
   );
 
   it('shows fallback notification when a row action throws unexpectedly', async () => {
-    mockedUseDailyRecordBedActions.mockReturnValue({
-      clearPatient: vi.fn(() => {
-        throw new Error('unexpected');
-      }),
-      moveOrCopyPatient: vi.fn(),
-      copyPatientToDate: vi.fn().mockResolvedValue(undefined),
+    clearPatient = vi.fn(() => {
+      throw new Error('unexpected');
     });
-
-    mockedUseConfirmDialog.mockReturnValue({
-      confirm: vi.fn().mockResolvedValue(true),
-    });
+    confirm = vi.fn().mockResolvedValue(true);
 
     const { result } = renderHook(() => useCensusActionCommands(), { wrapper });
 

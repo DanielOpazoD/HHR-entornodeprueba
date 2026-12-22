@@ -3,35 +3,22 @@ import type { ReactElement } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PatientInputCells } from '@/features/census/components/patient-row/PatientInputCells';
-import { DataFactory } from '@/tests/factories/DataFactory';
-import { buildMockStabilityRules } from '@/tests/factories/censusContextMocks';
-import { useDailyRecordStability } from '@/context/DailyRecordContext';
-import { UIProvider } from '@/context/UIContext';
-import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { UpcClassificationWindowProvider } from '@/features/census/components/patient-row/UpcClassificationWindowContext';
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStability: vi.fn(),
-  useDailyRecordBedActions: () => ({
-    updatePatientMultiple: vi.fn(),
-    updateClinicalCribMultiple: vi.fn(),
-  }),
-  useDailyRecordStaff: () => ({ nursesDayShift: [], nursesNightShift: [] }),
-}));
+import { DataFactory } from '@/tests/factories/DataFactory';
+import { CensusTestHarness } from '@/tests/support/censusTestHarness';
+import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
 const renderWithUI = (ui: ReactElement) =>
   render(
-    <UIProvider>
+    <CensusTestHarness>
       <UpcClassificationWindowProvider currentDateString="2026-09-15">
         {ui}
       </UpcClassificationWindowProvider>
-    </UIProvider>
+    </CensusTestHarness>
   );
 
 describe('PatientInputCells', () => {
   it('renders flag cells hiding the C.QX checkbox (rediseño 2026)', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     const textHandler = vi.fn();
     const onChange = {
@@ -68,8 +55,6 @@ describe('PatientInputCells', () => {
   });
 
   it('hides specialist-restricted cells in specialist census access', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     const textHandler = vi.fn();
     const onChange = {
@@ -107,8 +92,6 @@ describe('PatientInputCells', () => {
   });
 
   it('uses the clinical block panel as the primary editor for diagnosis and specialty (status decoupled)', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     data.pathology = 'ACV';
     data.specialty = Specialty.MEDICINA;
@@ -170,8 +153,6 @@ describe('PatientInputCells', () => {
   });
 
   it('shows the clinical status as a colored dot in its own column (decoupled)', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     data.status = PatientStatus.DE_CUIDADO;
     const textHandler = vi.fn();
@@ -215,8 +196,6 @@ describe('PatientInputCells', () => {
   });
 
   it('saves the initial clinical block for a newly created patient in one patch', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1', {
       patientName: 'Paciente Nuevo',
       pathology: '',
@@ -271,8 +250,6 @@ describe('PatientInputCells', () => {
   });
 
   it('submits Otro without a free-text specialty description input in the clinical block panel', () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     data.pathology = 'Dolor abdominal';
     data.specialty = Specialty.MEDICINA;
@@ -321,8 +298,6 @@ describe('PatientInputCells', () => {
   });
 
   it('preserves ginecobstetric subtype and delivery route controls in the clinical block cells', async () => {
-    vi.mocked(useDailyRecordStability).mockReturnValue(buildMockStabilityRules());
-
     const data = DataFactory.createMockPatient('R1');
     data.patientName = 'Paciente GO';
     data.pathology = 'Puerperio';

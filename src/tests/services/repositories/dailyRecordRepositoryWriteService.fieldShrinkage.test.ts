@@ -1,101 +1,18 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
-import type {
-  LocalRecordAdmissionCandidate,
-  LocalRecordBase,
-} from '@/services/storage/indexeddb/indexedDbRecordService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { dailyRecordWriteLoggerWarn as warnSpy } from './dailyRecordWriteServiceTestSupport';
+import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
+import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
+import {
+  getRecordForDateStrict as getRecordFromIndexedDB,
+  saveRecordStrict as saveToIndexedDB,
+} from '@/services/storage/indexeddb/indexedDbRecordService';
+import { queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask } from '@/services/storage/sync';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
-
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  captureLocalRecordBase: async (date: string) => ({
-    kind: 'stored',
-    record: await getRecordFromIndexedDB(date),
-  }),
-  inspectLocalRecordAdmission: async (_date: string, base: LocalRecordBase) => ({
-    status: 'admitted',
-    record: base.kind === 'stored' ? base.record : null,
-  }),
-  admitLocalRecords: vi.fn(async (candidates: readonly LocalRecordAdmissionCandidate[]) =>
-    candidates.map(candidate => ({
-      date: candidate.record.date,
-      status: 'admitted',
-      record: candidate.record,
-    }))
-  ),
-  getRecordForDateStrict: vi.fn(),
-  saveRecord: vi.fn(),
-  saveRecordStrict: vi.fn(record =>
-    Promise.resolve({
-      ok: true,
-      operation: 'save',
-      store: 'indexeddb',
-      dates: [record.date],
-    })
-  ),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  updateRecordPartial: vi.fn(),
-  saveRecordToFirestore: vi.fn(),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestoreDetailed: vi
-    .fn()
-    .mockResolvedValue({ status: 'missing', serverConfirmed: false, record: null }),
-  getRecordFromFirestore: vi.fn(),
-}));
-
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn().mockResolvedValue(true),
-  isRetryableSyncError: vi.fn(),
-  queueSyncTask: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-
-const warnSpy = vi.fn();
-vi.mock('@/services/repositories/repositoryLoggers', () => ({
-  dailyRecordWriteLogger: {
-    warn: (...args: unknown[]) => warnSpy(...args),
-    error: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
-import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { saveRecordStrict as saveToIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
-import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-import { queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask } from '@/services/storage/sync';
 
 const longText = (chars: number) => 'a'.repeat(chars);
 

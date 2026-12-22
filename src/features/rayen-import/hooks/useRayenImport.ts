@@ -3,11 +3,14 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { useAuth } from '@/context/AuthContext';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { resolveRayenPolicyBlockMessage, useRayenImportMode } from './useRayenImportMode';
-import { INITIAL_RAYEN_IMPORT_STATE, visibleErrorTechnicalDetail } from './rayenImportState';
-import { INITIAL_RAYEN_SYNC_EXECUTION_STATE } from './rayenSyncExecutionState';
+import {
+  INITIAL_RAYEN_IMPORT_STATE,
+  visibleErrorTechnicalDetail,
+} from '../workflow/rayenImportState';
+import { INITIAL_RAYEN_SYNC_EXECUTION_STATE } from '../workflow/rayenSyncExecutionState';
 import type { RayenImportEngineValue } from './useRayenImportEngine';
 
-const loadEngine = () => import('./RayenImportEngineHost');
+const loadEngine = () => import('../workflow/RayenImportEngineHost');
 // Only fetch the module. Mounting it and reading patient data require an explicit action.
 const preloadEngine = () => void loadEngine().catch(() => undefined);
 
@@ -51,7 +54,7 @@ export const useRayenImport = (selectedCensusDate?: string): UseRayenImportRetur
   const { role } = useAuth();
   const isAdmin = isAdminAppRole(role);
 
-  const [host, setHost] = useState<typeof import('./RayenImportEngineHost') | null>(null);
+  const [host, setHost] = useState<typeof import('../workflow/RayenImportEngineHost') | null>(null);
   const [engineValue, setEngineValue] = useState<RayenImportEngineValue | null>(null);
   const [engineLoadError, setEngineLoadError] = useState<string | null>(null);
   const engineRef = useRef<RayenImportEngineValue | null>(null);

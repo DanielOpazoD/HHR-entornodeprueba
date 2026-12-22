@@ -10,7 +10,7 @@ import {
   runExclusiveDailyRecordWrite,
   type DailyRecordWriteLease,
 } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { rayenCheckpointOptions } from './rayenCensusPersistenceGuard';
+import { rayenCheckpointOptions } from '../domain/rayenCensusPersistenceGuard';
 import {
   isRayenCensusWriteSettled,
   resolveConfirmedRayenCensusHandoff,

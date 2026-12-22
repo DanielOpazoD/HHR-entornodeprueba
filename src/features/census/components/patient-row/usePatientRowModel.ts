@@ -147,6 +147,8 @@ export const usePatientRowModel = (
     updateClinicalCrib,
     updateClinicalCribMultiple,
     toggleBedType,
+    toggleBlockBed,
+    updateBlockedReason,
   } = useDailyRecordBedActions();
   const { confirm, alert } = useConfirmDialog();
 
@@ -186,6 +188,16 @@ export const usePatientRowModel = (
       bedTypeToggles: {
         onToggleBedType: () => toggleBedType(bed.id),
         onUpdateClinicalCrib: action => updateClinicalCrib(bed.id, action),
+        onUpdateBlockedReason: updateBlockedReason
+          ? reason => updateBlockedReason(bed.id, reason)
+          : undefined,
+        onUnblockBed: toggleBlockBed
+          ? () => {
+              if (data.isBlocked) {
+                toggleBlockBed(bed.id);
+              }
+            }
+          : undefined,
       },
       ...editingRuntime,
     }),
@@ -197,7 +209,9 @@ export const usePatientRowModel = (
       onAction,
       rowState,
       toggleBedType,
+      toggleBlockBed,
       uiState,
+      updateBlockedReason,
       updateClinicalCrib,
     ]
   );

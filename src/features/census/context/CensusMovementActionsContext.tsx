@@ -11,7 +11,7 @@ import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarg
 import { usePatientTransfers } from '@/features/census/hooks/usePatientTransfers';
 import { useCMA } from '@/features/census/hooks/useCMA';
 
-const CensusMovementActionsContext = createContext<DailyRecordMovementActions | undefined>(
+export const CensusMovementActionsContext = createContext<DailyRecordMovementActions | undefined>(
   undefined
 );
 

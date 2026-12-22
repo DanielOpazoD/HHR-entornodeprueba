@@ -19,7 +19,7 @@ import {
   normalizeOptionalText,
   validateDischargeExecutionInput,
   validateTransferExecutionInput,
-} from '@/features/census/validation/censusActionValidation';
+} from '@/features/census/domain/censusActionValidation';
 import type { StabilityRules } from '@/hooks/useStabilityRules';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { describe, expect, it, vi } from 'vitest';
@@ -65,15 +65,14 @@ describe('censusActionRuntimeController', () => {
       expect(copyPatientToDate).not.toHaveBeenCalled();
     });
 
-    it('allows moving out of an occupied historical bed and rejects it as a new destination on any day', async () => {
+    it('rejects removed extra beds E1-E5 as movement or copy destinations', async () => {
       const record = DataFactory.createMockDailyRecord('2026-02-13', {
-        activeExtraBeds: ['E1', 'E2'],
-        beds: { E1: DataFactory.createMockPatient('E1', { patientName: 'Persona de prueba' }) },
+        beds: { R2: DataFactory.createMockPatient('R2', { patientName: 'Persona de prueba' }) },
       });
       const actions = { moveOrCopyPatient: vi.fn(), copyPatientToDate: vi.fn() };
       const move = (type: 'copy' | 'move', targetBedId: string, targetDate?: string) =>
         executeMoveOrCopyController({
-          actionState: { type, sourceBedId: 'E1', targetBedId },
+          actionState: { type, sourceBedId: 'R2', targetBedId },
           targetDate,
           record,
           actions,
@@ -83,7 +82,7 @@ describe('censusActionRuntimeController', () => {
       expect(actions.moveOrCopyPatient).not.toHaveBeenCalled();
       expect(actions.copyPatientToDate).not.toHaveBeenCalled();
       expect((await move('move', 'R1')).ok).toBe(true);
-      expect(actions.moveOrCopyPatient).toHaveBeenCalledWith('move', 'E1', 'R1');
+      expect(actions.moveOrCopyPatient).toHaveBeenCalledWith('move', 'R2', 'R1');
     });
 
     it('executes copy-to-date command and returns reset state', async () => {

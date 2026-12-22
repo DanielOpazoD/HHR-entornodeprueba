@@ -5,8 +5,8 @@ import type { RayenClinicalEnrichmentBatchPayload } from '@/features/rayen-impor
 import type { ClinicalFillPatchOperation } from '@/features/rayen-import/clinicalFillRunner';
 import type { RayenPatientClinicalBundle } from '@/features/rayen-import/contracts/patientClinicalBundle';
 import { buildClinicalPatientPatch } from '@/features/rayen-import/domain/clinicalPatientPatch';
-import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
-import { prepareClinicalEnrichmentBatchPayload } from '@/features/rayen-import/hooks/clinicalEnrichmentBatchPayload';
+import { applyClinicalEnrichmentBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
+import { prepareClinicalEnrichmentBatchPayload } from '@/features/rayen-import/workflow/clinicalEnrichmentBatchPayload';
 import { buildInitializedDayRecord } from '@/services/repositories/dailyRecordInitializationSupport';
 import { docToRecord } from '@/services/storage/firestore/firestoreShared';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';

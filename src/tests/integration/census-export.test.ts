@@ -389,28 +389,28 @@ describe('Census → Excel Export Integration', () => {
       const record = createMockDailyRecord('2024-12-23', { occupiedBeds: 0 });
 
       // Add an extra bed with a patient
-      record.beds['E1'] = createMockPatient('E1', 'Paciente Extra');
+      record.beds['BOX1'] = createMockPatient('BOX1', 'Paciente Extra');
 
-      // E2 is an extra bed but it's empty
-      record.beds['E2'] = createEmptyBed('E2');
+      // BOX2 is an extra bed but it's empty
+      record.beds['BOX2'] = createEmptyBed('BOX2');
 
       const workbook = await buildCensusMasterWorkbook([record]);
       const sheet = getVisibleDaySheets(workbook)[0];
 
       // Helper to find text in sheet
-      let foundE1 = false;
-      let foundE2 = false;
+      let foundBox1 = false;
+      let foundBox2 = false;
 
       sheet.eachRow(row => {
         row.eachCell(cell => {
           const val = cell.value?.toString() || '';
-          if (val.includes('E1')) foundE1 = true;
-          if (val.includes('E2')) foundE2 = true;
+          if (val.includes('BOX1')) foundBox1 = true;
+          if (val.includes('BOX2')) foundBox2 = true;
         });
       });
 
-      expect(foundE1).toBe(true);
-      expect(foundE2).toBe(false);
+      expect(foundBox1).toBe(true);
+      expect(foundBox2).toBe(false);
     });
   });
 });

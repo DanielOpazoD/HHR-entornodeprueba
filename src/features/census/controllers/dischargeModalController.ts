@@ -4,7 +4,7 @@ import {
 } from '@/constants/clinicalMovementConstants';
 import type { DischargeStatus } from '@/constants/clinicalMovementConstants';
 import type { DischargeType } from '@/types/domain/movements';
-import { validateDischargeExecutionInput } from '@/features/census/validation/censusActionValidation';
+import { validateDischargeExecutionInput } from '@/features/census/domain/censusActionValidation';
 import type { DischargeModalConfirmPayload, DischargeTarget } from '@/types/movements';
 import { resolveMovementDateForRecordShift } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';

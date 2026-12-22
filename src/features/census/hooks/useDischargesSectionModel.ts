@@ -14,12 +14,12 @@ import {
   buildMovementTypeConversionConfirmDialog,
   DISCHARGE_DELETE_CONFIRM_DIALOG,
   DISCHARGE_INVALID_CONFIRM_DIALOG,
-  DISCHARGE_UNDO_CONFIRM_DIALOG,
 } from '../controllers/censusMovementActionConfirmController';
 
 export const useDischargesSectionModel = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
-  const discharges = useDailyRecordMovements()?.discharges;
+  const movements = useDailyRecordMovements();
+  const discharges = movements ? movements.discharges : null;
   const {
     undoDischarge,
     deleteDischarge,
@@ -38,8 +38,9 @@ export const useDischargesSectionModel = () => {
   const { error: notifyError, warning } = useNotification();
   const sectionModel = useMovementSectionModel({
     items: discharges,
-    undoDialog: DISCHARGE_UNDO_CONFIRM_DIALOG,
     undoErrorTitle: 'No se pudo deshacer alta',
+    undoSuccessTitle: 'Alta deshecha',
+    undoSuccessMessage: 'El paciente volvió a su cama.',
     onUndo: undoDischarge,
     deleteDialog: DISCHARGE_DELETE_CONFIRM_DIALOG,
     deleteErrorTitle: 'No se pudo eliminar alta',

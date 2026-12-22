@@ -125,7 +125,13 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
           {!dialog.isAlert && (
             <button
               type="button"
-              onClick={onCancel}
+              onClick={() => {
+                try {
+                  dialog.onCancelAction?.();
+                } finally {
+                  onCancel();
+                }
+              }}
               className="min-h-8 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               autoFocus={isDangerConfirm}
             >

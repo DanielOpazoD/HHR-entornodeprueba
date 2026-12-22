@@ -1,85 +1,6 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
-import type {
-  LocalRecordAdmissionCandidate,
-  LocalRecordBase,
-} from '@/services/storage/indexeddb/indexedDbRecordService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
-import {
-  buildPatient,
-  buildRecord,
-} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
-
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  captureLocalRecordBase: async (date: string) => ({
-    kind: 'stored',
-    record: await getRecordFromIndexedDB(date),
-  }),
-  inspectLocalRecordAdmission: async (_date: string, base: LocalRecordBase) => ({
-    status: 'admitted',
-    record: base.kind === 'stored' ? base.record : null,
-  }),
-  admitLocalRecords: vi.fn(async (candidates: readonly LocalRecordAdmissionCandidate[]) =>
-    candidates.map(candidate => ({
-      date: candidate.record.date,
-      status: 'admitted',
-      record: candidate.record,
-    }))
-  ),
-  getRecordForDateStrict: vi.fn(),
-  saveRecord: vi.fn(),
-  saveRecordStrict: vi.fn(async record => ({
-    ok: true,
-    operation: 'save',
-    store: 'indexeddb',
-    dates: [record.date],
-  })),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestoreDetailed: vi
-    .fn()
-    .mockResolvedValue({ status: 'missing', serverConfirmed: false, record: null }),
-  getRecordFromFirestore: vi.fn(),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  saveRecordToFirestore: vi.fn(),
-  updateRecordPartial: vi.fn(),
-}));
-
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn(),
-  isRetryableSyncError: vi.fn(),
-  queueSyncTask: vi.fn(),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn(),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
+import './dailyRecordWriteServiceTestSupport';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
 import {
   save,
   saveDetailed,
@@ -87,9 +8,9 @@ import {
   updatePartialDetailed,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import {
+  admitLocalRecords,
   getRecordForDateStrict as getRecordFromIndexedDB,
   saveRecordStrict as saveToIndexedDB,
-  admitLocalRecords,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { getRecordFromFirestoreDetailed } from '@/services/storage/firestore/firestoreRecordQueries';
 import {
@@ -99,9 +20,14 @@ import {
 import {
   ackDailyRecordSyncTask,
   isRetryableSyncError,
-  releaseDailyRecordPreOutboxHold,
   queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask,
+  releaseDailyRecordPreOutboxHold,
 } from '@/services/storage/sync';
+import {
+  buildPatient,
+  buildRecord,
+} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
+import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
 
 const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
   expect.objectContaining({
@@ -299,7 +225,6 @@ describe('dailyRecordRepositoryWriteService outbox fallback', () => {
 
     expect(result.state).toBe('confirmed');
     expect(result.savedHere).toBe(true);
-    expect(result.state).toBe('confirmed');
     expect(admitLocalRecords).toHaveBeenCalledWith([
       expect.objectContaining({
         record: expect.objectContaining({ date: remote.date, lastUpdated: remote.lastUpdated }),

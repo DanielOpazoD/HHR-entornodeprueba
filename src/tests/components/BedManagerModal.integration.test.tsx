@@ -41,9 +41,12 @@ describe('BedManagerModal integration', () => {
     render(<BedManagerModal isOpen={true} onClose={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Gestionar cama R2: Disponible' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
     expect(toggleBlockBed).not.toHaveBeenCalledWith('R2', expect.anything());
 
+    fireEvent.click(screen.getByRole('button', { name: 'Aislamiento' }));
+    expect(screen.getByPlaceholderText('Ej: Mantención, Aislamiento…')).toHaveValue('Aislamiento');
     fireEvent.change(screen.getByPlaceholderText('Ej: Mantención, Aislamiento…'), {
       target: { value: 'Aislamiento respiratorio' },
     });

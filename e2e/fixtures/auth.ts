@@ -74,11 +74,6 @@ const BASE_BED_IDS = [
   'H5C2',
   'H6C1',
   'H6C2',
-  'E1',
-  'E2',
-  'E3',
-  'E4',
-  'E5',
 ] as const;
 
 const createEmptyBed = (bedId: string) => ({
@@ -140,15 +135,15 @@ export const buildLegacyE2ERecord = (
       age: '45',
       admissionDate: date,
     },
-    E1: {
-      ...(canonical.beds as Record<string, Record<string, unknown>>).E1,
+    BOX1: {
+      ...createEmptyBed('BOX1'),
       patientName: 'EXTRA BED LEGACY',
       rut: '11111111-1',
       pathology: 'EXTRA BED DX',
       status: 'De cuidado',
       age: '53',
       admissionDate: date,
-      location: 'Extra',
+      location: 'AMQI / B1UEA',
     },
   };
 
@@ -160,7 +155,7 @@ export const buildLegacyE2ERecord = (
     cma: [],
     lastUpdated: `${date}T01:00:00.000Z`,
     nurses: ['Legacy Nurse'],
-    activeExtraBeds: ['E1'],
+    activeExtraBeds: ['BOX1'],
     ...overrides,
   };
 };
@@ -243,11 +238,6 @@ export async function setupE2EContext(
         'H5C2',
         'H6C1',
         'H6C2',
-        'E1',
-        'E2',
-        'E3',
-        'E4',
-        'E5',
       ];
 
       BEDS_IDS.forEach(id => {

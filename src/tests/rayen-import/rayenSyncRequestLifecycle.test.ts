@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRayenSyncRequestController } from '@/features/rayen-import/hooks/rayenSyncRequestLifecycle';
+import { createRayenSyncRequestController } from '@/features/rayen-import/workflow/rayenSyncRequestLifecycle';
 
 const bridge = vi.hoisted(() => ({
   request: vi.fn(),

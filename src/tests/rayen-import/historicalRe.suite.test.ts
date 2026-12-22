@@ -12,7 +12,7 @@ import {
   buildRayenSyncCoverage,
   completeRayenSyncEvent,
 } from '@/features/rayen-import/domain/rayenSyncHistory';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData } from '@/types/domain/movements';

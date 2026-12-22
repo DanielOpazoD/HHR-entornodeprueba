@@ -217,9 +217,15 @@ export const usePatientMovementUndoExecutor = ({
   notifyUndoError,
 }: UsePatientMovementUndoExecutorParams) => {
   return useCallback(
-    async ({ kind, movement, record, applyUndoRecord, onSuccess }: ExecuteUndoParams) => {
+    async ({
+      kind,
+      movement,
+      record,
+      applyUndoRecord,
+      onSuccess,
+    }: ExecuteUndoParams): Promise<boolean> => {
       if (!movement?.originalData) {
-        return;
+        return false;
       }
 
       const resolution = resolveUndoPatientMovement({
@@ -234,7 +240,7 @@ export const usePatientMovementUndoExecutor = ({
           patientName: movement.patientName,
           bedName: movement.bedName,
         });
-        return;
+        return false;
       }
 
       const nextRecord = applyUndoRecord({
@@ -256,6 +262,7 @@ export const usePatientMovementUndoExecutor = ({
       }
 
       onSuccess?.({ movement, updatedBed: resolution.value.updatedBed });
+      return true;
     },
     [createEmptyPatient, movementKey, notifyUndoError, patchRecord, saveAndUpdate]
   );

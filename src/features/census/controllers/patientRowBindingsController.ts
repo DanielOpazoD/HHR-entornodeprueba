@@ -88,6 +88,8 @@ export const buildPatientRowBindings = (input: PatientRowBindingsInput): Patient
       onToggleClinicalCrib: runtime.bedConfigActions.toggleClinicalCrib,
       onToggleBedType: runtime.bedTypeToggles.onToggleBedType,
       onUpdateClinicalCrib: runtime.bedTypeToggles.onUpdateClinicalCrib,
+      onUpdateBlockedReason: runtime.bedTypeToggles.onUpdateBlockedReason,
+      onUnblockBed: runtime.bedTypeToggles.onUnblockBed,
       onChange: runtime.handlers.mainInputChangeHandlers,
     },
     subRowProps: {

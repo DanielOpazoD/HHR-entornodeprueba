@@ -9,7 +9,7 @@ import type { RayenCensusPersistencePayload } from '@/features/rayen-import/doma
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordWriteLease } from '@/services/repositories/dailyRecordWriteCoordinator';
-import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
 import { QueryClient } from '@tanstack/react-query';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
 

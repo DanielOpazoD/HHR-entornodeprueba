@@ -4,7 +4,7 @@
  */
 
 import React, { useRef, useState } from 'react';
-import { BellRing, CircleHelp, WifiOff } from 'lucide-react';
+import { BellRing, CircleHelp } from 'lucide-react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { reloadMoaHelp } from './navbar/moaHelpRecovery';
 import { useAuth } from '@/context/AuthContext';
@@ -93,25 +93,13 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
     </div>
   ) : (
     <div className="flex items-center gap-2 sm:gap-3">
-      <SyncStatusIndicator />
+      <SyncStatusIndicator isFirebaseConnected={isFirebaseConnected} />
       {renderReminderBadge && (
         <ErrorBoundary fallback={null}>
           <React.Suspense fallback={<ReminderBadgeFallback />}>
             {renderReminderBadge()}
           </React.Suspense>
         </ErrorBoundary>
-      )}
-
-      {!isFirebaseConnected && (
-        <span
-          role="status"
-          title="Sin conexión — los cambios se guardan en este equipo"
-          aria-label="Sin conexión — los cambios se guardan en este equipo"
-          className="inline-flex items-center gap-1 rounded-full border border-red-300/40 bg-red-500/20 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-red-100"
-        >
-          <WifiOff size={12} aria-hidden="true" />
-          <span className="hidden sm:inline">Sin red</span>
-        </span>
       )}
     </div>
   );
@@ -172,7 +160,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
                 <button
                   type="button"
                   className="h-8 w-8"
-                  aria-label="Recargar control de Moa"
+                  aria-label="Recargar aplicación para recuperar Moa"
                   title="Guarda tus cambios antes de recargar"
                   onClick={reloadMoaHelp}
                 >

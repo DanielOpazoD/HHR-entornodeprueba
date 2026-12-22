@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
+import { PatientInputSchema } from '@/features/census/domain/inputSchemas';
 import { useAuditContext } from '@/context/AuditContext';
 import type { DemographicsModalProps, LocalDemographicsState } from './types';
 import type { AdmissionOrigin } from '@/types/domain/patient';

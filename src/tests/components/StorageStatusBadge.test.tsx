@@ -1,74 +1,40 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-
-const { mockReload, mockUseDatabaseFallbackStatus } = vi.hoisted(() => ({
-  mockReload: vi.fn(),
-  mockUseDatabaseFallbackStatus: vi.fn(),
-}));
-
-vi.mock('@/services/storage/indexeddb/indexedDbMaintenanceService', () => ({
-  resetLocalDatabase: vi.fn(),
-}));
-
-vi.mock('@/hooks/useDatabaseFallbackStatus', () => ({
-  useDatabaseFallbackStatus: (...args: unknown[]) => mockUseDatabaseFallbackStatus(...args),
-}));
-
-vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
-  const { createMockBrowserWindowRuntime } = await import('@/tests/utils/browserWindowRuntimeMock');
-
-  return {
-    defaultBrowserWindowRuntime: createMockBrowserWindowRuntime({
-      reload: mockReload,
-    }),
-  };
-});
-
-import { resetLocalDatabase } from '@/services/storage/indexeddb/indexedDbMaintenanceService';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UIProvider } from '@/context/UIContext';
 import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
+import { clearIndexedDatabases } from '@/services/storage/indexeddb/indexedDbDeleteController';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+
+vi.mock('@/services/storage/indexeddb/indexedDbDeleteController', () => ({
+  clearIndexedDatabases: vi.fn(),
+}));
 
 describe('StorageStatusBadge', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers();
-    window.sessionStorage.clear();
-    mockUseDatabaseFallbackStatus.mockReturnValue(false);
-  });
-
   afterEach(() => {
-    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
-  it('does not render when fallback mode is disabled', () => {
-    render(<StorageStatusBadge />);
-    expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
-  });
-
-  it('never auto-reloads on fallback so unsent in-memory edits are preserved, and offers manual reload/reset', () => {
-    mockUseDatabaseFallbackStatus.mockReturnValue(true);
-    render(<StorageStatusBadge />);
-
-    expect(mockReload).not.toHaveBeenCalled();
-    expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
-
-    act(() => {
-      vi.advanceTimersByTime(11_999);
-    });
-    expect(screen.queryByText('Guardado local limitado')).not.toBeInTheDocument();
-    expect(mockReload).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(screen.getByText('Guardado local limitado')).toBeInTheDocument();
-    expect(mockReload).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: /Recargar/i }));
-    expect(mockReload).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /Más información/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Reiniciar guardado local/i }));
-    expect(resetLocalDatabase).toHaveBeenCalled();
-  });
+  it.each(['Cancelar', 'Reiniciar'])(
+    'requiere una decisión explícita antes de borrar (%s)',
+    async decision => {
+      const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
+      const onClose = vi.fn();
+      render(<StorageStatusBadge onClose={onClose} />, { wrapper: UIProvider });
+      expect(screen.getByText('Guardado local limitado')).toBeVisible();
+      expect(reload).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Reiniciar guardado local' }));
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(await screen.findByRole('dialog')).toHaveTextContent('esos cambios se pierden');
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Reiniciar' })).toHaveClass('bg-red-600');
+      expect(clearIndexedDatabases).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: decision }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const times = decision === 'Reiniciar' ? 1 : 0;
+      expect(clearIndexedDatabases).toHaveBeenCalledTimes(times);
+      expect(reload).toHaveBeenCalledTimes(times);
+    }
+  );
 });

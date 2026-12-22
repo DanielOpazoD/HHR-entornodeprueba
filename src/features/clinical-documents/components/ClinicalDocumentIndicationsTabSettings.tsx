@@ -2,7 +2,6 @@ import React from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 import type { ClinicalDocumentIndicationCatalogTab } from '@/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService';
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { useOptionalUI } from '@/context/UIContext';
 
 interface ClinicalDocumentIndicationsTabSettingsProps {
@@ -42,15 +41,13 @@ export const ClinicalDocumentIndicationsTabSettings: React.FC<
 
   const handleDeleteTab = async (tab: ClinicalDocumentIndicationCatalogTab) => {
     const message = `¿Eliminar la pestaña "${tab.label}" y sus indicaciones guardadas? Esta acción no se puede deshacer.`;
-    const confirmed = ui
-      ? await ui.confirm({
-          title: 'Eliminar pestaña',
-          message,
-          confirmText: 'Eliminar',
-          cancelText: 'Cancelar',
-          variant: 'danger',
-        })
-      : defaultBrowserWindowRuntime.confirm(message);
+    const confirmed = await ui?.confirm({
+      title: 'Eliminar pestaña',
+      message,
+      confirmText: 'Eliminar',
+      cancelText: 'Cancelar',
+      variant: 'danger',
+    });
     if (!confirmed) {
       return;
     }
@@ -141,7 +138,9 @@ export const ClinicalDocumentIndicationsTabSettings: React.FC<
                       type="button"
                       className="clinical-document-inline-action clinical-document-inline-action--compact clinical-document-inline-action--danger"
                       onClick={() => void handleDeleteTab(tab)}
-                      disabled={!canEdit || isSavingCustomIndication || tabs.length <= 1}
+                      disabled={
+                        !ui?.confirm || !canEdit || isSavingCustomIndication || tabs.length <= 1
+                      }
                       aria-label={`Eliminar pestaña ${tab.label}`}
                       title="Eliminar pestaña"
                     >

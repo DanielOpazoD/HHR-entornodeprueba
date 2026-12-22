@@ -13,7 +13,7 @@ import { createClinicalHistoryReadPolicy } from '@/features/rayen-import/domain/
 import { resolveCensusSyncTarget } from '@/features/rayen-import/domain/historicalCensusSync';
 import { reconstructHistoricalSnapshotAtClose } from '@/features/rayen-import/domain/historicalSnapshotReconstruction';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
-import { resolveSyncReportRequest } from '@/features/rayen-import/hooks/reportDateHelpers';
+import { resolveSyncReportRequest } from '@/features/rayen-import/workflow/reportDateHelpers';
 import { asStoredDailyRecordShape, DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';

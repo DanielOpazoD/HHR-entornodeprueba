@@ -266,7 +266,7 @@ it.each([
   'cuna ya registrada de madrugada, %s',
   async (_label, time, day, twins, minimumConflicts) => {
     const { replanRayenStructure } =
-      await import('@/features/rayen-import/hooks/replanRayenStructure');
+      await import('@/features/rayen-import/workflow/replanRayenStructure');
     const base = {
       ...record(),
       beds: {},
@@ -340,7 +340,7 @@ it.each(['PDF disponible', 'PDF no disponible', 'solo consulta por episodio'])(
   'plan ordinario completo, %s',
   async mode => {
     const { prepareRayenStructuralPlan } =
-      await import('@/features/rayen-import/hooks/prepareRayenStructuralPlan');
+      await import('@/features/rayen-import/workflow/prepareRayenStructuralPlan');
     const current = record();
     const iso = ctx.now.toISOString();
     const calls = { lookup: 0, pdf: 0 };

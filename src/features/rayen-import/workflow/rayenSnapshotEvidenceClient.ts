@@ -5,7 +5,7 @@ import {
   RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS,
   requestRayenExtensionHealth,
 } from '../bridge/extensionHealthBridge';
-import { isRayenHealthFresh } from './useRayenExtensionHealth';
+import { isRayenHealthFresh } from '../hooks/useRayenExtensionHealth';
 import { createPatientFlowRequestCache } from '../domain/patientFlowRequestCache';
 import { isRayenTimeoutMessage } from '../domain/rayenSyncPerformance';
 import { EGRESO_LOOKUP_SITE_RULES, matchesEgresoLookup } from '../domain/egresoLookupIdentity';

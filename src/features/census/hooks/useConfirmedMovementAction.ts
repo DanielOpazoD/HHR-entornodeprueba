@@ -9,9 +9,10 @@ interface UseConfirmedMovementActionParams {
 }
 
 interface ConfirmedActionInput {
-  dialog: ConfirmOptions;
-  run: () => void | Promise<void>;
+  dialog?: ConfirmOptions;
+  run: () => void | boolean | Promise<void | boolean>;
   errorTitle: string;
+  onExecuted?: () => void;
 }
 
 export const useConfirmedMovementAction = ({
@@ -21,7 +22,34 @@ export const useConfirmedMovementAction = ({
   const { runSingleFlightAsync } = useSingleFlightAsyncCommand();
 
   return useCallback(
-    async ({ dialog, run, errorTitle }: ConfirmedActionInput): Promise<void> => {
+    async ({ dialog, run, errorTitle, onExecuted }: ConfirmedActionInput): Promise<void> => {
+      if (!dialog) {
+        const result = await runSingleFlightAsync(async () => {
+          try {
+            const outcome = await run();
+            return { ok: true as const, executed: outcome !== false };
+          } catch (error) {
+            return {
+              ok: false as const,
+              error:
+                error instanceof Error
+                  ? error
+                  : new Error('No se pudo completar la acción solicitada.'),
+            };
+          }
+        });
+        if (!result) return;
+        if (!result.ok) {
+          notifyError(errorTitle, result.error.message);
+          return;
+        }
+        if (result.executed) {
+          onExecuted?.();
+        }
+        return;
+      }
+
+      let executedOutcome = true;
       const result = await runSingleFlightAsync(() =>
         runConfirmedMovementAction({
           runtime: { confirm },
@@ -32,12 +60,20 @@ export const useConfirmedMovementAction = ({
             cancelText: dialog.cancelText || 'Cancelar',
             variant: dialog.variant || 'warning',
           },
-          run,
+          run: async () => {
+            const outcome = await run();
+            executedOutcome = outcome !== false;
+          },
         })
       );
 
-      if (result && !result.ok) {
+      if (!result) return;
+      if (!result.ok) {
         notifyError(errorTitle, result.error.message);
+        return;
+      }
+      if (result.executed && executedOutcome) {
+        onExecuted?.();
       }
     },
     [confirm, notifyError, runSingleFlightAsync]

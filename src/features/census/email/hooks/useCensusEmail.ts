@@ -62,7 +62,7 @@ export const useCensusEmail = ({
   role,
   enabled = true,
 }: UseCensusEmailParams): UseCensusEmailReturn => {
-  const { confirm, alert } = useConfirmDialog();
+  const { confirm, warning, error: notifyError } = useConfirmDialog();
   const [showEmailConfig, setShowEmailConfig] = useState(false);
   const activeShowEmailConfig = enabled && showEmailConfig;
   const isAdminUser = canUseAdminMaintenanceActions(role);
@@ -132,7 +132,8 @@ export const useCensusEmail = ({
     isAdminUser,
     setStatus,
     confirm,
-    alert,
+    warning,
+    error: notifyError,
   });
 
   const sendEmail = useCallback(async () => {

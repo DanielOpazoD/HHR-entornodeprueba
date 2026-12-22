@@ -137,8 +137,8 @@ const serialized: Row[] = [
   [
     'active extra beds',
     'transaction',
-    { activeExtraBeds: ['E1'] },
-    { activeExtraBeds: ['E2'] },
+    { activeExtraBeds: ['BOX1'] },
+    { activeExtraBeds: ['BOX2'] },
     'activeExtraBeds',
   ],
 ];
@@ -404,13 +404,13 @@ describe('daily record writes under the production authority', () => {
     await configure();
     const results = await race(
       { handoffNovedadesDayShift: 'NOVEDAD A' },
-      { activeExtraBeds: ['E2'] }
+      { activeExtraBeds: ['BOX2'] }
     );
     expect(routeOf()).toBe('transaction');
     expect(results.map(item => item.status)).toEqual(['fulfilled', 'fulfilled']);
     expect(await read()).toMatchObject({
       handoffNovedadesDayShift: 'NOVEDAD A',
-      activeExtraBeds: ['E2'],
+      activeExtraBeds: ['BOX2'],
     });
   });
 
@@ -515,7 +515,7 @@ describe('daily record writes under the production authority', () => {
   });
 
   it.each<[string, DailyRecordPatch]>([
-    ['another field', { activeExtraBeds: ['E2'] }],
+    ['another field', { activeExtraBeds: ['BOX2'] }],
     ['the same value', { handoffNovedadesDayShift: 'NOVEDAD A' }],
   ])(
     'a nurse who writes %s after another device saved novedades is saved without a warning',

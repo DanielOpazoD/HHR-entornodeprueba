@@ -12,6 +12,7 @@ export interface ConfirmOptions {
   title?: string;
   message: string;
   confirmText?: string;
+  onCancelAction?: () => void;
   cancelText?: string;
   variant?: 'danger' | 'warning' | 'info';
   requireInputConfirm?: string;
@@ -23,6 +24,7 @@ export interface DialogState {
   title: string;
   message: string;
   confirmText: string;
+  onCancelAction?: () => void;
   cancelText: string;
   variant: 'danger' | 'warning' | 'info';
   isAlert: boolean;

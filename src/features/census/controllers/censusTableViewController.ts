@@ -7,7 +7,6 @@ import { buildClinicalCribScopeOwner } from '@/features/census/controllers/patie
 import type { BedTypesById, UnifiedBedRow } from '@/features/census/types/censusTableTypes';
 
 interface BuildVisibleBedsParams {
-  beds?: Record<string, PatientData> | null;
   allBeds: BedDefinition[];
   activeExtraBeds: string[];
 }
@@ -42,7 +41,6 @@ const hasVisibleClinicalCrib = (clinicalCrib: PatientData | null | undefined): b
 export const resolveVisibleExtraBedsSignature = ({
   allBeds,
   activeExtraBeds,
-  beds,
 }: BuildVisibleBedsParams): string => {
   const activeSet = activeExtraBeds.length > 0 ? new Set(activeExtraBeds) : null;
   const visibleExtraIds: string[] = [];
@@ -51,13 +49,6 @@ export const resolveVisibleExtraBedsSignature = ({
     if (!bed.isExtra) continue;
     if (activeSet?.has(bed.id)) {
       visibleExtraIds.push(bed.id);
-      continue;
-    }
-    if (bed.activationMode === 'historical') {
-      const data = beds?.[bed.id];
-      if (hasVisibleBedOccupant(data) || hasVisibleClinicalCrib(data?.clinicalCrib)) {
-        visibleExtraIds.push(bed.id);
-      }
     }
   }
 
@@ -80,7 +71,7 @@ export const buildCensusBedRows = ({ visibleBeds, beds }: BuildBedRowsParams): U
     const data = beds?.[bed.id];
     if (data && hasVisibleBedOccupant(data)) {
       rows.push({ kind: 'occupied', id: bed.id, bed, data, isSubRow: false });
-    } else if (bed.activationMode !== 'historical') {
+    } else {
       rows.push({ kind: 'empty', id: bed.id, bed });
     }
 

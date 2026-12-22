@@ -3,40 +3,17 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { CensusRegisterContent } from '@/features/census/components/CensusRegisterContent';
 import {
   closeClinicalExplorer,
   openClinicalExplorer,
 } from '@/features/census/components/clinical-explorer/clinicalExplorerStore';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
-
-const mockUseDailyRecordStatus = vi.fn();
-
-vi.mock('@/features/census/components/CensusActionsContext', () => ({
-  CensusActionsProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="census-actions-provider">{children}</div>
-  ),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  CensusMovementActionsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordStatus: () => mockUseDailyRecordStatus(),
-  useDailyRecordRecord: () => null,
-  useOptionalDailyRecordBeds: () => ({}),
-}));
-
-vi.mock('@/context/CensusContext', () => ({
-  useCensusContext: () => ({
-    dateNav: { clinicalToday: '2026-03-10', goToClinicalToday: () => {} },
-  }),
-}));
-
-vi.mock('@/features/census/components/CensusPrintHeader', () => ({
-  CensusPrintHeader: () => <div data-testid="census-print-header" />,
-}));
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
 
 vi.mock('@/features/census/components/CensusStaffHeader', () => ({
   CensusStaffHeader: ({ readOnly }: { readOnly: boolean }) => (
@@ -114,23 +91,27 @@ const baseProps = {
   onCloseBedManagerModal: vi.fn(),
 };
 
+const buildRegisterTree = (
+  props: React.ComponentProps<typeof CensusRegisterContent> = baseProps,
+  dailyRecordOverrides: Partial<DailyRecordContextType> = {}
+) => (
+  <CensusTestHarness
+    dailyRecord={createCensusTestDailyRecordValue({
+      date: props.currentDateString,
+      overrides: dailyRecordOverrides,
+    })}
+  >
+    <CensusRegisterContent {...props} />
+  </CensusTestHarness>
+);
+
 describe('CensusRegisterContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseDailyRecordStatus.mockReturnValue({
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      bootstrapPhase: 'record_ready',
-      isInitialRemoteHydrationPending: false,
-      isSaving: false,
-      hasError: false,
-      isIdle: true,
-      isSaved: false,
-    });
   });
 
   it('pauses table editing only during a sync turn and retains open drafts and sync controls', async () => {
-    render(<CensusRegisterContent {...baseProps} />);
+    render(buildRegisterTree());
     const draft = await screen.findByRole('textbox', { name: 'Borrador abierto' });
     fireEvent.change(draft, { target: { value: 'Datos pendientes' } });
     const ordinaryGate = deferred();
@@ -178,7 +159,7 @@ describe('CensusRegisterContent', () => {
   });
 
   it('does not pause another census date or restore editing when permissions are read-only', async () => {
-    const view = render(<CensusRegisterContent {...baseProps} />);
+    const view = render(buildRegisterTree());
     const gate = deferred();
     let write!: Promise<void>;
     try {
@@ -189,7 +170,7 @@ describe('CensusRegisterContent', () => {
       });
       expect(screen.getByTestId('census-table')).toHaveAttribute('data-read-only', 'false');
       view.rerender(
-        <CensusRegisterContent {...baseProps} currentDateString="2026-03-11" readOnly />
+        buildRegisterTree({ ...baseProps, currentDateString: '2026-03-11', readOnly: true })
       );
       expect(screen.getByTestId('census-table')).toHaveAttribute('data-read-only', 'true');
       await act(async () => {
@@ -205,18 +186,7 @@ describe('CensusRegisterContent', () => {
   });
 
   it('renders the primary census table before deferred secondary sections', async () => {
-    render(
-      <CensusRegisterContent
-        currentDateString="2026-03-10"
-        readOnly={false}
-        beds={{}}
-        visibleBeds={[]}
-        marginStyle={{}}
-        stats={null}
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-      />
-    );
+    render(buildRegisterTree());
 
     // Initial synchronous render: primary table present, deferred sections absent.
     expect(screen.getByTestId('census-staff-header')).toBeInTheDocument();
@@ -229,17 +199,7 @@ describe('CensusRegisterContent', () => {
   });
 
   it('wires the attention filter from the scales column header into the census table', () => {
-    const props = {
-      currentDateString: '2026-03-10',
-      readOnly: false,
-      beds: {},
-      visibleBeds: [],
-      marginStyle: {},
-      stats: null,
-      showBedManagerModal: false,
-      onCloseBedManagerModal: vi.fn(),
-    };
-    const { rerender } = render(<CensusRegisterContent {...props} />);
+    const { rerender } = render(buildRegisterTree());
 
     expect(screen.getByTestId('census-table')).toHaveAttribute('data-attention-filter', 'all');
 
@@ -252,7 +212,7 @@ describe('CensusRegisterContent', () => {
     );
     expect(screen.getByTestId('census-table')).toHaveAttribute('data-attention-filter', 'scale');
 
-    rerender(<CensusRegisterContent {...props} currentDateString="2026-03-11" />);
+    rerender(buildRegisterTree({ ...baseProps, currentDateString: '2026-03-11' }));
     expect(screen.getByTestId('census-attention-filter-scale')).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -260,29 +220,7 @@ describe('CensusRegisterContent', () => {
   });
 
   it('keeps remote reconciliation as internal state without adding a visible banner', () => {
-    mockUseDailyRecordStatus.mockReturnValue({
-      syncStatus: 'idle',
-      lastSyncTime: null,
-      bootstrapPhase: 'remote_record_bootstrapping',
-      isInitialRemoteHydrationPending: true,
-      isSaving: false,
-      hasError: false,
-      isIdle: true,
-      isSaved: false,
-    });
-
-    render(
-      <CensusRegisterContent
-        currentDateString="2026-03-10"
-        readOnly={false}
-        beds={{}}
-        visibleBeds={[]}
-        marginStyle={{}}
-        stats={null}
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-      />
-    );
+    render(buildRegisterTree(baseProps, { bootstrapPhase: 'remote_record_bootstrapping' }));
 
     expect(screen.queryByTestId('census-operational-state-banner')).not.toBeInTheDocument();
     expect(screen.queryByText('Reconciliando Firebase')).not.toBeInTheDocument();
@@ -290,36 +228,13 @@ describe('CensusRegisterContent', () => {
   });
 
   it('does not show the operational banner once the census is remote-confirmed', () => {
-    render(
-      <CensusRegisterContent
-        currentDateString="2026-03-10"
-        readOnly={false}
-        beds={{}}
-        visibleBeds={[]}
-        marginStyle={{}}
-        stats={null}
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-      />
-    );
+    render(buildRegisterTree());
 
     expect(screen.queryByTestId('census-operational-state-banner')).not.toBeInTheDocument();
   });
 
   it('does not schedule secondary sections for specialist access', async () => {
-    render(
-      <CensusRegisterContent
-        currentDateString="2026-03-10"
-        readOnly={false}
-        beds={{}}
-        visibleBeds={[]}
-        marginStyle={{}}
-        stats={null}
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-        accessProfile="specialist"
-      />
-    );
+    render(buildRegisterTree({ ...baseProps, accessProfile: 'specialist' }));
 
     expect(screen.getByTestId('census-table')).toBeInTheDocument();
 
@@ -330,8 +245,9 @@ describe('CensusRegisterContent', () => {
       expect(screen.queryByTestId('census-register-sections-loading')).not.toBeInTheDocument();
     });
   });
+
   it('opens the explorer at once with its way back, closes during the load and shows its body once the module arrives', async () => {
-    render(<CensusRegisterContent {...baseProps} />);
+    render(buildRegisterTree());
     try {
       act(() => openClinicalExplorer({ censusDate: baseProps.currentDateString, bedId: 'R1' }));
       expect(screen.getByRole('button', { name: 'Volver al censo' })).toHaveFocus();

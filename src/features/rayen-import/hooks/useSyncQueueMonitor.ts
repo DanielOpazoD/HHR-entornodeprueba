@@ -16,7 +16,7 @@ import {
   hasSyncQueueIssues,
   type SyncQueueOperation,
   type SyncQueueStats,
-} from '@/features/rayen-import/hooks/syncQueueMonitorController';
+} from '@/features/rayen-import/workflow/syncQueueMonitorController';
 
 export const SYNC_QUEUE_POLL_INTERVAL_MS = 4000;
 

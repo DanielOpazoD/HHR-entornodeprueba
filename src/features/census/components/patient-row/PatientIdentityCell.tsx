@@ -17,7 +17,7 @@ import { DebouncedInput } from '@/components/ui/DebouncedInput';
 import {
   isValidPatientAgeInput,
   isValidPatientNameInput,
-} from '@/features/census/validation/inputSchemas';
+} from '@/features/census/domain/inputSchemas';
 import { isValidRut } from '@/utils/rutUtils';
 import { formatAge } from '@/utils/ageDisplayUtils';
 import { parseTimeMinutes } from '@/utils/clinicalDayUtils';

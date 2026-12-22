@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { deliverCensusEmail } from '@/features/census/email/controllers/censusEmailDeliveryRuntime';
 
 const executeSend = vi.hoisted(() => vi.fn());
@@ -24,7 +25,8 @@ const createParams = () => ({
   isAdminUser: true,
   setStatus: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
-  alert: vi.fn(),
+  warning: vi.fn(),
+  error: vi.fn(),
   latestContext: { current: { record: null, currentDateString: '2026-07-04' } },
 });
 
@@ -37,9 +39,9 @@ describe('census email delivery runtime', () => {
     await deliverCensusEmail(params);
     expect(params.confirm).not.toHaveBeenCalled();
     expect(executeSend).not.toHaveBeenCalled();
-    expect(params.alert).toHaveBeenCalledWith(
-      expect.stringContaining('inválidos'),
-      'Revisa los destinatarios'
+    expect(params.warning).toHaveBeenCalledWith(
+      'Revisa los destinatarios',
+      expect.stringContaining('inválidos')
     );
   });
 
@@ -51,15 +53,50 @@ describe('census email delivery runtime', () => {
     expect(params.setStatus).not.toHaveBeenCalled();
   });
 
+  it.each(['confirmación', 'envío'])(
+    'descarta respuestas de otra sesión en la fase de %s',
+    async stage => {
+      const params = createParams();
+      try {
+        if (stage === 'confirmación') {
+          params.confirm.mockImplementationOnce(async () => {
+            setSessionGeneration('synthetic-next');
+            return true;
+          });
+        } else {
+          executeSend.mockImplementationOnce(async () => {
+            setSessionGeneration('synthetic-next');
+            return {
+              status: 'failed',
+              issues: [{ code: 'delivery_unconfirmed', message: 'Sin respuesta' }],
+            };
+          });
+        }
+        await deliverCensusEmail(params);
+        expect(executeSend).toHaveBeenCalledTimes(stage === 'confirmación' ? 0 : 1);
+        expect(params.setStatus.mock.calls).toEqual(stage === 'confirmación' ? [] : [['loading']]);
+        expect(params.warning).not.toHaveBeenCalled();
+        expect(params.error).not.toHaveBeenCalled();
+        params.confirm.mockResolvedValueOnce(false);
+        await deliverCensusEmail(params);
+        expect(params.confirm).toHaveBeenLastCalledWith(
+          expect.objectContaining({ confirmText: 'Aceptar' })
+        );
+      } finally {
+        setSessionGeneration(null);
+      }
+    }
+  );
+
   it('blocks a date change while confirming', async () => {
     const params = createParams();
     params.latestContext.current = { record: null, currentDateString: '2026-07-05' };
     await deliverCensusEmail(params);
     expect(executeSend).not.toHaveBeenCalled();
     expect(params.setStatus).toHaveBeenCalledWith('error', expect.any(String));
-    expect(params.alert).toHaveBeenCalledWith(
-      expect.stringContaining('cambió de fecha'),
-      'Envío bloqueado'
+    expect(params.warning).toHaveBeenCalledWith(
+      'Envío bloqueado',
+      expect.stringContaining('cambió de fecha')
     );
   });
 
@@ -98,7 +135,7 @@ describe('census email delivery runtime', () => {
       expect.objectContaining({ currentDateString: '2026-07-04' })
     );
     expect(params.setStatus.mock.calls).toEqual([['loading'], ['error', 'Fallo sintético']]);
-    expect(params.alert).toHaveBeenCalledWith('Fallo sintético', 'Error al enviar');
+    expect(params.error).toHaveBeenCalledWith('Error al enviar', 'Fallo sintético');
   });
 
   it('reports a successful delivery without warnings', async () => {
@@ -106,7 +143,8 @@ describe('census email delivery runtime', () => {
     const params = createParams();
     await deliverCensusEmail(params);
     expect(params.setStatus.mock.calls).toEqual([['loading'], ['success']]);
-    expect(params.alert).not.toHaveBeenCalled();
+    expect(params.warning).not.toHaveBeenCalled();
+    expect(params.error).not.toHaveBeenCalled();
   });
   it.each(['partial', 'degraded'])(
     'keeps %s delivery successful and shows the safe warning',
@@ -118,9 +156,9 @@ describe('census email delivery runtime', () => {
       const params = createParams();
       await deliverCensusEmail(params);
       expect(params.setStatus).toHaveBeenLastCalledWith('success');
-      expect(params.alert).toHaveBeenCalledWith(
-        'Respaldo pendiente',
-        'Envío completado con advertencias'
+      expect(params.warning).toHaveBeenCalledWith(
+        'Envío completado con advertencias',
+        'Respaldo pendiente'
       );
     }
   );
@@ -132,6 +170,6 @@ describe('census email delivery runtime', () => {
     const params = { ...createParams(), testModeEnabled: true, testRecipient: 'test@example.com' };
     await deliverCensusEmail(params);
     expect(params.setStatus).toHaveBeenLastCalledWith('error', 'Revisar correo');
-    expect(params.alert).toHaveBeenCalledWith('Revisar correo', 'Modo prueba');
+    expect(params.warning).toHaveBeenCalledWith('Modo prueba', 'Revisar correo');
   });
 });

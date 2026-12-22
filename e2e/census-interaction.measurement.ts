@@ -17,7 +17,8 @@ if (!Number.isInteger(samplesPerAction) || samplesPerAction < 3) {
 
 const record = buildCanonicalE2ERecord(date);
 const beds = record.beds as Record<string, Record<string, unknown>>;
-const occupiedBedIds = Object.keys(beds).filter(id => !id.startsWith('E') || id === 'E1');
+beds.BOX1 = { ...beds.R1, id: 'BOX1', bedId: 'BOX1' };
+const occupiedBedIds = Object.keys(beds);
 const cribBedIds = ['H6C1', 'H6C2'];
 if (occupiedBedIds.length !== 19) throw new Error('Full census fixture must have 19 main rows');
 for (const [index, bedId] of occupiedBedIds.entries()) {
@@ -69,7 +70,7 @@ for (const bedId of cribBedIds) {
     vitalSigns: undefined,
   };
 }
-record.activeExtraBeds = ['E1'];
+record.activeExtraBeds = ['BOX1'];
 
 async function isolate(context: BrowserContext) {
   const firebase = {

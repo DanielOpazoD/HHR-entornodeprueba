@@ -1,6 +1,6 @@
 import type { PatientData } from '@/types/domain/patient';
 
-import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
+import { PatientInputSchema } from '@/features/census/domain/inputSchemas';
 import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
 
 interface ResolvePatientInputCellsLockParams {

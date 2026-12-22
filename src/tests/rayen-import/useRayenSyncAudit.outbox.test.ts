@@ -13,7 +13,7 @@ import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { readDailyRecordQueueState } from '@/services/storage/sync/dailyRecordSyncQueueReadService';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { getLocalForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';
-import { createRayenCensusDiffApplication } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
+import { createRayenCensusDiffApplication } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { QueryClient } from '@tanstack/react-query';
 import { server } from '../services/repositories/dailyRecordWriteResultParityServer.test-support';

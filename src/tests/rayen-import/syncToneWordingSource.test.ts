@@ -150,6 +150,7 @@ describe('sync box source wording', () => {
   it('keeps breakdown words and raw technical phrases out of every text the box and its hooks write', () => {
     const files = [
       ...sourceFiles(path.join(FEATURE, 'hooks')),
+      ...sourceFiles(path.join(FEATURE, 'workflow')),
       ...DOMAIN_FEEDING_BOX.map(file => path.join(FEATURE, 'domain', file)),
       ...boxComponentFiles([...DIALOGS, ...ADMIN_TECHNICAL]),
     ];

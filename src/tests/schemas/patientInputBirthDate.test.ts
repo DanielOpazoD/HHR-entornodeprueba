@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { PatientInputSchema } from '@/features/census/validation/inputSchemas';
+import { PatientInputSchema } from '@/features/census/domain/inputSchemas';
 
 const ZONES = [
   'UTC',

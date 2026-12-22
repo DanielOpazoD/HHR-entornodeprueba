@@ -11,13 +11,11 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import {
-  defaultWoundCareConsentPort,
-  defaultWoundCareStoragePort,
-} from '@/features/wound-care/use-cases/woundCarePort';
 import type { WoundCareAuditActor, WoundCareConsent } from '@/features/wound-care/types/woundCare';
 import {
   buildConsentStoragePath,
+  defaultWoundCareConsentPort,
+  defaultWoundCareStoragePort,
   extractFileExtension,
   generateId,
   type EpisodeContext,

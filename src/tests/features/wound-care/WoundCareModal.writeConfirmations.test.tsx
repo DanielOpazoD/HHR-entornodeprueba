@@ -21,7 +21,7 @@ import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/typ
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
-} from '@/features/wound-care/use-cases/woundCarePort';
+} from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 
 const uploadPhotoUseCaseMock = vi.fn();
 const uploadConsentUseCaseMock = vi.fn();
@@ -45,7 +45,10 @@ vi.mock('@/constants/firestorePaths', () => ({
   getActiveHospitalId: () => 'hanga-roa',
 }));
 
-vi.mock('@/features/wound-care/use-cases/woundCarePort', () => ({
+vi.mock('@/features/wound-care/use-cases/woundCareUseCaseHelpers', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/wound-care/use-cases/woundCareUseCaseHelpers')
+  >()),
   defaultWoundCarePhotoPort: {
     listByPatientRut: (...args: unknown[]) => listPhotosByPatientRutMock(...args),
   } as unknown as WoundCarePhotoPort,

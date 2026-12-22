@@ -167,9 +167,9 @@ export const usePatientDischarges = (
   const undoDischarge: UndoDischargeAction = useCallback(
     id => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const discharge = selectDischargeUndoMovement(currentRecord, id);
-      void executeMovementUndo({
+      return executeMovementUndo({
         kind: 'discharge',
         movement: discharge,
         record: currentRecord,
@@ -194,6 +194,7 @@ export const usePatientDischarges = (
           }),
       }).catch(error => {
         logDischargePersistenceFailure('undo', error);
+        return false;
       });
     },
     [executeMovementUndo, logDischargeUndoEntry, recordRef]

@@ -7,25 +7,25 @@ import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusI
 import type { RayenSyncBundle } from '@/features/rayen-import/contracts/rayenSnapshot';
 import type { ApplyResult, SkippedOp } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { RayenImportState } from '@/features/rayen-import/hooks/rayenImportState';
+import type { RayenImportState } from '@/features/rayen-import/workflow/rayenImportState';
 import {
   RayenHistoricalCorrectionAfterCommitError,
   RayenStructuralPlanChangedError,
   type ConfirmedRayenImportResult,
-} from '@/features/rayen-import/hooks/confirmRayenImport';
-import type { ApplyRayenCensusDiff } from '@/features/rayen-import/hooks/rayenCensusDiffApplication';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
+} from '@/features/rayen-import/workflow/confirmRayenImport';
+import type { ApplyRayenCensusDiff } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
+import type { PreparedRayenSyncContext } from '@/features/rayen-import/workflow/rayenSyncTemporalContext';
 import {
   RAYEN_SYNC_TIME_ZONE,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   stepRayenSyncExecution,
   type RayenSyncRunRegistry,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
 import { RayenPlanningStop } from '@/features/rayen-import/domain/rayenPlanningStop';
-import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/workflow/rayenSnapshotPreview';
 import { useTreatingPhysicianCatalogSync } from '@/features/rayen-import/hooks/useTreatingPhysicianCatalogSync';
 import { createMockDailyRecordRepositoryPort } from '@/tests/factories/dailyRecordPortMocks';
 
@@ -36,12 +36,12 @@ const mocks = vi.hoisted(() => ({
   prepareRayenStructuralPlan: vi.fn(),
 }));
 
-vi.mock('@/features/rayen-import/hooks/confirmRayenImport', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/rayen-import/hooks/confirmRayenImport')>()),
+vi.mock('@/features/rayen-import/workflow/confirmRayenImport', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/rayen-import/workflow/confirmRayenImport')>()),
   applyConfirmedRayenImport: mocks.applyConfirmedRayenImport,
 }));
 
-vi.mock('@/features/rayen-import/hooks/prepareRayenStructuralPlan', () => ({
+vi.mock('@/features/rayen-import/workflow/prepareRayenStructuralPlan', () => ({
   prepareRayenStructuralPlan: mocks.prepareRayenStructuralPlan,
 }));
 
@@ -50,23 +50,26 @@ vi.mock('@/hooks/useStaffQuery', () => ({
   useSaveProfessionalsMutation: () => ({ mutate: mocks.savePhysicians }),
 }));
 
-vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation')
-  >()),
-  createRayenPlanningMetrics: () => ({
-    reconciliationStartedAt: Date.now(),
-    counters: { requests: 0, cacheHits: 0, timeouts: 0 },
-    measureEvidence: async <T>(operation: () => Promise<T>) => operation(),
-    getHistoricalEvidenceMs: () => 0,
-  }),
-  prepareRayenSnapshotEvidence: () =>
-    mocks.validateEvidence() ?? {
-      valid: true,
-      isHistoricalDay: false,
-      reportDate: '2026-08-25',
-    },
-}));
+vi.mock(
+  '@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation')
+    >()),
+    createRayenPlanningMetrics: () => ({
+      reconciliationStartedAt: Date.now(),
+      counters: { requests: 0, cacheHits: 0, timeouts: 0 },
+      measureEvidence: async <T>(operation: () => Promise<T>) => operation(),
+      getHistoricalEvidenceMs: () => 0,
+    }),
+    prepareRayenSnapshotEvidence: () =>
+      mocks.validateEvidence() ?? {
+        valid: true,
+        isHistoricalDay: false,
+        reportDate: '2026-08-25',
+      },
+  })
+);
 
 const record = {
   date: '2026-08-25',

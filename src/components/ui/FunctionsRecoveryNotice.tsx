@@ -5,7 +5,6 @@ import {
   getModuleReloadReason,
   subscribeModuleRecovery,
 } from '@/services/runtime/moduleReloadRecovery';
-import { AUTH_UI_COPY } from '@/services/auth/authUiCopy';
 
 export default function FunctionsRecoveryNotice() {
   const needsReload = useSyncExternalStore(subscribeModuleRecovery, getModuleReloadReason);
@@ -93,11 +92,7 @@ function FunctionsRecoveryBanner({ warmFunctions }: { warmFunctions: () => Promi
       <button
         type="button"
         className="underline"
-        onClick={() => {
-          if (defaultBrowserWindowRuntime.confirm(AUTH_UI_COPY.reloadApplicationConfirm)) {
-            defaultBrowserWindowRuntime.reload();
-          }
-        }}
+        onClick={() => defaultBrowserWindowRuntime.reload()}
       >
         Recargar aplicación
       </button>

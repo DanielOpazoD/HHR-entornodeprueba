@@ -126,7 +126,7 @@ describe('bedManagerGridItemsController', () => {
 
       const r1 = items.find(item => item.id === 'R1');
       const r2 = items.find(item => item.id === 'R2');
-      const e1 = items.find(item => item.id === 'E1');
+      const box1 = items.find(item => item.id === 'BOX1');
 
       expect(r1).toEqual({
         id: 'R1',
@@ -141,7 +141,7 @@ describe('bedManagerGridItemsController', () => {
         isOccupied: true,
       });
       expect(items.find(item => item.id === 'R3')?.isOccupied).toBe(false);
-      expect(e1).toBeUndefined();
+      expect(box1).toBeUndefined();
     });
   });
 });

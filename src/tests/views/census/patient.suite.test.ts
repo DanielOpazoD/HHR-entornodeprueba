@@ -318,7 +318,6 @@ describe('patientBedConfigSectionsController', () => {
   ) => {
     const bed = BEDS.find(candidate => candidate.id === bedId);
     if (!bed) throw new Error(`Unknown bed ${bedId}`);
-    const onTextChange = vi.fn(() => vi.fn());
 
     const sections = buildPatientBedConfigSections({
       props: {
@@ -331,7 +330,6 @@ describe('patientBedConfigSectionsController', () => {
         isCunaMode: options.isCunaMode ?? false,
         onToggleCompanion: vi.fn(),
         onToggleClinicalCrib: vi.fn(),
-        onTextChange,
         onUpdateClinicalCrib: vi.fn(),
         readOnly: false,
       },
@@ -352,7 +350,7 @@ describe('patientBedConfigSectionsController', () => {
       },
     });
 
-    return { sections, onTextChange };
+    return { sections };
   };
 
   describe('patientBedConfigSectionsController', () => {
@@ -361,9 +359,7 @@ describe('patientBedConfigSectionsController', () => {
       expect(sections.display.bedName).toBe('C-R3');
       expect(sections.display.showCunaIcon).toBe(false);
     });
-    it('builds display, menu and extra location bindings from bed config state', () => {
-      const onTextChange = vi.fn(() => vi.fn());
-
+    it('builds display and menu bindings from bed config state', () => {
       const sections = buildPatientBedConfigSections({
         props: {
           bed: { ...BEDS[0], isExtra: true },
@@ -375,7 +371,6 @@ describe('patientBedConfigSectionsController', () => {
           isCunaMode: false,
           onToggleCompanion: vi.fn(),
           onToggleClinicalCrib: vi.fn(),
-          onTextChange,
           onUpdateClinicalCrib: vi.fn(),
           readOnly: false,
           align: 'bottom',
@@ -408,26 +403,7 @@ describe('patientBedConfigSectionsController', () => {
       expect(sections.display.daysHospitalized).toBe(3);
       expect(sections.menu.align).toBe('bottom');
       expect(sections.menu.showLegacyCompanionCleanup).toBe(true);
-      expect(sections.extraLocation.shouldRender).toBe(true);
-      expect(sections.extraLocation.value).toBe('Sala Norte');
-      expect(onTextChange).toHaveBeenCalledWith('location');
     });
-
-    it('keeps the manual location editor for regular extra beds', () => {
-      const { sections } = buildSections('E1', { isExtra: true, location: 'UEA / B1' });
-
-      expect(sections.extraLocation.shouldRender).toBe(true);
-      expect(sections.extraLocation.value).toBe('UEA / B1');
-    });
-
-    it.each(['BOX1', 'BOX2', 'BOX3'])(
-      'hides the manual location editor on the Rayen-managed box UEA bed %s',
-      bedId => {
-        const { sections } = buildSections(bedId, { isExtra: true, location: 'AMQI / B1UEA' });
-
-        expect(sections.extraLocation.shouldRender).toBe(false);
-      }
-    );
   });
 });
 

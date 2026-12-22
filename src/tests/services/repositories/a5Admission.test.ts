@@ -5,7 +5,7 @@ import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import * as readService from '@/services/repositories/dailyRecordRepositoryReadService';
-import * as patchPreparation from '@/services/repositories/dailyRecordPatchPersistenceController';
+import * as patchPreparation from '@/services/repositories/dailyRecordPersistencePreparation';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';

@@ -49,7 +49,8 @@ const setup = (completed = true) => {
     isAdminUser: true,
     setStatus: vi.fn(),
     confirm: vi.fn().mockResolvedValue(true),
-    alert: vi.fn().mockResolvedValue(undefined),
+    error: vi.fn(),
+    warning: vi.fn(),
   };
   return { params, ...renderHook(useCensusEmailDeliveryActions, { initialProps: params }) };
 };
@@ -66,6 +67,10 @@ describe('UPC email confirmation gate', () => {
     const { result, params } = setup(false);
     await act(() => result.current.sendEmail());
     expect(params.confirm).not.toHaveBeenCalled();
+    expect(params.warning).toHaveBeenCalledWith(
+      'Evaluación UPC pendiente',
+      expect.stringContaining('R1')
+    );
     expect(params.setStatus).toHaveBeenCalledWith('error', expect.stringContaining('R1'));
     expect(execute).not.toHaveBeenCalled();
   });
@@ -95,6 +100,7 @@ describe('UPC email confirmation gate', () => {
       });
       expect(execute).not.toHaveBeenCalled();
       expect(params.setStatus).toHaveBeenCalledWith('error', expect.any(String));
+      expect(params.warning).toHaveBeenCalledWith('Envío bloqueado', expect.any(String));
     }
   );
   it('ignores a double activation and allows a deliberate retry after cancelling', async () => {

@@ -1,92 +1,28 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
-import type {
-  LocalRecordAdmissionCandidate,
-  LocalRecordBase,
-} from '@/services/storage/indexeddb/indexedDbRecordService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import {
-  buildPatient,
-  buildRecord,
-} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
-import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
+import './dailyRecordWriteServiceTestSupport';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  captureLocalRecordBase: async (date: string) => ({
-    kind: 'stored',
-    record: await getRecordFromIndexedDB(date),
-  }),
-  inspectLocalRecordAdmission: async (_date: string, base: LocalRecordBase) => ({
-    status: 'admitted',
-    record: base.kind === 'stored' ? base.record : null,
-  }),
-  admitLocalRecords: vi.fn(async (candidates: readonly LocalRecordAdmissionCandidate[]) =>
-    candidates.map(candidate => ({
-      date: candidate.record.date,
-      status: 'admitted',
-      record: candidate.record,
-    }))
-  ),
-  getRecordForDateStrict: vi.fn(),
-  saveRecord: vi.fn(),
-  saveRecordStrict: vi.fn(record =>
-    Promise.resolve({
-      ok: true,
-      operation: 'save',
-      store: 'indexeddb',
-      dates: [record.date],
-    })
-  ),
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestoreDetailed: vi
-    .fn()
-    .mockResolvedValue({ status: 'missing', serverConfirmed: false, record: null }),
-  getRecordFromFirestore: vi.fn(),
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  saveRecordToFirestore: vi.fn(),
-  updateRecordPartial: vi.fn(),
-}));
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn(),
-  adoptAuthoritativeDailyRecordAtomically: vi.fn(async (record: DailyRecord) => ({
-    status: 'adopted',
-    record,
-  })),
-  isRetryableSyncError: vi.fn(),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn(),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
-  },
-}));
+import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
+import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
   getRecordForDateStrict as getRecordFromIndexedDB,
   saveRecordStrict as saveToIndexedDB,
 } from '@/services/storage/indexeddb/indexedDbRecordService';
-import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
-import { updateRecordPartial as updateRecordPartialToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import {
   ackDailyRecordSyncTask,
   adoptAuthoritativeDailyRecordAtomically,
   queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask,
 } from '@/services/storage/sync';
 import { asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+import {
+  buildPatient,
+  buildRecord,
+} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
+
 const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
   expect.objectContaining({
     syncContract: expect.objectContaining({
@@ -95,6 +31,7 @@ const expectSyncContract = (expectedVersion: string, changedPaths: string[]) =>
       recordRevision: expect.any(String),
     }),
   });
+
 describe('dailyRecordRepositoryWriteService explicit base records', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -132,6 +69,7 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
       expectSyncContract('2026-02-18T09:30:00.000Z', ['beds.R2.patientName'])
     );
   });
+
   it('persists clinical fields and device removals from a visible base when local cache is missing', async () => {
     const hydratedBase = buildRecord('2026-02-18');
     hydratedBase.lastUpdated = '2026-02-18T09:45:00.000Z';
@@ -171,6 +109,7 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
       ])
     );
   });
+
   it('persists venous access device edits from a visible base when local cache is missing', async () => {
     const hydratedBase = buildRecord('2026-02-18');
     hydratedBase.lastUpdated = '2026-02-18T09:40:00.000Z';
@@ -319,6 +258,7 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
       expectSyncContract('2026-02-18T10:00:00.000Z', ['transfers', 'beds.NEO2'])
     );
   });
+
   it('persists CMA movement patches and leaves the source bed available from a visible base', async () => {
     const hydratedBase = buildRecord('2026-02-18');
     hydratedBase.lastUpdated = '2026-02-18T10:10:00.000Z';
@@ -378,6 +318,7 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
       expectSyncContract('2026-02-18T10:10:00.000Z', ['cma', 'beds.NEO1'])
     );
   });
+
   it('marks a movement reclassification for transactional CAS persistence', async () => {
     const hydratedBase = buildRecord('2026-02-18');
     hydratedBase.lastUpdated = '2026-02-18T10:20:00.000Z';
@@ -457,6 +398,7 @@ describe('dailyRecordRepositoryWriteService explicit base records', () => {
     );
     expect(saveToIndexedDB).not.toHaveBeenCalled();
   });
+
   it('persists explicit remote-first patches before local cache without queuing a stale retry', async () => {
     const hydratedBase = buildRecord('2026-02-13');
     hydratedBase.lastUpdated = '2026-02-13T08:00:00.000Z';

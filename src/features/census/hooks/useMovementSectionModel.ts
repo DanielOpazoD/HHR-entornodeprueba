@@ -5,9 +5,11 @@ import { useMovementSectionActions } from './useMovementSectionActions';
 
 interface UseMovementSectionModelParams<TItem> {
   items: TItem[] | null | undefined;
-  undoDialog: ControllerConfirmDescriptor;
+  undoDialog?: ControllerConfirmDescriptor;
   undoErrorTitle: string;
-  onUndo: (id: string) => void | Promise<void>;
+  undoSuccessTitle?: string;
+  undoSuccessMessage?: string;
+  onUndo: (id: string) => void | boolean | Promise<void | boolean>;
   deleteDialog: ControllerConfirmDescriptor;
   deleteErrorTitle: string;
   onDelete: (id: string) => void | Promise<void>;
@@ -22,6 +24,8 @@ export const useMovementSectionModel = <TItem>({
   items,
   undoDialog,
   undoErrorTitle,
+  undoSuccessTitle,
+  undoSuccessMessage,
   onUndo,
   deleteDialog,
   deleteErrorTitle,
@@ -31,6 +35,8 @@ export const useMovementSectionModel = <TItem>({
   const actions = useMovementSectionActions({
     undoDialog,
     undoErrorTitle,
+    undoSuccessTitle,
+    undoSuccessMessage,
     onUndo,
     deleteDialog,
     deleteErrorTitle,

@@ -71,7 +71,7 @@ const facts = (saved: DailyRecord, diff: ReturnType<typeof applyEgresoReport>) =
   conflicts: diff.conflicts.map(c => c.reason),
   occupied: Boolean(saved.beds.R2?.patientName),
 });
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 it.each([
   ['2026-11-31', false],
   ['2026-11-31', true],

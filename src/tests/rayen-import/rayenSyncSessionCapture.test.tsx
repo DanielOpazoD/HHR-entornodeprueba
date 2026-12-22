@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRayenSyncAudit } from '@/features/rayen-import/hooks/useRayenSyncAudit';
-import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/hooks/rayenSyncPersistenceQueue';
+import { createRayenSyncPersistenceQueue } from '@/features/rayen-import/workflow/rayenSyncPersistenceQueue';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';

@@ -26,8 +26,8 @@ import {
 } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
 import { reportPredatesAdmission } from '@/features/rayen-import/domain/egresoReportPolicy';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { migrateLegacyDataWithReport } from '@/services/repositories/dataMigration';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

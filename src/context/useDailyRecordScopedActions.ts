@@ -11,6 +11,7 @@ export const useDailyRecordDayActions = () =>
   useRequiredDailyValue(DayActionsContext, 'useDailyRecordDayActions');
 export const useDailyRecordBedActions = () =>
   useRequiredDailyValue(BedActionsContext, 'useDailyRecordBedActions');
+export const useOptionalDailyRecordBedActions = () => useContext(BedActionsContext);
 export const useDailyRecordPersistenceActions = () =>
   useRequiredDailyValue(PersistenceActionsContext, 'useDailyRecordPersistenceActions');
 

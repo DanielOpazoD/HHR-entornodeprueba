@@ -42,7 +42,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
             />
           </tr>
@@ -85,7 +84,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
               readOnly
             />
@@ -122,7 +120,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
               readOnly
             />
@@ -132,39 +129,6 @@ describe('PatientBedConfig', () => {
     );
 
     expect(screen.queryByPlaceholderText('Ubicación')).toBeNull();
-  });
-
-  it('keeps the amber location editor on regular extra beds', () => {
-    const extraBed = BEDS.find(bed => bed.id === 'E1');
-    if (!extraBed) throw new Error('E1 bed definition is missing');
-
-    render(
-      <table>
-        <tbody>
-          <tr>
-            <PatientBedConfig
-              bed={{ ...extraBed, isExtra: true }}
-              data={DataFactory.createMockPatient('E1', {
-                patientName: 'Paciente Extra',
-                location: 'UEA / E1',
-              })}
-              currentDateString="2026-07-25"
-              isBlocked={false}
-              hasCompanion={false}
-              hasClinicalCrib={false}
-              isCunaMode={false}
-              onToggleMode={vi.fn()}
-              onToggleCompanion={vi.fn()}
-              onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
-              onUpdateClinicalCrib={vi.fn()}
-            />
-          </tr>
-        </tbody>
-      </table>
-    );
-
-    expect(screen.getByPlaceholderText('Ubicación')).toHaveValue('UEA / E1');
   });
 
   it('marks the bed when Eloísa already registered the medical discharge', () => {
@@ -192,7 +156,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
             />
           </tr>
@@ -227,7 +190,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
             />
           </tr>
@@ -263,7 +225,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
             />
           </tr>
@@ -323,7 +284,6 @@ describe('PatientBedConfig', () => {
               onToggleMode={vi.fn()}
               onToggleCompanion={vi.fn()}
               onToggleClinicalCrib={vi.fn()}
-              onTextChange={() => vi.fn()}
               onUpdateClinicalCrib={vi.fn()}
             />
           </tr>

@@ -1,107 +1,26 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
-import type {
-  LocalRecordAdmissionCandidate,
-  LocalRecordBase,
-} from '@/services/storage/indexeddb/indexedDbRecordService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { PatientStatus } from '@/types/domain/patientClassification';
-import {
-  buildPatient,
-  buildRecord,
-} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  captureLocalRecordBase: async (date: string) => ({
-    kind: 'stored',
-    record: await getRecordFromIndexedDB(date),
-  }),
-  inspectLocalRecordAdmission: async (_date: string, base: LocalRecordBase) => ({
-    status: 'admitted',
-    record: base.kind === 'stored' ? base.record : null,
-  }),
-  admitLocalRecords: vi.fn(async (candidates: readonly LocalRecordAdmissionCandidate[]) =>
-    candidates.map(candidate => ({
-      date: candidate.record.date,
-      status: 'admitted',
-      record: candidate.record,
-    }))
-  ),
-  getRecordForDateStrict: vi.fn(),
-  saveRecord: vi.fn(),
-  saveRecordStrict: vi.fn(record =>
-    Promise.resolve({
-      ok: true,
-      operation: 'save',
-      store: 'indexeddb',
-      dates: [record.date],
-    })
-  ),
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestoreDetailed: vi
-    .fn()
-    .mockResolvedValue({ status: 'missing', serverConfirmed: false, record: null }),
-  getRecordFromFirestore: vi.fn(),
-}));
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  saveRecordToFirestore: vi.fn(),
-  updateRecordPartial: vi.fn(),
-}));
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn().mockResolvedValue(true),
-  isRetryableSyncError: vi.fn(),
-  queueSyncTask: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn().mockResolvedValue({
-    accepted: true,
-    mode: 'created',
-    pendingTasks: 1,
-    maxPendingTasks: 1000,
-  }),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
+import './dailyRecordWriteServiceTestSupport';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
 import {
   save,
   saveDetailed,
   updatePartial,
   updatePartialDetailed,
 } from '@/services/repositories/dailyRecordRepositoryWriteService';
-import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
+import { logRepositoryConflictAutoMerged } from '@/services/repositories/ports/repositoryAuditPort';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';
 import {
   saveRecordToFirestore,
   updateRecordPartial as updateRecordPartialToFirestore,
 } from '@/services/storage/firestore/firestoreRecordWrites';
+import { getRecordForDateStrict as getRecordFromIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
 import { queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask } from '@/services/storage/sync';
-import { logRepositoryConflictAutoMerged } from '@/services/repositories/ports/repositoryAuditPort';
+import {
+  buildPatient,
+  buildRecord,
+} from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { PatientStatus } from '@/types/domain/patientClassification';
 
 describe('dailyRecordRepositoryWriteService concurrency auto-merge', () => {
   beforeEach(() => {
@@ -408,9 +327,6 @@ describe('dailyRecordRepositoryWriteService concurrency auto-merge', () => {
     concurrencyError.name = 'ConcurrencyError';
 
     vi.mocked(getRecordFromIndexedDB).mockResolvedValueOnce(current);
-    // El remoto no tocó las camas del patch, así que primero corre el retry
-    // re-basado; sólo cuando ese segundo intento también pierde el CAS se
-    // degrada a la recuperación por auto-merge.
     vi.mocked(updateRecordPartialToFirestore)
       .mockRejectedValueOnce(concurrencyError)
       .mockRejectedValueOnce(concurrencyError);

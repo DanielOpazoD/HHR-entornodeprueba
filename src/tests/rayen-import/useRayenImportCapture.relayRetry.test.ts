@@ -3,7 +3,7 @@ import { setSessionGeneration } from '@/services/session/sessionStorageTransitio
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import type { PreparedRayenSyncContext } from '@/features/rayen-import/hooks/rayenSyncTemporalContext';
+import type { PreparedRayenSyncContext } from '@/features/rayen-import/workflow/rayenSyncTemporalContext';
 import { useRayenImportCapture } from '@/features/rayen-import/hooks/useRayenImportCapture';
 import {
   GESTION_CAMAS_CAPTURE_RETRY_DELAY_MS,

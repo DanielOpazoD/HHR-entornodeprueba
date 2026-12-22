@@ -2,6 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenSyncHistoryModal';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 
 const state = vi.hoisted(() => ({ imports: 0 }));
 vi.mock('@/features/rayen-import/components/RayenSyncTechnicalMetricsPanel', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/features/rayen-import/components/RayenSyncTechnicalMetricsPanel', () 
 }));
 
 it('loads metrics on expansion and offers explicit recovery while preserving the history', async () => {
+  const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
   const confirmReload = vi.spyOn(window, 'confirm').mockReturnValue(false);
   render(
     <RayenSyncHistoryModal
@@ -36,11 +38,12 @@ it('loads metrics on expansion and offers explicit recovery while preserving the
   fireEvent.click(screen.getByText('Reporte técnico'));
   expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar esta sección');
   expect(state.imports).toBe(1);
+  expect(reload).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
-  expect(confirmReload).toHaveBeenCalledWith(
-    'Recargar la aplicación puede descartar cambios sin guardar. ¿Quieres continuar?'
-  );
+  expect(confirmReload).not.toHaveBeenCalled();
+  expect(reload).toHaveBeenCalledTimes(1);
   expect(screen.getByText('Operador de prueba')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Copiar informe de sincronización' })).toBeVisible();
   confirmReload.mockRestore();
+  reload.mockRestore();
 });

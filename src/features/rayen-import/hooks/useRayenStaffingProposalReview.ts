@@ -10,7 +10,7 @@ import {
 import { isNursingStaffingCollectionContextCurrent } from '../domain/nursingStaffingCollectionContext';
 import { canWriteCensusDay } from '@/shared/access/censusDayWriteAccessPolicy';
 import { requestHistoryScales } from '../bridge/rayenImportBridge';
-import { getRayenImportErrorMessage } from './rayenImportState';
+import { getRayenImportErrorMessage } from '../workflow/rayenImportState';
 import { reportRayenStaffingOutcome } from './useRayenFillStatus';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 

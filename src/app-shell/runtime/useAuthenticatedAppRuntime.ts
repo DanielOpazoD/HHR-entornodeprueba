@@ -36,7 +36,7 @@ export const useAuthenticatedAppRuntime = ({ auth, dateNav }: UseAuthenticatedAp
   // Built here (inside the UI + audit providers) and injected down so the bed
   // dispatcher can confirm/audit edits to a previous day without coupling the
   // lower-level record hooks to those providers.
-  const ensureStaleDayEditAllowed = useStaleDayEditGuard(clinicalToday);
+  const ensureStaleDayEditAllowed = useStaleDayEditGuard(clinicalToday, goToClinicalToday);
   const dailyRecordHook = useDailyRecord(
     dateNav.currentDateString,
     auth.remoteSyncStatus,

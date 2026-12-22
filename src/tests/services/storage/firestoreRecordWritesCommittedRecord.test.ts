@@ -1,90 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const { firestoreWriteLoggerWarn, firestoreWriteLoggerError } = vi.hoisted(() => ({
-  firestoreWriteLoggerWarn: vi.fn(),
-  firestoreWriteLoggerError: vi.fn(),
-}));
-const { mockDocToRecord, mockRecordTelemetry, mockGetDocFromServer, mockServerTimestampToken } =
-  vi.hoisted(() => ({
-    mockDocToRecord: vi.fn(),
-    mockRecordTelemetry: vi.fn(),
-    mockGetDocFromServer: vi.fn(),
-    mockServerTimestampToken: { _sentinel: 'serverTimestamp' },
-  }));
-vi.mock('firebase/firestore', async () => {
-  const actual = await vi.importActual<typeof import('firebase/firestore')>('firebase/firestore');
-
-  class MockTimestamp {
-    static now = vi.fn(() => new MockTimestamp());
-
-    // Millisecond precision, like the real Timestamp.now().
-    readonly seconds = Math.floor(Date.parse('2026-03-14T12:34:56.789Z') / 1000);
-    readonly nanoseconds = 789_000_000;
-    toDate = () => new Date('2026-03-14T12:34:56.789Z');
-  }
-
-  class MockFieldValue {
-    readonly _sentinel = 'serverTimestamp';
-  }
-
-  const sentinel = Object.assign(new MockFieldValue(), mockServerTimestampToken);
-
-  return {
-    ...actual,
-    collection: vi.fn(),
-    doc: vi.fn(),
-    FieldValue: MockFieldValue,
-    getDoc: vi.fn(),
-    getDocFromServer: (...args: unknown[]) => mockGetDocFromServer(...args),
-    serverTimestamp: vi.fn(() => sentinel),
-    setDoc: vi.fn(),
-    Timestamp: MockTimestamp,
-    updateDoc: vi.fn(),
-  };
-});
-vi.mock('firebase/functions', () => ({ httpsCallable: vi.fn() }));
-// Retries once like the real helper, so a throw inside the closure would re-run the transaction.
-vi.mock('@/services/utils/networkUtils', () => ({
-  withRetry: vi.fn(
-    async (
-      operation: () => Promise<unknown>,
-      options?: { shouldRetry?: (error: unknown) => boolean }
-    ) => {
-      try {
-        return await operation();
-      } catch (error) {
-        if (options?.shouldRetry && !options.shouldRetry(error)) throw error;
-        return operation();
-      }
-    }
-  ),
-}));
-// Real flattening and sanitizing, so the payload has the shape the transaction commits.
-vi.mock('@/services/storage/firestore/firestoreShared', async () => ({
-  ...(await vi.importActual('@/services/storage/firestore/firestoreShared')),
-  docToRecord: mockDocToRecord,
-  getRecordDocRef: vi.fn((date: string) => ({ date })),
-}));
-vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
-  ConcurrencyError: class ConcurrencyError extends Error {},
-  assertFirestoreConcurrency: vi.fn(),
-  updateRecordPartiallyAtomically: vi.fn(),
-}));
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreWriteLogger: { warn: firestoreWriteLoggerWarn, error: firestoreWriteLoggerError },
-}));
-vi.mock('@/services/observability/operationalTelemetryOutcomeRecorder', () => ({
-  recordOperationalErrorTelemetry: mockRecordTelemetry,
-}));
-vi.mock('@/services/auth/authAccessResolution', () => ({
-  resolveFirebaseUserRole: vi.fn().mockResolvedValue(null),
-}));
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: { ready: Promise.resolve(), getCurrentUser: () => null },
-}));
-import { serverTimestamp, Timestamp } from 'firebase/firestore';
+import {
+  mockGetCurrentUser,
+  mockRecordTelemetry,
+  mockResolveFirebaseUserRole,
+  mockServerTimestampToken,
+} from './firestoreRecordWritesTestSupport';
+import { getDocFromServer, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
+import {
+  docToRecord as mockedDocToRecord,
+  flattenObject,
+  sanitizeForFirestore,
+} from '@/services/storage/firestore/firestoreShared';
 import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
 import { projectFirestoreUpdate } from '@/services/storage/firestore/firestoreUpdateProjection';
+import { withRetry } from '@/services/utils/networkUtils';
 
 const DATE = '2026-03-14';
 const BASE_VERSION = '2026-03-14T10:00:00.000Z';
@@ -98,11 +28,17 @@ const remoteBase = {
   rayenSync: { at: 'old-at', by: 'old-by', runId: 'run-old', legacyImportedAt: 'legacy' },
 };
 
-const { docToRecord } = await vi.importActual<
-  typeof import('@/services/storage/firestore/firestoreShared')
->('@/services/storage/firestore/firestoreShared');
+const {
+  docToRecord,
+  flattenObject: realFlattenObject,
+  sanitizeForFirestore: realSanitizeForFirestore,
+} = await vi.importActual<typeof import('@/services/storage/firestore/firestoreShared')>(
+  '@/services/storage/firestore/firestoreShared'
+);
 
 const atomicCommit = vi.mocked(updateRecordPartiallyAtomically);
+const mockDocToRecord = vi.mocked(mockedDocToRecord);
+const mockGetDocFromServer = vi.mocked(getDocFromServer);
 const confirmedOptions = { requireAtomicCas: true, returnCommittedRecord: true } as const;
 
 const expectFallbackReported = (reason: string, path?: string) =>
@@ -121,6 +57,20 @@ describe('updateRecordPartial committed record receipt', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetCurrentUser.mockReturnValue(null);
+    mockResolveFirebaseUserRole.mockResolvedValue(null);
+    // Retries once like the real helper, so a throw inside the closure would re-run the transaction.
+    vi.mocked(withRetry).mockImplementation(async (operation, options) => {
+      try {
+        return await operation();
+      } catch (error) {
+        if (options?.shouldRetry && !options.shouldRetry(error)) throw error;
+        return operation();
+      }
+    });
+    // Real flattening and sanitizing, so the payload has the shape the transaction commits.
+    vi.mocked(flattenObject).mockImplementation(realFlattenObject);
+    vi.mocked(sanitizeForFirestore).mockImplementation(realSanitizeForFirestore);
     mockDocToRecord.mockImplementation(docToRecord);
     lastCommittedBase = remoteBase;
     lastCommittedPayload = {};
@@ -131,14 +81,17 @@ describe('updateRecordPartial committed record receipt', () => {
       lastCommittedPayload = partialData as Record<string, unknown>;
       return remoteBase;
     });
-    mockGetDocFromServer.mockImplementation(async () => ({
-      exists: () => true,
-      data: () =>
-        projectFirestoreUpdate(lastCommittedBase, {
-          ...lastCommittedPayload,
-          lastUpdated: serverCommittedTimestamp,
-        }),
-    }));
+    mockGetDocFromServer.mockImplementation(
+      async () =>
+        ({
+          exists: () => true,
+          data: () =>
+            projectFirestoreUpdate(lastCommittedBase, {
+              ...lastCommittedPayload,
+              lastUpdated: serverCommittedTimestamp,
+            }),
+        }) as never
+    );
   });
 
   it('returns the committed record, stamped with serverTimestamp() and verified from server readback', async () => {
@@ -186,7 +139,7 @@ describe('updateRecordPartial committed record receipt', () => {
         handoffNovedadesNightShift: 'Intervening remote write',
         lastUpdated: Timestamp.now(),
       }),
-    });
+    } as never);
 
     await expect(
       updateRecordPartial(DATE, { discharges: [] } as never, BASE_VERSION, confirmedOptions)

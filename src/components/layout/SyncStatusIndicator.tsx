@@ -1,115 +1,177 @@
-/**
- * SyncStatusIndicator - Visual indicator for data synchronization status
- * Shows saving, saved, and error states with animations
- */
-
-import React from 'react';
-import { Cloud, RefreshCw, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Cloud, CloudOff, Database, RefreshCw, WifiOff } from 'lucide-react';
 import clsx from 'clsx';
+import type { SyncStatus } from '@/context/dailyRecordContextContracts';
 import { useDailyRecordStatus } from '@/context/DailyRecordContext';
-import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
-import { useSyncQueueAlertCounts } from '@/hooks/useSyncQueueAlertCounts';
+import { useDatabaseFallbackStatus } from '@/hooks/useDatabaseFallbackStatus';
+import {
+  useSyncQueueAlertCounts,
+  type SyncQueueAlertCounts,
+} from '@/hooks/useSyncQueueAlertCounts';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
+import StorageStatusBadge from './StorageStatusBadge';
 
-const SYNC_STATUS_IDLE_SLOT_CLASS =
-  'hidden sm:flex h-8 w-[88px] items-center justify-center gap-1.5 rounded-full border border-transparent px-0 py-0 text-[10px] font-semibold uppercase tracking-wider invisible';
+const slot =
+  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1 rounded-full border text-[10px] font-semibold uppercase';
+const issues = {
+  error: { icon: AlertTriangle, label: 'Error', detail: 'Guardado sin confirmar' },
+  conflict: { icon: AlertTriangle, label: 'Revisar', detail: 'Conflicto pendiente de revisión' },
+  fallback: { icon: Database, label: 'Limitado', detail: 'Guardado local limitado' },
+  offline: { icon: WifiOff, label: 'Sin red', detail: 'Sin conexión al servidor' },
+  local: { icon: CloudOff, label: 'Local', detail: 'Copia local sin confirmar en el servidor' },
+};
 
-const SYNC_STATUS_ACTIVE_SLOT_CLASS =
-  'flex h-8 w-7 sm:w-[88px] shrink-0 items-center justify-center gap-1.5 rounded-full border px-0 py-0 text-[10px] font-semibold uppercase tracking-normal transition-colors duration-200';
+interface SyncConditions extends SyncQueueAlertCounts {
+  fallback: boolean;
+  offline: boolean;
+}
 
-export const SyncStatusIndicator: React.FC = () => {
-  const { syncStatus: current, lastSyncTime } = useDailyRecordStatus();
-  const { failed, conflict } = useSyncQueueAlertCounts();
-  const syncStatus =
-    (failed || conflict) && (current === 'saved' || current === 'idle') ? 'local' : current;
+function primaryIssue(
+  status: SyncStatus,
+  { failed, conflict, fallback, offline }: SyncConditions
+): keyof typeof issues | null {
+  if (status === 'error' || failed > 0) return 'error';
+  if (conflict > 0) return 'conflict';
+  if (fallback) return 'fallback';
+  if (offline) return 'offline';
+  if (status === 'local') return 'local';
+  return null;
+}
 
-  if (
-    syncStatus === 'local' ||
-    syncStatus === 'idle' ||
-    (syncStatus === 'saved' && !lastSyncTime)
-  ) {
-    return (
-      <div
-        className={SYNC_STATUS_IDLE_SLOT_CLASS}
-        data-testid="sync-status-indicator-slot"
-        aria-hidden="true"
-      />
-    );
-  }
+export function SyncStatusIndicator({
+  isFirebaseConnected = true,
+}: {
+  isFirebaseConnected?: boolean;
+}) {
+  const { syncStatus, lastSyncTime } = useDailyRecordStatus();
+  const counts = useSyncQueueAlertCounts();
+  const fallback = useDatabaseFallbackStatus();
+  const conditions = { ...counts, fallback, offline: !isFirebaseConnected };
+  const issue = primaryIssue(syncStatus, conditions);
+  if (issue) return <SyncIssue key={issue} issue={issue} {...conditions} />;
 
-  const getStatusConfig = () => {
-    switch (syncStatus) {
-      case 'saved':
-        return {
-          icon: Cloud,
-          text: 'Guardado',
-          bgColor: 'bg-emerald-500/10',
-          borderColor: 'border-emerald-300/25',
-          textColor: 'text-emerald-100',
-          iconColor: 'text-emerald-200',
-          animate: false,
-        };
-      case 'saving':
-        return {
-          icon: RefreshCw,
-          text: 'Guardando',
-          bgColor: 'bg-blue-500/20',
-          borderColor: 'border-blue-400/50',
-          textColor: 'text-blue-200',
-          iconColor: 'text-blue-300',
-          animate: true,
-        };
-      case 'error':
-        return {
-          icon: AlertTriangle,
-          text: 'Error',
-          bgColor: 'bg-red-500/20',
-          borderColor: 'border-red-400/50',
-          textColor: 'text-red-200',
-          iconColor: 'text-red-300',
-          animate: false,
-        };
-      default:
-        return {
-          icon: Cloud,
-          text: 'Estado',
-          bgColor: 'bg-white/[0.06]',
-          borderColor: 'border-white/[0.1]',
-          textColor: 'text-white/50',
-          iconColor: 'text-white/40',
-          animate: false,
-        };
-    }
-  };
-
-  const config = getStatusConfig();
-  const Icon = config.icon;
-
-  const timeString =
-    syncStatus === 'saved'
-      ? 'El servidor confirmó el guardado.'
-      : syncStatus === 'saving'
-        ? 'Enviando cambios al servidor…'
-        : lastSyncTime
-          ? `Última sync: ${lastSyncTime.toLocaleTimeString('es-CL', { timeZone: CLINICAL_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-          : 'Esperando conexión…';
-
-  const ariaLabel = `${config.text}: ${timeString}`;
+  const saving = syncStatus === 'saving';
+  const visible = saving || (syncStatus === 'saved' && Boolean(lastSyncTime));
+  const label = saving ? 'Guardando' : 'Guardado';
+  const detail = saving ? 'Enviando cambios al servidor…' : 'El servidor confirmó el guardado.';
+  const Icon = saving ? RefreshCw : Cloud;
 
   return (
     <div
-      className={clsx(
-        SYNC_STATUS_ACTIVE_SLOT_CLASS,
-        config.bgColor,
-        config.borderColor,
-        config.textColor
-      )}
-      title={timeString}
-      role="status"
-      aria-label={ariaLabel}
       data-testid="sync-status-indicator-slot"
+      className={clsx(
+        slot,
+        !visible && 'invisible',
+        saving
+          ? 'border-blue-300/40 bg-blue-500/20 text-blue-100'
+          : 'border-emerald-300/25 bg-emerald-500/10 text-emerald-100'
+      )}
+      aria-hidden={!visible}
+      role="status"
+      title={visible ? detail : undefined}
+      aria-label={visible ? `${label}. ${detail}` : undefined}
     >
-      <Icon size={12} className={clsx(config.iconColor, config.animate && 'animate-spin')} />
-      <span className="hidden sm:inline">{config.text}</span>
+      {visible && (
+        <>
+          <Icon
+            size={12}
+            className={saving ? 'motion-safe:animate-spin' : undefined}
+            aria-hidden="true"
+          />
+          <span className="hidden sm:inline">{label}</span>
+        </>
+      )}
     </div>
   );
-};
+}
+
+interface SyncIssueProps extends SyncConditions {
+  issue: keyof typeof issues;
+}
+
+function SyncIssue({ issue, failed, conflict, fallback, offline }: SyncIssueProps) {
+  const { isOpen, menuRef, triggerRef, panelId, toggle, closeAndRestoreFocus, onKeyDown, onBlur } =
+    useNavbarDisclosure();
+  const { icon: Icon, label, detail } = issues[issue];
+  const error = issue === 'error';
+  return (
+    <div ref={menuRef} className="relative shrink-0" onKeyDown={onKeyDown} onBlur={onBlur}>
+      <span className="sr-only" role={error ? 'alert' : 'status'}>
+        {detail}
+      </span>
+      <button
+        type="button"
+        data-testid="sync-status-indicator-slot"
+        ref={triggerRef}
+        className={clsx(
+          slot,
+          'hover:brightness-110',
+          error
+            ? 'border-red-200/60 bg-red-800 text-white'
+            : 'border-amber-200/60 bg-amber-50 text-amber-950'
+        )}
+        title={detail}
+        aria-label={`${label}. ${detail}`}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? panelId : undefined}
+        onClick={toggle}
+      >
+        <Icon size={13} aria-hidden="true" />
+        <span className="hidden sm:inline">{label}</span>
+      </button>
+      {isOpen && (
+        <div
+          id={panelId}
+          role="region"
+          aria-label="Estado de sincronización"
+          className="fixed inset-x-3 top-full z-10 mt-1 max-h-[75dvh] space-y-2 overflow-auto rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 shadow-lg sm:absolute sm:left-auto sm:right-0 sm:w-72"
+        >
+          {error && (
+            <p>
+              <strong className="text-red-800">Guardado sin confirmar.</strong>{' '}
+              {failed > 0 &&
+                `Hay ${failed} ${failed === 1 ? 'cambio con error' : 'cambios con error'}. `}
+              Revisa los datos antes de reintentar.
+            </p>
+          )}
+          {conflict > 0 && (
+            <p>
+              <strong>
+                {conflict} {conflict === 1 ? 'conflicto pendiente' : 'conflictos pendientes'} de
+                revisión.
+              </strong>{' '}
+              Compara la copia local con la del servidor antes de volver a editar.
+            </p>
+          )}
+          {offline && (
+            <p>Sin conexión al servidor. Comprueba la red y espera la confirmación del guardado.</p>
+          )}
+          {issue === 'local' && (
+            <p>
+              El cambio está en este equipo. Comprueba la conexión y verifica que se sincronice
+              antes de cerrar.
+            </p>
+          )}
+          {fallback && <StorageStatusBadge onClose={closeAndRestoreFocus} />}
+          <p className="text-slate-600">Al recargar puedes perder cambios sin guardar.</p>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="rounded px-2 py-1 hover:bg-slate-100"
+              onClick={closeAndRestoreFocus}
+            >
+              Cerrar
+            </button>
+            <button
+              type="button"
+              className="rounded bg-slate-700 px-3 py-1 font-medium text-white hover:bg-slate-800"
+              onClick={() => defaultBrowserWindowRuntime.reload()}
+            >
+              Recargar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

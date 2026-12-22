@@ -8,11 +8,11 @@ import type {
 import * as rayenImportBridge from '../bridge/rayenSnapshotBridge';
 import type { RayenCensusSnapshot, RayenSyncBundle } from '../contracts/rayenSnapshot';
 import { classifyRayenSnapshotError } from '../domain/rayenSnapshotErrorClassification';
-import type { RayenImportState } from './rayenImportState';
-import { isRayenSyncExecutionCurrent } from './rayenSyncExecutionState';
-import type { RayenSyncExecutionHandle } from './rayenSyncRunRegistry';
-import type { RayenSyncRequestController } from './rayenSyncRequestLifecycle';
-import type { PreparedRayenSyncContext } from './rayenSyncTemporalContext';
+import type { RayenImportState } from '../workflow/rayenImportState';
+import { isRayenSyncExecutionCurrent } from '../workflow/rayenSyncExecutionState';
+import type { RayenSyncExecutionHandle } from '../workflow/rayenSyncRunRegistry';
+import type { RayenSyncRequestController } from '../workflow/rayenSyncRequestLifecycle';
+import type { PreparedRayenSyncContext } from '../workflow/rayenSyncTemporalContext';
 
 /** Longer than the extension's 3 s health cache, so the second attempt probes the tab afresh. */
 export const GESTION_CAMAS_CAPTURE_RETRY_DELAY_MS = 5000;

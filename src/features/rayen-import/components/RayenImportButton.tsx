@@ -8,7 +8,7 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import React, { startTransition } from 'react';
 import { History, RefreshCw, UsersRound } from 'lucide-react';
 import { useRepositories } from '@/context/RepositoryContext';
-import { readConfirmedCensus } from '../hooks/rayenSyncRecordAccess';
+import { readConfirmedCensus } from '../workflow/rayenSyncRecordAccess';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useRayenImport, type UseRayenImportReturn } from '../hooks/useRayenImport';
 import { useRayenFillProgress, type RayenFillProgress } from '../hooks/useRayenFillStatus';
@@ -26,7 +26,7 @@ import type {
   RayenImportTriggerOutcome,
 } from '../hooks/useRayenImportCapture';
 import { elapsedMilliseconds } from '../domain/rayenSyncPerformance';
-import { rayenSyncExecutionDate } from '../hooks/rayenSyncExecutionState';
+import { rayenSyncExecutionDate } from '../workflow/rayenSyncExecutionState';
 import { buildRayenSyncBarViewModel } from './rayenSyncBarViewModel';
 import { recoveryCases } from '../domain/rayenRecoveryCases';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -202,7 +202,7 @@ export const RayenImportButton: React.FC<RayenImportButtonProps> = ({
           // Observe abandoned attempts too. Capture still awaits the original read, including failures.
           void Promise.all([
             census,
-            import('../hooks/prepareRayenStructuralPlan'),
+            import('../workflow/prepareRayenStructuralPlan'),
             import('@/services/census/invalidClinicalEpisodeService'),
             import('./RayenImportPreviewModal'),
           ]).catch(() => undefined);

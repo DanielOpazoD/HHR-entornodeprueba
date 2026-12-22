@@ -3,7 +3,7 @@ import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalF
 import { describe, expect, it, vi } from 'vitest';
 import type { PatientData } from '@/types/domain/patient';
 import { resolveClinicalStageResult } from '@/features/rayen-import/domain/clinicalStageResolution';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import {
   planDailyCudyrGaps,
   recoverDailyCudyrGap,

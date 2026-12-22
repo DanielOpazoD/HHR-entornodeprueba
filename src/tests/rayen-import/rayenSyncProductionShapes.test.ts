@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 import { startCudyrSyncCapture } from '@/features/rayen-import/domain/startCudyrSyncCapture';
 import { cudyrPlacementsFromPatientFlow } from '@/features/rayen-import/mapping/cudyrPatientFlowPlacements';
-import { applyClinicalFillBatch } from '@/features/rayen-import/hooks/applyClinicalEnrichmentBatch';
+import { applyClinicalFillBatch } from '@/features/rayen-import/workflow/applyClinicalEnrichmentBatch';
 import { persistClinicalBatch } from '@/features/rayen-import/domain/clinicalBatchPersistence';
 import type {
   ClinicalFillDeps,

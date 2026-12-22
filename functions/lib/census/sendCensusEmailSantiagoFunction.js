@@ -23,6 +23,32 @@ const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadshee
 const GMAIL_TIMEOUT_MS = 20_000;
 const ISO_DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
+/**
+ * @typedef {{
+ *   normalizeFirestoreDailyRecordDoc?: (raw: JsonRecord, docId: string) => DailyRecordDoc & { date: string };
+ *   CensusEmailRequestPayloadSchema: { safeParse: (input: unknown) => { success: false } | { success: true; data: { date?: string; recipients?: string[]; nursesSignature?: string; body?: string; shareLink?: string } } };
+ *   CensusEmailResponseSchema: { parse: (input: JsonRecord) => JsonRecord };
+ *   CENSUS_DEFAULT_RECIPIENTS?: string[];
+ *   MIN_EXCEL_SIZE: number;
+ *   resolveUpcEmailBlockReason: (day: DailyRecordDoc, date: string) => string | null | undefined;
+ *   censusMonthBlockReason: (records: DailyRecordDoc[], date: string) => string | null | undefined;
+ *   buildCensusWorkbookPlan?: (input: { monthRecords: DailyRecordDoc[]; currentDateString: string; now: Date }) => { records: DailyRecordDoc[]; sheetDescriptors?: unknown };
+ *   reserveCensusEmailDiagnoses: (record: DailyRecordDoc) => DailyRecordDoc;
+ *   buildCensusMasterBuffer: (records: DailyRecordDoc[], options: { sheetDescriptors?: unknown }) => Promise<Buffer>;
+ *   getCensusMasterFilename: (date: string) => string;
+ *   validateExcelBuffer: (buffer: Buffer) => { valid: boolean; error?: string };
+ *   validateExcelFilename: (name: string) => { valid: boolean; error?: string };
+ *   generateCensusPassword: (date: string) => string;
+ *   buildCensusEmailBody: (date: string, nursesSignature?: string) => string;
+ *   buildCensusEmailSubject: (date: string) => string;
+ * }} CensusEmailRuntime
+ */
+
+/**
+ * @param {FirestoreDatabaseLike} db
+ * @param {string} targetDate
+ * @param {CensusEmailRuntime} runtime
+ */
 const loadAuthoritativeCensusMonthRecords = async (db, targetDate, runtime) => {
   const monthStart = `${targetDate.slice(0, 7)}-01`;
   const snapshot = await getHospitalRef(db)
@@ -31,30 +57,38 @@ const loadAuthoritativeCensusMonthRecords = async (db, targetDate, runtime) => {
     .where('date', '<=', targetDate)
     .get();
 
+  /** @type {Array<DailyRecordDoc & { date: string }>} */
   const records = [];
-  snapshot.forEach(doc => {
-    const raw = doc.data() || {};
-    const docId = typeof doc.id === 'string' && doc.id ? doc.id : raw.date;
-    if (typeof docId !== 'string' || !ISO_DATE_REGEX.test(docId)) return;
-    const normalized =
-      typeof runtime.normalizeFirestoreDailyRecordDoc === 'function'
-        ? runtime.normalizeFirestoreDailyRecordDoc(raw, docId)
-        : { ...raw, date: docId };
-    if (normalized && typeof normalized.date === 'string') {
-      records.push(normalized);
+  snapshot.forEach?.(
+    /** @param {FirestoreDocumentSnapshotLike<DailyRecordDoc>} doc */ doc => {
+      const raw = doc.data() || {};
+      const docId = typeof doc.id === 'string' && doc.id ? doc.id : raw.date;
+      if (typeof docId !== 'string' || !ISO_DATE_REGEX.test(docId)) return;
+      const normalized =
+        typeof runtime.normalizeFirestoreDailyRecordDoc === 'function'
+          ? runtime.normalizeFirestoreDailyRecordDoc(raw, docId)
+          : { ...raw, date: docId };
+      if (normalized && typeof normalized.date === 'string') {
+        records.push(normalized);
+      }
     }
-  });
+  );
   return records.sort((a, b) => a.date.localeCompare(b.date));
 };
 
+/** @type {CensusEmailRuntime | null} */
 let cachedRuntime = null;
 const loadCensusEmailRuntime = () => {
   if (!cachedRuntime) {
     cachedRuntime = require('../generated/censusEmailRuntime.cjs');
   }
-  return cachedRuntime;
+  return /** @type {CensusEmailRuntime} */ (cachedRuntime);
 };
 
+/**
+ * @param {Buffer} rawBuffer
+ * @param {string} password
+ */
 const defaultEncryptWorkbookBuffer = async (rawBuffer, password) => {
   const XlsxPopulate = require('xlsx-populate');
   const workbook = await XlsxPopulate.fromDataAsync(rawBuffer);
@@ -62,6 +96,10 @@ const defaultEncryptWorkbookBuffer = async (rawBuffer, password) => {
   return Buffer.isBuffer(encrypted) ? encrypted : Buffer.from(encrypted);
 };
 
+/**
+ * @param {string} emailBody
+ * @param {string} password
+ */
 const ensurePinInEmailBody = (emailBody, password) => {
   // Editors can paste yesterday's message. Replace any old key lines with the current one.
   const body = emailBody.replace(/^[ \t]*Clave Excel[ \t]*:.*(?:\r?\n|$)/gim, '').trim();
@@ -73,6 +111,22 @@ const ensurePinInEmailBody = (emailBody, password) => {
     .join('\n\n');
 };
 
+/**
+ * @typedef {{
+ *   verifyIdToken: (token: string) => Promise<FirebaseAuthTokenLike & { uid: string }>;
+ *   resolveRoleForEmail: ResolveRoleForEmailFn;
+ *   firestore?: FirestoreDatabaseLike | null;
+ *   getFirestore?: (() => FirestoreDatabaseLike | null) | null;
+ *   env?: Record<string, string | undefined>;
+ *   sendGmail?: typeof sendGmailMessage;
+ *   loadRuntime?: () => CensusEmailRuntime;
+ *   encryptWorkbook?: (rawBuffer: Buffer, password: string) => Promise<Buffer>;
+ *   isRateLimited?: (key: string) => boolean;
+ *   now?: () => Date;
+ * }} SendCensusEmailDeps
+ */
+
+/** @param {SendCensusEmailDeps} deps */
 const createSendCensusEmailSantiagoHandler = ({
   verifyIdToken,
   resolveRoleForEmail,
@@ -88,10 +142,12 @@ const createSendCensusEmailSantiagoHandler = ({
   const loadConfiguredListEmails = createConfiguredRecipientListLoader({ firestore, getFirestore });
   const resolveFirestore = () => {
     if (firestore) return firestore;
-    /** @type {unknown} */
-    const getter = getFirestore;
-    return typeof getter === 'function' ? getter() : null;
+    return typeof getFirestore === 'function' ? getFirestore() : null;
   };
+  /**
+   * @param {HttpRequestLike} req
+   * @param {HttpResponseLike} res
+   */
   return async (req, res) => {
     const cors = applySantiagoCors(req, res, { methods: 'POST, OPTIONS' });
     if (cors.handled) return undefined;
@@ -293,6 +349,7 @@ const createSendCensusEmailSantiagoHandler = ({
   };
 };
 
+/** @param {SendCensusEmailDeps} dependencies */
 const createSendCensusEmailSantiagoFunction = dependencies =>
   createSantiagoHttpFunction(createSendCensusEmailSantiagoHandler(dependencies), {
     options: {
@@ -302,6 +359,7 @@ const createSendCensusEmailSantiagoFunction = dependencies =>
       maxInstances: 10,
       timeoutSeconds: 120,
     },
+    /** @param {HttpResponseLike} res */
     onUnhandledError: res => {
       res.status(500).type('text/plain').send('No se pudo enviar el correo del censo diario.');
     },

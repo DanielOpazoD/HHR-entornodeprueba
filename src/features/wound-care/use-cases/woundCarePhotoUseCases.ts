@@ -11,15 +11,13 @@ import {
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
 
-import {
-  defaultWoundCarePhotoPort,
-  defaultWoundCareStoragePort,
-} from '@/features/wound-care/use-cases/woundCarePort';
 import type { WoundCareAuditActor, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import { compressImage, generateThumbnail } from '@/features/wound-care/utils/imageCompression';
 import {
   buildPhotoStoragePath,
   buildThumbnailStoragePath,
+  defaultWoundCarePhotoPort,
+  defaultWoundCareStoragePort,
   generateId,
   todayDateString,
   type EpisodeContext,

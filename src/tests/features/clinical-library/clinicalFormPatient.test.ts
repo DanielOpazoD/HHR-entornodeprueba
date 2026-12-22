@@ -114,7 +114,7 @@ describe('shared form census projection', () => {
     source.beds = {
       R1: patient({ isBlocked: true }),
       R2: patient({ patientName: '' }),
-      E1: patient(),
+      BOX1: patient(),
       CMA_R4: patient(),
     };
     expect(buildClinicalFormPatientOptions(source)).toEqual([]);

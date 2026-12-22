@@ -6,19 +6,19 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   createRayenSyncRunRegistry,
   stepRayenSyncExecution,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
 import {
   INITIAL_RAYEN_SYNC_EXECUTION_STATE,
   type RayenSyncExecutionAction,
   type RayenSyncExecutionState,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 
 vi.mock('@/features/rayen-import/bridge/rayenSnapshotBridge', () => ({
   subscribeToRayenSnapshots: vi.fn(() => vi.fn()),
   subscribeToRayenImportErrors: vi.fn(() => vi.fn()),
 }));
 
-vi.mock('@/features/rayen-import/hooks/reportDateHelpers', () => ({
+vi.mock('@/features/rayen-import/workflow/reportDateHelpers', () => ({
   toIsoReportDate: (candidate: DailyRecord) => candidate.date,
   resolveSyncReportRequest: (candidate: DailyRecord) => ({
     target: {

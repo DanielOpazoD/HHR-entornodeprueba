@@ -27,7 +27,7 @@ import {
   isConfirmedRayenCensusHandoff,
   type ConfirmedRayenCensusHandoff,
 } from '../domain/rayenCensusPersistenceGuard';
-import { endRayenFill } from './useRayenFillStatus';
+import { endRayenFill } from '../hooks/useRayenFillStatus';
 
 export const loadClinicalFillTools = () =>
   Promise.all([

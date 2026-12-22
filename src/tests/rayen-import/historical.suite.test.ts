@@ -13,7 +13,7 @@ import {
   computePreviousDayEdits,
   fileCrossDayCorrections,
 } from '@/features/rayen-import/domain/previousDayCorrections';
-import { hasSkippedPreviousDayCorrections } from '@/features/rayen-import/hooks/confirmRayenImport';
+import { hasSkippedPreviousDayCorrections } from '@/features/rayen-import/workflow/confirmRayenImport';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ImportedCudyr } from '@/types/domain/evaluationScores';

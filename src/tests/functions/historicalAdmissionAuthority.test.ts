@@ -5,7 +5,7 @@ import { buildHistoricalAdmissionPatch } from '@/features/rayen-import/domain/hi
 import { flattenObject } from '@/services/storage/firestore/firestoreShared';
 import { extractDailyRecordBedTreePatch } from '@/services/storage/firestore/firestoreDailyRecordAuthorityRouting';
 import { normalizeDailyRecordInvariants } from '@/utils/recordInvariants';
-import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
+import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import {
   computePreviousDayEdits,

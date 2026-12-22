@@ -2,7 +2,7 @@ import { runClinicalFill, type ClinicalFillDeps } from './support/batchClinicalF
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { captureCudyrMonthlyReport } from '@/services/cudyr/cudyrMonthlyReportCapture';
 import { CudyrReportUnreadableError } from '@/services/cudyr/cudyrSupplementFile';
 import { parseCudyrSupplementBinary } from '@/services/cudyr/cudyrSupplementBinary';

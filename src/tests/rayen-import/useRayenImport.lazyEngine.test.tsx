@@ -116,7 +116,7 @@ const renderToolbar = () => {
 
 describe('useRayenImport lazy engine activation', () => {
   beforeEach(() => {
-    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => hostModule);
+    vi.doMock('@/features/rayen-import/workflow/RayenImportEngineHost', () => hostModule);
     mocks.engineHostMountCount = 0;
     mocks.receivedHostProps = [];
     mocks.engineTriggerImport.mockReset();
@@ -152,7 +152,7 @@ describe('useRayenImport lazy engine activation', () => {
   });
 
   it('releases all callers on a failed download and allows retry without reloading', async () => {
-    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => {
+    vi.doMock('@/features/rayen-import/workflow/RayenImportEngineHost', () => {
       throw new TypeError('Failed to fetch dynamically imported module');
     });
     const toolbar = renderToolbar();
@@ -164,7 +164,7 @@ describe('useRayenImport lazy engine activation', () => {
     expect(toolbar.state().engineLoadFailed).toBe(true);
     expect(mocks.engineTriggerImport).not.toHaveBeenCalled();
 
-    vi.doMock('@/features/rayen-import/hooks/RayenImportEngineHost', () => hostModule);
+    vi.doMock('@/features/rayen-import/workflow/RayenImportEngineHost', () => hostModule);
     const next = toolbar.start();
     await waitFor(() => expect(mocks.engineTriggerImport).toHaveBeenCalledOnce());
     await expect(next).resolves.toBe('started');

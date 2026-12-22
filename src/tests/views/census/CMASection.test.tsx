@@ -2,39 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CMASection } from '@/features/census/components/CMASection';
-import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
-import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
-import { useCensusMovementActions } from '@/features/census/context/CensusMovementActionsContext';
-import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { DataFactory, asStoredDailyRecordShape } from '@/tests/factories/DataFactory';
+import { DataFactory } from '@/tests/factories/DataFactory';
 import {
-  buildMockBedActions,
-  buildMockDailyRecordMovements,
-  buildMockMovementActions,
-  buildMockUIContext,
-} from '@/tests/factories/censusContextMocks';
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordMeta: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: vi.fn(),
-}));
-
-vi.mock('@/features/census/context/CensusMovementActionsContext', () => ({
-  useCensusMovementActions: vi.fn(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: vi.fn(),
-  useNotification: vi.fn(),
-}));
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestMovementActionsValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 describe('CMASection', () => {
-  type MovementsValue = ReturnType<typeof useDailyRecordMovements>;
-
   const deleteCMA = vi.fn();
   const undoCMA = vi.fn();
   const updateCMA = vi.fn();
@@ -53,47 +30,47 @@ describe('CMASection', () => {
     originalData: DataFactory.createMockPatient('R1', { patientName: 'Paciente CMA' }),
   });
 
+  const renderSection = (
+    options: {
+      cma?: DailyRecord['cma'];
+      hasRecord?: boolean;
+    } = {}
+  ) =>
+    render(
+      <CensusTestHarness
+        ui={createCensusTestUIValue({ confirm, error: notifyError })}
+        dailyRecord={
+          options.hasRecord === false
+            ? createCensusTestDailyRecordValue({ record: null })
+            : createCensusTestDailyRecordValue({
+                date: '2024-12-11',
+                cma: options.cma ?? [],
+                overrides: { updatePatientMultiple },
+              })
+        }
+        movementActions={createCensusTestMovementActionsValue({
+          deleteCMA,
+          undoCMA,
+          updateCMA,
+          convertCmaToHomeDischarge,
+          convertCmaToTransfer,
+        })}
+      >
+        <CMASection />
+      </CensusTestHarness>
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
-
-    vi.mocked(useCensusMovementActions).mockReturnValue(
-      buildMockMovementActions({
-        deleteCMA,
-        undoCMA,
-        updateCMA,
-        convertCmaToHomeDischarge,
-        convertCmaToTransfer,
-      })
-    );
-
-    vi.mocked(useDailyRecordBedActions).mockReturnValue(
-      buildMockBedActions({ updatePatientMultiple })
-    );
-
-    vi.mocked(useDailyRecordMovements).mockReturnValue(buildMockDailyRecordMovements());
-    vi.mocked(useDailyRecordMeta).mockReturnValue({
-      date: '2024-12-11',
-      rayenCoverageCompletedAt: '',
-      activeExtraBeds: [],
-      bedTypeOverrides: {},
-    });
-
-    const uiContext = buildMockUIContext({ confirm, error: notifyError });
-    vi.mocked(useConfirmDialog).mockReturnValue(uiContext);
-    vi.mocked(useNotification).mockReturnValue(uiContext);
   });
 
   it('renders empty state when there are no CMA records', () => {
-    render(<CMASection />);
+    renderSection();
     expect(screen.getByText('Sin registros para el día seleccionado.')).toBeInTheDocument();
   });
 
   it('updates intervention type and discharge time fields', () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ cma: [cmaItem] })
-    );
-
-    render(<CMASection />);
+    renderSection({ cma: [cmaItem] });
 
     fireEvent.change(screen.getByDisplayValue('Cirugía Mayor Ambulatoria'), {
       target: { value: 'Procedimiento Médico Ambulatorio' },
@@ -111,20 +88,16 @@ describe('CMASection', () => {
   });
 
   it('saves CMA edit dialog changes in one atomic update', async () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({
-        cma: [
-          {
-            ...cmaItem,
-            diagnosis: 'Diagnóstico original',
-            interventionType: 'Cirugía Mayor Ambulatoria',
-            dischargeTime: '12:00',
-          },
-        ],
-      })
-    );
-
-    render(<CMASection />);
+    renderSection({
+      cma: [
+        {
+          ...cmaItem,
+          diagnosis: 'Diagnóstico original',
+          interventionType: 'Cirugía Mayor Ambulatoria',
+          dischargeTime: '12:00',
+        },
+      ],
+    });
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /editar datos cma/i }));
@@ -145,11 +118,8 @@ describe('CMASection', () => {
 
   it('restores and deletes CMA entry when undo is confirmed', async () => {
     confirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ cma: [cmaItem] })
-    );
+    renderSection({ cma: [cmaItem] });
 
-    render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /deshacer/i }));
 
@@ -165,19 +135,16 @@ describe('CMASection', () => {
 
   it('shows informational dialog and skips restore when original data is missing', async () => {
     confirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({
-        cma: [
-          {
-            ...cmaItem,
-            originalBedId: undefined,
-            originalData: undefined,
-          },
-        ],
-      })
-    );
+    renderSection({
+      cma: [
+        {
+          ...cmaItem,
+          originalBedId: undefined,
+          originalData: undefined,
+        },
+      ],
+    });
 
-    render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /deshacer/i }));
 
@@ -192,11 +159,8 @@ describe('CMASection', () => {
 
   it('notifies error when undo confirmation fails and deletes only after confirmation', async () => {
     confirm.mockRejectedValueOnce(new Error('dialog failed')).mockResolvedValueOnce(true);
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ cma: [cmaItem] })
-    );
+    renderSection({ cma: [cmaItem] });
 
-    render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /deshacer/i }));
 
@@ -223,11 +187,8 @@ describe('CMASection', () => {
 
   it('converts CMA into home discharge from the shared actions menu', async () => {
     confirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ cma: [cmaItem] })
-    );
+    renderSection({ cma: [cmaItem] });
 
-    render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a alta domicilio/i }));
@@ -242,26 +203,15 @@ describe('CMASection', () => {
     });
   });
 
-  it('returns null when cma list is null', () => {
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asStoredDailyRecordShape<MovementsValue>({
-        discharges: [],
-        transfers: [],
-        cma: null,
-      })
-    );
-
-    const { container } = render(<CMASection />);
+  it('returns null when daily record movements slice is absent', () => {
+    const { container } = renderSection({ hasRecord: false });
     expect(container.firstChild).toBeNull();
   });
 
   it('converts CMA into transfer from the shared actions menu', async () => {
     confirm.mockResolvedValue(true);
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      buildMockDailyRecordMovements({ cma: [cmaItem] })
-    );
+    renderSection({ cma: [cmaItem] });
 
-    render(<CMASection />);
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /convertir a traslado/i }));

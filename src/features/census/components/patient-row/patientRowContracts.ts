@@ -7,7 +7,6 @@ import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import type {
   ClinicalCribInputChangeHandlers,
-  EventTextHandler,
   MainPatientInputChangeHandlers,
   PatientInputChangeHandlers,
 } from '@/features/census/components/patient-row/inputCellTypes';
@@ -123,14 +122,17 @@ export interface PatientBedConfigProps extends PatientBedConfigCallbacks {
   hasCompanion: boolean;
   hasClinicalCrib: boolean;
   isCunaMode: boolean;
-  onTextChange: EventTextHandler;
   readOnly?: boolean;
   align?: RowMenuAlign;
 }
 
 export interface PatientMainRowBlockedCellProps {
+  bedName?: string;
   blockedReason?: string;
   accessProfile?: CensusAccessProfile;
+  canEdit?: boolean;
+  onUpdateBlockedReason?: (reason: string) => void;
+  onUnblockBed?: () => void;
 }
 
 export interface PatientMainRowActionCellProps
@@ -183,6 +185,8 @@ export interface PatientMainRowViewProps
   onOpenImagingRequest: () => void;
   onOpenHistory: () => void;
   onToggleBedType: () => void;
+  onUpdateBlockedReason?: (reason: string) => void;
+  onUnblockBed?: () => void;
   onChange: MainPatientInputChangeHandlers;
   clinicalDocumentCount?: number;
   isPendingClear?: boolean;

@@ -2,41 +2,16 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  useDailyRecordBeds,
-  useDailyRecordRecord,
-  useDailyRecordMeta,
-  useDailyRecordMovements,
-} from '@/context/DailyRecordContext';
-import {
-  useDailyRecordBedActions,
-  useDailyRecordDayActions,
-} from '@/context/useDailyRecordScopedActions';
-import { useTableConfig } from '@/context/TableConfigContext';
-import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useAuth } from '@/context/AuthContext';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
 import { CensusTable } from '@/features/census/components/CensusTable';
 import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+} from '@/tests/support/censusTestHarness';
 
-// The real PatientRow, PatientMainRowView and EmptyBedRow render here; only the cell
-// contents and the row bindings are stubbed.
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
-vi.mock('@/context/UIContext', () => ({ useConfirmDialog: vi.fn(), useNotification: vi.fn() }));
-vi.mock('@/context/TableConfigContext', () => ({ useTableConfig: vi.fn() }));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-  useDailyRecordBeds: vi.fn(),
-  useDailyRecordMeta: vi.fn(),
-}));
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: vi.fn(),
-  useDailyRecordDayActions: vi.fn(),
-}));
+// Real providers via CensusTestHarness; only cell contents and row bindings are stubbed.
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(() => ({})),
 }));
@@ -61,90 +36,17 @@ vi.mock('@/features/census/components/patient-row/PatientInputCells', () => ({
   PatientInputCells: () => <td />,
 }));
 
-const asContextReturn = <T,>(value: Partial<T>): T => value as T;
-
 describe('CensusTable rows', () => {
-  const record = DataFactory.createMockDailyRecord('2025-01-08');
   const patient = DataFactory.createMockPatient('R1', { patientName: 'Paciente Sintético' });
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'admin',
-        isEditor: true,
-      })
-    );
-    vi.mocked(useDailyRecordRecord).mockReturnValue(record);
-    vi.mocked(useDailyRecordDayActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({ resetDay: vi.fn() })
-    );
-    vi.mocked(useDailyRecordBedActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBedActions>>({
-        updatePatient: vi.fn(),
-        updatePatientMultiple: vi.fn(),
-        moveOrCopyPatient: vi.fn(),
-      })
-    );
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMovements>>({
-        discharges: [],
-        transfers: [],
-        cma: [],
-      })
-    );
-    vi.mocked(useDailyRecordBeds).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBeds>>({ R1: patient })
-    );
-    vi.mocked(useDailyRecordMeta).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMeta>>({
-        date: record.date,
-        rayenCoverageCompletedAt: '',
-        activeExtraBeds: [],
-      })
-    );
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      asContextReturn<ReturnType<typeof useCensusActionCommands>>({ handleRowAction: vi.fn() })
-    );
-    const ui = asContextReturn<ReturnType<typeof useConfirmDialog>>({
-      success: vi.fn(),
-      error: vi.fn(),
-      info: vi.fn(),
-      confirm: vi.fn(),
-      alert: vi.fn(),
-    });
-    vi.mocked(useConfirmDialog).mockReturnValue(ui);
-    vi.mocked(useNotification).mockReturnValue(ui);
-    vi.mocked(useTableConfig).mockReturnValue(
-      asContextReturn<ReturnType<typeof useTableConfig>>({
-        config: {
-          columns: {
-            actions: 50,
-            bed: 80,
-            type: 60,
-            name: 200,
-            access: 64,
-            rut: 100,
-            age: 50,
-            diagnosis: 200,
-            specialty: 80,
-            status: 100,
-            admission: 100,
-            dmi: 60,
-            scores: 56,
-            cqx: 60,
-            upc: 60,
-          },
-          pageMargin: 20,
-          version: 1,
-          lastUpdated: '2026-02-20T00:00:00.000Z',
-        },
-        isEditMode: false,
-        updateColumnWidth: vi.fn(),
-      })
-    );
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'admin',
+      isEditor: true,
+    } as unknown as ReturnType<typeof useAuth>);
     vi.mocked(usePatientRowModel).mockImplementation(
       ({ bed, bedType, data, currentDateString }) =>
         ({
@@ -175,7 +77,16 @@ describe('CensusTable rows', () => {
   });
 
   it('cannot be dragged to another bed in an editable census', () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    render(
+      <CensusTestHarness
+        dailyRecord={createCensusTestDailyRecordValue({
+          date: '2025-01-08',
+          beds: { R1: patient },
+        })}
+      >
+        <CensusTable currentDateString="2025-01-08" />
+      </CensusTestHarness>
+    );
 
     const patientRow = screen.getByTestId('patient-row');
     expect(patientRow).toHaveAttribute('data-bed-id', 'R1');

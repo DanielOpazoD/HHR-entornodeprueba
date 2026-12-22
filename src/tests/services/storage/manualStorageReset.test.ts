@@ -38,12 +38,13 @@ const deleteDatabase = (): Promise<void> =>
   });
 
 describe('manual storage reset', () => {
+  const confirm = vi.fn<(message: string) => Promise<boolean>>();
   beforeEach(async () => {
     await deleteDatabase();
     localStorage.clear();
     sessionStorage.clear();
     vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => undefined);
-    vi.spyOn(defaultBrowserWindowRuntime, 'confirm').mockReturnValue(false);
+    confirm.mockReset().mockResolvedValue(false);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -53,7 +54,7 @@ describe('manual storage reset', () => {
     await seedDatabase();
     localStorage.setItem(patchKey, '{"synthetic":true}');
     const deletion = vi.spyOn(indexedDB, 'deleteDatabase');
-    await resetLocalDatabase();
+    await resetLocalDatabase(confirm);
     expect(localStorage.getItem(patchKey)).toBe('{"synthetic":true}');
     expect(deletion).not.toHaveBeenCalled();
     expect(defaultBrowserWindowRuntime.reload).not.toHaveBeenCalled();
@@ -66,8 +67,8 @@ describe('manual storage reset', () => {
       storage.setItem('hhr_disposable_cache', 'stale');
       storage.setItem('unrelated', 'keep');
     }
-    vi.mocked(defaultBrowserWindowRuntime.confirm).mockReturnValue(true);
-    await resetLocalDatabase();
+    confirm.mockResolvedValue(true);
+    await resetLocalDatabase(confirm);
     expect((await indexedDB.databases()).some(db => db.name === 'HangaRoaDB')).toBe(false);
     for (const storage of [localStorage, sessionStorage]) {
       for (const key of [patchKey, outboxKey, 'offlineQueue'])
@@ -81,10 +82,8 @@ describe('manual storage reset', () => {
   it('asks before every reset, because nothing local proves the database holds no unsent change', async () => {
     await seedDatabase('syncQueue', 'EMPTY');
     const deletion = vi.spyOn(indexedDB, 'deleteDatabase');
-    await resetLocalDatabase();
-    expect(defaultBrowserWindowRuntime.confirm).toHaveBeenCalledWith(
-      expect.stringContaining('esos cambios se pierden')
-    );
+    await resetLocalDatabase(confirm);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('esos cambios se pierden'));
     expect(deletion).not.toHaveBeenCalled();
     expect(defaultBrowserWindowRuntime.reload).not.toHaveBeenCalled();
   });

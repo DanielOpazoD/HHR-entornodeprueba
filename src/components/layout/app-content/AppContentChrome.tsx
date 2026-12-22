@@ -170,6 +170,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
           <CensusStaleDayBanner
             currentDateString={dateStripProps.currentDateString}
             clinicalToday={dateStripProps.clinicalToday}
+            onGoToClinicalToday={dateStripProps.goToClinicalToday}
           />
         )}
 

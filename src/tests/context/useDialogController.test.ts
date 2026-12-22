@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { useDialogController } from '@/context/ui/useDialogController';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
@@ -25,22 +25,26 @@ it('cancels replaced requests in the same render and ignores late answers', asyn
 
 it('settles confirmations and alerts on replacement, session change and unmount', async () => {
   const { result, unmount } = renderHook(useDialogController);
+  const onCancelAction = vi.fn();
   let first!: Promise<boolean>, notice!: Promise<void>, last!: Promise<boolean>;
   act(() => {
-    first = result.current.confirm({ message: 'A' });
+    first = result.current.confirm({ onCancelAction, message: 'A' });
     notice = result.current.alert('Aviso');
-    last = result.current.confirm({ message: 'B' });
+    last = result.current.confirm({ onCancelAction, message: 'B' });
   });
   await expect(first).resolves.toBe(false);
   await expect(notice).resolves.toBeUndefined();
+  const staleAction = result.current.dialog.onCancelAction;
   act(() => setSessionGeneration('test', 'synthetic'));
   try {
     await expect(last).resolves.toBe(false);
+    staleAction?.();
     expect(result.current.dialog.isOpen).toBe(false);
     act(() => {
-      last = result.current.confirm({ message: 'C' });
+      last = result.current.confirm({ onCancelAction, message: 'C' });
     });
     unmount();
+    expect(onCancelAction).not.toHaveBeenCalled();
     await expect(last).resolves.toBe(false);
   } finally {
     setSessionGeneration(null);

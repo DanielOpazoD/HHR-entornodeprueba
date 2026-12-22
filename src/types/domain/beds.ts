@@ -10,6 +10,6 @@ export interface BedDefinition {
   type: BedType;
   isCuna: boolean;
   isExtra?: boolean;
-  /** CMA and BOX follow occupancy; retired locations remain readable in past and ongoing episodes. */
-  activationMode?: 'historical' | 'occupied';
+  /** CMA and BOX virtual locations stay hidden unless occupied. */
+  activationMode?: 'occupied';
 }

@@ -19,6 +19,7 @@ const {
 
 const EMAIL_REGEX = EMAIL_ADDRESS_REGEX;
 
+/** @param {unknown} value */
 const normalizeText = value =>
   String(value || '')
     .normalize('NFD')
@@ -26,11 +27,13 @@ const normalizeText = value =>
     .trim()
     .toLowerCase();
 
+/** @param {unknown} value */
 const isPsychiatrySpecialty = value => {
   const normalized = normalizeText(value);
   return normalized === 'psiquiatria' || normalized.includes('psiquiatr');
 };
 
+/** @param {unknown} input */
 const normalizeRecipientList = input => {
   if (Array.isArray(input)) {
     return input
@@ -47,6 +50,7 @@ const normalizeRecipientList = input => {
     .filter(Boolean);
 };
 
+/** @param {unknown} isoDate */
 const formatDateDDMMYYYY = isoDate => {
   const match = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : String(isoDate || '');
@@ -91,8 +95,28 @@ const buildFugaNotificationBody = ({ automaticMessage, nursesSignature, note }) 
   return `${automaticBlock}\n\nNota complementaria (ingresada por enfermería):\n${trimmedNote}\n\n${signatureBlock}`;
 };
 
+/**
+ * @typedef {{
+ *   patientName: string;
+ *   rut: string;
+ *   diagnosis: string;
+ *   bedName: string;
+ *   recordDate: string;
+ *   time: string;
+ *   automaticMessage: string;
+ *   specialty?: string;
+ *   recipients?: string[];
+ *   testMode?: boolean;
+ *   testRecipient?: string;
+ *   nursesSignature?: string;
+ *   note?: string;
+ * }} FugaNotificationPayload
+ */
+
+/** @param {unknown} value @returns {value is string} */
 const isNonEmptyString = value => typeof value === 'string' && value.trim().length > 0;
 
+/** @param {Record<string, unknown>} body @returns {body is FugaNotificationPayload & Record<string, unknown>} */
 const validateFugaPayload = body => {
   if (
     !isNonEmptyString(body.patientName) ||
@@ -127,6 +151,19 @@ const validateFugaPayload = body => {
   return true;
 };
 
+/**
+ * @typedef {{
+ *   verifyIdToken: (token: string) => Promise<FirebaseAuthTokenLike & { uid: string }>;
+ *   resolveRoleForEmail: ResolveRoleForEmailFn;
+ *   firestore?: FirestoreDatabaseLike | null;
+ *   getFirestore?: (() => FirestoreDatabaseLike | null) | null;
+ *   env?: Record<string, string | undefined>;
+ *   sendMailImpl?: typeof sendGmailMessage;
+ *   isRateLimited?: (key: string) => boolean;
+ * }} SendFugaNotificationDeps
+ */
+
+/** @param {SendFugaNotificationDeps} deps */
 const createSendFugaNotificationSantiagoHandler = ({
   verifyIdToken,
   resolveRoleForEmail,
@@ -137,6 +174,10 @@ const createSendFugaNotificationSantiagoHandler = ({
   isRateLimited = createRateLimiter(5, 60_000),
 }) => {
   const loadConfiguredListEmails = createConfiguredRecipientListLoader({ firestore, getFirestore });
+  /**
+   * @param {HttpRequestLike} req
+   * @param {HttpResponseLike} res
+   */
   return async (req, res) => {
     const cors = applySantiagoCors(req, res, { methods: 'POST, OPTIONS' });
     if (cors.handled) return undefined;
@@ -226,6 +267,7 @@ const createSendFugaNotificationSantiagoHandler = ({
   };
 };
 
+/** @param {SendFugaNotificationDeps} dependencies */
 const createSendFugaNotificationSantiagoFunction = dependencies =>
   createSantiagoHttpFunction(createSendFugaNotificationSantiagoHandler(dependencies), {
     options: {

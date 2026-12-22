@@ -4,7 +4,7 @@ import {
   normalizeOptionalText,
   resolveMovementFields,
   validateTransferExecutionInput,
-} from '@/features/census/validation/censusActionValidation';
+} from '@/features/census/domain/censusActionValidation';
 import { fail, failWithCode, ok } from '@/features/census/controllers/controllerResult';
 import type {
   CensusActionCommandResult,

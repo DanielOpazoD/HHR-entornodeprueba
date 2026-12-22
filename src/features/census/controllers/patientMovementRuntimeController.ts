@@ -1,4 +1,3 @@
-import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const patientMovementRuntimeLogger = createScopedLogger('PatientMovementRuntime');
@@ -8,11 +7,9 @@ export interface PatientMovementRuntime {
   warn?: (message: string) => void;
 }
 
+const warn = (message: string) => patientMovementRuntimeLogger.warn(message);
+
 export const patientMovementBrowserRuntime: PatientMovementRuntime = {
-  alert: (message: string) => {
-    defaultBrowserWindowRuntime.alert(message);
-  },
-  warn: (message: string) => {
-    patientMovementRuntimeLogger.warn(message);
-  },
+  alert: warn,
+  warn,
 };

@@ -6,7 +6,7 @@ import type { MasterPatient } from '@/types/domain/patientMaster';
 
 const searchMasterPatients = vi.hoisted(() => vi.fn());
 
-vi.mock('@/features/census/use-cases/searchMasterPatients', () => ({ searchMasterPatients }));
+vi.mock('@/features/census/services/searchMasterPatients', () => ({ searchMasterPatients }));
 
 const patient = { rut: '11111111-1', fullName: 'ALFA SINTETICA' } as MasterPatient;
 

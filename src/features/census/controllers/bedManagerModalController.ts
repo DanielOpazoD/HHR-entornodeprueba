@@ -1,6 +1,6 @@
 import type { BedDefinition } from '@/types/domain/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { BedBlockSchema } from '@/features/census/validation/inputSchemas';
+import { BedBlockSchema } from '@/features/census/domain/inputSchemas';
 import {
   failWithCode,
   ok,
@@ -22,6 +22,8 @@ export interface BedManagerBedClickInput {
 }
 
 export type BedManagerReasonValidationErrorCode = 'INVALID_REASON';
+
+export const BED_BLOCK_QUICK_REASONS = ['Aislamiento', 'Mantención', 'Aseo terminal'] as const;
 
 export const INITIAL_BED_MANAGER_MODAL_STATE: BedManagerModalState = {
   blockingBedId: null,
@@ -98,12 +100,13 @@ export const closeBedManagerEditingDialog = (
 export const validateBedManagerReason = (
   reason: string
 ): ControllerResult<string, BedManagerReasonValidationErrorCode> => {
-  const parsed = BedBlockSchema.safeParse({ reason });
+  const trimmed = reason.trim();
+  const parsed = BedBlockSchema.safeParse({ reason: trimmed });
   if (!parsed.success) {
     return failWithCode('INVALID_REASON', parsed.error.issues[0]?.message || 'Motivo inválido');
   }
 
-  return ok(reason);
+  return ok(trimmed);
 };
 
 export interface BedManagerBlockedGridItem {

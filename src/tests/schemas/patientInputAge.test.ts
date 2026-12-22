@@ -3,7 +3,7 @@ import {
   isValidPatientAgeInput,
   isValidPatientNameInput,
   PatientInputSchema,
-} from '@/features/census/validation/inputSchemas';
+} from '@/features/census/domain/inputSchemas';
 
 const patient = (age: string) => ({
   patientName: 'Paciente prueba',

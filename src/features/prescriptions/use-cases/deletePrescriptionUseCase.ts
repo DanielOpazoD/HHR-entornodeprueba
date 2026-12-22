@@ -12,11 +12,12 @@ import {
   loadExecuteWriteAuditEvent,
   type WriteAuditEvent,
 } from '@/application/audit/writeAuditEventUseCaseLoader';
-import {
-  defaultPrescriptionPort,
-  type PrescriptionPort,
-} from '@/features/prescriptions/use-cases/prescriptionPort';
+import { PrescriptionRepository } from '@/features/prescriptions/services/PrescriptionRepository';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+
+export type PrescriptionDeleteRepository = Pick<typeof PrescriptionRepository, 'get'> & {
+  delete: (prescriptionId: string, hospitalId?: string) => Promise<void>;
+};
 
 export interface DeletePrescriptionInput {
   prescriptionId: string;
@@ -26,7 +27,7 @@ export interface DeletePrescriptionInput {
 }
 
 interface DeletePrescriptionDeps {
-  prescriptionPort?: PrescriptionPort;
+  prescriptionPort?: PrescriptionDeleteRepository;
   writeAuditEvent?: WriteAuditEvent;
 }
 
@@ -40,7 +41,7 @@ export const executeDeletePrescription = async (
   input: DeletePrescriptionInput,
   dependencies: DeletePrescriptionDeps = {}
 ): Promise<void> => {
-  const port = dependencies.prescriptionPort || defaultPrescriptionPort;
+  const port = dependencies.prescriptionPort || PrescriptionRepository;
   const writeAuditEvent = dependencies.writeAuditEvent || (await loadExecuteWriteAuditEvent());
   const record = await port.get(input.prescriptionId, input.hospitalId);
   const deletedAt = input.deletedAt || new Date().toISOString();

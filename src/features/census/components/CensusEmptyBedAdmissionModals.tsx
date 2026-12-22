@@ -88,14 +88,14 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
         recordDate: currentDateString,
         baseRecord: record,
       });
-      if (outcome.status.status === 'ready' || outcome.status.status === 'degraded') {
+      if (outcome.status === 'success' || outcome.status === 'degraded') {
         onCloseEloisaCodeImport();
         notifySuccess('Paciente incorporado', `Se agregó a la cama ${targetBedId}.`);
         return null;
       }
       return (
-        outcome.applicationOutcome.userSafeMessage ||
-        outcome.applicationOutcome.issues[0]?.message ||
+        outcome.userSafeMessage ||
+        outcome.issues[0]?.message ||
         'No se pudo guardar el paciente. No se realizó una escritura parcial.'
       );
     },
@@ -121,7 +121,7 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
             recordDate: currentDateString,
             baseRecord: record,
           });
-          if (outcome.status.status === 'ready' || outcome.status.status === 'degraded') {
+          if (outcome.status === 'success' || outcome.status === 'degraded') {
             onCloseEmptyBedDemographics();
             return;
           }
@@ -132,13 +132,13 @@ export const CensusEmptyBedAdmissionModals: React.FC<CensusEmptyBedAdmissionModa
           // to enforce.
           censusTableAdmitLogger.warn('admitPatientCommand rejected', {
             bedId: activeEmptyBedId,
-            outcomeStatus: outcome.status.status,
-            issues: outcome.applicationOutcome.issues,
+            outcomeStatus: outcome.status,
+            issues: outcome.issues,
           });
           notifyError(
             'No se pudo registrar la admisión',
-            outcome.applicationOutcome.userSafeMessage ||
-              outcome.applicationOutcome.issues[0]?.message ||
+            outcome.userSafeMessage ||
+              outcome.issues[0]?.message ||
               'Revisa los datos e intenta nuevamente.'
           );
           return;

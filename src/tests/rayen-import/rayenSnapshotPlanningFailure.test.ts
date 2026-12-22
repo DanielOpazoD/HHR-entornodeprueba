@@ -11,17 +11,17 @@ import type {
 import {
   visibleErrorTechnicalDetail,
   type RayenImportState,
-} from '@/features/rayen-import/hooks/rayenImportState';
+} from '@/features/rayen-import/workflow/rayenImportState';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { errorService } from '@/services/utils/errorService';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
-import { createRayenSnapshotPreview } from '@/features/rayen-import/hooks/rayenSnapshotPreview';
-import type { RayenSyncExecutionAction } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import { createRayenSnapshotPreview } from '@/features/rayen-import/workflow/rayenSnapshotPreview';
+import type { RayenSyncExecutionAction } from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   stepRayenSyncExecution,
   type RayenSyncRunRegistry,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
 
 // The real planner runs: the snapshot preview, the structural plan and its replan. Only the
 // extension edges (the evidence client) and the catalog side effect are simulated. Episode 111 is
@@ -30,7 +30,7 @@ const evidence = vi.hoisted(() => ({
   lookupEgresos: vi.fn(),
 }));
 
-vi.mock('@/features/rayen-import/hooks/rayenSnapshotEvidenceClient', () => ({
+vi.mock('@/features/rayen-import/workflow/rayenSnapshotEvidenceClient', () => ({
   createRayenSnapshotEvidenceClient: () => ({
     lookupEgresos: evidence.lookupEgresos,
     fetchPatientFlowReport: vi.fn().mockResolvedValue({ base64: '', error: 'unavailable' }),
@@ -40,16 +40,19 @@ vi.mock('@/features/rayen-import/hooks/rayenSnapshotEvidenceClient', () => ({
 }));
 
 // The capture clock is not under test: the evidence belongs to the requested census.
-vi.mock('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/features/rayen-import/hooks/rayenSnapshotPreviewPreparation')
-  >()),
-  prepareRayenSnapshotEvidence: () => ({
-    valid: true,
-    isHistoricalDay: false,
-    reportDate: '2026-07-08',
-  }),
-}));
+vi.mock(
+  '@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/features/rayen-import/workflow/rayenSnapshotPreviewPreparation')
+    >()),
+    prepareRayenSnapshotEvidence: () => ({
+      valid: true,
+      isHistoricalDay: false,
+      reportDate: '2026-07-08',
+    }),
+  })
+);
 
 const reference = new Date('2026-07-08T20:00:00-06:00');
 

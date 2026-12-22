@@ -1,5 +1,5 @@
 import { BedType } from '@/types/domain/beds';
-import { HISTORICAL_BED_IDS, OCCUPANCY_ONLY_EXTRA_BED_IDS } from '@/constants/beds';
+import { OCCUPANCY_ONLY_EXTRA_BED_IDS } from '@/constants/beds';
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordStaffingState } from '@/types/domain/dailyRecordSlices';
 import {
@@ -54,24 +54,9 @@ export const buildInitializedDayRecord = (
   const beds = prevRecord
     ? buildClinicalBedsFromPreviousRecord(initialBeds, prevRecord)
     : initialBeds;
-  const inheritedExtraBeds = prevRecord ? [...(prevRecord.activeExtraBeds || [])] : [];
-  const activeExtraBeds = [
-    ...inheritedExtraBeds.filter(
-      bedId => !OCCUPANCY_ONLY_EXTRA_BED_IDS.has(bedId) && !HISTORICAL_BED_IDS.has(bedId)
-    ),
-    ...[...HISTORICAL_BED_IDS].filter(bedId => {
-      const patient = beds[bedId];
-      return (
-        patient?.patientName?.trim() ||
-        patient?.rut?.trim() ||
-        patient?.clinicalCrib ||
-        patient?.isBlocked
-      );
-    }),
-    ...[...OCCUPANCY_ONLY_EXTRA_BED_IDS].filter(
-      bedId => Boolean(beds[bedId]?.patientName?.trim()) && beds[bedId]?.isBlocked !== true
-    ),
-  ];
+  const activeExtraBeds = [...OCCUPANCY_ONLY_EXTRA_BED_IDS].filter(
+    bedId => Boolean(beds[bedId]?.patientName?.trim()) && beds[bedId]?.isBlocked !== true
+  );
 
   return {
     date,

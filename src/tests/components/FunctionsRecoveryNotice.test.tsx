@@ -46,7 +46,7 @@ it('does not import offline, then warms when the browser reports online', async 
   fireEvent.online(window);
   await waitFor(() => expect(getFunctions).toHaveBeenCalledTimes(1));
 });
-it('waits for a successful connectivity probe and preserves the confirmation before reloading', async () => {
+it('waits for a successful connectivity probe and reloads directly on explicit click', async () => {
   vi.mocked(fetch).mockResolvedValue({ ok: false } as Response);
   const confirm = vi.spyOn(defaultBrowserWindowRuntime, 'confirm').mockReturnValue(false);
   const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
@@ -63,12 +63,7 @@ it('waits for a successful connectivity probe and preserves the confirmation bef
   expect(screen.getByRole('status')).toBe(liveRegion);
   expect(liveRegion).toHaveClass('fixed', 'bottom-0');
   fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
-  expect(confirm).toHaveBeenCalledWith(
-    expect.stringContaining('Lo escrito en este formulario se perderá')
-  );
-  expect(reload).not.toHaveBeenCalled();
-  confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
+  expect(confirm).not.toHaveBeenCalled();
   expect(reload).toHaveBeenCalledTimes(1);
 });
 it('clears recovery when the browser can import the same module after connectivity returns', async () => {

@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 it('STOP: normal copy-to-tomorrow action creates a missing day while offline', async () => {
   const result = await executeMoveOrCopyController({
-    actionState: { type: 'copy', sourceBedId: 'R4', targetBedId: 'R5' },
+    actionState: { type: 'copy', sourceBedId: 'R4', targetBedId: 'R3' },
     record: previous,
     targetDate: DATE,
     actions: {
@@ -46,7 +46,7 @@ it('STOP: normal copy-to-tomorrow action creates a missing day while offline', a
     })
   );
   expect(result.ok).toBe(true);
-  expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R5.patientName).toBe(
+  expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R3.patientName).toBe(
     previous.beds.R4.patientName
   );
   expect(await hospitalDB.dailyRecords.get(PREVIOUS)).toEqual(previous);
@@ -55,8 +55,8 @@ it('STOP: normal copy-to-tomorrow action creates a missing day while offline', a
 it('preserves copying to tomorrow when the day is already local offline', async () => {
   await hospitalDB.dailyRecords.put(day(DATE, {}));
   vi.mocked(sdk.getDoc).mockClear();
-  await copyPatientToDateDetailed(PREVIOUS, 'R4', DATE, 'R5');
-  expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R5.patientName).toBe(
+  await copyPatientToDateDetailed(PREVIOUS, 'R4', DATE, 'R3');
+  expect((await hospitalDB.dailyRecords.get(DATE))?.beds.R3.patientName).toBe(
     previous.beds.R4.patientName
   );
   expect(await hospitalDB.dailyRecords.get(PREVIOUS)).toEqual(previous);

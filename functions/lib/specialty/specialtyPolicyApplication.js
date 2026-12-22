@@ -6,7 +6,17 @@ const {
   assertUnusedSpecialtyDecisionIds,
 } = require('./specialtyAuditAuthority');
 
-/** Prepare all reads before the policy transaction writes either document. */
+/**
+ * Prepare all reads before the policy transaction writes either document.
+ * @param {{
+ *   transaction: FirestoreTransactionLike;
+ *   hospital: FirestoreDocumentRefLike;
+ *   policy: { autoEnabled?: boolean; revision: number; rules?: unknown[]; memory?: unknown[] } & JsonRecord;
+ *   date: string | undefined;
+ *   actorUid: string;
+ *   Timestamp: FirestoreTimestampStaticLike;
+ * }} input
+ */
 const prepareSpecialtyPolicyApplication = async ({
   transaction,
   hospital,
@@ -26,7 +36,7 @@ const prepareSpecialtyPolicyApplication = async ({
   const recordRef = hospital.collection('dailyRecords').doc(date);
   const snapshot = await transaction.get(recordRef);
   if (!snapshot.exists) return { status: 'record_missing', decisions: [] };
-  const remote = snapshot.data();
+  const remote = /** @type {DailyRecordDoc & Record<string, any>} */ (snapshot.data() || {});
   if (remote.date !== date) {
     throw new HttpsError('failed-precondition', 'Invalid census date.');
   }
@@ -40,7 +50,7 @@ const prepareSpecialtyPolicyApplication = async ({
     beds: Object.fromEntries(
       Object.entries(remote.beds || {}).map(([id, bed]) => [
         id,
-        { ...bed, ...(bed.clinicalCrib ? { clinicalCrib: { ...bed.clinicalCrib } } : {}) },
+        { ...(bed || {}), ...(bed?.clinicalCrib ? { clinicalCrib: { ...bed.clinicalCrib } } : {}) },
       ])
     ),
   };
@@ -79,6 +89,7 @@ const prepareSpecialtyPolicyApplication = async ({
   const now = Timestamp.now();
   const revision = Number(remote.meta?.revision);
   const changedPaths = decisions.map(
+    /** @param {{ bedId: string; target?: string }} item */
     ({ bedId, target }) =>
       `beds.${bedId}.${target === 'clinicalCrib' ? 'clinicalCrib.' : ''}specialty`
   );
@@ -101,7 +112,10 @@ const prepareSpecialtyPolicyApplication = async ({
   return { status: 'applied', recordRef, decisions, record };
 };
 
-/** Collapse equivalent codes; conflicting duplicate decisions require explicit review. */
+/**
+ * Collapse equivalent codes; conflicting duplicate decisions require explicit review.
+ * @param {Array<Record<string, unknown>>} rules
+ */
 const normalizePublishedSpecialtyRules = rules => {
   const { normalizeCode } = require('./specialtyRules');
   const byCode = new Map();

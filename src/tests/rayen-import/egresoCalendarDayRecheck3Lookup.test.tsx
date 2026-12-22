@@ -14,7 +14,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createElement } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { RayenImportPreviewModal } from '@/features/rayen-import/components/RayenImportPreviewModal';
-import { applyConfirmedRayenImport } from '@/features/rayen-import/hooks/confirmRayenImport';
+import { applyConfirmedRayenImport } from '@/features/rayen-import/workflow/confirmRayenImport';
 
 const census = '2026-11-06';
 const episode: RayenEncounter = {
@@ -65,7 +65,7 @@ async function reread(applied: DailyRecord) {
 }
 const movements = (current: DailyRecord) => [...current.discharges, ...current.transfers];
 
-import { replanRayenStructure } from '@/features/rayen-import/hooks/replanRayenStructure';
+import { replanRayenStructure } from '@/features/rayen-import/workflow/replanRayenStructure';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 afterEach(cleanup);

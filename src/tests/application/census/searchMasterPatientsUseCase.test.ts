@@ -6,7 +6,7 @@ vi.mock('@/services/repositories/PatientMasterRepository', () => ({
   searchPatients: (...args: unknown[]) => mockSearchPatients(...args),
 }));
 
-import { searchMasterPatients } from '@/features/census/use-cases/searchMasterPatients';
+import { searchMasterPatients } from '@/features/census/services/searchMasterPatients';
 
 describe('searchMasterPatientsUseCase', () => {
   beforeEach(() => {

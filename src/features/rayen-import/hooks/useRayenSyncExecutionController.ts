@@ -10,7 +10,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { RayenImportState } from './rayenImportState';
+import type { RayenImportState } from '../workflow/rayenImportState';
 import type { ClinicalStageResult } from '../contracts/clinicalStageResult';
 import { reportRayenSyncWarning } from '../observability/rayenSyncDiagnostics';
 import {
@@ -21,12 +21,12 @@ import {
   matchesRayenSyncExecution,
   type RayenSyncExecutionAction,
   type RayenSyncStage,
-} from './rayenSyncExecutionState';
+} from '../workflow/rayenSyncExecutionState';
 import {
   createRayenSyncRunRegistry,
   stepRayenSyncExecution,
   type RayenSyncExecutionHandle,
-} from './rayenSyncRunRegistry';
+} from '../workflow/rayenSyncRunRegistry';
 
 interface UseRayenSyncExecutionControllerInput {
   importState: RayenImportState;

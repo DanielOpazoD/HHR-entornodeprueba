@@ -75,14 +75,14 @@ describe('useCensusViewModel', () => {
 
   it('builds visible beds from active extra beds and computes stats', () => {
     contextState.beds = POPULATED_BEDS;
-    contextState.activeExtraBeds = ['E1'];
+    contextState.activeExtraBeds = ['BOX1'];
     vi.mocked(useTableConfig).mockReturnValue({ config: { pageMargin: 20 } } as ReturnType<
       typeof useTableConfig
     >);
 
     const { result } = renderHook(() => useCensusViewModel('2026-02-15'));
 
-    expect(result.current.visibleBeds.some(bed => bed.id === 'E1')).toBe(true);
+    expect(result.current.visibleBeds.some(bed => bed.id === 'BOX1')).toBe(true);
     expect(result.current.stats).toBeDefined();
     expect(statsCalculator.calculateStats).toHaveBeenCalledWith(POPULATED_BEDS);
     expect(result.current.copySource).toEqual({ status: 'available', date: '2026-02-14' });

@@ -21,7 +21,8 @@ vi.mock('@/features/census/email/hooks/useCensusEmailDeliveryActions', () => ({
 
 describe('useCensusEmail', () => {
   const mockConfirm = vi.fn();
-  const mockAlert = vi.fn();
+  const warning = vi.fn();
+  const error = vi.fn();
   const sendEmail = vi.fn();
 
   const defaultParams = {
@@ -49,7 +50,8 @@ describe('useCensusEmail', () => {
 
     vi.mocked(useConfirmDialog).mockReturnValue({
       confirm: mockConfirm,
-      alert: mockAlert,
+      warning,
+      error,
     } as unknown as ReturnType<typeof useConfirmDialog>);
 
     vi.mocked(useCensusEmailRecipientLists).mockReturnValue({
@@ -74,6 +76,13 @@ describe('useCensusEmail', () => {
 
   it('initializes facade state and recipients', async () => {
     const { result } = renderHook(() => useCensusEmail(defaultParams));
+    expect(useCensusEmailDeliveryActions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        confirm: mockConfirm,
+        warning,
+        error,
+      })
+    );
 
     expect(result.current.status).toBe('idle');
     expect(result.current.showEmailConfig).toBe(false);

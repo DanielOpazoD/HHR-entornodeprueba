@@ -1,4 +1,4 @@
-import type { AdmitPatientInput } from '@/features/census/commands/admitPatientCommand';
+import type { AdmitPatientInput } from '@/features/census/controllers/admitPatientController';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import {
   buildEloisaPatientDisplayName,

@@ -7,14 +7,14 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   RayenHistoricalCorrectionAfterCommitError,
   RayenStructuralPlanChangedError,
-} from '@/features/rayen-import/hooks/confirmRayenImport';
-import { createRayenImportConfirmation } from '@/features/rayen-import/hooks/rayenImportConfirmation';
-import type { RayenSyncExecutionAction } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/confirmRayenImport';
+import { createRayenImportConfirmation } from '@/features/rayen-import/workflow/rayenImportConfirmation';
+import type { RayenSyncExecutionAction } from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   stepRayenSyncExecution,
   type RayenSyncRunRegistry,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
-import type { RayenImportState } from '@/features/rayen-import/hooks/rayenImportState';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
+import type { RayenImportState } from '@/features/rayen-import/workflow/rayenImportState';
 import type {
   ClinicalFillRequest,
   ClinicalStageResult,
@@ -23,8 +23,8 @@ import type { RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 const mocks = vi.hoisted(() => ({
   applyConfirmedRayenImport: vi.fn(),
 }));
-vi.mock('@/features/rayen-import/hooks/confirmRayenImport', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/rayen-import/hooks/confirmRayenImport')>()),
+vi.mock('@/features/rayen-import/workflow/confirmRayenImport', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/rayen-import/workflow/confirmRayenImport')>()),
   applyConfirmedRayenImport: mocks.applyConfirmedRayenImport,
 }));
 const diff = {

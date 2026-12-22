@@ -6,7 +6,7 @@ import { useCensusViewScreenModel } from '@/features/census/hooks/useCensusViewS
 import { CensusBootstrapRecovery } from './CensusBootstrapRecovery';
 import { CensusRegisterContent } from './CensusRegisterContent';
 import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
-import type { RenderCensusMedicalHandoffAction } from '@/features/census/contracts/censusMedicalHandoffAction';
+import type { RenderCensusMedicalHandoffAction } from '@/features/census/types/censusMedicalHandoffAction';
 
 const LazyEmptyDayPrompt = lazyWithRetry(() =>
   import('./EmptyDayPrompt').then(module => ({

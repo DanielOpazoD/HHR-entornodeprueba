@@ -156,7 +156,7 @@ it('límites completos antes de sábado y feriado con relectura', async () => {
   expect(mismatches.length).toBe(0);
 }, 60000);
 
-import { prepareRayenStructuralPlan } from '@/features/rayen-import/hooks/prepareRayenStructuralPlan';
+import { prepareRayenStructuralPlan } from '@/features/rayen-import/workflow/prepareRayenStructuralPlan';
 it.each([
   ['mes13', true],
   ['duplicado', true],

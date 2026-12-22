@@ -5,12 +5,12 @@ import {
   type RayenSyncExecutionContext,
   type RayenSyncExecutionState,
   type RayenSyncStage,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   createRayenSyncRunRegistry,
   stepRayenSyncExecution,
   type RayenSyncExecutionHandle,
-} from '@/features/rayen-import/hooks/rayenSyncRunRegistry';
+} from '@/features/rayen-import/workflow/rayenSyncRunRegistry';
 import type { RayenImportPolicy } from '@/features/rayen-import/settings/rayenImportSettings';
 
 /**

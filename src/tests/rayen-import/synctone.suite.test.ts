@@ -5,7 +5,7 @@ import { buildRayenSyncBarViewModel } from '@/features/rayen-import/components/r
 import type { RayenSyncBarViewModelInput } from '@/features/rayen-import/components/rayenSyncBarViewModel';
 import { rayenFailureReasonLabel } from '@/features/rayen-import/components/rayenSyncPresentation';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from '@/features/rayen-import/components/syncTone';
-import type { RayenSyncStage } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+import type { RayenSyncStage } from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import type { RayenExtensionConnectionState } from '@/features/rayen-import/hooks/useRayenExtensionHealth';
 import { RAYEN_SYNC_FAILURE_REASONS } from '@/types/domain/rayenSync';
 import vm from 'node:vm';

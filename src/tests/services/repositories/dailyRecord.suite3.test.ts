@@ -196,7 +196,7 @@ describe('dailyRecordInitializationSupport', () => {
       expect(result.beds.R1.admissionDate).toBe('2026-02-19');
     });
 
-    it('carries occupied historical and operational locations and leaves retired empty beds behind', () => {
+    it('carries occupied operational locations and drops legacy or empty extra beds', () => {
       const previous = buildRecord('2026-02-18');
       previous.activeExtraBeds = ['E1', 'E2', 'CMA_R1', 'BOX1', 'BOX2'];
       previous.beds.E1 = buildPatient('E1');
@@ -205,8 +205,8 @@ describe('dailyRecordInitializationSupport', () => {
 
       const result = buildInitializedDayRecord('2026-02-19', previous);
 
-      expect(result.activeExtraBeds.sort()).toEqual(['BOX1', 'CMA_R1', 'E1']);
-      expect(result.beds.E1.patientName).toBe('Paciente');
+      expect(result.activeExtraBeds.sort()).toEqual(['BOX1', 'CMA_R1']);
+      expect(result.beds.E1).toBeUndefined();
       expect(previous.activeExtraBeds).toContain('E2');
       expect(result.beds.BOX1.patientName).toBe('Paciente');
       expect(result.beds.BOX2.patientName).toBe('');

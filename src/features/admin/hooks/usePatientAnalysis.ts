@@ -6,15 +6,13 @@ import {
   executeResolvePatientConflict,
   type AnalysisResult,
   type MigrationResult,
+  type PatientMasterWritePort,
 } from '@/features/admin/patient-flow/patientAnalysisUseCase';
 import {
   defaultDailyRecordAnalysisPort,
   type DailyRecordAnalysisPort,
 } from '@/application/ports/dailyRecordPort';
-import {
-  defaultPatientMasterWritePort,
-  type PatientMasterWritePort,
-} from '@/features/admin/patient-flow/patientMasterPort';
+import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 import { defaultAuditPort, type AuditPort } from '@/application/ports/auditPort';
 import { resolveApplicationOutcomeMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import { patientAnalysisLogger } from '@/hooks/hookLoggers';
@@ -37,7 +35,7 @@ export interface PatientAnalysisDependencies {
 
 const defaultPatientAnalysisDependencies: PatientAnalysisDependencies = {
   dailyRecordRepository: defaultDailyRecordAnalysisPort,
-  patientMasterRepository: defaultPatientMasterWritePort,
+  patientMasterRepository: PatientMasterRepository,
   auditPort: defaultAuditPort,
   getCurrentUserEmail,
 };

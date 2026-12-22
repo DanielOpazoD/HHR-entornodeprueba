@@ -1,4 +1,4 @@
-import { loadClinicalFillTools } from './clinicalFillStageSteps';
+import { loadClinicalFillTools } from '../workflow/clinicalFillStageSteps';
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
@@ -12,8 +12,8 @@ import {
   INITIAL_RAYEN_IMPORT_STATE,
   getRayenImportErrorMessage,
   type RayenImportState,
-} from './rayenImportState';
-import type { RayenSyncRequestController } from './rayenSyncRequestLifecycle';
+} from '../workflow/rayenImportState';
+import type { RayenSyncRequestController } from '../workflow/rayenSyncRequestLifecycle';
 import type {
   RayenCaptureFailureCheck,
   RayenSyncFailureReason,
@@ -47,14 +47,14 @@ import {
   createRayenSyncExecutionContext,
   prepareRayenSyncTemporalContext,
   type PreparedRayenSyncContext,
-} from './rayenSyncTemporalContext';
-import { toIsoReportDate } from './reportDateHelpers';
+} from '../workflow/rayenSyncTemporalContext';
+import { toIsoReportDate } from '../workflow/reportDateHelpers';
 import {
   isRayenSyncExecutionCancellableBeforeCommit,
   isRayenSyncExecutionCurrent,
   isRayenSyncExecutionSettled,
-} from './rayenSyncExecutionState';
-import type { RayenSyncExecutionHandle } from './rayenSyncRunRegistry';
+} from '../workflow/rayenSyncExecutionState';
+import type { RayenSyncExecutionHandle } from '../workflow/rayenSyncRunRegistry';
 import { useRayenImportCaptureSubscriptions } from './useRayenImportCaptureSubscriptions';
 
 interface UseRayenImportCaptureInput {

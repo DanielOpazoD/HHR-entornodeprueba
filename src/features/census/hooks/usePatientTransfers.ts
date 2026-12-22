@@ -192,9 +192,9 @@ export const usePatientTransfers = (
   const undoTransfer: UndoTransferAction = useCallback(
     id => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const transfer = selectTransferUndoMovement(currentRecord, id);
-      void executeMovementUndo({
+      return executeMovementUndo({
         kind: 'transfer',
         movement: transfer,
         record: currentRecord,
@@ -207,6 +207,7 @@ export const usePatientTransfers = (
           }),
       }).catch(error => {
         logTransferPersistenceFailure('undo', error);
+        return false;
       });
     },
     [executeMovementUndo, recordRef]

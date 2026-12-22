@@ -21,9 +21,13 @@ import {
 } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
 import { useCensusTableBindingsModel } from '@/features/census/hooks/useCensusTableBindingsModel';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
+import { useOptionalDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useNotification } from '@/context/UIContext';
 import { ViewLoader } from '@/components/ui/ViewLoader';
-import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
+import {
+  isSpecialistCensusAccessProfile,
+  type CensusAccessProfile,
+} from '@/shared/access/censusAccessProfile';
 
 import { useDailyRecordFreshnessUi } from '@/features/census/hooks/useDailyRecordFreshnessUi';
 import { Eye } from 'lucide-react';
@@ -151,6 +155,20 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
     setIsEloisaCodeImportOpen(false);
   }, []);
 
+  const bedActions = useOptionalDailyRecordBedActions();
+  const canBlockEmptyBeds =
+    !readOnly &&
+    !clinicalEditingDisabled &&
+    !isSpecialistCensusAccessProfile(accessProfile) &&
+    Boolean(bedActions?.toggleBlockBed);
+  const handleBlockEmptyBed = useCallback(
+    (bedId: string, reason: string) => {
+      if (!canBlockEmptyBeds) return;
+      bedActions?.toggleBlockBed(bedId, reason);
+    },
+    [bedActions, canBlockEmptyBeds]
+  );
+
   const unifiedRows = bindings?.bodyProps.unifiedRows;
   const filteredUnifiedRows = useMemo(
     () =>
@@ -216,6 +234,7 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
                   getRecordLastUpdated={getRecordLastUpdated}
                   unifiedRows={filteredUnifiedRows}
                   onActivateEmptyBed={openEmptyBedDemographics}
+                  onBlockEmptyBed={canBlockEmptyBeds ? handleBlockEmptyBed : undefined}
                 />
               </CensusClinicalDerivedDayBoundary>
             </NursingScalesVisibleContext.Provider>

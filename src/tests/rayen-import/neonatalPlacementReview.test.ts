@@ -5,7 +5,7 @@ import {
   applyNeonatalReview as apply,
 } from './neonatalPlacementReview.fixtures';
 import { requiresReview } from '@/features/rayen-import/domain/censusReconciliationPredicates';
-import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/hooks/rayenSnapshotPlanningDecision';
+import { canSyncWithoutMovementConfirmation } from '@/features/rayen-import/workflow/rayenSnapshotPlanningDecision';
 import { describe, expect, it } from 'vitest';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';

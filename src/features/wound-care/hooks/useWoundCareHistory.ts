@@ -13,7 +13,7 @@ import {
   defaultWoundCareConsentPort,
   type WoundCarePhotoPort,
   type WoundCareConsentPort,
-} from '@/features/wound-care/use-cases/woundCarePort';
+} from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 /**

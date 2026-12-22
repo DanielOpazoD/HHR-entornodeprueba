@@ -1,58 +1,6 @@
-import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-
-vi.mock('@/services/storage/indexeddb/indexedDbRecordService', () => ({
-  getRecordForDateStrict: vi.fn(),
-  saveRecordStrict: vi.fn(record =>
-    Promise.resolve({
-      ok: true,
-      operation: 'save',
-      store: 'indexeddb',
-      dates: [record.date],
-    })
-  ),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordQueries', () => ({
-  getRecordFromFirestore: vi.fn(),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreRecordWrites', () => ({
-  saveRecordToFirestore: vi.fn(),
-  updateRecordPartial: vi.fn(),
-}));
-
-vi.mock('@/services/storage/sync', () => ({
-  ackDailyRecordSyncTask: vi.fn(),
-  isRetryableSyncError: vi.fn(),
-  queueDailyRecordSyncTaskWithLocalRecord: vi.fn(),
-  releaseDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-  renewDailyRecordPreOutboxHold: vi.fn().mockResolvedValue(true),
-}));
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
-vi.mock('@/utils/recordInvariants', () => ({
-  normalizeDailyRecordInvariants: vi.fn((record: DailyRecord) => ({ record, patches: {} })),
-}));
-
-vi.mock('@/services/repositories/helpers/validationHelper', () => ({
-  validateAndSalvageRecord: vi.fn((record: DailyRecord) => record),
-}));
-
-vi.mock('@/services/repositories/PatientMasterRepository', () => ({
-  PatientMasterRepository: {
-    batchSyncMasterEntries: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@/services/repositories/ports/repositoryAuditPort', () => ({
-  logRepositoryConflictAutoMerged: vi.fn().mockResolvedValue(undefined),
-}));
-
+import './dailyRecordWriteServiceTestSupport';
+import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { saveDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { saveRecordToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { saveRecordStrict as saveToIndexedDB } from '@/services/storage/indexeddb/indexedDbRecordService';
@@ -60,17 +8,7 @@ import {
   ackDailyRecordSyncTask,
   queueDailyRecordSyncTaskWithLocalRecord as queueSyncTask,
 } from '@/services/storage/sync';
-
-const buildRecord = (date: string): DailyRecord => ({
-  date,
-  beds: {},
-  discharges: [],
-  transfers: [],
-  cma: [],
-  lastUpdated: '2026-02-19T00:00:00.000Z',
-  nurses: [],
-  activeExtraBeds: [],
-});
+import { buildRecord } from '@/tests/services/repositories/dailyRecordRepositoryWriteServiceFixtures';
 
 describe('dailyRecordRepositoryWriteService pre-outbox', () => {
   beforeEach(() => {

@@ -1,6 +1,5 @@
 import type { CensusEmailConfigModal } from '@/features/census/public-components';
 import React from 'react';
-import StorageStatusBadge from '@/components/layout/StorageStatusBadge';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
 import { useReminderCenter } from '@/context/reminderCenterContextContract';
@@ -70,8 +69,6 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
           />
         </React.Suspense>
       )}
-
-      <StorageStatusBadge />
     </>
   );
 };

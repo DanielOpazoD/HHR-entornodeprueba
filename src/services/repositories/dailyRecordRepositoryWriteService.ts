@@ -28,11 +28,13 @@ import {
   releaseDailyRecordPreOutboxHold,
   renewDailyRecordPreOutboxHold,
 } from '@/services/storage/sync';
-import { prepareDailyRecordForPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
-import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
+import {
+  prepareDailyRecordForPersistence,
+  preparePatchedRecordPersistence,
+} from '@/services/repositories/dailyRecordPersistencePreparation';
 import { runRemoteSaveIntegrityCheck } from '@/services/repositories/dailyRecordRemoteWriteController';
 import { attemptConflictAutoMergeRecovery } from '@/services/repositories/dailyRecordConflictAutoMergeController';
-import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordBackgroundMasterSyncController';
+import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordMasterSyncController';
 import {
   resolveBlockingFieldShrinkages,
   type FieldShrinkage,

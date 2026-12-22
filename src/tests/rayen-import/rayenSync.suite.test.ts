@@ -13,8 +13,8 @@ import {
   matchesRayenSyncExecution,
   rayenSyncExecutionKey,
   rayenSyncExecutionReducer,
-} from '@/features/rayen-import/hooks/rayenSyncExecutionState';
-import type { RayenSyncExecutionContext } from '@/features/rayen-import/hooks/rayenSyncExecutionState';
+} from '@/features/rayen-import/workflow/rayenSyncExecutionState';
+import type { RayenSyncExecutionContext } from '@/features/rayen-import/workflow/rayenSyncExecutionState';
 import {
   classifyRayenSyncError,
   classifyRayenSyncIssueReason,

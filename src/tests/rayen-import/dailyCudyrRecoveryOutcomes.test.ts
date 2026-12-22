@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/hooks/dailyCudyrRecoveryReader';
+import { createDailyCudyrRecoveryReader } from '@/features/rayen-import/workflow/dailyCudyrRecoveryReader';
 import { presentRayenCoverageIssue } from '@/features/rayen-import/components/rayenSyncPresentation';
 import { buildRayenSyncCoverage } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { DailyRecordSchema } from '@/schemas/zodSchemas';

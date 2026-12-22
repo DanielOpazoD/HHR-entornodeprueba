@@ -5,7 +5,7 @@ import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchC
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 import { buildConflictAuditSummary } from '@/services/repositories/conflictResolutionAuditSummary';
 import { resolveDailyRecordConflict } from '@/services/repositories/conflictResolutionMatrix';
-import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordBackgroundMasterSyncController';
+import { syncPatientsToMasterInBackground } from '@/services/repositories/dailyRecordMasterSyncController';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import type { DailyRecord } from '@/types/domain/dailyRecord';

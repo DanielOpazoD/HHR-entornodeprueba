@@ -33,7 +33,13 @@ const NETLIFY_DIR = 'netlify/functions';
 export const ROOT_FOLDER = '(raíz)';
 const KIND_LABEL = { value: 'valor', deferred: 'carga diferida', type: 'tipo' };
 const BOUND_KINDS = new Set(['value', 'deferred']);
-const FEATURE_RESTRICTED_CROSS_IMPORT_LAYERS = new Set(['controllers', 'hooks', 'domain', 'types']);
+const FEATURE_RESTRICTED_CROSS_IMPORT_LAYERS = new Set([
+  'controllers',
+  'hooks',
+  'domain',
+  'types',
+  'workflow',
+]);
 
 const relationKey = ({ from, to, kind }) => `${from}|${to}|${kind}`;
 

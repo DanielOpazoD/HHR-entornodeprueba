@@ -20,7 +20,7 @@ import {
 } from '@/hooks/controllers/dailyRecordQueryController';
 import { useDevicesCellController } from '@/features/census/components/patient-row/useDevicesCellController';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
-import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPatchPersistenceController';
+import { preparePatchedRecordPersistence } from '@/services/repositories/dailyRecordPersistencePreparation';
 import { processSyncQueue } from '@/services/storage/sync';
 import { resolveRecordBaseRevision } from '@/services/storage/sync/syncTaskContractPolicy';
 import { captureAuthoringSession } from '@/services/session/authoringSession';

@@ -1,104 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const {
-  firestoreWriteLoggerWarn,
-  firestoreWriteLoggerError,
-  mockAtomicUpdate,
-  mockAssertFirestoreConcurrency,
-  mockGetDoc,
-} = vi.hoisted(() => ({
-  firestoreWriteLoggerWarn: vi.fn(),
-  firestoreWriteLoggerError: vi.fn(),
-  mockAtomicUpdate: vi.fn(),
-  mockAssertFirestoreConcurrency: vi.fn(),
-  mockGetDoc: vi.fn(),
-}));
-
-const { mockEnsureUserRoleClaim, mockResolveFirebaseUserRole, mockGetCurrentUser, mockAuthReady } =
-  vi.hoisted(() => ({
-    mockEnsureUserRoleClaim: vi.fn(),
-    mockResolveFirebaseUserRole: vi.fn(),
-    mockGetCurrentUser: vi.fn(),
-    mockAuthReady: Promise.resolve(),
-  }));
-
-const { mockHttpsCallable, mockAuthorityCallable, mockGetFunctions } = vi.hoisted(() => ({
-  mockHttpsCallable: vi.fn(),
-  mockAuthorityCallable: vi.fn(),
-  mockGetFunctions: vi.fn().mockResolvedValue({ name: 'functions-runtime' }),
-}));
-
-vi.mock('firebase/firestore', async () => {
-  const actual = await vi.importActual('firebase/firestore');
-
-  class MockTimestamp {
-    static now = vi.fn(() => new MockTimestamp());
-  }
-
-  return {
-    ...actual,
-    collection: vi.fn(),
-    deleteDoc: vi.fn(),
-    doc: vi.fn(),
-    getDoc: mockGetDoc,
-    setDoc: vi.fn(),
-    Timestamp: MockTimestamp,
-    updateDoc: vi.fn(),
-  };
-});
-
-vi.mock('firebase/functions', () => ({
-  httpsCallable: (...args: unknown[]) => mockHttpsCallable(...args),
-}));
-
-vi.mock('@/services/utils/networkUtils', () => ({
-  withRetry: vi.fn((operation: () => Promise<unknown> | unknown) => operation()),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreShared', () => ({
-  flattenObject: vi.fn((value: Record<string, unknown>) => value),
-  getRecordDocRef: vi.fn((date: string) => ({ date })),
-  sanitizeForFirestore: vi.fn((value: unknown) => value),
-}));
-
-vi.mock('@/services/storage/firestore/firestoreWriteSupport', () => ({
-  ConcurrencyError: class ConcurrencyError extends Error {},
-  updateRecordPartiallyAtomically: mockAtomicUpdate,
-  assertFirestoreConcurrency: mockAssertFirestoreConcurrency,
-  createDeletedRecordRef: vi.fn((date: string) => ({ trashRef: date })),
-}));
-
-vi.mock('@/services/storage/storageLoggers', () => ({
-  firestoreWriteLogger: {
-    warn: firestoreWriteLoggerWarn,
-    error: firestoreWriteLoggerError,
-  },
-}));
-
-vi.mock('@/services/auth/authClaimSyncService', () => ({
-  ensureUserRoleClaim: (...args: unknown[]) => mockEnsureUserRoleClaim(...args),
-}));
-
-vi.mock('@/services/auth/authAccessResolution', () => ({
-  resolveFirebaseUserRole: (...args: unknown[]) => mockResolveFirebaseUserRole(...args),
-}));
-
-vi.mock('@/services/firebase-runtime/authRuntime', () => ({
-  defaultAuthRuntime: {
-    ready: mockAuthReady,
-    getCurrentUser: () => mockGetCurrentUser(),
-  },
-}));
-
-vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
-  defaultFunctionsRuntime: {
-    getFunctions: () => mockGetFunctions(),
-    getRegionalFunctions: () => mockGetFunctions(),
-  },
-}));
-
-import { updateDoc } from 'firebase/firestore';
+import {
+  mockCallable as mockAuthorityCallable,
+  mockEnsureUserRoleClaim,
+  mockGetCurrentUser,
+  mockGetFunctions,
+  mockHttpsCallable,
+  mockResolveFirebaseUserRole,
+} from './firestoreRecordWritesTestSupport';
+import { getDoc, updateDoc } from 'firebase/firestore';
 import { updateRecordPartial } from '@/services/storage/firestore/firestoreRecordWrites';
+import { updateRecordPartiallyAtomically } from '@/services/storage/firestore/firestoreWriteSupport';
+
+const mockGetDoc = vi.mocked(getDoc);
+const mockAtomicUpdate = vi.mocked(updateRecordPartiallyAtomically);
 
 describe('firestoreRecordWrites authority patch routing', () => {
   beforeEach(() => {
@@ -111,7 +25,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
     mockGetDoc.mockResolvedValue({
       exists: () => true,
       data: () => ({ schemaVersion: 2, clinicalBatchMode: 'enforced' }),
-    });
+    } as never);
   });
 
   it('routes authenticated partial updates through the clinical authority patch callable when enabled', async () => {
@@ -372,7 +286,7 @@ describe('firestoreRecordWrites authority patch routing', () => {
       mockGetDoc.mockResolvedValue({
         exists: () => true,
         data: () => ({ schemaVersion: 2, clinicalBatchMode: serverMode }),
-      });
+      } as never);
 
       await updateRecordPartial(
         '2026-03-14',

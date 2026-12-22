@@ -4,23 +4,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { REGULAR_BEDS } from '@/constants/beds';
-import {
-  useDailyRecordBeds,
-  useDailyRecordRecord,
-  useDailyRecordMeta,
-  useDailyRecordMovements,
-} from '@/context/DailyRecordContext';
-import {
-  useDailyRecordBedActions,
-  useDailyRecordDayActions,
-} from '@/context/useDailyRecordScopedActions';
-import { useTableConfig } from '@/context/TableConfigContext';
-import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useAuth } from '@/context/AuthContext';
-import { useCensusActionCommands } from '@/features/census/context/censusActionContexts';
-import { CensusTable } from '@/features/census/components/CensusTable';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
-import { DataFactory } from '../../factories/DataFactory';
+import type { TableConfigContextType } from '@/context/TableConfigContext';
+import { CensusTable } from '@/features/census/components/CensusTable';
 import {
   ensureDailyRecordRemoteFreshness,
   getDailyRecordFreshnessStatus,
@@ -33,32 +20,15 @@ import {
   setFirestoreEnabled,
   setFirestoreSyncState,
 } from '@/services/repositories/repositoryConfig';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestTableConfigValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 import { createTestQueryClient } from '@/tests/utils/queryClientTestUtils';
-
-vi.mock('@/features/census/context/censusActionContexts', () => ({
-  useCensusActionCommands: vi.fn(),
-}));
-
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: vi.fn(),
-  useNotification: vi.fn(),
-}));
-
-vi.mock('@/context/TableConfigContext', () => ({
-  useTableConfig: vi.fn(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: vi.fn(),
-  useDailyRecordMovements: vi.fn(),
-  useDailyRecordBeds: vi.fn(),
-  useDailyRecordMeta: vi.fn(),
-}));
-
-vi.mock('@/context/useDailyRecordScopedActions', () => ({
-  useDailyRecordBedActions: vi.fn(),
-  useDailyRecordDayActions: vi.fn(),
-}));
+import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { DataFactory } from '../../factories/DataFactory';
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(() => ({})),
@@ -157,12 +127,8 @@ vi.mock('@/features/census/components/ResizableHeader', () => ({
   ),
 }));
 
-const asContextReturn = <T,>(value: Partial<T>): T => value as T;
-
 describe('CensusTable layout and actions', () => {
-  const mockRecord = DataFactory.createMockDailyRecord('2025-01-08', {
-    activeExtraBeds: ['E1'],
-  });
+  const mockDate = '2025-01-08';
   const mockConfirm = vi.fn();
   const mockHandleRowAction = vi.fn();
   const mockUpdateColumnWidth = vi.fn();
@@ -170,122 +136,66 @@ describe('CensusTable layout and actions', () => {
   const mockUpdatePatientMultiple = vi.fn();
   const mockMoveOrCopyPatient = vi.fn();
 
-  const createUiMock = (): ReturnType<typeof useConfirmDialog> =>
-    asContextReturn<ReturnType<typeof useConfirmDialog>>({
-      notify: vi.fn(),
-      success: vi.fn(),
-      error: vi.fn(),
-      warning: vi.fn(),
-      info: vi.fn(),
-      dismiss: vi.fn(),
-      dismissAll: vi.fn(),
-      confirm: mockConfirm,
-      alert: vi.fn(),
-    });
-
-  const createTableConfigMock = (): ReturnType<typeof useTableConfig> =>
-    asContextReturn<ReturnType<typeof useTableConfig>>({
-      config: {
-        columns: {
-          actions: 50,
-          bed: 80,
-          type: 60,
-          name: 200,
-          access: 64,
-          rut: 100,
-          age: 50,
-          diagnosis: 200,
-          specialty: 80,
-          status: 100,
-          admission: 100,
-          dmi: 60,
-          scores: 56,
-          cqx: 60,
-          upc: 60,
-        },
-        pageMargin: 20,
-        version: 1,
-        lastUpdated: '2026-02-20T00:00:00.000Z',
-      },
-      isEditMode: false,
-      isLoading: false,
-      setEditMode: vi.fn(),
-      updateColumnWidth: mockUpdateColumnWidth,
-      updatePageMargin: vi.fn(),
-      resetToDefaults: vi.fn(),
-      exportConfig: vi.fn(),
-      importConfig: vi.fn(),
-    });
-
-  const applyDefaultMocks = () => {
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'viewer',
-        isLoading: false,
-        isAuthenticated: false,
-        isEditor: false,
-        isViewer: true,
-        isFirebaseConnected: true,
-        signOut: vi.fn(),
-      })
-    );
-
-    vi.mocked(useDailyRecordRecord).mockReturnValue(mockRecord);
-
-    vi.mocked(useDailyRecordDayActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordDayActions>>({
+  const renderTable = (
+    options: {
+      beds?: DailyRecord['beds'];
+      tableConfig?: TableConfigContextType;
+      scoresAction?: React.ReactNode;
+      menuTarget?: HTMLElement;
+    } = {}
+  ) => {
+    const ui = createCensusTestUIValue({ confirm: mockConfirm });
+    const tableConfig =
+      options.tableConfig ??
+      createCensusTestTableConfigValue({ updateColumnWidth: mockUpdateColumnWidth });
+    const dailyRecord = createCensusTestDailyRecordValue({
+      date: mockDate,
+      beds: options.beds ?? {},
+      activeExtraBeds: ['E1'],
+      overrides: {
         resetDay: mockResetDay,
-      })
-    );
-    vi.mocked(useDailyRecordBedActions).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBedActions>>({
-        updatePatient: vi.fn(),
         updatePatientMultiple: mockUpdatePatientMultiple,
         moveOrCopyPatient: mockMoveOrCopyPatient,
-      })
-    );
+      },
+    });
+    const table = <CensusTable currentDateString={mockDate} scoresAction={options.scoresAction} />;
 
-    vi.mocked(useDailyRecordMovements).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMovements>>({
-        discharges: [],
-        transfers: [],
-        cma: [],
-      })
+    return render(
+      <CensusTestHarness
+        ui={ui}
+        tableConfig={tableConfig}
+        dailyRecord={dailyRecord}
+        actionCommands={{ handleRowAction: mockHandleRowAction }}
+      >
+        {options.menuTarget ? (
+          <CensusToolbarMenuTargetContext.Provider value={options.menuTarget}>
+            {table}
+          </CensusToolbarMenuTargetContext.Provider>
+        ) : (
+          table
+        )}
+      </CensusTestHarness>
     );
-
-    vi.mocked(useDailyRecordBeds).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBeds>>({})
-    );
-    vi.mocked(useDailyRecordMeta).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordMeta>>({
-        date: mockRecord.date,
-        rayenCoverageCompletedAt: '',
-        activeExtraBeds: ['E1'],
-      })
-    );
-
-    vi.mocked(useCensusActionCommands).mockReturnValue(
-      asContextReturn<ReturnType<typeof useCensusActionCommands>>({
-        handleRowAction: mockHandleRowAction,
-      })
-    );
-
-    const uiMock = createUiMock();
-    vi.mocked(useConfirmDialog).mockReturnValue(uiMock);
-    vi.mocked(useNotification).mockReturnValue(uiMock);
-    vi.mocked(useTableConfig).mockReturnValue(createTableConfigMock());
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     patientRowMock.mockClear();
-    applyDefaultMocks();
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'viewer',
+      isLoading: false,
+      isAuthenticated: false,
+      isEditor: false,
+      isViewer: true,
+      isFirebaseConnected: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
   });
 
   it('offers admissions in regular beds and omits retired empty beds even when previously enabled', () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     const emptyRows = screen.getAllByTestId('empty-bed-row');
     expect(emptyRows).toHaveLength(REGULAR_BEDS.length);
@@ -303,7 +213,7 @@ describe('CensusTable layout and actions', () => {
       markDailyRecordTabVisible(6 * 60 * 1000);
       await expect(
         ensureDailyRecordRemoteFreshness({
-          date: mockRecord.date,
+          date: mockDate,
           queryClient,
           queryFn: async () => {
             throw new Error('Fallo sintético de comprobación');
@@ -312,9 +222,9 @@ describe('CensusTable layout and actions', () => {
           now: 6 * 60 * 1000,
         })
       ).rejects.toThrow('Fallo sintético de comprobación');
-      expect(getDailyRecordFreshnessStatus(mockRecord.date)).toBe('blocked_until_remote_check');
+      expect(getDailyRecordFreshnessStatus(mockDate)).toBe('blocked_until_remote_check');
 
-      render(<CensusTable currentDateString={mockRecord.date} />);
+      renderTable();
 
       expect(screen.getByTestId('census-table-shell')).toBeVisible();
       expect(screen.queryByText(/Estamos actualizando los datos/)).not.toBeInTheDocument();
@@ -329,27 +239,21 @@ describe('CensusTable layout and actions', () => {
 
   it('should handle "Clear All" with confirmation', async () => {
     mockConfirm.mockResolvedValue(true);
-    vi.mocked(useAuth).mockReturnValue(
-      asContextReturn<ReturnType<typeof useAuth>>({
-        currentUser: null,
-        role: 'admin',
-        isLoading: false,
-        isAuthenticated: false,
-        isEditor: true,
-        isViewer: false,
-        isFirebaseConnected: true,
-        signOut: vi.fn(),
-      })
-    );
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: null,
+      role: 'admin',
+      isLoading: false,
+      isAuthenticated: false,
+      isEditor: true,
+      isViewer: false,
+      isFirebaseConnected: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
 
     // The action lives in the date-bar «⋯» menu; the table corner opens the clinical explorer.
     const menu = document.createElement('div');
     document.body.appendChild(menu);
-    render(
-      <CensusToolbarMenuTargetContext.Provider value={menu}>
-        <CensusTable currentDateString="2025-01-08" />
-      </CensusToolbarMenuTargetContext.Provider>
-    );
+    renderTable({ menuTarget: menu });
 
     await act(async () => {
       fireEvent.click(within(menu).getByRole('button', { name: 'Limpiar datos del día' }));
@@ -361,23 +265,22 @@ describe('CensusTable layout and actions', () => {
   });
 
   it('applies the admin choice to hide Braden and Downton and their reapplication shortcut', () => {
-    const tableConfig = createTableConfigMock();
-    vi.mocked(useTableConfig).mockReturnValue({
-      ...tableConfig,
-      config: { ...tableConfig.config, nursingScalesVisible: false },
+    const baseTableConfig = createCensusTestTableConfigValue({
+      updateColumnWidth: mockUpdateColumnWidth,
     });
-    render(
-      <CensusTable
-        currentDateString="2025-01-08"
-        scoresAction={<span>Atajo de reaplicación</span>}
-      />
-    );
+    renderTable({
+      tableConfig: {
+        ...baseTableConfig,
+        config: { ...baseTableConfig.config, nursingScalesVisible: false },
+      },
+      scoresAction: <span>Atajo de reaplicación</span>,
+    });
     expect(screen.getByText('Scores')).toBeInTheDocument();
     expect(screen.queryByText('Atajo de reaplicación')).toBeNull();
   });
 
   it('scrolls by keyboard only when the table region itself is focused', () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
     const region = screen.getByRole('region', { name: 'Censo de pacientes, tabla desplazable' });
     const scrollBy = vi.fn();
     region.scrollBy = scrollBy;
@@ -400,24 +303,18 @@ describe('CensusTable layout and actions', () => {
       rut: '1-1',
     });
 
-    vi.mocked(useDailyRecordBeds).mockReturnValue(
-      asContextReturn<ReturnType<typeof useDailyRecordBeds>>({
-        R1: mainPatient,
-      })
-    );
-
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable({ beds: { R1: mainPatient } });
     expect(screen.getAllByTestId('patient-row')).toHaveLength(2);
   });
 
   it('should handle column resize', () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
     fireEvent.click(screen.getByTestId('resize-Cama'));
     expect(mockUpdateColumnWidth).toHaveBeenCalledWith('bed', 120);
   });
 
   it('should open demographics modal from the empty-bed add button', async () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     fireEvent.click(screen.getByTestId('empty-bed-button-R2'));
 
@@ -428,7 +325,7 @@ describe('CensusTable layout and actions', () => {
   });
 
   it('should close the empty-bed demographics modal on cancel without persisting data', async () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     fireEvent.click(screen.getByTestId('empty-bed-button-R2'));
     fireEvent.click(await screen.findByText('Cancelar', {}, { timeout: 10000 }));
@@ -438,7 +335,7 @@ describe('CensusTable layout and actions', () => {
   });
 
   it('should close the empty-bed demographics modal on empty save without persisting data', async () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     fireEvent.click(screen.getByTestId('empty-bed-button-R2'));
     fireEvent.click(await screen.findByText('Guardar Vacío', {}, { timeout: 10000 }));
@@ -448,7 +345,7 @@ describe('CensusTable layout and actions', () => {
   });
 
   it('should persist demographics only when the empty-bed modal saves meaningful identity data', async () => {
-    render(<CensusTable currentDateString="2025-01-08" />);
+    renderTable();
 
     fireEvent.click(screen.getByTestId('empty-bed-button-R2'));
     fireEvent.click(await screen.findByText('Guardar Paciente', {}, { timeout: 10000 }));

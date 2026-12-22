@@ -1,17 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrescriptionPort } from '@/features/prescriptions/use-cases/prescriptionPort';
-import { executeDeletePrescription } from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
+import {
+  executeDeletePrescription,
+  type PrescriptionDeleteRepository,
+} from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
 import type { PrescriptionRecord } from '@/features/prescriptions/types/prescriptionTypes';
 
-const buildPort = (overrides: Partial<PrescriptionPort> = {}): PrescriptionPort => ({
-  list: vi.fn(async () => []),
-  listByDateRange: vi.fn(async () => []),
+const buildPort = (
+  overrides: Partial<PrescriptionDeleteRepository> = {}
+): PrescriptionDeleteRepository => ({
   get: vi.fn(async () => null),
-  reassignPatient: vi.fn(async () => ({}) as PrescriptionRecord),
-  updateType: vi.fn(async () => ({}) as PrescriptionRecord),
   delete: vi.fn(async () => undefined),
-  subscribeToList: vi.fn(() => () => undefined),
   ...overrides,
 });
 

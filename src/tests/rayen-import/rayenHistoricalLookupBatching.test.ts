@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestEgresoLookup } from '@/features/rayen-import/bridge/rayenImportBridge';
 import type { EgresoLookupTarget } from '@/features/rayen-import/contracts/egresoLookup';
-import { createRayenSnapshotEvidenceClient } from '@/features/rayen-import/hooks/rayenSnapshotEvidenceClient';
+import { createRayenSnapshotEvidenceClient } from '@/features/rayen-import/workflow/rayenSnapshotEvidenceClient';
 
 vi.mock('@/features/rayen-import/bridge/rayenImportBridge', () => ({
   requestEgresoLookup: vi.fn(),

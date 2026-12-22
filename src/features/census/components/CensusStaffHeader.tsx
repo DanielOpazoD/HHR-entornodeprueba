@@ -42,7 +42,7 @@ import type { BedDefinition } from '@/types/domain/beds';
 import type {
   CensusMedicalHandoffActionContext,
   RenderCensusMedicalHandoffAction,
-} from '@/features/census/contracts/censusMedicalHandoffAction';
+} from '@/features/census/types/censusMedicalHandoffAction';
 
 type CensusMedicalHandoffPortalProps = Pick<
   CensusMedicalHandoffActionContext,

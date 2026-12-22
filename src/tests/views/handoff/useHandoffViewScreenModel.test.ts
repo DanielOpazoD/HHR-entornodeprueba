@@ -368,12 +368,12 @@ describe('useHandoffViewScreenModel', () => {
     const { result: inactive } = renderScreen('day');
     const inactiveIds = inactive.current.visibleBeds.map(bed => bed.id);
     expect(inactiveIds).toContain('R1');
-    expect(inactiveIds).not.toContain('E1');
+    expect(inactiveIds).not.toContain('BOX1');
     expect(inactive.current.shouldShowPatient('R1')).toBe(true);
 
-    setRecord(buildRecord({ activeExtraBeds: ['E1'] }));
+    setRecord(buildRecord({ activeExtraBeds: ['BOX1'] }));
     const { result: active } = renderScreen('day');
-    expect(active.current.visibleBeds.map(bed => bed.id)).toContain('E1');
+    expect(active.current.visibleBeds.map(bed => bed.id)).toContain('BOX1');
 
     setRecord(null);
     const { result: empty } = renderScreen('day');
