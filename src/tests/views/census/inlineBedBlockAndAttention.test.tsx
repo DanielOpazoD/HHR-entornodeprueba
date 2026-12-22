@@ -111,4 +111,22 @@ describe('inline bed blocking and calm attention bar', () => {
     expect(button).toHaveClass('text-slate-400', 'border-transparent');
     expect(button.querySelector('svg')).toHaveClass('text-slate-400');
   });
+
+  it('keeps persistent duration:0 warnings protected from transient toast eviction', async () => {
+    const { selectNotificationSlot } = await import('@/context/ui/uiContextController');
+    const persistent = {
+      id: 'n-1',
+      type: 'warning' as const,
+      title: 'Edición pendiente no aplicada',
+      duration: 0,
+    };
+    const transient1 = { id: 'n-2', type: 'info' as const, title: 'Info 1', duration: 5000 };
+    const transient2 = { id: 'n-3', type: 'info' as const, title: 'Info 2', duration: 5000 };
+    const slot = selectNotificationSlot([persistent, transient1, transient2], {
+      type: 'info',
+      title: 'Info 3',
+    });
+    expect(slot?.removedId).toBe('n-2');
+    expect(slot?.visible.map(item => item.id)).toContain('n-1');
+  });
 });

@@ -52,6 +52,24 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
     [unifiedRows, pendingCribCreates, pendingClearTargets.clinicalCribBedIds]
   );
   const bottomMenuStart = firstBottomMenuIndex(projectedRows);
+  const bedsWithOccupiedCrib = React.useMemo(
+    () =>
+      new Set(
+        projectedRows
+          .filter(
+            row =>
+              row.kind === 'occupied' &&
+              row.isSubRow &&
+              !(
+                !row.isPendingCreate &&
+                (pendingClearTargets.bedIds.has(row.bed.id) ||
+                  pendingClearTargets.clinicalCribBedIds.has(row.bed.id))
+              )
+          )
+          .map(row => row.bed.id)
+      ),
+    [pendingClearTargets.bedIds, pendingClearTargets.clinicalCribBedIds, projectedRows]
+  );
 
   return (
     <tbody>
@@ -85,7 +103,11 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
               readOnly={readOnly || isPendingBedClear}
               isPendingClear={isPendingBedClear}
               onActivate={onActivateEmptyBed}
-              onBlockBed={clinicalEditingDisabled ? undefined : onBlockEmptyBed}
+              onBlockBed={
+                clinicalEditingDisabled || bedsWithOccupiedCrib.has(row.bed.id)
+                  ? undefined
+                  : onBlockEmptyBed
+              }
             />
           );
         }

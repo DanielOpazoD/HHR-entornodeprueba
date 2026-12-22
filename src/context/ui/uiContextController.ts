@@ -29,8 +29,10 @@ export const selectNotificationSlot = (
   const items = [...visible, added];
   if (items.length <= MAX_VISIBLE_NOTIFICATIONS) return { id: added.id, visible: items };
 
-  // Three visible errors also take priority over a new informational toast.
-  const removed = items.find(item => item.type !== 'error') ?? items[0];
+  // Errors and persistent notices (duration: 0) stay protected against transient toasts.
+  const isProtected = (item: Notification) => item.type === 'error' || item.duration === 0;
+  const removed =
+    items.find(item => !isProtected(item)) ?? items.find(item => item.type !== 'error') ?? items[0];
   if (!removed || removed === added) return null;
   return { id: added.id, visible: items.filter(item => item !== removed), removedId: removed.id };
 };
