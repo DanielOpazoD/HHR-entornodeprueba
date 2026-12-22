@@ -70,7 +70,7 @@ describe('CensusTable clinical indicators', () => {
       : createCensusTestDailyRecordValue({
           date: '2025-01-08',
           beds: options.beds ?? {},
-          activeExtraBeds: ['E1'],
+          activeExtraBeds: ['BOX1'],
         });
 
     return render(

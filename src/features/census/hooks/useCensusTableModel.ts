@@ -56,7 +56,6 @@ export const useCensusTableModel = ({
 
   const visibleExtraBedsSignature = resolveVisibleExtraBedsSignature({
     allBeds: BEDS,
-    beds,
     activeExtraBeds,
   });
 

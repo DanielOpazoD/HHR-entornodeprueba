@@ -25,7 +25,7 @@ describe('beds constants', () => {
 
   describe('BEDS array', () => {
     it('should have correct total count', () => {
-      expect(BEDS.length).toBe(45); // 18 installed + 18 CMA + 5 manual extra + 4 UEA
+      expect(BEDS.length).toBe(40); // 18 installed + 18 CMA + 4 UEA
     });
 
     it('should have unique IDs', () => {
@@ -41,6 +41,13 @@ describe('beds constants', () => {
         expect(bed.type).toBeDefined();
         expect(typeof bed.isCuna).toBe('boolean');
       });
+    });
+
+    it('should permanently exclude legacy manual extra beds E1 through E5', () => {
+      const ids = BEDS.map(b => b.id);
+      for (const retiredId of ['E1', 'E2', 'E3', 'E4', 'E5']) {
+        expect(ids).not.toContain(retiredId);
+      }
     });
   });
 
@@ -95,9 +102,9 @@ describe('beds constants', () => {
   });
 
   describe('EXTRA_BEDS', () => {
-    it('keeps operational source assignments outside installed capacity', () => {
-      expect(EXTRA_BEDS.length).toBe(27);
-      expect(EXTRA_BEDS.filter(bed => bed.activationMode !== 'occupied')).toHaveLength(5);
+    it('keeps operational occupancy assignments outside installed capacity', () => {
+      expect(EXTRA_BEDS.length).toBe(22);
+      expect(EXTRA_BEDS.every(bed => bed.activationMode === 'occupied')).toBe(true);
     });
 
     it('should all have isExtra true', () => {
@@ -106,16 +113,7 @@ describe('beds constants', () => {
       });
     });
 
-    it('should include E1 through E5', () => {
-      const ids = EXTRA_BEDS.map(b => b.id);
-      expect(ids).toContain('E1');
-      expect(ids).toContain('E2');
-      expect(ids).toContain('E3');
-      expect(ids).toContain('E4');
-      expect(ids).toContain('E5');
-    });
-
-    it('keeps urgency boxes separate from manual extra-bed availability', () => {
+    it('contains urgency boxes and CMA virtual slots only', () => {
       expect(OCCUPANCY_ONLY_EXTRA_BEDS).toHaveLength(22);
       expect(OCCUPANCY_ONLY_EXTRA_BEDS.filter(bed => bed.id.startsWith('BOX'))).toEqual([
         expect.objectContaining({ id: 'BOX1', name: 'B1UEA' }),

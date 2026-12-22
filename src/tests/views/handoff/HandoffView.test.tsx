@@ -166,9 +166,9 @@ describe('HandoffView Component', () => {
 
   it('includes the active extra bed in the night annex synchronously at print time', () => {
     const record = createMockRecord('2024-12-11');
-    record.activeExtraBeds = ['E1'];
-    record.beds.E1 = createMockPatient({ bedId: 'E1', patientName: 'Cama adicional visible' });
-    record.beds.E2 = createMockPatient({ bedId: 'E2', patientName: 'Cama adicional oculta' });
+    record.activeExtraBeds = ['BOX1'];
+    record.beds.BOX1 = createMockPatient({ bedId: 'BOX1', patientName: 'Cama adicional visible' });
+    record.beds.BOX2 = createMockPatient({ bedId: 'BOX2', patientName: 'Cama adicional oculta' });
     const { container } = render(
       <HandoffView ui={createMockUIState({ selectedShift: 'night' })} />,
       { contextValue: createMockDailyRecordContext(record) }

@@ -106,7 +106,6 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
         onToggleMode={onToggleMode}
         onToggleCompanion={onToggleCompanion}
         onToggleClinicalCrib={onToggleClinicalCrib}
-        onTextChange={onChange.text}
         onUpdateClinicalCrib={onUpdateClinicalCrib}
         readOnly={readOnly || clinicalEditingDisabled}
         align={actionMenuAlign}

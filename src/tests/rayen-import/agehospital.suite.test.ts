@@ -334,11 +334,11 @@ describe('applyCensusImportDiff.urgencyBeds', () => {
       expect(discharged.record.activeExtraBeds).not.toContain('BOX3');
     });
 
-    it('does not expose an empty Urgencias box and preserves manually enabled extra beds', () => {
+    it('does not expose empty Urgencias boxes or retired legacy extra beds', () => {
       const current = { ...makeRecord(), activeExtraBeds: ['E1', 'BOX2'] };
       const result = applyCensusImportDiff(current, makeDiff(), makeCtx());
 
-      expect(result.record.activeExtraBeds).toEqual(['E1']);
+      expect(result.record.activeExtraBeds).toEqual([]);
     });
   });
 });

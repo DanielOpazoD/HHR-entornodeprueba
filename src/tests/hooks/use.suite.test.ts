@@ -564,10 +564,10 @@ describe('useCensusBedDeepLinkFocus', () => {
     });
 
     it('reports a known bed absent from the visible rows instead of focusing another patient', () => {
-      navigate(`date=${DATE}&focusBed=E5`);
+      navigate(`date=${DATE}&focusBed=BOX4`);
       renderHook(() => useCensusBedDeepLinkFocus({ current: root }, DATE, true, onMissing));
       paint();
-      expect(onMissing).toHaveBeenCalledExactlyOnceWith('E5');
+      expect(onMissing).toHaveBeenCalledExactlyOnceWith('BOX4');
       expect(scroll).not.toHaveBeenCalled();
       expect(window.location.search).not.toContain('focusBed');
     });

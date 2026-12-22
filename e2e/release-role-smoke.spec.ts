@@ -20,11 +20,6 @@ const BED_IDS = [
   'H5C2',
   'H6C1',
   'H6C2',
-  'E1',
-  'E2',
-  'E3',
-  'E4',
-  'E5',
 ] as const;
 
 type SmokeUser = {

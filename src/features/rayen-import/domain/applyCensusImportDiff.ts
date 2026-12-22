@@ -422,10 +422,9 @@ export const applyCensusImportDiff = (
     }
   }
 
-  const activeExtraBeds = [
-    ...(current.activeExtraBeds ?? []).filter(bedId => !OCCUPANCY_ONLY_EXTRA_BED_IDS.has(bedId)),
-    ...[...OCCUPANCY_ONLY_EXTRA_BED_IDS].filter(bedId => isOccupied(nextBeds[bedId])),
-  ];
+  const activeExtraBeds = [...OCCUPANCY_ONLY_EXTRA_BED_IDS].filter(bedId =>
+    isOccupied(nextBeds[bedId])
+  );
 
   const record: DailyRecord = {
     ...outcomes,

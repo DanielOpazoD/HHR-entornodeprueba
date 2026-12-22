@@ -195,24 +195,24 @@ describe('handoff visibility', () => {
         admissionDate: '2024-12-29',
         admissionTime: '10:00',
       } as PatientData,
-      E1: { bedId: 'E1', patientName: '' } as PatientData,
+      BOX1: { bedId: 'BOX1', patientName: '' } as PatientData,
     },
     discharges: [],
     transfers: [],
     cma: [],
     lastUpdated: '2024-12-28T08:00:00.000Z',
-    activeExtraBeds: ['E1'],
+    activeExtraBeds: ['BOX1'],
   } as DailyRecord;
 
   it('shows fixed beds and only the extra beds the day has active', () => {
     const beds = [
       { id: 'R1', isExtra: false },
-      { id: 'E1', isExtra: true },
-      { id: 'E2', isExtra: true },
+      { id: 'BOX1', isExtra: true },
+      { id: 'BOX2', isExtra: true },
     ];
     expect(getVisibleHandoffBeds(record, beds)).toEqual([
       { id: 'R1', isExtra: false },
-      { id: 'E1', isExtra: true },
+      { id: 'BOX1', isExtra: true },
     ]);
     expect(getVisibleHandoffBeds(null, beds)).toEqual([]);
   });

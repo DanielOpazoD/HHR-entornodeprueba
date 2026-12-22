@@ -27,7 +27,7 @@ test.describe('Legacy Firebase compatibility', () => {
     await expect(page.getByTestId('census-table')).toBeVisible({ timeout: 20_000 });
 
     const legacyRow = page.locator('[data-testid="patient-row"][data-bed-id="R1"]').first();
-    const extraBedRow = page.locator('[data-testid="patient-row"][data-bed-id="E1"]').first();
+    const extraBedRow = page.locator('[data-testid="patient-row"][data-bed-id="BOX1"]').first();
     const patientNameInput = legacyRow.locator('input[name="patientName"]').first();
     const demographicsButton = legacyRow.getByRole('button', { name: /Datos del Paciente/i });
 

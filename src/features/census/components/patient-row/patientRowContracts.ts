@@ -7,7 +7,6 @@ import type { CensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import type { PatientRowAction } from '@/features/census/types/patientRowActionTypes';
 import type {
   ClinicalCribInputChangeHandlers,
-  EventTextHandler,
   MainPatientInputChangeHandlers,
   PatientInputChangeHandlers,
 } from '@/features/census/components/patient-row/inputCellTypes';
@@ -123,7 +122,6 @@ export interface PatientBedConfigProps extends PatientBedConfigCallbacks {
   hasCompanion: boolean;
   hasClinicalCrib: boolean;
   isCunaMode: boolean;
-  onTextChange: EventTextHandler;
   readOnly?: boolean;
   align?: RowMenuAlign;
 }

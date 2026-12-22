@@ -26,7 +26,7 @@ describe('daily statistical CUDYR context', () => {
   });
   it('does not infer a group from UPC or unknown physical beds', () => {
     expect(cudyrStatisticalGroup('UCI')).toBe('sin_grupo');
-    expect(cudyrStatisticalGroup('E1')).toBe('sin_grupo');
+    expect(cudyrStatisticalGroup('BOX1')).toBe('sin_grupo');
   });
   it.each([
     'CMA R1',

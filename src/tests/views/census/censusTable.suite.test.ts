@@ -221,11 +221,18 @@ describe('censusTableViewController', () => {
   const TEST_BEDS: BedDefinition[] = [
     { id: 'R1', name: 'R1', type: BedType.UTI, isCuna: false },
     { id: 'R2', name: 'R2', type: BedType.MEDIA, isCuna: false },
-    { id: 'E1', name: 'E1', type: BedType.MEDIA, isCuna: false, isExtra: true },
+    {
+      id: 'BOX1',
+      name: 'B1UEA',
+      type: BedType.MEDIA,
+      isCuna: false,
+      isExtra: true,
+      activationMode: 'occupied',
+    },
   ];
 
   it('muestra las camas habituales y solo las extras activadas', () => {
-    expect(buildVisibleBeds({ allBeds: TEST_BEDS, activeExtraBeds: ['E1'] })).toEqual(TEST_BEDS);
+    expect(buildVisibleBeds({ allBeds: TEST_BEDS, activeExtraBeds: ['BOX1'] })).toEqual(TEST_BEDS);
     expect(buildVisibleBeds({ allBeds: TEST_BEDS, activeExtraBeds: [] })).toEqual(
       TEST_BEDS.slice(0, 2)
     );
@@ -235,9 +242,9 @@ describe('censusTableViewController', () => {
     expect(
       resolveVisibleBedTypes({
         visibleBeds: TEST_BEDS,
-        overrides: { R1: BedType.UCI, R2: 'INVALID', E1: BedType.MEDIA },
+        overrides: { R1: BedType.UCI, R2: 'INVALID', BOX1: BedType.MEDIA },
       })
-    ).toEqual({ R1: BedType.UCI, R2: BedType.MEDIA, E1: BedType.MEDIA });
+    ).toEqual({ R1: BedType.UCI, R2: BedType.MEDIA, BOX1: BedType.MEDIA });
   });
 
   it('muestra las camas vacías aun sin registro', () => {
@@ -255,12 +262,12 @@ describe('censusTableViewController', () => {
         isBlocked: true,
         clinicalCrib: DataFactory.createMockPatient('R2-cuna'),
       }),
-      E1: DataFactory.createMockPatient('E1', { patientName: '', rut: '12345678-9' }),
+      BOX1: DataFactory.createMockPatient('BOX1', { patientName: '', rut: '12345678-9' }),
     };
     expect(buildCensusBedRows({ visibleBeds: TEST_BEDS, beds })).toMatchObject([
       { kind: 'empty', id: 'R1' },
       { kind: 'occupied', id: 'R2', data: { isBlocked: true } },
-      { kind: 'occupied', id: 'E1' },
+      { kind: 'occupied', id: 'BOX1' },
     ]);
   });
 
@@ -296,7 +303,7 @@ describe('censusTableViewController', () => {
           saveScopeOwner: undefined,
         },
         { kind: 'empty', id: 'R2' },
-        { kind: 'empty', id: 'E1' },
+        { kind: 'empty', id: 'BOX1' },
       ]);
     }
   );
@@ -320,21 +327,8 @@ describe('censusTableViewController', () => {
       };
       const rows = buildCensusBedRows({ visibleBeds: TEST_BEDS, beds });
       expect(rows.map(row => row.id)).toEqual(
-        visible ? ['R1', 'R1-cuna', 'R2', 'E1'] : ['R1', 'R2', 'E1']
+        visible ? ['R1', 'R1-cuna', 'R2', 'BOX1'] : ['R1', 'R2', 'BOX1']
       );
     }
   );
-
-  it('una cama histórica libre aparece solo por la cuna que sigue ocupada', () => {
-    const allBeds: BedDefinition[] = [{ ...TEST_BEDS[2], activationMode: 'historical' }];
-    const clinicalCrib = DataFactory.createMockPatient('E1-cuna');
-    const beds = {
-      E1: DataFactory.createMockPatient('E1', { patientName: '', rut: '', clinicalCrib }),
-    };
-    const visibleBeds = buildVisibleBeds({ allBeds, activeExtraBeds: [], beds });
-    expect(buildCensusBedRows({ visibleBeds, beds })).toMatchObject([
-      { kind: 'occupied', id: 'E1-cuna', isSubRow: true, data: clinicalCrib },
-    ]);
-    expect(buildVisibleBeds({ allBeds, activeExtraBeds: [], beds: {} })).toEqual([]);
-  });
 });

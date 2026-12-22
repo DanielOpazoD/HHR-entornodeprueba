@@ -343,7 +343,7 @@ describe('useCensusTableModel', () => {
           patientName: '',
           rut: '',
         }),
-        E1: DataFactory.createMockPatient('E1', {
+        BOX1: DataFactory.createMockPatient('BOX1', {
           patientName: '',
           rut: '12345678-9',
         }),
@@ -354,7 +354,7 @@ describe('useCensusTableModel', () => {
           currentDateString: today,
           role: 'admin',
           beds,
-          activeExtraBeds: [],
+          activeExtraBeds: ['BOX1'],
           overrides: {
             R1: BedType.UCI,
           },
@@ -370,7 +370,7 @@ describe('useCensusTableModel', () => {
       ).toContain('R1-cuna');
       expect(
         result.current.unifiedRows.filter(row => row.kind === 'occupied').map(row => row.id)
-      ).toContain('E1');
+      ).toContain('BOX1');
       expect(
         result.current.unifiedRows.filter(row => row.kind === 'empty').some(row => row.id === 'R2')
       ).toBe(true);

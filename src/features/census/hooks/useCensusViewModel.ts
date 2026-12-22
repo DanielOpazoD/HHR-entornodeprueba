@@ -47,7 +47,6 @@ export const useCensusViewModel = (currentDateString: string) => {
   const visibleExtraBedsSignature = beds
     ? resolveVisibleExtraBedsSignature({
         allBeds: BEDS,
-        beds,
         activeExtraBeds,
       })
     : null;

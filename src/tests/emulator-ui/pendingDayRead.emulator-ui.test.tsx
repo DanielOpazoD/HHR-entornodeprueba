@@ -241,9 +241,9 @@ const replay = async () => {
     }
   }
 };
-const visibleE1 = (record: DailyRecord) =>
+const visibleBox1 = (record: DailyRecord) =>
   buildVisibleBeds({ allBeds: BEDS, activeExtraBeds: record.activeExtraBeds }).some(
-    bed => bed.id === 'E1'
+    bed => bed.id === 'BOX1'
   );
 
 // Recheck 3, finding 2: the extra beds' visibility is data, not something derived here.
@@ -253,10 +253,10 @@ it.each([
   [false, 'raw'],
   [true, 'raw'],
 ] as const)(
-  'shows, confirmed, another computer turning extra bed E1 %s → toggled (writer %s), with the pending note',
+  'shows, confirmed, another computer turning extra bed BOX1 %s → toggled (writer %s), with the pending note',
   async (enabled, writer) => {
     const c = await censusHere(day => {
-      day.activeExtraBeds = enabled ? ['E1'] : [];
+      day.activeExtraBeds = enabled ? ['BOX1'] : [];
     });
     setFirestoreEnabled(false);
     await c.edit(night, 'pendiente');
@@ -268,7 +268,7 @@ it.each([
     try {
       await waitFor(() => expect(events.length).toBeGreaterThan(0), { timeout: 10_000 });
       const seen = events.length;
-      const patch = { activeExtraBeds: enabled ? [] : ['E1'] };
+      const patch = { activeExtraBeds: enabled ? [] : ['BOX1'] };
       if (writer === 'raw')
         await admin.doc(dayPath).update({ ...patch, lastUpdated: Timestamp.now() });
       else {
@@ -295,10 +295,10 @@ it.each([
       const point = await getForDateWithMeta(date);
       const local = await hospitalDB.dailyRecords.get(date);
       expect({
-        server: visibleE1(await server()),
-        live: visibleE1(live.record!),
-        point: visibleE1(point.record!),
-        local: visibleE1(local!),
+        server: visibleBox1(await server()),
+        live: visibleBox1(live.record!),
+        point: visibleBox1(point.record!),
+        local: visibleBox1(local!),
         confirmed: [live.serverConfirmed, point.serverConfirmed],
         pending: live.record?.[night],
       }).toEqual({
@@ -714,11 +714,11 @@ it('preserves another active bed when replaying an older client’s pending extr
   });
   try {
     setFirestoreEnabled(false);
-    await c.mutate({ activeExtraBeds: ['E1'] });
+    await c.mutate({ activeExtraBeds: ['BOX1'] });
     c.hook.unmount();
     setFirestoreEnabled(true);
     const current = await server();
-    const patch = { activeExtraBeds: [...current.activeExtraBeds, 'E2'] };
+    const patch = { activeExtraBeds: [...current.activeExtraBeds, 'BOX2'] };
     const previous = h.db;
     h.db = env
       .authenticatedContext('synthetic-A', {
@@ -730,7 +730,7 @@ it('preserves another active bed when replaying an older client’s pending extr
       await updateRecordPartial(date, patch, current.lastUpdated, {
         baseRecord: current,
         historyPolicy: 'skip',
-        syncContract: { changedPaths: Object.keys(patch), mutationId: 'synthetic-extra-e2' },
+        syncContract: { changedPaths: Object.keys(patch), mutationId: 'synthetic-extra-box2' },
       });
     } finally {
       h.db = previous;
@@ -746,13 +746,13 @@ it('preserves another active bed when replaying an older client’s pending extr
     })
       .filter(b => b.isExtra)
       .map(b => b.id);
-    // Recheck 4, finding 2: never only E1 as confirmed while the server has E2.
-    if (!result.serverConfirmed) expect(stored?.activeExtraBeds).toEqual(['E1']);
-    if (live.serverConfirmed) expect(visible).toEqual(expect.arrayContaining(['E1', 'E2']));
-    expect(actual).toContain('E2');
-    expect((task.payload as DailyRecord).activeExtraBeds).toEqual(['E1']);
+    // Recheck 4, finding 2: never only BOX1 as confirmed while the server has BOX2.
+    if (!result.serverConfirmed) expect(stored?.activeExtraBeds).toEqual(['BOX1']);
+    if (live.serverConfirmed) expect(visible).toEqual(expect.arrayContaining(['BOX1', 'BOX2']));
+    expect(actual).toContain('BOX2');
+    expect((task.payload as DailyRecord).activeExtraBeds).toEqual(['BOX1']);
     if (result.serverConfirmed)
-      expect(result.record?.activeExtraBeds).toEqual(expect.arrayContaining(['E1', 'E2']));
+      expect(result.record?.activeExtraBeds).toEqual(expect.arrayContaining(['BOX1', 'BOX2']));
   } finally {
     c.hook.unmount();
   }

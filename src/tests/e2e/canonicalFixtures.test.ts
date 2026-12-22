@@ -9,7 +9,7 @@ describe('E2E census fixtures use the runtime record contract', () => {
   it('validates every canonical bed without dropping it during hydration', () => {
     const record = buildCanonicalE2ERecord(date);
     const parsed = DailyRecordSchema.parse(record);
-    expect(Object.keys(parsed.beds)).toHaveLength(23);
+    expect(Object.keys(parsed.beds)).toHaveLength(18);
     expect(Object.values(parsed.beds).every(bed => bed.bedMode === 'Cama')).toBe(true);
     expect(parsed.beds.R1.bedMode).toBe('Cama');
   });
@@ -31,7 +31,7 @@ describe('E2E census fixtures use the runtime record contract', () => {
     await setupE2EContext(page, 'editor', populate, date);
     const raw = JSON.parse(localStorage.getItem('hanga_roa_hospital_data') || '{}')[date];
     const parsed = DailyRecordSchema.parse(raw);
-    expect(Object.keys(parsed.beds)).toHaveLength(23);
+    expect(Object.keys(parsed.beds)).toHaveLength(18);
     expect(parsed.beds.R1.patientName).toBe(populate ? 'MOCK PATIENT' : '');
     expect(Object.values(parsed.beds).every(bed => bed.bedMode === 'Cama')).toBe(true);
   });

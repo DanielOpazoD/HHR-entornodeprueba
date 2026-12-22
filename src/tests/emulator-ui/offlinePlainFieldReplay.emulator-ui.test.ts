@@ -315,13 +315,13 @@ describe('an offline edit resent by the queue', () => {
 
   it('keeps both changes when the other device changed another field, without a notice', async () => {
     const tasks = await offlineEditThenReconnect(
-      [{ handoffNovedadesDayShift: 'OFFLINE B' }, { activeExtraBeds: ['E1'] }],
+      [{ handoffNovedadesDayShift: 'OFFLINE B' }, { activeExtraBeds: ['BOX1'] }],
       { handoffNovedadesNightShift: 'NOCHE A' }
     );
 
     expect(await read()).toMatchObject({
       handoffNovedadesDayShift: 'OFFLINE B',
-      activeExtraBeds: ['E1'],
+      activeExtraBeds: ['BOX1'],
       handoffNovedadesNightShift: 'NOCHE A',
     });
     expect(await queue()).toEqual([]);

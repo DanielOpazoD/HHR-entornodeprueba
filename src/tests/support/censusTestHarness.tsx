@@ -118,7 +118,6 @@ export const createCensusTestDailyRecordValue = (
     moveOrCopyPatient: vi.fn(),
     toggleBlockBed: vi.fn(),
     updateBlockedReason: vi.fn(),
-    toggleExtraBed: vi.fn(),
     toggleBedType: vi.fn(),
     copyPatientToDate: vi.fn().mockResolvedValue(undefined),
     updateNurse: vi.fn(),

@@ -389,16 +389,16 @@ describe('handoffPdfCudyrSection', () => {
     expect(tableConfig?.body[1]?.[19]).toBe('-');
   });
 
-  it('includes active extra beds in both the PDF summary headline and table body', () => {
+  it('includes active extra beds in the PDF table body while keeping them excluded from CUDYR counts', () => {
     const doc = createDocMock();
     const autoTable = vi.fn();
     const record = DataFactory.createMockDailyRecord('2026-04-12', {
-      activeExtraBeds: ['E1'],
+      activeExtraBeds: ['BOX1'],
       beds: {
-        E1: {
-          ...createEmptyPatient('E1'),
-          patientName: 'Paciente Extra',
-          rut: '9-9',
+        R1: {
+          ...createEmptyPatient('R1'),
+          patientName: 'Paciente Regular',
+          rut: '1-9',
           admissionDate: '2026-04-11',
           admissionTime: '10:00',
           evaluationScores: {
@@ -408,6 +408,13 @@ describe('handoffPdfCudyrSection', () => {
               source: 'Eloísa · Gestión de Camas',
             },
           },
+        },
+        BOX1: {
+          ...createEmptyPatient('BOX1'),
+          patientName: 'Paciente Extra',
+          rut: '9-9',
+          admissionDate: '2026-04-11',
+          admissionTime: '10:00',
         },
       },
       discharges: [],
@@ -426,8 +433,11 @@ describe('handoffPdfCudyrSection', () => {
       expect.any(Number),
       expect.any(Number)
     );
-    expect(tableConfig?.body).toHaveLength(1);
-    expect(tableConfig?.body[0]?.[0]).toBe('E1');
+    expect(tableConfig?.body).toHaveLength(2);
+    expect(tableConfig?.body[0]?.[0]).toBe('R1');
     expect(tableConfig?.body[0]?.[19]).toBe('C1');
+    expect(tableConfig?.body[1]?.[0]).toBe('B1UEA');
+    expect(tableConfig?.body[1]?.[1]).toBe('Paciente E. (Excluido CUDYR)');
+    expect(tableConfig?.body[1]?.[19]).toBe('-');
   });
 });
