@@ -35,6 +35,8 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
   onToggleCompanion,
   onToggleClinicalCrib,
   onUpdateClinicalCrib,
+  onUpdateBlockedReason,
+  onUnblockBed,
   onChange,
   isPendingClear = false,
   clinicalDocumentCount,
@@ -116,8 +118,12 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
 
       {mainRowViewState.showBlockedContent ? (
         <PatientMainRowBlockedCell
+          bedName={bed.name}
           blockedReason={data.blockedReason}
           accessProfile={accessProfile}
+          canEdit={!readOnly && !clinicalEditingDisabled && !isPendingClear}
+          onUpdateBlockedReason={onUpdateBlockedReason}
+          onUnblockBed={onUnblockBed}
         />
       ) : (
         <PatientInputCells

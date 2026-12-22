@@ -42,7 +42,10 @@ export type StaleDayEditGuard = (recordDate: string) => Promise<boolean>;
  * share a single in-flight confirmation, and audit logging is best-effort — a failure
  * to log never blocks a confirmed edit.
  */
-export const useStaleDayEditGuard = (clinicalToday: string): StaleDayEditGuard => {
+export const useStaleDayEditGuard = (
+  clinicalToday: string,
+  onGoToClinicalToday?: () => void
+): StaleDayEditGuard => {
   const { confirm } = useUI();
   const { logEvent } = useAuditContext();
   const confirmedDaysRef = useRef<Set<string>>(new Set());
@@ -86,6 +89,7 @@ export const useStaleDayEditGuard = (clinicalToday: string): StaleDayEditGuard =
           `El día de hoy es ${todayLabel}. El cambio quedará registrado en la auditoría.`,
         confirmText: 'Sí, editar ese día',
         cancelText: 'Ir a hoy',
+        onCancelAction: onGoToClinicalToday,
       });
       pendingConfirmationsRef.current.set(recordDate, confirmationPromise);
       const confirmed = await confirmationPromise.finally(() => {
@@ -110,6 +114,6 @@ export const useStaleDayEditGuard = (clinicalToday: string): StaleDayEditGuard =
       }
       return true;
     },
-    [clinicalToday, confirm, logEvent]
+    [clinicalToday, confirm, logEvent, onGoToClinicalToday]
   );
 };

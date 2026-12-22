@@ -7,7 +7,6 @@ import { useMovementSectionModel } from './useMovementSectionModel';
 import {
   buildMovementTypeConversionConfirmDialog,
   TRANSFER_DELETE_CONFIRM_DIALOG,
-  TRANSFER_UNDO_CONFIRM_DIALOG,
 } from '../controllers/censusMovementActionConfirmController';
 
 export const useTransfersSectionModel = () => {
@@ -27,8 +26,9 @@ export const useTransfersSectionModel = () => {
   const { error: notifyError } = useNotification();
   const sectionModel = useMovementSectionModel({
     items: transfers,
-    undoDialog: TRANSFER_UNDO_CONFIRM_DIALOG,
     undoErrorTitle: 'No se pudo deshacer traslado',
+    undoSuccessTitle: 'Traslado deshecho',
+    undoSuccessMessage: 'El paciente volvió a su cama.',
     onUndo: undoTransfer,
     deleteDialog: TRANSFER_DELETE_CONFIRM_DIALOG,
     deleteErrorTitle: 'No se pudo eliminar traslado',

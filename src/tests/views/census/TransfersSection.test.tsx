@@ -156,37 +156,37 @@ describe('TransfersSection', () => {
     expect(screen.getByText('12-12-2024')).toBeInTheDocument();
   });
 
-  it('does not execute undo/delete when confirmation is rejected', async () => {
+  it('executes undo directly without confirm and blocks delete when confirmation is rejected', async () => {
     mockConfirm.mockResolvedValue(false);
     renderSection({ transfers: mockTransfers });
 
     clickTransferAction(/deshacer/i);
 
     await waitFor(() => {
-      expect(mockConfirm).toHaveBeenCalledTimes(1);
+      expect(mockOnUndo).toHaveBeenCalledTimes(1);
     });
+    expect(mockConfirm).not.toHaveBeenCalled();
 
     clickTransferAction(/eliminar registro/i);
 
     await waitFor(() => {
-      expect(mockConfirm).toHaveBeenCalledTimes(2);
+      expect(mockConfirm).toHaveBeenCalledTimes(1);
     });
-    expect(mockOnUndo).not.toHaveBeenCalled();
     expect(mockOnDelete).not.toHaveBeenCalled();
   });
 
-  it('shows error notification when confirm dialog fails', async () => {
+  it('shows error notification when delete confirm dialog fails', async () => {
     mockConfirm.mockRejectedValue(new Error('dialog failed'));
     renderSection({ transfers: mockTransfers });
 
-    clickTransferAction(/deshacer/i);
+    clickTransferAction(/eliminar registro/i);
 
     await waitFor(() => {
       expect(mockNotifyError).toHaveBeenCalledWith(
-        'No se pudo deshacer traslado',
+        'No se pudo eliminar traslado',
         expect.stringContaining('dialog failed')
       );
     });
-    expect(mockOnUndo).not.toHaveBeenCalled();
+    expect(mockOnDelete).not.toHaveBeenCalled();
   });
 });

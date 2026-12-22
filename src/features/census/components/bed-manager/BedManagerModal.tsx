@@ -23,7 +23,6 @@ export const BedManagerModal: React.FC<BedManagerModalProps> = ({ isOpen, onClos
     editingBedId,
     reason,
     error,
-    isAnyDialogOpen,
     isBlockingDialogOpen,
     handleBedClick,
     handleReasonChange,
@@ -42,67 +41,65 @@ export const BedManagerModal: React.FC<BedManagerModalProps> = ({ isOpen, onClos
   const regularBeds = resolveBlockedBedsGridItems(BEDS, beds);
 
   return (
-    <>
-      <BaseModal
-        isOpen={isOpen}
-        onClose={onClose}
-        title="Gestión de Camas"
-        icon={<Lock size={18} />}
-        size="md"
-        variant="white"
-        headerIconColor="text-amber-600"
-      >
-        <div className="space-y-4">
-          <ModalSection
-            title="Bloquear Camas"
-            variant="warning"
-            description="Seleccione una cama para bloquearla o editar su motivo de bloqueo."
-          >
-            <BlockedBedsGrid
-              beds={regularBeds}
-              disabled={isAnyDialogOpen}
-              onBedClick={bed =>
-                handleBedClick({
-                  bedId: bed.id,
-                  isBlocked: bed.isBlocked,
-                  isOccupied: bed.isOccupied,
-                  blockedReason: bed.blockedReason || '',
-                })
-              }
-            />
-          </ModalSection>
-        </div>
-      </BaseModal>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Gestión de Camas"
+      icon={<Lock size={18} />}
+      size="md"
+      variant="white"
+      headerIconColor="text-amber-600"
+    >
+      <div className="space-y-4">
+        <ModalSection
+          title="Bloquear Camas"
+          variant="warning"
+          description="Seleccione una cama para bloquearla o editar su motivo de bloqueo."
+        >
+          <BlockedBedsGrid
+            beds={regularBeds}
+            disabled={false}
+            onBedClick={bed =>
+              handleBedClick({
+                bedId: bed.id,
+                isBlocked: bed.isBlocked,
+                isOccupied: bed.isOccupied,
+                blockedReason: bed.blockedReason || '',
+              })
+            }
+          />
+        </ModalSection>
 
-      <BedReasonDialog
-        isOpen={isBlockingDialogOpen}
-        onClose={cancelBlock}
-        title={`Bloquear Cama ${blockingBedId}`}
-        headerIconColor="text-red-600"
-        reason={reason}
-        error={error}
-        onReasonChange={handleReasonChange}
-        onCancel={cancelBlock}
-        onConfirm={confirmBlock}
-        confirmLabel="Confirmar"
-        confirmClassName="bg-red-600 shadow-lg shadow-red-600/20 hover:bg-red-700"
-      />
+        <BedReasonDialog
+          isOpen={isBlockingDialogOpen}
+          onClose={cancelBlock}
+          title={`Bloquear Cama ${blockingBedId}`}
+          headerIconColor="text-red-600"
+          reason={reason}
+          error={error}
+          onReasonChange={handleReasonChange}
+          onCancel={cancelBlock}
+          onConfirm={confirmBlock}
+          confirmLabel="Confirmar"
+          confirmClassName="bg-red-600 shadow-sm hover:bg-red-700"
+        />
 
-      <BedReasonDialog
-        isOpen={editingBedId !== null}
-        onClose={closeEditDialog}
-        title={`Editar Cama ${editingBedId}`}
-        headerIconColor="text-amber-600"
-        reason={reason}
-        error={error}
-        onReasonChange={handleReasonChange}
-        onCancel={closeEditDialog}
-        onConfirm={saveReason}
-        confirmLabel="Guardar"
-        confirmClassName="bg-amber-500 shadow-lg shadow-amber-500/20 hover:bg-amber-600"
-        onDangerAction={unblockBed}
-        dangerActionLabel="Desbloquear Cama"
-      />
-    </>
+        <BedReasonDialog
+          isOpen={editingBedId !== null}
+          onClose={closeEditDialog}
+          title={`Editar Cama ${editingBedId}`}
+          headerIconColor="text-amber-600"
+          reason={reason}
+          error={error}
+          onReasonChange={handleReasonChange}
+          onCancel={closeEditDialog}
+          onConfirm={saveReason}
+          confirmLabel="Guardar"
+          confirmClassName="bg-amber-600 shadow-sm hover:bg-amber-700"
+          onDangerAction={unblockBed}
+          dangerActionLabel="Desbloquear Cama"
+        />
+      </div>
+    </BaseModal>
   );
 };

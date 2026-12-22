@@ -8,6 +8,8 @@ interface CensusStaleDayBannerProps {
   currentDateString: string;
   /** Active clinical day (YYYY-MM-DD, 08:00/09:00 shift rollover). */
   clinicalToday: string;
+  /** Direct jump back to the active clinical day. */
+  onGoToClinicalToday?: () => void;
 }
 
 /**
@@ -22,6 +24,7 @@ interface CensusStaleDayBannerProps {
 export const CensusStaleDayBanner: React.FC<CensusStaleDayBannerProps> = ({
   currentDateString,
   clinicalToday,
+  onGoToClinicalToday,
 }) => {
   if (!clinicalToday || currentDateString === clinicalToday) {
     return null;
@@ -33,7 +36,9 @@ export const CensusStaleDayBanner: React.FC<CensusStaleDayBannerProps> = ({
   return (
     <div
       data-app-top-bar
-      role="alert"
+      data-stale-day-banner
+      role="status"
+      aria-live="polite"
       className="sticky top-[var(--hhr-chrome-height)] z-30 flex h-7 items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 text-slate-600 print:hidden"
     >
       <CalendarClock size={13} className="shrink-0 text-slate-500" aria-hidden="true" />
@@ -41,6 +46,15 @@ export const CensusStaleDayBanner: React.FC<CensusStaleDayBannerProps> = ({
         Estás viendo el <span className="font-semibold">{viewedLabel}</span>. El día de hoy es{' '}
         <span className="font-semibold">{todayLabel}</span>.
       </p>
+      {onGoToClinicalToday ? (
+        <button
+          type="button"
+          onClick={onGoToClinicalToday}
+          className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+        >
+          Volver a hoy
+        </button>
+      ) : null}
     </div>
   );
 };

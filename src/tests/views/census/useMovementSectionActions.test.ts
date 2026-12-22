@@ -7,10 +7,14 @@ import {
   DISCHARGE_UNDO_CONFIRM_DIALOG,
 } from '@/features/census/controllers/censusMovementActionConfirmController';
 
-const { confirm, notifyError } = vi.hoisted(() => ({ confirm: vi.fn(), notifyError: vi.fn() }));
+const { confirm, notifyError, notifyInfo } = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  notifyError: vi.fn(),
+  notifyInfo: vi.fn(),
+}));
 vi.mock('@/context/UIContext', () => ({
   useConfirmDialog: () => ({ confirm }),
-  useNotification: () => ({ error: notifyError }),
+  useNotification: () => ({ error: notifyError, info: notifyInfo }),
 }));
 const makeParams = () => ({
   undoDialog: DISCHARGE_UNDO_CONFIRM_DIALOG,
@@ -94,5 +98,29 @@ describe('useMovementSectionActions', () => {
       'delete error',
       expect.stringContaining('write rejected')
     );
+  });
+  it('runs direct undo without a confirm modal and only notifies when it returns true', async () => {
+    const onUndo = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { result } = renderHook(() =>
+      useMovementSectionActions({
+        undoErrorTitle: 'undo error',
+        undoSuccessTitle: 'Alta deshecha',
+        undoSuccessMessage: 'El paciente volvió a su cama.',
+        onUndo,
+        deleteDialog: DISCHARGE_DELETE_CONFIRM_DIALOG,
+        deleteErrorTitle: 'delete error',
+        onDelete: vi.fn(),
+      })
+    );
+    await act(async () => {
+      await result.current.handleUndo('movement-1');
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(notifyInfo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.handleUndo('movement-2');
+    });
+    expect(notifyInfo).toHaveBeenCalledWith('Alta deshecha', 'El paciente volvió a su cama.');
   });
 });

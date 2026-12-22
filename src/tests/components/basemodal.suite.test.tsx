@@ -504,13 +504,23 @@ describe('CensusStaleDayBanner', () => {
       expect(container).toBeEmptyDOMElement();
     });
 
-    it('warns without duplicating the toolbar "Ir a hoy" button when viewing a previous day', () => {
-      render(<CensusStaleDayBanner currentDateString="2026-06-28" clinicalToday="2026-06-29" />);
+    it('shows a calm status bar with a direct "Volver a hoy" action when viewing a previous day', () => {
+      const onGoToClinicalToday = vi.fn();
+      render(
+        <CensusStaleDayBanner
+          currentDateString="2026-06-28"
+          clinicalToday="2026-06-29"
+          onGoToClinicalToday={onGoToClinicalToday}
+        />
+      );
 
-      const alert = screen.getByRole('alert');
-      expect(alert).toHaveClass('bg-slate-50', 'text-slate-600');
-      expect(alert).toHaveTextContent(/estás viendo el/i);
-      expect(screen.queryByRole('button', { name: /ir a hoy/i })).not.toBeInTheDocument();
+      const status = screen.getByRole('status');
+      expect(status).toHaveAttribute('data-stale-day-banner');
+      expect(status).toHaveClass('bg-slate-50', 'text-slate-600');
+      expect(status).toHaveTextContent(/estás viendo el/i);
+      const backButton = screen.getByRole('button', { name: 'Volver a hoy' });
+      fireEvent.click(backButton);
+      expect(onGoToClinicalToday).toHaveBeenCalledTimes(1);
     });
   });
 });

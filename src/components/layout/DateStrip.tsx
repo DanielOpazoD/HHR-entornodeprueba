@@ -287,7 +287,9 @@ export const DateStrip: React.FC<DateStripProps> = ({
 
           {showGoToToday && (
             <button
+              type="button"
               onClick={goToClinicalToday}
+              disabled={isViewingClinicalToday}
               onPointerEnter={() => {
                 if (!isViewingClinicalToday && clinicalToday) {
                   onPrefetchDay?.(clinicalToday);
@@ -300,8 +302,14 @@ export const DateStrip: React.FC<DateStripProps> = ({
               }}
               aria-label="Ir a hoy"
               aria-current={isViewingClinicalToday ? 'date' : undefined}
-              className="hhr-toolbar-control flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-0 font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-800"
-              title="Volver al día de hoy"
+              className={`hhr-toolbar-control flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-0 font-semibold transition-colors ${
+                isViewingClinicalToday
+                  ? 'cursor-default border-transparent bg-transparent text-slate-400/75'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+              title={
+                isViewingClinicalToday ? 'Ya estás viendo el día de hoy' : 'Volver al día de hoy'
+              }
             >
               <CalendarClock size={13} aria-hidden="true" />
               <span className="hidden text-[11px] sm:inline">Ir a hoy</span>

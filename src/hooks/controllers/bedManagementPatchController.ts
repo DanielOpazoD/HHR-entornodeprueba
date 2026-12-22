@@ -335,7 +335,8 @@ export const buildToggleBlockedBedPatches = (
   reason?: string
 ): DailyRecordPatch => {
   const currentBed = state.beds[bedId];
-  const newIsBlocked = !currentBed?.isBlocked;
+  const explicitBlock = typeof reason === 'string' && reason.trim().length > 0;
+  const newIsBlocked = explicitBlock ? true : !currentBed?.isBlocked;
   if (
     newIsBlocked &&
     (currentBed?.patientName?.trim() || currentBed?.clinicalCrib?.patientName?.trim())
@@ -344,7 +345,7 @@ export const buildToggleBlockedBedPatches = (
   }
   return {
     [`beds.${bedId}.isBlocked`]: newIsBlocked,
-    [`beds.${bedId}.blockedReason`]: newIsBlocked ? reason || '' : '',
+    [`beds.${bedId}.blockedReason`]: newIsBlocked ? (reason || '').trim() : '',
   } as DailyRecordPatch;
 };
 

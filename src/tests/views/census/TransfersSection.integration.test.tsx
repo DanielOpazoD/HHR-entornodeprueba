@@ -32,7 +32,8 @@ describe('TransfersSection integration', () => {
     fireEvent.click(screen.getByRole('menuitem', { name }));
   };
 
-  it('executes undo/edit/delete through real confirm dialog flow', async () => {
+  it('executes undo directly without a modal and keeps confirm dialog for destructive delete', async () => {
+    undoTransfer.mockResolvedValue(true);
     render(
       <CensusTestHarness
         dailyRecord={createCensusTestDailyRecordValue({
@@ -50,11 +51,11 @@ describe('TransfersSection integration', () => {
     );
 
     clickTransferMenuAction('Deshacer (Restaurar a Cama)');
-    expect(await screen.findByText('Deshacer traslado')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(screen.queryByText('Deshacer traslado')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(undoTransfer).toHaveBeenCalledWith('t-int-1');
     });
+    expect(await screen.findByText('Traslado deshecho')).toBeInTheDocument();
 
     clickTransferMenuAction('Editar');
     expect(handleEditTransfer).toHaveBeenCalledWith(transferItem);

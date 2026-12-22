@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { BEDS } from '@/constants/beds';
+import { DEFAULT_COLUMN_WIDTHS } from '@/context/TableConfigContext';
+import { EmptyBedRow } from '@/features/census/components/EmptyBedRow';
+import { PatientMainRowBlockedCell } from '@/features/census/components/patient-row/PatientMainRowBlockedCell';
+import { CensusAttentionBar } from '@/features/census/components/CensusAttentionBar';
+import { buildToggleBlockedBedPatches } from '@/hooks/controllers/bedManagementPatchController';
+import { DataFactory } from '@/tests/factories/DataFactory';
+
+describe('inline bed blocking and calm attention bar', () => {
+  it('blocks a regular empty bed inline using quick reason chips without touching patient admission', () => {
+    const onActivate = vi.fn();
+    const onBlockBed = vi.fn();
+    const regularBed = BEDS.find(b => b.id === 'R2')!;
+
+    render(
+      <table>
+        <tbody>
+          <EmptyBedRow
+            bed={regularBed}
+            columns={DEFAULT_COLUMN_WIDTHS}
+            visibleColumnCount={10}
+            onActivate={onActivate}
+            onBlockBed={onBlockBed}
+          />
+        </tbody>
+      </table>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar paciente' }));
+    expect(onActivate).toHaveBeenCalledWith('R2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bloquear cama R2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(onBlockBed).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aislamiento' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(onBlockBed).toHaveBeenCalledWith('R2', 'Aislamiento');
+  });
+
+  it('omits inline blocking on extra beds and read-only rows', () => {
+    const extraBed = BEDS.find(b => b.id === 'BOX1')!;
+    render(
+      <table>
+        <tbody>
+          <EmptyBedRow
+            bed={extraBed}
+            columns={DEFAULT_COLUMN_WIDTHS}
+            visibleColumnCount={10}
+            onActivate={vi.fn()}
+            onBlockBed={vi.fn()}
+          />
+        </tbody>
+      </table>
+    );
+    expect(screen.queryByRole('button', { name: /bloquear cama/i })).not.toBeInTheDocument();
+  });
+
+  it('edits blocked reason inline and unblocks directly on blocked rows', () => {
+    const onUpdateBlockedReason = vi.fn();
+    const onUnblockBed = vi.fn();
+
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <PatientMainRowBlockedCell
+              bedName="R1"
+              blockedReason="Mantención"
+              canEdit
+              onUpdateBlockedReason={onUpdateBlockedReason}
+              onUnblockBed={onUnblockBed}
+            />
+          </tr>
+        </tbody>
+      </table>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar motivo de bloqueo de cama R1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aseo terminal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(onUpdateBlockedReason).toHaveBeenCalledWith('Aseo terminal');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear cama R1' }));
+    expect(onUnblockBed).toHaveBeenCalledTimes(1);
+  });
+
+  it('never unblocks a bed concurrently blocked by another user when an explicit reason is given', () => {
+    const record = DataFactory.createMockDailyRecord('2026-07-01', {
+      beds: {
+        R2: DataFactory.createMockPatient('R2', {
+          patientName: '',
+          isBlocked: true,
+          blockedReason: 'Mantención',
+        }),
+      },
+    });
+    const patch = buildToggleBlockedBedPatches(record, 'R2', 'Aislamiento');
+    expect(patch).toEqual({
+      'beds.R2.isBlocked': true,
+      'beds.R2.blockedReason': 'Aislamiento',
+    });
+  });
+
+  it('renders CensusAttentionBar neutrally without amber highlight when 0 scales are due', () => {
+    render(<CensusAttentionBar compact beds={{}} censusIsoDay="2026-07-01" activeFilter="all" />);
+    const button = screen.getByTestId('census-attention-filter-scale');
+    expect(button).toHaveClass('text-slate-400', 'border-transparent');
+    expect(button.querySelector('svg')).toHaveClass('text-slate-400');
+  });
+});

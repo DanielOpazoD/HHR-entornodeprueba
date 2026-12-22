@@ -127,8 +127,12 @@ export interface PatientBedConfigProps extends PatientBedConfigCallbacks {
 }
 
 export interface PatientMainRowBlockedCellProps {
+  bedName?: string;
   blockedReason?: string;
   accessProfile?: CensusAccessProfile;
+  canEdit?: boolean;
+  onUpdateBlockedReason?: (reason: string) => void;
+  onUnblockBed?: () => void;
 }
 
 export interface PatientMainRowActionCellProps
@@ -181,6 +185,8 @@ export interface PatientMainRowViewProps
   onOpenImagingRequest: () => void;
   onOpenHistory: () => void;
   onToggleBedType: () => void;
+  onUpdateBlockedReason?: (reason: string) => void;
+  onUnblockBed?: () => void;
   onChange: MainPatientInputChangeHandlers;
   clinicalDocumentCount?: number;
   isPendingClear?: boolean;

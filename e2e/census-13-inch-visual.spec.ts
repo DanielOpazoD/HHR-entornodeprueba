@@ -457,7 +457,7 @@ test('keeps the stale-day banner readable above the sticky table header while sc
   await seedCensus(page);
   await page.goto(`/?date=${DATE}`);
   await expect(page.getByText(PATIENT, { exact: true })).toBeVisible();
-  const banner = page.locator('[data-app-top-bar][role="alert"]');
+  const banner = page.locator('[data-app-top-bar][data-stale-day-banner]');
   await expect(banner).toBeVisible();
   await page.mouse.wheel(0, 900);
   await page.waitForTimeout(300);
@@ -468,7 +468,7 @@ test('keeps the stale-day banner readable above the sticky table header while sc
   // The header sticks right under the banner instead of covering it.
   expect(headerBox!.y).toBeGreaterThanOrEqual(bannerBox!.y + bannerBox!.height - 1);
   expect(headerBox!.y).toBeLessThanOrEqual(bannerBox!.y + bannerBox!.height + 2);
-  await expect(banner.getByRole('button', { name: 'Ir a hoy' })).toHaveCount(0);
+  await expect(banner.getByRole('button', { name: 'Volver a hoy' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ir a hoy' })).toBeVisible();
 });
 

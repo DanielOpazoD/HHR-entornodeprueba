@@ -40,4 +40,5 @@ export interface CensusTableBodyProps {
   dischargedRuts?: ReadonlySet<string>;
   onAction: (action: PatientRowAction, bedId: string, patient: PatientData) => void;
   onActivateEmptyBed: (bedId: string) => void;
+  onBlockEmptyBed?: (bedId: string, reason: string) => void;
 }

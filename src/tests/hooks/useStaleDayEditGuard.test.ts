@@ -47,12 +47,18 @@ describe('useStaleDayEditGuard', () => {
     );
   });
 
-  it('aborts and does not log when the user cancels', async () => {
+  it('aborts and does not log when the user cancels, wiring explicit "Ir a hoy" action only to cancel button', async () => {
+    const goToToday = vi.fn();
     confirm.mockResolvedValue(false);
-    const { result } = renderHook(() => useStaleDayEditGuard(CLINICAL_TODAY));
+    const { result } = renderHook(() => useStaleDayEditGuard(CLINICAL_TODAY, goToToday));
 
     await expect(result.current('2026-06-28')).resolves.toBe(false);
     expect(logEvent).not.toHaveBeenCalled();
+    expect(goToToday).not.toHaveBeenCalled();
+    expect(confirm.mock.calls[0][0]).toMatchObject({
+      cancelText: 'Ir a hoy',
+      onCancelAction: goToToday,
+    });
   });
 
   it('only prompts once per stale day (no fatigue on repeated edits)', async () => {

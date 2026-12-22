@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { BED_BLOCK_QUICK_REASONS } from '@/features/census/controllers/bedManagerModalController';
 
 interface BedReasonDialogProps {
   isOpen: boolean;
@@ -19,6 +19,10 @@ interface BedReasonDialogProps {
   dangerActionLabel?: string;
 }
 
+/**
+ * Inline reason panel rendered inside BedManagerModal (no stacked modal-over-modal).
+ * Keeps quick-pick editable chips and keyboard support (Enter to confirm, Escape to cancel).
+ */
 export const BedReasonDialog: React.FC<BedReasonDialogProps> = ({
   isOpen,
   onClose,
@@ -36,75 +40,106 @@ export const BedReasonDialog: React.FC<BedReasonDialogProps> = ({
 }) => {
   const reasonInputId = useId();
 
-  return (
-    <BaseModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title}
-      icon={<Lock size={16} />}
-      size="sm"
-      variant="white"
-      headerIconColor={headerIconColor}
-    >
-      <div className="space-y-6">
-        <div>
-          <label
-            htmlFor={reasonInputId}
-            className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-slate-500"
-          >
-            Motivo del Bloqueo
-          </label>
-          <input
-            id={reasonInputId}
-            autoFocus
-            type="text"
-            className={clsx(
-              'w-full rounded-xl border p-2.5 text-sm text-slate-700 shadow-sm transition-all focus:outline-none focus:ring-2',
-              error
-                ? 'border-red-300 focus:ring-red-100'
-                : 'border-slate-200 focus:border-medical-500 focus:ring-medical-500'
-            )}
-            placeholder="Ej: Mantención, Aislamiento…"
-            value={reason}
-            onChange={event => onReasonChange(event.target.value)}
-            onKeyDown={event => event.key === 'Enter' && onConfirm()}
-          />
-          {error && (
-            <p className="mt-1.5 animate-fade-in pl-1 text-[10px] font-medium text-red-500">
-              {error}
-            </p>
-          )}
-        </div>
+  if (!isOpen) {
+    return null;
+  }
 
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
+  return (
+    <section
+      aria-label={title}
+      className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 animate-fade-in"
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Lock size={15} className={clsx('shrink-0', headerIconColor)} aria-hidden="true" />
+        <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Motivos frecuentes">
+        {BED_BLOCK_QUICK_REASONS.map(preset => {
+          const isSelected = reason.trim() === preset;
+          return (
             <button
-              onClick={onCancel}
-              className="flex-1 rounded-xl border border-slate-100 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={onConfirm}
+              key={preset}
+              type="button"
+              onClick={() => onReasonChange(preset)}
               className={clsx(
-                'flex-1 rounded-xl py-2 text-sm font-bold text-white transition-all active:scale-95',
-                confirmClassName
+                'rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                isSelected
+                  ? 'border-teal-600 bg-teal-50 text-teal-800'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-100'
               )}
             >
-              {confirmLabel}
+              {preset}
             </button>
-          </div>
+          );
+        })}
+      </div>
 
-          {onDangerAction && dangerActionLabel ? (
-            <button
-              onClick={onDangerAction}
-              className="mt-2 w-full rounded-xl border border-red-100 py-2 text-sm font-bold text-red-600 transition-colors hover:bg-red-50"
-            >
-              {dangerActionLabel}
-            </button>
-          ) : null}
+      <div>
+        <label
+          htmlFor={reasonInputId}
+          className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-500"
+        >
+          Motivo del Bloqueo
+        </label>
+        <input
+          id={reasonInputId}
+          autoFocus
+          type="text"
+          maxLength={100}
+          className={clsx(
+            'w-full rounded-lg border bg-white p-2 text-sm text-slate-700 shadow-sm transition-all focus:outline-none focus:ring-2',
+            error
+              ? 'border-red-300 focus:ring-red-100'
+              : 'border-slate-200 focus:border-medical-500 focus:ring-medical-500'
+          )}
+          placeholder="Ej: Mantención, Aislamiento…"
+          value={reason}
+          onChange={event => onReasonChange(event.target.value)}
+          onKeyDown={event => event.key === 'Enter' && onConfirm()}
+        />
+        {error && (
+          <p className="mt-1 animate-fade-in pl-1 text-[11px] font-medium text-red-600">{error}</p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        {onDangerAction && dangerActionLabel ? (
+          <button
+            type="button"
+            onClick={onDangerAction}
+            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+          >
+            {dangerActionLabel}
+          </button>
+        ) : null}
+
+        <div className="ml-auto flex gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={clsx(
+              'rounded-lg px-3.5 py-1.5 text-xs font-bold text-white transition-all active:scale-95',
+              confirmClassName
+            )}
+          >
+            {confirmLabel}
+          </button>
         </div>
       </div>
-    </BaseModal>
+    </section>
   );
 };

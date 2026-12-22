@@ -65,16 +65,17 @@ describe('DischargesSection integration', () => {
     access.canPerformActions = true;
   });
 
-  it('executes undo/edit/delete through real confirm dialog flow', async () => {
+  it('executes undo directly without a modal and keeps confirm dialog for destructive delete', async () => {
+    undoDischarge.mockResolvedValue(true);
     renderSection();
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Deshacer (Restaurar a Cama)' }));
-    expect(await screen.findByText('Deshacer alta')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(screen.queryByText('Deshacer alta')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(undoDischarge).toHaveBeenCalledWith('d-int-1');
     });
+    expect(await screen.findByText('Alta deshecha')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }));

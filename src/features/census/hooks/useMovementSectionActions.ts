@@ -4,9 +4,11 @@ import { useConfirmedMovementAction } from '@/features/census/hooks/useConfirmed
 import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
 
 interface UseMovementSectionActionsParams {
-  undoDialog: ControllerConfirmDescriptor;
+  undoDialog?: ControllerConfirmDescriptor;
   undoErrorTitle: string;
-  onUndo: (id: string) => void | Promise<void>;
+  undoSuccessTitle?: string;
+  undoSuccessMessage?: string;
+  onUndo: (id: string) => void | boolean | Promise<void | boolean>;
   deleteDialog: ControllerConfirmDescriptor;
   deleteErrorTitle: string;
   onDelete: (id: string) => void | Promise<void>;
@@ -20,13 +22,15 @@ interface UseMovementSectionActionsResult {
 export const useMovementSectionActions = ({
   undoDialog,
   undoErrorTitle,
+  undoSuccessTitle,
+  undoSuccessMessage,
   onUndo,
   deleteDialog,
   deleteErrorTitle,
   onDelete,
 }: UseMovementSectionActionsParams): UseMovementSectionActionsResult => {
   const { confirm } = useConfirmDialog();
-  const { error: notifyError } = useNotification();
+  const { error: notifyError, info: notifyInfo } = useNotification();
   const runConfirmedAction = useConfirmedMovementAction({ confirm, notifyError });
 
   const handleUndo = useCallback(
@@ -35,9 +39,20 @@ export const useMovementSectionActions = ({
         dialog: undoDialog,
         errorTitle: undoErrorTitle,
         run: () => onUndo(id),
+        onExecuted: undoSuccessTitle
+          ? () => notifyInfo?.(undoSuccessTitle, undoSuccessMessage)
+          : undefined,
       });
     },
-    [onUndo, runConfirmedAction, undoDialog, undoErrorTitle]
+    [
+      notifyInfo,
+      onUndo,
+      runConfirmedAction,
+      undoDialog,
+      undoErrorTitle,
+      undoSuccessMessage,
+      undoSuccessTitle,
+    ]
   );
   const handleDelete = useCallback(
     async (id: string) => {

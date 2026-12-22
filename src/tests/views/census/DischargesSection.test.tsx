@@ -120,7 +120,13 @@ describe('DischargesSection', () => {
     });
   });
 
-  it('does not execute undo/delete when confirmation is rejected and ignores re-entrant click', async () => {
+  it('executes undo directly, blocks delete when rejected, and ignores re-entrant click', async () => {
+    let resolveUndo!: (value: boolean) => void;
+    mockOnUndo.mockReturnValueOnce(
+      new Promise<boolean>(resolve => {
+        resolveUndo = resolve;
+      })
+    );
     mockConfirm.mockResolvedValue(false);
     renderSection({ discharges: mockDischarges });
 
@@ -129,27 +135,32 @@ describe('DischargesSection', () => {
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /eliminar/i }));
 
+    expect(mockOnUndo).toHaveBeenCalledTimes(1);
+    expect(mockConfirm).not.toHaveBeenCalled();
+
+    resolveUndo(true);
     await waitFor(() => {
+      fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+      fireEvent.click(screen.getByRole('menuitem', { name: /eliminar/i }));
       expect(mockConfirm).toHaveBeenCalledTimes(1);
     });
-    expect(mockOnUndo).not.toHaveBeenCalled();
     expect(mockOnDelete).not.toHaveBeenCalled();
   });
 
-  it('shows error notification when confirm dialog fails', async () => {
+  it('shows error notification when delete confirm dialog fails', async () => {
     mockConfirm.mockRejectedValue(new Error('dialog failed'));
     renderSection({ discharges: mockDischarges });
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
-    fireEvent.click(screen.getByRole('menuitem', { name: /deshacer/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /eliminar/i }));
 
     await waitFor(() => {
       expect(mockNotifyError).toHaveBeenCalledWith(
-        'No se pudo deshacer alta',
+        'No se pudo eliminar alta',
         expect.stringContaining('dialog failed')
       );
     });
-    expect(mockOnUndo).not.toHaveBeenCalled();
+    expect(mockOnDelete).not.toHaveBeenCalled();
   });
 
   it('returns null when daily record movements slice is absent', () => {

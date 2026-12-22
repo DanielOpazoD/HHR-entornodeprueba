@@ -280,9 +280,11 @@ test.describe('Production Preview Bootstrap', () => {
     // The header sticks under the date strip, or under the stale-day banner when it is shown.
     const chromeHeight = await page.evaluate(() =>
       Math.max(
-        ...[...document.querySelectorAll('.hhr-date-strip, [data-app-top-bar][role="alert"]')].map(
-          element => element.getBoundingClientRect().bottom
-        )
+        ...[
+          ...document.querySelectorAll(
+            '.hhr-date-strip, [data-app-top-bar][data-stale-day-banner]'
+          ),
+        ].map(element => element.getBoundingClientRect().bottom)
       )
     );
     await expect.poll(async () => (await header.boundingBox())?.y).toBeCloseTo(chromeHeight, 0);

@@ -27,4 +27,30 @@ describe('ReminderBadge', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTestId('reminder-badge-count')).toHaveClass('w-5');
   });
+
+  it('visually quiets the zero count while keeping it readable and removes urgent pulsing', () => {
+    vi.mocked(useReminderCenter).mockReturnValue({
+      unreadCount: 0,
+      hasUrgentUnread: false,
+      loading: false,
+      isAvailable: true,
+      openCenter: vi.fn(),
+    } as never);
+
+    const { rerender } = render(<ReminderBadge />);
+    expect(screen.getByTestId('reminder-badge-count')).toHaveTextContent('0');
+    expect(screen.getByTestId('reminder-badge-count')).toHaveClass('sr-only');
+
+    vi.mocked(useReminderCenter).mockReturnValue({
+      unreadCount: 2,
+      hasUrgentUnread: true,
+      loading: false,
+      isAvailable: true,
+      openCenter: vi.fn(),
+    } as never);
+    rerender(<ReminderBadge />);
+    expect(screen.getByTestId('reminder-badge-count')).toHaveTextContent('2');
+    expect(screen.getByTestId('reminder-badge-count')).not.toHaveClass('sr-only');
+    expect(document.querySelector('.animate-pulse')).toBeNull();
+  });
 });

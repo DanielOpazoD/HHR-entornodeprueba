@@ -27,6 +27,7 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
   dischargedRuts,
   onAction,
   onActivateEmptyBed,
+  onBlockEmptyBed,
 }) => {
   // Publish committed revisions before clicks without invalidating memoized rows.
   const recordLastUpdatedRef = React.useRef(recordLastUpdated);
@@ -84,6 +85,7 @@ const CensusTableBodyComponent: React.FC<CensusTableBodyProps> = ({
               readOnly={readOnly || isPendingBedClear}
               isPendingClear={isPendingBedClear}
               onActivate={onActivateEmptyBed}
+              onBlockBed={clinicalEditingDisabled ? undefined : onBlockEmptyBed}
             />
           );
         }
