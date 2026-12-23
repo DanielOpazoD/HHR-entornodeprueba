@@ -164,7 +164,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
           event.stopPropagation();
           setOpen(current => !current);
         }}
-        className="inline-flex min-w-6 min-h-6 -my-1 items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+        className="inline-flex min-w-6 min-h-6 -my-1 items-center rounded"
         title={assigned ? `Especialidad: ${trimmed}` : 'Asignar especialidad'}
         disabled={readOnly || manualSave.isSaving}
         aria-busy={manualSave.isSaving}
@@ -218,7 +218,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                   <button
                     type="button"
                     onClick={closePopover}
-                    className="rounded px-1 text-xs text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                    className="rounded px-1 text-xs text-slate-500 hover:bg-slate-100"
                     aria-label="Cerrar selector de especialidad"
                   >
                     Cerrar
@@ -249,7 +249,7 @@ export const SpecialtyChip: React.FC<SpecialtyChipProps> = ({
                   disabled={choiceDisabled}
                   aria-pressed={option === trimmed}
                   className={clsx(
-                    'flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:cursor-not-allowed disabled:opacity-50',
+                    'flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50',
                     option === trimmed && 'bg-teal-50 font-semibold text-teal-900'
                   )}
                 >

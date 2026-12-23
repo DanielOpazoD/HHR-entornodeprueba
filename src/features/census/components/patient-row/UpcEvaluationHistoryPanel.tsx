@@ -86,7 +86,7 @@ export const UpcEvaluationHistoryPanel = ({
           disabled={loading}
           onClick={() => setReload(value => value + 1)}
           aria-label="Actualizar historial UPC"
-          className="rounded p-1.5 text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-50"
+          className="rounded p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
         </button>

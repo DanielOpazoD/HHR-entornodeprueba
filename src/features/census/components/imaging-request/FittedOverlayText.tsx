@@ -71,7 +71,7 @@ export const FittedOverlayText: React.FC<FittedOverlayTextProps> = ({
         }}
         className={
           className +
-          ' cursor-text select-text rounded-sm border-0 border-b border-teal-500/70 bg-teal-50/80 p-0 text-teal-950 placeholder:text-teal-700 hover:bg-teal-100/70 focus:z-20 focus:bg-white focus:outline-2 focus:outline-teal-600'
+          ' cursor-text select-text rounded-sm border-0 border-b border-teal-500/70 bg-teal-50/80 p-0 text-teal-950 placeholder:text-teal-700 hover:bg-teal-100/70 focus:z-20 focus:bg-white focus:outline-2 focus:outline-teal-700'
         }
         style={{ ...style, width }}
       />

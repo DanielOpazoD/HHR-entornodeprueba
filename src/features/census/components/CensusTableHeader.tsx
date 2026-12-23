@@ -93,8 +93,9 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
   accessProfile,
   onResizeColumn,
 }) => {
+  // Each cell sticks on its own, so each carries the shared head skin.
   const headerClassName =
-    'sticky top-0 z-20 bg-slate-50/95 py-1 px-1.5 border-r border-slate-200/80 text-center text-slate-700 text-[11px] xl:text-xs leading-none font-semibold';
+    'hhr-table-head sticky top-0 z-20 py-1 px-1.5 border-r border-slate-200/80 text-center text-[11px] xl:text-xs leading-none font-semibold';
   const headerCells = getCensusHeaderColumns(accessProfile);
   const visibleWidth =
     columns.actions + headerCells.reduce((sum, cell) => sum + columns[cell.key], 0);
@@ -188,7 +189,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
                     event.currentTarget.focus();
                     openUpcWindow();
                   }}
-                  className="min-h-6 rounded px-1 font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-600"
+                  className="min-h-6 rounded px-1 font-semibold text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-700"
                 >
                   {cell.label}
                 </button>

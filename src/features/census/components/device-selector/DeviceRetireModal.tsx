@@ -51,7 +51,7 @@ export const DeviceRetireModal: React.FC<DeviceRetireModalProps> = ({
           </label>
           <input
             type="date"
-            className="w-full p-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-medical-500 focus:outline-none transition-all shadow-sm"
+            className="w-full p-2.5 border border-slate-200 rounded-xl text-sm transition-all shadow-sm"
             value={removalDate}
             min={installationDate}
             max={currentDate}
@@ -65,7 +65,7 @@ export const DeviceRetireModal: React.FC<DeviceRetireModalProps> = ({
             Nota de Retiro
           </label>
           <textarea
-            className="w-full p-2.5 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-medical-500 focus:outline-none resize-none min-h-[80px] transition-all shadow-sm"
+            className="w-full p-2.5 border border-slate-200 rounded-xl text-sm resize-none min-h-[80px] transition-all shadow-sm"
             value={note}
             onChange={e => setNote(e.target.value)}
             placeholder="Motivo del retiro o detalles adicionales..."

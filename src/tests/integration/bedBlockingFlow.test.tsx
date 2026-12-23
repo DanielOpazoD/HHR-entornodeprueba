@@ -57,13 +57,12 @@ describe('blocking a census bed', () => {
 
     expect(screen.getByRole('button', { name: 'Gestionar cama R2: Bloqueada' })).toBeVisible();
     const row = screen.getByRole('row');
-    expect(within(row).getByText('Cama Bloqueada')).toBeVisible();
-    expect(within(row).getByText('(Aislamiento respiratorio)')).toBeVisible();
+    expect(within(row).getByText('Bloqueada · Aislamiento respiratorio')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gestionar cama R2: Bloqueada' }));
     fireEvent.click(screen.getByRole('button', { name: 'Desbloquear Cama' }));
 
     expect(screen.getByRole('button', { name: 'Gestionar cama R2: Disponible' })).toBeVisible();
-    expect(within(screen.getByRole('row')).queryByText('Cama Bloqueada')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('row')).queryByText(/^Bloqueada/)).not.toBeInTheDocument();
   });
 });

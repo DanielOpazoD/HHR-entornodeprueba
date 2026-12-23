@@ -111,7 +111,7 @@ export const DeviceDateConfigModal: React.FC<DeviceDateConfigModalProps> = ({
             <input
               id="device-custom-name"
               type="text"
-              className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-medical-500 focus:outline-none transition-all shadow-sm"
+              className="w-full p-2 border border-slate-200 rounded-lg text-sm transition-all shadow-sm"
               value={deviceNameDraft}
               onChange={e => setDeviceNameDraft(e.target.value)}
               placeholder="Nombre visible del dispositivo"
@@ -132,7 +132,7 @@ export const DeviceDateConfigModal: React.FC<DeviceDateConfigModalProps> = ({
           </label>
           <input
             type="date"
-            className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-medical-500 focus:outline-none transition-all shadow-sm"
+            className="w-full p-2 border border-slate-200 rounded-lg text-sm transition-all shadow-sm"
             value={tempDetails.installationDate || ''}
             max={currentDate}
             onChange={e => setTempDetails({ ...tempDetails, installationDate: e.target.value })}
@@ -144,7 +144,7 @@ export const DeviceDateConfigModal: React.FC<DeviceDateConfigModalProps> = ({
             Nota <span className="font-normal text-slate-400">(opcional)</span>
           </label>
           <textarea
-            className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-medical-500 focus:outline-none resize-none min-h-[70px] transition-all shadow-sm"
+            className="w-full p-2 border border-slate-200 rounded-lg text-sm resize-none min-h-[70px] transition-all shadow-sm"
             value={tempDetails.note || ''}
             onChange={e => setTempDetails({ ...tempDetails, note: e.target.value })}
             placeholder="Registrar detalles relevantes..."

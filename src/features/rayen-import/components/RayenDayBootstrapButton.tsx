@@ -1,4 +1,5 @@
 import React from 'react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
 import { useRayenExtensionHealth } from '../hooks/useRayenExtensionHealth';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
@@ -83,7 +84,11 @@ export const RayenDayBootstrapButton: React.FC<RayenDayBootstrapButtonProps> = (
         type="button"
         onClick={() => void handleClick()}
         disabled={disabled || busy}
-        className="btn btn-primary group w-full !h-auto !p-4 shadow-md shadow-medical-500/15 flex-col disabled:!bg-slate-200 disabled:!text-slate-400 disabled:!shadow-none disabled:cursor-not-allowed disabled:opacity-60"
+        className={buttonClassName(
+          'primary',
+          'lg',
+          'group w-full h-auto px-4 py-3.5 flex-col shadow-sm'
+        )}
         data-testid="create-from-rayen-btn"
       >
         <div className="flex items-center gap-2 text-base font-semibold">

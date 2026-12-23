@@ -54,7 +54,7 @@ const NavTab: React.FC<NavTabProps> = ({
     title={label}
     className={clsx(
       controlInteractionClass,
-      'hhr-nav-tab flex shrink-0 items-center gap-1.5 xl:gap-2 whitespace-nowrap px-2 xl:px-4 py-1.5 duration-200 text-[13px] tracking-tight rounded-lg ring-1 ring-transparent focus-visible:outline-offset-2 focus-visible:outline-white',
+      'hhr-nav-tab flex shrink-0 items-center gap-1.5 xl:gap-2 whitespace-nowrap px-2 xl:px-4 py-1.5 duration-200 tracking-tight ring-1 ring-transparent focus-visible:outline-offset-2 focus-visible:outline-white',
       isActive
         ? 'text-white font-semibold bg-white/[0.16] ring-white/18'
         : 'text-white/85 hover:text-white hover:bg-white/[0.08] hover:ring-white/12 font-medium'
@@ -162,7 +162,7 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
             title="Más módulos"
           >
             <LayoutGrid size={16} aria-hidden="true" />
-            <span className="hidden md:inline text-[13px] font-medium">Más</span>
+            <span className="hidden md:inline font-medium">Más</span>
             <ChevronDown size={14} aria-hidden="true" className="hidden md:block" />
           </button>
 

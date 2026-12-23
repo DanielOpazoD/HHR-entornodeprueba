@@ -39,7 +39,7 @@ interface ClinicalInitialBlockEditorProps {
 
 const clinicalBlockButtonClassName = clsx(
   'census-inline-field min-h-7 w-full rounded border border-transparent bg-transparent px-2 text-left text-[13px] transition-colors',
-  'hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neutral-500'
+  'hover:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700'
 );
 
 interface ClinicalInitialBlockPopoverProps {
@@ -356,7 +356,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                 name={`clinical-block-pathology-${data.bedId}`}
                 data-testid={`clinical-block-pathology-${data.bedId}`}
                 rows={3}
-                className="min-h-[4.5rem] w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-[13px] leading-snug focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+                className="min-h-[4.5rem] w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-[13px] leading-snug"
                 value={draft.pathology}
                 onChange={event =>
                   setDraft(current => ({ ...current, pathology: event.target.value }))
@@ -395,7 +395,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
                 id={`clinical-block-specialty-${data.bedId}`}
                 name={`clinical-block-specialty-${data.bedId}`}
                 data-testid={`clinical-block-specialty-${data.bedId}`}
-                className="h-8 w-full rounded border border-slate-200 px-2 text-[12px] focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+                className="h-8 w-full rounded border border-slate-200 px-2 text-[12px]"
                 value={draft.specialtySelection}
                 onChange={event =>
                   setDraft(current => ({

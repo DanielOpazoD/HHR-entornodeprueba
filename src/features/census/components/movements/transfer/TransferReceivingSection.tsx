@@ -31,7 +31,7 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
         <label htmlFor={receivingCenterId}>Centro que Recibe</label>
         <select
           id={receivingCenterId}
-          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-all cursor-pointer"
+          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
           value={receivingCenter}
           onChange={event => onReceivingCenterChange(event.target.value)}
         >
@@ -50,11 +50,10 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
           <input
             id={receivingCenterOtherId}
             type="text"
+            aria-invalid={Boolean(otherCenterError) || undefined}
             className={clsx(
-              'w-full p-2 bg-white border rounded-lg text-sm focus:ring-2 focus:outline-none transition-all',
-              otherCenterError
-                ? 'border-red-300 focus:ring-red-100'
-                : 'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500'
+              'w-full p-2 bg-white border rounded-lg text-sm transition-all',
+              otherCenterError ? 'border-red-300' : 'border-slate-200'
             )}
             value={receivingCenterOther}
             onChange={event => onReceivingCenterOtherChange(event.target.value)}

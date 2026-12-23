@@ -60,7 +60,7 @@ export const DemographicsHeader: React.FC<DemographicsHeaderProps> = ({
             aria-label="Rellenar paciente ficticio"
             title="Rellenar paciente ficticio"
             onClick={fillDemoPatient}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
           >
             <UserPlus size={15} aria-hidden="true" />
           </button>

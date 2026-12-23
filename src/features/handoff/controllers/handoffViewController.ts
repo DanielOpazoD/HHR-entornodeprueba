@@ -7,10 +7,14 @@ import type { AuditAction } from '@/types/auditActionTypes';
 export const resolveHandoffTitle = (selectedShift: ShiftType): string =>
   `Entrega Turno Enfermería - ${selectedShift === 'day' ? 'Día' : 'Noche'} `;
 
+/**
+ * Paper only: on screen `.handoff-patients th` (nursingHandoff.css) paints the shared table head.
+ * Print size and weight come from the header cells themselves.
+ */
 export const resolveHandoffTableHeaderClass = (selectedShift: ShiftType): string =>
   selectedShift === 'day'
-    ? 'bg-slate-50 text-slate-600 text-[11px] font-medium border-b border-slate-200'
-    : 'bg-slate-100 text-slate-600 text-[11px] font-medium border-b border-slate-200';
+    ? 'print:bg-slate-50 print:text-slate-600 print:border-b print:border-slate-200'
+    : 'print:bg-slate-100 print:text-slate-600 print:border-b print:border-slate-200';
 
 interface ResolveHandoffNovedadesValueParams {
   selectedShift: ShiftType;

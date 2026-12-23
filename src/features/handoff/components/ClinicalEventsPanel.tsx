@@ -150,7 +150,7 @@ export const ClinicalEventsPanel: React.FC<ClinicalEventsPanelProps> = ({
                       {!readOnly && (
                         <button
                           onClick={() => handleStartEdit(event)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-blue-500 p-0.5 shrink-0"
+                          className="hhr-reveal text-slate-400 hover:text-blue-500 p-0.5 shrink-0"
                           title="Editar evento"
                         >
                           <Pencil size={10} />
@@ -234,7 +234,7 @@ const EventForm: React.FC<EventFormProps> = ({
         value={formData.name}
         onChange={e => onChange({ ...formData, name: e.target.value })}
         placeholder="Nombre del evento"
-        className="w-full px-2 py-1 text-xs border border-slate-300 rounded focus:ring-1 focus:ring-medical-500 focus:border-medical-500 bg-white"
+        className="w-full px-2 py-1 text-xs border border-slate-300 rounded bg-white"
         autoFocus
       />
       <div className="flex min-w-0 gap-1.5">
@@ -242,14 +242,14 @@ const EventForm: React.FC<EventFormProps> = ({
           type="date"
           value={formData.date}
           onChange={e => onChange({ ...formData, date: e.target.value })}
-          className="w-24 shrink-0 px-1 py-1 text-[10px] border border-slate-300 rounded focus:ring-1 focus:ring-medical-500 focus:border-medical-500 bg-white"
+          className="w-24 shrink-0 px-1 py-1 text-[10px] border border-slate-300 rounded bg-white"
         />
         <input
           type="text"
           value={formData.note}
           onChange={e => onChange({ ...formData, note: e.target.value })}
           placeholder="Nota (opcional)"
-          className="min-w-0 flex-1 w-full px-2 py-1 text-[10px] border border-slate-300 rounded focus:ring-1 focus:ring-medical-500 focus:border-medical-500 bg-white"
+          className="min-w-0 flex-1 w-full px-2 py-1 text-[10px] border border-slate-300 rounded bg-white"
         />
       </div>
       <div className="flex justify-between items-center pt-1 border-t border-blue-100">

@@ -9,6 +9,7 @@ import { dailyRecordObservability } from '@/services/repositories/dailyRecordOpe
 import { RayenDayBootstrapButton } from '@/features/rayen-import/public';
 import { resolveCensusSyncTarget } from '@/shared/census/censusSyncTarget';
 import { ErrorBoundary } from 'react-error-boundary';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 const CensusEmptyMoa = lazy(() =>
   import('@/features/census/components/moa/MoaCompanion').then(module => ({
     default: module.CensusEmptyMoa,
@@ -136,7 +137,11 @@ export const EmptyDayPrompt: React.FC<EmptyDayPromptProps> = ({
             onReady={() => onRayenBootstrapReady?.()}
           />
           {!creationLocked && copySource.status === 'unavailable' && (
-            <button type="button" className="btn mt-2" onClick={copySource.retry}>
+            <button
+              type="button"
+              className={buttonClassName('outline', 'sm', 'mt-2')}
+              onClick={copySource.retry}
+            >
               Reintentar lectura del censo anterior
             </button>
           )}

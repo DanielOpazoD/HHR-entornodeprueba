@@ -2,6 +2,11 @@
 :root {
   --hhr-control-radius: 0.5rem;
   --hhr-control-border: #cbd5e1;
+  /* One clinical table skin: Censo, Entrega, CUDYR and Movimientos. */
+  --hhr-table-head-bg: #f7f9fc;
+  --hhr-table-head-fg: #40566f;
+  --hhr-table-border: #dbe3ed;
+  --hhr-table-row-hover: #f8fafc;
 }
 
 @layer components {
@@ -162,6 +167,37 @@
   .clinical-form-input[aria-invalid='true'],
   .medif-input[aria-invalid='true'] {
     border-color: #b91c1c;
+  }
+  .hhr-field[aria-invalid='true']:focus-visible,
+  .clinical-form-input[aria-invalid='true']:focus-visible,
+  .medif-input[aria-invalid='true']:focus-visible {
+    outline-color: #b91c1c;
+  }
+
+  /* Clinical table head: on a `thead`, or on each `th` when the cells stick on their own.
+     A `border-b` without colour takes the shared rule. Paper keeps print.css. */
+  .hhr-table-head {
+    border-color: var(--hhr-table-border);
+    background-color: var(--hhr-table-head-bg);
+    color: var(--hhr-table-head-fg);
+  }
+
+  /* Secondary row actions: quiet at rest, shown while their `.group` is hovered or holds focus.
+     Opacity only, so they keep their place, stay focusable and remain clickable. */
+  .hhr-reveal {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+  .group:hover .hhr-reveal,
+  .group:focus-within .hhr-reveal,
+  .hhr-reveal:focus-visible {
+    opacity: 1;
+  }
+  /* Touch screens have no hover, so the actions stay visible there; print keeps the resting state. */
+  @media screen and (hover: none) {
+    .hhr-reveal {
+      opacity: 1;
+    }
   }
 
   @media (pointer: coarse) {

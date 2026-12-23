@@ -49,7 +49,7 @@ export const HandoffStaffSelector: React.FC<HandoffStaffSelectorProps> = ({
       className={
         compact
           ? 'handoff-review-input min-w-0 w-full text-ellipsis'
-          : 'h-8 w-full min-w-0 text-xs px-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:outline-none bg-white disabled:bg-slate-50 disabled:text-slate-500'
+          : 'h-8 w-full min-w-0 text-xs px-2 border border-slate-200 rounded-lg bg-white disabled:bg-slate-50 disabled:text-slate-500'
       }
       aria-label={`${label}: enfermería ${index + 1}`}
       title={nurse || undefined}

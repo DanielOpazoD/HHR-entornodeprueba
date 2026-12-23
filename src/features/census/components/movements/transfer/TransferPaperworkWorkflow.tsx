@@ -169,7 +169,7 @@ export function TransferPaperworkChecklist({
                 />
                 <label
                   htmlFor={id}
-                  className="flex cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2 py-1.5 text-slate-700 hover:bg-white peer-checked:border-blue-200 peer-checked:bg-blue-50 peer-checked:text-blue-900 peer-focus-visible:outline-2 peer-focus-visible:outline-blue-600"
+                  className="flex cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2 py-1.5 text-slate-700 hover:bg-white peer-checked:border-blue-200 peer-checked:bg-blue-50 peer-checked:text-blue-900 peer-focus-visible:outline-2 peer-focus-visible:outline-teal-700"
                 >
                   <Icon size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0">

@@ -107,7 +107,7 @@ export const ImagingViewer: React.FC<ImagingViewerProps> = ({
             }}
             // onClick propagation stop to prevent double triggering canvas wrap
             onClick={e => e.stopPropagation()}
-            className="absolute font-sans text-sm text-black bg-white/90 border-b border-teal-500 outline-none transform -translate-y-1/2 uppercase px-1 py-0.5 shadow-sm focus:ring-1 focus:ring-teal-500 rounded-sm z-20"
+            className="absolute font-sans text-sm text-black bg-white/90 border-b border-teal-500 transform -translate-y-1/2 uppercase px-1 py-0.5 shadow-sm rounded-sm z-20"
             style={{
               left: `${activeText.x}%`,
               top: `${activeText.y}%`,

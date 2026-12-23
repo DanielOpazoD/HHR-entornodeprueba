@@ -4,11 +4,12 @@ import {
   type TransferPaperworkField,
 } from '@/features/census/services/transfer-paperwork/catalog';
 
+// Fields take the app-wide focus ring, red while `aria-invalid`.
 const textFieldClass =
-  'h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm sm:text-xs text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 read-only:bg-slate-50 read-only:text-slate-600 aria-invalid:border-red-600';
+  'h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm sm:text-xs text-slate-900 read-only:bg-slate-50 read-only:text-slate-600 aria-invalid:border-red-600';
 
 const textareaClass =
-  'min-h-[3.25rem] w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm sm:text-xs text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 read-only:bg-slate-50 read-only:text-slate-600 aria-invalid:border-red-600';
+  'min-h-[3.25rem] w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm sm:text-xs text-slate-900 read-only:bg-slate-50 read-only:text-slate-600 aria-invalid:border-red-600';
 
 interface PaperworkInputProps {
   field: TransferPaperworkField;
@@ -51,7 +52,7 @@ function DotOptionButton({
       disabled={readOnly}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 disabled:cursor-default disabled:opacity-75 ${
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 disabled:cursor-default disabled:opacity-75 ${
         selected
           ? activeColors
           : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'

@@ -128,7 +128,7 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
                     aria-label={`Quitar a ${name} de la solicitud`}
                     title="Quitar de la solicitud"
                     onClick={() => onTogglePatient(order.key)}
-                    className="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+                    className="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
                   >
                     <X size={12} aria-hidden="true" />
                   </button>
@@ -141,7 +141,7 @@ export const ExamRequestPatientTabs: React.FC<ExamRequestPatientTabsProps> = ({
           type="button"
           aria-expanded={pickerOpen}
           onClick={() => setPickerOpen(open => !open)}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-2.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
         >
           <Plus size={14} aria-hidden="true" />
           Paciente

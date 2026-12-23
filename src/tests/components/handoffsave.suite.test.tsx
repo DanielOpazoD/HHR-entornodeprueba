@@ -366,7 +366,6 @@ describe('MovementDateTimeField', () => {
           maxDate="2026-02-15"
           nextDay="2026-02-15"
           nextDayMaxTime="08:59"
-          tone="emerald"
           onDateChange={vi.fn()}
           onTimeChange={vi.fn()}
         />
@@ -390,7 +389,6 @@ describe('MovementDateTimeField', () => {
           maxDate="2026-02-15"
           nextDay="2026-02-15"
           nextDayMaxTime="08:59"
-          tone="blue"
           onDateChange={vi.fn()}
           onTimeChange={onTimeChange}
         />
@@ -412,7 +410,6 @@ describe('MovementDateTimeField', () => {
           maxDate="2026-02-15"
           nextDay="2026-02-15"
           nextDayMaxTime="08:59"
-          tone="emerald"
           onDateChange={vi.fn()}
           onTimeChange={vi.fn()}
         />
@@ -431,7 +428,6 @@ describe('MovementDateTimeField', () => {
           maxDate="2026-02-15"
           nextDay="2026-02-15"
           nextDayMaxTime="08:59"
-          tone="emerald"
           onDateChange={vi.fn()}
           onTimeChange={vi.fn()}
         />

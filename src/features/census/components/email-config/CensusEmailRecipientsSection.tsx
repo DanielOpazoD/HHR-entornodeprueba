@@ -72,7 +72,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             disabled={!recipientLists.length}
             value={activeRecipientListId}
             onChange={event => setActiveRecipientListId(event.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700"
           >
             {!recipientLists.length && (
               <option value={activeRecipientListId}>Sin listas disponibles</option>
@@ -134,7 +134,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
               value={listDraft.name}
               onChange={event => setListDraft({ ...listDraft, name: event.target.value })}
               placeholder={renaming ? 'Nombre de la lista' : 'Nueva lista de correos'}
-              className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30"
+              className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[11px]"
             />
             <button
               type="button"
@@ -180,7 +180,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
             value={editor.bulkRecipients}
             onChange={event => editor.setBulkRecipients(event.target.value)}
             rows={3}
-            className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30 bg-white"
+            className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] bg-white"
             placeholder="ejemplo1@hospital.cl&#10;ejemplo2@hospital.cl"
           />
           <div className="flex gap-2 justify-end">
@@ -229,13 +229,13 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                       }
                     }}
                     autoFocus
-                    className="text-[10px] px-1 py-0 border-none focus:ring-0 bg-transparent w-full font-medium"
+                    className="text-[10px] px-1 py-0 border-none bg-transparent w-full font-medium"
                   />
                 ) : canManageGlobalRecipientLists ? (
                   <button
                     type="button"
                     onClick={() => editor.startEditRecipient(index, email)}
-                    className="text-left focus:outline-none hover:text-teal-700 transition-colors truncate max-w-[108px]"
+                    className="text-left hover:text-teal-700 transition-colors truncate max-w-[108px]"
                     title={email}
                   >
                     {email}
@@ -271,7 +271,7 @@ export const CensusEmailRecipientsSection: React.FC<CensusEmailRecipientsSection
                 value={editor.newRecipient}
                 onChange={event => editor.setNewRecipient(event.target.value)}
                 onKeyDown={event => event.key === 'Enter' && addRecipient()}
-                className="w-full border border-slate-200 rounded-lg pl-3 pr-9 py-1.5 text-[11px] focus:outline-none focus:ring-2 focus:border-teal-600 focus:ring-teal-600/30 bg-white"
+                className="w-full border border-slate-200 rounded-lg pl-3 pr-9 py-1.5 text-[11px] bg-white"
               />
               <button
                 aria-label="Agregar correo"

@@ -78,7 +78,7 @@ function PatientDocument({
     return (
       <>
         <span className={textClass}>{value}</span>
-        <span className="text-[9px] font-bold text-slate-400" title="Documento pasaporte">
+        <span className="font-bold" title="Documento pasaporte">
           PAS
         </span>
       </>
@@ -209,8 +209,11 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
           {canEditInlineName ? (
             <div
               className={clsx(
-                'census-identity-name flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border border-slate-200 bg-slate-50 p-0.5 text-[13px] font-semibold text-slate-700 transition-all duration-200 focus-within:border-medical-400 focus-within:ring-2 focus-within:ring-medical-100',
-                hasNameValidationError && 'border-red-400 bg-red-50/50 text-red-700'
+                // The frame shows the shared focus ring; the overlaid input does not draw its own.
+                'census-identity-name flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border p-0.5 text-[13px] font-semibold transition-all duration-200 focus-within:outline-2 focus-within:outline-offset-2',
+                hasNameValidationError
+                  ? 'border-red-400 bg-red-50/50 text-red-700 focus-within:outline-red-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 focus-within:outline-teal-700'
               )}
             >
               <div className="group/name relative min-h-4 min-w-0">
@@ -219,6 +222,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                   id={`patient-name-${parentBedId || data.bedId}${isSubRow ? '-crib' : ''}`}
                   type="text"
                   name="patientName"
+                  aria-invalid={hasNameValidationError || undefined}
                   className="absolute inset-0 h-full w-full border-0 bg-slate-50 p-0 text-[13px] font-semibold text-inherit opacity-0 focus:opacity-100 focus:outline-none"
                   placeholder="Nombre RN / Niño"
                   value={fullName}
@@ -288,7 +292,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 className="pointer-events-none absolute left-0 top-0 h-px w-px border-0 opacity-0"
               />
               <span
-                className={clsx('min-w-0 break-words leading-4', !fullName && 'text-slate-400')}
+                className={clsx('min-w-0 break-words leading-4', !fullName && 'text-slate-500')}
               >
                 {displayName || (isSubRow ? 'Nombre RN / Niño' : 'Nombre Paciente')}
               </span>
@@ -306,11 +310,11 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 invalid={hasRutError}
               />
             ) : (
-              !admissionShort && <span className="italic text-slate-300">Sin documento</span>
+              !admissionShort && <span className="italic">Sin documento</span>
             )}
             {admissionShort && (
               <span
-                className="flex shrink-0 items-center gap-0.5 tabular-nums text-slate-400"
+                className="flex shrink-0 items-center gap-0.5 tabular-nums"
                 title={admissionDetail}
                 aria-label={admissionDetail}
               >
@@ -371,17 +375,14 @@ function TreatingPhysician({
   const name = physician.name.trim();
   if (!name) return null;
   return (
-    <span className="group/physician inline-flex min-w-0 items-center gap-0.5">
-      <span
-        className="max-w-28 truncate text-[9px] font-medium text-slate-400"
-        title={`Médico tratante: ${name}`}
-      >
+    <span className="group inline-flex min-w-0 items-center gap-0.5">
+      <span className="max-w-28 truncate font-medium" title={`Médico tratante: ${name}`}>
         · {name}
       </span>
       {onMultipleUpdate && data.clinicalEpisodeId?.trim() && (
         <button
           type="button"
-          className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 group-hover/physician:opacity-100"
+          className="hhr-reveal rounded p-0.5 text-slate-500 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
           aria-label={`Quitar médico tratante ${name}`}
           title={`Quitar médico tratante ${name}`}
           onClick={() =>

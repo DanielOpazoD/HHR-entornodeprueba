@@ -70,7 +70,7 @@ export const CensusEmptyMoa: React.FC = () => {
       aria-busy={pending}
       aria-label="Cambiar animación de Moa"
       title="Haz clic para cambiar la animación"
-      className="census-empty-moa relative mb-4 h-[168px] w-72 max-w-full rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-500"
+      className="census-empty-moa relative mb-4 h-[168px] w-72 max-w-full rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
       data-testid="census-empty-moa"
     >
       <MoaSequence

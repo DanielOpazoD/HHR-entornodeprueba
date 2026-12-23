@@ -114,7 +114,7 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
                 type="text"
                 value={inputValue}
                 onChange={e => setInputValue(e.target.value)}
-                className="input-field w-full font-mono text-xs"
+                className="hhr-field w-full font-mono text-xs"
                 placeholder={dialog.requireInputConfirm}
                 autoFocus
               />

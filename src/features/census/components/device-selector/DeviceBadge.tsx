@@ -39,18 +39,18 @@ export const DeviceBadge: React.FC<DeviceBadgeProps> = React.memo(
     return (
       <span
         id={id}
-        className="inline-flex max-w-full rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600"
+        className="inline-flex max-w-full rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         title={tooltipText}
         aria-label={focusable ? tooltipText : undefined}
         tabIndex={focusable ? 0 : undefined}
       >
         <MedicalBadge
           variant="blue"
-          className="flex max-w-full items-center gap-0.5 whitespace-nowrap border-sky-200 bg-sky-100 px-1 py-0.5 text-[10px] leading-tight text-black print:bg-transparent print:text-black"
+          className="flex max-w-full items-center gap-0.5 whitespace-nowrap border-sky-200 bg-sky-100 px-1 py-0.5 text-clinical-2xs leading-tight text-black print:bg-transparent print:text-black"
           pill={false}
         >
           {badgeText}
-          {days !== null && <span className="text-[9px] opacity-70">({days}d)</span>}
+          {days !== null && <span className="text-clinical-2xs text-slate-700">({days}d)</span>}
         </MedicalBadge>{' '}
       </span>
     );

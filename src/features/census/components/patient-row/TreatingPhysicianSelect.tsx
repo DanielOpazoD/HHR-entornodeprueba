@@ -44,7 +44,7 @@ export const TreatingPhysicianSelect: React.FC<TreatingPhysicianSelectProps> = (
         id={`clinical-block-physician-${bedId}`}
         name={`clinical-block-physician-${bedId}`}
         data-testid={`clinical-block-physician-${bedId}`}
-        className="h-8 w-full rounded border border-slate-200 px-2 text-[12px] focus:border-medical-500 focus:outline-none focus:ring-2 focus:ring-medical-500/20"
+        className="h-8 w-full rounded border border-slate-200 px-2 text-[12px]"
         value={value}
         onChange={event => {
           const key = event.target.value;

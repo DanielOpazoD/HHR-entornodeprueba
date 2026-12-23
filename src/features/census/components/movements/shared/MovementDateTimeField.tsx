@@ -3,8 +3,6 @@ import clsx from 'clsx';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { resolveMovementTimeInputMax } from '@/features/census/controllers/clinicalShiftCalendarController';
 
-export type MovementDateTimeFieldTone = 'emerald' | 'blue';
-
 export interface MovementDateTimeFieldProps {
   containerClassName?: string;
   label: string;
@@ -17,22 +15,16 @@ export interface MovementDateTimeFieldProps {
   nextDayMaxTime: string;
   timeError?: string;
   dateTimeError?: string;
-  tone: MovementDateTimeFieldTone;
   onDateChange: (value: string) => void;
   onTimeChange: (value: string) => void;
 }
 
-const resolveToneClassName = (tone: MovementDateTimeFieldTone, hasError: boolean): string => {
-  if (hasError) {
-    return 'border-red-300 focus:ring-red-100';
-  }
-
-  if (tone === 'blue') {
-    return 'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500';
-  }
-
-  return 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-500';
-};
+/** Focus uses the app-wide ring, which turns red with the border on an invalid value. */
+const resolveFieldClassName = (hasError: boolean): string =>
+  clsx(
+    'w-full p-2 bg-slate-50 border rounded-lg text-sm transition-all',
+    hasError ? 'border-red-300' : 'border-slate-200'
+  );
 
 export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
   containerClassName,
@@ -46,12 +38,10 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
   nextDayMaxTime,
   timeError,
   dateTimeError,
-  tone,
   onDateChange,
   onTimeChange,
 }) => {
   const hasError = Boolean(timeError || dateTimeError);
-  const toneClassName = resolveToneClassName(tone, hasError);
 
   return (
     <div className={clsx('space-y-1.5', containerClassName)}>
@@ -69,20 +59,16 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
             type="date"
             min={minDate}
             max={maxDate}
-            className={clsx(
-              'w-full p-2 bg-slate-50 border rounded-lg text-sm focus:ring-2 focus:outline-none transition-all',
-              resolveToneClassName(tone, Boolean(dateTimeError))
-            )}
+            aria-invalid={Boolean(dateTimeError) || undefined}
+            className={resolveFieldClassName(Boolean(dateTimeError))}
             value={dateValue}
             onChange={event => onDateChange(event.target.value)}
           />
         )}
         <Time24Input
           aria-label="Hora"
-          className={clsx(
-            'w-full p-2 bg-slate-50 border rounded-lg text-sm tabular-nums focus:ring-2 focus:outline-none transition-all',
-            toneClassName
-          )}
+          aria-invalid={hasError || undefined}
+          className={clsx(resolveFieldClassName(hasError), 'tabular-nums')}
           maxTime={resolveMovementTimeInputMax({ dateValue, nextDay, nextDayMaxTime })}
           value={timeValue}
           onValueChange={onTimeChange}

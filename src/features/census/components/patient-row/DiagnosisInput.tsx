@@ -72,10 +72,11 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
         {isSubRow ? (
           <div
             className={clsx(
-              'group/diag relative min-h-6 w-full min-w-0 rounded border transition-all duration-200 focus-within:ring-2',
+              // The frame shows the shared focus ring; the overlaid input does not draw its own.
+              'group/diag relative min-h-6 w-full min-w-0 rounded border transition-all duration-200 focus-within:outline-2 focus-within:outline-offset-2',
               hasPathologyError
-                ? 'border-red-400 focus-within:border-red-500 focus-within:ring-red-200'
-                : 'border-slate-200 focus-within:border-medical-500 focus-within:ring-medical-500/20',
+                ? 'border-red-400 focus-within:border-red-500 focus-within:outline-red-700'
+                : 'border-slate-200 focus-within:outline-teal-700',
               'census-inline-field'
             )}
           >
@@ -83,6 +84,7 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
               type="text"
               id={`diagnosis-${data.bedId}-crib`}
               name={`diagnosis-${data.bedId}-crib`}
+              aria-invalid={hasPathologyError || undefined}
               className={clsx(
                 'absolute inset-0 h-full w-full rounded border-0 bg-white px-2 text-xs text-slate-800 opacity-0 focus:opacity-100 focus:outline-none',
                 freeTextRightPadding
@@ -109,11 +111,11 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
             type="text"
             id={`diagnosis-${data.bedId}`}
             name={`diagnosis-${data.bedId}`}
+            // The app-wide focus ring turns red on an invalid field.
+            aria-invalid={hasPathologyError || undefined}
             className={clsx(
-              'census-inline-field w-full border rounded transition-all duration-200 focus:ring-2 focus:outline-none text-[13px] h-7 px-2',
-              hasPathologyError
-                ? 'border-red-400 focus:ring-red-200 focus:border-red-500'
-                : 'border-slate-200 focus:ring-medical-500/20 focus:border-medical-500',
+              'census-inline-field w-full border rounded transition-all duration-200 text-[13px] h-7 px-2',
+              hasPathologyError ? 'border-red-400 focus:border-red-500' : 'border-slate-200',
               freeTextRightPadding
             )}
             placeholder="Diagnóstico (texto libre)"
@@ -129,7 +131,7 @@ export const DiagnosisInput: React.FC<DiagnosisInputProps> = ({
             <button
               type="button"
               data-testid={`diagnosis-restore-eloisa-${data.bedId}`}
-              className="rounded border border-slate-200 bg-white p-0.5 text-teal-700 hover:border-teal-300 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              className="rounded border border-slate-200 bg-white p-0.5 text-teal-700 hover:border-teal-300 hover:bg-teal-50"
               title="Diagnóstico editado a mano · volver a sincronizar desde Eloísa"
               aria-label="Sincronizar diagnóstico con Eloísa"
               onClick={() => onMultipleUpdate?.(buildRestoreEloisaDiagnosisPatch())}

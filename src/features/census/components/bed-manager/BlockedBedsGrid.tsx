@@ -37,7 +37,7 @@ export const BlockedBedsGrid: React.FC<BlockedBedsGridProps> = ({ beds, disabled
               ? 'border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100'
               : isOccupiedUnblocked
                 ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-75'
-                : 'border-slate-100 bg-white text-slate-500 hover:border-medical-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-medical-500/20'
+                : 'border-slate-100 bg-white text-slate-500 hover:border-medical-300 hover:bg-slate-50'
           )}
           disabled={isButtonDisabled}
           title={

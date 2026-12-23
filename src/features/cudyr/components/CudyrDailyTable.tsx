@@ -35,7 +35,7 @@ export const CudyrDailyTable = ({
       <div className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white">
         <table className="w-full min-w-[960px] table-fixed text-left text-xs">
           <caption className="sr-only">Medias: NEO 1–2 y H1C1–H6C2 · Intermedias: R1–R4.</caption>
-          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 text-[11px] text-slate-500 backdrop-blur-[2px]">
+          <thead className="hhr-table-head sticky top-0 z-10 border-b text-[11px]">
             <tr>
               {[
                 ['Cama · Eloísa', 'w-36'],
@@ -66,7 +66,7 @@ export const CudyrDailyTable = ({
             {rows.map(row => (
               <tr
                 key={row.key}
-                className="h-7 border-b border-slate-100 last:border-0 hover:bg-teal-50/40"
+                className="h-7 border-b border-slate-100 last:border-0 hover:bg-[var(--hhr-table-row-hover)]"
               >
                 <td
                   className="truncate px-2 py-0.5 font-medium leading-tight"
@@ -88,10 +88,10 @@ export const CudyrDailyTable = ({
                 >
                   {row.patientName}
                 </td>
-                <td className="px-2 py-0.5 tabular-nums text-blue-700">
+                <td className="px-2 py-0.5 tabular-nums text-slate-700">
                   {row.evaluation?.dependencyScore ?? '—'}
                 </td>
-                <td className="px-2 py-0.5 tabular-nums text-rose-700">
+                <td className="px-2 py-0.5 tabular-nums text-slate-700">
                   {row.evaluation?.riskScore ?? '—'}
                 </td>
                 <td className="px-2 py-0.5">

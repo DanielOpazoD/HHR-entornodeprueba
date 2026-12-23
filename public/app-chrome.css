@@ -103,7 +103,7 @@
   width: 15px;
   height: 15px;
 }
-.hhr-toolbar-control:not([data-email-status]):not([data-save-status]):not(.btn-secondary),
+.hhr-toolbar-control:not([data-email-status]):not([data-save-status]):not([data-toolbar-solid]),
 .hhr-toolbar-save[data-save-status='idle'] {
   color: #365d87;
 }

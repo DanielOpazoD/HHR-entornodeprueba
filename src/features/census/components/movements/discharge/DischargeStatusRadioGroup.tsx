@@ -27,7 +27,7 @@ export const DischargeStatusRadioGroup: React.FC<DischargeStatusRadioGroupProps>
           value="Vivo"
           checked={status === 'Vivo'}
           onChange={() => onChange('Vivo')}
-          className="w-4 h-4 text-emerald-600 focus:ring-emerald-500/20"
+          className="w-4 h-4 text-emerald-600"
         />
         <span
           className={clsx(
@@ -47,7 +47,7 @@ export const DischargeStatusRadioGroup: React.FC<DischargeStatusRadioGroupProps>
           value="Fallecido"
           checked={status === 'Fallecido'}
           onChange={() => onChange('Fallecido')}
-          className="w-4 h-4 text-red-600 focus:ring-red-500/20"
+          className="w-4 h-4 text-red-600"
         />
         <span
           className={clsx(

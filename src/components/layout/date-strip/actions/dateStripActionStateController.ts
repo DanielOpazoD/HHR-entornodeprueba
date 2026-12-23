@@ -46,7 +46,7 @@ export const resolveSaveButtonUiState = ({
     label: 'Guardar',
     buttonClassName:
       variant === 'handoff'
-        ? 'btn-primary bg-emerald-500 hover:bg-emerald-600 border-none shadow-sm'
+        ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm'
         : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50',
     iconKind: 'default',
     widthClassName: variant === 'handoff' ? 'min-w-[40px]' : 'w-[34px]',
@@ -73,7 +73,7 @@ export const resolveEmailButtonUiState = ({
     return {
       label: 'Enviando…',
       title: 'Enviar censo',
-      buttonClassName: 'btn-primary bg-teal-600 opacity-70 cursor-not-allowed',
+      buttonClassName: 'bg-teal-600 text-white opacity-70 cursor-not-allowed',
       widthClassName: 'min-w-[116px]',
     };
   }
@@ -91,7 +91,7 @@ export const resolveEmailButtonUiState = ({
     return {
       label: 'Enviar censo',
       title: errorMessage || 'Ocurrió un error al enviar el correo',
-      buttonClassName: 'btn-primary bg-red-600 hover:bg-red-700',
+      buttonClassName: 'bg-red-600 text-white hover:bg-red-700',
       widthClassName: 'min-w-[116px]',
     };
   }
@@ -99,7 +99,7 @@ export const resolveEmailButtonUiState = ({
   return {
     label: 'Enviar censo',
     title: 'Enviar censo',
-    buttonClassName: 'btn-primary bg-teal-700 hover:bg-teal-800',
+    buttonClassName: 'bg-teal-700 text-white hover:bg-teal-800',
     widthClassName: 'min-w-[116px]',
   };
 };

@@ -109,7 +109,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           </td>
           <td className="py-1.5 px-2.5">
             <select
-              className="h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
+              className="h-7 w-full rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300"
               value={item.interventionType || 'Cirugía Mayor Ambulatoria'}
               onChange={event =>
                 onUpdate(item.id, {

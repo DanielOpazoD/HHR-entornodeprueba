@@ -10,7 +10,7 @@
 }
 
 .census-table-scroll:focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid var(--focus-ring, #0f766e);
   outline-offset: 2px;
 }
 
@@ -154,16 +154,11 @@
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     padding-inline: 0;
   }
-
-  .census-table-scroll > table > thead > tr > th {
-    background: #f7f9fc;
-    color: #40566f;
-  }
 }
 
 @media screen {
   .census-table-scroll tr[data-bed-id]:focus {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--focus-ring, #0f766e);
     outline-offset: -2px;
   }
 
@@ -224,10 +219,6 @@
     box-shadow: 0 0 0 2px #6ee7b7;
   }
 
-  .census-identity-details .text-slate-400 {
-    color: #64748b;
-  }
-
   .census-toolbar .census-toolbar-card,
   .census-toolbar [data-testid='rayen-operations-bar'],
   .census-toolbar [data-testid='rayen-operations-loading'] {
@@ -245,6 +236,10 @@
 
   .census-toolbar-quick-actions:empty {
     display: none;
+  }
+
+  .census-movement-section tbody > tr:hover {
+    background-color: var(--hhr-table-row-hover);
   }
 
   .census-movement-section tbody > tr:focus-within {
@@ -282,7 +277,7 @@
     position: sticky;
     left: 0;
     z-index: 20;
-    background: #f7f9fc;
+    background: var(--hhr-table-head-bg);
     box-shadow: 1px 0 0 #e7edf3;
   }
 

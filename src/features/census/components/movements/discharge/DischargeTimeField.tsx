@@ -40,7 +40,6 @@ export const DischargeTimeField: React.FC<DischargeTimeFieldProps> = ({
     nextDayMaxTime={nextDayMaxTime}
     timeError={timeError}
     dateTimeError={dateTimeError}
-    tone="emerald"
     onDateChange={onDateChange}
     onTimeChange={onChange}
   />

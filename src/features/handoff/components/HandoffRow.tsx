@@ -184,6 +184,7 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
 
   // If bed is blocked (and not a sub-row), show blocked status
   if (!isSubRow && patient.isBlocked) {
+    const blockedReason = patient.blockedReason?.trim();
     return (
       <tr className="bg-slate-50 border-b border-slate-200 text-sm print:last:border-b-0 print:text-[10px]">
         <td className="p-2 font-semibold text-slate-700 text-center align-middle border-r border-slate-200 print:p-1">
@@ -194,8 +195,8 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
           className="p-2 text-slate-600 align-middle print:p-1 print:whitespace-nowrap"
         >
           <span className="inline-flex items-center gap-1.5 print:gap-1">
-            <AlertCircle size={14} className="text-slate-500 print:hidden" />
-            <span className="font-medium">BLOQUEADA:</span> {patient.blockedReason || 'Sin motivo'}
+            <AlertCircle size={14} className="text-slate-500 print:hidden" aria-hidden="true" />
+            <span>{blockedReason ? `Bloqueada · ${blockedReason}` : 'Bloqueada'}</span>
           </span>
         </td>
       </tr>

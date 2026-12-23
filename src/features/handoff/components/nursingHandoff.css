@@ -17,9 +17,12 @@
     border-color: #dc2626;
   }
   .handoff-review-input:focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--focus-ring, #0f766e);
     outline-offset: 1px;
     background: #fff;
+  }
+  .handoff-review-input[aria-invalid='true']:focus-visible {
+    outline-color: #b91c1c;
   }
   .handoff-checklist {
     display: flex;
@@ -49,7 +52,7 @@
     font-size: 11px;
   }
   .handoff-patients:focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--focus-ring, #0f766e);
     outline-offset: -2px;
   }
   .handoff-patients table {
@@ -61,9 +64,9 @@
   .handoff-patients th {
     padding: 6px 10px;
     text-align: center;
-    background: #f7f9fc;
-    border-bottom: 1px solid #dbe3ed;
-    color: #40566f;
+    background: var(--hhr-table-head-bg);
+    border-bottom: 1px solid var(--hhr-table-border);
+    color: var(--hhr-table-head-fg);
     font-size: 12px;
     font-weight: 600;
   }
@@ -78,7 +81,7 @@
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
-    background: #f7f9fc;
+    background: var(--hhr-table-head-bg);
     padding-inline: 4px;
     border-right: 1px solid #e9eff4;
   }
@@ -86,7 +89,7 @@
     background: #fdf2f8;
   }
   .handoff-patients tbody tr:hover > td {
-    background: #f8fafc;
+    background: var(--hhr-table-row-hover);
   }
   .handoff-patients tbody tr:focus-within > td {
     background: #f0fdfa;
@@ -117,9 +120,9 @@
   .handoff-note:hover {
     border-color: #64748b;
   }
-  .handoff-note:focus {
-    outline: 2px solid #0d948822;
-    border-color: #0f766e;
+  .handoff-note:focus-visible {
+    outline: 2px solid var(--focus-ring, #0f766e);
+    outline-offset: 1px;
   }
   .handoff-note:disabled {
     color: #475569;
@@ -296,9 +299,9 @@
 }
 
 .handoff-movement-table thead tr {
-  border-bottom: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
+  border-bottom: 1px solid var(--hhr-table-border);
+  background: var(--hhr-table-head-bg);
+  color: var(--hhr-table-head-fg);
   font-size: 0.6875rem;
   font-weight: 500;
 }

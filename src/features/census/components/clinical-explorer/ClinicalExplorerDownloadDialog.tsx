@@ -34,7 +34,7 @@ const BUTTON =
 const SECONDARY = `${BUTTON} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`;
 const PRIMARY = `${BUTTON} bg-teal-700 text-white hover:bg-teal-800`;
 const DATE_INPUT =
-  'h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] tabular-nums text-slate-700 focus:border-teal-600 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400';
+  'h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] tabular-nums text-slate-700 disabled:bg-slate-50 disabled:text-slate-400';
 
 /** The Syslab read of one run: the laboratory hook, mounted only while the run needs it. */
 const LabCollector: React.FC<{ rut: string; episodeId: string; request: LabCollectorRequest }> = ({

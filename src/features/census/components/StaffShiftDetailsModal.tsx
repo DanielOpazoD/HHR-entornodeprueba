@@ -128,7 +128,7 @@ const StaffRoleSection: React.FC<{
                       })
                     )
                   }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-medical-400 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
                 >
                   {options.map(option => (
                     <option key={option} value={option}>
@@ -148,7 +148,7 @@ const StaffRoleSection: React.FC<{
                     })
                   )
                 }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-700 focus:border-medical-400 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-700"
               />
               <Time24Input
                 aria-label={`Hora de término ${resolveAssignmentLabel(assignment, currentExtraIndex)}`}
@@ -160,7 +160,7 @@ const StaffRoleSection: React.FC<{
                     })
                   )
                 }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-700 focus:border-medical-400 focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-700"
               />
               <div className="flex items-center justify-end gap-1">
                 <button

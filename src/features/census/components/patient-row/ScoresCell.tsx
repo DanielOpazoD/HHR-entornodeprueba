@@ -184,7 +184,7 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
                 e.stopPropagation();
                 setDetailModal({ open: true, tab: 'CUDYR' });
               }}
-              className="flex min-h-6 w-full cursor-pointer flex-wrap items-center justify-between gap-x-1 rounded border border-transparent px-1.5 py-0.5 text-left text-[9px] text-slate-500 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+              className="flex min-h-6 w-full cursor-pointer flex-wrap items-center justify-between gap-x-1 rounded border border-transparent px-1.5 py-0.5 text-left text-clinical-2xs text-slate-500 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
               data-testid="cudyr-pending-status"
               title={cudyrPending.detail}
               aria-label={`CUDYR ${cudyrPending.label}. ${cudyrPending.detail}. Abrir detalle`}
@@ -195,7 +195,7 @@ export const ScoresCell: React.FC<ScoresCellProps> = ({
         </div>
       ) : (
         <div
-          className="text-center text-slate-300 text-[9px] select-none"
+          className="text-center text-slate-400 text-clinical-2xs select-none"
           title="Sin escalas sincronizadas"
         >
           —

@@ -132,10 +132,10 @@ const Sector: React.FC<{
       </g>
       <text
         className={clsx(
-          'text-[7.5px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150',
+          'text-clinical-2xs font-semibold uppercase tracking-[0.04em] transition-colors duration-150',
           enabled
-            ? 'fill-slate-500 group-hover:fill-current group-focus-visible:fill-current'
-            : 'fill-slate-300'
+            ? 'fill-slate-600 group-hover:fill-current group-focus-visible:fill-current'
+            : 'fill-slate-400'
         )}
       >
         <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
@@ -147,14 +147,14 @@ const Sector: React.FC<{
           <circle
             cx={badge.x}
             cy={badge.y}
-            r={6.5}
+            r={8}
             className="fill-teal-700 stroke-white [stroke-width:1.5]"
           />
           <text
             x={badge.x}
-            y={badge.y + 2.5}
+            y={badge.y + 3.5}
             textAnchor="middle"
-            className="fill-white text-[7px] font-bold"
+            className="fill-white text-clinical-2xs font-bold"
           >
             {item.badge > 99 ? '99+' : item.badge}
           </text>

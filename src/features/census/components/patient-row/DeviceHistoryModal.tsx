@@ -114,7 +114,7 @@ export const DeviceHistoryModal: React.FC<DeviceHistoryModalProps> = ({
                             onChange={e =>
                               updateRecord(item.id, { installationDate: e.target.value })
                             }
-                            className="text-[10px] bg-transparent border-none p-0 focus:ring-0 text-slate-500 hover:text-medical-600 cursor-pointer"
+                            className="text-[10px] bg-transparent border-none p-0 text-slate-500 hover:text-medical-600 cursor-pointer"
                           />
                         </div>
 
@@ -126,7 +126,7 @@ export const DeviceHistoryModal: React.FC<DeviceHistoryModalProps> = ({
                             value={item.location || ''}
                             onChange={e => updateRecord(item.id, { location: e.target.value })}
                             placeholder="Ubicación…"
-                            className="text-[10px] bg-transparent border-none p-0 focus:ring-0 text-slate-500 hover:text-medical-600 w-24"
+                            className="text-[10px] bg-transparent border-none p-0 text-slate-500 hover:text-medical-600 w-24"
                           />
                         </div>
 
@@ -138,7 +138,7 @@ export const DeviceHistoryModal: React.FC<DeviceHistoryModalProps> = ({
                               type="date"
                               value={item.removalDate}
                               onChange={e => updateRecord(item.id, { removalDate: e.target.value })}
-                              className="text-[10px] bg-transparent border-none p-0 focus:ring-0 text-orange-500 hover:text-orange-600 cursor-pointer font-medium"
+                              className="text-[10px] bg-transparent border-none p-0 text-orange-500 hover:text-orange-600 cursor-pointer font-medium"
                             />
                           </div>
                         )}

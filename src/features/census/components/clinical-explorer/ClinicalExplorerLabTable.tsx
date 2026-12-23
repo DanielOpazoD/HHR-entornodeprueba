@@ -63,7 +63,7 @@ export const ClinicalExplorerLabTable = ({
             placeholder="Buscar examen…"
             value={query}
             onChange={event => setFilter({ scope, query: event.target.value })}
-            className="h-8 w-full rounded-md border border-slate-200 bg-white pl-7 pr-8 text-[12px] text-slate-700 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="h-8 w-full rounded-md border border-slate-200 bg-white pl-7 pr-8 text-[12px] text-slate-700 placeholder:text-slate-400"
           />
           {query && (
             <button
