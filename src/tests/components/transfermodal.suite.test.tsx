@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { UserAvatarModal } from '@/components/layout/UserAvatarModal';
+import { UserAvatarPanel } from '@/components/layout/UserAvatarPanel';
 import { useAppContentEventBridge } from '@/components/layout/app-content/useAppContentEventBridge';
 import { useDateStripWheelNavigation } from '@/components/layout/date-strip/useDateStripWheelNavigation';
 import * as avatarImageController from '@/components/layout/userAvatarImageController';
@@ -437,14 +437,13 @@ describe('usePortalPopoverRuntime', () => {
   });
 });
 
-describe('UserAvatarModal', () => {
+describe('UserAvatarPanel', () => {
   const renderModal = () => {
     const onSelectPreset = vi.fn(async () => undefined);
     const onClose = vi.fn();
     render(
-      <UserAvatarModal
-        isOpen
-        userEmail="enfermera@hospital.cl"
+      <UserAvatarPanel
+        userLabel="enfermera@hospital.cl"
         onClose={onClose}
         onUpload={vi.fn()}
         onSelectPreset={onSelectPreset}
@@ -454,7 +453,7 @@ describe('UserAvatarModal', () => {
     return { onSelectPreset, onClose };
   };
 
-  describe('UserAvatarModal preset icons', () => {
+  describe('UserAvatarPanel preset icons', () => {
     it('saves the icon the person chose', async () => {
       const { onSelectPreset, onClose } = renderModal();
       const save = screen.getByRole('button', { name: 'Guardar' });

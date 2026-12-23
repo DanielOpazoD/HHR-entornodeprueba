@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock3, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { BaseModal, ModalFooter } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import { getShiftSchedule } from '@/utils/clinicalDayUtils';
@@ -83,20 +84,15 @@ const StaffRoleSection: React.FC<{
   let extraIndex = 0;
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h4 className="text-sm font-semibold text-slate-800">{ROLE_LABELS[role]}</h4>
-          <p className="text-xs text-slate-500">
-            Configura horarios individuales y agrega refuerzos si hace falta.
-          </p>
-        </div>
+    <section className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-slate-800">{ROLE_LABELS[role]}</h4>
         <button
           type="button"
           onClick={() => onChange(addDetailedStaffingExtra(draft, recordDate, shift, role))}
-          className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
+          className={buttonClassName('outline', 'sm')}
         >
-          <Plus size={14} />
+          <Plus size={14} aria-hidden="true" />
           Agregar
         </button>
       </div>
@@ -115,7 +111,7 @@ const StaffRoleSection: React.FC<{
           return (
             <div
               key={assignment.id}
-              className="grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-slate-50/90 p-3 md:grid-cols-[88px_minmax(0,1fr)_110px_110px_auto]"
+              className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 md:grid-cols-[84px_minmax(0,1fr)_108px_108px_auto]"
             >
               <div className="flex items-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                 {resolveAssignmentLabel(assignment, currentExtraIndex)}
@@ -253,13 +249,14 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
       onClose={onClose}
       title={`Configuración detallada ${roleLabel}`}
       icon={<Clock3 size={18} />}
+      headerIconColor="text-teal-700"
       size="3xl"
       variant="white"
-      bodyClassName="space-y-4 bg-slate-50 p-4"
+      bodyClassName="space-y-3 bg-slate-50/60 p-4"
     >
-      <section className="rounded-2xl border border-slate-200 bg-white p-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
         <div
-          className="inline-flex rounded-full bg-slate-100 p-1"
+          className="inline-flex rounded-lg bg-slate-100 p-0.5"
           role="tablist"
           aria-label={`Seleccionar turno de ${roleLabel}`}
         >
@@ -272,7 +269,7 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveShift(shiftOption)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                   isActive
                     ? 'bg-white text-slate-800 shadow-sm'
                     : 'text-slate-500 hover:text-slate-700'
@@ -283,15 +280,16 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
             );
           })}
         </div>
-      </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <p className="text-sm font-semibold text-slate-800">Horario estándar</p>
-        <p className="mt-1 text-sm text-slate-600">
-          {SHIFT_LABELS[activeShift]}: {scheduleText}
-        </p>
-        <p className="mt-1 text-xs text-slate-500">{schedule.description}</p>
-      </section>
+        <div className="text-right text-xs text-slate-600">
+          <span className="font-semibold text-slate-800">Horario estándar</span>
+          <span className="mx-1.5 text-slate-300">·</span>
+          <span className="tabular-nums">
+            {SHIFT_LABELS[activeShift]}: {scheduleText}
+          </span>
+          <p className="text-[11px] text-slate-500">{schedule.description}</p>
+        </div>
+      </div>
 
       <StaffRoleSection
         draft={draft}
@@ -302,23 +300,16 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
         onChange={setDraft}
       />
 
-      <div className="flex justify-end gap-2 px-1">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
-        >
-          Cancelar
-        </button>
+      <ModalFooter onCancel={onClose} cancelDisabled={isSaving}>
         <button
           type="button"
           onClick={handleSave}
           disabled={isSaving}
-          className="rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className={buttonClassName('primary')}
         >
           {isSaving ? 'Guardando…' : 'Guardar cambios'}
         </button>
-      </div>
+      </ModalFooter>
     </BaseModal>
   );
 };

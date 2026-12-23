@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { ReminderBadgeFallback } from '@/components/layout/Navbar';
-import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
 import { HandoffPdfButton } from '@/components/layout/date-strip/DateStripButtonControls';
 import { MoaHelpButton } from '@/components/layout/navbar/MoaHelpButton';
 import {
@@ -452,30 +451,6 @@ describe('Navbar', () => {
       expect(fallback).toHaveClass('h-8');
       expect(fallback).toHaveClass('w-[58px]');
       expect(fallback.querySelector('svg')).not.toBeNull();
-    });
-  });
-});
-
-describe('NursingPasswordDialog', () => {
-  describe('NursingPasswordDialog', () => {
-    it('opens over the whole page, outside the navbar that would cut it off', () => {
-      render(
-        <nav style={{ transform: 'translateZ(0)' }} data-testid="navbar">
-          <NursingPasswordDialog onClose={vi.fn()} />
-        </nav>
-      );
-
-      const dialog = screen.getByRole('dialog');
-      expect(dialog.parentElement).toBe(document.body);
-      expect(screen.getByTestId('navbar')).not.toContainElement(dialog);
-    });
-
-    it('closes when pressing Escape', () => {
-      const onClose = vi.fn();
-      render(<NursingPasswordDialog onClose={onClose} />);
-      const dialog = screen.getByRole('dialog');
-      fireEvent.keyDown(dialog, { key: 'Escape' });
-      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 });

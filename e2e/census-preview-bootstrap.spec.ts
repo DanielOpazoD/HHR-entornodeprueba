@@ -839,7 +839,7 @@ test('opens the full user menu without painting a logout-only loading panel', as
     release();
     const panel = page.getByTestId('user-profile-menu-panel');
     await expect(panel).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Cambiar foto de perfil' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Mi cuenta', exact: true })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Cerrar sesión', exact: true })).toBeVisible();
   } finally {
     release();

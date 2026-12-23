@@ -39,20 +39,20 @@ interface StaffCatalogVariantConfig {
 const STAFF_CATALOG_VARIANT_CONFIG: Record<StaffCatalogVariant, StaffCatalogVariantConfig> = {
   nurse: {
     title: 'Gestión de Enfermeros/as',
-    headerIconColor: 'text-medical-600',
-    syncingTextColor: 'text-medical-600',
-    rowHoverBorderClass: 'hover:border-medical-200',
-    editButtonClass: 'hover:text-medical-600 hover:bg-medical-50',
-    cloudIconColor: 'text-medical-400',
+    headerIconColor: 'text-teal-700',
+    syncingTextColor: 'text-teal-700',
+    rowHoverBorderClass: 'hover:border-teal-200',
+    editButtonClass: 'hover:text-teal-700 hover:bg-teal-50',
+    cloudIconColor: 'text-teal-600',
     emptyMessage: 'No hay enfermeros registrados',
   },
   tens: {
     title: 'Gestión de TENS',
-    headerIconColor: 'text-teal-600',
-    syncingTextColor: 'text-teal-600',
+    headerIconColor: 'text-teal-700',
+    syncingTextColor: 'text-teal-700',
     rowHoverBorderClass: 'hover:border-teal-200',
-    editButtonClass: 'hover:text-teal-600 hover:bg-teal-50',
-    cloudIconColor: 'text-teal-400',
+    editButtonClass: 'hover:text-teal-700 hover:bg-teal-50',
+    cloudIconColor: 'text-teal-600',
     emptyMessage: 'No hay personal TENS registrado',
   },
 };
@@ -145,15 +145,15 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
       variant="white"
       headerIconColor={config.headerIconColor}
     >
-      <div className="space-y-6">
+      <div className="space-y-4">
         <RecoverCensusStaffButton />
         <div>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between">
             <label className="text-xs font-semibold text-slate-600">Agregar Personal</label>
             {syncing && (
               <div
                 className={clsx(
-                  'flex items-center gap-1 text-xs font-medium animate-pulse',
+                  'flex items-center gap-1 text-xs font-medium',
                   config.syncingTextColor
                 )}
               >
@@ -166,7 +166,7 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
           {saveError && (
             <div
               role="alert"
-              className="mb-3 rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs text-slate-700"
+              className="mb-3 rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-700"
             >
               <p className="flex items-start gap-2">
                 <AlertCircle size={14} className="shrink-0" />
@@ -185,7 +185,7 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
             </div>
           )}
           {hasSyncError && (
-            <div className="mb-3 flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 p-3 text-xs text-slate-700">
+            <div className="mb-3 flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-700">
               <AlertCircle size={14} />
               El cambio no se guardó. Lo escrito se conserva; vuelva a guardar cuando haya conexión.
             </div>
@@ -227,8 +227,8 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
         </div>
 
         <div>
-          <label className="mb-3 block text-xs font-semibold text-slate-600">Catálogo Actual</label>
-          <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
+          <label className="mb-2 block text-xs font-semibold text-slate-600">Catálogo Actual</label>
+          <div className="max-h-[45vh] space-y-1.5 overflow-y-auto pr-1">
             {editingName && !staffList.includes(editingName) && (
               <div>
                 <input
@@ -249,7 +249,7 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
               <div
                 key={staffName}
                 className={clsx(
-                  'group flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-2.5 transition-all hover:bg-white hover:shadow-sm',
+                  'group flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-slate-50/70 px-3 py-2 transition-colors hover:bg-white',
                   config.rowHoverBorderClass
                 )}
               >
@@ -283,7 +283,7 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
                     <div className="flex shrink-0 gap-1">
                       <button
                         onClick={handleUpdate}
-                        className="rounded-lg bg-emerald-600 p-1.5 text-white shadow-md shadow-emerald-500/10 transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                        className="rounded-lg bg-emerald-600 p-1.5 text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
                         disabled={syncing}
                         title="Guardar"
                       >
@@ -301,28 +301,26 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
                   </>
                 ) : (
                   <>
-                    <span className="flex-1 pl-1 text-sm font-medium text-slate-700">
-                      {staffName}
-                    </span>
-                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="flex-1 text-sm font-medium text-slate-700">{staffName}</span>
+                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                       <button
                         onClick={() => handleStartEdit(staffName)}
                         className={clsx(
-                          'rounded-lg p-1.5 text-slate-400 transition-all',
+                          'rounded-lg p-1.5 text-slate-400 transition-colors',
                           config.editButtonClass
                         )}
                         disabled={syncing}
                         title="Editar"
                       >
-                        <Pencil size={16} />
+                        <Pencil size={15} />
                       </button>
                       <button
                         onClick={() => handleRemove(staffName)}
-                        className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-red-50 hover:text-red-500"
+                        className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
                         disabled={syncing}
                         title="Eliminar"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </>
@@ -331,7 +329,7 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
             ))}
 
             {staffList.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-sm italic text-slate-400">
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 py-8 text-center text-sm italic text-slate-400">
                 {config.emptyMessage}
               </div>
             )}

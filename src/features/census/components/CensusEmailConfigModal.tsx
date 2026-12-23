@@ -1,7 +1,8 @@
 import React from 'react';
 import { Mail } from 'lucide-react';
 import { buildCensusEmailBody } from '@/constants/email';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { BaseModal, ModalFooter } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { CensusEmailRecipientsSection } from '@/features/census/components/email-config/CensusEmailRecipientsSection';
 import { CensusEmailMessageSection } from '@/features/census/components/email-config/CensusEmailMessageSection';
 import { CensusEmailTestModeSection } from '@/features/census/components/email-config/CensusEmailTestModeSection';
@@ -60,10 +61,9 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
       onClose={recipientReview && onKeepLocal ? onKeepLocal : onClose}
       title="Envío del censo"
       icon={<Mail size={17} />}
-      size="5xl"
+      size="3xl"
       headerIconColor="text-teal-700"
       bodyClassName="p-4 space-y-3"
-      className="max-w-[88vw]"
     >
       <div className="space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] gap-3">
@@ -148,19 +148,24 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 pt-2">
-          {!recipientReview && retry && !isRecipientsSyncing && (
-            <button
-              type="button"
-              onClick={onKeepLocal}
-              className="mr-3 text-xs font-medium text-slate-600"
-            >
-              Cerrar con copia local
-            </button>
-          )}
+        <ModalFooter
+          start={
+            !recipientReview && retry && !isRecipientsSyncing ? (
+              <button
+                type="button"
+                onClick={onKeepLocal}
+                className={buttonClassName('ghost', 'sm')}
+              >
+                Cerrar con copia local
+              </button>
+            ) : undefined
+          }
+          className="pt-2.5"
+        >
           <button
+            type="button"
             onClick={recipientReview ? onKeepLocal : onClose}
-            className="px-4 py-2 rounded-lg bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition-colors"
+            className={buttonClassName('primary', 'sm')}
           >
             {recipientReview
               ? 'Cerrar con borrador'
@@ -170,7 +175,7 @@ export const CensusEmailConfigModal: React.FC<Props> = ({
                   ? 'Reintentar y cerrar'
                   : 'Confirmar y cerrar'}
           </button>
-        </div>
+        </ModalFooter>
       </div>
     </BaseModal>
   );

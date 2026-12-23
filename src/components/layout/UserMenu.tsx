@@ -5,8 +5,8 @@
 
 import React, { lazy, Suspense, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-const NursingPasswordDialog = lazyWithRetry(() => import('./NursingPasswordDialog'));
-const UserSignatureDialog = lazyWithRetry(() => import('./UserSignatureDialog'));
+// «Mi cuenta» is its own chunk: the menu (and logout) never waits for photo, signature or password code.
+const MyAccountModal = lazyWithRetry(() => import('./MyAccountModal'));
 import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
 // UserMenuPanel intentionally stays on raw lazy() behind GlobalErrorBoundary fallbackComponent={logoutFallback}
 // so nurses on shared workstations can always sign out even if the menu chunk fails.
@@ -15,6 +15,7 @@ import type { UserRole } from '@/types/authRoleTypes';
 import type { AuthContextType } from '@/context/AuthContext';
 import { getRoleDisplayLabel } from '@/shared/access/operationalAccessPolicy';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
+import type { UserAvatarActions } from './UserAvatarPanel';
 
 interface UserMenuProps {
   userEmail: string;
@@ -26,8 +27,9 @@ interface UserMenuProps {
   isFirebaseConnected?: boolean;
   remoteSyncStatus?: AuthContextType['remoteSyncStatus'];
   avatarUrl?: string | null;
-  onOpenAvatarSettings?: () => void;
-  /** The signed-in person's uid; with it the menu offers their own signature. */
+  /** With them «Mi cuenta» lets the person change their photo. */
+  avatarActions?: UserAvatarActions;
+  /** The signed-in person's uid; with it «Mi cuenta» offers their own signature. */
   signatureUid?: string;
   onLogout: () => void | Promise<void>;
 }
@@ -41,13 +43,13 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   isFirebaseConnected = false,
   remoteSyncStatus,
   avatarUrl,
-  onOpenAvatarSettings,
+  avatarActions,
   signatureUid,
   onLogout,
 }) => {
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const [signatureOpen, setSignatureOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const hasAccountSettings = Boolean(avatarActions || signatureUid || isIndividualAccount);
   const { isOpen, menuRef, toggle, close } = useDropdownMenu();
   const roleLabel = getRoleDisplayLabel(role);
   const connectionLabel =
@@ -85,17 +87,16 @@ export const UserMenu: React.FC<UserMenuProps> = ({
 
   return (
     <div className="relative flex items-center gap-2" ref={menuRef}>
-      {passwordOpen && (
+      {accountOpen && hasAccountSettings && (
         <Suspense fallback={null}>
-          <NursingPasswordDialog onClose={() => setPasswordOpen(false)} />
-        </Suspense>
-      )}
-      {signatureOpen && signatureUid && (
-        <Suspense fallback={null}>
-          <UserSignatureDialog
-            key={signatureUid}
-            uid={signatureUid}
-            onClose={() => setSignatureOpen(false)}
+          <MyAccountModal
+            key={signatureUid ?? 'account'}
+            userLabel={userLabel}
+            avatarUrl={avatarUrl}
+            avatarActions={avatarActions}
+            signatureUid={signatureUid}
+            isIndividualAccount={isIndividualAccount}
+            onClose={() => setAccountOpen(false)}
           />
         </Suspense>
       )}
@@ -142,11 +143,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({
               roleLabel={roleLabel}
               connectionLabel={connectionLabel}
               isRemoteReady={isRemoteReady}
-              isIndividualAccount={isIndividualAccount}
               avatarUrl={avatarUrl}
-              onChangePassword={() => setPasswordOpen(true)}
-              onOpenAvatarSettings={onOpenAvatarSettings}
-              onOpenSignatureSettings={signatureUid ? () => setSignatureOpen(true) : undefined}
+              onOpenAccount={hasAccountSettings ? () => setAccountOpen(true) : undefined}
               onLogout={() => void requestLogout()}
               loggingOut={loggingOut}
               close={close}

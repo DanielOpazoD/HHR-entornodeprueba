@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import UserSignatureDialog from '@/components/layout/UserSignatureDialog';
@@ -43,6 +43,27 @@ describe('UserSignatureDialog', () => {
         service={service as unknown as UserSignatureService}
       />
     );
+
+  it('frames the shared signature panel as its own dialog and closes from Listo', async () => {
+    service.load.mockResolvedValue(null);
+    const onClose = vi.fn();
+    render(
+      <UserSignatureDialog
+        uid="uid-1"
+        onClose={onClose}
+        service={service as unknown as UserSignatureService}
+      />
+    );
+
+    const dialog = screen.getByTestId('user-signature-dialog');
+    expect(dialog).toHaveAttribute('role', 'dialog');
+    expect(dialog).toHaveAccessibleName('Mi firma y timbre');
+    expect(within(dialog).getByTestId('user-signature-panel')).toBeInTheDocument();
+    await screen.findByText('Aún no tiene una firma guardada.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
   it('refuses invalid file types or files over 500 KB for both signature and stamp without uploading', async () => {
     service.load.mockResolvedValue(null);

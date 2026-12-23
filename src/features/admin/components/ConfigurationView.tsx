@@ -1,13 +1,5 @@
 import React, { Suspense, useRef } from 'react';
-import {
-  Bot,
-  Files,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  TableProperties,
-} from 'lucide-react';
+import { Bot, Files, Settings2, ShieldCheck, SlidersHorizontal, Stethoscope } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -22,9 +14,8 @@ import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
 
-// Configuration view — admin-only page grouping BOTH user preferences (formerly
-// "Preferencias" modal: visual, table) AND system administration
-// (roles) as tabs on a single page.
+// Configuration view — admin-only page grouping appearance/census settings and
+// system administration as tabs on a single page.
 export const ConfigurationView: React.FC = () => {
   const { role } = useAuth();
   const { confirm } = useConfirmDialog();
@@ -89,49 +80,37 @@ export const ConfigurationView: React.FC = () => {
       contentClassName="max-w-[1200px] mx-auto px-4 py-6"
       tabs={[
         {
-          id: 'VISUAL',
-          label: 'Visual',
-          icon: Sparkles,
-          color: 'text-fuchsia-400',
+          id: 'APPEARANCE',
+          label: 'Apariencia y censo',
+          icon: SlidersHorizontal,
           content: (
             <div className="space-y-4">
               <CensusNursingScalesSetting />
               <VitalSignsVisualRangesSettings />
+              <SettingsTableTab
+                pageMargin={config.pageMargin}
+                exportConfig={exportConfig}
+                fileInputRef={fileInputRef}
+                handleFileChange={handleFileChange}
+                handleImportClick={handleImportClick}
+                handleReset={handleReset}
+                isEditMode={isEditMode}
+                setEditMode={setEditMode}
+                updatePageMargin={updatePageMargin}
+              />
             </div>
-          ),
-        },
-        {
-          id: 'TABLE',
-          label: 'Tabla',
-          icon: TableProperties,
-          color: 'text-sky-400',
-          content: (
-            <SettingsTableTab
-              pageMargin={config.pageMargin}
-              exportConfig={exportConfig}
-              fileInputRef={fileInputRef}
-              handleFileChange={handleFileChange}
-              handleImportClick={handleImportClick}
-              handleReset={handleReset}
-              isEditMode={isEditMode}
-              onClose={() => {}}
-              setEditMode={setEditMode}
-              updatePageMargin={updatePageMargin}
-            />
           ),
         },
         {
           id: 'ROLES',
           label: 'Usuarios y permisos',
           icon: ShieldCheck,
-          color: 'text-indigo-400',
           content: <RoleManagementView />,
         },
         {
           id: 'PHYSICIANS',
           label: 'Médicos',
           icon: Stethoscope,
-          color: 'text-sky-400',
           content: <TreatingPhysiciansSettings />,
         },
         ...(isAdminAppRole(role) && isTransferPaperworkEnabled()
@@ -140,7 +119,6 @@ export const ConfigurationView: React.FC = () => {
                 id: 'TRANSFER_PAPERWORK',
                 label: 'Formularios de traslado',
                 icon: Files,
-                color: 'text-teal-400',
                 content: (
                   <Suspense fallback={<p className="p-6 text-sm">Cargando formularios…</p>}>
                     <TransferPaperworkSettingsPanel />
@@ -153,7 +131,6 @@ export const ConfigurationView: React.FC = () => {
           id: 'AI_PROVIDERS',
           label: 'IA',
           icon: Bot,
-          color: 'text-cyan-400',
           content: <ClinicalAIProviderRoutingPanel />,
         },
       ]}
