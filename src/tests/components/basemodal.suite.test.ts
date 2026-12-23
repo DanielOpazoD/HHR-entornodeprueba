@@ -43,26 +43,26 @@ describe('baseModalController', () => {
       ).toBe(false);
     });
 
-    it('builds modal container classes from size, variant and scrolling mode', () => {
-      const glass = resolveBaseModalContainerClassName({
+    it('builds an opaque white container from size and scrolling mode', () => {
+      const scrolling = resolveBaseModalContainerClassName({
         scrollableBody: true,
-        variant: 'glass',
         size: 'lg',
       });
-      expect(glass).toContain('glass');
-      expect(glass).toContain('max-w-lg');
-      expect(glass).not.toContain('mx-auto');
+      expect(scrolling).toContain('bg-white');
+      expect(scrolling).toContain('border-slate-200');
+      expect(scrolling).not.toMatch(/\bglass\b|backdrop-blur/);
+      expect(scrolling).toContain('max-w-lg');
+      expect(scrolling).not.toContain('mx-auto');
 
-      const white = resolveBaseModalContainerClassName({
+      const viewport = resolveBaseModalContainerClassName({
         scrollableBody: false,
-        variant: 'white',
         size: 'full',
         className: 'custom-modal',
       });
-      expect(white).toContain('bg-white');
-      expect(white).toContain('max-w-[95vw]');
-      expect(white).toContain('mx-auto');
-      expect(white).toContain('custom-modal');
+      expect(viewport).toContain('bg-white');
+      expect(viewport).toContain('max-w-[95vw]');
+      expect(viewport).toContain('mx-auto');
+      expect(viewport).toContain('custom-modal');
     });
   });
 });

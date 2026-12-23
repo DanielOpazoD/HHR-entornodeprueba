@@ -110,7 +110,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       <button
         onClick={toggle}
         aria-expanded={isOpen}
-        className="relative w-8 h-8 overflow-hidden rounded-full bg-white/[0.16] backdrop-blur-sm border border-white/[0.12] flex items-center justify-center text-white/90 font-semibold text-sm uppercase shadow-glass transition-transform active:scale-90"
+        className="relative w-8 h-8 overflow-hidden rounded-full bg-white/[0.16] border border-white/[0.12] flex items-center justify-center text-white/90 font-semibold text-sm uppercase"
         title={userLabel}
         aria-label={`Usuario ${userLabel}. Rol ${roleLabel}. Firebase ${connectionLabel}`}
         data-testid="authenticated-user-menu-button"
@@ -131,10 +131,6 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             draggable={false}
           />
         )}
-        <span
-          className={`absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full border border-[#3f74a5] ${isRemoteReady ? 'bg-emerald-400' : 'bg-rose-400'}`}
-          aria-hidden="true"
-        />
       </button>
 
       {isOpen && (

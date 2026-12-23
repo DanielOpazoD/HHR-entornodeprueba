@@ -29,23 +29,24 @@ export const RoleForm: React.FC<RoleFormProps> = ({
 
   return (
     <div
-      className={`bg-white p-5 rounded-[1.75rem] shadow-xl transition-all duration-500 border ${
-        editingEmail ? 'border-indigo-500 shadow-indigo-100/50' : 'border-slate-100'
+      className={`bg-white p-5 rounded-xl shadow-sm transition-colors border ${
+        editingEmail ? 'border-indigo-400' : 'border-slate-200'
       }`}
     >
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-lg font-black text-slate-800 flex items-center gap-2.5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
           {editingEmail ? (
-            <Edit2 size={20} className="text-indigo-600" />
+            <Edit2 size={18} className="text-indigo-600" />
           ) : (
-            <UserPlus size={20} className="text-indigo-600" />
+            <UserPlus size={18} className="text-indigo-600" />
           )}
           {editingEmail ? 'Editar Usuario' : 'Nuevo Acceso'}
         </h2>
         {editingEmail && (
           <button
+            type="button"
             onClick={onReset}
-            className="text-slate-300 hover:text-rose-500 transition-all hover:rotate-90 duration-300 p-1"
+            className="text-slate-400 hover:text-rose-600 transition-colors p-1 rounded-md hover:bg-slate-100"
             title="Cancelar edición"
           >
             <X size={18} />
@@ -55,7 +56,7 @@ export const RoleForm: React.FC<RoleFormProps> = ({
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 px-1">
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 px-0.5">
             Correo Institucional
           </label>
           <input
@@ -65,21 +66,21 @@ export const RoleForm: React.FC<RoleFormProps> = ({
             onChange={e => setEmail(e.target.value.toLowerCase().trim())}
             placeholder="usuario@dominio.cl"
             autoFocus
-            className={`w-full px-4 py-3 border rounded-2xl focus:ring-4 focus:ring-indigo-50/50 outline-none transition-all font-bold text-slate-700 placeholder:text-slate-200 text-sm ${
+            className={`w-full px-3.5 py-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-100 outline-none transition-colors font-semibold text-slate-700 placeholder:text-slate-300 text-sm ${
               editingEmail
                 ? 'border-indigo-400 bg-indigo-50/10'
-                : 'border-slate-100 focus:border-indigo-500 bg-white'
+                : 'border-slate-200 focus:border-indigo-500 bg-white'
             }`}
           />
           {email && !isValidEmail && (
-            <p className="text-[11px] text-rose-500 mt-2 px-1 font-bold flex items-center gap-1.5 animate-pulse">
+            <p className="text-[11px] text-rose-600 mt-1.5 px-0.5 font-semibold flex items-center gap-1.5">
               <AlertCircle size={14} /> Correo incompleto o inválido
             </p>
           )}
         </div>
 
         <div>
-          <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 px-1">
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 px-0.5">
             Nivel de Permisos
           </label>
           <div className="relative">
@@ -87,7 +88,7 @@ export const RoleForm: React.FC<RoleFormProps> = ({
               value={selectedRole}
               disabled={processing}
               onChange={e => setSelectedRole(e.target.value)}
-              className="w-full px-4 py-3 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-indigo-50/50 focus:border-indigo-500 outline-none bg-white transition-all cursor-pointer font-bold text-slate-700 appearance-none shadow-sm text-sm"
+              className="w-full px-3.5 py-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none bg-white transition-colors cursor-pointer font-semibold text-slate-700 appearance-none text-sm"
             >
               {roleOptions.map(option => (
                 <option key={option.role} value={option.role}>
@@ -95,8 +96,8 @@ export const RoleForm: React.FC<RoleFormProps> = ({
                 </option>
               ))}
             </select>
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-300">
-              <RefreshCw size={16} />
+            <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+              <RefreshCw size={15} />
             </div>
           </div>
         </div>
@@ -104,12 +105,12 @@ export const RoleForm: React.FC<RoleFormProps> = ({
         <button
           type="submit"
           disabled={processing || !isValidEmail}
-          className={`w-full px-4 py-3.5 rounded-2xl text-white font-black uppercase tracking-widest text-[11px] transition-all shadow-lg active:scale-[0.96] flex items-center justify-center gap-2.5 ${
+          className={`w-full px-4 py-2.5 rounded-lg text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 ${
             processing || !isValidEmail
-              ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
               : editingEmail
-                ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200'
-                : 'bg-slate-900 hover:bg-black shadow-slate-200'
+                ? 'bg-indigo-600 hover:bg-indigo-700'
+                : 'bg-slate-900 hover:bg-slate-800'
           }`}
         >
           {processing ? (

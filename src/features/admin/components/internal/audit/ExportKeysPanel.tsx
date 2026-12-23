@@ -52,23 +52,23 @@ export const ExportKeysPanel: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
-        <RefreshCw size={32} className="animate-spin text-rose-500 mx-auto mb-4" />
-        <p className="text-slate-400">Cargando claves de exportación...</p>
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12 text-center">
+        <RefreshCw size={28} className="animate-spin text-slate-400 mx-auto mb-3" />
+        <p className="text-sm text-slate-500">Cargando claves de exportación...</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-rose-50 to-pink-50">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-600 flex items-center justify-center shadow-lg shadow-rose-200">
-            <Key className="text-white" size={24} />
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+            <Key size={18} />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Historial de claves de Excel</h3>
-            <p className="text-sm text-slate-500">
+            <h3 className="text-base font-bold text-slate-900">Historial de claves de Excel</h3>
+            <p className="text-xs text-slate-500">
               Las claves de los nuevos censos se incluyen en el correo de cada envío.
             </p>
           </div>
@@ -78,7 +78,7 @@ export const ExportKeysPanel: React.FC = () => {
       <div className="p-4">
         {passwords.length === 0 ? (
           <div className="text-center py-12">
-            <Key size={48} className="mx-auto text-slate-200 mb-4" />
+            <Key size={40} className="mx-auto text-slate-200 mb-3" />
             <p className="text-slate-500 font-medium">No hay claves anteriores</p>
           </div>
         ) : (
@@ -86,7 +86,7 @@ export const ExportKeysPanel: React.FC = () => {
             {passwords.map(({ date, password, source }) => (
               <div
                 key={date}
-                className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100 hover:border-rose-200 hover:bg-rose-50/30 transition-all group"
+                className="flex items-center justify-between p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 hover:border-slate-300 transition-colors group"
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">

@@ -50,7 +50,7 @@ export const TreatingPhysiciansSettings: React.FC = () => {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
         <div className="flex items-start gap-3">
           <div className="rounded-xl bg-sky-50 p-2.5 text-sky-600">
@@ -180,7 +180,7 @@ export const TreatingPhysiciansSettings: React.FC = () => {
                       saveProfessionals.isPending ||
                       (draft !== null && draft.catalogKey !== catalogKey)
                     }
-                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium normal-case tracking-normal text-slate-700 outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-100 disabled:cursor-wait disabled:opacity-60"
+                    className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium normal-case tracking-normal text-slate-700 outline-none transition-colors focus:border-sky-400 focus:ring-2 focus:ring-sky-100 disabled:cursor-wait disabled:opacity-60"
                   >
                     <option value="">Sin especialidad</option>
                     {specialtyIsCustom && (
@@ -204,7 +204,7 @@ export const TreatingPhysiciansSettings: React.FC = () => {
           <Cloud size={13} /> Catálogo compartido de HHR
         </span>
         {saveProfessionals.isPending ? (
-          <span className="animate-pulse font-semibold text-sky-600">Guardando…</span>
+          <span className="font-semibold text-sky-600">Guardando…</span>
         ) : query.isError || saveProfessionals.isError ? (
           <span>Confirmación pendiente</span>
         ) : isLoading ? null : (

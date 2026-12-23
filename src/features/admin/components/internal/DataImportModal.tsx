@@ -97,7 +97,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
       <div className="space-y-6">
         {/* IDLE state */}
         {status === 'IDLE' && (
-          <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-2xl p-10 hover:border-indigo-300 transition-colors bg-slate-50/30 group">
+          <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-xl p-8 hover:border-indigo-300 transition-colors bg-slate-50/40 group">
             <input
               type="file"
               accept=".json"
@@ -106,8 +106,8 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
               id="backup-upload"
             />
             <label htmlFor="backup-upload" className="cursor-pointer flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-indigo-50 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <FileJson className="text-indigo-500" size={32} />
+              <div className="w-14 h-14 rounded-full bg-indigo-50 flex items-center justify-center mb-3 group-hover:bg-indigo-100 transition-colors">
+                <FileJson className="text-indigo-600" size={28} />
               </div>
               <p className="text-sm font-bold text-slate-700">Seleccionar archivo .json</p>
               <p className="text-xs text-slate-400 mt-1">
@@ -119,8 +119,8 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
 
         {/* READING / VALIDATED state */}
         {(status === 'READING' || status === 'VALIDATED') && backupData && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 flex items-start gap-4">
+          <div className="space-y-5 animate-fade-in">
+            <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex items-start gap-4">
               <div className="p-2 bg-white rounded-lg shadow-sm">
                 <FileJson className="text-indigo-600" size={24} />
               </div>
@@ -136,7 +136,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
               <CheckCircle2 className="text-emerald-500" size={20} />
             </div>
 
-            <div className="bg-amber-50 border border-amber-100 p-4 rounded-xl flex items-start gap-3">
+            <div className="bg-amber-50 border border-amber-100 p-4 rounded-lg flex items-start gap-3">
               <AlertCircle className="text-amber-600 shrink-0" size={18} />
               <p className="text-xs text-amber-800 leading-relaxed">
                 <strong>Atención:</strong> La importación sobrescribirá los datos locales y remotos
@@ -149,13 +149,13 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
               <div className="flex gap-3 w-full pt-4 border-t border-slate-100">
                 <button
                   onClick={reset}
-                  className="flex-1 py-3 px-4 rounded-xl border border-slate-200 text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors"
+                  className="flex-1 py-2.5 px-4 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={handleImport}
-                  className="flex-[2] py-3 px-4 rounded-xl bg-indigo-600 text-sm font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95"
+                  className="flex-[2] py-2.5 px-4 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
                 >
                   Iniciar Importación
                 </button>
@@ -190,14 +190,14 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
         {/* SUCCESS state */}
         {status === 'SUCCESS' && (
           <div className="flex flex-col items-center py-6 text-center animate-scale-in">
-            <div className="w-20 h-20 rounded-full bg-emerald-100 flex items-center justify-center mb-6 animate-bounce">
-              <CheckCircle2 className="text-emerald-600" size={40} />
+            <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mb-4">
+              <CheckCircle2 className="text-emerald-600" size={32} />
             </div>
-            <h4 className="text-xl font-bold text-slate-800">¡Importación Exitosa!</h4>
+            <h4 className="text-lg font-bold text-slate-800">¡Importación Exitosa!</h4>
             <p className="text-sm text-slate-500 mt-2">{summarizeBackupImportOutcome(results)}</p>
             <button
               onClick={onClose}
-              className="mt-8 w-full py-3 bg-slate-900 text-white rounded-xl font-bold shadow-lg shadow-slate-200 hover:bg-slate-800 transition-colors"
+              className="mt-6 w-full py-2.5 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 transition-colors"
             >
               Entendido
             </button>
@@ -206,15 +206,15 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
 
         {/* ERROR state */}
         {status === 'ERROR' && (
-          <div className="flex flex-col items-center py-6 text-center animate-shake">
-            <div className="w-20 h-20 rounded-full bg-rose-100 flex items-center justify-center mb-6">
-              <AlertCircle className="text-rose-600" size={40} />
+          <div className="flex flex-col items-center py-6 text-center animate-fade-in">
+            <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center mb-4">
+              <AlertCircle className="text-rose-600" size={32} />
             </div>
-            <h4 className="text-xl font-bold text-slate-800">Error en la operación</h4>
+            <h4 className="text-lg font-bold text-slate-800">Error en la operación</h4>
             <p className="text-sm text-rose-600 mt-2 font-medium">{error}</p>
             <button
               onClick={reset}
-              className="mt-8 w-full py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition-colors"
+              className="mt-6 w-full py-2.5 bg-slate-100 text-slate-700 rounded-lg font-semibold hover:bg-slate-200 transition-colors"
             >
               Intentar de nuevo
             </button>

@@ -12,10 +12,10 @@ export const LabViewerMicrobiologyPanel: React.FC<{
   }
 
   return (
-    <section className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50/70 via-white to-white p-4 shadow-sm">
+    <section className="rounded-xl border border-emerald-200/80 bg-emerald-50/35 p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
             Microbiología / Cultivos
           </p>
           <h3 className="mt-1 text-[16px] font-bold text-slate-800">
@@ -32,7 +32,7 @@ export const LabViewerMicrobiologyPanel: React.FC<{
         {entries.map(entry => (
           <article
             key={`${entry.date}-${entry.examLabel}`}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-3"
           >
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="text-[12px] font-bold text-slate-800">{entry.examLabel}</span>

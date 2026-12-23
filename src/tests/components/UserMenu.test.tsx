@@ -136,6 +136,19 @@ describe('UserMenu', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves sync state to the button name and SyncStatusIndicator, not a dot over the avatar', () => {
+    const { rerender } = render(<UserMenu {...defaultProps} />);
+    const button = screen.getByTestId('authenticated-user-menu-button');
+    expect(button.querySelector('.bg-emerald-400, .bg-rose-400')).toBeNull();
+    expect(button.className).not.toMatch(/shadow-glass|active:scale|backdrop-blur/);
+
+    rerender(<UserMenu {...defaultProps} isFirebaseConnected={false} />);
+    expect(button.querySelector('.bg-emerald-400, .bg-rose-400')).toBeNull();
+    expect(button).toHaveAccessibleName(
+      'Usuario doctor@hospital.cl. Rol Invitado. Firebase Offline'
+    );
+  });
+
   it('shows first letter uppercase', async () => {
     render(<UserMenu {...defaultProps} userEmail="Admin@hospital.cl" />);
 

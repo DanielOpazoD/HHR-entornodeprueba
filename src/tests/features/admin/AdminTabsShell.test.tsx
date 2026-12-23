@@ -52,13 +52,14 @@ describe('AdminTabsShell', () => {
     expect(screen.queryByRole('button', { name: /^dos/ })).not.toBeInTheDocument();
   });
 
-  it('colors only the icons of the tabs that are not selected', () => {
+  it('uses a sober monochrome icon palette for active and inactive tabs', () => {
     renderShell();
 
     const firstIcon = screen.getByRole('button', { name: 'Primera' }).querySelector('svg');
     const secondIcon = screen.getByRole('button', { name: 'Segunda' }).querySelector('svg');
-    expect(firstIcon).not.toHaveClass('text-amber-400');
-    expect(secondIcon).toHaveClass('text-sky-400');
+    expect(firstIcon).toHaveClass('text-white');
+    expect(secondIcon).toHaveClass('text-slate-500');
+    expect(secondIcon).not.toHaveClass('text-sky-400');
   });
 
   it('switches content and starts the new tab fresh', async () => {
@@ -76,14 +77,12 @@ describe('AdminTabsShell', () => {
     expect(screen.getByRole('button', { name: 'uno 0' })).toBeInTheDocument();
   });
 
-  it('adds the page layout classes to the content area', () => {
+  it('adds the page layout classes to the content area without slow entry transitions', () => {
     renderShell('max-w-[1200px] mx-auto px-4 py-6');
 
-    expect(screen.getByRole('button', { name: 'uno 0' }).parentElement).toHaveClass(
-      'animate-in',
-      'max-w-[1200px]',
-      'px-4'
-    );
+    const contentContainer = screen.getByRole('button', { name: 'uno 0' }).parentElement;
+    expect(contentContainer).toHaveClass('max-w-[1200px]', 'px-4');
+    expect(contentContainer).not.toHaveClass('animate-in', 'duration-500');
   });
 
   it('hides the redundant tab strip when only one tab is configured', () => {
