@@ -47,7 +47,6 @@ export const BedManagerModal: React.FC<BedManagerModalProps> = ({ isOpen, onClos
       title="Gestión de Camas"
       icon={<Lock size={18} />}
       size="md"
-      variant="white"
       headerIconColor="text-amber-600"
     >
       <div className="space-y-4">

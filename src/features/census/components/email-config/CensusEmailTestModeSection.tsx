@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronRight } from 'lucide-react';
 
 interface CensusEmailTestModeSectionProps {
   isAdminUser: boolean;
@@ -20,35 +21,49 @@ export const CensusEmailTestModeSection: React.FC<CensusEmailTestModeSectionProp
   }
 
   return (
-    <div className="border border-blue-100 bg-blue-50/30 rounded-lg p-2.5 space-y-1.5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h4 className="text-[9px] font-bold text-blue-800 uppercase tracking-wider">
-            Modo Prueba
-          </h4>
-          <p className="text-[9px] text-blue-600/80 font-medium">Solo a cuenta de validación.</p>
-        </div>
-        <label className="relative inline-flex items-center cursor-pointer">
-          <input
-            type="checkbox"
-            checked={testModeEnabled}
-            onChange={event => setTestModeEnabled(event.target.checked)}
-            className="sr-only peer"
+    <details
+      open={testModeEnabled || undefined}
+      className="group rounded-lg border border-slate-200 bg-slate-50/60"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-1.5">
+          <ChevronRight
+            size={13}
+            aria-hidden="true"
+            className="text-slate-400 transition-transform group-open:rotate-90"
           />
-          <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
-        </label>
-      </div>
-      {testModeEnabled && (
-        <div className="animate-in slide-in-from-top-1 duration-200">
+          Modo Prueba
+        </span>
+        {testModeEnabled && (
+          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+            Activo
+          </span>
+        )}
+      </summary>
+      <div className="space-y-2 border-t border-slate-200/80 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] text-slate-500">Enviar solo a una cuenta de validación.</p>
+          <label className="relative inline-flex shrink-0 cursor-pointer items-center">
+            <input
+              type="checkbox"
+              aria-label="Activar modo prueba"
+              checked={testModeEnabled}
+              onChange={event => setTestModeEnabled(event.target.checked)}
+              className="sr-only peer"
+            />
+            <div className="h-4 w-8 rounded-full bg-slate-200 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700 peer-checked:bg-teal-700 after:absolute after:left-[2px] after:top-[2px] after:h-3 after:w-3 after:rounded-full after:border after:border-slate-300 after:bg-white after:transition-transform after:content-[''] peer-checked:after:translate-x-4 peer-checked:after:border-white" />
+          </label>
+        </div>
+        {testModeEnabled && (
           <input
             type="email"
             placeholder="correo.prueba@hospital.cl"
             value={testRecipient}
             onChange={event => setTestRecipient(event.target.value)}
-            className="w-full border border-blue-200 rounded-lg px-2.5 py-1.5 text-[10px] focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white shadow-inner"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
           />
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </details>
   );
 };

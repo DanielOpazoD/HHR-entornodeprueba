@@ -6,8 +6,8 @@ export interface AdminTab {
   id: string;
   label: string;
   icon: LucideIcon;
-  /** Icon color while the tab is not selected. */
-  color: string;
+  /** Deprecated: tab icons now use a calm monochrome palette. */
+  color?: string;
   content: React.ReactNode;
 }
 
@@ -55,13 +55,13 @@ export const AdminTabsShell: React.FC<AdminTabsShellProps> = ({
                     key={tab.id}
                     onClick={() => setActiveTabId(tab.id)}
                     className={clsx(
-                      'px-3 py-1.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5',
+                      'px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors flex items-center gap-1.5',
                       isActive
                         ? 'bg-slate-900 text-white shadow-sm'
                         : 'text-slate-600 hover:bg-slate-100'
                     )}
                   >
-                    <Icon size={13} className={isActive ? '' : tab.color} />
+                    <Icon size={13} className={isActive ? 'text-white' : 'text-slate-500'} />
                     {tab.label}
                   </button>
                 );
@@ -71,9 +71,7 @@ export const AdminTabsShell: React.FC<AdminTabsShellProps> = ({
         </div>
       </div>
 
-      <div
-        className={clsx('animate-in fade-in slide-in-from-bottom-4 duration-500', contentClassName)}
-      >
+      <div className={contentClassName}>
         {/* Keyed by tab so switching tabs mounts the new content fresh, as each page did. */}
         {activeTab && <React.Fragment key={activeTab.id}>{activeTab.content}</React.Fragment>}
       </div>

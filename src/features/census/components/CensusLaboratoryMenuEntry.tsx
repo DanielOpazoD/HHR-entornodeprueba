@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { FlaskConical } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
-import { useCensusToolbarMenuTarget } from '@/context/CensusToolbarMenuTargetContext';
+import { useCensusToolbarMenuViewsTarget } from '@/context/CensusToolbarMenuTargetContext';
 import { DATE_STRIP_QUICK_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { buildCensusLaboratoryCohort } from '@/features/census/controllers/censusLaboratoryController';
@@ -26,7 +26,7 @@ export const CensusLaboratoryMenuEntry = ({
   beds: Record<string, PatientData>;
   censusDate: string;
 }) => {
-  const target = useCensusToolbarMenuTarget();
+  const target = useCensusToolbarMenuViewsTarget();
   const { currentUser } = useAuth();
   const epoch = useSessionEpoch();
   const scope = `${currentUser?.uid}:${currentUser?.role}:${epoch}:${censusDate}`;

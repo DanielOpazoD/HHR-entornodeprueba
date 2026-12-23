@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { ReminderBadgeFallback } from '@/components/layout/Navbar';
-import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
 import { HandoffPdfButton } from '@/components/layout/date-strip/DateStripButtonControls';
 import { MoaHelpButton } from '@/components/layout/navbar/MoaHelpButton';
 import {
@@ -456,30 +455,6 @@ describe('Navbar', () => {
   });
 });
 
-describe('NursingPasswordDialog', () => {
-  describe('NursingPasswordDialog', () => {
-    it('opens over the whole page, outside the navbar that would cut it off', () => {
-      render(
-        <nav style={{ transform: 'translateZ(0)' }} data-testid="navbar">
-          <NursingPasswordDialog onClose={vi.fn()} />
-        </nav>
-      );
-
-      const dialog = screen.getByRole('dialog');
-      expect(dialog.parentElement).toBe(document.body);
-      expect(screen.getByTestId('navbar')).not.toContainElement(dialog);
-    });
-
-    it('closes when pressing Escape', () => {
-      const onClose = vi.fn();
-      render(<NursingPasswordDialog onClose={onClose} />);
-      const dialog = screen.getByRole('dialog');
-      fireEvent.keyDown(dialog, { key: 'Escape' });
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-  });
-});
-
 describe('SummaryCard', () => {
   describe('SummaryCard Components', () => {
     const asDischarge = (partial: Partial<DischargeData>): DischargeData =>
@@ -531,6 +506,12 @@ describe('SummaryCard', () => {
         // Egresos, Traslados, H.Diurna, Ingresos should all be 0
         const zeros = screen.getAllByText('0');
         expect(zeros.length).toBeGreaterThanOrEqual(4);
+      });
+
+      it('hides Cunas when totalCribsUsed is zero', () => {
+        render(<CombinedSummaryCard stats={{ ...mockStats, totalCribsUsed: 0 }} />);
+        expect(screen.queryByText('Cunas')).not.toBeInTheDocument();
+        expect(screen.getByText('Bloq.').nextElementSibling).toHaveTextContent('2');
       });
 
       it('excludes nested discharges and separates live Altas from Fallecidos consistently with Excel', () => {

@@ -31,7 +31,7 @@ interface SummaryCardProps {
 const Stat = React.memo(function Stat({
   label,
   value,
-  tone = 'text-slate-700',
+  tone,
   className = '',
 }: {
   label: string;
@@ -39,12 +39,14 @@ const Stat = React.memo(function Stat({
   tone?: string;
   className?: string;
 }) {
+  const resolvedTone =
+    tone ?? (value === 0 ? 'font-medium text-slate-500' : 'font-semibold text-slate-800');
   return (
     <span
       className={`inline-flex items-baseline justify-between gap-1 @max-[324px]:gap-0.5 whitespace-nowrap ${className}`}
     >
       <span>{label}</span>
-      <strong className={`font-semibold ${tone}`}>{value}</strong>
+      <strong className={resolvedTone}>{value}</strong>
     </span>
   );
 });
@@ -69,23 +71,39 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
           <span>Censo Camas</span>
         </div>
         <div className={metrics}>
-          <Stat label="Ocu." value={stats.occupiedBeds} />
-          <Stat label="Cap." value={stats.serviceCapacity - stats.blockedBeds} />
+          <Stat label="Ocu." value={stats.occupiedBeds} tone="font-bold text-slate-900" />
+          <Stat
+            label="Cap."
+            value={stats.serviceCapacity - stats.blockedBeds}
+            tone="font-semibold text-slate-700"
+          />
           <Stat
             label="Bloq."
             value={stats.blockedBeds}
-            tone={stats.blockedBeds ? 'text-amber-800' : undefined}
+            tone={
+              stats.blockedBeds > 0 ? 'font-semibold text-amber-800' : 'font-medium text-slate-500'
+            }
           />
           {stats.availableCapacity < 0 ? (
-            <Stat label="Exceso" value={-stats.availableCapacity} tone="text-amber-800" />
+            <Stat label="Exceso" value={-stats.availableCapacity} tone="font-bold text-amber-800" />
           ) : (
-            <Stat label="Lib." value={stats.availableCapacity} tone="text-teal-800" />
+            <Stat
+              label="Lib."
+              value={stats.availableCapacity}
+              tone={
+                stats.availableCapacity > 0
+                  ? 'font-bold text-teal-800'
+                  : 'font-semibold text-slate-700'
+              }
+            />
           )}
-          <Stat
-            label="Cunas"
-            value={stats.totalCribsUsed}
-            className="@min-[296px]:[grid-area:1/3]"
-          />
+          {stats.totalCribsUsed > 0 && (
+            <Stat
+              label="Cunas"
+              value={stats.totalCribsUsed}
+              className="@min-[296px]:[grid-area:1/3]"
+            />
+          )}
         </div>
       </div>
       <div className="census-toolbar-rows min-w-0 px-2 @max-[290px]:px-1.5 border-l border-slate-100">
@@ -97,12 +115,20 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
           <Stat label="Altas" value={movements.totalDischarges} />
           <Stat label="Traslados" value={movements.totalTransfers} />
           <Stat label="H. Diurna" value={movements.cmaCount} />
-          <Stat label="Ingresos" value={movements.newAdmissions} tone="text-teal-800" />
+          <Stat
+            label="Ingresos"
+            value={movements.newAdmissions}
+            tone={
+              movements.newAdmissions > 0
+                ? 'font-semibold text-teal-800'
+                : 'font-medium text-slate-500'
+            }
+          />
           {movements.totalDeaths > 0 && (
             <Stat
               label="Fall."
               value={movements.totalDeaths}
-              tone="text-red-700"
+              tone="font-semibold text-red-700"
               className="@min-[390px]:[grid-area:1/3]"
             />
           )}

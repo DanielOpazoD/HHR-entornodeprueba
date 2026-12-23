@@ -25,7 +25,6 @@ export const RadiologyPortalReceiptPreview = ({
     <BaseModal
       isOpen={true}
       onClose={onClose}
-      variant="white"
       size="full"
       scrollableBody={false}
       className="!rounded-xl ring-1 ring-black/[0.04]"

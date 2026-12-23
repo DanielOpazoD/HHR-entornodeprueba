@@ -3,7 +3,7 @@
  * Refactored to use smaller, specialized sub-components.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { BellRing, CircleHelp } from 'lucide-react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { reloadMoaHelp } from './navbar/moaHelpRecovery';
@@ -18,18 +18,12 @@ import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
 import { useNotification } from '@/context/UIContext';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 
 import { ModuleType } from '@/constants/navigationConfig';
 import { MoaHelpButton } from './navbar/MoaHelpButton';
+import type { UserAvatarActions } from './UserAvatarPanel';
 
 type ViewMode = 'REGISTER' | 'ANALYTICS';
-
-const UserAvatarModal = lazyWithRetry(() =>
-  import('./UserAvatarModal').then(module => ({
-    default: module.UserAvatarModal,
-  }))
-);
 
 export const ReminderBadgeFallback = () => (
   <div
@@ -76,7 +70,6 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
 }) {
   const { currentUser, role, remoteSyncStatus } = useAuth();
   const visibleModules = getVisibleAppModules(role);
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const onlineStartup = useOnlineStartupReady();
   const postRemoteStartupReady = usePostRemoteStartupReady();
   const userAvatar = useUserAvatarProfile(currentUser, {
@@ -86,6 +79,45 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const avatarUrl = userAvatar.profile?.photoURL || null;
+  // «Mi cuenta» acts on this one profile, so the photo is never read twice.
+  const notifyAvatarChange = async (
+    change: () => Promise<unknown>,
+    done: [title: string, message: string],
+    failed: [title: string, fallback: string]
+  ) => {
+    try {
+      await change();
+      success(...done);
+    } catch (error) {
+      notifyError(failed[0], error instanceof Error ? error.message : failed[1]);
+      throw error;
+    }
+  };
+  const photoSaved: [string, string] = [
+    'Foto de perfil actualizada',
+    'Tu foto quedó sincronizada para este usuario.',
+  ];
+  const avatarActions: UserAvatarActions | undefined = currentUser?.uid
+    ? {
+        isSaving: userAvatar.isSaving,
+        onUpload: file =>
+          notifyAvatarChange(() => userAvatar.uploadAvatar(file), photoSaved, [
+            'No se pudo guardar la foto',
+            'No se pudo guardar la foto de perfil.',
+          ]),
+        onSelectPreset: presetId =>
+          notifyAvatarChange(() => userAvatar.selectPresetAvatar(presetId), photoSaved, [
+            'No se pudo guardar el ícono',
+            'No se pudo guardar el ícono.',
+          ]),
+        onRemove: () =>
+          notifyAvatarChange(
+            userAvatar.removeAvatar,
+            ['Foto de perfil eliminada', 'Se restauró la visualización por defecto.'],
+            ['No se pudo eliminar la foto', 'No se pudo eliminar la foto de perfil.']
+          ),
+      }
+    : undefined;
   const runtimeIndicatorSlot = hideRuntimeIndicators ? (
     <div className="hidden sm:flex items-center gap-3 invisible" aria-hidden="true">
       <div className="h-8 w-[88px] rounded-full" />
@@ -185,7 +217,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
               isFirebaseConnected={isFirebaseConnected}
               remoteSyncStatus={remoteSyncStatus}
               avatarUrl={avatarUrl}
-              onOpenAvatarSettings={currentUser?.uid ? () => setIsAvatarModalOpen(true) : undefined}
+              avatarActions={avatarActions}
               signatureUid={
                 currentUser?.uid && currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID
                   ? currentUser.uid
@@ -196,56 +228,6 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           )}
         </div>
       </div>
-      {userEmail && currentUser?.uid && isAvatarModalOpen && (
-        <React.Suspense fallback={null}>
-          <UserAvatarModal
-            isOpen={isAvatarModalOpen}
-            userEmail={userEmail}
-            avatarUrl={avatarUrl}
-            isSaving={userAvatar.isSaving}
-            onClose={() => setIsAvatarModalOpen(false)}
-            onUpload={async file => {
-              try {
-                await userAvatar.uploadAvatar(file);
-                success(
-                  'Foto de perfil actualizada',
-                  'Tu foto quedó sincronizada para este usuario.'
-                );
-              } catch (error) {
-                const message =
-                  error instanceof Error ? error.message : 'No se pudo guardar la foto de perfil.';
-                notifyError('No se pudo guardar la foto', message);
-                throw error;
-              }
-            }}
-            onSelectPreset={async presetId => {
-              try {
-                await userAvatar.selectPresetAvatar(presetId);
-                success(
-                  'Foto de perfil actualizada',
-                  'Tu foto quedó sincronizada para este usuario.'
-                );
-              } catch (error) {
-                const message =
-                  error instanceof Error ? error.message : 'No se pudo guardar el ícono.';
-                notifyError('No se pudo guardar el ícono', message);
-                throw error;
-              }
-            }}
-            onRemove={async () => {
-              try {
-                await userAvatar.removeAvatar();
-                success('Foto de perfil eliminada', 'Se restauró la visualización por defecto.');
-              } catch (error) {
-                const message =
-                  error instanceof Error ? error.message : 'No se pudo eliminar la foto de perfil.';
-                notifyError('No se pudo eliminar la foto', message);
-                throw error;
-              }
-            }}
-          />
-        </React.Suspense>
-      )}
     </nav>
   );
 });

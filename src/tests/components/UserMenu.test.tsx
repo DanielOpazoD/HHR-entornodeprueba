@@ -14,12 +14,23 @@ vi.mock('@/services/user-profile/userSignatureService', async importOriginal => 
 }));
 
 describe('UserMenu', () => {
+  const avatarActions = {
+    onUpload: vi.fn(async () => undefined),
+    onSelectPreset: vi.fn(async () => undefined),
+    onRemove: vi.fn(async () => undefined),
+  };
   const defaultProps = {
     userEmail: 'doctor@hospital.cl',
     role: 'editor' as const,
     isFirebaseConnected: true,
     onLogout: vi.fn(),
-    onOpenAvatarSettings: vi.fn(),
+    avatarActions,
+  };
+  const openAccount = async () => {
+    fireEvent.click(screen.getByTestId('authenticated-user-menu-button'));
+    await screen.findByTestId('user-profile-menu-panel');
+    fireEvent.click(screen.getByRole('button', { name: 'Mi cuenta' }));
+    return screen.findByTestId('my-account-modal');
   };
 
   beforeEach(() => {
@@ -66,7 +77,30 @@ describe('UserMenu', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Invitado')).toBeInTheDocument();
     expect(screen.getByText('Online')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cambiar foto de perfil' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
+  });
+
+  it('offers just two actions: Mi cuenta and Cerrar sesión', async () => {
+    render(<UserMenu {...defaultProps} signatureUid="uid-firma" isIndividualAccount />);
+
+    fireEvent.click(screen.getByRole('button'));
+    const panel = await screen.findByTestId('user-profile-menu-panel');
+
+    expect(
+      within(panel)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(['Mi cuenta', 'Cerrar sesión']);
+  });
+
+  it('leaves Mi cuenta out when the account has nothing of its own to change', async () => {
+    render(<UserMenu {...defaultProps} avatarActions={undefined} />);
+
+    fireEvent.click(screen.getByRole('button'));
+    await screen.findByTestId('user-profile-menu-panel');
+
+    expect(screen.queryByRole('button', { name: 'Mi cuenta' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   });
 
@@ -110,6 +144,7 @@ describe('UserMenu', () => {
     await screen.findByTestId('user-profile-menu-panel');
     fireEvent.click(screen.getByText('Cerrar sesión'));
     expect(screen.getByText('Guardando…')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mi cuenta' })).toBeDisabled();
     expect(
       within(screen.getByTestId('user-profile-menu-panel')).getByText('doctor@hospital.cl')
     ).toBeVisible();
@@ -134,6 +169,19 @@ describe('UserMenu', () => {
         name: 'Usuario doctor@hospital.cl. Rol Administrador. Firebase Online',
       })
     ).toBeInTheDocument();
+  });
+
+  it('leaves sync state to the button name and SyncStatusIndicator, not a dot over the avatar', () => {
+    const { rerender } = render(<UserMenu {...defaultProps} />);
+    const button = screen.getByTestId('authenticated-user-menu-button');
+    expect(button.querySelector('.bg-emerald-400, .bg-rose-400')).toBeNull();
+    expect(button.className).not.toMatch(/shadow-glass|active:scale|backdrop-blur/);
+
+    rerender(<UserMenu {...defaultProps} isFirebaseConnected={false} />);
+    expect(button.querySelector('.bg-emerald-400, .bg-rose-400')).toBeNull();
+    expect(button).toHaveAccessibleName(
+      'Usuario doctor@hospital.cl. Rol Invitado. Firebase Offline'
+    );
   });
 
   it('shows first letter uppercase', async () => {
@@ -170,35 +218,38 @@ describe('UserMenu', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Invitado')).toBeInTheDocument();
     expect(screen.getByText('Online')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cambiar foto de perfil' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mi cuenta' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
   });
 
-  it('opens avatar settings from the user dropdown', async () => {
+  it('opens the photo in Mi cuenta and closes the dropdown', async () => {
     render(<UserMenu {...defaultProps} />);
 
-    fireEvent.click(screen.getByRole('button'));
-    await screen.findByTestId('user-profile-menu-panel');
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar foto de perfil' }));
+    const modal = await openAccount();
 
-    expect(defaultProps.onOpenAvatarSettings).toHaveBeenCalled();
     expect(screen.queryByTestId('user-profile-menu-panel')).not.toBeInTheDocument();
+    // A single section needs no tab bar.
+    expect(within(modal).queryByRole('tablist')).not.toBeInTheDocument();
+    expect(within(modal).getByTestId('user-avatar-panel')).toBeVisible();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Corazón' }));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(avatarActions.onSelectPreset).toHaveBeenCalledWith('corazon'));
+    await waitFor(() => expect(screen.queryByTestId('my-account-modal')).not.toBeInTheDocument());
   });
 
   it('offers the signed-in person their own signature, and nothing without a uid', async () => {
     const { unmount } = render(<UserMenu {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button'));
-    await screen.findByTestId('user-profile-menu-panel');
-    expect(screen.queryByRole('button', { name: 'Mi firma y timbre' })).not.toBeInTheDocument();
+    await openAccount();
+    expect(screen.queryByRole('tab', { name: 'Firma y timbre' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('user-signature-panel')).not.toBeInTheDocument();
     unmount();
 
     render(<UserMenu {...defaultProps} signatureUid="uid-firma" />);
-    fireEvent.click(screen.getByRole('button'));
-    await screen.findByTestId('user-profile-menu-panel');
-    fireEvent.click(screen.getByRole('button', { name: 'Mi firma y timbre' }));
+    const modal = await openAccount();
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Firma y timbre' }));
 
-    expect(await screen.findByTestId('user-signature-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('user-profile-menu-panel')).not.toBeInTheDocument();
+    expect(within(modal).getByTestId('user-signature-panel')).toBeVisible();
+    expect(screen.queryByTestId('user-signature-dialog')).not.toBeInTheDocument();
   });
 
   it('shows offline state in dropdown when not connected', async () => {
@@ -236,13 +287,14 @@ describe('UserMenu', () => {
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId('user-profile-menu-panel')).not.toBeInTheDocument();
   });
-  it('shows the individual name and password action without disclosing the internal login alias', async () => {
+  it('shows the individual name and password section without disclosing the internal login alias', async () => {
     render(
       <UserMenu
         {...defaultProps}
         userEmail="opaque@accounts.hhr.invalid"
         displayName="Enfermera Sintética"
         isIndividualAccount
+        signatureUid="hhrn_sintetica"
       />
     );
     fireEvent.click(screen.getByRole('button'));
@@ -250,7 +302,17 @@ describe('UserMenu', () => {
     expect(
       within(screen.getByTestId('user-profile-menu-panel')).getByText('Enfermera Sintética')
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cambiar mi clave' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mi cuenta' }));
+    const modal = await screen.findByTestId('my-account-modal');
+
+    expect(
+      within(modal)
+        .getAllByRole('tab')
+        .map(tab => tab.textContent)
+    ).toEqual(['Perfil y foto', 'Firma y timbre', 'Clave']);
+    expect(within(modal).getByText('Enfermera Sintética')).toBeVisible();
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Clave' }));
+    expect(within(modal).getByLabelText('Clave actual')).toHaveFocus();
     expect(screen.queryByText('opaque@accounts.hhr.invalid')).not.toBeInTheDocument();
   });
 

@@ -3,10 +3,16 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
-import { Lock, Search, BarChart3 } from 'lucide-react';
-import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
+import { Lock, BarChart3 } from 'lucide-react';
+import {
+  CensusToolbarMenuTargetContext,
+  CensusToolbarMenuViewsTargetContext,
+} from '@/context/CensusToolbarMenuTargetContext';
 import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
-import { CensusOptionsMenu } from '@/components/layout/date-strip/CensusOptionsMenu';
+import {
+  CensusOptionsMenu,
+  CensusOptionsMenuSection,
+} from '@/components/layout/date-strip/CensusOptionsMenu';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import {
   canAccessAppModuleRoute,
@@ -41,10 +47,12 @@ const CensusTrailingActionsSlot: React.FC<{
 });
 
 // Listen with the visible toolbar, even while the optional dialogs are still loading.
+// A held key or a shortcut already taken by a focused editor must not toggle the search.
 const usePatientSearchShortcut = (togglePatientSearch: () => void): void => {
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+      if (event.defaultPrevented || event.repeat) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         togglePatientSearch();
       }
@@ -82,7 +90,9 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
 }) => {
   usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { auth } = runtime;
-  const [handoffTarget, setHandoffTarget] = React.useState<HTMLDivElement | null>(null);
+  // Census-owned entries portal here: views (explorer, laboratory) and the day's tools.
+  const [viewsTarget, setViewsTarget] = React.useState<HTMLDivElement | null>(null);
+  const [toolsTarget, setToolsTarget] = React.useState<HTMLDivElement | null>(null);
 
   const dateStripProps = buildDateStripProps({ ui, runtime });
   const navbarProps = buildNavbarProps({ ui, runtime });
@@ -106,59 +116,52 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
           <DateStrip
             {...dateStripProps}
             onPrefetchDay={onPrefetchDay}
-            hideQuickActions={ui.currentModule === 'CENSUS'}
             trailingActions={
               ui.currentModule === 'CENSUS' ? (
                 <>
                   <CensusTrailingActionsSlot
                     renderCensusTrailingActions={renderCensusTrailingActions}
                   />
+                  {/* Patient search lives in the date bar itself (Buscar · ⌘K), not here. */}
                   <CensusOptionsMenu>
-                    {dateStripProps.onOpenPatientSearch && (
-                      <button
-                        type="button"
-                        data-census-menu-action
-                        onClick={dateStripProps.onOpenPatientSearch}
-                        title="Buscar paciente (Ctrl+K)"
-                        className="flex items-center gap-2 rounded-md text-slate-600"
-                      >
-                        <Search size={14} />
-                        Buscar paciente
-                      </button>
-                    )}
-                    {!isSpecialistCensusAccessProfile(
-                      dateStripProps.accessProfile ?? 'default'
-                    ) && (
-                      <button
-                        type="button"
-                        data-census-menu-action
-                        onClick={() => ui.bedManagerModal.open()}
-                        title="Bloqueo de camas"
-                        className="flex items-center gap-2 rounded-md text-slate-600"
-                      >
-                        <Lock size={14} />
-                        Camas
-                      </button>
-                    )}
-                    {canAccessAppModuleRoute({ role: auth.role, module: 'CUDYR' }) && (
-                      <button
-                        type="button"
-                        data-census-menu-action
-                        onPointerEnter={() => onPrefetchModule?.('CUDYR')}
-                        onFocus={() => onPrefetchModule?.('CUDYR')}
-                        // The census stays until CUDYR is ready; a fallback shown first would make
-                        // React hold the view back 300 ms.
-                        onClick={() => React.startTransition(() => ui.setCurrentModule('CUDYR'))}
-                        className="flex items-center gap-2 rounded-md text-teal-800"
-                      >
-                        <BarChart3 size={14} />
-                        CUDYR · control diario
-                      </button>
-                    )}
-                    {canManageClinicalConflictCenter(auth.role) && renderConflictQuickAction && (
-                      <ErrorBoundary fallback={null}>{renderConflictQuickAction()}</ErrorBoundary>
-                    )}
-                    <div ref={setHandoffTarget} />
+                    <CensusOptionsMenuSection title="Vistas clínicas">
+                      {canAccessAppModuleRoute({ role: auth.role, module: 'CUDYR' }) && (
+                        <button
+                          type="button"
+                          data-census-menu-action
+                          onPointerEnter={() => onPrefetchModule?.('CUDYR')}
+                          onFocus={() => onPrefetchModule?.('CUDYR')}
+                          // The census stays until CUDYR is ready; a fallback shown first would
+                          // make React hold the view back 300 ms.
+                          onClick={() => React.startTransition(() => ui.setCurrentModule('CUDYR'))}
+                          className="flex items-center gap-2 rounded-md text-teal-800"
+                        >
+                          <BarChart3 size={14} />
+                          CUDYR · control diario
+                        </button>
+                      )}
+                      <div ref={setViewsTarget} />
+                    </CensusOptionsMenuSection>
+                    <CensusOptionsMenuSection title="Herramientas del día">
+                      {!isSpecialistCensusAccessProfile(
+                        dateStripProps.accessProfile ?? 'default'
+                      ) && (
+                        <button
+                          type="button"
+                          data-census-menu-action
+                          onClick={() => ui.bedManagerModal.open()}
+                          title="Bloqueo de camas"
+                          className="flex items-center gap-2 rounded-md text-slate-600"
+                        >
+                          <Lock size={14} />
+                          Camas
+                        </button>
+                      )}
+                      {canManageClinicalConflictCenter(auth.role) && renderConflictQuickAction && (
+                        <ErrorBoundary fallback={null}>{renderConflictQuickAction()}</ErrorBoundary>
+                      )}
+                      <div ref={setToolsTarget} />
+                    </CensusOptionsMenuSection>
                   </CensusOptionsMenu>
                 </>
               ) : undefined
@@ -187,8 +190,10 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
           )}
       </div>
       <main className="max-w-screen-2xl mx-auto px-4 pt-4 pb-20 flex-1 w-full print:p-0 print:pb-0 print:max-w-none">
-        <CensusToolbarMenuTargetContext.Provider value={handoffTarget}>
-          {renderModuleRouter?.(ui, appRouterShellState)}
+        <CensusToolbarMenuTargetContext.Provider value={toolsTarget}>
+          <CensusToolbarMenuViewsTargetContext.Provider value={viewsTarget}>
+            {renderModuleRouter?.(ui, appRouterShellState)}
+          </CensusToolbarMenuViewsTargetContext.Provider>
         </CensusToolbarMenuTargetContext.Provider>
       </main>
     </>

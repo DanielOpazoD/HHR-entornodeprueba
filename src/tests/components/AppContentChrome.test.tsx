@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeAll } from 'vitest';
+import {
+  useCensusToolbarMenuTarget,
+  useCensusToolbarMenuViewsTarget,
+} from '@/context/CensusToolbarMenuTargetContext';
 import {
   createShellRuntimeMock,
   createShellUiMock,
@@ -51,6 +56,86 @@ describe('AppContentChrome', () => {
     unmount();
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
     expect(shell.patientSearchModal.toggle).toHaveBeenCalledTimes(2);
+  });
+
+  it('toggles the search once per press, with Caps Lock or Shift, and yields to a focused editor', () => {
+    const shell = createShellUiMock();
+    render(<AppContentChrome ui={shell} runtime={runtime} />);
+    // Handled presses keep the browser's own Ctrl/Cmd+K (address bar search) away.
+    expect(fireEvent.keyDown(document, { key: 'K', ctrlKey: true })).toBe(false);
+    expect(fireEvent.keyDown(document, { key: 'K', metaKey: true, shiftKey: true })).toBe(false);
+    expect(shell.patientSearchModal.toggle).toHaveBeenCalledTimes(2);
+
+    // Holding the keys must not flicker the dialog open and closed.
+    expect(fireEvent.keyDown(document, { key: 'k', metaKey: true, repeat: true })).toBe(true);
+    // An editor that already took the shortcut (for example, insert link) keeps it.
+    const editor = document.createElement('div');
+    document.body.append(editor);
+    editor.addEventListener('keydown', event => event.preventDefault());
+    fireEvent.keyDown(editor, { key: 'k', ctrlKey: true });
+    editor.remove();
+    // Plain typing and other modified letters are not the shortcut.
+    fireEvent.keyDown(document, { key: 'k' });
+    fireEvent.keyDown(document, { key: 'j', ctrlKey: true });
+    expect(shell.patientSearchModal.toggle).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives patient search one owner in the census: the date bar, not the options menu', () => {
+    render(<AppContentChrome ui={ui} runtime={runtime} />);
+    const props = mockDateStrip.mock.lastCall?.[0] as Record<string, unknown> & {
+      trailingActions?: React.ReactNode;
+    };
+    expect(props.currentModule).toBe('CENSUS');
+    expect(props.onOpenPatientSearch).toBe(ui.patientSearchModal.open);
+    expect(props).not.toHaveProperty('hideQuickActions');
+    render(<>{props.trailingActions}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
+    const menu = screen.getByRole('group', { name: 'Opciones del censo' });
+    expect(within(menu).queryByRole('button', { name: /Buscar/ })).not.toBeInTheDocument();
+  });
+
+  it('groups the options menu into clinical views and day tools, with the census entries', () => {
+    const ViewsEntry = () => {
+      const target = useCensusToolbarMenuViewsTarget();
+      return target
+        ? createPortal(<button data-census-menu-action>Explorador clínico</button>, target)
+        : null;
+    };
+    const ToolsEntry = () => {
+      const target = useCensusToolbarMenuTarget();
+      return target
+        ? createPortal(<button data-census-menu-action>Limpiar datos del día</button>, target)
+        : null;
+    };
+    render(
+      <AppContentChrome
+        ui={ui}
+        runtime={runtime}
+        renderConflictQuickAction={() => <button data-census-menu-action>Conflictos HHR</button>}
+        renderModuleRouter={() => (
+          <>
+            <ViewsEntry />
+            <ToolsEntry />
+          </>
+        )}
+      />
+    );
+    const trailing = (mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode })
+      .trailingActions;
+    render(<>{trailing}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
+    const menu = screen.getByRole('group', { name: 'Opciones del censo' });
+    const names = (section: string) =>
+      within(within(menu).getByRole('group', { name: section }))
+        .getAllByRole('button')
+        .map(button => button.textContent);
+    expect(names('Vistas clínicas')).toEqual(['CUDYR · control diario', 'Explorador clínico']);
+    expect(names('Herramientas del día')).toEqual([
+      'Camas',
+      'Conflictos HHR',
+      'Limpiar datos del día',
+    ]);
+    expect(within(menu).getByRole('button', { name: 'CUDYR · control diario' })).toHaveFocus();
   });
 
   it('keeps the admin conflict entry inside the options menu only', () => {

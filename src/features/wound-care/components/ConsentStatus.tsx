@@ -39,7 +39,7 @@ const StatusIcon: React.FC<{ state: ConsentDisplayState }> = ({ state }) => {
     case 'revoked':
       return <ShieldOff className={iconClass} />;
     default:
-      return <ShieldAlert className={`${iconClass} animate-pulse`} />;
+      return <ShieldAlert className={iconClass} />;
   }
 };
 

@@ -29,7 +29,6 @@ export const ReminderModal: React.FC = () => {
       icon={<BellRing size={20} />}
       headerIconColor="text-sky-600"
       size="3xl"
-      variant="white"
       headerActions={
         highlightedReminder ? (
           <>

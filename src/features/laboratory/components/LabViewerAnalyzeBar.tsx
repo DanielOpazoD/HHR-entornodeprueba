@@ -20,7 +20,7 @@ export const LabViewerAnalyzeBar: React.FC<LabViewerAnalyzeBarProps> = ({
   onClear,
 }) =>
   selectedCount > 0 ? (
-    <div className="sticky bottom-0 z-20 -mx-5 mt-2 border-t border-emerald-200 bg-emerald-50/95 px-5 py-2 shadow-[0_-8px_24px_rgba(16,185,129,0.08)] backdrop-blur-sm">
+    <div className="sticky bottom-0 z-20 -mx-5 mt-2 border-t border-emerald-200 bg-emerald-50 px-5 py-2">
       <div className="flex items-center justify-between">
         <span className="text-[12px] font-medium text-emerald-700">
           {selectedCount} examen{selectedCount > 1 ? 'es' : ''} seleccionado
@@ -35,9 +35,10 @@ export const LabViewerAnalyzeBar: React.FC<LabViewerAnalyzeBarProps> = ({
             Limpiar
           </button>
           <button
+            type="button"
             onClick={onAnalyze}
             disabled={isAnalyzing}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-700 px-4 py-2 text-[12px] font-semibold text-white shadow-md shadow-emerald-700/25 transition-all hover:from-emerald-700 hover:to-emerald-800 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:pointer-events-none disabled:opacity-50"
           >
             {isAnalyzing ? <Loader2 size={14} className="animate-spin" /> : <BarChart3 size={14} />}
             Analizar ({selectedCount})

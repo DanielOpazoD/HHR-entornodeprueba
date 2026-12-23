@@ -74,14 +74,25 @@ export interface DateStripProps
   currentModule: ModuleType;
   accessProfile?: CensusAccessProfile;
   onOpenPatientSearch?: () => void;
-  hideQuickActions?: boolean;
   isLoading?: boolean;
   trailingActions?: React.ReactNode;
   onPrefetchDay?: (dateString: string) => void;
 }
 
+/** AppContentChrome opens the search with either modifier; show the one this keyboard labels. */
+const resolvePatientSearchShortcut = () => {
+  const runtime =
+    typeof navigator === 'undefined'
+      ? undefined
+      : (navigator as Navigator & { userAgentData?: { platform?: string } });
+  const platform =
+    runtime?.userAgentData?.platform || runtime?.platform || runtime?.userAgent || '';
+  return /mac|iphone|ipad|ipod/i.test(platform)
+    ? { hint: '⌘K', title: '⌘K' }
+    : { hint: 'Ctrl K', title: 'Ctrl+K' };
+};
+
 export const DateStrip: React.FC<DateStripProps> = ({
-  hideQuickActions = false,
   isLoading = false,
   trailingActions,
   onPrefetchDay,
@@ -177,7 +188,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
     showCensusPdfAction;
 
   const showPatientSearch = !isHandoffModule && Boolean(onOpenPatientSearch);
-  const showQuickActionsSection = !hideQuickActions && showPatientSearch;
+  const patientSearchShortcut = resolvePatientSearchShortcut();
 
   // Keep the census shortcut visible, including on today, so the toolbar
   // retains its layout across day changes and refresh bootstrap.
@@ -316,7 +327,7 @@ export const DateStrip: React.FC<DateStripProps> = ({
             </button>
           )}
 
-          {showQuickActionsSection && (
+          {showPatientSearch && onOpenPatientSearch && (
             <>
               <div
                 className="h-4 w-px bg-slate-200/70"
@@ -325,16 +336,24 @@ export const DateStrip: React.FC<DateStripProps> = ({
               />
 
               <div className="flex min-w-0 shrink-0 items-center justify-end gap-1 overflow-x-auto">
-                {showPatientSearch && onOpenPatientSearch && (
-                  <button
-                    onClick={onOpenPatientSearch}
-                    className="hhr-toolbar-control flex items-center justify-center gap-1 px-3 py-0 bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-lg border border-slate-200 transition-colors font-semibold min-w-[96px]"
-                    title="Buscar paciente (Ctrl+K)"
+                <button
+                  type="button"
+                  onClick={onOpenPatientSearch}
+                  aria-keyshortcuts="Control+K Meta+K"
+                  className="hhr-toolbar-control flex items-center justify-center gap-1 px-3 py-0 bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-lg border border-slate-200 transition-colors font-semibold min-w-[96px]"
+                  title={`Buscar paciente (${patientSearchShortcut.title})`}
+                >
+                  <Search size={13} />
+                  <span className="hidden sm:inline">Buscar</span>
+                  {/* From xl only: on narrower bars the days keep that width. */}
+                  <kbd
+                    aria-hidden="true"
+                    data-testid="patient-search-shortcut-hint"
+                    className="hidden h-4 items-center rounded border border-slate-200 bg-white px-1 font-mono text-[9px] font-medium leading-none text-slate-500 xl:inline-flex"
                   >
-                    <Search size={13} />
-                    <span className="hidden sm:inline">Buscar</span>
-                  </button>
-                )}
+                    {patientSearchShortcut.hint}
+                  </kbd>
+                </button>
               </div>
             </>
           )}

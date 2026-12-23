@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NursingAccessForm from '@/features/auth/components/NursingAccessForm';
-import NursingPasswordDialog from '@/components/layout/NursingPasswordDialog';
+import MyAccountModal from '@/components/layout/MyAccountModal';
 import { establishNursingSession, callAccount } from '@/services/auth/nursingAccountService';
 vi.mock('@/services/auth/nursingAccountService', () => ({
   establishNursingSession: vi.fn(),
@@ -150,7 +150,7 @@ describe('private individual access forms', () => {
   });
   it('requires the previous password for a private change and clears all password fields afterwards', async () => {
     vi.mocked(establishNursingSession).mockResolvedValue(undefined);
-    render(<NursingPasswordDialog onClose={vi.fn()} />);
+    render(<MyAccountModal userLabel="Enfermera" isIndividualAccount onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Clave actual'), {
       target: { value: 'old private phrase' },
     });

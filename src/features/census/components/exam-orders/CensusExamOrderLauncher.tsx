@@ -79,7 +79,7 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
           {...{ [BAR_ATTRIBUTE]: '' }}
           role="region"
           aria-label="Pacientes elegidos para orden de exámenes"
-          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-emerald-200 bg-white px-3 py-2 shadow-lg shadow-emerald-900/10 print:hidden"
+          className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-2 shadow-md print:hidden"
         >
           <span aria-live="polite" className="text-[12px] font-medium text-slate-600">
             {selected.length === 1 ? '1 paciente' : `${selected.length} pacientes`}
@@ -87,7 +87,7 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
           <button
             type="button"
             onClick={openRequest}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-md shadow-emerald-600/25 hover:from-emerald-600 hover:to-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <FlaskConical size={14} aria-hidden="true" />
             Orden de exámenes

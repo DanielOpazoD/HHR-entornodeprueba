@@ -70,12 +70,14 @@ describe('BootstrapRouteChrome', () => {
         selectedMonth: 3,
         selectedDay: 22,
         isLoading: true,
-        hideQuickActions: true,
+        // Same search control as the ready census bar, so the refresh keeps its geometry.
+        onOpenPatientSearch: expect.any(Function),
         trailingActions: expect.anything(),
         clinicalToday: expect.any(String),
         goToClinicalToday: expect.any(Function),
       })
     );
+    expect(mockDateStrip.mock.lastCall?.[0]).not.toHaveProperty('hideQuickActions');
     expect(screen.queryByTestId('census-operational-state-banner')).not.toBeInTheDocument();
     expect(screen.queryByTestId('view-loader')).not.toBeInTheDocument();
   });

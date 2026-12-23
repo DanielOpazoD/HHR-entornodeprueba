@@ -97,7 +97,6 @@ export const DeviceDateConfigModal: React.FC<DeviceDateConfigModalProps> = ({
       title={device === deviceLabel ? device : `${device} - ${deviceLabel}`}
       icon={<Calendar size={18} />}
       size="sm"
-      variant="white"
       headerIconColor="text-medical-600"
     >
       <div className="space-y-4">

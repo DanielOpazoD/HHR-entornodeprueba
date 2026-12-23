@@ -106,7 +106,7 @@ export const PrescriptionDateStrip: React.FC<PrescriptionDateStripProps> = ({
                 'w-[34px] min-w-[34px]',
                 isSelected
                   ? isToday
-                    ? 'border-transparent bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-sm'
+                    ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
                     : 'border-slate-700 bg-slate-700 text-white shadow-sm'
                   : isToday
                     ? 'border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100'

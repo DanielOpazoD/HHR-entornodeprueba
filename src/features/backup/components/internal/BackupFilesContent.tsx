@@ -42,7 +42,7 @@ export const BackupFilesContent: React.FC<BackupFilesContentProps> = ({
 }) => {
   if (isLoading && !isRefetching) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 animate-pulse">
+      <div className="flex flex-col items-center justify-center py-20">
         <RefreshCw className="w-12 h-12 text-slate-300 animate-spin mb-4" />
         <p className="text-slate-400 font-medium">Buscando archivos...</p>
       </div>

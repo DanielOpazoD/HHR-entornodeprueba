@@ -130,7 +130,6 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
       icon={type === 'move' ? <Move size={18} /> : <Copy size={18} />}
       size="lg"
       headerIconColor="text-teal-700"
-      variant="white"
     >
       <div className="space-y-4">
         {/* Date Selection (Only for Copy) */}

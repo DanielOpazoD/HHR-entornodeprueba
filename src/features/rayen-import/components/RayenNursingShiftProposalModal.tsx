@@ -141,7 +141,6 @@ export const RayenNursingShiftProposalModal: React.FC<RayenNursingShiftProposalM
       icon={<UserRoundCheck size={20} />}
       size="3xl"
       bodyClassName="!max-h-[calc(100dvh-6rem)] !overflow-hidden flex min-h-0 flex-col"
-      variant="white"
       headerIconColor="text-teal-600"
       dataModule="rayen-import"
       dataTestId="rayen-nursing-shift-proposal"

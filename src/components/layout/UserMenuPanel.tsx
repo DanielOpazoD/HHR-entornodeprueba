@@ -1,4 +1,4 @@
-import { Camera, LogOut, PenLine } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
 
 interface UserMenuPanelProps {
   userLabel: string;
@@ -6,15 +6,16 @@ interface UserMenuPanelProps {
   roleLabel: string;
   connectionLabel: string;
   isRemoteReady: boolean;
-  isIndividualAccount: boolean;
   avatarUrl?: string | null;
-  onChangePassword: () => void;
-  onOpenAvatarSettings?: () => void;
-  onOpenSignatureSettings?: () => void;
+  /** Opens «Mi cuenta»; absent when the account has nothing of its own to change. */
+  onOpenAccount?: () => void;
   onLogout: () => void;
   loggingOut?: boolean;
   close: () => void;
 }
+
+const ACTION_CLASS =
+  'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60';
 
 export default function UserMenuPanel({
   userLabel,
@@ -22,11 +23,8 @@ export default function UserMenuPanel({
   roleLabel,
   connectionLabel,
   isRemoteReady,
-  isIndividualAccount,
   avatarUrl,
-  onChangePassword,
-  onOpenAvatarSettings,
-  onOpenSignatureSettings,
+  onOpenAccount,
   onLogout,
   loggingOut = false,
   close,
@@ -74,48 +72,27 @@ export default function UserMenuPanel({
         </div>
       </div>
       <div className="p-1">
-        {isIndividualAccount && (
+        {onOpenAccount && (
           <button
+            type="button"
+            disabled={loggingOut}
             onClick={() => {
-              onChangePassword();
+              onOpenAccount();
               close();
             }}
-            className="w-full rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className={`${ACTION_CLASS} text-slate-700 hover:bg-slate-50`}
           >
-            Cambiar mi clave
-          </button>
-        )}
-        {onOpenAvatarSettings && (
-          <button
-            onClick={() => {
-              onOpenAvatarSettings();
-              close();
-            }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
-            aria-label="Cambiar foto de perfil"
-          >
-            <Camera size={13} className="text-slate-400" />
-            Cambiar foto
-          </button>
-        )}
-        {onOpenSignatureSettings && (
-          <button
-            onClick={() => {
-              onOpenSignatureSettings();
-              close();
-            }}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
-          >
-            <PenLine size={13} className="text-slate-400" />
-            Mi firma y timbre
+            <UserRound size={13} className="text-slate-400" aria-hidden="true" />
+            Mi cuenta
           </button>
         )}
         <button
+          type="button"
           disabled={loggingOut}
           onClick={onLogout}
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
+          className={`${ACTION_CLASS} text-red-600 hover:bg-red-50`}
         >
-          <LogOut size={13} className="text-red-500" />
+          <LogOut size={13} className="text-red-500" aria-hidden="true" />
           {loggingOut ? 'Guardando…' : 'Cerrar sesión'}
         </button>
       </div>

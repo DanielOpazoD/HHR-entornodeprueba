@@ -140,7 +140,6 @@ export const EloisaPatientCodeImportModal: React.FC<EloisaPatientCodeImportModal
       title="Importar código de Eloísa"
       icon={<ClipboardPaste size={18} />}
       size="2xl"
-      variant="white"
       closeOnBackdrop={false}
       bodyClassName="space-y-4 p-5"
     >

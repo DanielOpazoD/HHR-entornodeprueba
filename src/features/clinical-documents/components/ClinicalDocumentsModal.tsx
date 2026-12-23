@@ -62,7 +62,6 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
       headerIconColor="text-teal-700"
       size="full"
       className="flex h-[calc(100dvh-2rem)] flex-col xl:max-w-[1500px]"
-      variant="white"
       bodyClassName="min-h-0 max-h-full flex-1 !overflow-hidden [&>div]:h-full"
       headerActions={<div id={headerActionsId} className="flex min-w-0 items-center gap-3" />}
     >

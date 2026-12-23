@@ -1,6 +1,6 @@
 import React from 'react';
-import { ClipboardPaste, User } from 'lucide-react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { Check, ClipboardPaste, User } from 'lucide-react';
+import { BaseModal, ModalFooter } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { DemographicsModalProps } from './types';
 import { useDemographicsLogic } from './useDemographicsLogic';
@@ -47,8 +47,7 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = props => {
       title="Datos Demográficos"
       icon={<User size={18} />}
       size="2xl"
-      headerIconColor="text-blue-600"
-      variant="white"
+      headerIconColor="text-teal-700"
       closeOnBackdrop={false}
       bodyClassName="p-4 space-y-3 max-h-[86vh] overflow-y-auto"
     >
@@ -81,7 +80,7 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = props => {
           />
         </div>
 
-        <div className="sticky bottom-0 bg-white/95 backdrop-blur pt-2 mt-1 border-t border-slate-100">
+        <div className="sticky bottom-0 bg-white pt-2 mt-1">
           {missingFields.length > 0 ? (
             <div
               role="status"
@@ -95,40 +94,31 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = props => {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap justify-end items-center gap-3">
-            {requiresCompleteDemographics && onImportEloisaCode ? (
-              <button
-                type="button"
-                onClick={onImportEloisaCode}
-                className={buttonClassName('outline', 'md', 'mr-auto')}
-              >
-                <ClipboardPaste size={15} />
-                Importar código de Eloísa
-              </button>
-            ) : null}
-            <button onClick={handleCancel} className={buttonClassName('ghost')}>
-              Cancelar
-            </button>
+          <ModalFooter
+            onCancel={handleCancel}
+            start={
+              requiresCompleteDemographics && onImportEloisaCode ? (
+                <button
+                  type="button"
+                  onClick={onImportEloisaCode}
+                  className={buttonClassName('outline', 'md')}
+                >
+                  <ClipboardPaste size={15} aria-hidden="true" />
+                  Importar código de Eloísa
+                </button>
+              ) : undefined
+            }
+          >
             <button
+              type="button"
               onClick={handleSave}
               disabled={missingFields.length > 0}
               className={buttonClassName('primary')}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-4 w-4"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <Check size={15} aria-hidden="true" />
               Guardar Cambios
             </button>
-          </div>
+          </ModalFooter>
         </div>
       </div>
     </BaseModal>

@@ -48,7 +48,6 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
       title="Notificar fuga"
       icon={<MailWarning size={18} />}
       size="lg"
-      variant="white"
       bodyClassName="p-4 space-y-4"
     >
       <div className="space-y-3 text-sm text-slate-700">

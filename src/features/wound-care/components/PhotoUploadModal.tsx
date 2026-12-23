@@ -239,10 +239,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
               <span>{progress?.message}</span>
             </div>
             <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-sky-500 rounded-full animate-pulse"
-                style={{ width: '100%' }}
-              />
+              <div className="h-full bg-sky-500 rounded-full" style={{ width: '100%' }} />
             </div>
           </div>
         )}

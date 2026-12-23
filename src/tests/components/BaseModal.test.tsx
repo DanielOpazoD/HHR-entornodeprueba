@@ -8,7 +8,7 @@
  */
 
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { BaseModal, ModalFooter } from '@/components/shared/BaseModal';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock useScrollLock to avoid DOM side effects
@@ -112,6 +112,7 @@ describe('BaseModal z-index behavior', () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).toHaveClass('bg-white', 'border-slate-200');
     expect(dialog).not.toHaveClass('glass');
+    expect(dialog!.firstElementChild).toHaveClass('bg-white', 'border-slate-100');
   });
 
   it('should use viewport scrolling instead of internal body scrolling when scrollableBody is false', () => {
@@ -191,5 +192,51 @@ describe('BaseModal z-index behavior', () => {
 
     expect(document.activeElement).toBe(dialog);
     vi.useRealTimers();
+  });
+});
+
+describe('ModalFooter', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('places the side action left, then Cancelar as ghost and the primary action last', () => {
+    const onCancel = vi.fn();
+    render(
+      <ModalFooter
+        onCancel={onCancel}
+        start={<button type="button">Eliminar</button>}
+        className="mt-2"
+      >
+        <button type="button">Guardar</button>
+      </ModalFooter>
+    );
+
+    const cancel = screen.getByRole('button', { name: 'Cancelar' });
+    const footer = cancel.parentElement!;
+    expect(footer).toHaveClass('border-t', 'border-slate-100', 'justify-end', 'mt-2');
+    expect(footer.className).not.toContain('backdrop-blur');
+    expect(cancel).toHaveAttribute('type', 'button');
+    expect(cancel).toHaveClass('hhr-button--ghost');
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Eliminar',
+      'Cancelar',
+      'Guardar',
+    ]);
+    expect(screen.getByRole('button', { name: 'Eliminar' }).parentElement).toHaveClass('mr-auto');
+
+    fireEvent.click(cancel);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('renders only the primary action when there is nothing to cancel', () => {
+    render(
+      <ModalFooter>
+        <button type="submit">Confirmar</button>
+      </ModalFooter>
+    );
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
   });
 });

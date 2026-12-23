@@ -20,16 +20,16 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
   return (
     <div className="space-y-4">
       {isHarmonizing && (
-        <div className="flex items-center justify-center gap-3 p-4 bg-blue-600 text-white rounded-xl shadow-lg animate-pulse mb-4">
-          <RefreshCw className="animate-spin" size={20} />
-          <span className="text-sm font-black uppercase tracking-widest">
+        <div className="flex items-center justify-center gap-3 p-3.5 bg-blue-600 text-white rounded-lg mb-4">
+          <RefreshCw className="animate-spin" size={18} />
+          <span className="text-xs font-bold uppercase tracking-wider">
             Armonizando registros históricos... por favor espere
           </span>
         </div>
       )}
 
       {conflicts.length > 0 && (
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-white rounded-lg border border-slate-200 text-blue-600">
               <History size={18} />

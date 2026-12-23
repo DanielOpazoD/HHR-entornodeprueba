@@ -236,7 +236,7 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                   <Suspense
                     fallback={
                       <div
-                        className="h-20 animate-pulse rounded-xl bg-slate-100"
+                        className="h-20 animate-pulse rounded-xl bg-slate-100 motion-reduce:animate-none"
                         data-testid="census-register-sections-loading"
                       />
                     }

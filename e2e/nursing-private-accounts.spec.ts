@@ -252,7 +252,8 @@ test('initial RUT access, password visibility, mandatory setup and email recover
     await expect(menu).toBeVisible();
     await expect(menu).toHaveAttribute('title', 'Enfermera Navegador Sintética');
     await menu.click();
-    await page.getByRole('button', { name: 'Cambiar mi clave', exact: true }).click();
+    await page.getByRole('button', { name: 'Mi cuenta', exact: true }).click();
+    await page.getByRole('tab', { name: 'Clave', exact: true }).click();
     await page.getByLabel('Clave actual').fill('Private browser phrase 854!');
     await page.getByLabel('Nueva clave', { exact: true }).fill('Changed browser phrase 629!');
     await page.getByLabel('Repite la nueva clave').fill('Changed browser phrase 629!');

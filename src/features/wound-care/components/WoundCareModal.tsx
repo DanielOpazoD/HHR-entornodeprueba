@@ -267,7 +267,6 @@ export const WoundCareModal: React.FC<WoundCareModalProps> = ({
           </span>
         }
         size="lg"
-        variant="white"
         bodyClassName="p-4 space-y-3"
         scrollableBody
       >

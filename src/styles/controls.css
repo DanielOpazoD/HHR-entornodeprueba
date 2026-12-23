@@ -2,7 +2,6 @@
 :root {
   --hhr-control-radius: 0.5rem;
   --hhr-control-border: #cbd5e1;
-  --hhr-control-focus: #0369a1;
 }
 
 @layer components {
@@ -43,7 +42,7 @@
   .hhr-field:focus-visible,
   .clinical-form-input:focus-visible,
   .medif-input:focus-visible {
-    outline: 2px solid var(--hhr-control-focus);
+    outline: 2px solid var(--focus-ring, #0f766e);
     outline-offset: 2px;
   }
   .hhr-button:disabled,
@@ -183,13 +182,7 @@
       font-size: 1rem;
     }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .hhr-button,
-    .clinical-form-button,
-    .clinical-form-icon {
-      transition: none;
-    }
-  }
+  /* Reduced motion is owned by the app-wide rule in index.css. */
   @media (forced-colors: active) {
     .hhr-button,
     .clinical-form-button,

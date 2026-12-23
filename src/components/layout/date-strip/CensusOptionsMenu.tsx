@@ -2,6 +2,9 @@ import React, { useEffect, useId, useRef } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 
+const firstEnabledAction = (panel: HTMLElement | null) =>
+  panel?.querySelector<HTMLButtonElement>('button[data-census-menu-action]:not(:disabled)') ?? null;
+
 export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?: boolean }> = ({
   children,
   disabled,
@@ -11,15 +14,13 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(() => {
-    if (isOpen) {
-      panelRef.current
-        ?.querySelector<HTMLButtonElement>('button[data-census-menu-action]:not(:disabled)')
-        ?.focus();
-    }
+    if (isOpen) firstEnabledAction(panelRef.current)?.focus();
   }, [isOpen]);
+  // Native listeners on purpose: DOM bubbling includes the entries the census portals into the
+  // panel, which React would route through the census instead, and leaves out the dialogs those
+  // entries portal to <body>, so Escape there never steals their focus.
   useEffect(() => {
     const root = menuRef.current;
-    // Native bubbling includes the census-owned handoff portal, too.
     const onAction = (event: MouseEvent) => {
       const button = (event.target as Element).closest<HTMLButtonElement>(
         'button[data-census-menu-action]'
@@ -32,37 +33,41 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
     root?.addEventListener('click', onAction);
     return () => root?.removeEventListener('click', onAction);
   }, [close, menuRef]);
+  useEffect(() => {
+    const root = menuRef.current;
+    if (!isOpen || !root) return undefined;
+    const returnToTrigger = () => {
+      close();
+      triggerRef.current?.focus();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        returnToTrigger();
+      } else if (
+        event.key === 'Tab' &&
+        event.shiftKey &&
+        event.target === firstEnabledAction(panelRef.current)
+      ) {
+        event.preventDefault();
+        returnToTrigger();
+      }
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!root.contains(event.relatedTarget as Node | null)) close();
+    };
+    root.addEventListener('keydown', onKeyDown);
+    root.addEventListener('focusout', onFocusOut);
+    return () => {
+      root.removeEventListener('keydown', onKeyDown);
+      root.removeEventListener('focusout', onFocusOut);
+    };
+  }, [close, isOpen, menuRef]);
   return (
     <div
       ref={menuRef}
       className="relative self-center"
       data-overlay-open={isOpen ? 'true' : undefined}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close();
-      }}
-      onKeyDown={event => {
-        if (
-          isOpen &&
-          event.key === 'Tab' &&
-          event.shiftKey &&
-          event.target ===
-            panelRef.current?.querySelector('button[data-census-menu-action]:not(:disabled)')
-        ) {
-          event.preventDefault();
-          close();
-          triggerRef.current?.focus();
-        }
-        // React portals bubble through their owner, not their DOM container.
-        if (
-          isOpen &&
-          event.key === 'Escape' &&
-          event.currentTarget.contains(event.target as Node)
-        ) {
-          event.stopPropagation();
-          close();
-          triggerRef.current?.focus();
-        }
-      }}
     >
       <button
         ref={triggerRef}
@@ -77,17 +82,38 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
       >
         <MoreHorizontal size={17} aria-hidden="true" />
       </button>
-      {/* Keep owners mounted when closed so an opened modal or request is not discarded. */}
+      {/* Keep owners mounted when closed so an opened modal or request is not discarded.
+          Entries keep their own toolbar classes; index.css lays them out as a list here. */}
       <div
         ref={panelRef}
         id={panelId}
         hidden={!isOpen}
         role="group"
         aria-label="Opciones del censo"
-        className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg [&_[data-census-menu-action]]:!flex [&_[data-census-menu-action]]:!h-auto [&_[data-census-menu-action]]:!min-h-8 [&_[data-census-menu-action]]:!w-full [&_[data-census-menu-action]]:!justify-start [&_[data-census-menu-action]]:!border-0 [&_[data-census-menu-action]]:!bg-transparent [&_[data-census-menu-action]]:!px-2 [&_[data-census-menu-action]]:!py-2 [&_[data-census-menu-action]]:!text-xs [&_[data-census-menu-action]>span]:!inline [&_[data-census-menu-action]:hover]:!bg-slate-50 [&_[data-census-menu-action]:focus-visible]:!bg-teal-50 [&_[data-census-menu-action]:focus-visible]:outline [&_[data-census-menu-action]:focus-visible]:outline-2 [&_[data-census-menu-action]:focus-visible]:outline-teal-600"
+        data-census-options-panel=""
+        className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
       >
         {children}
       </div>
+    </div>
+  );
+};
+
+/** A labelled part of the «⋯» panel; index.css hides it, heading included, with no action. */
+export const CensusOptionsMenuSection: React.FC<{ title: string; children?: React.ReactNode }> = ({
+  title,
+  children,
+}) => {
+  const headingId = useId();
+  return (
+    <div role="group" aria-labelledby={headingId} data-census-menu-section="">
+      <p
+        id={headingId}
+        className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
+      >
+        {title}
+      </p>
+      {children}
     </div>
   );
 };

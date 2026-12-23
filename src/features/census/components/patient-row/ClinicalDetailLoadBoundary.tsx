@@ -20,7 +20,7 @@ export class ClinicalDetailLoadBoundary extends Component<Props, { failed: boole
   override render() {
     const { title, onClose, children, size } = this.props;
     const pending = (
-      <BaseModal isOpen title={title} onClose={onClose} variant="white" size={size}>
+      <BaseModal isOpen title={title} onClose={onClose} size={size}>
         <p role="status" className="text-sm text-slate-600">
           Cargando detalle…
         </p>
@@ -29,7 +29,7 @@ export class ClinicalDetailLoadBoundary extends Component<Props, { failed: boole
 
     if (this.state.failed) {
       return (
-        <BaseModal isOpen title={title} onClose={onClose} variant="white" size={size}>
+        <BaseModal isOpen title={title} onClose={onClose} size={size}>
           <p role="alert" className="text-sm text-slate-600">
             No se pudo cargar el detalle. Cierra este cuadro y vuelve a cargar la aplicación.
           </p>

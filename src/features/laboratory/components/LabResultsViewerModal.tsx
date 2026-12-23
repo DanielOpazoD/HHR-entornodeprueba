@@ -27,7 +27,7 @@ export const LabViewerProgress: React.FC<LabViewerProgressProps> = ({ progress }
     <div className="mb-4">
       <div className="h-[3px] w-full overflow-hidden rounded-full bg-slate-200/80">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-[width] duration-500 ease-out"
+          className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-out"
           style={{ width: `${progress.pct}%` }}
         />
       </div>
@@ -191,7 +191,6 @@ const SyslabResultsViewerModal: React.FC<
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      variant="white"
       size={shellModel.modalSize}
       dataModule="laboratory"
       dataTestId="lab-results-viewer-modal"

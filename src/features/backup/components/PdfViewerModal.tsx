@@ -22,7 +22,6 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
       title={fileName}
       icon={<FileText size={18} />}
       size="full"
-      variant="white"
       headerIconColor="text-red-600"
       headerActions={
         onDownload && (

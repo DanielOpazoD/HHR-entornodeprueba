@@ -321,9 +321,7 @@ export const SystemHealthDashboard = () => {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-40">
           <RefreshCw className="animate-spin text-medical-500 mb-4" size={40} />
-          <p className="text-slate-400 font-medium animate-pulse">
-            Cargando telemetría de usuarios...
-          </p>
+          <p className="text-slate-400 font-medium">Cargando telemetría de usuarios...</p>
         </div>
       ) : filteredUsers.length === 0 ? (
         <div className="card p-20 flex flex-col items-center justify-center text-slate-400">

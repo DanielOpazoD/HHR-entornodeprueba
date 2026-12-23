@@ -262,7 +262,6 @@ export function RayenRecoveryModal({
       onClose={onClose}
       title={'Resolver · ' + formatRayenSyncTargetDate(day)}
       size="lg"
-      variant="white"
       dataTestId="rayen-recovery"
     >
       <div className="space-y-3 text-sm text-slate-700">

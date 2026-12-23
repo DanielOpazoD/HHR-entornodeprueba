@@ -2,7 +2,7 @@
  * BaseModal Component
  *
  * Reusable modal shell providing consistent styling, backdrop/Escape/Confirm
- * handling, header with title & close button, scrollable body, and ModalSection.
+ * handling, header with title & close button, scrollable body, ModalSection and ModalFooter.
  */
 
 import React from 'react';
@@ -56,7 +56,6 @@ export interface BaseModalProps {
   closeOnBackdrop?: boolean;
   showCloseButton?: boolean;
   headerIconColor?: string;
-  variant?: 'glass' | 'white';
   printable?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   headerActions?: React.ReactNode;
@@ -101,6 +100,47 @@ export const ModalSection: React.FC<ModalSectionProps> = ({
   );
 };
 
+export interface ModalFooterProps {
+  /** Shows «Cancelar» as a ghost button just left of the primary action. */
+  onCancel?: () => void;
+  cancelLabel?: React.ReactNode;
+  cancelDisabled?: boolean;
+  /** Optional destructive or secondary action, pinned to the left. */
+  start?: React.ReactNode;
+  /** The primary action, on the right. */
+  children?: React.ReactNode;
+  className?: string;
+}
+
+export const ModalFooter: React.FC<ModalFooterProps> = ({
+  onCancel,
+  cancelLabel = 'Cancelar',
+  cancelDisabled = false,
+  start,
+  children,
+  className,
+}) => (
+  <div
+    className={clsx(
+      'flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3',
+      className
+    )}
+  >
+    {start && <div className="mr-auto flex flex-wrap items-center gap-2">{start}</div>}
+    {onCancel && (
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={cancelDisabled}
+        className={buttonClassName('ghost')}
+      >
+        {cancelLabel}
+      </button>
+    )}
+    {children}
+  </div>
+);
+
 export const shouldCloseBaseModalFromBackdropClick = ({
   closeOnBackdrop,
   target,
@@ -113,19 +153,16 @@ export const shouldCloseBaseModalFromBackdropClick = ({
 
 export const resolveBaseModalContainerClassName = ({
   scrollableBody,
-  variant,
   size,
   className,
 }: {
   scrollableBody: boolean;
-  variant: 'glass' | 'white';
   size: ModalSize;
   className?: string;
 }): string =>
   clsx(
-    'rounded-xl shadow-lg w-full animate-scale-in overflow-hidden',
+    'rounded-xl shadow-lg w-full animate-scale-in overflow-hidden bg-white border border-slate-200',
     !scrollableBody && 'mx-auto my-4',
-    variant === 'white' ? 'bg-white border border-slate-200' : 'glass border border-white/40',
     sizeClasses[size],
     className
   );
@@ -171,7 +208,6 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   closeOnBackdrop = true,
   showCloseButton = true,
   headerIconColor = 'text-accent-600',
-  variant = 'white',
   printable = false,
   initialFocusRef,
   headerActions,
@@ -213,12 +249,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={resolveBaseModalContainerClassName({
-          scrollableBody,
-          variant,
-          size,
-          className,
-        })}
+        className={resolveBaseModalContainerClassName({ scrollableBody, size, className })}
         onMouseDown={event => event.stopPropagation()}
         onClick={event => event.stopPropagation()}
         onKeyDown={event => {
@@ -230,11 +261,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
         }}
       >
         <div
-          className={clsx(
-            PANEL_HEADER_CLASS,
-            'px-4 sticky top-0 z-10',
-            variant === 'white' ? 'bg-white border-slate-100' : 'bg-white/30 border-white/20'
-          )}
+          className={clsx(PANEL_HEADER_CLASS, 'px-4 sticky top-0 z-10 bg-white border-slate-100')}
         >
           <h3 id={titleId} className={`${PANEL_TITLE_CLASS} flex items-center gap-2`}>
             {/* One header pattern: the tool's icon, in its own colour, on a neutral badge. */}
