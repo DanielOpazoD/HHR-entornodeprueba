@@ -38,7 +38,7 @@ export const ClinicalExplorerIdentityNotice: React.FC<{ message: string }> = ({ 
         type="button"
         aria-label="Advertencia de identificación del estudio"
         aria-describedby={open ? id : undefined}
-        className="inline-flex size-6 items-center justify-center rounded text-amber-700 hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
+        className="inline-flex size-6 items-center justify-center rounded text-amber-700 hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen(true)}

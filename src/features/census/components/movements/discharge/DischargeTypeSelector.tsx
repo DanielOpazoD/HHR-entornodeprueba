@@ -30,7 +30,7 @@ export const DischargeTypeSelector: React.FC<DischargeTypeSelectorProps> = ({
             name="dischargeType"
             checked={selectedType === item}
             onChange={() => onTypeChange(item)}
-            className="w-4 h-4 text-emerald-600 focus:ring-emerald-500/20"
+            className="w-4 h-4 text-emerald-600"
           />
           <span
             className={clsx(
@@ -53,11 +53,10 @@ export const DischargeTypeSelector: React.FC<DischargeTypeSelectorProps> = ({
           placeholder="Especifique motivo…"
           value={otherDetails}
           onChange={event => onOtherDetailsChange(event.target.value)}
+          aria-invalid={Boolean(otherError) || undefined}
           className={clsx(
-            'w-full text-sm p-2 bg-slate-50 border rounded-lg focus:ring-2 focus:outline-none transition-all',
-            otherError
-              ? 'border-red-300 focus:ring-red-100'
-              : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-500'
+            'w-full text-sm p-2 bg-slate-50 border rounded-lg transition-all',
+            otherError ? 'border-red-300' : 'border-slate-200'
           )}
           autoFocus
         />

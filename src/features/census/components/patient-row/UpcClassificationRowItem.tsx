@@ -42,7 +42,7 @@ export const UpcClassificationRowItem: React.FC<UpcClassificationRowItemProps> =
   const marked = Boolean(draft && !level);
   const editable = canEdit && (isPending || Boolean(row.classification) || Boolean(draft));
   const control =
-    'inline-flex min-h-8 w-[6.5rem] shrink-0 items-center justify-center gap-1.5 rounded-md border text-[11px] font-medium has-focus-visible:ring-2 has-focus-visible:ring-teal-600';
+    'inline-flex min-h-8 w-[6.5rem] shrink-0 items-center justify-center gap-1.5 rounded-md border text-[11px] font-medium';
   const time =
     !isPending && !draft && row.evaluatedAt ? readClinicalTimestamp(row.evaluatedAt)?.hhmm : null;
   const Icon = draft ? Pencil : isPending ? Clock3 : Check;
@@ -62,7 +62,7 @@ export const UpcClassificationRowItem: React.FC<UpcClassificationRowItemProps> =
         aria-describedby={statusId}
         disabled={saving}
         onClick={() => onSelect(row.key)}
-        className="min-w-0 flex-1 cursor-pointer rounded py-2.5 text-left focus-visible:-outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-wait"
+        className="min-w-0 flex-1 cursor-pointer rounded py-2.5 text-left focus-visible:-outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait"
       >
         <span
           id={`${statusId}-name`}

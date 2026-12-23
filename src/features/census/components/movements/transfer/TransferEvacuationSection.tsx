@@ -43,7 +43,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
         <label htmlFor={evacuationMethodId}>Medio de Evacuación</label>
         <select
           id={evacuationMethodId}
-          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none transition-all cursor-pointer"
+          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
           value={evacuationMethod}
           onChange={event => onEvacuationMethodChange(event.target.value)}
         >
@@ -61,7 +61,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
           <div className="space-y-2">
             <select
               id={escortSelectId}
-              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all cursor-pointer"
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
               value={isPredefinedEscort ? transferEscort : 'Otro'}
               onChange={event => onEscortSelectChange(event.target.value)}
             >
@@ -75,7 +75,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
             {!isPredefinedEscort && (
               <input
                 type="text"
-                className="w-full p-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 focus:outline-none transition-all shadow-sm h-9"
+                className="w-full p-2 bg-white border border-slate-200 rounded-lg text-sm transition-all shadow-sm h-9"
                 aria-label="Especifique acompañante"
                 placeholder="Especifique…"
                 value={transferEscort}
@@ -96,11 +96,10 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
           <input
             id={evacuationMethodOtherId}
             type="text"
+            aria-invalid={Boolean(evacuationOtherError) || undefined}
             className={clsx(
-              'w-full p-2 bg-white border rounded-lg text-sm focus:ring-2 focus:outline-none transition-all',
-              evacuationOtherError
-                ? 'border-red-300 focus:ring-red-100'
-                : 'border-slate-200 focus:ring-blue-500/20 focus:border-blue-500'
+              'w-full p-2 bg-white border rounded-lg text-sm transition-all',
+              evacuationOtherError ? 'border-red-300' : 'border-slate-200'
             )}
             value={evacuationMethodOther}
             onChange={event => onEvacuationMethodOtherChange(event.target.value)}

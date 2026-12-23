@@ -46,7 +46,7 @@ export const ClinicalExplorerPatientPanel: React.FC<ClinicalExplorerPatientPanel
             onChange={event => setQuery(event.target.value)}
             placeholder="Buscar nombre o cama"
             aria-label="Buscar paciente del censo"
-            className="h-8 w-full rounded-md border border-slate-200 bg-slate-50/60 pl-7 pr-2 text-[12px] text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
+            className="h-8 w-full rounded-md border border-slate-200 bg-slate-50/60 pl-7 pr-2 text-[12px] text-slate-800 placeholder:text-slate-400"
           />
         </label>
       </div>

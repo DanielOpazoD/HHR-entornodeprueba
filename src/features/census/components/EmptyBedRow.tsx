@@ -33,7 +33,7 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
 
   return (
     <tr
-      className={`border-b border-slate-100/60 hover:bg-teal-50/60 focus-within:bg-teal-50/60 transition-colors group ${
+      className={`border-b border-slate-100/60 hover:bg-[var(--hhr-table-row-hover)] focus-within:bg-teal-50/60 transition-colors group ${
         isBlocking ? 'bg-amber-50/50' : 'h-7'
       } ${isPendingClear ? 'bg-amber-50/60' : ''}`}
       aria-busy={isPendingClear}
@@ -92,7 +92,7 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
                 <button
                   type="button"
                   aria-label={`Bloquear cama ${bed.name}`}
-                  className="hhr-reveal inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-amber-50 hover:text-amber-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-700"
+                  className="hhr-reveal inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-amber-50 hover:text-amber-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
                   onClick={() => setIsBlocking(true)}
                 >
                   <Lock size={11} aria-hidden="true" />

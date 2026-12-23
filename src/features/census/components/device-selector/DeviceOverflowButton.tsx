@@ -67,7 +67,7 @@ export const DeviceOverflowButton: React.FC<DeviceOverflowButtonProps> = ({
           if (!isOpen) updatePosition();
           setIsOpen(open => !open);
         }}
-        className="absolute bottom-0.5 right-0 z-[1] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-600 px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-2 ring-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 print:hidden"
+        className="absolute bottom-0.5 right-0 z-[1] inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-600 px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-2 ring-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 print:hidden"
       >
         +{hiddenCount}
       </button>

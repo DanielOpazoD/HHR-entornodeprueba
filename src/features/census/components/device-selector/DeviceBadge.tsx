@@ -39,7 +39,7 @@ export const DeviceBadge: React.FC<DeviceBadgeProps> = React.memo(
     return (
       <span
         id={id}
-        className="inline-flex max-w-full rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600"
+        className="inline-flex max-w-full rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         title={tooltipText}
         aria-label={focusable ? tooltipText : undefined}
         tabIndex={focusable ? 0 : undefined}

@@ -229,7 +229,7 @@ describe('dateStripActionStateController', () => {
       expect(state.label).toBe('Guardando…');
       expect(state.iconKind).toBe('loading');
       expect(state.buttonClassName).toContain('slate');
-      expect(state.buttonClassName).not.toContain('btn-primary');
+      expect(state.buttonClassName).not.toContain('bg-teal-700');
       expect(state.widthClassName).toBe('w-[34px]');
     });
 
@@ -266,9 +266,9 @@ describe('dateStripActionStateController', () => {
       });
 
       expect(state.buttonClassName).toContain('bg-white');
-      expect(state.buttonClassName).not.toContain('btn-primary');
+      expect(state.buttonClassName).not.toContain('bg-teal-700');
       expect(resolveEmailButtonUiState({ status: 'idle' }).buttonClassName).toContain(
-        'btn-primary'
+        'bg-teal-700 text-white'
       );
     });
   });

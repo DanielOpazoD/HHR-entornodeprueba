@@ -25,8 +25,9 @@ import {
 import { TransferPaperworkPolicyConflictError } from '../services/transfer-paperwork/policyStore';
 import { getInstitutionalSuggestions } from '../services/transfer-paperwork/institutionalSuggestions';
 
+// The app-wide focus ring turns red while `aria-invalid`.
 const inputClass =
-  'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 aria-invalid:border-red-700';
+  'min-h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm text-slate-900 aria-invalid:border-red-700';
 
 const modeLabels: Record<TransferPaperworkFieldMode, string> = {
   visible: 'Mostrar',

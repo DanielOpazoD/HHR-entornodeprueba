@@ -209,8 +209,11 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
           {canEditInlineName ? (
             <div
               className={clsx(
-                'census-identity-name flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border border-slate-200 bg-slate-50 p-0.5 text-[13px] font-semibold text-slate-700 transition-all duration-200 focus-within:border-medical-400 focus-within:ring-2 focus-within:ring-medical-100',
-                hasNameValidationError && 'border-red-400 bg-red-50/50 text-red-700'
+                // The frame shows the shared focus ring; the overlaid input does not draw its own.
+                'census-identity-name flex w-full min-w-0 flex-1 items-baseline gap-1 rounded border p-0.5 text-[13px] font-semibold transition-all duration-200 focus-within:outline-2 focus-within:outline-offset-2',
+                hasNameValidationError
+                  ? 'border-red-400 bg-red-50/50 text-red-700 focus-within:outline-red-700'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 focus-within:outline-teal-700'
               )}
             >
               <div className="group/name relative min-h-4 min-w-0">
@@ -219,6 +222,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                   id={`patient-name-${parentBedId || data.bedId}${isSubRow ? '-crib' : ''}`}
                   type="text"
                   name="patientName"
+                  aria-invalid={hasNameValidationError || undefined}
                   className="absolute inset-0 h-full w-full border-0 bg-slate-50 p-0 text-[13px] font-semibold text-inherit opacity-0 focus:opacity-100 focus:outline-none"
                   placeholder="Nombre RN / Niño"
                   value={fullName}

@@ -31,11 +31,12 @@ export const SaveButton = ({
       onClick={onClick}
       disabled={disabled || isBackingUp}
       className={clsx(
-        'hhr-toolbar-control btn h-[30px] !py-0 text-[10px] flex items-center justify-center transition-all',
-        handoff ? 'gap-1 !px-2.5' : 'hhr-toolbar-save !px-0',
+        'hhr-toolbar-control flex items-center justify-center font-medium transition-colors',
+        handoff ? 'gap-1 px-2.5' : 'hhr-toolbar-save px-0',
         uiState.buttonClassName,
         uiState.widthClassName
       )}
+      data-toolbar-solid={handoff && !isBackingUp ? '' : undefined}
       title={title}
       aria-busy={isBackingUp || undefined}
       aria-label={label}
@@ -105,8 +106,7 @@ export const EmailButton = ({
       onClick={onClick}
       disabled={disabled || emailStatus === 'loading'}
       className={clsx(
-        'hhr-toolbar-control btn h-[30px] !py-0 text-[10px] flex items-center justify-center gap-1',
-        '!px-2 rounded-lg border-r',
+        'hhr-toolbar-control flex items-center justify-center gap-1 px-2 font-medium transition-colors',
         uiState.buttonClassName,
         uiState.widthClassName
       )}
@@ -164,9 +164,11 @@ export const PdfButton = ({
 }) => (
   <div className="flex items-center gap-1">
     <button
+      type="button"
       disabled={disabled}
       onClick={onExportPDF}
-      className="hhr-toolbar-control btn btn-secondary h-[30px] bg-teal-600 text-white hover:bg-teal-700 border-none !px-2.5 !py-0 text-[10px] rounded-lg"
+      data-toolbar-solid=""
+      className="hhr-toolbar-control flex items-center justify-center gap-1.5 bg-teal-600 px-2.5 font-medium text-white transition-colors hover:bg-teal-700"
       title="Descargar PDF (rápido)"
     >
       <Printer size={13} />

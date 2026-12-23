@@ -124,7 +124,7 @@ export const EloisaLinksButton = () => {
         title="Accesos rápidos de Eloísa"
         data-testid="eloisa-links-trigger"
         onClick={event => setAnchor(anchor ? null : event.currentTarget)}
-        className="absolute left-2 top-1.5 z-[71] inline-flex size-8 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+        className="absolute left-2 top-1.5 z-[71] inline-flex size-8 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
       >
         <img
           src="/images/logos/rayen-mark.png"

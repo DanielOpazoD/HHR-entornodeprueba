@@ -61,7 +61,7 @@ export const PatientMainRowBlockedCell: React.FC<PatientMainRowBlockedCellProps>
                   type="button"
                   aria-label={`Desbloquear cama${bedName ? ` ${bedName}` : ''}`}
                   onClick={onUnblockBed}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
                 >
                   <LockOpen size={11} aria-hidden="true" />
                   <span>Desbloquear</span>

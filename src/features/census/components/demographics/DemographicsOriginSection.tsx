@@ -153,10 +153,11 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
               role="group"
               aria-label="Configuración de hora de ingreso"
               className={clsx(
-                'grid grid-cols-[minmax(3.75rem,1.2fr)_minmax(2.65rem,0.9fr)_minmax(2.65rem,0.9fr)] overflow-hidden rounded-xl border bg-white shadow-sm transition-colors',
+                // The three parts draw no outline of their own: the group shows the focus ring.
+                'grid grid-cols-[minmax(3.75rem,1.2fr)_minmax(2.65rem,0.9fr)_minmax(2.65rem,0.9fr)] overflow-hidden rounded-xl border bg-white shadow-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700',
                 isMissingRequired('hora de ingreso')
                   ? 'border-amber-300 bg-amber-50/60'
-                  : 'border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20'
+                  : 'border-slate-200'
               )}
             >
               <input

@@ -60,7 +60,7 @@ export const CensusEmailTestModeSection: React.FC<CensusEmailTestModeSectionProp
             placeholder="correo.prueba@hospital.cl"
             value={testRecipient}
             onChange={event => setTestRecipient(event.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
           />
         )}
       </div>

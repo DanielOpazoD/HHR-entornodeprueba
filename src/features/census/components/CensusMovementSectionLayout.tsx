@@ -74,7 +74,7 @@ export const CensusMovementSectionLayout: React.FC<CensusMovementSectionLayoutPr
               tableClassName
             )}
           >
-            <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-medium text-slate-500">
+            <thead className="hhr-table-head border-b text-[11px] font-medium">
               <tr>
                 {headers.map(header => (
                   <th

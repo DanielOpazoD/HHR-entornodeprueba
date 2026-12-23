@@ -134,7 +134,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
               <label className="block text-xs font-medium text-slate-600">
                 Diagnóstico de egreso
                 <textarea
-                  className="mt-1 min-h-20 w-full rounded-md border border-slate-200 bg-white p-2 text-sm text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                  className="mt-1 min-h-20 w-full rounded-md border border-slate-200 bg-white p-2 text-sm text-slate-700"
                   value={diagnosis}
                   onChange={event => setDiagnosis(event.target.value)}
                 />

@@ -100,7 +100,7 @@ export const DeliveryRoutePopoverPanel: React.FC<DeliveryRoutePopoverPanelProps>
           type="date"
           value={selectedDate}
           onChange={e => onDateChange(e.target.value)}
-          className="w-full px-2 py-1 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-500/10 focus:border-medical-500 transition-all font-medium"
+          className="w-full px-2 py-1 text-[12px] bg-slate-50 border border-slate-200 rounded-lg transition-all font-medium"
         />
       </div>
 

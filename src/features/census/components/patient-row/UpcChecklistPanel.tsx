@@ -127,7 +127,7 @@ export const UpcChecklistPanel: React.FC<UpcChecklistPanelProps> = ({
             type="button"
             disabled={saving}
             onClick={() => setHistoryOpen(open => !open)}
-            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-600 disabled:opacity-50"
+            className="inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-teal-800 hover:bg-teal-50 focus-visible:outline-teal-700 disabled:opacity-50"
           >
             {showHistory ? (
               <ArrowLeft size={14} aria-hidden="true" />

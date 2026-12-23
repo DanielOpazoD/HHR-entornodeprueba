@@ -29,7 +29,7 @@ interface ImagingSidebarProps {
 const rowClass =
   'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-50 hover:text-teal-800';
 const iconClass =
-  'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-800 focus-within:ring-2 focus-within:ring-teal-600';
+  'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-teal-800';
 const headingClass =
   'mb-1 flex min-h-6 items-center justify-between pl-2 text-[11px] font-semibold text-slate-500';
 
@@ -160,7 +160,11 @@ export const ImagingSidebar: React.FC<ImagingSidebarProps> = ({
                 />
               )}
             </label>
-            <label className={iconClass + ' cursor-pointer'} title={upload}>
+            {/* The file input is visually hidden, so its label shows the focus ring. */}
+            <label
+              className={`${iconClass} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal-700`}
+              title={upload}
+            >
               <Upload size={14} />
               <input
                 type="file"

@@ -258,7 +258,7 @@ export const DeviceMenu: React.FC<DeviceMenuProps> = ({
                 value={customDevice}
                 onChange={e => setCustomDevice(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleAddCustom()}
-                className="w-full text-[11px] py-1.5 pl-2 pr-8 border border-slate-200 rounded-md focus:ring-2 focus:ring-medical-500/20 focus:border-medical-500 focus:outline-none transition-all"
+                className="w-full text-[11px] py-1.5 pl-2 pr-8 border border-slate-200 rounded-md transition-all"
                 placeholder="Otro dispositivo..."
               />
               {customDevice.trim() && (

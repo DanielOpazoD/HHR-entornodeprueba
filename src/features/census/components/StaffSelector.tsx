@@ -149,7 +149,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
     staffUsage?.[role],
     name => listedStaffPerson(name, staffIdentities, role)
   );
-  const selectClassName = `block py-0 pl-0.5 xl:pl-1 max-xl:tracking-tight ${groups.hidden.length ? 'pr-6' : 'pr-2.5 xl:pr-4'} border border-slate-200 hover:border-slate-300 text-[10px] focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 focus:outline-none rounded-md h-6 pointer-fine:h-[21px] ${config.selectWidthClass} appearance-none transition-colors`;
+  const selectClassName = `block py-0 pl-0.5 xl:pl-1 max-xl:tracking-tight ${groups.hidden.length ? 'pr-6' : 'pr-2.5 xl:pr-4'} border border-slate-200 hover:border-slate-300 text-[10px] rounded-md h-6 pointer-fine:h-[21px] ${config.selectWidthClass} appearance-none transition-colors`;
   const raw: Record<Shift, string[]> = { day: dayShift, night: nightShift };
 
   const renderShiftRow = (shift: Shift) => {

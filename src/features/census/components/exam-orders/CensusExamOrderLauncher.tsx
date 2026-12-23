@@ -87,7 +87,7 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
           <button
             type="button"
             onClick={openRequest}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             <FlaskConical size={14} aria-hidden="true" />
             Orden de exámenes
@@ -97,7 +97,7 @@ export const CensusExamOrderLauncher: React.FC<CensusExamOrderLauncherProps> = (
             onClick={clearExamOrderSelection}
             aria-label="Quitar la selección"
             title="Quitar la selección (Esc)"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
           >
             <X size={14} aria-hidden="true" />
           </button>

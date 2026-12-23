@@ -93,11 +93,10 @@ export const BedReasonDialog: React.FC<BedReasonDialogProps> = ({
           autoFocus
           type="text"
           maxLength={100}
+          aria-invalid={Boolean(error) || undefined}
           className={clsx(
-            'w-full rounded-lg border bg-white p-2 text-sm text-slate-700 shadow-sm transition-all focus:outline-none focus:ring-2',
-            error
-              ? 'border-red-300 focus:ring-red-100'
-              : 'border-slate-200 focus:border-medical-500 focus:ring-medical-500'
+            'w-full rounded-lg border bg-white p-2 text-sm text-slate-700 shadow-sm transition-all',
+            error ? 'border-red-300' : 'border-slate-200'
           )}
           placeholder="Ej: Mantención, Aislamiento…"
           value={reason}

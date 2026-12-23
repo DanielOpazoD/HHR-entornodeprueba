@@ -75,7 +75,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
                     value={testRecipient}
                     onChange={event => setTestRecipient(event.target.value)}
                     placeholder="correo.prueba@hospital.cl"
-                    className="mt-1 w-full rounded-lg border border-blue-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200"
+                    className="mt-1 w-full rounded-lg border border-blue-300 px-3 py-2 text-xs"
                   />
                 </label>
                 <p className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 font-semibold text-amber-800">
@@ -117,7 +117,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
               onChange={event => setManualRecipients(event.target.value)}
               placeholder="ejemplo1@hospital.cl; ejemplo2@hospital.cl"
               rows={3}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
             />
           </label>
         ) : null}
@@ -130,7 +130,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
             value={automaticMessage}
             onChange={event => setAutomaticMessage(event.target.value)}
             rows={8}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
           />
         </label>
 
@@ -143,7 +143,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
             onChange={event => setNote(event.target.value)}
             placeholder="Agregar antecedentes clínicos o contextuales…"
             rows={4}
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
           />
         </label>
 
