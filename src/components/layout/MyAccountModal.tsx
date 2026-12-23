@@ -1,4 +1,4 @@
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import clsx from 'clsx';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -57,10 +57,27 @@ export default function MyAccountModal({
   );
 
   const passwordForm = useNursingPasswordChange();
+  const passwordBusyRef = useRef(passwordForm.busy);
+  const activeTabRef = useRef(active);
+  const onCloseRef = useRef(onClose);
+
+  useLayoutEffect(() => {
+    passwordBusyRef.current = passwordForm.busy;
+    activeTabRef.current = active;
+    onCloseRef.current = onClose;
+  }, [passwordForm.busy, active, onClose]);
+
   // A password change in flight finishes here; closing would hide its outcome.
+  // Reading from refs ensures stale closures from in-flight async saves always see the latest state.
   const requestClose = useCallback(() => {
-    if (!passwordForm.busy) onClose();
-  }, [onClose, passwordForm.busy]);
+    if (!passwordBusyRef.current) onCloseRef.current();
+  }, []);
+
+  const requestProfileClose = useCallback(() => {
+    if (!passwordBusyRef.current && activeTabRef.current === 'profile') {
+      onCloseRef.current();
+    }
+  }, []);
 
   if (!active) return null;
 
@@ -80,7 +97,7 @@ export default function MyAccountModal({
             {...avatarActions}
             userLabel={userLabel}
             avatarUrl={avatarUrl}
-            onClose={requestClose}
+            onClose={requestProfileClose}
           />
         ) : null;
       case 'signature':

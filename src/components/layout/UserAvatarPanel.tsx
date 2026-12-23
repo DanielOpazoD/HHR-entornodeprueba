@@ -118,9 +118,11 @@ export const UserAvatarPanel: React.FC<UserAvatarPanelProps> = ({
     try {
       if (selectedPresetId) await onSelectPreset(selectedPresetId);
       else if (selectedFile) await onUpload(selectedFile);
+      if (!isMountedRef.current) return;
       clearSelection();
       onClose();
     } catch (uploadError) {
+      if (!isMountedRef.current) return;
       setError(uploadError instanceof Error ? uploadError.message : 'No se pudo guardar la foto.');
     }
   };
@@ -129,9 +131,11 @@ export const UserAvatarPanel: React.FC<UserAvatarPanelProps> = ({
     setError(null);
     try {
       await onRemove();
+      if (!isMountedRef.current) return;
       clearSelection();
       onClose();
     } catch (removeError) {
+      if (!isMountedRef.current) return;
       setError(removeError instanceof Error ? removeError.message : 'No se pudo eliminar la foto.');
     }
   };

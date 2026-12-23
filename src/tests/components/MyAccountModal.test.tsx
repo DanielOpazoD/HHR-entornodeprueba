@@ -214,6 +214,52 @@ describe('MyAccountModal', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('does not let a background photo save close the modal while changing password on another tab', async () => {
+    let finishPhoto!: () => void;
+    let finishPassword!: () => void;
+    const onSelectPreset = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishPhoto = resolve;
+        })
+    );
+    vi.mocked(establishNursingSession).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finishPassword = resolve;
+        })
+    );
+    const onClose = vi.fn();
+
+    render(
+      <MyAccountModal
+        userLabel="Enfermera"
+        avatarActions={{ ...avatarActions, onSelectPreset }}
+        isIndividualAccount
+        onClose={onClose}
+      />
+    );
+
+    const presetButtons = within(
+      screen.getByRole('group', { name: 'Íconos disponibles' })
+    ).getAllByRole('button');
+    fireEvent.click(presetButtons[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(onSelectPreset).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Clave' }));
+    fillPasswordChange();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar clave' }));
+    expect(screen.getByRole('button', { name: 'Cambiando…' })).toBeDisabled();
+
+    // Photo finishes while password change is still running: modal must remain open.
+    await act(async () => finishPhoto());
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => finishPassword());
+    expect(await screen.findByText(/Clave cambiada/)).toBeVisible();
+  });
+
   it('opens over the whole page, outside the navbar that would cut it off', () => {
     render(
       <nav style={{ transform: 'translateZ(0)' }} data-testid="navbar">
