@@ -99,7 +99,6 @@ export const PatientHistoryModal: React.FC<PatientHistoryModalProps> = ({
       title="Historial de Movimientos"
       icon={<Clock size={16} />}
       size="5xl"
-      variant="white"
       headerIconColor="text-blue-600"
     >
       <div className="space-y-4">

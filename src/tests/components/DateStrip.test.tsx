@@ -48,17 +48,23 @@ describe('DateStrip', () => {
 
   it('renders the same real controls synchronously while bootstrap makes the bar inert', () => {
     const { container, rerender } = render(
-      <DateStrip {...defaultProps} hideQuickActions isLoading onExportPDF={undefined} />
+      <DateStrip
+        {...defaultProps}
+        isLoading
+        onExportPDF={undefined}
+        onOpenPatientSearch={vi.fn()}
+      />
     );
     const bar = container.querySelector('[data-app-top-bar]');
     expect(bar).toHaveAttribute('inert');
     expect(bar).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByTitle('Enviar censo')).toBeVisible();
     expect(screen.getByTitle('Descargar Excel')).toBeVisible();
+    expect(screen.getByTitle('Buscar paciente (Ctrl+K)')).toBeVisible();
     expect(screen.getByText('Febrero')).toBeVisible();
     expect(screen.queryByTitle('Descargar PDF (rápido)')).not.toBeInTheDocument();
     const labels = screen.getAllByRole('button', { hidden: true }).map(button => button.outerHTML);
-    rerender(<DateStrip {...defaultProps} hideQuickActions onExportPDF={undefined} />);
+    rerender(<DateStrip {...defaultProps} onExportPDF={undefined} onOpenPatientSearch={vi.fn()} />);
     expect(bar).not.toHaveAttribute('inert');
     expect(bar).not.toHaveAttribute('aria-busy');
     expect(screen.getAllByRole('button').map(button => button.outerHTML)).toEqual(labels);
@@ -77,21 +83,56 @@ describe('DateStrip', () => {
     expect(screen.getAllByText('jue').length).toBeGreaterThan(0);
   });
 
-  it('places census options after the dates without duplicate quick actions', async () => {
+  it('shows one patient search in the census bar, after the dates and before census options', async () => {
+    const onOpenPatientSearch = vi.fn();
     render(
       <DateStrip
         {...defaultProps}
-        hideQuickActions
+        onOpenPatientSearch={onOpenPatientSearch}
         trailingActions={<button>Más opciones</button>}
       />
     );
     await screen.findByText('Febrero');
     const options = screen.getByRole('button', { name: 'Más opciones' });
+    const searches = screen.getAllByRole('button', { name: 'Buscar' });
+    expect(searches).toHaveLength(1);
+    const [search] = searches;
     expect(options.closest('[data-app-top-bar]')).not.toBeNull();
-    expect(
-      screen.getByText('9').compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    const divider = screen.getByTestId('date-strip-quick-actions-divider');
+    for (const [before, after] of [
+      [screen.getByText('9'), divider],
+      [divider, search],
+      [search, options],
+    ]) {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     expect(screen.queryByTitle('Bloqueo de camas')).not.toBeInTheDocument();
+    fireEvent.click(search);
+    expect(onOpenPatientSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('labels the search shortcut for this keyboard without adding it to the button name', () => {
+    const { rerender } = render(<DateStrip {...defaultProps} onOpenPatientSearch={vi.fn()} />);
+    const search = screen.getByRole('button', { name: 'Buscar' });
+    const hint = screen.getByTestId('patient-search-shortcut-hint');
+    expect(search).toHaveAttribute('title', 'Buscar paciente (Ctrl+K)');
+    expect(search).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    expect(hint).toHaveTextContent('Ctrl K');
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
+    // Narrow bars keep their width for the days: the hint only shows from xl up.
+    expect(hint).toHaveClass('hidden', 'xl:inline-flex');
+
+    const platform = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    try {
+      rerender(<DateStrip {...defaultProps} onOpenPatientSearch={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Buscar' })).toHaveAttribute(
+        'title',
+        'Buscar paciente (⌘K)'
+      );
+      expect(screen.getByTestId('patient-search-shortcut-hint')).toHaveTextContent('⌘K');
+    } finally {
+      platform.mockRestore();
+    }
   });
 
   it('renders clinical action buttons for admin in CENSUS module', async () => {

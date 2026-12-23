@@ -41,7 +41,6 @@ export const ClinicalAlertsModal: React.FC<ClinicalAlertsModalProps> = ({
       icon={<AlertTriangle size={18} />}
       headerIconColor="text-amber-600"
       size="md"
-      variant="white"
       dataModule="census-clinical-alerts"
     >
       <ul className="divide-y divide-slate-100">

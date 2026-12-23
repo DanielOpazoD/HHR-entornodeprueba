@@ -48,7 +48,6 @@ export const DemographicsModal: React.FC<DemographicsModalProps> = props => {
       icon={<User size={18} />}
       size="2xl"
       headerIconColor="text-teal-700"
-      variant="white"
       closeOnBackdrop={false}
       bodyClassName="p-4 space-y-3 max-h-[86vh] overflow-y-auto"
     >

@@ -191,7 +191,6 @@ const SyslabResultsViewerModal: React.FC<
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      variant="white"
       size={shellModel.modalSize}
       dataModule="laboratory"
       dataTestId="lab-results-viewer-modal"

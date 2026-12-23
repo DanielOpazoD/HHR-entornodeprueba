@@ -251,7 +251,6 @@ export const StaffShiftDetailsModal: React.FC<StaffShiftDetailsModalProps> = ({
       icon={<Clock3 size={18} />}
       headerIconColor="text-teal-700"
       size="3xl"
-      variant="white"
       bodyClassName="space-y-3 bg-slate-50/60 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">

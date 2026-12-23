@@ -283,7 +283,6 @@ export const BootstrapRouteChrome: React.FC<{
           {renderDateStrip && (
             <DateStrip
               isLoading
-              hideQuickActions={canUseCensusChromeActions}
               trailingActions={
                 canUseCensusChromeActions ? <CensusToolbarLoadingActions /> : undefined
               }

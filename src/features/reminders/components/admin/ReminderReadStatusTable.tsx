@@ -32,7 +32,6 @@ export const ReminderReadStatusTable: React.FC<ReminderReadStatusTableProps> = (
       icon={<BellRing size={20} />}
       headerIconColor="text-sky-600"
       size="xl"
-      variant="white"
     >
       {loading ? (
         <div className="py-10 text-center text-sm font-semibold text-slate-500">Cargando...</div>

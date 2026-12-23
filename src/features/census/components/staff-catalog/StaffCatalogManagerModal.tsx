@@ -142,7 +142,6 @@ export const StaffCatalogManagerModal: React.FC<StaffCatalogManagerModalProps> =
       title={config.title}
       icon={<Users size={18} />}
       size="md"
-      variant="white"
       headerIconColor={config.headerIconColor}
     >
       <div className="space-y-4">

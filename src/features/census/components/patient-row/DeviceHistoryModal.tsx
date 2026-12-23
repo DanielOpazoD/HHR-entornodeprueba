@@ -48,7 +48,6 @@ export const DeviceHistoryModal: React.FC<DeviceHistoryModalProps> = ({
       onClose={onClose}
       title={`Historial de dispositivos — ${patientName}`}
       size="lg"
-      variant="white"
     >
       <div className="flex flex-col min-h-[400px] max-h-[600px]">
         {/* Minimalist Header */}

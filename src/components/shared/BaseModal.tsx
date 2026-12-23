@@ -56,8 +56,6 @@ export interface BaseModalProps {
   closeOnBackdrop?: boolean;
   showCloseButton?: boolean;
   headerIconColor?: string;
-  /** @deprecated The surface is always white; kept until callers drop the prop. */
-  variant?: 'white';
   printable?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   headerActions?: React.ReactNode;

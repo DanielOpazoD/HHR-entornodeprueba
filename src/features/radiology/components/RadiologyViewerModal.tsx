@@ -365,7 +365,6 @@ export const RadiologyViewerModal: React.FC<RadiologyViewerModalProps> = ({
         isOpen={isOpen}
         backdropZIndex={LAYER_Z_INDEX.modal}
         onClose={onClose}
-        variant="white"
         size="3xl"
         className="!rounded-2xl ring-1 ring-black/[0.03]"
         bodyClassName="max-h-[85vh] overflow-y-auto px-5 py-4"

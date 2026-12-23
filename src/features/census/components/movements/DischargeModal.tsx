@@ -85,7 +85,6 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
       icon={<LogOut size={16} />}
       size="md"
       headerIconColor="text-teal-700"
-      variant="white"
     >
       <div className="space-y-5">
         {!isEditing && (

@@ -508,6 +508,12 @@ describe('SummaryCard', () => {
         expect(zeros.length).toBeGreaterThanOrEqual(4);
       });
 
+      it('hides Cunas when totalCribsUsed is zero', () => {
+        render(<CombinedSummaryCard stats={{ ...mockStats, totalCribsUsed: 0 }} />);
+        expect(screen.queryByText('Cunas')).not.toBeInTheDocument();
+        expect(screen.getByText('Bloq.').nextElementSibling).toHaveTextContent('2');
+      });
+
       it('excludes nested discharges and separates live Altas from Fallecidos consistently with Excel', () => {
         const discharges = [
           asDischarge({ status: 'Vivo' }),

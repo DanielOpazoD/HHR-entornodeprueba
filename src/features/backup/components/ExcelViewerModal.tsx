@@ -90,7 +90,6 @@ export const ExcelViewerModal: React.FC<ExcelViewerModalProps> = ({
       }
       icon={<FileSpreadsheet size={20} />}
       size="full"
-      variant="white"
       headerIconColor="text-emerald-600"
       headerActions={
         canDownload &&

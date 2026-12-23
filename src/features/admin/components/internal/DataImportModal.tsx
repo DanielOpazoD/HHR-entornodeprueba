@@ -91,7 +91,6 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClos
       title="Importar Respaldo"
       icon={<Upload size={20} />}
       size="lg"
-      variant="white"
       headerIconColor="text-indigo-600"
     >
       <div className="space-y-6">

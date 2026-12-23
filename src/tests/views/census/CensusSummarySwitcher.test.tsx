@@ -38,6 +38,22 @@ describe('Census summary toggle', () => {
     }
   });
 
+  it('hides Cunas when zero while keeping Bloq. visible at zero', () => {
+    const stats = {
+      ...DataFactory.createMockStatistics(),
+      occupiedBeds: 12,
+      blockedBeds: 0,
+      serviceCapacity: 18,
+      availableCapacity: 6,
+      totalCribsUsed: 0,
+    };
+    render(<CensusSummarySwitcher date="2026-08-31" stats={stats} />);
+    expect(screen.queryByText('Cunas')).not.toBeInTheDocument();
+    expect(screen.getByText('Bloq.').nextElementSibling).toHaveTextContent('0');
+    expect(screen.getByText('Ocu.').nextElementSibling).toHaveTextContent('12');
+    expect(screen.getByText('Lib.').nextElementSibling).toHaveTextContent('6');
+  });
+
   it.each([
     [-1, 'Exceso', 1],
     [0, 'Lib.', 0],

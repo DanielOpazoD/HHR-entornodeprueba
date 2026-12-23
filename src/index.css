@@ -194,6 +194,41 @@
   }
 }
 
+/* Menú «⋯» del censo: cada dueño trae su botón con clases de barra y aquí se leen como lista.
+   Sin capa, para ganar a las utilidades sin !important. Color y estado deshabilitado siguen
+   siendo de cada entrada. */
+[data-census-options-panel] [data-census-menu-action] {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 2rem;
+  justify-content: flex-start;
+  border: 0;
+  background-color: transparent;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+[data-census-options-panel] [data-census-menu-action] > span {
+  display: inline;
+}
+
+[data-census-options-panel] [data-census-menu-action]:not(:disabled):hover {
+  background-color: var(--color-slate-50);
+}
+
+[data-census-options-panel] [data-census-menu-action]:focus-visible {
+  background-color: var(--color-teal-50);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* Una sección sin entradas para este perfil, o aún sin cargar, no deja su encabezado huérfano. */
+[data-census-options-panel] [data-census-menu-section]:not(:has([data-census-menu-action])) {
+  display: none;
+}
+
 /* Hide calendar icon on date inputs by default */
 .hide-calendar-icon::-webkit-calendar-picker-indicator {
   opacity: 0;

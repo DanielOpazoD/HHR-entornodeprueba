@@ -49,7 +49,6 @@ export const ExalabResultsViewerModal = ({
     <BaseModal
       isOpen
       onClose={onClose}
-      variant="white"
       size="full"
       dataModule="laboratory"
       dataTestId="exalab-results-viewer-modal"

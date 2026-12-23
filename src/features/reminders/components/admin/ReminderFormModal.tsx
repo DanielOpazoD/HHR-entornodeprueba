@@ -104,7 +104,6 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
       icon={<BellRing size={20} />}
       headerIconColor="text-sky-600"
       size="3xl"
-      variant="white"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="grid gap-4 md:grid-cols-2">

@@ -227,7 +227,6 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
       }
       icon={<RefreshCw size={16} />}
       size="xl"
-      variant="white"
       headerIconColor="text-teal-700"
       bodyClassName="flex min-h-0 max-h-[min(75dvh,calc(100dvh-8rem))] flex-col !overflow-hidden"
       dataModule="rayen-import"

@@ -197,7 +197,6 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       icon={<Share2 size={16} />}
       size="xl"
       headerIconColor="text-teal-700"
-      variant="white"
       bodyClassName="transfer-entry p-4 sm:p-5"
     >
       <div className="space-y-4">

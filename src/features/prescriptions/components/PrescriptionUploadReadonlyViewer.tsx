@@ -78,7 +78,6 @@ export const PrescriptionUploadReadonlyViewer: React.FC<PrescriptionUploadReadon
         title="Recetas subidas"
         icon={<Eye size={18} />}
         size="2xl"
-        variant="white"
         bodyClassName="p-0"
         dataTestId="prescription-upload-readonly-viewer"
       >

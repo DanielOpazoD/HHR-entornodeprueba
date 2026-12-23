@@ -184,7 +184,6 @@ export const RayenSyncHistoryModal: React.FC<RayenSyncHistoryModalProps> = ({
       size="xl"
       className="[&>div:first-child]:py-2.5"
       bodyClassName="px-4"
-      variant="white"
       headerIconColor="text-teal-700"
       dataModule="rayen-import"
       dataTestId="rayen-sync-history-modal"

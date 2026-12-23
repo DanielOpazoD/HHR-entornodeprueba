@@ -35,7 +35,6 @@ export const DeviceRetireModal: React.FC<DeviceRetireModalProps> = ({
       title={`Retirar dispositivo`}
       icon={<XCircle size={18} />}
       size="sm"
-      variant="white"
       headerIconColor="text-red-600"
     >
       <div className="space-y-4">
