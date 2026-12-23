@@ -403,7 +403,7 @@ describe('EmptyBedRow', () => {
       expect(onActivate).not.toHaveBeenCalled();
 
       const addButton = screen.getByRole('button', { name: /agregar paciente/i });
-      expect(addButton).toHaveClass('opacity-0', 'group-hover:opacity-100', 'focus:opacity-100');
+      expect(addButton).toHaveClass('hhr-reveal');
       fireEvent.click(addButton);
       expect(onActivate).toHaveBeenCalledTimes(1);
       expect(onActivate).toHaveBeenCalledWith('R4');

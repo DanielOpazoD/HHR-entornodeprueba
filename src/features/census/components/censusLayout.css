@@ -224,10 +224,6 @@
     box-shadow: 0 0 0 2px #6ee7b7;
   }
 
-  .census-identity-details .text-slate-400 {
-    color: #64748b;
-  }
-
   .census-toolbar .census-toolbar-card,
   .census-toolbar [data-testid='rayen-operations-bar'],
   .census-toolbar [data-testid='rayen-operations-loading'] {

@@ -55,11 +55,15 @@ export const ClinicalAlertsViewCell: React.FC<BaseCellProps> = ({ data, isEmpty 
             </span>
           ))}
           {hidden > 0 && (
-            <span className="block text-[9px] font-semibold text-amber-700">+{hidden} más</span>
+            <span className="block text-clinical-2xs font-semibold text-amber-700">
+              +{hidden} más
+            </span>
           )}
         </button>
       ) : (
-        !isEmpty && <div className="text-center text-[9px] text-slate-300 select-none">—</div>
+        !isEmpty && (
+          <div className="text-center text-clinical-2xs text-slate-400 select-none">—</div>
+        )
       )}
       {isOpen && (
         <ClinicalAlertsDetail

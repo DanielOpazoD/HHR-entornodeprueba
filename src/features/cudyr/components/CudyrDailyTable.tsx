@@ -88,10 +88,10 @@ export const CudyrDailyTable = ({
                 >
                   {row.patientName}
                 </td>
-                <td className="px-2 py-0.5 tabular-nums text-blue-700">
+                <td className="px-2 py-0.5 tabular-nums text-slate-700">
                   {row.evaluation?.dependencyScore ?? '—'}
                 </td>
-                <td className="px-2 py-0.5 tabular-nums text-rose-700">
+                <td className="px-2 py-0.5 tabular-nums text-slate-700">
                   {row.evaluation?.riskScore ?? '—'}
                 </td>
                 <td className="px-2 py-0.5">

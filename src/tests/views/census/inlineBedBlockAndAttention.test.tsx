@@ -88,6 +88,88 @@ describe('inline bed blocking and calm attention bar', () => {
     expect(onUnblockBed).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps Enter to save, Escape to cancel and the validation error inline in the shared editor', () => {
+    const onBlockBed = vi.fn();
+    const parentKeyDown = vi.fn();
+    const regularBed = BEDS.find(b => b.id === 'R2')!;
+
+    render(
+      <div onKeyDown={parentKeyDown}>
+        <table>
+          <tbody>
+            <EmptyBedRow
+              bed={regularBed}
+              columns={DEFAULT_COLUMN_WIDTHS}
+              visibleColumnCount={10}
+              onActivate={vi.fn()}
+              onBlockBed={onBlockBed}
+            />
+          </tbody>
+        </table>
+      </div>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bloquear cama R2' }));
+    const field = screen.getByRole('textbox', { name: 'Motivo de bloqueo para cama R2' });
+    expect(field).toHaveFocus();
+
+    fireEvent.keyDown(field, { key: 'Enter' });
+    const requiredMessage = 'El motivo es requerido para bloquear una cama';
+    expect(screen.getByRole('alert')).toHaveTextContent(requiredMessage);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(requiredMessage);
+
+    fireEvent.change(field, { target: { value: 'Aislamiento' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(parentKeyDown).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }));
+    expect(onBlockBed).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bloquear cama R2' }));
+    const reopened = screen.getByRole('textbox', { name: 'Motivo de bloqueo para cama R2' });
+    expect(reopened).toHaveValue('');
+    fireEvent.change(reopened, { target: { value: '  Mantención  ' } });
+    fireEvent.keyDown(reopened, { key: 'Enter' });
+    expect(onBlockBed).toHaveBeenCalledWith('R2', 'Mantención');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('shows one plain blocked label with its actions behind the shared reveal', () => {
+    const onUpdateBlockedReason = vi.fn();
+    const blockedCell = (blockedReason?: string) => (
+      <table>
+        <tbody>
+          <tr>
+            <PatientMainRowBlockedCell
+              bedName="R1"
+              blockedReason={blockedReason}
+              canEdit
+              onUpdateBlockedReason={onUpdateBlockedReason}
+              onUnblockBed={vi.fn()}
+            />
+          </tr>
+        </tbody>
+      </table>
+    );
+    const { rerender } = render(blockedCell('Mantención'));
+
+    expect(screen.getByText('Bloqueada · Mantención')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desbloquear cama R1' }).parentElement).toHaveClass(
+      'hhr-reveal'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar motivo de bloqueo de cama R1' }));
+    const field = screen.getByRole('textbox', { name: 'Editar motivo de bloqueo de cama R1' });
+    expect(field).toHaveValue('Mantención');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onUpdateBlockedReason).not.toHaveBeenCalled();
+    expect(screen.getByText('Bloqueada · Mantención')).toBeInTheDocument();
+
+    rerender(blockedCell('  '));
+    expect(screen.getByText('Bloqueada')).toBeInTheDocument();
+  });
+
   it('never unblocks a bed concurrently blocked by another user when an explicit reason is given', () => {
     const record = DataFactory.createMockDailyRecord('2026-07-01', {
       beds: {

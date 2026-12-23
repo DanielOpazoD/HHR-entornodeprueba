@@ -164,6 +164,24 @@
     border-color: #b91c1c;
   }
 
+  /* Secondary row actions: quiet at rest, shown while their `.group` is hovered or holds focus.
+     Opacity only, so they keep their place, stay focusable and remain clickable. */
+  .hhr-reveal {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+  .group:hover .hhr-reveal,
+  .group:focus-within .hhr-reveal,
+  .hhr-reveal:focus-visible {
+    opacity: 1;
+  }
+  /* Touch screens have no hover, so the actions stay visible there; print keeps the resting state. */
+  @media screen and (hover: none) {
+    .hhr-reveal {
+      opacity: 1;
+    }
+  }
+
   @media (pointer: coarse) {
     .hhr-button,
     .clinical-form-button,

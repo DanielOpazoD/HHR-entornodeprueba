@@ -300,8 +300,7 @@ describe('PatientRow layout and actions', () => {
       </table>
     );
 
-    expect(screen.getByText(/Cama Bloqueada/i)).toBeInTheDocument();
-    expect(screen.getByText(/\(Mantenimiento\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Bloqueada · Mantenimiento')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Juan Pérez')).not.toBeInTheDocument();
   });
 

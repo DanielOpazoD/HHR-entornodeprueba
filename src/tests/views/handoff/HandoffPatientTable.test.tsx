@@ -70,8 +70,7 @@ describe('HandoffPatientTable', () => {
 
     render(<HandoffPatientTable {...defaultProps} record={blockedRecord} />);
 
-    expect(screen.getByText('BLOQUEADA:')).toBeInTheDocument();
-    expect(screen.getByText(/Aislamiento/)).toBeInTheDocument();
+    expect(screen.getByText('Bloqueada · Aislamiento')).toBeInTheDocument();
     expect(screen.getByText('Paciente visible')).toBeInTheDocument();
   });
   it('uses the same visibility decision for the rows and empty shift message', () => {

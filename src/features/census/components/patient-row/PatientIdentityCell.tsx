@@ -78,7 +78,7 @@ function PatientDocument({
     return (
       <>
         <span className={textClass}>{value}</span>
-        <span className="text-[9px] font-bold text-slate-400" title="Documento pasaporte">
+        <span className="font-bold" title="Documento pasaporte">
           PAS
         </span>
       </>
@@ -288,7 +288,7 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 className="pointer-events-none absolute left-0 top-0 h-px w-px border-0 opacity-0"
               />
               <span
-                className={clsx('min-w-0 break-words leading-4', !fullName && 'text-slate-400')}
+                className={clsx('min-w-0 break-words leading-4', !fullName && 'text-slate-500')}
               >
                 {displayName || (isSubRow ? 'Nombre RN / Niño' : 'Nombre Paciente')}
               </span>
@@ -306,11 +306,11 @@ export const PatientIdentityCell: React.FC<PatientIdentityCellProps> = ({
                 invalid={hasRutError}
               />
             ) : (
-              !admissionShort && <span className="italic text-slate-300">Sin documento</span>
+              !admissionShort && <span className="italic">Sin documento</span>
             )}
             {admissionShort && (
               <span
-                className="flex shrink-0 items-center gap-0.5 tabular-nums text-slate-400"
+                className="flex shrink-0 items-center gap-0.5 tabular-nums"
                 title={admissionDetail}
                 aria-label={admissionDetail}
               >
@@ -371,17 +371,14 @@ function TreatingPhysician({
   const name = physician.name.trim();
   if (!name) return null;
   return (
-    <span className="group/physician inline-flex min-w-0 items-center gap-0.5">
-      <span
-        className="max-w-28 truncate text-[9px] font-medium text-slate-400"
-        title={`Médico tratante: ${name}`}
-      >
+    <span className="group inline-flex min-w-0 items-center gap-0.5">
+      <span className="max-w-28 truncate font-medium" title={`Médico tratante: ${name}`}>
         · {name}
       </span>
       {onMultipleUpdate && data.clinicalEpisodeId?.trim() && (
         <button
           type="button"
-          className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 group-hover/physician:opacity-100"
+          className="hhr-reveal rounded p-0.5 text-slate-500 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
           aria-label={`Quitar médico tratante ${name}`}
           title={`Quitar médico tratante ${name}`}
           onClick={() =>
