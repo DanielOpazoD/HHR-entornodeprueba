@@ -11,8 +11,12 @@ import {
   GLYCEMIA_LOG_MAX_COLUMNS,
   GLYCEMIA_LOG_MAX_ROWS,
   GLYCEMIA_LOG_TITLE,
+  hasGlycemiaLogClinicalData,
+  hasGlycemiaLogIdentity,
+  hasGlycemiaLogIdentityConflict,
   hasGlycemiaLogPatientData,
   type GlycemiaLog,
+  type GlycemiaLogIdentity,
 } from '../../domain/glycemiaLog';
 import { printHtmlDocument } from '../../services/printHtmlDocument';
 import { useClinicalFormPatients, useClinicalFormSession } from './forms/useClinicalFormSession';
@@ -33,14 +37,37 @@ type EditorProps = Omit<ToolComponentProps, 'patients'> & {
   patients: ReadonlyArray<ClinicalFormPatientOption>;
 };
 
+interface EditorState {
+  log: GlycemiaLog;
+  clinicalIdentity: GlycemiaLogIdentity | null;
+}
+
+const createInitialEditorState = (): EditorState => ({
+  log: emptyGlycemiaLog(),
+  clinicalIdentity: null,
+});
+
+const applyClinicalLog = (previous: EditorState, nextLog: GlycemiaLog): EditorState => {
+  if (!hasGlycemiaLogClinicalData(nextLog)) {
+    return { log: nextLog, clinicalIdentity: null };
+  }
+  const clinicalIdentity =
+    previous.clinicalIdentity ??
+    (hasGlycemiaLogIdentity(nextLog)
+      ? { patientName: nextLog.patientName, rut: nextLog.rut }
+      : null);
+  return { log: nextLog, clinicalIdentity };
+};
+
 const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, onDirtyChange }) => {
-  const [log, setLog] = useState(emptyGlycemiaLog);
+  const [{ log, clinicalIdentity }, setEditorState] = useState(createInitialEditorState);
   const [selectedKey, setSelectedKey] = useState('');
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [printBlocked, setPrintBlocked] = useState(false);
   const [rowInput, setRowInput] = useState(String(GLYCEMIA_LOG_DEFAULT_ROWS));
   const nextColumnId = useRef(0);
   const patientData = hasGlycemiaLogPatientData(log);
+  const hasClinicalData = hasGlycemiaLogClinicalData(log);
   const dirty =
     patientData ||
     log.showGoals ||
@@ -49,25 +76,58 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
   const rowCount = Number(rowInput);
   const validRowCount =
     Number.isInteger(rowCount) && rowCount >= 1 && rowCount <= GLYCEMIA_LOG_MAX_ROWS;
-  const sourceMissing = Boolean(
-    selectedKey && !patients.some(patient => patient.key === selectedKey)
+  const selectedPatient = selectedKey
+    ? patients.find(patient => patient.key === selectedKey)
+    : undefined;
+  const sourceMissing = Boolean(selectedKey && !selectedPatient);
+  const selectedPatientIdentity = selectedPatient
+    ? {
+        patientName: String(selectedPatient.values.paciente_nombre_completo ?? ''),
+        rut: String(selectedPatient.values.paciente_rut ?? ''),
+      }
+    : null;
+  const identityConflict = Boolean(
+    clinicalIdentity && hasClinicalData && hasGlycemiaLogIdentityConflict(clinicalIdentity, log)
   );
   useToolDirtyGuard(dirty, onDirtyChange);
 
-  const update = <K extends keyof GlycemiaLog>(key: K, value: GlycemiaLog[K]) =>
-    setLog(previous => ({ ...previous, [key]: value }));
+  const updateIdentity = (key: 'patientName' | 'rut', value: string) => {
+    const nextLog = { ...log, [key]: value };
+    setEditorState(previous => ({ ...previous, log: { ...previous.log, [key]: value } }));
+    if (
+      !hasClinicalData &&
+      selectedPatientIdentity &&
+      hasGlycemiaLogIdentityConflict(selectedPatientIdentity, nextLog)
+    ) {
+      setSelectedKey('');
+    }
+  };
+
+  const updateClinical = <K extends 'insulinotherapy' | 'goals' | 'notes'>(
+    key: K,
+    value: GlycemiaLog[K]
+  ) => setEditorState(previous => applyClinicalLog(previous, { ...previous.log, [key]: value }));
+
+  const updateLayout = <K extends 'columns' | 'rowCount' | 'showGoals'>(
+    key: K,
+    value: GlycemiaLog[K]
+  ) => setEditorState(previous => ({ ...previous, log: { ...previous.log, [key]: value } }));
 
   const selectPatient = (key: string) => {
     const patient = patients.find(option => option.key === key);
     if (key && !patient) return;
-    setLog(previous => ({
-      ...previous,
-      ...emptyGlycemiaLogPatient(),
-      patientName: String(patient?.values.paciente_nombre_completo ?? ''),
-      rut: String(patient?.values.paciente_rut ?? ''),
+    setEditorState(previous => ({
+      log: {
+        ...previous.log,
+        ...emptyGlycemiaLogPatient(),
+        patientName: String(patient?.values.paciente_nombre_completo ?? ''),
+        rut: String(patient?.values.paciente_rut ?? ''),
+      },
+      clinicalIdentity: null,
     }));
     setSelectedKey(key);
     setPendingKey(null);
+    setPrintBlocked(false);
   };
   const requestPatient = (key: string) => {
     if (key === selectedKey) return;
@@ -75,22 +135,85 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
     else selectPatient(key);
   };
 
+  const startFreshWithCurrentIdentity = () => {
+    setEditorState(previous => ({
+      log: {
+        ...previous.log,
+        ...emptyGlycemiaLogPatient(),
+        patientName: previous.log.patientName,
+        rut: previous.log.rut,
+      },
+      clinicalIdentity: null,
+    }));
+    setSelectedKey('');
+    setPendingKey(null);
+    setPrintBlocked(false);
+  };
+
+  const restoreClinicalIdentity = () => {
+    setEditorState(previous =>
+      previous.clinicalIdentity
+        ? {
+            ...previous,
+            log: {
+              ...previous.log,
+              patientName: previous.clinicalIdentity.patientName,
+              rut: previous.clinicalIdentity.rut,
+            },
+          }
+        : previous
+    );
+  };
+
+  const confirmSamePerson = () => {
+    if (!hasGlycemiaLogIdentity(log)) return;
+    setEditorState(previous => ({
+      ...previous,
+      clinicalIdentity: {
+        patientName: previous.log.patientName,
+        rut: previous.log.rut,
+      },
+    }));
+    if (selectedPatientIdentity && hasGlycemiaLogIdentityConflict(selectedPatientIdentity, log)) {
+      setSelectedKey('');
+    }
+  };
+
   const addColumn = () => {
     const id = `custom-${++nextColumnId.current}`;
-    setLog(previous => ({
+    setEditorState(previous => ({
       ...previous,
-      columns: [...previous.columns, { id, label: 'Nuevo control' }],
+      log: {
+        ...previous.log,
+        columns: [...previous.log.columns, { id, label: 'Nuevo control' }],
+      },
     }));
   };
   const updateReading = (row: number, column: string, value: string) => {
-    setLog(previous => ({
-      ...previous,
-      readings: { ...previous.readings, [row]: { ...previous.readings[row], [column]: value } },
-    }));
+    setEditorState(previous =>
+      applyClinicalLog(previous, {
+        ...previous.log,
+        readings: {
+          ...previous.log.readings,
+          [row]: { ...previous.log.readings[row], [column]: value },
+        },
+      })
+    );
   };
-  const print = () =>
+  const canPrint = validRowCount && !sourceMissing && pendingKey === null && !identityConflict;
+  const print = () => {
+    if (!canPrint) return;
     setPrintBlocked(printHtmlDocument(buildGlycemiaLogDocument(log)) === 'blocked');
-  const canPrint = validRowCount && !sourceMissing && pendingKey === null;
+    if (hasClinicalData && hasGlycemiaLogIdentity(log)) {
+      setEditorState(previous => ({
+        ...previous,
+        clinicalIdentity: {
+          patientName: previous.log.patientName,
+          rut: previous.log.rut,
+        },
+      }));
+    }
+  };
 
   return (
     <ToolFrame
@@ -167,21 +290,66 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
               id="glycemia-name"
               label="Nombre y apellidos"
               value={log.patientName}
-              onChange={value => update('patientName', value)}
+              onChange={value => updateIdentity('patientName', value)}
             />
           </div>
           <TextField
             id="glycemia-rut"
             label="RUT"
             value={log.rut}
-            onChange={value => update('rut', value)}
+            onChange={value => updateIdentity('rut', value)}
           />
+          {identityConflict && pendingKey === null && (
+            <div
+              role="alert"
+              className="rounded border border-amber-300 bg-amber-50 p-3 text-amber-950 sm:col-span-3"
+            >
+              <p className="text-sm font-semibold">
+                La identificación cambió con datos clínicos cargados
+              </p>
+              <p className="mt-1 text-xs">
+                Hay registros o indicaciones asociados a{' '}
+                <span className="font-semibold">
+                  {[clinicalIdentity?.patientName.trim(), clinicalIdentity?.rut.trim()]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                . Inicia una ficha sin datos previos o restaura la identidad anterior antes de
+                imprimir.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={buttonClassName('primary', 'sm')}
+                  onClick={startFreshWithCurrentIdentity}
+                >
+                  Iniciar ficha sin datos previos
+                </button>
+                <button
+                  type="button"
+                  className={buttonClassName('outline', 'sm')}
+                  onClick={restoreClinicalIdentity}
+                >
+                  Restaurar identidad anterior
+                </button>
+                {hasGlycemiaLogIdentity(log) && (
+                  <button
+                    type="button"
+                    className={buttonClassName('ghost', 'sm')}
+                    onClick={confirmSamePerson}
+                  >
+                    Es la misma persona
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="sm:col-span-3">
             <TextField
               id="glycemia-insulin"
               label="Dosis de insulinoterapia"
               value={log.insulinotherapy}
-              onChange={value => update('insulinotherapy', value)}
+              onChange={value => updateClinical('insulinotherapy', value)}
             />
           </div>
         </div>
@@ -189,7 +357,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
           <input
             type="checkbox"
             checked={log.showGoals}
-            onChange={event => update('showGoals', event.target.checked)}
+            onChange={event => updateLayout('showGoals', event.target.checked)}
           />{' '}
           Metas metabólicas
         </label>
@@ -201,7 +369,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
                 id={`glycemia-goal-${goal.id}`}
                 label={goal.label}
                 value={log.goals[goal.id] ?? ''}
-                onChange={value => update('goals', { ...log.goals, [goal.id]: value })}
+                onChange={value => updateClinical('goals', { ...log.goals, [goal.id]: value })}
               />
             ))}
           </div>
@@ -230,7 +398,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
                 setRowInput(value);
                 const count = Number(value);
                 if (Number.isInteger(count) && count >= 1 && count <= GLYCEMIA_LOG_MAX_ROWS)
-                  update('rowCount', count);
+                  updateLayout('rowCount', count);
               }}
             />
           </div>
@@ -266,7 +434,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
                         className="hhr-field min-w-0 flex-1 px-1 text-xs"
                         value={column.label}
                         onChange={event =>
-                          update(
+                          updateLayout(
                             'columns',
                             log.columns.map(item =>
                               item.id === column.id ? { ...item, label: event.target.value } : item
@@ -279,7 +447,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
                         className={buttonClassName('ghost', 'icon', 'shrink-0 text-slate-500')}
                         aria-label={`Eliminar columna ${column.label || index + 1}`}
                         onClick={() =>
-                          update(
+                          updateLayout(
                             'columns',
                             log.columns.filter(item => item.id !== column.id)
                           )
@@ -316,7 +484,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
                         className="w-full resize-y bg-transparent p-2 focus:bg-medical-50 focus:outline-medical-600"
                         rows={Math.min(log.rowCount, 8)}
                         value={log.notes}
-                        onChange={event => update('notes', event.target.value)}
+                        onChange={event => updateClinical('notes', event.target.value)}
                       />
                     </td>
                   )}

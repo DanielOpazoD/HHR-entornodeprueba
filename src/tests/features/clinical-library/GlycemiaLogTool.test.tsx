@@ -5,7 +5,10 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import type { PatientData } from '@/types/domain/patient';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
 import { buildGlycemiaLogDocument } from '@/features/clinical-library/controllers/glycemiaLogPrint';
-import { emptyGlycemiaLog } from '@/features/clinical-library/domain/glycemiaLog';
+import {
+  emptyGlycemiaLog,
+  hasGlycemiaLogIdentityConflict,
+} from '@/features/clinical-library/domain/glycemiaLog';
 import type { PrintableHtmlDocument } from '@/features/clinical-library/services/printHtmlDocument';
 
 const mocks = vi.hoisted(() => ({
@@ -157,5 +160,131 @@ describe('Glycemia log in Documentos', () => {
     expect(element.querySelectorAll('tbody tr')).toHaveLength(31);
     expect(element.querySelectorAll('.sheet')[1].textContent).toContain('Paciente manual');
     expect(element.querySelectorAll('tbody tr')[30].textContent).toContain('17/1290');
+  });
+
+  it('detects manual identity replacement while allowing non-conflicting typo fixes', () => {
+    const base = { patientName: 'JUAN PÉREZ', rut: '11.111.111-1' };
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'Juan Perez', rut: '11111111-1' })
+    ).toBe(false);
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'JUAN PEREZ SOTO', rut: '11.111.111-1' })
+    ).toBe(false);
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'JUAN PÉREZ', rut: '11.111.111-K' })
+    ).toBe(false);
+    expect(
+      hasGlycemiaLogIdentityConflict(
+        { patientName: 'CUNA SINTÉTICA', rut: '' },
+        { patientName: 'CUNA SINTÉTICA', rut: '33.333.333-3' }
+      )
+    ).toBe(false);
+    expect(hasGlycemiaLogIdentityConflict({ patientName: '', rut: '' }, base)).toBe(false);
+
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'MARÍA SOTO', rut: '22.222.222-2' })
+    ).toBe(true);
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'MARÍA SOTO', rut: '11.111.111-1' })
+    ).toBe(true);
+    expect(hasGlycemiaLogIdentityConflict(base, { patientName: '', rut: '' })).toBe(true);
+    expect(
+      hasGlycemiaLogIdentityConflict(
+        { patientName: 'CUNA SINTÉTICA', rut: '' },
+        { patientName: 'OTRA CUNA', rut: '33.333.333-3' }
+      )
+    ).toBe(true);
+  });
+
+  it('blocks printing on manual identity replacement without freezing inputs and clears prior clinical data on fresh start', async () => {
+    const editor = await openLog();
+    const selector = editor.getByLabelText('Desde el censo');
+    choosePatient(selector, / — PACIENTE SINTÉTICO$/);
+    fireEvent.change(editor.getByLabelText('Dosis de insulinoterapia'), {
+      target: { value: 'NPH 14 U' },
+    });
+    fireEvent.click(editor.getByLabelText('Metas metabólicas'));
+    fireEvent.change(editor.getByLabelText('Hb glicosilada'), { target: { value: '< 7%' } });
+    fireEvent.change(editor.getByLabelText('Filas'), { target: { value: '31' } });
+    fireEvent.change(editor.getByLabelText('Glicemia ayuno, fila 31'), {
+      target: { value: '118' },
+    });
+    fireEvent.change(editor.getByLabelText('Notas'), { target: { value: 'Nota paciente A' } });
+
+    fireEvent.change(editor.getByLabelText('Nombre y apellidos'), {
+      target: { value: 'OTRO PACIENTE SINTÉTICO' },
+    });
+    fireEvent.change(editor.getByLabelText('RUT'), { target: { value: '22.222.222-2' } });
+
+    const printButton = editor.getByRole('button', { name: 'Imprimir' });
+    expect(printButton).toBeDisabled();
+    expect(editor.getByRole('alert')).toHaveTextContent('PACIENTE SINTÉTICO · 11.111.111-1');
+    expect(editor.getByLabelText('RUT')).toBeEnabled();
+
+    fireEvent.click(editor.getByRole('button', { name: 'Iniciar ficha sin datos previos' }));
+    expect(selector).toHaveValue('');
+    expect(printButton).toBeEnabled();
+    expect(editor.getByLabelText('Dosis de insulinoterapia')).toHaveValue('');
+    expect(editor.getByLabelText('Hb glicosilada')).toHaveValue('');
+    expect(editor.getByLabelText('Glicemia ayuno, fila 31')).toHaveValue('');
+    expect(editor.getByLabelText('Notas')).toHaveValue('');
+
+    fireEvent.click(printButton);
+    const printed = mocks.print.mock.calls[0][0];
+    const element = new DOMParser().parseFromString(printed.body, 'text/html');
+    expect(element.querySelectorAll('.sheet')).toHaveLength(2);
+    expect(printed.body).toContain('OTRO PACIENTE SINTÉTICO');
+    expect(printed.body).toContain('22.222.222-2');
+    expect(printed.body).not.toContain('NPH 14 U');
+    expect(printed.body).not.toContain('< 7%');
+    expect(printed.body).not.toContain('118');
+    expect(printed.body).not.toContain('Nota paciente A');
+  });
+
+  it('allows single-field typo fixes without friction, catches two-step replacement, and restores prior identity', async () => {
+    const editor = await openLog();
+    choosePatient(editor.getByLabelText('Desde el censo'), / — PACIENTE SINTÉTICO$/);
+    fireEvent.change(editor.getByLabelText('Glicemia ayuno, fila 1'), { target: { value: '132' } });
+
+    // Fixing an accent or adding a surname while RUT stays equal produces zero interruption.
+    fireEvent.change(editor.getByLabelText('Nombre y apellidos'), {
+      target: { value: 'PACIENTE SINTETICO SEGUNDO' },
+    });
+    expect(editor.queryByRole('alert')).not.toBeInTheDocument();
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
+
+    // Changing RUT next completes a two-step replacement and blocks printing.
+    fireEvent.change(editor.getByLabelText('RUT'), { target: { value: '22.222.222-2' } });
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeDisabled();
+
+    // Restoring identity recovers both fields and keeps clinical readings intact.
+    fireEvent.click(editor.getByRole('button', { name: 'Restaurar identidad anterior' }));
+    expect(editor.getByLabelText('Nombre y apellidos')).toHaveValue('PACIENTE SINTÉTICO');
+    expect(editor.getByLabelText('RUT')).toHaveValue('11.111.111-1');
+    expect(editor.getByLabelText('Glicemia ayuno, fila 1')).toHaveValue('132');
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
+  });
+
+  it('supports sole-identifier correction and protects printed anonymous drafts against later reuse', async () => {
+    const editor = await openLog();
+    // 1. Anonymous draft with clinical data can be identified and printed with zero friction.
+    fireEvent.change(editor.getByLabelText('Dosis de insulinoterapia'), {
+      target: { value: 'Glargina 18 U' },
+    });
+    fireEvent.change(editor.getByLabelText('Nombre y apellidos'), {
+      target: { value: 'RN DE PRUEBA' },
+    });
+    expect(editor.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(editor.getByRole('button', { name: 'Imprimir' }));
+    expect(mocks.print).toHaveBeenCalledTimes(1);
+
+    // 2. Editing the sole identifier after printing triggers the guard; confirming same person allows typo fixes.
+    fireEvent.change(editor.getByLabelText('Nombre y apellidos'), {
+      target: { value: 'RN DE PRUEBA CORREGIDO' },
+    });
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeDisabled();
+    fireEvent.click(editor.getByRole('button', { name: 'Es la misma persona' }));
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
+    expect(editor.getByLabelText('Dosis de insulinoterapia')).toHaveValue('Glargina 18 U');
   });
 });
