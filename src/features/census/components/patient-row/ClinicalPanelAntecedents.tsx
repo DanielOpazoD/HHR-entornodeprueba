@@ -69,7 +69,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
   const [olderError, setOlderError] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const hasSuccessfulResult = useRef(false);
-  const inFlight = useRef(false);
+  const inFlightController = useRef<AbortController | null>(null);
   const autoRecovery = useRef({ count: 0, lastAt: 0 });
   const olderRequest = useRef<AbortController | null>(null);
   const retryManually = (): void => {
@@ -99,7 +99,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       }
       nextRefreshAt = Date.now() + REFRESH_MS;
       refreshing = true;
-      inFlight.current = true;
+      inFlightController.current = controller;
       void requestClinicalAction(clinicalEpisodeId, 'list', undefined, controller.signal)
         .then(value => {
           if (controller.signal.aborted) return;
@@ -119,7 +119,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
         })
         .finally(() => {
           refreshing = false;
-          inFlight.current = false;
+          if (inFlightController.current === controller) inFlightController.current = null;
           schedule();
         });
     };
@@ -130,7 +130,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
       controller.abort();
-      inFlight.current = false;
+      if (inFlightController.current === controller) inFlightController.current = null;
       updateRefreshSchedule.current = () => undefined;
     };
   }, [clinicalEpisodeId, attempt]);
@@ -142,7 +142,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
   useEffect(() => {
     if (!inAntecedentError) return undefined;
     const tryRecover = (): void => {
-      if (document.visibilityState === 'hidden' || inFlight.current) return;
+      if (document.visibilityState === 'hidden' || inFlightController.current !== null) return;
       const now = Date.now();
       if (
         autoRecovery.current.count >= MAX_CONSECUTIVE_AUTO_RECOVERIES ||
