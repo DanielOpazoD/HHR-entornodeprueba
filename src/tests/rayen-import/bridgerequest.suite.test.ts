@@ -605,5 +605,62 @@ describe('clinicalPanelBridge', () => {
       expect(remove).toHaveBeenCalledTimes(2);
       expect(vi.getTimerCount()).toBe(0);
     });
+
+    it('retries once automatically on transient extension/backend panel errors and never retries auth failures', async () => {
+      const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+      const reply = (index: number, content: object) =>
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            source: window,
+            origin: window.location.origin,
+            data: {
+              type: RAYEN_CLINICAL_PANEL_RESULT_TYPE,
+              reqId: post.mock.calls[index][0].reqId,
+              ...content,
+            },
+          })
+        );
+
+      const transient = requestClinicalPanel('episode-transient', 30000);
+      expect(post).toHaveBeenCalledTimes(1);
+      reply(0, {
+        events: [],
+        error:
+          'Falló la descarga del panel clínico: plan de cuidados: HTTP 503 [HHR_PANEL_V1;care:failed:401ms]',
+      });
+      await vi.advanceTimersByTimeAsync(450);
+      expect(post).toHaveBeenCalledTimes(2);
+      reply(1, { events: [{ publishDatetime: '2026-12-23T12:00:00', evolutionResume: [] }] });
+      expect(await transient).toMatchObject({
+        error: undefined,
+        events: [{ publishDatetime: '2026-12-23T12:00:00' }],
+      });
+
+      // Document section retries both documentError and top-level transport error (e.g. closed SW channel).
+      const docClosedChannel = requestClinicalPanel('episode-doc', 30000, undefined, {
+        section: 'documents',
+      });
+      expect(post).toHaveBeenCalledTimes(3);
+      reply(2, {
+        events: [],
+        error: 'The message channel closed before a response was received',
+      });
+      await vi.advanceTimersByTimeAsync(450);
+      expect(post).toHaveBeenCalledTimes(4);
+      reply(3, { events: [], documents: [] });
+      expect(await docClosedChannel).toMatchObject({ documents: [] });
+
+      const expired = requestClinicalPanel('episode-expired', 30000);
+      expect(post).toHaveBeenCalledTimes(5);
+      reply(4, {
+        events: [],
+        error:
+          'Falló la descarga del panel clínico: plan de cuidados: HTTP 401 [HHR_PANEL_V1;care:failed:10ms]',
+      });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(post).toHaveBeenCalledTimes(5);
+      expect((await expired).error).toContain('HTTP 401');
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

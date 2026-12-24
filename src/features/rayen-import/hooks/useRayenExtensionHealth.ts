@@ -39,8 +39,8 @@ export interface RayenExtensionHealthRefreshOptions {
  */
 export const GESTION_CAMAS_MIN_REMAINING_SECONDS = 240;
 export const FICHA_MEDICO_MIN_REMAINING_SECONDS = 240;
-/** Dos latidos perdidos más un margen breve: el último verde deja de ser confiable. */
-export const RAYEN_EXTENSION_HEALTH_LEASE_MS = 150_000;
+/** Dos latidos perdidos (2 × 3 min) más un margen breve: el último verde deja de ser confiable. */
+export const RAYEN_EXTENSION_HEALTH_LEASE_MS = 420_000;
 /** Reintento activo tras una conexión caída, con espera creciente para no saturar. */
 export const RAYEN_EXTENSION_HEALTH_RECOVERY_BASE_DELAY_MS = 3_000;
 export const RAYEN_EXTENSION_HEALTH_RECOVERY_MAX_DELAY_MS = 30_000;

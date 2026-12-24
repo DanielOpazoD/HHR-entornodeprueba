@@ -8,10 +8,14 @@ import {
 import {
   parseClinicalPanel,
   requestClinicalPanel,
+  subscribeToRayenExtensionHealthPush,
   type ClinicalPanel,
   type RayenClinicalPanelResult,
   type RayenPatientDocument,
 } from '@/features/rayen-import/clinical-panel';
+
+const AUTO_RECOVERY_COOLDOWN_MS = 2_000;
+const MAX_CONSECUTIVE_AUTO_RECOVERIES = 3;
 
 export type PanelState =
   | { phase: 'loading' }
@@ -53,6 +57,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     documentState: { phase: 'loading' },
   });
   const pending = useRef<{ episode: string; controller: AbortController } | null>(null);
+  const autoRecovery = useRef({ count: 0, lastAt: 0 });
 
   const load = useCallback(() => {
     // Repeated clicks share the active read instead of launching overlapping snapshots.
@@ -69,6 +74,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
         if (pending.current !== request || request.controller.signal.aborted || !isSessionShown())
           return;
         const state = panelStateFrom(result);
+        if (state.phase === 'ready') autoRecovery.current = { count: 0, lastAt: 0 };
         recordDailyActionTiming('clinical_panel_ready', startedAt, state.phase === 'ready');
         setSnapshot({
           generation,
@@ -93,7 +99,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     return true;
   }, [clinicalEpisodeId, generation]);
 
-  const reload = useCallback(() => {
+  const triggerReload = useCallback(() => {
     if (load()) {
       setSnapshot({
         generation,
@@ -104,7 +110,13 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     }
   }, [clinicalEpisodeId, generation, load]);
 
+  const reload = useCallback(() => {
+    autoRecovery.current = { count: 0, lastAt: 0 };
+    triggerReload();
+  }, [triggerReload]);
+
   useEffect(() => {
+    autoRecovery.current = { count: 0, lastAt: 0 };
     load();
     return () => {
       pending.current?.controller.abort();
@@ -114,6 +126,39 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
 
   // Never expose the previous patient's text during the render before effect cleanup.
   const sameEpisode = snapshot.episode === clinicalEpisodeId && snapshot.generation === generation;
+  const inPanelError = sameEpisode && snapshot.state.phase === 'error';
+  // Automatically recover when Eloísa health reports ready, connectivity returns, or the tab regains visibility.
+  useEffect(() => {
+    if (!inPanelError) return undefined;
+    const tryRecover = (): void => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (
+        autoRecovery.current.count >= MAX_CONSECUTIVE_AUTO_RECOVERIES ||
+        now - autoRecovery.current.lastAt < AUTO_RECOVERY_COOLDOWN_MS
+      ) {
+        return;
+      }
+      autoRecovery.current = { count: autoRecovery.current.count + 1, lastAt: now };
+      triggerReload();
+    };
+    const unsubscribeHealth =
+      typeof subscribeToRayenExtensionHealthPush === 'function'
+        ? subscribeToRayenExtensionHealthPush(report => {
+            if (report.fichaMedico.status === 'ready') tryRecover();
+          })
+        : () => {};
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') tryRecover();
+    };
+    window.addEventListener('online', tryRecover);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      unsubscribeHealth();
+      window.removeEventListener('online', tryRecover);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [inPanelError, triggerReload]);
   const shouldReadDocuments =
     documentsOpen && sameEpisode && snapshot.documentState.phase === 'deferred';
   useEffect(() => {

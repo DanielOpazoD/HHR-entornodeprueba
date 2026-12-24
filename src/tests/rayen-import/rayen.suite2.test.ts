@@ -46,7 +46,10 @@ describe('rayenConnectionTimingContract', () => {
   const heartbeatSource = readExtensionSource('salud/health-worker-runtime.js');
 
   const healthProbeTimeoutMs = readNumericConstant(backgroundSource, 'HEALTH_PROBE_TIMEOUT_MS');
-  const heartbeatPeriodMinutes = readNumericConstant(heartbeatSource, 'periodMinutes');
+  const configuredPeriodMatch = backgroundSource.match(/periodMinutes\s*:\s*([\d_]+)/);
+  const heartbeatPeriodMinutes = configuredPeriodMatch
+    ? Number(configuredPeriodMatch[1].replace(/_/g, ''))
+    : readNumericConstant(heartbeatSource, 'periodMinutes');
   const heartbeatPeriodMs = heartbeatPeriodMinutes * 60_000;
 
   describe('contrato de tiempos de la conexión Eloísa', () => {

@@ -49,7 +49,100 @@ const decodeEntries = (raw: unknown): ClinicalAntecedentEntry[] | undefined => {
     }));
 };
 
-export const requestClinicalAction = (
+const READ_ONLY_ACTION_RETRY_OPS = new Set(['list', 'detail', 'urgency']);
+const TRANSIENT_ACTION_ERROR_RE =
+  /could not establish connection|receiving end does not exist|message (?:channel|port) closed|no se pudo conectar con la extensi[oó]n elo[ií]sa|failed to fetch|networkerror|load failed|\bhttp\s*(?:429|502|503|504)\b/i;
+
+const waitActionRetry = (ms: number, signal?: AbortSignal): Promise<boolean> => {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const finish = (completed: boolean) => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(completed);
+    };
+    const onAbort = () => {
+      clearTimeout(timer);
+      finish(false);
+    };
+    const timer = setTimeout(() => finish(true), ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+};
+
+const requestClinicalActionOnce = (
+  encId: string,
+  operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
+  entryId?: string,
+  signal?: AbortSignal,
+  beforeDate?: string
+): Promise<{ result: ClinicalActionResult; fromBridgeReply: boolean }> =>
+  requestViaBridgeChannel<{ result: ClinicalActionResult; fromBridgeReply: boolean }>({
+    prefix: 'clinical-action',
+    requestType: 'HHR_RAYEN_CLINICAL_ACTION_REQUEST',
+    resultType: 'HHR_RAYEN_CLINICAL_ACTION_RESULT',
+    payload: { encId, operation, entryId, beforeDate },
+    timeoutMs: 90_000,
+    signal,
+    onAbort: () => ({
+      result: { ok: false, error: 'Consulta cancelada.' },
+      fromBridgeReply: false,
+    }),
+    onTimeout: () => ({
+      result: {
+        ok: false,
+        error: 'La extensión no respondió a la consulta clínica. Revisa tu conexión con Eloísa.',
+      },
+      fromBridgeReply: false,
+    }),
+    onDispatchError: () => ({
+      result: { ok: false, error: 'No se pudo consultar la extensión Eloísa.' },
+      fromBridgeReply: false,
+    }),
+    mapResult: data => {
+      const detail = decodeClinicalAntecedentDetail(data.detail);
+      const invalidDetail = data.detail !== undefined && !detail;
+      return {
+        fromBridgeReply: true,
+        result: {
+          ok: data.ok === true && !invalidDetail,
+          opened: data.opened === true,
+          error:
+            typeof data.error === 'string'
+              ? data.error
+              : invalidDetail
+                ? 'El detalle clínico tiene un formato inválido. Actualiza la extensión y reintenta.'
+                : undefined,
+          entries: decodeEntries(data.entries),
+          detail,
+          auth: operation === 'dau' ? decodeClinicalDauAuth(data.auth) : undefined,
+          warnings: Array.isArray(data.warnings)
+            ? data.warnings.filter((value: unknown): value is string => typeof value === 'string')
+            : undefined,
+          unavailableSources: Array.isArray(data.unavailableSources)
+            ? data.unavailableSources.filter(
+                (value: unknown): value is 'Primaria' | 'Secundaria' =>
+                  value === 'Primaria' || value === 'Secundaria'
+              )
+            : undefined,
+          windowStart:
+            typeof data.windowStart === 'string' && /^\d{8}$/.test(data.windowStart)
+              ? data.windowStart
+              : undefined,
+          windowEnd:
+            typeof data.windowEnd === 'string' && /^\d{8}$/.test(data.windowEnd)
+              ? data.windowEnd
+              : undefined,
+          nextBeforeDate:
+            data.nextBeforeDate === null ||
+            (typeof data.nextBeforeDate === 'string' && /^\d{8}$/.test(data.nextBeforeDate))
+              ? data.nextBeforeDate
+              : undefined,
+        },
+      };
+    },
+  });
+
+export const requestClinicalAction = async (
   encId: string,
   operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
   entryId?: string,
@@ -57,66 +150,25 @@ export const requestClinicalAction = (
   beforeDate?: string
 ): Promise<ClinicalActionResult> => {
   if (typeof window === 'undefined' || !/^\d+$/.test(encId) || signal?.aborted) {
-    return Promise.resolve({
+    return {
       ok: false,
       error: 'Consulta clínica cancelada o episodio inválido.',
-    });
+    };
   }
-
-  return requestViaBridgeChannel<ClinicalActionResult>({
-    prefix: 'clinical-action',
-    requestType: 'HHR_RAYEN_CLINICAL_ACTION_REQUEST',
-    resultType: 'HHR_RAYEN_CLINICAL_ACTION_RESULT',
-    payload: { encId, operation, entryId, beforeDate },
-    timeoutMs: 90_000,
-    signal,
-    onAbort: () => ({ ok: false, error: 'Consulta cancelada.' }),
-    onTimeout: () => ({
-      ok: false,
-      error: 'La extensión no respondió a la consulta clínica. Revisa tu conexión con Eloísa.',
-    }),
-    onDispatchError: () => ({
-      ok: false,
-      error: 'No se pudo consultar la extensión Eloísa.',
-    }),
-    mapResult: data => {
-      const detail = decodeClinicalAntecedentDetail(data.detail);
-      const invalidDetail = data.detail !== undefined && !detail;
-      return {
-        ok: data.ok === true && !invalidDetail,
-        opened: data.opened === true,
-        error:
-          typeof data.error === 'string'
-            ? data.error
-            : invalidDetail
-              ? 'El detalle clínico tiene un formato inválido. Actualiza la extensión y reintenta.'
-              : undefined,
-        entries: decodeEntries(data.entries),
-        detail,
-        auth: operation === 'dau' ? decodeClinicalDauAuth(data.auth) : undefined,
-        warnings: Array.isArray(data.warnings)
-          ? data.warnings.filter((value: unknown): value is string => typeof value === 'string')
-          : undefined,
-        unavailableSources: Array.isArray(data.unavailableSources)
-          ? data.unavailableSources.filter(
-              (value: unknown): value is 'Primaria' | 'Secundaria' =>
-                value === 'Primaria' || value === 'Secundaria'
-            )
-          : undefined,
-        windowStart:
-          typeof data.windowStart === 'string' && /^\d{8}$/.test(data.windowStart)
-            ? data.windowStart
-            : undefined,
-        windowEnd:
-          typeof data.windowEnd === 'string' && /^\d{8}$/.test(data.windowEnd)
-            ? data.windowEnd
-            : undefined,
-        nextBeforeDate:
-          data.nextBeforeDate === null ||
-          (typeof data.nextBeforeDate === 'string' && /^\d{8}$/.test(data.nextBeforeDate))
-            ? data.nextBeforeDate
-            : undefined,
-      };
-    },
-  });
+  const first = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  if (
+    first.result.ok ||
+    !first.fromBridgeReply ||
+    !READ_ONLY_ACTION_RETRY_OPS.has(operation) ||
+    !first.result.error ||
+    !TRANSIENT_ACTION_ERROR_RE.test(first.result.error) ||
+    signal?.aborted
+  ) {
+    return first.result;
+  }
+  if (!(await waitActionRetry(450, signal))) {
+    return { ok: false, error: 'Consulta cancelada.' };
+  }
+  const second = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  return second.result;
 };
