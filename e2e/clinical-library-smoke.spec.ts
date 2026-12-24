@@ -357,6 +357,38 @@ test('fills the glycemia log from the census and generates a printable one-page 
   } finally {
     await paper.close();
   }
+
+  // Reusing the open form for another patient manually blocks printing until prior clinical data is cleared.
+  await editor.getByLabel('Filas').fill('31');
+  await editor.getByLabel('Glicemia ayuno, fila 31', { exact: true }).fill('118');
+  await editor.getByLabel('Nombre y apellidos').fill('OTRO PACIENTE SINTÉTICO');
+  await editor.getByLabel('RUT').fill('22.222.222-2');
+  const printButton = editor.getByRole('button', { name: 'Imprimir', exact: true });
+  await expect(printButton).toBeDisabled();
+  await editor.getByRole('button', { name: 'Iniciar ficha sin datos previos' }).click();
+  await expect(selector).toHaveValue('');
+  await expect(printButton).toBeEnabled();
+  await printButton.click();
+  const reprinted = await page.evaluate(
+    () => (window as Window & { __hhrPrintedHtml?: string }).__hhrPrintedHtml ?? ''
+  );
+  expect(reprinted).toContain('OTRO PACIENTE SINTÉTICO');
+  expect(reprinted).toContain('22.222.222-2');
+  expect(reprinted).not.toContain(SEEDED_PATIENT_NAME);
+  expect(reprinted).not.toContain('12345678-5');
+  expect(reprinted).not.toContain('Pauta de prueba');
+  expect(reprinted).not.toContain('Meta individual');
+  expect(reprinted).not.toContain('105');
+  expect(reprinted).not.toContain('118');
+  const reassignedPaper = await page.context().newPage();
+  try {
+    await reassignedPaper.setContent(reprinted);
+    await expect(reassignedPaper.locator('tbody tr')).toHaveCount(31);
+    const pdf = await reassignedPaper.pdf({ preferCSSPageSize: true, printBackground: true });
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(2);
+  } finally {
+    await reassignedPaper.close();
+  }
 });
 
 test('completes and downloads an internal DIAT with no patient context', async ({ page }) => {
