@@ -626,7 +626,7 @@ describe('clinicalPanelBridge', () => {
       reply(0, {
         events: [],
         error:
-          'Falló la descarga del panel clínico: plan de cuidados: HTTP 503 [HHR_PANEL_V1;care:failed:20ms]',
+          'Falló la descarga del panel clínico: plan de cuidados: HTTP 503 [HHR_PANEL_V1;care:failed:401ms]',
       });
       await vi.advanceTimersByTimeAsync(450);
       expect(post).toHaveBeenCalledTimes(2);
@@ -636,15 +636,29 @@ describe('clinicalPanelBridge', () => {
         events: [{ publishDatetime: '2026-12-23T12:00:00' }],
       });
 
-      const expired = requestClinicalPanel('episode-expired', 30000);
+      // Document section retries both documentError and top-level transport error (e.g. closed SW channel).
+      const docClosedChannel = requestClinicalPanel('episode-doc', 30000, undefined, {
+        section: 'documents',
+      });
       expect(post).toHaveBeenCalledTimes(3);
       reply(2, {
+        events: [],
+        error: 'The message channel closed before a response was received',
+      });
+      await vi.advanceTimersByTimeAsync(450);
+      expect(post).toHaveBeenCalledTimes(4);
+      reply(3, { events: [], documents: [] });
+      expect(await docClosedChannel).toMatchObject({ documents: [] });
+
+      const expired = requestClinicalPanel('episode-expired', 30000);
+      expect(post).toHaveBeenCalledTimes(5);
+      reply(4, {
         events: [],
         error:
           'Falló la descarga del panel clínico: plan de cuidados: HTTP 401 [HHR_PANEL_V1;care:failed:10ms]',
       });
       await vi.advanceTimersByTimeAsync(600);
-      expect(post).toHaveBeenCalledTimes(3);
+      expect(post).toHaveBeenCalledTimes(5);
       expect((await expired).error).toContain('HTTP 401');
       expect(vi.getTimerCount()).toBe(0);
     });

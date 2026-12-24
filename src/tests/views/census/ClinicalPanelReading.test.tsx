@@ -312,6 +312,14 @@ describe('Clinical panel reading density', () => {
 
     rerender(
       <ClinicalPanelUnavailable
+        message="Falló la descarga del panel clínico: plan de cuidados: HTTP 503 [HHR_PANEL_V1;care:failed:401ms]"
+        onRetry={vi.fn()}
+      />
+    );
+    expect(screen.getByText('La ficha no pudo cargarse')).toBeVisible();
+
+    rerender(
+      <ClinicalPanelUnavailable
         message="Falló la descarga del panel clínico: plan de cuidados: HTTP 401"
         onRetry={vi.fn()}
       />

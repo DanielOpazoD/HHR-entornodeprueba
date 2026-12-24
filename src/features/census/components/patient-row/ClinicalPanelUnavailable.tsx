@@ -6,14 +6,17 @@ export const ClinicalPanelUnavailable: React.FC<{ message: string; onRetry: () =
   message,
   onRetry,
 }) => {
-  const missingTab = /no hay una pesta[ñn]a/i.test(message);
+  const cleaned = message.replace(/\s*\[HHR_PANEL_V1;[^\]]*\]/g, '');
+  const missingTab = /no hay una pesta[ñn]a/i.test(cleaned);
   const expired =
     !missingTab &&
-    /401|session_expired|sesi[oó]n.*(?:venci|expir|no est[aá] disponible)|sin token/i.test(message);
+    /\b(?:http\s*)?401\b(?!\s*ms)|session_expired|sesi[oó]n.*(?:venci|expir|no est[aá] disponible)|sin token/i.test(
+      cleaned
+    );
   const disconnected =
     missingTab ||
     /extensi[oó]n|tiempo de espera|tiempo esperado|receiving end|could not establish|message (?:channel|port) closed|conexi[oó]n|sin respuesta de la pesta[ñn]a|puente interno|context invalidated/i.test(
-      message
+      cleaned
     );
   const Icon = expired ? Clock3 : Unplug;
   return (

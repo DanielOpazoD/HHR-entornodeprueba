@@ -87,13 +87,16 @@ const RETRY_DELAY_MS = 450;
 const MIN_RETRY_REMAINING_MS = 2_000;
 
 const PERMANENT_PANEL_ERROR_RE =
-  /401|403|session_expired|sesi[oó]n.*(?:venci|expir)|sin token|inicia sesi[oó]n|no hay una pesta[ñn]a|generaci[oó]n anterior|context invalidated|cancelad|episodio.*v[aá]lid|no autorizado|origen no autorizado|fecha inicial/i;
+  /\b(?:http\s*)?(?:401|403)\b(?!\s*ms)|session_expired|sesi[oó]n.*(?:venci|expir)|sin token|inicia sesi[oó]n|no hay una pesta[ñn]a|generaci[oó]n anterior|context invalidated|cancelad|episodio.*v[aá]lid|no autorizado|origen no autorizado|fecha inicial/i;
 
 const TRANSIENT_PANEL_ERROR_RE =
   /could not establish connection|receiving end does not exist|message (?:channel|port) closed|failed to fetch|networkerror|load failed|\bhttp\s*(?:429|502|503|504)\b|tiempo de espera agotado consultando ficha m[eé]dico|la pesta[ñn]a de ficha m[eé]dico no respondi[oó]|sin respuesta de la pesta[ñn]a|puente interno|no respondi[oó] al verificar|no se pudo cargar el panel cl[ií]nico\./i;
 
-export const isRetryableClinicalPanelError = (error: string | undefined): boolean =>
-  Boolean(error && !PERMANENT_PANEL_ERROR_RE.test(error) && TRANSIENT_PANEL_ERROR_RE.test(error));
+export const isRetryableClinicalPanelError = (error: string | undefined): boolean => {
+  if (!error) return false;
+  const cleaned = error.replace(/\s*\[HHR_PANEL_V1;[^\]]*\]/g, '');
+  return !PERMANENT_PANEL_ERROR_RE.test(cleaned) && TRANSIENT_PANEL_ERROR_RE.test(cleaned);
+};
 
 const waitAbortable = (ms: number, signal?: AbortSignal): Promise<boolean> => {
   if (signal?.aborted) return Promise.resolve(false);
@@ -182,7 +185,9 @@ export const requestClinicalPanel = async (
   const deadline = Date.now() + timeoutMs;
   const first = await requestClinicalPanelOnce(encId, timeoutMs, signal, options);
   const retryableError =
-    options?.section === 'documents' ? first.result.documentError : first.result.error;
+    options?.section === 'documents'
+      ? (first.result.documentError ?? first.result.error)
+      : first.result.error;
   if (!first.fromBridgeReply || !isRetryableClinicalPanelError(retryableError) || signal?.aborted) {
     return first.result;
   }

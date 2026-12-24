@@ -282,4 +282,61 @@ describe('clinical panel snapshot ownership', () => {
       documents: [{ id: 'recovered-online' }],
     });
   });
+
+  it('enforces the 2 s cooldown and 3-attempt auto-recovery cap, and resets on manual reload or episode change', async () => {
+    let now = 10_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    mocks.request.mockResolvedValue({ ...payload('err'), error: 'Fallo temporal' });
+
+    try {
+      const { result, rerender } = renderHook(({ episode }) => useClinicalPanelSnapshot(episode), {
+        initialProps: { episode: 'episode-cap' },
+      });
+      await waitFor(() => expect(result.current.state.phase).toBe('error'));
+      expect(mocks.request).toHaveBeenCalledTimes(1);
+
+      const emitOnline = async () => {
+        await act(async () => {
+          window.dispatchEvent(new Event('online'));
+        });
+        await waitFor(() => expect(result.current.state.phase).toBe('error'));
+      };
+
+      // Attempt 1 succeeds immediately; event inside 2 s cooldown is ignored.
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(2);
+      now += 1_000;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(2);
+
+      // Attempts 2 and 3 run after cooldown; 4th consecutive auto-recovery is capped.
+      now += 2_100;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(3);
+      now += 2_100;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(4);
+      now += 5_000;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(4);
+
+      // Manual reload resets the cap so auto-recovery works again.
+      await act(async () => result.current.reload());
+      await waitFor(() => expect(result.current.state.phase).toBe('error'));
+      expect(mocks.request).toHaveBeenCalledTimes(5);
+      now += 2_100;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(6);
+
+      // Switching episodes resets the cap too.
+      rerender({ episode: 'episode-next' });
+      await waitFor(() => expect(result.current.state.phase).toBe('error'));
+      expect(mocks.request).toHaveBeenCalledTimes(7);
+      now += 2_100;
+      await emitOnline();
+      expect(mocks.request).toHaveBeenCalledTimes(8);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });
