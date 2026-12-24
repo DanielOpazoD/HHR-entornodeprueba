@@ -234,4 +234,52 @@ describe('clinical panel snapshot ownership', () => {
       ['clinical_panel_ready', false],
     ]);
   });
+
+  it('auto-recovers from an error state when Eloísa health pushes ready or network comes back online', async () => {
+    mocks.request
+      .mockResolvedValueOnce({ ...payload('err-1'), error: 'Eloísa no pudo completar la consulta' })
+      .mockResolvedValueOnce(payload('recovered-health'))
+      .mockResolvedValueOnce({ ...payload('err-2'), error: 'Fallo temporal' })
+      .mockResolvedValueOnce(payload('recovered-online'));
+
+    const { result } = renderHook(() => useClinicalPanelSnapshot('episode-recover'));
+    await waitFor(() => expect(result.current.state.phase).toBe('error'));
+
+    // Extension pushes healthy Ficha Médico report → panel recovers automatically without manual click.
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: {
+            type: 'HHR_RAYEN_EXTENSION_HEALTH_PUSH',
+            report: {
+              version: '0.48.925',
+              protocolVersion: 5,
+              checkedAt: new Date().toISOString(),
+              fichaMedico: { status: 'ready', reason: 'connected', message: 'Disponible' },
+              gestionCamas: { status: 'ready', reason: 'connected', message: 'Disponible' },
+            },
+          },
+        })
+      );
+    });
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'));
+    expect(result.current.documentState).toMatchObject({
+      phase: 'ready',
+      documents: [{ id: 'recovered-health' }],
+    });
+
+    // Trigger another error, then recover automatically on browser `online` event.
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.state.phase).toBe('error'));
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'));
+    expect(result.current.documentState).toMatchObject({
+      phase: 'ready',
+      documents: [{ id: 'recovered-online' }],
+    });
+  });
 });

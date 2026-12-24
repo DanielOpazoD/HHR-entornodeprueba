@@ -83,21 +83,41 @@ const decodeCarePlan = (value: unknown): RayenClinicalPanelCarePlan => {
   };
 };
 
-export const requestClinicalPanel = (
+const RETRY_DELAY_MS = 450;
+const MIN_RETRY_REMAINING_MS = 2_000;
+
+const PERMANENT_PANEL_ERROR_RE =
+  /401|403|session_expired|sesi[oó]n.*(?:venci|expir)|sin token|inicia sesi[oó]n|no hay una pesta[ñn]a|generaci[oó]n anterior|context invalidated|cancelad|episodio.*v[aá]lid|no autorizado|origen no autorizado|fecha inicial/i;
+
+const TRANSIENT_PANEL_ERROR_RE =
+  /could not establish connection|receiving end does not exist|message (?:channel|port) closed|failed to fetch|networkerror|load failed|\bhttp\s*(?:429|502|503|504)\b|tiempo de espera agotado consultando ficha m[eé]dico|la pesta[ñn]a de ficha m[eé]dico no respondi[oó]|sin respuesta de la pesta[ñn]a|puente interno|no respondi[oó] al verificar|no se pudo cargar el panel cl[ií]nico\./i;
+
+export const isRetryableClinicalPanelError = (error: string | undefined): boolean =>
+  Boolean(error && !PERMANENT_PANEL_ERROR_RE.test(error) && TRANSIENT_PANEL_ERROR_RE.test(error));
+
+const waitAbortable = (ms: number, signal?: AbortSignal): Promise<boolean> => {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const finish = (completed: boolean) => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(completed);
+    };
+    const onAbort = () => {
+      clearTimeout(timer);
+      finish(false);
+    };
+    const timer = setTimeout(() => finish(true), ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+};
+
+const requestClinicalPanelOnce = (
   encId: string,
-  timeoutMs = 30000,
+  timeoutMs: number,
   signal?: AbortSignal,
   options?: { historyFrom?: string; section?: 'clinical' | 'documents' }
-): Promise<RayenClinicalPanelResult> => {
-  if (signal?.aborted) {
-    return Promise.resolve(panelFailure('Consulta del panel clínico cancelada.'));
-  }
-  if (typeof window === 'undefined' || !encId.trim()) {
-    return Promise.resolve(
-      panelFailure('No hay un episodio válido para consultar el panel clínico.')
-    );
-  }
-  return requestViaBridgeChannel<RayenClinicalPanelResult>({
+): Promise<{ result: RayenClinicalPanelResult; fromBridgeReply: boolean }> =>
+  requestViaBridgeChannel<{ result: RayenClinicalPanelResult; fromBridgeReply: boolean }>({
     prefix: 'clinical-panel',
     requestType: RAYEN_CLINICAL_PANEL_REQUEST_TYPE,
     resultType: RAYEN_CLINICAL_PANEL_RESULT_TYPE,
@@ -105,36 +125,78 @@ export const requestClinicalPanel = (
     timeoutMs,
     signal,
     // Cancels the HHR wait; the extension may finish its read in the background.
-    onAbort: () => panelFailure('Consulta del panel clínico cancelada.'),
-    onTimeout: () => panelFailure('Tiempo de espera agotado bajando el panel clínico.'),
-    onDispatchError: () =>
-      panelFailure('No se pudo consultar el panel clínico mediante la extensión.'),
+    onAbort: () => ({
+      result: panelFailure('Consulta del panel clínico cancelada.'),
+      fromBridgeReply: false,
+    }),
+    onTimeout: () => ({
+      result: panelFailure('Tiempo de espera agotado bajando el panel clínico.'),
+      fromBridgeReply: false,
+    }),
+    onDispatchError: () => ({
+      result: panelFailure('No se pudo consultar el panel clínico mediante la extensión.'),
+      fromBridgeReply: false,
+    }),
     mapResult: data => ({
-      historyFrom: typeof data.historyFrom === 'string' ? data.historyFrom : undefined,
-      forms: Array.isArray(data.forms) ? data.forms : undefined,
-      formError: typeof data.formError === 'string' ? data.formError : undefined,
-      events: Array.isArray(data.events) ? (data.events as RayenClinicalPanelEvent[]) : [],
-      carePlan: decodeCarePlan(data.carePlan),
-      error: typeof data.error === 'string' ? data.error : undefined,
-      documents: Array.isArray(data.documents)
-        ? data.documents.filter((item: unknown): item is RayenPatientDocument => {
-            if (!item || typeof item !== 'object') return false;
-            const row = item as Record<string, unknown>;
-            return [
-              'id',
-              'classification',
-              'fileName',
-              'name',
-              'attachedBy',
-              'facility',
-              'createdAt',
-            ].every(field => typeof row[field] === 'string');
-          })
-        : undefined,
-      documentError: typeof data.documentError === 'string' ? data.documentError : undefined,
-      ...(data.documentsDeferred === true ? { documentsDeferred: true } : {}),
+      fromBridgeReply: true,
+      result: {
+        historyFrom: typeof data.historyFrom === 'string' ? data.historyFrom : undefined,
+        forms: Array.isArray(data.forms) ? data.forms : undefined,
+        formError: typeof data.formError === 'string' ? data.formError : undefined,
+        events: Array.isArray(data.events) ? (data.events as RayenClinicalPanelEvent[]) : [],
+        carePlan: decodeCarePlan(data.carePlan),
+        error: typeof data.error === 'string' ? data.error : undefined,
+        documents: Array.isArray(data.documents)
+          ? data.documents.filter((item: unknown): item is RayenPatientDocument => {
+              if (!item || typeof item !== 'object') return false;
+              const row = item as Record<string, unknown>;
+              return [
+                'id',
+                'classification',
+                'fileName',
+                'name',
+                'attachedBy',
+                'facility',
+                'createdAt',
+              ].every(field => typeof row[field] === 'string');
+            })
+          : undefined,
+        documentError: typeof data.documentError === 'string' ? data.documentError : undefined,
+        ...(data.documentsDeferred === true ? { documentsDeferred: true } : {}),
+      },
     }),
   });
+
+export const requestClinicalPanel = async (
+  encId: string,
+  timeoutMs = 30000,
+  signal?: AbortSignal,
+  options?: { historyFrom?: string; section?: 'clinical' | 'documents' }
+): Promise<RayenClinicalPanelResult> => {
+  if (signal?.aborted) {
+    return panelFailure('Consulta del panel clínico cancelada.');
+  }
+  if (typeof window === 'undefined' || !encId.trim()) {
+    return panelFailure('No hay un episodio válido para consultar el panel clínico.');
+  }
+  const deadline = Date.now() + timeoutMs;
+  const first = await requestClinicalPanelOnce(encId, timeoutMs, signal, options);
+  const retryableError =
+    options?.section === 'documents' ? first.result.documentError : first.result.error;
+  if (!first.fromBridgeReply || !isRetryableClinicalPanelError(retryableError) || signal?.aborted) {
+    return first.result;
+  }
+  const remainingBeforeDelay = deadline - Date.now();
+  if (remainingBeforeDelay <= RETRY_DELAY_MS + MIN_RETRY_REMAINING_MS) {
+    return first.result;
+  }
+  if (!(await waitAbortable(RETRY_DELAY_MS, signal))) {
+    return panelFailure('Consulta del panel clínico cancelada.');
+  }
+  const remainingMs = deadline - Date.now();
+  if (remainingMs < MIN_RETRY_REMAINING_MS) return first.result;
+  const second = await requestClinicalPanelOnce(encId, remainingMs, signal, options);
+  return second.result;
 };
 
 export interface RayenPatientDocumentOpenResult {

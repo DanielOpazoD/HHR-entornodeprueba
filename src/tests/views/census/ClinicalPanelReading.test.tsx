@@ -292,4 +292,30 @@ describe('Clinical panel reading density', () => {
     rerender(<ClinicalPanelHeading {...props} patientRun="-" />);
     expect(screen.queryByText(/RUT|Pasaporte/)).not.toBeInTheDocument();
   });
+
+  it('classifies missing tabs and closed worker channels as connection states rather than generic failures', () => {
+    const { rerender } = render(
+      <ClinicalPanelUnavailable
+        message="No hay una pestaña de Ficha Médico abierta. Ábrela e inicia sesión."
+        onRetry={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Conectemos tu ficha clínica')).toBeVisible();
+
+    rerender(
+      <ClinicalPanelUnavailable
+        message="A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received"
+        onRetry={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Conectemos tu ficha clínica')).toBeVisible();
+
+    rerender(
+      <ClinicalPanelUnavailable
+        message="Falló la descarga del panel clínico: plan de cuidados: HTTP 401"
+        onRetry={vi.fn()}
+      />
+    );
+    expect(screen.getByText('Renueva tu sesión en Eloísa')).toBeVisible();
+  });
 });
