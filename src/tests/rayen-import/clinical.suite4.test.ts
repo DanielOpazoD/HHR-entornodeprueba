@@ -471,8 +471,8 @@ describe('clinicalFillBundleFailureBudget', () => {
     }
   ) => {
     const observed = observedConcurrency();
-    expect(observed.bundlePeak).toBe(5);
-    expect(observed.totalPeak).toBeLessThanOrEqual(5);
+    expect(observed.bundlePeak).toBe(3);
+    expect(observed.totalPeak).toBeLessThanOrEqual(3);
     expect(observed.activeBundles).toBe(0);
     expect(observed.activeReads).toBe(0);
     expect(vi.getTimerCount()).toBe(0);

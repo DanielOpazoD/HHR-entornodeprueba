@@ -50,11 +50,15 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     episode: string;
     state: PanelState;
     documentState: DocumentState;
+    isRefreshing: boolean;
+    refreshError: string | null;
   }>({
     generation,
     episode: clinicalEpisodeId,
     state: { phase: 'loading' },
     documentState: { phase: 'loading' },
+    isRefreshing: false,
+    refreshError: null,
   });
   const pending = useRef<{ episode: string; controller: AbortController } | null>(null);
   const autoRecovery = useRef({ count: 0, lastAt: 0 });
@@ -76,22 +80,48 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
         const state = panelStateFrom(result);
         if (state.phase === 'ready') autoRecovery.current = { count: 0, lastAt: 0 };
         recordDailyActionTiming('clinical_panel_ready', startedAt, state.phase === 'ready');
-        setSnapshot({
-          generation,
-          episode: clinicalEpisodeId,
-          state,
-          documentState: documentStateFrom(result),
+        setSnapshot(previous => {
+          const keepExistingReady =
+            state.phase === 'error' &&
+            previous.generation === generation &&
+            previous.episode === clinicalEpisodeId &&
+            previous.state.phase === 'ready';
+          if (keepExistingReady) {
+            return { ...previous, isRefreshing: false, refreshError: state.message };
+          }
+          return {
+            generation,
+            episode: clinicalEpisodeId,
+            state,
+            documentState: documentStateFrom(result),
+            isRefreshing: false,
+            refreshError: null,
+          };
         });
       })
       .catch(() => {
         if (pending.current !== request || request.controller.signal.aborted || !isSessionShown())
           return;
         recordDailyActionTiming('clinical_panel_ready', startedAt, false);
-        const error = {
-          phase: 'error' as const,
-          message: 'No se pudo cargar el panel clínico. Vuelve a intentar.',
-        };
-        setSnapshot({ generation, episode: clinicalEpisodeId, state: error, documentState: error });
+        const errorMessage = 'No se pudo cargar el panel clínico. Vuelve a intentar.';
+        setSnapshot(previous => {
+          const keepExistingReady =
+            previous.generation === generation &&
+            previous.episode === clinicalEpisodeId &&
+            previous.state.phase === 'ready';
+          if (keepExistingReady) {
+            return { ...previous, isRefreshing: false, refreshError: errorMessage };
+          }
+          const error = { phase: 'error' as const, message: errorMessage };
+          return {
+            generation,
+            episode: clinicalEpisodeId,
+            state: error,
+            documentState: error,
+            isRefreshing: false,
+            refreshError: null,
+          };
+        });
       })
       .finally(() => {
         if (pending.current === request) pending.current = null;
@@ -101,14 +131,35 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
 
   const triggerReload = useCallback(() => {
     if (load()) {
-      setSnapshot({
-        generation,
-        episode: clinicalEpisodeId,
-        state: { phase: 'loading' },
-        documentState: { phase: 'loading' },
+      setSnapshot(previous => {
+        if (
+          previous.generation === generation &&
+          previous.episode === clinicalEpisodeId &&
+          previous.state.phase === 'ready'
+        ) {
+          return { ...previous, isRefreshing: true, refreshError: null };
+        }
+        return {
+          generation,
+          episode: clinicalEpisodeId,
+          state: { phase: 'loading' },
+          documentState: { phase: 'loading' },
+          isRefreshing: false,
+          refreshError: null,
+        };
       });
     }
   }, [clinicalEpisodeId, generation, load]);
+
+  const retryDocuments = useCallback(() => {
+    setSnapshot(previous =>
+      previous.generation === generation &&
+      previous.episode === clinicalEpisodeId &&
+      previous.documentState.phase === 'error'
+        ? { ...previous, documentState: { phase: 'deferred' } }
+        : previous
+    );
+  }, [clinicalEpisodeId, generation]);
 
   const reload = useCallback(() => {
     autoRecovery.current = { count: 0, lastAt: 0 };
@@ -126,10 +177,12 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
 
   // Never expose the previous patient's text during the render before effect cleanup.
   const sameEpisode = snapshot.episode === clinicalEpisodeId && snapshot.generation === generation;
-  const inPanelError = sameEpisode && snapshot.state.phase === 'error';
+  const inPanelError =
+    sameEpisode && (snapshot.state.phase === 'error' || snapshot.refreshError !== null);
+  const inDocumentError = documentsOpen && sameEpisode && snapshot.documentState.phase === 'error';
   // Automatically recover when Eloísa health reports ready, connectivity returns, or the tab regains visibility.
   useEffect(() => {
-    if (!inPanelError) return undefined;
+    if (!inPanelError && !inDocumentError) return undefined;
     const tryRecover = (): void => {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
@@ -140,7 +193,8 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
         return;
       }
       autoRecovery.current = { count: autoRecovery.current.count + 1, lastAt: now };
-      triggerReload();
+      if (inPanelError) triggerReload();
+      else retryDocuments();
     };
     const unsubscribeHealth =
       typeof subscribeToRayenExtensionHealthPush === 'function'
@@ -158,7 +212,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
       window.removeEventListener('online', tryRecover);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [inPanelError, triggerReload]);
+  }, [inPanelError, inDocumentError, triggerReload, retryDocuments]);
   const shouldReadDocuments =
     documentsOpen && sameEpisode && snapshot.documentState.phase === 'deferred';
   useEffect(() => {
@@ -167,6 +221,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     const isSessionShown = sessionEpochGuard(generation);
     const show = (documentState: DocumentState) => {
       if (controller.signal.aborted || !isSessionShown()) return;
+      if (documentState.phase === 'ready') autoRecovery.current = { count: 0, lastAt: 0 };
       setSnapshot(previous =>
         previous.generation === generation &&
         previous.episode === clinicalEpisodeId &&
@@ -189,6 +244,8 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     state: sameEpisode ? snapshot.state : { phase: 'loading' as const },
     documentState:
       sameEpisode && !shouldReadDocuments ? snapshot.documentState : { phase: 'loading' as const },
+    isRefreshing: sameEpisode ? snapshot.isRefreshing : false,
+    refreshError: sameEpisode ? snapshot.refreshError : null,
     reload,
   };
 };

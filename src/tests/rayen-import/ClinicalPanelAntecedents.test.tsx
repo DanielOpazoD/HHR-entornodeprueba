@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { requestClinicalAction } = vi.hoisted(() => ({ requestClinicalAction: vi.fn() }));
-vi.mock('@/features/rayen-import/clinical-panel', () => ({ requestClinicalAction }));
+vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/rayen-import/clinical-panel')>()),
+  requestClinicalAction,
+}));
 
 import { ClinicalPanelAntecedents } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 
@@ -487,5 +490,64 @@ describe('ClinicalPanelAntecedents', () => {
 
     await waitFor(() => expect(screen.getAllByText('Evolución cargada')).toHaveLength(8));
     expect(peakInFlight).toBe(3);
+  });
+
+  it('se recupera automáticamente ante error de antecedentes cuando Eloísa reporta ready o vuelve la conexión', async () => {
+    let listCalls = 0;
+    requestClinicalAction.mockImplementation(async (_episode: string, operation: string) => {
+      if (operation === 'list') {
+        listCalls += 1;
+        if (listCalls === 1) return { ok: false, error: 'Visor temporalmente ocupado' };
+        return {
+          ok: true,
+          entries: [
+            {
+              id: '21',
+              source: 'Primaria',
+              date: '20260926 15:53',
+              windowEnd: '20260926',
+              diagnosis: 'Antecedente recuperado',
+              facility: 'Hospital',
+              type: 'Consulta',
+            },
+          ],
+          warnings: [],
+        };
+      }
+      return {
+        ok: true,
+        detail: {
+          reason: '',
+          history: 'Detalle recuperado automáticamente',
+          professional: '',
+          attachments: [],
+        },
+      };
+    });
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="77" isActive />);
+    expect(await screen.findByText('Visor temporalmente ocupado')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: {
+            type: 'HHR_RAYEN_EXTENSION_HEALTH_PUSH',
+            report: {
+              version: '0.48.926',
+              protocolVersion: 5,
+              checkedAt: new Date().toISOString(),
+              fichaMedico: { status: 'ready', reason: 'connected', message: 'Disponible' },
+              gestionCamas: { status: 'ready', reason: 'connected', message: 'Disponible' },
+            },
+          },
+        })
+      );
+    });
+
+    expect(await screen.findByText('Detalle recuperado automáticamente')).toBeInTheDocument();
+    expect(listCalls).toBe(2);
   });
 });

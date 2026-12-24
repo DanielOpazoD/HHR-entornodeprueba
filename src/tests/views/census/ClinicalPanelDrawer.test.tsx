@@ -135,6 +135,24 @@ describe('ClinicalPanelDrawer', () => {
     await waitFor(() => expect(refresh).toBeEnabled());
   });
 
+  it('keeps existing notes visible during a failed manual refresh and offers inline retry', async () => {
+    mocks.request
+      .mockResolvedValueOnce(panelResult)
+      .mockResolvedValueOnce({ ...panelResult, error: 'Microcorte al actualizar.' })
+      .mockResolvedValueOnce(panelResult);
+    renderDrawer('R1');
+    await screen.findByText('Evolución médica estable.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar panel clínico' }));
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent(/Microcorte al actualizar\..*últimos datos cargados/i);
+    expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument();
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument();
+  });
+
   it('widens reading without refetching or changing the selected clinical section', async () => {
     renderDrawer('R1');
     await screen.findByText('Evolución médica estable.');

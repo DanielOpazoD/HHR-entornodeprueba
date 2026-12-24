@@ -227,12 +227,60 @@ describe('clinical panel snapshot ownership', () => {
     const { result } = renderHook(() => useClinicalPanelSnapshot('a'));
     await waitFor(() => expect(result.current.state.phase).toBe('ready'));
     act(() => result.current.reload());
-    await waitFor(() => expect(result.current.state.phase).toBe('error'));
+    await waitFor(() => expect(result.current.refreshError).toBe('Eloísa no respondió'));
+    expect(result.current.state.phase).toBe('ready');
+    expect(result.current.isRefreshing).toBe(false);
 
     expect(mocks.timing.mock.calls.map(([action, , completed]) => [action, completed])).toEqual([
       ['clinical_panel_ready', true],
       ['clinical_panel_ready', false],
     ]);
+  });
+
+  it('keeps the loaded panel visible during manual refresh and auto-recovers from refresh or deferred document errors', async () => {
+    const refreshDeferred = deferred();
+    mocks.request
+      .mockResolvedValueOnce({ ...payload('panel'), documents: undefined, documentsDeferred: true })
+      .mockResolvedValueOnce({
+        ...payload('docs-err'),
+        documents: undefined,
+        documentError: 'Timeout documentos',
+      })
+      .mockResolvedValueOnce(payload('docs-recovered'))
+      .mockReturnValueOnce(refreshDeferred.promise);
+
+    const { result } = renderHook(() => useClinicalPanelSnapshot('episode-smooth', true));
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'));
+    await waitFor(() =>
+      expect(result.current.documentState).toEqual({
+        phase: 'error',
+        message: 'Timeout documentos',
+      })
+    );
+
+    // Document error auto-recovers when browser comes back online without wiping the clinical panel.
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() =>
+      expect(result.current.documentState).toMatchObject({
+        phase: 'ready',
+        documents: [{ id: 'docs-recovered' }],
+      })
+    );
+    expect(result.current.state.phase).toBe('ready');
+
+    // Manual refresh stays non-destructive (`state.phase === 'ready'`, `isRefreshing === true`).
+    act(() => result.current.reload());
+    expect(result.current.state.phase).toBe('ready');
+    expect(result.current.isRefreshing).toBe(true);
+    await act(async () => refreshDeferred.resolve(payload('refreshed')));
+    expect(result.current.isRefreshing).toBe(false);
+    expect(result.current.refreshError).toBeNull();
+    expect(result.current.documentState).toMatchObject({
+      phase: 'ready',
+      documents: [{ id: 'refreshed' }],
+    });
   });
 
   it('auto-recovers from an error state when Eloísa health pushes ready or network comes back online', async () => {
@@ -270,17 +318,21 @@ describe('clinical panel snapshot ownership', () => {
       documents: [{ id: 'recovered-health' }],
     });
 
-    // Trigger another error, then recover automatically on browser `online` event.
+    // Trigger a non-destructive refresh error, then recover automatically on browser `online` event.
     act(() => result.current.reload());
-    await waitFor(() => expect(result.current.state.phase).toBe('error'));
+    await waitFor(() => expect(result.current.refreshError).toBe('Fallo temporal'));
+    expect(result.current.state.phase).toBe('ready');
     act(() => {
       window.dispatchEvent(new Event('online'));
     });
-    await waitFor(() => expect(result.current.state.phase).toBe('ready'));
-    expect(result.current.documentState).toMatchObject({
-      phase: 'ready',
-      documents: [{ id: 'recovered-online' }],
-    });
+    await waitFor(() =>
+      expect(result.current.documentState).toMatchObject({
+        phase: 'ready',
+        documents: [{ id: 'recovered-online' }],
+      })
+    );
+    expect(result.current.refreshError).toBeNull();
+    expect(result.current.isRefreshing).toBe(false);
   });
 
   it('enforces the 2 s cooldown and 3-attempt auto-recovery cap, and resets on manual reload or episode change', async () => {
