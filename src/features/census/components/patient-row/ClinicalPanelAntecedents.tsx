@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import {
   requestClinicalAction,
+  subscribeToRayenExtensionHealthPush,
   type ClinicalActionResult,
   type ClinicalAntecedentEntry,
 } from '@/features/rayen-import/clinical-panel';
@@ -29,6 +30,8 @@ export const uniqueClinicalAntecedentEntries = (
 };
 
 const REFRESH_MS = 5 * 60_000;
+const AUTO_RECOVERY_COOLDOWN_MS = 2_000;
+const MAX_CONSECUTIVE_AUTO_RECOVERIES = 3;
 type OlderPage = { requestedEnd: string; data: ClinicalActionResult };
 
 const mergePartialResult = (
@@ -66,7 +69,13 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
   const [olderError, setOlderError] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const hasSuccessfulResult = useRef(false);
+  const inFlightController = useRef<AbortController | null>(null);
+  const autoRecovery = useRef({ count: 0, lastAt: 0 });
   const olderRequest = useRef<AbortController | null>(null);
+  const retryManually = (): void => {
+    autoRecovery.current = { count: 0, lastAt: 0 };
+    setAttempt(value => value + 1);
+  };
   useEffect(() => () => olderRequest.current?.abort(), []);
   useEffect(() => {
     const controller = new AbortController();
@@ -90,6 +99,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       }
       nextRefreshAt = Date.now() + REFRESH_MS;
       refreshing = true;
+      inFlightController.current = controller;
       void requestClinicalAction(clinicalEpisodeId, 'list', undefined, controller.signal)
         .then(value => {
           if (controller.signal.aborted) return;
@@ -99,6 +109,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
           }
           if (value.ok) {
             hasSuccessfulResult.current = true;
+            autoRecovery.current = { count: 0, lastAt: 0 };
             setRefreshError('');
           }
           setResult(current => {
@@ -108,6 +119,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
         })
         .finally(() => {
           refreshing = false;
+          if (inFlightController.current === controller) inFlightController.current = null;
           schedule();
         });
     };
@@ -118,6 +130,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', schedule);
       controller.abort();
+      if (inFlightController.current === controller) inFlightController.current = null;
       updateRefreshSchedule.current = () => undefined;
     };
   }, [clinicalEpisodeId, attempt]);
@@ -125,6 +138,38 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
     active.current = isActive;
     updateRefreshSchedule.current();
   }, [isActive]);
+  const inAntecedentError = isActive && ((result !== null && !result.ok) || Boolean(refreshError));
+  useEffect(() => {
+    if (!inAntecedentError) return undefined;
+    const tryRecover = (): void => {
+      if (document.visibilityState === 'hidden' || inFlightController.current !== null) return;
+      const now = Date.now();
+      if (
+        autoRecovery.current.count >= MAX_CONSECUTIVE_AUTO_RECOVERIES ||
+        now - autoRecovery.current.lastAt < AUTO_RECOVERY_COOLDOWN_MS
+      ) {
+        return;
+      }
+      autoRecovery.current = { count: autoRecovery.current.count + 1, lastAt: now };
+      setAttempt(value => value + 1);
+    };
+    const unsubscribeHealth =
+      typeof subscribeToRayenExtensionHealthPush === 'function'
+        ? subscribeToRayenExtensionHealthPush(report => {
+            if (report.fichaMedico.status === 'ready') tryRecover();
+          })
+        : () => {};
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'visible') tryRecover();
+    };
+    window.addEventListener('online', tryRecover);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      unsubscribeHealth();
+      window.removeEventListener('online', tryRecover);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [inAntecedentError]);
   const lastOlderPage = olderPages.at(-1);
   const nextBeforeDate = lastOlderPage
     ? lastOlderPage.data.warnings?.length
@@ -194,7 +239,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       ) : !result.ok ? (
         <ClinicalPanelUnavailable
           message={result.error || 'No se pudieron consultar los antecedentes.'}
-          onRetry={() => setAttempt(value => value + 1)}
+          onRetry={retryManually}
         />
       ) : (
         <>
@@ -223,7 +268,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
           {(refreshError || !!result.warnings?.length) && (
             <button
               type="button"
-              onClick={() => setAttempt(value => value + 1)}
+              onClick={retryManually}
               className={buttonClassName('ghost', 'xs')}
             >
               <RefreshCw size={14} aria-hidden="true" />

@@ -129,7 +129,7 @@ describe('clinicalFillRequestBudget', () => {
               ).toEqual(expectedEpisodes);
             }
           }
-          const limit = bundled ? 5 : 4;
+          const limit = bundled ? 3 : 4;
           expect(peaks.size).toBe(bundled ? 1 : 3);
           for (const peak of peaks.values()) expect(peak).toBe(limit);
           expect([...active.values()].every(value => value === 0)).toBe(true);
@@ -167,7 +167,8 @@ describe('clinicalFillRequestBudget', () => {
       const pending = runClinicalFill(day, DAY, deps);
       await vi.runAllTimersAsync();
       expect(await pending).toMatchObject({ total: 20, errors: [] });
-      expect(Date.now() - start).toBeLessThanOrEqual(5 * READ_MS);
+      // With concurrency 3, starting the 4x slow bed first overlaps 8 fast reads across the other 2 slots (8 * READ_MS total vs 10+ if queued last).
+      expect(Date.now() - start).toBeLessThanOrEqual(8 * READ_MS);
       expect(read.mock.calls.map(([id]) => id)).toEqual([
         'test-episode-19',
         ...Array.from({ length: 19 }, (_, i) => 'test-episode-' + i),

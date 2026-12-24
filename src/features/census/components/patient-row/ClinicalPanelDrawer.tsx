@@ -115,7 +115,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   const [antecedentsEpisode, setAntecedentsEpisode] = useState<string | null>(null);
   const [evolutionView, setEvolutionView] = useState<EvolutionView>('notes');
   const [isDocumentManagerOpen, setIsDocumentManagerOpen] = useState(false);
-  const { state, documentState, reload } = useClinicalPanelSnapshot(
+  const { state, documentState, isRefreshing, refreshError, reload } = useClinicalPanelSnapshot(
     clinicalEpisodeId,
     isDocumentManagerOpen
   );
@@ -270,12 +270,12 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             <button
               type="button"
               onClick={reload}
-              disabled={state.phase === 'loading'}
+              disabled={state.phase === 'loading' || isRefreshing}
               className="disabled:cursor-wait disabled:opacity-50 inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
               title="Actualizar desde Ficha Médico"
               aria-label="Actualizar panel clínico"
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : undefined} />
             </button>
           </div>
         </header>
@@ -337,6 +337,28 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
           {state.phase === 'error' && tab !== 'antecedents' && (
             <ClinicalPanelUnavailable message={state.message} onRetry={reload} />
+          )}
+          {state.phase === 'ready' && refreshError && tab !== 'antecedents' && (
+            <div
+              role="status"
+              className={clsx(
+                'flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800',
+                tab === 'evolutions' && 'm-1.5'
+              )}
+            >
+              <span>{refreshError} Se conservan los últimos datos cargados.</span>
+              <button
+                type="button"
+                onClick={reload}
+                className={buttonClassName(
+                  'ghost',
+                  'xs',
+                  'shrink-0 text-amber-900 hover:bg-amber-100'
+                )}
+              >
+                Reintentar
+              </button>
+            </div>
           )}
 
           {(tab === 'antecedents' || antecedentsEpisode === clinicalEpisodeId) && (

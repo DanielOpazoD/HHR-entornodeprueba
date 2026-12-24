@@ -128,7 +128,8 @@ export const runClinicalFill = async (
   });
   const nursingObservations: NursingActivityObservation[] = [];
   const gate = (limit = 4) => createConcurrencyGate(limit, deps.signal);
-  const slots = { devices: gate(), history: gate(), forms: gate(), bundle: gate(5) };
+  // Keep 3 bundles in flight (<=12 queued calls over the 6-slot worker gate) so interactive round reads never starve.
+  const slots = { devices: gate(), history: gate(), forms: gate(), bundle: gate(3) };
   const writes = createClinicalWriteCoordinator(
     summary.incremental!,
     performance.writeObserver,
