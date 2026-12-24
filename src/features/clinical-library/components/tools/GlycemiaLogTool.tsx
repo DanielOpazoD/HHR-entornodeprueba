@@ -103,6 +103,11 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
     }
   };
 
+  const anchorAnonymousIdentity = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setEditorState(previous => applyClinicalLog(previous, previous.log));
+  };
+
   const updateClinical = <K extends 'insulinotherapy' | 'goals' | 'notes'>(
     key: K,
     value: GlycemiaLog[K]
@@ -285,20 +290,22 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
           />
         )}
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          <div className="sm:col-span-2">
+          <div className="grid gap-2 sm:col-span-3 sm:grid-cols-3" onBlur={anchorAnonymousIdentity}>
+            <div className="sm:col-span-2">
+              <TextField
+                id="glycemia-name"
+                label="Nombre y apellidos"
+                value={log.patientName}
+                onChange={value => updateIdentity('patientName', value)}
+              />
+            </div>
             <TextField
-              id="glycemia-name"
-              label="Nombre y apellidos"
-              value={log.patientName}
-              onChange={value => updateIdentity('patientName', value)}
+              id="glycemia-rut"
+              label="RUT"
+              value={log.rut}
+              onChange={value => updateIdentity('rut', value)}
             />
           </div>
-          <TextField
-            id="glycemia-rut"
-            label="RUT"
-            value={log.rut}
-            onChange={value => updateIdentity('rut', value)}
-          />
           {identityConflict && pendingKey === null && (
             <div
               role="alert"

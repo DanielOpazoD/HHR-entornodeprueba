@@ -187,6 +187,9 @@ describe('Glycemia log in Documentos', () => {
     expect(
       hasGlycemiaLogIdentityConflict(base, { patientName: 'MARÍA SOTO', rut: '11.111.111-1' })
     ).toBe(true);
+    expect(
+      hasGlycemiaLogIdentityConflict(base, { patientName: 'JUAN PÉREZ', rut: '22.222.222-2' })
+    ).toBe(true);
     expect(hasGlycemiaLogIdentityConflict(base, { patientName: '', rut: '' })).toBe(true);
     expect(
       hasGlycemiaLogIdentityConflict(
@@ -286,5 +289,25 @@ describe('Glycemia log in Documentos', () => {
     fireEvent.click(editor.getByRole('button', { name: 'Es la misma persona' }));
     expect(editor.getByRole('button', { name: 'Imprimir' })).toBeEnabled();
     expect(editor.getByLabelText('Dosis de insulinoterapia')).toHaveValue('Glargina 18 U');
+  });
+
+  it('anchors an anonymous clinical draft once identity editing blurs and blocks homonym RUT replacement', async () => {
+    const editor = await openLog();
+    fireEvent.change(editor.getByLabelText('Dosis de insulinoterapia'), {
+      target: { value: 'NPH 12 U' },
+    });
+    const nameInput = editor.getByLabelText('Nombre y apellidos');
+    const rutInput = editor.getByLabelText('RUT');
+    fireEvent.change(nameInput, { target: { value: 'JUAN PÉREZ' } });
+    // Moving focus from Name to RUT stays inside the identity group without prematurely anchoring.
+    fireEvent.blur(nameInput, { relatedTarget: rutInput });
+    fireEvent.change(rutInput, { target: { value: '11.111.111-1' } });
+    // Leaving the identity group anchors the completed patient identity before printing.
+    fireEvent.blur(rutInput, { relatedTarget: editor.getByLabelText('Dosis de insulinoterapia') });
+
+    // Replacing RUT with another patient's RUT even under the same name (homonym) blocks printing.
+    fireEvent.change(rutInput, { target: { value: '22.222.222-2' } });
+    expect(editor.getByRole('button', { name: 'Imprimir' })).toBeDisabled();
+    expect(editor.getByRole('alert')).toHaveTextContent('JUAN PÉREZ · 11.111.111-1');
   });
 });

@@ -72,6 +72,9 @@ const tokenizeName = (normalizedName: string): string[] =>
 
 const normalizeRut = (value: string): string => value.replace(/[.\s-]/g, '').toUpperCase();
 
+const hasSameRutBody = (baseRut: string, nextRut: string): boolean =>
+  baseRut.length >= 2 && nextRut.length >= 2 && baseRut.slice(0, -1) === nextRut.slice(0, -1);
+
 export const hasGlycemiaLogIdentity = (identity: GlycemiaLogIdentity): boolean =>
   Boolean(identity.patientName.trim() || identity.rut.trim());
 
@@ -104,7 +107,7 @@ export const hasGlycemiaLogIdentityConflict = (
     if (tokenizeName(baseName).some(token => nextTokens.has(token))) return false;
   }
 
-  if (baseName && baseName === nextName && baseRut && nextRut) {
+  if (baseName && baseName === nextName && baseRut && nextRut && hasSameRutBody(baseRut, nextRut)) {
     return false;
   }
 
