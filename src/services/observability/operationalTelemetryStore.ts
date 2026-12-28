@@ -9,7 +9,7 @@ import {
 
 type LocalTelemetryEvent = OperationalTelemetryEvent & { localOwnerKey?: string | null };
 let memoryEvents: LocalTelemetryEvent[] = [];
-const PERSIST_DEBOUNCE_MS = 500;
+const PERSIST_DEBOUNCE_MS = 750;
 let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingPersistErrorHandler: ((error: unknown) => void) | undefined;
 let flushListenersAttached = false;

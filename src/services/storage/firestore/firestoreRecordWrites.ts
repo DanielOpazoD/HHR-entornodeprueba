@@ -1,5 +1,6 @@
 import {
   deleteDoc,
+  getDoc,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -267,6 +268,8 @@ export const updateRecordPartial = async (
       const changedPaths = Object.keys(sanitizedPatch);
       const staffing = changedPaths.some(path => STAFFING_PATH.test(path));
       const exact = options.requireAtomicCas || staffing;
+      // Only ordinary direct edits probe connectivity. Every transaction checks its own base.
+      if (!exact && !options.replayAfterServerRead) await getDoc(docRef);
       if (!exact) options.assertCanPublish?.();
 
       // Reconcile disjoint edits per field or movement ID only for ordinary day patches.

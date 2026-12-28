@@ -302,7 +302,7 @@ describe('PR 2 efficiency, batching and bounded-memory optimizations', () => {
 
     expect(setItemSpy).not.toHaveBeenCalled();
     expect(window.localStorage.getItem('operationalTelemetryEvents')).toBeNull();
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(750);
     expect(setItemSpy).toHaveBeenCalledTimes(1);
     expect(
       JSON.parse(window.localStorage.getItem('operationalTelemetryEvents') || '[]')
