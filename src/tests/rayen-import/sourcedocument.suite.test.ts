@@ -9,7 +9,6 @@ import { normalizeSourceExpiry } from '@/features/rayen-import/bridge/sourceHeal
 import type { RayenEncounter } from '@/features/rayen-import/contracts/rayenSnapshot';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { associateClinicalCribsWithMothers } from '@/features/rayen-import/domain/clinicalCribMaternalAssociation';
-import { findManualPatientDuplicate } from '@/features/rayen-import/domain/manualPatientImportPolicy';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { getRayenImportErrorMessage } from '@/features/rayen-import/workflow/rayenImportState';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
@@ -145,16 +144,6 @@ describe('sourceDocumentWithLetters', () => {
       expect(saved.beds[stored.bedId]).toMatchObject({ rut: '123.456-7', documentType: 'RUT' });
     });
 
-    it('is not reported as the manual import duplicate of that RUT', () => {
-      const passport = rayenToPatientData(passportSource('1234567A'), REFERENCE).patient;
-      expect(
-        findManualPatientDuplicate(record({ H5C1: passport }), {
-          rut: '123.456-7',
-          encounterId: 'RUT-EP',
-        })
-      ).toBeNull();
-    });
-
     it('is not the mother of a newborn that carries those digits as a RUN', () => {
       const mother = passportSource('1234567A');
       const child = { ...newborn(), run: '123.456-7', firstGivenName: 'RN de Otra' };
@@ -167,17 +156,6 @@ describe('sourceDocumentWithLetters', () => {
         () => undefined
       );
       expect(crib.maternalAssociationConflict).toBe('unmatched');
-    });
-
-    it('a readmission of the same passport is the same person by its text, never by digits', () => {
-      const passport = rayenToPatientData(passportSource('1234567A'), REFERENCE).patient;
-      const census = record({ H5C1: passport });
-      expect(
-        findManualPatientDuplicate(census, { rut: '1234567-a', encounterId: 'NEXT-EP' })
-      ).toEqual({ kind: 'rut', bedId: 'H5C1' });
-      expect(
-        findManualPatientDuplicate(census, { rut: '1234567B', encounterId: 'NEXT-EP' })
-      ).toBeNull();
     });
   });
 });

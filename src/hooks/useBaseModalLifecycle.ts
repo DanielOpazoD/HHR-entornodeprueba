@@ -281,6 +281,7 @@ export const useBaseModalLifecycle = <TElement extends HTMLElement = HTMLDivElem
       if (
         event.key === 'Enter' &&
         !event.shiftKey &&
+        !event.isComposing &&
         !event.defaultPrevented &&
         onConfirmRef.current &&
         shouldConfirmOnEnter(event.target)

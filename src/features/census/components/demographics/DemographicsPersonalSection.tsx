@@ -1,6 +1,5 @@
 import React from 'react';
 import clsx from 'clsx';
-import { User } from 'lucide-react';
 import { LocalDemographicsState, DocumentType, Insurance } from './types';
 import { calculateFormattedAge } from './utils';
 
@@ -13,7 +12,7 @@ interface DemographicsPersonalSectionProps {
   missingRequiredFields?: string[];
 }
 
-const missingRequiredClass = 'border-amber-300 bg-amber-50/60 focus:border-amber-500';
+const missingRequiredClass = 'demographics-pending-field';
 
 export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionProps> = ({
   localData,
@@ -26,9 +25,8 @@ export const DemographicsPersonalSection: React.FC<DemographicsPersonalSectionPr
   const isMissingRequired = (field: string): boolean => missingRequiredFields.includes(field);
 
   return (
-    <div className="space-y-3">
-      <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-800 pb-1.5 border-b border-slate-100">
-        <User size={14} className="text-blue-500" />
+    <div className="space-y-2.5">
+      <h4 className="border-b border-slate-100 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         Información Personal
       </h4>
 

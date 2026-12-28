@@ -3,10 +3,11 @@
   --hhr-control-radius: 0.5rem;
   --hhr-control-border: #cbd5e1;
   /* One clinical table skin: Censo, Entrega, CUDYR and Movimientos. */
-  --hhr-table-head-bg: #f7f9fc;
-  --hhr-table-head-fg: #40566f;
-  --hhr-table-border: #dbe3ed;
-  --hhr-table-row-hover: #f8fafc;
+  --hhr-table-head-bg: #f4f7fa;
+  --hhr-table-head-fg: #3b526b;
+  --hhr-table-border: #d8e2ec;
+  --hhr-table-row-hover: #f5f9fc;
+  --hhr-surface-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 1px rgb(15 23 42 / 0.02);
 }
 
 @layer components {
@@ -172,6 +173,13 @@
   .clinical-form-input[aria-invalid='true']:focus-visible,
   .medif-input[aria-invalid='true']:focus-visible {
     outline-color: #b91c1c;
+  }
+  /* Calm visual state for empty required fields on initial open without losing aria-invalid. */
+  .hhr-field.demographics-pending-field[aria-invalid='true'] {
+    border-color: #cbd5e1;
+  }
+  .hhr-field.demographics-pending-field[aria-invalid='true']:focus-visible {
+    outline-color: var(--focus-ring, #0f766e);
   }
 
   /* Clinical table head: on a `thead`, or on each `th` when the cells stick on their own.

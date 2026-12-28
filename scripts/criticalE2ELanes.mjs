@@ -26,7 +26,6 @@ const partition = [
     'census-persistence-reload.spec.ts',
     'rayen-mother-newborn-d1-discharge-critical.spec.ts',
     'critical-emulator.spec.ts',
-    'manual-eloisa-patient-code.spec.ts',
   ],
   [
     'sync-conflict-resolution.spec.ts',

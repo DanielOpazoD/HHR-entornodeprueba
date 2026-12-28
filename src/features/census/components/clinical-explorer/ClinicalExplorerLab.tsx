@@ -129,13 +129,18 @@ export const ClinicalExplorerLab: React.FC<ClinicalExplorerLabProps> = ({
                 <b className="font-semibold tabular-nums text-slate-800">
                   {formatDateDDMMYYYY(day)}
                 </b>
+                {days.length > 1 && (
+                  <span className="ml-1.5 text-[10px] font-medium tabular-nums text-slate-500">
+                    ({dayIndex + 1} de {days.length})
+                  </span>
+                )}
               </span>
               <span className="inline-flex overflow-hidden rounded-md border border-slate-200 bg-white">
                 <button
                   type="button"
                   disabled={dayIndex <= 0}
                   onClick={() => selectDay(days[dayIndex - 1])}
-                  className="px-1.5 text-[11px] text-slate-600 hover:bg-slate-50 disabled:text-slate-300"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center text-xs text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700 disabled:text-slate-300"
                   aria-label="Día anterior con informes"
                 >
                   ‹
@@ -144,7 +149,7 @@ export const ClinicalExplorerLab: React.FC<ClinicalExplorerLabProps> = ({
                   type="button"
                   disabled={dayIndex >= days.length - 1}
                   onClick={() => selectDay(days[dayIndex + 1])}
-                  className="border-l border-slate-200 px-1.5 text-[11px] text-slate-600 hover:bg-slate-50 disabled:text-slate-300"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center border-l border-slate-200 text-xs text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700 disabled:text-slate-300"
                   aria-label="Día siguiente con informes"
                 >
                   ›

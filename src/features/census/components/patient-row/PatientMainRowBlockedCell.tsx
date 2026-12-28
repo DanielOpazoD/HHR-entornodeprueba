@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LockOpen, Pencil } from 'lucide-react';
+import { Lock, LockOpen, Pencil } from 'lucide-react';
 import type { PatientMainRowBlockedCellProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { BedBlockReasonEditor } from '@/features/census/components/BedBlockReasonEditor';
@@ -26,7 +26,7 @@ export const PatientMainRowBlockedCell: React.FC<PatientMainRowBlockedCellProps>
       // (acciones/cama; "tipo" oculto): estado (1) + identidad (1) + accesos (1) + diagnóstico (1)
       // + flujo (3|1) + flags (1|0) = 8 en perfil default, 4 en specialist (sin estado).
       colSpan={specialist ? 4 : 8}
-      className="group p-1 bg-slate-50/50 text-center"
+      className="census-blocked-cell group p-1 text-center"
     >
       {isEditing && allowInlineControls && onUpdateBlockedReason ? (
         <BedBlockReasonEditor
@@ -41,7 +41,8 @@ export const PatientMainRowBlockedCell: React.FC<PatientMainRowBlockedCellProps>
           className="justify-center py-0.5"
         />
       ) : (
-        <div className="flex items-center justify-center gap-2 text-sm text-slate-600">
+        <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-slate-500">
+          <Lock size={11} className="shrink-0 text-slate-400" aria-hidden="true" />
           <span>{reason ? `Bloqueada · ${reason}` : 'Bloqueada'}</span>
           {allowInlineControls ? (
             <span className="hhr-reveal inline-flex items-center gap-1">

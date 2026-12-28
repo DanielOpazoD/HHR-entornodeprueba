@@ -33,8 +33,8 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
 
   return (
     <tr
-      className={`border-b border-slate-100/60 hover:bg-[var(--hhr-table-row-hover)] focus-within:bg-teal-50/60 transition-colors group ${
-        isBlocking ? 'bg-amber-50/50' : 'h-7'
+      className={`border-b border-slate-100/70 bg-slate-50/35 hover:bg-[var(--hhr-table-row-hover)] focus-within:bg-teal-50/60 transition-colors group ${
+        isBlocking ? 'bg-slate-50/90' : 'h-7'
       } ${isPendingClear ? 'bg-amber-50/60' : ''}`}
       aria-busy={isPendingClear}
       data-bed-id={bed.id}
@@ -59,13 +59,15 @@ const EmptyBedRowComponent: React.FC<EmptyBedRowProps> = ({
         style={{ width: columns.bed }}
         className="py-0 px-1 border-r border-slate-100 text-center"
       >
-        <span className="whitespace-nowrap text-slate-600 font-semibold text-xs">{bed.name}</span>
+        <span className="whitespace-nowrap text-slate-400 group-hover:text-slate-700 font-semibold text-xs transition-colors">
+          {bed.name}
+        </span>
       </td>
 
       <td
         colSpan={Math.max(1, visibleColumnCount - 2)}
         style={{ width: remainingWidth }}
-        className={isBlocking ? 'py-1.5 pl-3 pr-2' : 'py-0 pl-3'}
+        className={isBlocking ? 'py-1 pl-3 pr-2' : 'py-0 pl-3'}
       >
         {!readOnly && !isPendingClear ? (
           isBlocking && canBlockInline && onBlockBed ? (

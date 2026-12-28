@@ -1,9 +1,10 @@
 import React from 'react';
+import { Clock, LoaderCircle } from 'lucide-react';
 import { PatientInputCells } from './PatientInputCells';
 import type { PatientSubRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { PatientActionMenu } from '@/features/census/components/patient-row/PatientActionMenu';
-import { LoaderCircle } from 'lucide-react';
+import { calculateBedOperationalDays } from '@/features/census/controllers/patientBedConfigCardController';
 
 export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
   data,
@@ -20,6 +21,14 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
   isPendingClear = false,
 }) => {
   const showDemographicsButton = !readOnly && !isSpecialistCensusAccessProfile(accessProfile);
+  const daysHospitalized = data.patientName?.trim()
+    ? calculateBedOperationalDays({
+        admissionDate: data.admissionDate,
+        currentDate: currentDateString,
+      })
+    : null;
+  const clinicalStatusTone =
+    data.status === 'Grave' ? 'grave' : data.status === 'De cuidado' ? 'cuidado' : undefined;
 
   return (
     <tr
@@ -27,6 +36,7 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
       style={style}
       data-testid="patient-row"
       data-crib-bed={parentBedId}
+      data-clinical-status={clinicalStatusTone}
       data-clear-pending={isPendingClear || undefined}
       aria-busy={isPendingClear}
     >
@@ -59,13 +69,24 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
           ) : null}
         </div>
       </td>
-      <td className="p-0 border-r border-slate-200 text-center w-16">
-        <span
-          className="inline-flex whitespace-nowrap rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] font-medium tabular-nums text-slate-600"
-          title="Cuna vinculada a la cama"
-        >
-          {parentBedId ? `C-${parentBedId}` : 'Cuna'}
-        </span>
+      <td className="p-[2px] border-r border-slate-200 text-center w-16">
+        <div className="flex flex-col items-center gap-0.5">
+          <span
+            className="inline-flex whitespace-nowrap rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[10px] font-medium tabular-nums text-slate-600"
+            title="Cuna vinculada a la cama"
+          >
+            {parentBedId ? `C-${parentBedId}` : 'Cuna'}
+          </span>
+          {daysHospitalized !== null && (
+            <span
+              className="inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums text-slate-600"
+              title={`${daysHospitalized} días hospitalizado`}
+            >
+              <Clock size={10} aria-hidden="true" className="text-slate-500" />
+              {daysHospitalized}d
+            </span>
+          )}
+        </div>
       </td>
       <PatientInputCells
         data={data}

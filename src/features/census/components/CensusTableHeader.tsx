@@ -18,7 +18,7 @@ import {
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 
 const ALERTS_TOGGLE_CLASS =
-  'inline-flex min-h-6 items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 text-[9px] font-semibold normal-case tracking-normal text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 print:hidden';
+  'inline-flex min-h-6 items-center gap-0.5 rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 print:hidden';
 
 const AlertsViewToggle: React.FC<{ active: boolean }> = ({ active }) => (
   <button
@@ -169,7 +169,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
                       className={clsx(
                         nursingScalesVisible &&
                           scoresAction &&
-                          '@max-[105px]:text-[9px] @max-[105px]:tracking-tight @max-[86px]:sr-only'
+                          '@max-[105px]:text-[10px] @max-[105px]:tracking-tight @max-[86px]:sr-only'
                       )}
                     >
                       {cell.label}

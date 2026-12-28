@@ -91,7 +91,6 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
 }) => {
   const [activeEmptyBedId, setActiveEmptyBedId] = useState<string | null>(null);
   const nursingScalesVisible = useTableConfig().config.nursingScalesVisible !== false;
-  const [isEloisaCodeImportOpen, setIsEloisaCodeImportOpen] = useState(false);
   const tableRootRef = useRef<HTMLDivElement>(null);
   const recordLastUpdatedRef = useRef<string | undefined>(undefined);
   const getRecordLastUpdated = useCallback(() => recordLastUpdatedRef.current, []);
@@ -117,6 +116,49 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
     [notifyInfo]
   );
   useCensusBedDeepLinkFocus(tableRootRef, currentDateString, canObserveTable, reportMissingBed);
+
+  useEffect(() => {
+    if (!canObserveTable) return undefined;
+    const handleBedRowShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+      if (!direction) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.tagName === 'SELECT') return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const container = tableRootRef.current;
+      if (!container || container.closest('[hidden]')) return;
+      const rows = Array.from(
+        container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-bed-id]')
+      );
+      if (rows.length === 0) return;
+      const currentRow = target?.closest<HTMLTableRowElement>('tbody tr[data-bed-id]') ?? null;
+      const currentIndex = currentRow ? rows.indexOf(currentRow) : -1;
+      const nextRow =
+        currentIndex === -1
+          ? direction > 0
+            ? rows[0]
+            : rows[rows.length - 1]
+          : rows[currentIndex + direction];
+      if (!nextRow) return;
+      event.preventDefault();
+      nextRow.tabIndex = -1;
+      nextRow.focus({ preventScroll: true });
+      nextRow.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    };
+
+    document.addEventListener('keydown', handleBedRowShortcut);
+    return () => document.removeEventListener('keydown', handleBedRowShortcut);
+  }, [canObserveTable]);
 
   useEffect(() => {
     const hasHardContextReset = Object.values(freshnessUi.clinicalFieldLocksByBedId).some(
@@ -145,15 +187,6 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
     },
     [clinicalEditingDisabled]
   );
-
-  const openEloisaCodeImport = useCallback(() => {
-    setActiveEmptyBedId(null);
-    setIsEloisaCodeImportOpen(true);
-  }, []);
-
-  const closeEloisaCodeImport = useCallback(() => {
-    setIsEloisaCodeImportOpen(false);
-  }, []);
 
   const bedActions = useOptionalDailyRecordBedActions();
   const canBlockEmptyBeds =
@@ -242,15 +275,12 @@ const CensusTableComponent: React.FC<CensusTableProps> = ({
         </CensusTableViewport>
       </div>
 
-      {activeEmptyBedId !== null || isEloisaCodeImportOpen ? (
+      {activeEmptyBedId !== null ? (
         <Suspense fallback={null}>
           <LazyCensusEmptyBedAdmissionModals
             currentDateString={currentDateString}
             activeEmptyBedId={activeEmptyBedId}
-            isEloisaCodeImportOpen={isEloisaCodeImportOpen}
             onCloseEmptyBedDemographics={closeEmptyBedDemographics}
-            onOpenEloisaCodeImport={openEloisaCodeImport}
-            onCloseEloisaCodeImport={closeEloisaCodeImport}
           />
         </Suspense>
       ) : null}

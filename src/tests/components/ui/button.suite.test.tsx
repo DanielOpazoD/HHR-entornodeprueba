@@ -301,5 +301,36 @@ describe('Time24Input', () => {
       expect(input.value).toBe('');
       expect(onValueChange).toHaveBeenCalledWith('');
     });
+
+    it('commits shorthand drafts on Enter and prevents submitting a stale value in the same tick', () => {
+      const onValueChange = vi.fn();
+      render(<Time24Input aria-label="Hora" value="14:00" onValueChange={onValueChange} />);
+
+      const input = screen.getByLabelText('Hora') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: '9' } });
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      const notPrevented = fireEvent.keyDown(input, { key: 'Enter' });
+      expect(notPrevented).toBe(false);
+      expect(input.value).toBe('09:00');
+      expect(onValueChange).toHaveBeenCalledWith('09:00');
+    });
+
+    it('blocks Enter submission on malformed drafts and lets already-committed valid times submit', () => {
+      const onValueChange = vi.fn();
+      const { rerender } = render(
+        <Time24Input aria-label="Hora" value="14:00" onValueChange={onValueChange} />
+      );
+
+      const input = screen.getByLabelText('Hora') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: '99' } });
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: '09:30' } });
+      expect(onValueChange).toHaveBeenCalledWith('09:30');
+      rerender(<Time24Input aria-label="Hora" value="09:30" onValueChange={onValueChange} />);
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+    });
   });
 });

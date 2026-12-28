@@ -1,5 +1,5 @@
-import React, { useCallback, type ReactNode } from 'react';
-import { ClipboardCheck, ClipboardList, Moon, Pill, Sun } from 'lucide-react';
+import React, { useCallback, useState, type ReactNode } from 'react';
+import { ChevronDown, ClipboardCheck, ClipboardList, Moon, Pill, Sun } from 'lucide-react';
 import type { HandoffDailyRecordContract } from '@/domain/handoff/recordContracts';
 import { DebouncedInput } from '@/components/ui/DebouncedInput';
 import { HandoffStaffSelector } from './HandoffStaffSelector';
@@ -359,11 +359,35 @@ export const HandoffChecklistSection: React.FC<HandoffChecklistSectionProps> = R
     );
 
     const isDayChecklist = activeChecklistShift === 'day';
+    const [isChecklistCollapsed, setIsChecklistCollapsed] = useState(false);
+
+    const dayChecklist = record.handoffDayChecklist;
+    const nightChecklist = record.handoffNightChecklist;
+    const completedChecklistCount = isDayChecklist
+      ? [
+          dayChecklist?.escalaBraden,
+          dayChecklist?.escalaRiesgoCaidas,
+          dayChecklist?.escalaRiesgoLPP,
+        ].filter(Boolean).length
+      : [
+          nightChecklist?.estadistica,
+          nightChecklist?.categorizacionCudyr,
+          nightChecklist?.encuestaUTI,
+          nightChecklist?.encuestaMedias,
+          nightChecklist?.conteoMedicamento,
+          nightChecklist?.conteoNoControlados,
+        ].filter(Boolean).length;
+    const totalChecklistCount = isDayChecklist ? 3 : 6;
+    const isChecklistComplete = completedChecklistCount === totalChecklistCount;
 
     return (
       <div className="handoff-header mx-auto w-full max-w-[1120px] bg-white rounded-lg border border-slate-200 px-3 py-1.5 print:hidden">
         {/* Band 1: Shift switcher + staff on one compact row on desktop */}
-        <div className="handoff-top-bar flex min-w-0 flex-col gap-1.5 pb-1.5 border-b border-slate-100 md:flex-row md:items-center md:gap-3">
+        <div
+          className={`handoff-top-bar flex min-w-0 flex-col gap-1.5 md:flex-row md:items-center md:gap-3 ${
+            isChecklistCollapsed ? '' : 'pb-1.5 border-b border-slate-100'
+          }`}
+        >
           {showShiftSwitcher && setSelectedShift && (
             <HandoffShiftSwitcher
               selectedShift={selectedShift}
@@ -389,11 +413,39 @@ export const HandoffChecklistSection: React.FC<HandoffChecklistSectionProps> = R
               <HandoffStaffDisplay label="Recibe" type="receives" nurses={receivesList} compact />
             )}
           </div>
+
+          <button
+            type="button"
+            aria-expanded={!isChecklistCollapsed}
+            aria-controls="handoff-checklist-panel"
+            data-testid="handoff-checklist-toggle"
+            onClick={() => setIsChecklistCollapsed(collapsed => !collapsed)}
+            title={
+              isChecklistCollapsed ? 'Mostrar checklist del turno' : 'Ocultar checklist del turno'
+            }
+            className={`inline-flex h-6 shrink-0 items-center gap-1 self-start rounded-full border px-2 text-[11px] font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 md:self-center ${
+              isChecklistComplete
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+            }`}
+          >
+            <span>
+              Checklist {completedChecklistCount}/{totalChecklistCount}
+            </span>
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={`transition-transform ${isChecklistCollapsed ? '' : 'rotate-180'}`}
+            />
+          </button>
         </div>
 
         {/* Band 2: Shared crash cart review + shift checklist */}
         <div
-          className={`handoff-checklist-bar handoff-checklist-bar--${activeChecklistShift} flex flex-col gap-x-4 gap-y-1.5 pt-1.5 lg:flex-row lg:items-center`}
+          id="handoff-checklist-panel"
+          className={`handoff-checklist-bar handoff-checklist-bar--${activeChecklistShift} flex-col gap-x-4 gap-y-1.5 pt-1.5 lg:flex-row lg:items-center ${
+            isChecklistCollapsed ? 'hidden print:flex' : 'flex'
+          }`}
         >
           <HandoffSharedChecklist
             key={record.date}

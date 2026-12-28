@@ -161,8 +161,10 @@ describe('ClinicalExplorerLab', () => {
     renderLab('lab');
     const card = await screen.findByRole('region', { name: 'Laboratorio' });
     await within(card).findByRole('table');
+    expect(card).toHaveTextContent('(2 de 2)');
     fireEvent.click(within(card).getByRole('button', { name: 'Día anterior con informes' }));
     expect(card).toHaveTextContent('Día 28-10-2026');
+    expect(card).toHaveTextContent('(1 de 2)');
     expect(within(card).getByRole('table')).toHaveTextContent('1,1');
     await expandTrends(card);
     await within(card).findByRole('img', { name: /Creatinina/ });

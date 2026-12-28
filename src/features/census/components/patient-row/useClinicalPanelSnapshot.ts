@@ -5,6 +5,7 @@ import {
   dailyActionNow,
   recordDailyActionTiming,
 } from '@/services/observability/dailyActionTiming';
+import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import {
   parseClinicalPanel,
   requestClinicalPanel,
@@ -52,6 +53,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     documentState: DocumentState;
     isRefreshing: boolean;
     refreshError: string | null;
+    loadedAt: string | null;
   }>({
     generation,
     episode: clinicalEpisodeId,
@@ -59,6 +61,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
     documentState: { phase: 'loading' },
     isRefreshing: false,
     refreshError: null,
+    loadedAt: null,
   });
   const pending = useRef<{ episode: string; controller: AbortController } | null>(null);
   const autoRecovery = useRef({ count: 0, lastAt: 0 });
@@ -78,6 +81,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
         if (pending.current !== request || request.controller.signal.aborted || !isSessionShown())
           return;
         const state = panelStateFrom(result);
+        const loadedAt = state.phase === 'ready' ? calendarStampInClinicalTimeZone().hhmm : null;
         if (state.phase === 'ready') autoRecovery.current = { count: 0, lastAt: 0 };
         recordDailyActionTiming('clinical_panel_ready', startedAt, state.phase === 'ready');
         setSnapshot(previous => {
@@ -96,6 +100,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
             documentState: documentStateFrom(result),
             isRefreshing: false,
             refreshError: null,
+            loadedAt,
           };
         });
       })
@@ -120,6 +125,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
             documentState: error,
             isRefreshing: false,
             refreshError: null,
+            loadedAt: null,
           };
         });
       })
@@ -146,6 +152,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
           documentState: { phase: 'loading' },
           isRefreshing: false,
           refreshError: null,
+          loadedAt: null,
         };
       });
     }
@@ -246,6 +253,7 @@ export const useClinicalPanelSnapshot = (clinicalEpisodeId: string, documentsOpe
       sameEpisode && !shouldReadDocuments ? snapshot.documentState : { phase: 'loading' as const },
     isRefreshing: sameEpisode ? snapshot.isRefreshing : false,
     refreshError: sameEpisode ? snapshot.refreshError : null,
+    loadedAt: sameEpisode ? snapshot.loadedAt : null,
     reload,
   };
 };

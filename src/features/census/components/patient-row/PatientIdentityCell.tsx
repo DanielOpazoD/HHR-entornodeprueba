@@ -91,9 +91,14 @@ function PatientDocument({
       : { title: 'RUT inválido', icon: '✕', color: 'text-red-500' };
   return (
     <>
-      <span
-        className={clsx(textClass, 'cursor-pointer hover:text-slate-500')}
+      <button
+        type="button"
+        className={clsx(
+          textClass,
+          'cursor-pointer rounded-sm text-left hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700'
+        )}
         title="Click para copiar RUT"
+        aria-label={`Copiar RUT ${value}`}
         onClick={() =>
           void writeClipboardText(value).then(
             () => setCopied(true),
@@ -102,7 +107,7 @@ function PatientDocument({
         }
       >
         {value}
-      </span>
+      </button>
       <span
         className={clsx(
           'pointer-events-none select-none inline-flex w-3 items-center justify-center text-[10px] font-semibold leading-none transition-all duration-200',
@@ -112,6 +117,9 @@ function PatientDocument({
         title={feedback.title}
       >
         {feedback.icon}
+      </span>
+      <span role="status" aria-live="polite" className="sr-only">
+        {copied ? 'RUT copiado' : ''}
       </span>
       {!valid && <span className="sr-only">RUT inválido</span>}
     </>

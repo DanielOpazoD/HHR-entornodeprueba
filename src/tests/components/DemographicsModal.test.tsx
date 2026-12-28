@@ -31,8 +31,7 @@ const createEmptyDemographics = (): DemographicSubset =>
   });
 
 describe('DemographicsModal', () => {
-  it('offers the Eloísa code fallback only in the new-patient flow', () => {
-    const onImportEloisaCode = vi.fn();
+  it('omits the retired Eloísa code import button in the new-patient flow', () => {
     render(
       <DemographicsModal
         isOpen
@@ -42,11 +41,9 @@ describe('DemographicsModal', () => {
         bedId="R1"
         recordDate="2026-05-01"
         requiresCompleteDemographics
-        onImportEloisaCode={onImportEloisaCode}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /importar código de eloísa/i }));
-    expect(onImportEloisaCode).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /importar código de eloísa/i })).toBeNull();
   });
 
   it('does not close a new patient admission when the backdrop is clicked', () => {

@@ -161,7 +161,7 @@ export const resolveBaseModalContainerClassName = ({
   className?: string;
 }): string =>
   clsx(
-    'rounded-xl shadow-lg w-full animate-scale-in overflow-hidden bg-white border border-slate-200',
+    'rounded-xl shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5 w-full animate-scale-in overflow-hidden bg-white border border-slate-200',
     !scrollableBody && 'mx-auto my-4',
     sizeClasses[size],
     className
@@ -185,7 +185,7 @@ export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
   <div
     data-printable-modal-root={printable ? '' : undefined}
     className={clsx(
-      'fixed inset-0 bg-slate-900/35 z-[100] backdrop-blur-[1px] animate-fade-in',
+      'fixed inset-0 bg-slate-900/30 z-[100] backdrop-blur-[2px] animate-fade-in',
       scrollableBody ? 'flex items-center justify-center p-4' : 'overflow-y-auto p-4',
       !printable && 'print:hidden'
     )}

@@ -95,9 +95,9 @@ export const EvolutionCard: React.FC<{
               Entrega turno
             </span>
           )}
-          {(entry.archived || entry.crossedOut) && (
+          {entry.crossedOut && (
             <span className="rounded bg-slate-200 px-1 py-px text-xs font-semibold text-slate-600">
-              {entry.crossedOut ? 'Anulada' : 'Archivada'}
+              Anulada
             </span>
           )}
         </div>

@@ -38,44 +38,45 @@ export const DemographicsHeader: React.FC<DemographicsHeaderProps> = ({
 
   return (
     <>
-      <div className="flex items-center justify-between pb-2 border-b border-slate-100/80">
-        <div>
-          <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
-            <Bed size={12} aria-hidden="true" />
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
+            <Bed size={12} className="text-teal-700" aria-hidden="true" />
             Cama {bedId}
-          </div>
-          <p className="text-base font-display font-black text-slate-900 leading-tight tracking-tight">
-            {displayName}
-          </p>
-          <p className="text-xs text-slate-500 font-semibold uppercase mt-0.5">{displayRut}</p>
+          </span>
+          <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
+          <span className="text-slate-300" aria-hidden="true">
+            ·
+          </span>
+          <p className="text-xs font-medium tabular-nums text-slate-500">{displayRut}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {age && (
-            <div className="bg-blue-50 text-blue-700 px-2.5 py-0.5 rounded-full text-xs font-bold border border-blue-100">
+            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600">
               {age}
-            </div>
+            </span>
           )}
           <button
             type="button"
             aria-label="Rellenar paciente ficticio"
             title="Rellenar paciente ficticio"
             onClick={fillDemoPatient}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
           >
-            <UserPlus size={15} aria-hidden="true" />
+            <UserPlus size={14} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {isClinicalCribPatient && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-0.5">
           <button
             type="button"
             className={clsx(
-              'px-2 py-1.5 rounded-lg text-xs font-bold border transition-colors',
+              'px-2 py-1 rounded-md text-xs font-semibold transition-colors',
               localData.identityStatus === 'provisional'
-                ? 'bg-amber-50 border-amber-200 text-amber-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-white text-teal-800 shadow-2xs ring-1 ring-slate-200/80'
+                : 'text-slate-500 hover:text-slate-800'
             )}
             onClick={() =>
               setLocalData(prev => ({
@@ -91,10 +92,10 @@ export const DemographicsHeader: React.FC<DemographicsHeaderProps> = ({
           <button
             type="button"
             className={clsx(
-              'px-2 py-1.5 rounded-lg text-xs font-bold border transition-colors',
+              'px-2 py-1 rounded-md text-xs font-semibold transition-colors',
               localData.identityStatus === 'official'
-                ? 'bg-blue-50 border-blue-200 text-blue-800'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-white text-teal-800 shadow-2xs ring-1 ring-slate-200/80'
+                : 'text-slate-500 hover:text-slate-800'
             )}
             onClick={() =>
               setLocalData(prev => ({

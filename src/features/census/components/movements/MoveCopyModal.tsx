@@ -126,6 +126,7 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
+      onConfirm={canConfirm ? handleConfirmAction : undefined}
       title={type === 'move' ? 'Mover Paciente' : 'Copiar Paciente'}
       icon={type === 'move' ? <Move size={18} /> : <Copy size={18} />}
       size="lg"

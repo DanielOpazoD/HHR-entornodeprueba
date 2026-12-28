@@ -19,19 +19,16 @@ export const DemographicsSexField: React.FC<DemographicsSexFieldProps> = ({
       role="group"
       aria-label="Sexo biológico"
       aria-invalid={isMissingRequired || undefined}
-      className={clsx(
-        'flex gap-2 rounded-lg border p-0.5 transition-colors',
-        isMissingRequired ? 'border-amber-300 bg-amber-50/60' : 'border-transparent'
-      )}
+      className="grid grid-cols-3 gap-0.5 rounded-lg border border-slate-200 bg-slate-50/70 p-0.5"
     >
       {(['Masculino', 'Femenino', 'Indeterminado'] as const).map(sex => (
         <label
           key={sex}
           className={clsx(
-            'cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border select-none flex-1 text-center',
+            'cursor-pointer rounded-md px-2 py-1.5 text-center text-xs transition-colors select-none',
             localData.biologicalSex === sex
-              ? 'bg-blue-50 border-blue-200 text-blue-700 shadow-sm'
-              : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300 hover:bg-slate-50'
+              ? 'bg-white font-semibold text-teal-800 shadow-2xs ring-1 ring-slate-200/80'
+              : 'font-medium text-slate-500 hover:text-slate-800'
           )}
         >
           <input
@@ -45,7 +42,7 @@ export const DemographicsSexField: React.FC<DemographicsSexFieldProps> = ({
             }
           />
           {sex === 'Masculino' ? 'M' : sex === 'Femenino' ? 'F' : '?'}
-          <span className="hidden sm:inline font-normal opacity-80">
+          <span className="hidden sm:inline font-normal opacity-85">
             {sex === 'Indeterminado' ? '' : sex.slice(1)}
           </span>
         </label>

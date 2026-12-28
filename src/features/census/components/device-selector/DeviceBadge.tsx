@@ -45,12 +45,16 @@ export const DeviceBadge: React.FC<DeviceBadgeProps> = React.memo(
         tabIndex={focusable ? 0 : undefined}
       >
         <MedicalBadge
-          variant="blue"
-          className="flex max-w-full items-center gap-0.5 whitespace-nowrap border-sky-200 bg-sky-100 px-1 py-0.5 text-clinical-2xs leading-tight text-black print:bg-transparent print:text-black"
+          variant="slate"
+          className="flex max-w-full items-center gap-0.5 whitespace-nowrap border-slate-200/80 bg-slate-50/90 px-1 py-px text-clinical-2xs font-semibold leading-tight text-slate-700 print:bg-transparent print:text-black"
           pill={false}
         >
-          {badgeText}
-          {days !== null && <span className="text-clinical-2xs text-slate-700">({days}d)</span>}
+          <span>{badgeText}</span>
+          {days !== null && (
+            <span className="text-clinical-2xs font-normal tabular-nums text-slate-500">
+              ({days}d)
+            </span>
+          )}
         </MedicalBadge>{' '}
       </span>
     );

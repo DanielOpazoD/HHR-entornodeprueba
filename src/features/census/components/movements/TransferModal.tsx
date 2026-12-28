@@ -193,6 +193,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={closeTransfer}
+      onConfirm={submit}
       title={isEditing ? 'Editar Traslado' : 'Confirmar Traslado'}
       icon={<Share2 size={16} />}
       size="xl"

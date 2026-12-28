@@ -408,12 +408,14 @@ describe('PatientIdentityCell', () => {
       renderCell({ data });
 
       await act(async () => {
-        fireEvent.click(screen.getByText('12.345.678-5'));
+        fireEvent.click(screen.getByRole('button', { name: 'Copiar RUT 12.345.678-5' }));
       });
       expect(writeClipboardTextSpy).toHaveBeenCalledWith('12.345.678-5');
       expect(screen.getByTitle('RUT copiado')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('RUT copiado');
       await act(async () => vi.advanceTimersByTimeAsync(1200));
       expect(screen.queryByTitle('RUT copiado')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('');
       expect(screen.getByTitle('RUT válido')).toBeInTheDocument();
     } finally {
       writeClipboardTextSpy.mockRestore();

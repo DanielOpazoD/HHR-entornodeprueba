@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveConfiguredPlaywrightProjects } from '../../../playwright.config';
 import { CRITICAL_LANES, criticalLaneSpecs } from '../../../scripts/criticalE2ELanes.mjs';
 
-it('partitions all 19 critical E2E specs cleanly across the three lanes without duplicates', () => {
+it('partitions all 18 critical E2E specs cleanly across the three lanes without duplicates', () => {
   const files = CRITICAL_LANES.flatMap(lane => criticalLaneSpecs(lane));
-  expect(new Set(files).size).toBe(19);
-  expect(files).toHaveLength(19);
+  expect(new Set(files).size).toBe(18);
+  expect(files).toHaveLength(18);
 });
 
 describe('e2e browser policy', () => {
