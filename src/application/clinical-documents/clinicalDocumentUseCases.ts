@@ -156,9 +156,12 @@ export const executePersistClinicalDocumentDraft = async (
   const clinicalDocumentPort = dependencies.clinicalDocumentPort || ClinicalDocumentRepository;
   try {
     const now = new Date().toISOString();
+    const expectedVersion =
+      typeof record.currentVersion === 'number' ? record.currentVersion : undefined;
     const saved = await clinicalDocumentPort.saveDraft(
       appendVersionAudit(record, actor, reason, now),
-      hospitalId
+      hospitalId,
+      expectedVersion
     );
     if (saved.status === 'archived') void refreshPresenceForEpisode(hospitalId, saved.episodeKey);
     return createApplicationSuccess(saved);

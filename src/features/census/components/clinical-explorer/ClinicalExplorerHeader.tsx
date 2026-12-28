@@ -1,5 +1,6 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Download, FlaskConical, FolderOpen, MoreHorizontal } from 'lucide-react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { XRayIcon } from '@/components/ui/XRayIcon';
 import { IsolationBadge } from '../patient-row/IsolationBadge';
 import type { ClinicalExplorerPatient } from '@/features/census/controllers/clinicalExplorerController';
@@ -10,12 +11,12 @@ import { ClinicalExplorerDownloadDialog } from './ClinicalExplorerDownloadDialog
 import { ClinicalExplorerPrintActions } from './ClinicalExplorerPrintActions';
 import { StatusDot, EXPLORER_ACTION_BUTTON, EXPLORER_ICON_BUTTON } from './clinicalExplorerUi';
 
-const LazyImagingRequestDialog = lazy(() =>
+const LazyImagingRequestDialog = lazyWithRetry(() =>
   import('@/features/census/components/imaging-request/ImagingRequestDialog').then(module => ({
     default: module.ImagingRequestDialog,
   }))
 );
-const LazyClinicalDocumentsModal = lazy(() =>
+const LazyClinicalDocumentsModal = lazyWithRetry(() =>
   import('@/features/clinical-documents').then(module => ({
     default: module.ClinicalDocumentsModal,
   }))

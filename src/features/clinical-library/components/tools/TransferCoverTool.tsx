@@ -14,36 +14,77 @@ import { buildTransferCoverDocument } from '../../controllers/transferCoverPrint
 import { printHtmlDocument, type PrintHtmlOutcome } from '../../services/printHtmlDocument';
 import { SegmentedControl, SelectField, TextField, ToolSection } from './ToolField';
 import { ToolFrame, type ToolComponentProps } from './ToolFrame';
+import { ToolReplaceConfirmDialog } from './ToolReplaceConfirmDialog';
+import { useToolDirtyGuard } from './useToolDirtyGuard';
 
 const MANUAL_ENTRY = '';
+
+const hasTransferCoverData = (cover: TransferCoverData): boolean => {
+  const empty = emptyTransferCover();
+  return (
+    Boolean(cover.patientName.trim()) ||
+    Boolean(cover.rut.trim()) ||
+    Boolean(cover.age.trim()) ||
+    Boolean(cover.bedId.trim()) ||
+    Boolean(cover.admissionDate.trim()) ||
+    cover.destination !== empty.destination ||
+    cover.origin !== empty.origin ||
+    cover.paper !== empty.paper
+  );
+};
 
 export const PRINT_ACTION_CLASS =
   'inline-flex h-8 items-center gap-1.5 rounded-md bg-medical-600 px-3 text-[12px] font-semibold text-white transition-colors hover:bg-medical-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600 disabled:cursor-not-allowed disabled:bg-slate-300';
 
-export const TransferCoverTool: React.FC<ToolComponentProps> = ({ onBack, onClose, patients }) => {
+export const TransferCoverTool: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  patients,
+  onDirtyChange,
+}) => {
   const [cover, setCover] = useState<TransferCoverData>(emptyTransferCover);
   const [selectedBed, setSelectedBed] = useState<string>(MANUAL_ENTRY);
+  const [pendingBed, setPendingBed] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<PrintHtmlOutcome | null>(null);
+
+  const dirty = hasTransferCoverData(cover);
+  useToolDirtyGuard(dirty, onDirtyChange);
 
   const update = <K extends keyof TransferCoverData>(key: K, value: TransferCoverData[K]): void =>
     setCover(previous => ({ ...previous, [key]: value }));
 
-  const selectPatient = (bedId: string): void => {
+  const applyPatientSelection = (bedId: string): void => {
     setSelectedBed(bedId);
+    setPendingBed(null);
+    setOutcome(null);
+    if (bedId === MANUAL_ENTRY) {
+      setCover(emptyTransferCover());
+      return;
+    }
     const patient: LibraryPatientOption | undefined = patients.find(item => item.bedId === bedId);
     if (!patient) return;
-    setCover(previous => ({
-      ...previous,
+    setCover({
+      ...emptyTransferCover(),
       patientName: patient.patientName,
       rut: patient.rut,
       age: patient.age,
       bedId: patient.bedId,
       admissionDate: normalizeCoverDateInput(patient.admissionDate),
-    }));
+    });
   };
 
-  const printable = isTransferCoverPrintable(cover);
+  const selectPatient = (bedId: string): void => {
+    if (bedId === selectedBed) return;
+    if (dirty) {
+      setPendingBed(bedId);
+      return;
+    }
+    applyPatientSelection(bedId);
+  };
+
+  const printable = isTransferCoverPrintable(cover) && pendingBed === null;
   const print = (): void => {
+    if (!printable) return;
     setOutcome(printHtmlDocument(buildTransferCoverDocument(cover)));
   };
 
@@ -67,6 +108,28 @@ export const TransferCoverTool: React.FC<ToolComponentProps> = ({ onBack, onClos
         </button>
       }
     >
+      {pendingBed !== null && (
+        <ToolReplaceConfirmDialog
+          idPrefix="transfer-cover"
+          title="Reemplazar los datos de la carátula"
+          description={
+            <>
+              Se limpiarán los datos ingresados para cargar{' '}
+              {pendingBed ? 'el paciente seleccionado' : 'un ingreso manual vacío'} y evitar mezclar
+              pacientes.
+            </>
+          }
+          confirmLabel="Reemplazar datos"
+          onKeep={() => setPendingBed(null)}
+          onConfirm={() => applyPatientSelection(pendingBed)}
+          containerClassName="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3"
+          titleClassName="text-[12.5px] font-bold text-amber-900"
+          descriptionClassName="mt-1 text-[11.5px] text-amber-800"
+          actionsClassName="mt-2.5 flex flex-wrap gap-2"
+          keepButtonClassName="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+          confirmButtonClassName="rounded-md bg-amber-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-800"
+        />
+      )}
       <ToolSection title="Paciente">
         <SelectField
           id="cover-patient"

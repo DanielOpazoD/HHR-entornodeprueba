@@ -50,4 +50,30 @@ describe('Exalab Santiago client', () => {
       })
     );
   });
+
+  it('aborts a stalled Exalab request after the timeout instead of hanging indefinitely', async () => {
+    vi.useFakeTimers();
+    try {
+      let receivedSignal: AbortSignal | undefined;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_url: string, init?: RequestInit) => {
+          receivedSignal = init?.signal ?? undefined;
+          return new Promise((_resolve, reject) => {
+            receivedSignal?.addEventListener('abort', () => {
+              reject(receivedSignal?.reason ?? new DOMException('Timed out', 'AbortError'));
+            });
+          });
+        })
+      );
+
+      const pending = exalabStatus(new AbortController().signal);
+      const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await assertion;
+      expect(receivedSignal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -248,4 +248,53 @@ describe('sync queue dispatch ownership', () => {
     expect(transported).toEqual(['first-task', 'late-task']);
     expect(await hospitalDB.syncQueue.count()).toBe(0);
   });
+
+  it('heartbeats the active task lease during a long transport so another tab cannot steal it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      await hospitalDB.syncQueue.add({
+        type: 'UPDATE_DAILY_RECORD',
+        payload: { date: '2026-09-03' },
+        timestamp: 1,
+        retryCount: 0,
+        status: 'PENDING',
+        opId: 'slow-callable',
+        key: 'daily:2026-09-03',
+      });
+
+      let finishTransport!: () => void;
+      let transportStarted!: () => void;
+      const started = new Promise<void>(resolve => {
+        transportStarted = resolve;
+      });
+      const transportedB: string[] = [];
+      const workerB = createEngine(async task => {
+        transportedB.push(task.opId!);
+      });
+      const workerA = createEngine(
+        () =>
+          new Promise<void>(resolve => {
+            transportStarted();
+            finishTransport = resolve;
+          })
+      );
+
+      const passA = workerA.processQueue();
+      await started;
+      // Advance past the initial 30 s lease while workerA is actively running (heartbeats at 10/20/30 s).
+      for (let tick = 0; tick < 4; tick += 1) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        // Let real IndexedDB macrotasks finish renewing the lease before the next tick.
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      await workerB.processQueue();
+      expect(transportedB).toEqual([]);
+
+      finishTransport();
+      await passA;
+      expect(await hospitalDB.syncQueue.count()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

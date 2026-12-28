@@ -95,8 +95,8 @@ export const fetchMMRADPdfBlob = async (
   signal?.throwIfAborted();
   if (!isSessionShown()) throw new DOMException('Consulta cancelada.', 'AbortError');
 
-  const timed = signal ? null : createMmradTimedSignal(MMRAD_PDF_TIMEOUT_MS);
-  const requestSignal = signal ?? timed?.signal;
+  const timed = createMmradTimedSignal(MMRAD_PDF_TIMEOUT_MS, signal);
+  const requestSignal = timed.signal;
   try {
     const response = await fetch(buildMMRADPdfUrl(pdfLink), {
       headers: authHeaders,

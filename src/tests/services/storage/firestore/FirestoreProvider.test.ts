@@ -239,4 +239,40 @@ describe('FirestoreProvider', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'boot failed' }));
   });
+
+  it('rejects setDocIfVersionMatches with ConcurrencyError when remote currentVersion is newer', async () => {
+    const { api } = buildApi();
+    const transactionSet = vi.fn();
+    const transactionGet = vi.fn();
+    const runTransactionMock = vi.fn(
+      async (_firestore: unknown, callback: (tx: unknown) => Promise<void>) => {
+        await callback({ get: transactionGet, set: transactionSet });
+      }
+    );
+    const provider = new FirestoreProvider({
+      firestore: {} as never,
+      api: {
+        ...api,
+        runTransaction: runTransactionMock as unknown as FirestoreProviderApi['runTransaction'],
+      },
+    });
+
+    transactionGet.mockResolvedValueOnce({
+      exists: () => true,
+      data: () => ({ currentVersion: 4 }),
+    });
+
+    await expect(
+      provider.setDocIfVersionMatches('clinicalDocuments', 'doc-1', { currentVersion: 4 }, 3)
+    ).rejects.toThrow(/actualizado en otro equipo/i);
+    expect(transactionSet).not.toHaveBeenCalled();
+
+    transactionGet.mockResolvedValueOnce({
+      exists: () => true,
+      data: () => ({ currentVersion: 3 }),
+    });
+
+    await provider.setDocIfVersionMatches('clinicalDocuments', 'doc-1', { currentVersion: 4 }, 3);
+    expect(transactionSet).toHaveBeenCalledWith('clinicalDocuments/doc-1', { currentVersion: 4 });
+  });
 });

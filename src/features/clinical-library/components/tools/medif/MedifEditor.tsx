@@ -76,13 +76,18 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
   const importSequence = useRef(0);
   const exportController = useRef<AbortController | null>(null);
   const mounted = useRef(true);
+  const selectedPatient = selectedKey
+    ? patients.find(patient => patient.key === selectedKey)
+    : undefined;
+  const sourceMissing = Boolean(selectedKey && !selectedPatient);
+  const exportDisabled = busy || exportBlocked || Boolean(replacement) || sourceMissing;
   const exportContext = JSON.stringify([
     externalExportContext,
     values,
     preferences,
     selectedKey,
     Boolean(replacement),
-    patients.find(patient => patient.key === selectedKey),
+    selectedPatient,
   ]);
   const dirty = hasMedifDraftData(values) || exportDirty;
 
@@ -195,14 +200,16 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
       if (mounted.current) setBusy(false);
     }
   };
-  const generate = (mode: 'print' | 'editable'): Promise<void> =>
-    runExport(
+  const generate = (mode: 'print' | 'editable'): Promise<void> => {
+    if (exportDisabled) return Promise.resolve();
+    return runExport(
       (snapshotValues, snapshotPreferences, signal) =>
         onGeneratePdf(snapshotValues, snapshotPreferences, mode, signal),
       mode === 'print' ? 'PDF imprimible preparado.' : 'PDF editable preparado.'
     );
+  };
   const printNow = (): Promise<void> => {
-    if (!onPrintPdf) return Promise.resolve();
+    if (!onPrintPdf || exportDisabled) return Promise.resolve();
     return runExport(
       (snapshotValues, snapshotPreferences, signal) =>
         onPrintPdf(snapshotValues, snapshotPreferences, signal),
@@ -308,6 +315,15 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
           void importDraft(file);
         }}
       />
+      {sourceMissing && !replacement && (
+        <div
+          role="alert"
+          className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] text-amber-900"
+        >
+          El paciente seleccionado ya no figura en el censo activo. Selecciona otro paciente o
+          cambia a ingreso manual antes de exportar o imprimir.
+        </div>
+      )}
       {replacement && (
         <ToolReplaceConfirmDialog
           idPrefix="medif"
@@ -380,7 +396,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy || exportBlocked}
+            disabled={exportDisabled}
             onClick={() => void generate('editable')}
             className={MEDIF_SECONDARY_BUTTON}
           >
@@ -388,7 +404,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
           </button>
           <button
             type="button"
-            disabled={busy || exportBlocked}
+            disabled={exportDisabled}
             onClick={() => void generate('print')}
             className={onPrintPdf ? MEDIF_SECONDARY_BUTTON : buttonClassName('primary')}
           >
@@ -398,7 +414,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
           {onPrintPdf && (
             <button
               type="button"
-              disabled={busy || exportBlocked}
+              disabled={exportDisabled}
               onClick={() => void printNow()}
               className={buttonClassName('primary')}
             >

@@ -119,9 +119,11 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
             trailingActions={
               ui.currentModule === 'CENSUS' ? (
                 <>
-                  <CensusTrailingActionsSlot
-                    renderCensusTrailingActions={renderCensusTrailingActions}
-                  />
+                  <ErrorBoundary fallback={null}>
+                    <CensusTrailingActionsSlot
+                      renderCensusTrailingActions={renderCensusTrailingActions}
+                    />
+                  </ErrorBoundary>
                   {/* Patient search lives in the date bar itself (Buscar · ⌘K), not here. */}
                   <CensusOptionsMenu>
                     <CensusOptionsMenuSection title="Vistas clínicas">

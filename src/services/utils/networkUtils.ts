@@ -72,3 +72,22 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
 
   throw lastError;
 }
+
+/** Bounds an unabortable SDK promise so half-open links fail cleanly instead of stalling queues. */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  message = 'La operación superó el tiempo de espera del servidor.'
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error(message), { code: 'deadline-exceeded' }));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

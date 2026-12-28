@@ -41,6 +41,14 @@ export interface IDatabaseProvider {
     options?: { merge?: boolean }
   ): Promise<void>;
 
+  /** Atomically overwrite a document only if its stored currentVersion has not advanced past expectedVersion */
+  setDocIfVersionMatches?<T>(
+    collectionName: string,
+    id: string,
+    data: T,
+    expectedVersion: number
+  ): Promise<void>;
+
   /** Update specific fields in a document */
   updateDoc(collectionName: string, id: string, data: Record<string, unknown>): Promise<void>;
 

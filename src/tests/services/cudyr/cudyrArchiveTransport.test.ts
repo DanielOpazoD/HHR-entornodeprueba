@@ -5,7 +5,7 @@ import {
   replaceStoredSessionOwner,
 } from '@/tests/utils/syntheticSession';
 const h = vi.hoisted(() => ({ get: vi.fn(), archive: vi.fn() }));
-vi.mock('firebase/firestore', () => ({ getDoc: h.get }));
+vi.mock('firebase/firestore', () => ({ getDocFromServer: h.get }));
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   getRecordDocRef: (date: string) => date,
 }));

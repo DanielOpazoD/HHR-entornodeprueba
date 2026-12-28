@@ -495,4 +495,26 @@ describe('MedifEditor', () => {
     expect(screen.getAllByRole('row').length).toBeLessThan(10);
     expect(screen.queryByText('p1_nombre_pasajero')).not.toBeInTheDocument();
   });
+
+  it('blocks PDF export and shows an alert when the selected census patient is no longer active or a replacement confirmation is open', () => {
+    const { rerender, props } = setup();
+    const origin = screen.getByRole('combobox', { name: 'Origen de los datos' });
+    fireEvent.change(origin, { target: { value: 'bed-1' } });
+    fireEvent.change(passengerGroup().getByLabelText(/Seguro de viaje/), {
+      target: { value: 'POLIZA-TEST' },
+    });
+
+    // Opening a replacement dialog blocks export actions until resolved.
+    fireEvent.change(origin, { target: { value: 'bed-2' } });
+    expect(screen.getByRole('button', { name: 'PDF editable' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'PDF imprimible' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Conservar formulario' }));
+    expect(screen.getByRole('button', { name: 'PDF editable' })).not.toBeDisabled();
+
+    // Removing the selected patient from the active census list alerts and disables export.
+    rerender(<MedifEditor {...props} patients={[patients[1]]} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/ya no figura en el censo activo/i);
+    expect(screen.getByRole('button', { name: 'PDF editable' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'PDF imprimible' })).toBeDisabled();
+  });
 });

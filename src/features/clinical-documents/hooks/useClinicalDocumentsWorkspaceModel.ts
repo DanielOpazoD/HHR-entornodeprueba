@@ -145,6 +145,7 @@ export const useClinicalDocumentsWorkspaceModel = ({
     role,
     persistReason,
     user,
+    onBackgroundAutosaveError: notifyError,
   });
 
   const guardedSetSelectedDocumentId = useCallback(

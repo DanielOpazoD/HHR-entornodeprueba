@@ -1,3 +1,4 @@
+import { defaultAuthRuntime, type AuthRuntime } from '@/services/firebase-runtime/authRuntime';
 import {
   defaultFunctionsRuntime,
   type FunctionsRuntime,
@@ -13,13 +14,42 @@ export interface SantiagoCallableOptions {
   checkSession?: () => void;
   runtime?: Pick<FunctionsRuntime, 'getFunctions'> &
     Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>>;
+  authRuntime?: Pick<AuthRuntime, 'getCurrentUser'>;
 }
+
+const getErrorCode = (error: unknown): string =>
+  typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code || '').toLowerCase()
+    : '';
+
+const isUnauthenticatedCallableError = (error: unknown): boolean => {
+  const code = getErrorCode(error);
+  return code === 'unauthenticated' || code === 'functions/unauthenticated';
+};
+
+const isAuthRefreshNetworkError = (error: unknown): boolean => {
+  const code = getErrorCode(error);
+  if (
+    code === 'auth/network-request-failed' ||
+    code === 'unavailable' ||
+    code === 'deadline-exceeded'
+  ) {
+    return true;
+  }
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+};
 
 export const invokeSantiagoCallable = async <Request, Result>(
   payload: Request,
   options: SantiagoCallableOptions
 ): Promise<Result> => {
-  const { name, timeoutMs, checkSession, runtime = defaultFunctionsRuntime } = options;
+  const {
+    name,
+    timeoutMs,
+    checkSession,
+    runtime = defaultFunctionsRuntime,
+    authRuntime = defaultAuthRuntime,
+  } = options;
   const callableOptions = timeoutMs ? { timeout: timeoutMs } : undefined;
 
   checkSession?.();
@@ -33,8 +63,34 @@ export const invokeSantiagoCallable = async <Request, Result>(
   const callable = callableOptions
     ? httpsCallable<Request, Result>(functionsRuntime, name, callableOptions)
     : httpsCallable<Request, Result>(functionsRuntime, name);
+  const call = () => (payload === undefined ? callable() : callable(payload));
+
   checkSession?.();
-  const response = payload === undefined ? await callable() : await callable(payload);
-  checkSession?.();
-  return response.data;
+  try {
+    const response = await call();
+    checkSession?.();
+    return response.data;
+  } catch (error) {
+    if (!isUnauthenticatedCallableError(error)) throw error;
+    const currentUser = authRuntime.getCurrentUser();
+    if (!currentUser || typeof currentUser.getIdToken !== 'function') throw error;
+    checkSession?.();
+    try {
+      await currentUser.getIdToken(true);
+    } catch (refreshError) {
+      if (isAuthRefreshNetworkError(refreshError)) {
+        throw Object.assign(
+          new Error(
+            'No se pudo renovar la sesión por falta de conexión. Se reintentará al reconectar.'
+          ),
+          { code: 'unavailable', cause: refreshError }
+        );
+      }
+      throw error;
+    }
+    checkSession?.();
+    const retryResponse = await call();
+    checkSession?.();
+    return retryResponse.data;
+  }
 };

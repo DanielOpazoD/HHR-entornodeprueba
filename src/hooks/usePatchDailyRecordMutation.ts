@@ -1,5 +1,5 @@
 import { isClinicalEventsOnlyDailyRecordPatch } from '@/services/repositories/dailyRecordClinicalDomainService';
-import { mutationOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { mutationOptions, onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { queryKeys } from '@/config/queryClient';
@@ -69,6 +69,12 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
       }),
     onMutate: async input => {
       const { date = currentDate } = input;
+      if (requiresRemoteAuthority(input) && !onlineManager.isOnline()) {
+        throw Object.assign(
+          new Error('Se requiere conexión con el servidor para confirmar este cambio.'),
+          { code: 'unavailable' }
+        );
+      }
       const releaseMutationTurn = await acquireDailyRecordMutationTurn(date);
       try {
         const { partial, options } = input;
@@ -316,5 +322,11 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
     resetLocal();
     resetRemote();
   }, [resetLocal, resetRemote]);
-  return { ...(remoteSelected ? remote : local), mutate, mutateAsync, reset };
+  return {
+    ...(remoteSelected ? remote : local),
+    isPending: local.isPending || remote.isPending,
+    mutate,
+    mutateAsync,
+    reset,
+  };
 };

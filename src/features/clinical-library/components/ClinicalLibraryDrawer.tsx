@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
@@ -353,36 +354,96 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
         >
           {activeFormId ? (
-            <React.Suspense
-              fallback={
-                <p role="status" className="p-4 text-sm text-slate-500">
-                  Cargando formulario…
-                </p>
-              }
+            <ErrorBoundary
+              resetKeys={[activeFormId]}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <p className="text-sm font-medium text-slate-700">
+                    No se pudo cargar este formulario.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={resetErrorBoundary}
+                      className={buttonClassName('primary', 'sm')}
+                    >
+                      Reintentar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMedifDirty(false);
+                        setActiveFormId(null);
+                      }}
+                      className={buttonClassName('outline', 'sm')}
+                    >
+                      Volver
+                    </button>
+                  </div>
+                </div>
+              )}
             >
-              <ClinicalFormTool
-                formId={activeFormId}
-                onFormChange={setActiveFormId}
-                onBack={() => requestExit('back')}
-                onClose={() => requestExit('close')}
-                onDirtyChange={setMedifDirty}
-              />
-            </React.Suspense>
+              <React.Suspense
+                fallback={
+                  <p role="status" className="p-4 text-sm text-slate-500">
+                    Cargando formulario…
+                  </p>
+                }
+              >
+                <ClinicalFormTool
+                  formId={activeFormId}
+                  onFormChange={setActiveFormId}
+                  onBack={() => requestExit('back')}
+                  onClose={() => requestExit('close')}
+                  onDirtyChange={setMedifDirty}
+                />
+              </React.Suspense>
+            </ErrorBoundary>
           ) : activeTool ? (
-            <React.Suspense
-              fallback={
-                <p role="status" className="p-4 text-sm text-slate-500">
-                  Cargando formulario…
-                </p>
-              }
+            <ErrorBoundary
+              resetKeys={[activeToolId]}
+              fallbackRender={({ resetErrorBoundary }) => (
+                <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <p className="text-sm font-medium text-slate-700">
+                    No se pudo cargar esta herramienta clínica.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={resetErrorBoundary}
+                      className={buttonClassName('primary', 'sm')}
+                    >
+                      Reintentar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMedifDirty(false);
+                        setActiveToolId(null);
+                      }}
+                      className={buttonClassName('outline', 'sm')}
+                    >
+                      Volver
+                    </button>
+                  </div>
+                </div>
+              )}
             >
-              <activeTool.Component
-                onBack={() => requestExit('back')}
-                onClose={() => requestExit('close')}
-                patients={patients}
-                onDirtyChange={setMedifDirty}
-              />
-            </React.Suspense>
+              <React.Suspense
+                fallback={
+                  <p role="status" className="p-4 text-sm text-slate-500">
+                    Cargando formulario…
+                  </p>
+                }
+              >
+                <activeTool.Component
+                  onBack={() => requestExit('back')}
+                  onClose={() => requestExit('close')}
+                  patients={patients}
+                  onDirtyChange={setMedifDirty}
+                />
+              </React.Suspense>
+            </ErrorBoundary>
           ) : (
             <LibraryEntryList
               entries={filtered}

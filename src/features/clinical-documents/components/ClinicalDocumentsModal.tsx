@@ -2,6 +2,7 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 
 import React, { useCallback, useRef } from 'react';
 import { FileText } from 'lucide-react';
+import { ErrorBoundary } from 'react-error-boundary';
 
 import { BaseModal } from '@/components/shared/BaseModal';
 import { useOptionalUI } from '@/context/UIContext';
@@ -65,15 +66,42 @@ export const ClinicalDocumentsModal: React.FC<ClinicalDocumentsModalProps> = ({
       bodyClassName="min-h-0 max-h-full flex-1 !overflow-hidden [&>div]:h-full"
       headerActions={<div id={headerActionsId} className="flex min-w-0 items-center gap-3" />}
     >
-      <ClinicalDocumentsWorkspace
-        patient={patient}
-        currentDateString={currentDateString}
-        bedId={bedId}
-        isActive={isOpen}
-        initialDocumentId={initialDocumentId}
-        headerActionsContainerId={headerActionsId}
-        onUnsavedStateChange={handleUnsavedStateChange}
-      />
+      <ErrorBoundary
+        resetKeys={[patient.rut, bedId, initialDocumentId, isOpen]}
+        fallbackRender={({ resetErrorBoundary }) => (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+            <p className="text-sm font-medium text-slate-700">
+              No se pudo cargar el espacio de documentos clínicos.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={resetErrorBoundary}
+                className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                Reintentar
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        )}
+      >
+        <ClinicalDocumentsWorkspace
+          patient={patient}
+          currentDateString={currentDateString}
+          bedId={bedId}
+          isActive={isOpen}
+          initialDocumentId={initialDocumentId}
+          headerActionsContainerId={headerActionsId}
+          onUnsavedStateChange={handleUnsavedStateChange}
+        />
+      </ErrorBoundary>
     </BaseModal>
   );
 };

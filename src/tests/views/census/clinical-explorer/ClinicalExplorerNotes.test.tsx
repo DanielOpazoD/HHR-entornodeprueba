@@ -3,11 +3,18 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClinicalPanel } from '@/features/rayen-import/clinical-panel';
 import { ClinicalExplorerNotes } from '@/features/census/components/clinical-explorer/ClinicalExplorerNotes';
-const mocks = vi.hoisted(() => ({ panel: null as unknown, reload: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  panel: null as unknown,
+  reload: vi.fn(),
+  isRefreshing: false,
+  refreshError: null as string | null,
+}));
 vi.mock('@/features/census/components/patient-row/useClinicalPanelSnapshot', () => ({
   useClinicalPanelSnapshot: () => ({
     state: { phase: 'ready', panel: mocks.panel },
     reload: mocks.reload,
+    isRefreshing: mocks.isRefreshing,
+    refreshError: mocks.refreshError,
   }),
 }));
 const makePanel = (count: number): ClinicalPanel => ({
@@ -39,6 +46,8 @@ describe('ClinicalExplorerNotes', () => {
   beforeEach(() => {
     mocks.panel = makePanel(1500);
     mocks.reload.mockClear();
+    mocks.isRefreshing = false;
+    mocks.refreshError = null;
   });
   it('starts a large history with a readable batch while retaining access to later notes', () => {
     render(<ClinicalExplorerNotes {...props} />);
@@ -104,5 +113,15 @@ describe('ClinicalExplorerNotes', () => {
     mocks.panel = makePanel(0);
     view.rerender(<ClinicalExplorerNotes {...props} />);
     expect(screen.getByText('Sin evoluciones en Ficha Médico.')).toBeVisible();
+  });
+
+  it('surfaces non-destructive refreshError and disables reload while refreshing', () => {
+    mocks.panel = makePanel(2);
+    mocks.isRefreshing = true;
+    mocks.refreshError = 'Sesión de Eloísa expirada.';
+    render(<ClinicalExplorerNotes {...props} />);
+    expect(screen.getByRole('button', { name: 'Volver a leer Ficha Médico' })).toBeDisabled();
+    expect(screen.getByText(/Sesión de Eloísa expirada\./)).toBeVisible();
+    expect(screen.getByText('Nota sintética 1')).toBeVisible();
   });
 });
