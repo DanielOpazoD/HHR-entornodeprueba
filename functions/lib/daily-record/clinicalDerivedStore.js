@@ -240,6 +240,8 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
     const patchedFields = new Set(writes.map(({ moved }) => `${moved.key}|${moved.field}`));
     const docs = await readEpisodeDocs({
       get: reference => transaction.get(reference),
+      getAll:
+        typeof transaction.getAll === 'function' ? refs => transaction.getAll(...refs) : undefined,
       dayRef,
       episodeIds: episodes.map(episode => episode.clinicalEpisodeId),
     });
@@ -331,12 +333,13 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
    *
    * @param {{
    *   get: DocumentGetterFn,
+   *   getAll?: (refs: FirestoreDocumentRefLike[]) => Promise<FirestoreDocumentSnapshotLike[]>,
    *   dayRef: FirestoreDocumentRefLike,
    *   remoteData: JsonRecord,
    *   payload: ClinicalBatchPayloadLike,
    * }} params
    */
-  const prepareBatchSplit = async ({ get, dayRef, remoteData, payload }) => {
+  const prepareBatchSplit = async ({ get, getAll, dayRef, remoteData, payload }) => {
     const movedKeys = new Set(
       payload.targets
         .filter(target => CLINICAL_DERIVED_MOVED_FIELDS.some(field => hasOwn(target.fields, field)))
@@ -358,6 +361,7 @@ const createClinicalDerivedStore = ({ FieldValue } = {}) => {
     const splitKeys = new Set(episodes.map(({ bedId, target }) => holderKey(bedId, target)));
     const docs = await readEpisodeDocs({
       get,
+      getAll,
       dayRef,
       episodeIds: episodes.map(episode => episode.clinicalEpisodeId),
     });
@@ -541,6 +545,8 @@ const readPriorDayForCarryover = async ({ transaction, priorRef, priorData }) =>
   }
   const docs = await readEpisodeDocs({
     get: reference => transaction.get(reference),
+    getAll:
+      typeof transaction.getAll === 'function' ? refs => transaction.getAll(...refs) : undefined,
     dayRef: priorRef,
     episodeIds: /** @type {ClinicalDerivedEpisodeRef[]} */ (
       collectClinicalDerivedEpisodes(priorData).episodes

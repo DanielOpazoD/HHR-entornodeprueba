@@ -92,7 +92,7 @@ const resolvePatientSearchShortcut = () => {
     : { hint: 'Ctrl K', title: 'Ctrl+K' };
 };
 
-export const DateStrip: React.FC<DateStripProps> = ({
+const DateStripComponent: React.FC<DateStripProps> = ({
   isLoading = false,
   trailingActions,
   onPrefetchDay,
@@ -375,3 +375,5 @@ export const DateStrip: React.FC<DateStripProps> = ({
     </div>
   );
 };
+
+export const DateStrip = React.memo(DateStripComponent);

@@ -31,6 +31,7 @@ export interface LabResultsDocument {
 /** Normalize RUT for use as cache key. */
 const normalizeRutForDocId = (rut: string): string => rut.replace(/\./g, '').trim();
 
+const MAX_SESSION_LAB_RESULTS_ENTRIES = 50;
 const sessionLabResultsCache = new Map<string, LabResultsDocument>();
 
 onSessionChange(() => {
@@ -66,6 +67,15 @@ export const saveLabResults = async (
   if (Object.keys(exams).length === 0) return;
 
   const previous = sessionLabResultsCache.get(docId);
+  if (previous) {
+    sessionLabResultsCache.delete(docId);
+  } else {
+    while (sessionLabResultsCache.size >= MAX_SESSION_LAB_RESULTS_ENTRIES) {
+      const oldestKey = sessionLabResultsCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      sessionLabResultsCache.delete(oldestKey);
+    }
+  }
   sessionLabResultsCache.set(docId, {
     rut: docId,
     patientName: patientName || previous?.patientName || '',
@@ -84,5 +94,9 @@ export const saveLabResults = async (
 export const getLabResults = async (rut: string): Promise<LabResultsDocument | null> => {
   const docId = normalizeRutForDocId(rut);
   if (!docId) return null;
-  return sessionLabResultsCache.get(docId) ?? null;
+  const cached = sessionLabResultsCache.get(docId);
+  if (!cached) return null;
+  sessionLabResultsCache.delete(docId);
+  sessionLabResultsCache.set(docId, cached);
+  return cached;
 };

@@ -214,10 +214,13 @@ const createFullSaveHandler =
         const remoteData = /** @type {DailyRecordDoc} */ (
           snapshot.exists ? snapshot.data() || {} : {}
         );
+        /** @type {Set<string>} */
+        const verifiedSpecialtyAuditPaths = new Set();
         await assertTrustedSpecialtyAssignments({
           transaction,
           hospitalRef,
           records: [remoteData, priorSnapshot?.exists ? priorSnapshot.data() : null],
+          verifiedPaths: verifiedSpecialtyAuditPaths,
         });
         let recordForPersistence = shouldPreserveRayenClinicalFields({
           policySnapshot,
@@ -271,6 +274,7 @@ const createFullSaveHandler =
           transaction,
           hospitalRef,
           records: [movementRestoreRecord(remoteData, recordForPersistence)],
+          verifiedPaths: verifiedSpecialtyAuditPaths,
         });
         protectSpecialtyDecisions({
           remoteRecord: remoteData,

@@ -9,6 +9,43 @@ import {
 
 type LocalTelemetryEvent = OperationalTelemetryEvent & { localOwnerKey?: string | null };
 let memoryEvents: LocalTelemetryEvent[] = [];
+const PERSIST_DEBOUNCE_MS = 500;
+let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPersistErrorHandler: ((error: unknown) => void) | undefined;
+let flushListenersAttached = false;
+
+export const flushOperationalTelemetryStore = (): void => {
+  if (pendingPersistTimer !== null) {
+    clearTimeout(pendingPersistTimer);
+    pendingPersistTimer = null;
+  }
+  const onPersistError = pendingPersistErrorHandler;
+  pendingPersistErrorHandler = undefined;
+  if (!canUseOperationalTelemetryLocalStorage()) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(OPERATIONAL_TELEMETRY_STORAGE_KEY, JSON.stringify(memoryEvents));
+  } catch (error) {
+    onPersistError?.(error);
+  }
+};
+
+const ensureFlushListeners = (): void => {
+  if (flushListenersAttached || typeof window === 'undefined') return;
+  flushListenersAttached = true;
+  const flushIfPending = () => {
+    if (pendingPersistTimer !== null) {
+      flushOperationalTelemetryStore();
+    }
+  };
+  window.addEventListener('pagehide', flushIfPending);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushIfPending();
+    });
+  }
+};
 
 export const persistOperationalTelemetryEvents = (
   events: LocalTelemetryEvent[],
@@ -20,11 +57,20 @@ export const persistOperationalTelemetryEvents = (
     return;
   }
 
-  try {
-    window.localStorage.setItem(OPERATIONAL_TELEMETRY_STORAGE_KEY, JSON.stringify(memoryEvents));
-  } catch (error) {
-    options.onPersistError?.(error);
+  ensureFlushListeners();
+  pendingPersistErrorHandler = options.onPersistError;
+  if (memoryEvents.length === 0) {
+    // Clearing telemetry must take effect synchronously so shared-computer/reset reads never
+    // re-hydrate stale localStorage entries.
+    flushOperationalTelemetryStore();
+    return;
   }
+  if (pendingPersistTimer !== null) {
+    clearTimeout(pendingPersistTimer);
+  }
+  pendingPersistTimer = setTimeout(() => {
+    flushOperationalTelemetryStore();
+  }, PERSIST_DEBOUNCE_MS);
 };
 
 const readRetainedOperationalTelemetryEvents = (
@@ -89,6 +135,11 @@ export const appendOperationalTelemetryEvent = (
 };
 
 export const clearOperationalTelemetryStore = (): void => {
+  if (pendingPersistTimer !== null) {
+    clearTimeout(pendingPersistTimer);
+    pendingPersistTimer = null;
+  }
+  pendingPersistErrorHandler = undefined;
   memoryEvents = [];
   if (!canUseOperationalTelemetryLocalStorage()) {
     return;

@@ -2,7 +2,7 @@ import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntim
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useVersion } from '@/context/VersionContext';
-import { useIsMutating } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { getErrorLogs } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { UserHealthStatus } from '@/services/admin/healthService';
 import { getLocalPersistenceRuntimeSnapshot } from '@/services/storage/indexeddb/indexedDbCore';
@@ -40,14 +40,13 @@ export const useSystemHealthReporter = (enabled = true) => {
   const auth = useAuth();
   const { currentUser, role, remoteSyncStatus } = auth;
   const { isOutdated, updateReason } = useVersion();
-  const mutatingCount = useIsMutating();
+  const queryClient = useQueryClient();
   const lastReportTime = useRef<number>(0);
   const latestSnapshotRef = useRef({
     auth,
     currentUser,
     isOutdated,
     updateReason,
-    mutatingCount,
   });
 
   useEffect(() => {
@@ -56,7 +55,6 @@ export const useSystemHealthReporter = (enabled = true) => {
       currentUser,
       isOutdated,
       updateReason,
-      mutatingCount,
     };
   });
 
@@ -118,7 +116,7 @@ export const useSystemHealthReporter = (enabled = true) => {
           isOutdated: !!latestSnapshotRef.current.isOutdated,
           remoteSyncReason: currentAuth.remoteSyncState.reason,
           versionUpdateReason: latestSnapshotRef.current.updateReason,
-          mutatingCount: latestSnapshotRef.current.mutatingCount,
+          mutatingCount: queryClient.isMutating(),
           localErrorCount,
           degradedLocalPersistence: runtimeSnapshot.degradedLocalPersistence,
           navigatorOnline: navigator.onLine,
@@ -193,5 +191,5 @@ export const useSystemHealthReporter = (enabled = true) => {
       active = false;
       clearInterval(interval);
     };
-  }, [currentUid, enabled, isOutdated, remoteSyncStatus, role, updateReason]);
+  }, [currentUid, enabled, isOutdated, queryClient, remoteSyncStatus, role, updateReason]);
 };

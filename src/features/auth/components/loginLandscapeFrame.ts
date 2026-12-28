@@ -3,12 +3,40 @@ import type { LoginBackgroundMode } from '@/hooks/controllers/loginBackgroundMod
 type Paint = CanvasRenderingContext2D;
 const { sin, round, max } = Math;
 
+const glowSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getGlowSprite(r: number, color: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${r}:${color}`;
+  const cached = glowSpriteCache.get(key);
+  if (cached) return cached;
+  const size = Math.max(2, Math.ceil(r * 2));
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const spriteCtx = sprite.getContext('2d');
+  if (!spriteCtx) return null;
+  const light = spriteCtx.createRadialGradient(r, r, 0, r, r, r);
+  light.addColorStop(0, color);
+  light.addColorStop(1, color + '00');
+  spriteCtx.fillStyle = light;
+  spriteCtx.fillRect(0, 0, size, size);
+  glowSpriteCache.set(key, sprite);
+  return sprite;
+}
+
 function glow(ctx: Paint, x: number, y: number, r: number, color: string, strength: number) {
+  if (strength <= 0.001) return;
+  const sprite = getGlowSprite(r, color);
+  ctx.globalAlpha = strength;
+  if (sprite) {
+    ctx.drawImage(sprite, x - r, y - r);
+    return;
+  }
   const light = ctx.createRadialGradient(x, y, 0, x, y, r);
   light.addColorStop(0, color);
   light.addColorStop(1, color + '00');
   ctx.fillStyle = light;
-  ctx.globalAlpha = strength;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 }
 

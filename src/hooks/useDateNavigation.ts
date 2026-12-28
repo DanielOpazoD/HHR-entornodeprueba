@@ -83,15 +83,18 @@ export const useDateNavigation = (openingDay: string): UseDateNavigationReturn =
     [selectedYear, selectedMonth, selectedDay]
   );
 
-  return {
-    selectedYear,
-    setSelectedYear,
-    selectedMonth,
-    setSelectedMonth,
-    selectedDay,
-    setSelectedDay,
-    daysInMonth,
-    currentDateString,
-    navigateDays,
-  };
+  return useMemo(
+    () => ({
+      selectedYear,
+      setSelectedYear,
+      selectedMonth,
+      setSelectedMonth,
+      selectedDay,
+      setSelectedDay,
+      daysInMonth,
+      currentDateString,
+      navigateDays,
+    }),
+    [selectedYear, selectedMonth, selectedDay, daysInMonth, currentDateString, navigateDays]
+  );
 };

@@ -5,6 +5,8 @@ import {
 } from '@/hooks/controllers/loginBackgroundModeController';
 import { drawLandscape } from './loginLandscapeFrame';
 
+const FRAME_INTERVAL_MS = 100;
+
 export function LoginLandscape({
   mode,
   signingIn,
@@ -14,8 +16,10 @@ export function LoginLandscape({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pulse = useRef(-Infinity);
+  const signingInRef = useRef(signingIn);
 
   useEffect(() => {
+    signingInRef.current = signingIn;
     pulse.current = signingIn ? performance.now() : -Infinity;
   }, [signingIn]);
 
@@ -24,11 +28,18 @@ export function LoginLandscape({
     if (!surface || !window.matchMedia) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const photo = new Image();
-    let timer: number | undefined;
+    let frameId: number | undefined;
     let elapsed = 0;
 
+    const stopLoop = () => {
+      if (frameId !== undefined) {
+        window.cancelAnimationFrame(frameId);
+        frameId = undefined;
+      }
+    };
+
     const sync = () => {
-      window.clearInterval(timer);
+      stopLoop();
       if (motion.matches || document.hidden) {
         surface.hidden = true;
         return;
@@ -43,14 +54,36 @@ export function LoginLandscape({
       surface.hidden = false;
       ctx.imageSmoothingEnabled = false;
       let previous = performance.now();
-      const paint = () => {
-        const now = performance.now();
+      let lastPaint = -Infinity;
+
+      const paint = (now: number) => {
         elapsed += (now - previous) / 1000;
         previous = now;
-        drawLandscape(ctx, photo, mode, elapsed, (now - pulse.current) / 1000);
+        lastPaint = now;
+        const pulseSeconds = (now - pulse.current) / 1000;
+        drawLandscape(ctx, photo, mode, elapsed, pulseSeconds);
       };
-      paint();
-      timer = window.setInterval(paint, 100);
+
+      const step = (now: number) => {
+        if (motion.matches || document.hidden) {
+          stopLoop();
+          return;
+        }
+        // Keep the 1 s lantern confirmation pulse, then pause repainting while sign-in completes
+        // so the main thread stays free for auth/bootstrap work.
+        const pulseSeconds = (now - pulse.current) / 1000;
+        if (!signingInRef.current || pulseSeconds < 1) {
+          if (now - lastPaint >= FRAME_INTERVAL_MS) {
+            paint(now);
+          }
+        } else {
+          previous = now;
+        }
+        frameId = window.requestAnimationFrame(step);
+      };
+
+      paint(previous);
+      frameId = window.requestAnimationFrame(step);
     };
 
     photo.onload = sync;
@@ -58,7 +91,7 @@ export function LoginLandscape({
     motion.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
-      window.clearInterval(timer);
+      stopLoop();
       photo.onload = null;
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);

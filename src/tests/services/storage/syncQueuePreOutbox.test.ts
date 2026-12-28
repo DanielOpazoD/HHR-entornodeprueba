@@ -502,7 +502,11 @@ describe('storage/sync pre-outbox guarantees', () => {
       );
 
       expect(result).toMatchObject({ accepted: true, mode: 'created' });
-      expect(storeChanges).toContainEqual({ operation: 'save', dates: ['2025-01-21'] });
+      expect(storeChanges).toContainEqual({
+        operation: 'save',
+        dates: ['2025-01-21'],
+        hasPatientDataByDate: { '2025-01-21': false },
+      });
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')).toMatchObject({
         '2025-01-21': { lastUpdated: '2025-01-21T10:00:00.000Z' },
       });

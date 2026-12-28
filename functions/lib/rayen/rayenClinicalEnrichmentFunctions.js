@@ -126,6 +126,13 @@ const createRayenClinicalEnrichmentFunctions = ({
           /** @param {FirestoreDocumentRefLike} reference */
           const read = reference =>
             timing.measureTransactionOperation('documentReadMs', () => transaction.get(reference));
+          const readAll =
+            typeof transaction.getAll === 'function'
+              ? /** @param {FirestoreDocumentRefLike[]} refs */ refs =>
+                  timing.measureTransactionOperation('documentReadMs', () =>
+                    transaction.getAll(...refs)
+                  )
+              : undefined;
           try {
             let snapshot;
             let authoritySnapshot;
@@ -135,7 +142,10 @@ const createRayenClinicalEnrichmentFunctions = ({
             } else {
               [snapshot, authoritySnapshot] = await timing.measureTransactionOperation(
                 'documentReadMs',
-                () => Promise.all([transaction.get(docRef), transaction.get(authorityRef)])
+                () =>
+                  typeof transaction.getAll === 'function'
+                    ? transaction.getAll(docRef, authorityRef)
+                    : Promise.all([transaction.get(docRef), transaction.get(authorityRef)])
               );
             }
             if (!snapshot.exists) {
@@ -148,6 +158,7 @@ const createRayenClinicalEnrichmentFunctions = ({
             // Phase 1a split (clinicalDerivedStore): null unless moved fields go to a split day.
             const derived = await clinicalDerived.prepareBatchSplit({
               get: read,
+              getAll: readAll,
               dayRef: docRef,
               remoteData,
               payload,
@@ -188,7 +199,12 @@ const createRayenClinicalEnrichmentFunctions = ({
             const [policySnapshot, specialtyPolicySnapshot] =
               process.env.HHR_SPECIALTY_EPISODE_ASSIGNMENT === 'enabled'
                 ? await timing.measureTransactionOperation('documentReadMs', () =>
-                    Promise.all([transaction.get(policyRef), transaction.get(specialtyPolicyRef)])
+                    typeof transaction.getAll === 'function'
+                      ? transaction.getAll(policyRef, specialtyPolicyRef)
+                      : Promise.all([
+                          transaction.get(policyRef),
+                          transaction.get(specialtyPolicyRef),
+                        ])
                   )
                 : [await read(policyRef), null];
             // A lost response may be retried after an administrator changes the policy. An exact

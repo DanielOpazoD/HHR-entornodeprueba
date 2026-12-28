@@ -160,7 +160,11 @@ describe('sync queue transactional outbox and leases', () => {
         lastUpdated: record.lastUpdated,
       });
       await expect(hospitalDB.syncQueue.toArray()).resolves.toHaveLength(1);
-      expect(storeChanges).toContainEqual({ operation: 'save', dates: [record.date] });
+      expect(storeChanges).toContainEqual({
+        operation: 'save',
+        dates: [record.date],
+        hasPatientDataByDate: { [record.date]: false },
+      });
       expect(mirrorSaveSpy).toHaveBeenCalledWith(record);
     } finally {
       window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, onStoreChange);
