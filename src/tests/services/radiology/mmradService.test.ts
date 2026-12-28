@@ -134,19 +134,49 @@ describe('mmradService', () => {
     );
   });
 
-  it('returns the original PDF blob unchanged and forwards cancellation to the authenticated proxy', async () => {
+  it('returns the original PDF blob unchanged and forwards cancellation plus timeout to the authenticated proxy', async () => {
     const original = new Blob(['%PDF synthetic original'], { type: 'application/pdf' });
     const controller = new AbortController();
-    mockFetch.mockResolvedValueOnce({ ok: true, blob: () => Promise.resolve(original) });
+    let receivedSignal: AbortSignal | undefined;
+    mockFetch.mockImplementationOnce((_url: string, init?: RequestInit) => {
+      receivedSignal = init?.signal ?? undefined;
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(original) });
+    });
 
     expect(await fetchMMRADPdfBlob('https://mmrad.example/pdf/1', controller.signal)).toBe(
       original
     );
-    expect(mockFetch).toHaveBeenCalledWith(buildMMRADPdfUrl('https://mmrad.example/pdf/1'), {
-      headers: { Authorization: 'Bearer token-123' },
-      signal: controller.signal,
-    });
+    expect(mockFetch).toHaveBeenCalledWith(
+      buildMMRADPdfUrl('https://mmrad.example/pdf/1'),
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer token-123' },
+        signal: expect.any(AbortSignal),
+      })
+    );
+    expect(receivedSignal?.aborted).toBe(false);
     expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+    // Verify timeout still fires even when caller passes an unmount AbortSignal.
+    vi.useFakeTimers();
+    try {
+      let timedSignal: AbortSignal | undefined;
+      mockFetch.mockImplementationOnce((_url: string, init?: RequestInit) => {
+        timedSignal = init?.signal ?? undefined;
+        return new Promise((_resolve, reject) => {
+          timedSignal?.addEventListener('abort', () => {
+            reject(timedSignal?.reason ?? new DOMException('Timed out', 'AbortError'));
+          });
+        });
+      });
+      const unmountController = new AbortController();
+      const pending = fetchMMRADPdfBlob('https://mmrad.example/pdf/2', unmountController.signal);
+      const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await assertion;
+      expect(timedSignal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(['text/html', 'application/json', 'application/octet-stream', ''])(

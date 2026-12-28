@@ -1,4 +1,5 @@
 import { getDocFromServer } from 'firebase/firestore';
+import { withTimeout } from '@/services/utils/networkUtils';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { SyncTransportResult } from '@/services/storage/sync/syncQueuePorts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -183,7 +184,11 @@ export const replayPlainDayFields = async (
   if (receipt?.recordState?.record) {
     return { authoritativeRecord: receipt.recordState.record };
   }
-  const serverSnap = await getDocFromServer(getRecordDocRef(record.date, runtime));
+  const serverSnap = await withTimeout(
+    getDocFromServer(getRecordDocRef(record.date, runtime)),
+    15_000,
+    `Tiempo de espera agotado al confirmar el registro del servidor para ${record.date}.`
+  );
   if (!serverSnap.exists() || serverSnap.metadata?.fromCache) {
     throw new ConcurrencyError(
       `No se pudo verificar en el servidor el registro confirmado para ${record.date}.`

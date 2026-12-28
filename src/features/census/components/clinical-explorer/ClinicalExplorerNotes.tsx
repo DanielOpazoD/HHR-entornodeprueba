@@ -107,7 +107,7 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
   tab,
   onShowAll,
 }) => {
-  const { state, reload } = useClinicalPanelSnapshot(episodeId);
+  const { state, reload, isRefreshing, refreshError } = useClinicalPanelSnapshot(episodeId);
   const sessionEpoch = useSessionEpoch();
   const [profession, setProfession] = useState<ProfessionFilter>('all');
   const [historyPage, setHistoryPage] = useState({ episodeId, count: EVOLUTION_BATCH });
@@ -142,19 +142,38 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
     <button
       type="button"
       onClick={reload}
-      disabled={state.phase === 'loading'}
+      disabled={state.phase === 'loading' || isRefreshing}
       className={EXPLORER_ICON_BUTTON}
       title="Volver a leer Ficha Médico"
       aria-label="Volver a leer Ficha Médico"
     >
-      <RefreshCw size={13} aria-hidden="true" />
+      <RefreshCw
+        size={13}
+        className={isRefreshing ? 'animate-spin' : undefined}
+        aria-hidden="true"
+      />
     </button>
   );
 
   const body = (render: () => React.ReactNode): React.ReactNode => {
     if (state.phase === 'loading') return <SkeletonLines label="Leyendo Ficha Médico" />;
     if (state.phase === 'error') return <ReadFailure message={state.message} onRetry={reload} />;
-    return render();
+    return (
+      <>
+        {refreshError && (
+          <div
+            role="status"
+            className="mb-2 flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800"
+          >
+            <span>{refreshError} Se conservan los últimos datos cargados.</span>
+            <LinkButton className="shrink-0 !text-amber-900" onClick={reload}>
+              Reintentar
+            </LinkButton>
+          </div>
+        )}
+        {render()}
+      </>
+    );
   };
 
   return (

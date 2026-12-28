@@ -7,6 +7,7 @@ vi.mock('@/services/storage/firestore', () => ({
     countDocs: vi.fn(),
     getDoc: vi.fn(),
     setDoc: vi.fn(),
+    setDocIfVersionMatches: vi.fn(),
     updateDoc: vi.fn(),
     deleteDoc: vi.fn(),
     subscribeQuery: vi.fn(),
@@ -237,5 +238,22 @@ describe('ClinicalDocumentRepository', () => {
     expect(firestoreDb.getDocs).not.toHaveBeenCalled();
     expect(parseSpy).not.toHaveBeenCalled();
     parseSpy.mockRestore();
+  });
+
+  it('uses transactional version guard when saveDraft receives expectedVersion', async () => {
+    const document = {
+      ...buildDoc('d-versioned', 'rut-1__2026-03-01', '2026-03-05T10:00:00.000Z'),
+      currentVersion: 2,
+    };
+
+    await ClinicalDocumentRepository.saveDraft(document, 'hhr', 1);
+
+    expect(firestoreDb.setDocIfVersionMatches).toHaveBeenCalledWith(
+      'hospitals/hhr/clinicalDocuments',
+      'd-versioned',
+      expect.objectContaining({ id: 'd-versioned', currentVersion: 2 }),
+      1
+    );
+    expect(firestoreDb.setDoc).not.toHaveBeenCalled();
   });
 });

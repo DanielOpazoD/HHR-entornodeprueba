@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { createPortal } from 'react-dom';
 
@@ -21,7 +22,7 @@ import {
 } from '@/types/domain/movements';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
-const LazyClinicalDocumentsModal = lazy(() =>
+const LazyClinicalDocumentsModal = lazyWithRetry(() =>
   import('@/features/clinical-documents').then(module => ({
     default: module.ClinicalDocumentsModal,
   }))

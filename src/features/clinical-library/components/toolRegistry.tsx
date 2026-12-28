@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calculator, FileText, ListChecks, Mail, Pill, Syringe, PlaneTakeoff } from 'lucide-react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import type { LibraryToolId } from '../domain/libraryCatalogTypes';
 import type { ToolComponentProps } from './tools/ToolFrame';
 
@@ -7,32 +8,34 @@ export const loadMedifTool = () => import('./tools/MedifTool');
 export const loadPharmacyTool = () => import('./tools/pharmacy/PharmacyActTool');
 export const loadGlycemiaLogTool = () => import('./tools/GlycemiaLogTool');
 
-const MedifTool = React.lazy(() => loadMedifTool().then(module => ({ default: module.MedifTool })));
-const PharmacyReturnTool = React.lazy(() =>
+const MedifTool = lazyWithRetry(() =>
+  loadMedifTool().then(module => ({ default: module.MedifTool }))
+);
+const PharmacyReturnTool = lazyWithRetry(() =>
   loadPharmacyTool().then(module => ({ default: module.PharmacyReturnTool }))
 );
-const PharmacyDisposalTool = React.lazy(() =>
+const PharmacyDisposalTool = lazyWithRetry(() =>
   loadPharmacyTool().then(module => ({ default: module.PharmacyDisposalTool }))
 );
-const TransferCoverTool = React.lazy(() =>
+const TransferCoverTool = lazyWithRetry(() =>
   import('./tools/TransferCoverTool').then(module => ({ default: module.TransferCoverTool }))
 );
-const CriticalMedicationsTool = React.lazy(() =>
+const CriticalMedicationsTool = lazyWithRetry(() =>
   import('./tools/CriticalMedicationsTool').then(module => ({
     default: module.CriticalMedicationsTool,
   }))
 );
-const InfusionCalculatorTool = React.lazy(() =>
+const InfusionCalculatorTool = lazyWithRetry(() =>
   import('./tools/InfusionCalculatorTool').then(module => ({
     default: module.InfusionCalculatorTool,
   }))
 );
-const DosingCalculatorTool = React.lazy(() =>
+const DosingCalculatorTool = lazyWithRetry(() =>
   import('./tools/DosingCalculatorTool').then(module => ({
     default: module.DosingCalculatorTool,
   }))
 );
-const ScoresTool = React.lazy(() =>
+const ScoresTool = lazyWithRetry(() =>
   import('./tools/ScoresTool').then(module => ({ default: module.ScoresTool }))
 );
 
@@ -45,7 +48,7 @@ interface ToolRegistration {
 export const TOOL_REGISTRY: Readonly<Record<LibraryToolId, ToolRegistration>> = {
   'clinical-checklists': {
     icon: <ListChecks size={16} aria-hidden="true" />,
-    Component: React.lazy(() =>
+    Component: lazyWithRetry(() =>
       import('./tools/ClinicalChecklistsTool').then(m => ({ default: m.ClinicalChecklistsTool }))
     ),
   },
@@ -60,7 +63,7 @@ export const TOOL_REGISTRY: Readonly<Record<LibraryToolId, ToolRegistration>> = 
   scores: { icon: <ListChecks size={16} aria-hidden="true" />, Component: ScoresTool },
   'registro-glicemia': {
     icon: <FileText size={16} aria-hidden="true" />,
-    Component: React.lazy(() =>
+    Component: lazyWithRetry(() =>
       loadGlycemiaLogTool().then(module => ({ default: module.GlycemiaLogTool }))
     ),
   },

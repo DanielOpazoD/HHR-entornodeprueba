@@ -478,4 +478,76 @@ describe('useClinicalDocumentDraftAutosave', () => {
     });
     expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(2);
   });
+
+  it('tracks autosave requests per document so switching documents never swallows a prior failure or leaks it onto the new document', async () => {
+    const docA = { ...buildDraft('<p>Borrador A</p>'), id: 'doc-A', title: 'Epicrisis A' };
+    const docB = { ...buildDraft('<p>Borrador B</p>'), id: 'doc-B', title: 'Evolución B' };
+    const deferredA = createDeferred<{
+      status: 'failed';
+      data: null;
+      issues: { kind: string; message: string }[];
+    }>();
+    const deferredB = createDeferred<{
+      status: 'success';
+      data: ClinicalDocumentRecord;
+      issues: [];
+    }>();
+    executePersistClinicalDocumentEditorDraft
+      .mockReturnValueOnce(deferredA.promise)
+      .mockReturnValueOnce(deferredB.promise);
+
+    const dispatch = vi.fn();
+    const onBackgroundAutosaveError = vi.fn();
+    const draftRef: { current: ClinicalDocumentRecord | null } = { current: docA };
+    const lastPersistedSnapshotRef = { current: '' };
+
+    const { rerender } = renderHook(
+      ({ draft }) =>
+        useClinicalDocumentDraftAutosave({
+          draft,
+          pendingSnapshot: serializeClinicalDocument(draft),
+          canEdit: true,
+          isActive: true,
+          hospitalId: 'hhr',
+          role: 'doctor_urgency',
+          persistReason: 'autosave',
+          user: { uid: 'u1', email: 'doctor@test.com', displayName: 'Doctor Test' },
+          dispatch,
+          draftRef,
+          lastPersistedSnapshotRef,
+          onBackgroundAutosaveError,
+        }),
+      { initialProps: { draft: docA } }
+    );
+
+    // Switch to docB within the 900 ms debounce: flushes docA immediately.
+    draftRef.current = docB;
+    rerender({ draft: docB });
+    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(1);
+
+    // Trigger docB autosave while docA is still in flight.
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    expect(executePersistClinicalDocumentEditorDraft).toHaveBeenCalledTimes(2);
+
+    // Resolve docB first, then reject docA: docA failure must be recorded without painting AUTOSAVE_FAILED onto docB.
+    await act(async () => {
+      deferredB.resolve({ status: 'success', data: docB, issues: [] });
+      await Promise.resolve();
+      deferredA.resolve({
+        status: 'failed',
+        data: null,
+        issues: [{ kind: 'unknown', message: 'error_doc_a' }],
+      });
+      await Promise.resolve();
+    });
+
+    expect(auditContextMocks.recordCriticalClinicalAction).toHaveBeenCalledWith(
+      expect.objectContaining({ documentId: 'doc-A', outcome: 'failed', issues: ['error_doc_a'] })
+    );
+    expect(onBackgroundAutosaveError).toHaveBeenCalledWith(
+      'No se guardó «Epicrisis A»',
+      'error_doc_a'
+    );
+    expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'AUTOSAVE_FAILED' }));
+  });
 });

@@ -377,4 +377,40 @@ describe('santiagoCallableRouter', () => {
     ).toEqual(['southamerica-west1:setUserRoleSantiago']);
     expect(mocks.getFunctions).not.toHaveBeenCalled();
   });
+
+  it('refreshes the ID token once and retries on transient functions/unauthenticated', async () => {
+    const getIdToken = vi.fn().mockResolvedValue('fresh-token');
+    mocks.invoke
+      .mockRejectedValueOnce({ code: 'functions/unauthenticated', message: 'Token expired' })
+      .mockResolvedValueOnce({ data: { recovered: true } });
+
+    const result = await invokeSantiagoCallable(
+      { ok: true },
+      {
+        name: 'patchDailyRecordWithClinicalAuthoritySantiago',
+        authRuntime: { getCurrentUser: () => ({ getIdToken }) as never },
+      }
+    );
+
+    expect(result).toEqual({ recovered: true });
+    expect(getIdToken).toHaveBeenCalledTimes(1);
+    expect(getIdToken).toHaveBeenCalledWith(true);
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+  });
+
+  it('reclassifies token refresh network failure as transient unavailable instead of permanent unauthenticated', async () => {
+    const getIdToken = vi.fn().mockRejectedValue({ code: 'auth/network-request-failed' });
+    mocks.invoke.mockRejectedValueOnce({ code: 'functions/unauthenticated', message: 'Offline' });
+
+    await expect(
+      invokeSantiagoCallable(
+        { ok: true },
+        {
+          name: 'patchDailyRecordWithClinicalAuthoritySantiago',
+          authRuntime: { getCurrentUser: () => ({ getIdToken }) as never },
+        }
+      )
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
 });

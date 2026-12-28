@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   startAfter,
   setDoc,
   updateDoc,
@@ -22,6 +23,7 @@ import {
   type WithFieldValue,
 } from 'firebase/firestore';
 import { IDatabaseProvider, QueryOptions } from './databaseProviderTypes';
+import { ConcurrencyError } from '@/services/storage/syncErrorCatalog';
 
 export interface FirestoreProviderApi {
   collection: typeof collection;
@@ -35,6 +37,7 @@ export interface FirestoreProviderApi {
   onSnapshot: typeof onSnapshot;
   orderBy: typeof orderBy;
   query: typeof query;
+  runTransaction?: typeof runTransaction;
   setDoc: typeof setDoc;
   startAfter: typeof startAfter;
   updateDoc: typeof updateDoc;
@@ -52,6 +55,7 @@ const defaultFirestoreProviderApi: FirestoreProviderApi = {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   startAfter,
   updateDoc,
@@ -166,6 +170,30 @@ export class FirestoreProvider implements IDatabaseProvider {
     }
 
     await this.api.setDoc(docRef, data as WithFieldValue<T>);
+  }
+
+  async setDocIfVersionMatches<T>(
+    collectionName: string,
+    id: string,
+    data: T,
+    expectedVersion: number
+  ): Promise<void> {
+    const firestore = await this.resolveFirestoreInstanceAsync();
+    const docRef = this.api.doc(firestore, collectionName, id) as DocumentReference<T>;
+    const executeTransaction = this.api.runTransaction ?? runTransaction;
+    await executeTransaction(firestore, async transaction => {
+      const snap = await transaction.get(docRef);
+      if (snap.exists()) {
+        const stored = snap.data() as Record<string, unknown> | undefined;
+        const remoteVersion = Number(stored?.currentVersion);
+        if (Number.isFinite(remoteVersion) && remoteVersion > expectedVersion) {
+          throw new ConcurrencyError(
+            'El documento fue actualizado en otro equipo o pestaña. Revisa los cambios remotos antes de volver a guardar.'
+          );
+        }
+      }
+      transaction.set(docRef, data as WithFieldValue<T>);
+    });
   }
 
   async updateDoc(

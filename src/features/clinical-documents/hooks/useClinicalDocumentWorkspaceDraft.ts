@@ -26,6 +26,7 @@ interface UseClinicalDocumentWorkspaceDraftParams {
     email?: string | null;
     displayName?: string | null;
   } | null;
+  onBackgroundAutosaveError?: (title: string, message?: string) => void;
 }
 
 export interface ClinicalDocumentWorkspaceDraftState extends ClinicalDocumentSheetDocumentActions {
@@ -64,6 +65,7 @@ export const useClinicalDocumentWorkspaceDraft = ({
   role,
   persistReason,
   user,
+  onBackgroundAutosaveError,
 }: UseClinicalDocumentWorkspaceDraftParams): ClinicalDocumentWorkspaceDraftState => {
   const [state, dispatch] = useReducer(
     clinicalDocumentDraftReducer,
@@ -109,6 +111,7 @@ export const useClinicalDocumentWorkspaceDraft = ({
     dispatch,
     draftRef,
     lastPersistedSnapshotRef,
+    onBackgroundAutosaveError,
   });
 
   const setDraft = useCallback<Dispatch<SetStateAction<ClinicalDocumentRecord | null>>>(

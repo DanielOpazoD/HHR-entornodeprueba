@@ -157,7 +157,8 @@ export const ClinicalDocumentRepository = {
 
   async saveDraft(
     record: ClinicalDocumentRecord,
-    hospitalId: string = getActiveHospitalId()
+    hospitalId: string = getActiveHospitalId(),
+    expectedVersion?: number
   ): Promise<ClinicalDocumentRecord> {
     const enriched = stripUndefinedValues(enrichRecord(record));
     if (!isFirestoreEnabled()) {
@@ -166,7 +167,20 @@ export const ClinicalDocumentRepository = {
 
     // Persist the full validated record so clearing optional fields (e.g. annexContent,
     // ieehDraft) removes them in Firestore rather than letting merge:true resurrect stale values.
-    await firestoreDb.setDoc(getClinicalDocumentsCollectionPath(hospitalId), record.id, enriched);
+    const collectionPath = getClinicalDocumentsCollectionPath(hospitalId);
+    if (
+      typeof expectedVersion === 'number' &&
+      typeof firestoreDb.setDocIfVersionMatches === 'function'
+    ) {
+      await firestoreDb.setDocIfVersionMatches(
+        collectionPath,
+        record.id,
+        enriched,
+        expectedVersion
+      );
+    } else {
+      await firestoreDb.setDoc(collectionPath, record.id, enriched);
+    }
     return enriched;
   },
 

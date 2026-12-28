@@ -1,4 +1,5 @@
-import { getDoc } from 'firebase/firestore';
+import { getDocFromServer } from 'firebase/firestore';
+import { withTimeout } from '@/services/utils/networkUtils';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { FirestoreServiceRuntimePort } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { getRecordDocRef } from '@/services/storage/firestore/firestoreShared';
@@ -22,7 +23,11 @@ export const replayCudyrArchive = async (
   };
   assertOwner();
   const { request } = task.payload as CudyrArchiveOutboxPayload;
-  const snapshot = await getDoc(getRecordDocRef(request.authorityDate, runtime));
+  const snapshot = await withTimeout(
+    getDocFromServer(getRecordDocRef(request.authorityDate, runtime)),
+    15_000,
+    'Tiempo de espera agotado al verificar el censo en el servidor para archivar CUDYR.'
+  );
   assertOwner();
   const runId = snapshot.data()?.rayenSync?.runId;
   if (!snapshot.exists() || typeof runId !== 'string' || !runId) {

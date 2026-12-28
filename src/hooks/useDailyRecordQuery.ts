@@ -1,6 +1,12 @@
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { isAuthoringSessionCurrent } from '@/services/session/authoringSession';
-import { mutationOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  onlineManager,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { queryKeys } from '../config/queryClient';
 import { useRepositories } from '@/context/RepositoryContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -207,6 +213,12 @@ export const useSaveDailyRecordMutation = () => {
     mutationFn: (input: SaveDailyRecordMutationInput) =>
       persistDailyRecordSaveMutation(dailyRecord, input),
     onMutate: async (input: SaveDailyRecordMutationInput) => {
+      if (input.rayenStructuralWriteGuard && !onlineManager.isOnline()) {
+        throw Object.assign(
+          new Error('Se requiere conexión con el servidor para confirmar este guardado.'),
+          { code: 'unavailable' }
+        );
+      }
       const newRecord = input.record;
       await ensureFreshDailyRecordSaveMutation(input, { dailyRecord, queryClient });
 
@@ -294,5 +306,11 @@ export const useSaveDailyRecordMutation = () => {
     resetLocal();
     resetRemote();
   }, [resetLocal, resetRemote]);
-  return { ...(remoteSelected ? remote : local), mutate, mutateAsync, reset };
+  return {
+    ...(remoteSelected ? remote : local),
+    isPending: local.isPending || remote.isPending,
+    mutate,
+    mutateAsync,
+    reset,
+  };
 };

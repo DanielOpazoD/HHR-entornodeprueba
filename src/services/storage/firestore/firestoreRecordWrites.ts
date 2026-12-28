@@ -254,6 +254,7 @@ export const updateRecordPartial = async (
               options.assertCanPublish
             ),
           {
+            ...(options.replayAfterServerRead ? { maxRetries: 0 } : {}),
             onRetry,
             shouldRetry: unlessSessionChanged(options, shouldRetryDailyRecordAuthorityError),
           }
@@ -345,6 +346,7 @@ export const updateRecordPartial = async (
               { ...(!exact && { resolvePlainPatch }), assertCanCommit: options.assertCanPublish }
             ),
           {
+            ...(options.replayAfterServerRead ? { maxRetries: 0 } : {}),
             onRetry,
             shouldRetry: unlessSessionChanged(options, shouldRetryWrite),
           }

@@ -19,7 +19,7 @@ vi.mock('@/services/session/sessionStorageTransition', async importOriginal => (
 }));
 vi.mock('firebase/firestore', async importOriginal => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
-  getDoc: vi.fn().mockResolvedValue({
+  getDocFromServer: vi.fn().mockResolvedValue({
     exists: () => true,
     data: () => ({ rayenSync: { runId: 'verified-new-run' } }),
   }),

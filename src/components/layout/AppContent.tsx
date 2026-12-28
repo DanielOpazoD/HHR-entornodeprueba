@@ -1,4 +1,5 @@
 import React from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { UseUIStateReturn } from '@/hooks/useAppState';
 import { AppContentChrome } from '@/components/layout/app-content/AppContentChrome';
 import { useAppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
@@ -162,14 +163,16 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
           onPrefetchDay={onPrefetchDay}
         />
         {secondaryStartupReady ? (
-          <React.Suspense fallback={null}>
-            <AppContentOverlays
-              ui={ui}
-              runtime={runtime}
-              onOpenCensusDate={openCensusDate}
-              overlayViews={overlayViews}
-            />
-          </React.Suspense>
+          <ErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <AppContentOverlays
+                ui={ui}
+                runtime={runtime}
+                onOpenCensusDate={openCensusDate}
+                overlayViews={overlayViews}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
         ) : null}
       </div>
     </DeferredReminderCenterProvider>

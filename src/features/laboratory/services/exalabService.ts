@@ -1,6 +1,7 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
+import { createTimedAbortSignal } from '@/utils/fetchWithTimeout';
 import type { ExalabExam } from '@/types/domain/labExamTypes';
 import {
   askExalabAutoConnect,
@@ -19,6 +20,9 @@ export class ExalabRequestError extends Error {
     super(message);
   }
 }
+const EXALAB_REQUEST_TIMEOUT_MS = 30_000;
+const EXALAB_PDF_TIMEOUT_MS = 45_000;
+
 const request = async (action: string, signal: AbortSignal, body?: Record<string, unknown>) => {
   const isSessionShown = sessionEpochGuard();
   const headers = await resolveCurrentUserAuthHeaders();
@@ -29,45 +33,54 @@ const request = async (action: string, signal: AbortSignal, body?: Record<string
   const endpoint = resolveSantiagoHttpEndpoint('exalabProxySantiago', `?${query}`, {
     allowLocalEmulator: true,
   });
-  const response = await fetch(endpoint, {
-    method: action === 'status' ? 'GET' : 'POST',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
+  const timed = createTimedAbortSignal(
+    action === 'pdf' ? EXALAB_PDF_TIMEOUT_MS : EXALAB_REQUEST_TIMEOUT_MS,
     signal,
-    cache: 'no-store',
-    redirect: 'error',
-  });
-  if (signal.aborted || !isSessionShown())
-    throw new DOMException('Consulta cancelada.', 'AbortError');
-  if (action === 'pdf' && response.ok) {
-    const blob = await response.blob();
-    if (
-      blob.size > 4 * 1024 * 1024 ||
-      blob.type !== 'application/pdf' ||
-      (await blob.slice(0, 5).text()) !== '%PDF-'
-    )
-      throw new ExalabRequestError('Exalab no devolvió un PDF válido.');
-    if (signal.aborted || !isSessionShown())
-      throw new DOMException('Consulta cancelada.', 'AbortError');
-    return blob;
-  }
-  let raw: unknown;
+    new DOMException('La consulta a Exalab superó el tiempo de espera.', 'AbortError')
+  );
   try {
-    raw = await response.json();
-  } catch {
-    throw new ExalabRequestError('El puente Exalab no está disponible.');
+    const response = await fetch(endpoint, {
+      method: action === 'status' ? 'GET' : 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: timed.signal,
+      cache: 'no-store',
+      redirect: 'error',
+    });
+    if (timed.signal.aborted || !isSessionShown())
+      throw new DOMException('Consulta cancelada.', 'AbortError');
+    if (action === 'pdf' && response.ok) {
+      const blob = await response.blob();
+      if (
+        blob.size > 4 * 1024 * 1024 ||
+        blob.type !== 'application/pdf' ||
+        (await blob.slice(0, 5).text()) !== '%PDF-'
+      )
+        throw new ExalabRequestError('Exalab no devolvió un PDF válido.');
+      if (timed.signal.aborted || !isSessionShown())
+        throw new DOMException('Consulta cancelada.', 'AbortError');
+      return blob;
+    }
+    let raw: unknown;
+    try {
+      raw = await response.json();
+    } catch {
+      throw new ExalabRequestError('El puente Exalab no está disponible.');
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      throw new ExalabRequestError('El puente Exalab no devolvió datos válidos.');
+    const data = raw as Record<string, unknown>;
+    if (timed.signal.aborted || !isSessionShown())
+      throw new DOMException('Consulta cancelada.', 'AbortError');
+    if (!response.ok || data.success !== true)
+      throw new ExalabRequestError(
+        typeof data.error === 'string' ? data.error : 'No se pudo completar la consulta Exalab.',
+        typeof data.code === 'string' ? data.code : undefined
+      );
+    return data;
+  } finally {
+    timed.cleanup();
   }
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-    throw new ExalabRequestError('El puente Exalab no devolvió datos válidos.');
-  const data = raw as Record<string, unknown>;
-  if (signal.aborted || !isSessionShown())
-    throw new DOMException('Consulta cancelada.', 'AbortError');
-  if (!response.ok || data.success !== true)
-    throw new ExalabRequestError(
-      typeof data.error === 'string' ? data.error : 'No se pudo completar la consulta Exalab.',
-      typeof data.code === 'string' ? data.code : undefined
-    );
-  return data;
 };
 export interface ExalabSessionStatus {
   connected: boolean;

@@ -29,6 +29,7 @@ interface UseClinicalDocumentDraftAutosaveParams {
   dispatch: Dispatch<ClinicalDocumentDraftAction>;
   draftRef: MutableRefObject<ClinicalDocumentRecord | null>;
   lastPersistedSnapshotRef: MutableRefObject<string>;
+  onBackgroundAutosaveError?: (title: string, message?: string) => void;
 }
 
 const AUTOSAVE_DELAY_MS = 900;
@@ -46,10 +47,11 @@ export const useClinicalDocumentDraftAutosave = ({
   dispatch,
   draftRef,
   lastPersistedSnapshotRef,
+  onBackgroundAutosaveError,
 }: UseClinicalDocumentDraftAutosaveParams): (() => void) => {
   const { logClinicalDocumentEdited } = useAuditContext();
   const autosaveTimerRef = useRef<number | null>(null);
-  const latestAutosaveRequestIdRef = useRef(0);
+  const latestRequestIdByDocRef = useRef(new Map<string, number>());
   const canSave = canEdit && !!user && !draft?.isLocked && !hasPendingRemoteUpdate;
   const unsaved = Boolean(isActive && canEdit && user && draft && pendingSnapshot !== null);
   useEffect(() => (unsaved ? guardUnsavedChanges() : undefined), [unsaved]);
@@ -71,9 +73,12 @@ export const useClinicalDocumentDraftAutosave = ({
         return;
       }
 
-      latestAutosaveRequestIdRef.current += 1;
-      const requestId = latestAutosaveRequestIdRef.current;
-      dispatch({ type: 'AUTOSAVE_REQUESTED' });
+      const requestId = (latestRequestIdByDocRef.current.get(record.id) ?? 0) + 1;
+      latestRequestIdByDocRef.current.set(record.id, requestId);
+      const isActiveDraft = () => (draftRef.current?.id ?? null) === record.id;
+      const isLatestForDocument = () =>
+        latestRequestIdByDocRef.current.get(record.id) === requestId;
+      if (isActiveDraft()) dispatch({ type: 'AUTOSAVE_REQUESTED' });
       // A late failure must not requeue a resolved edit or a conflicted draft.
       const retainForRetry = () => {
         if (
@@ -118,7 +123,7 @@ export const useClinicalDocumentDraftAutosave = ({
           context: { documentId: record.id },
         });
 
-        if (requestId !== latestAutosaveRequestIdRef.current) {
+        if (!isLatestForDocument()) {
           return;
         }
 
@@ -135,7 +140,6 @@ export const useClinicalDocumentDraftAutosave = ({
           }
           const currentDraft = draftRef.current;
           if ((currentDraft?.id ?? null) !== result.data.id) {
-            dispatch({ type: 'SET_IS_SAVING', value: false });
             return;
           }
           lastPersistedSnapshotRef.current = requestedSnapshot;
@@ -159,10 +163,17 @@ export const useClinicalDocumentDraftAutosave = ({
           context: { documentId: record.id },
         });
         recordCriticalSave(record, 'failed', [failureIssue]);
-        retainForRetry();
-        dispatch({ type: 'AUTOSAVE_FAILED', message: failureIssue });
+        if (isActiveDraft()) {
+          retainForRetry();
+          dispatch({ type: 'AUTOSAVE_FAILED', message: failureIssue });
+        } else {
+          onBackgroundAutosaveError?.(
+            `No se guardó «${record.title || 'Documento clínico'}»`,
+            failureIssue
+          );
+        }
       } catch (error) {
-        if (requestId !== latestAutosaveRequestIdRef.current) {
+        if (!isLatestForDocument()) {
           return;
         }
 
@@ -177,8 +188,15 @@ export const useClinicalDocumentDraftAutosave = ({
           context: { documentId: record.id },
         });
         recordCriticalSave(record, 'failed', [failureMessage]);
-        retainForRetry();
-        dispatch({ type: 'AUTOSAVE_FAILED', message: failureMessage });
+        if (isActiveDraft()) {
+          retainForRetry();
+          dispatch({ type: 'AUTOSAVE_FAILED', message: failureMessage });
+        } else {
+          onBackgroundAutosaveError?.(
+            `No se guardó «${record.title || 'Documento clínico'}»`,
+            failureMessage
+          );
+        }
       }
     },
     [
@@ -188,6 +206,7 @@ export const useClinicalDocumentDraftAutosave = ({
       hospitalId,
       lastPersistedSnapshotRef,
       logClinicalDocumentEdited,
+      onBackgroundAutosaveError,
       persistReason,
       role,
       user,

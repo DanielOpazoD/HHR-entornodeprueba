@@ -46,11 +46,16 @@ const isSyncBroadcastMessage = (message: unknown): message is SyncBroadcastMessa
   );
 };
 
+const registeredHandlers = new Set<(event: MessageEvent<unknown>) => void>();
+
 const getChannel = (): BroadcastChannel | null => {
   if (typeof BroadcastChannel === 'undefined') return null;
   if (!channel) {
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
+      for (const handler of registeredHandlers) {
+        channel.addEventListener('message', handler);
+      }
     } catch {
       // empty-on-failure-allow optional-capability: BroadcastChannel unavailable; skip cross-tab notifications and retain local events.
       return null;
@@ -79,20 +84,27 @@ export const broadcastDailyRecordStoreChanged = (
 export const onSyncBroadcastMessage = (
   callback: (message: SyncBroadcastMessage) => void
 ): (() => void) => {
-  const ch = getChannel();
-  if (!ch) return () => {};
-
   const handler = (event: MessageEvent<unknown>) => {
     if (!isSyncBroadcastMessage(event.data)) return;
     if (event.data.tabId === TAB_ID) return;
     callback(event.data);
   };
 
-  ch.addEventListener('message', handler);
-  return () => ch.removeEventListener('message', handler);
+  registeredHandlers.add(handler);
+  const ch = getChannel();
+  if (!ch) {
+    registeredHandlers.delete(handler);
+    return () => {};
+  }
+
+  return () => {
+    registeredHandlers.delete(handler);
+    channel?.removeEventListener('message', handler);
+  };
 };
 
 export const resetSyncBroadcastChannelForTests = (): void => {
   channel?.close();
   channel = null;
+  registeredHandlers.clear();
 };

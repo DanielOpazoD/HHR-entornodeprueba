@@ -47,6 +47,7 @@ export interface ProcessSyncQueueOptions {
 }
 
 const SYNC_QUEUE_LEASE_MS = 30_000;
+const SYNC_QUEUE_LEASE_HEARTBEAT_MS = 10_000;
 
 // Promise.race also observes a late rejection if the sender is still finishing at logout.
 const waitForSend = async (sending: Promise<SyncTransportResult | void>, signal: AbortSignal) => {
@@ -388,7 +389,8 @@ export const createSyncQueueEngine = ({
                 // Checked here, after the last wait: the very next step is the send.
                 if (stopped()) return;
                 if (lostConnection()) return pauseOffline(index);
-                Object.assign(task, stored, { leaseUntil });
+                let activeLeaseUntil = leaseUntil;
+                Object.assign(task, stored, { leaseUntil: activeLeaseUntil });
                 const actorChanged = () =>
                   hasPendingNursingHandoff(task) &&
                   runtime.getActorKey &&
@@ -397,15 +399,50 @@ export const createSyncQueueEngine = ({
                   if (stopped() || actorChanged()) throw new Error('La sesión del envío cambió.');
                 };
                 assertCanPublish();
-                const sending = transport.run(task, assertCanPublish);
-                const result = options.signal
-                  ? await waitForSend(sending, options.signal)
-                  : await sending;
+                let renewingLease = false;
+                let transportSettled = false;
+                let leaseHeartbeatInFlight: Promise<void> | null = null;
+                const leaseHeartbeat = store.renewClaim
+                  ? setInterval(() => {
+                      if (renewingLease || transportSettled || stopped()) return;
+                      renewingLease = true;
+                      const nextLeaseUntil = Date.now() + SYNC_QUEUE_LEASE_MS;
+                      const renewal = store
+                        .renewClaim?.(task.id!, nextLeaseUntil, {
+                          ...dispatchClaim,
+                          leaseUntil: activeLeaseUntil,
+                        })
+                        .then(renewed => {
+                          if (!renewed) return;
+                          activeLeaseUntil = nextLeaseUntil;
+                          task.leaseUntil = nextLeaseUntil;
+                        })
+                        .catch(() => {})
+                        .finally(() => {
+                          renewingLease = false;
+                          if (leaseHeartbeatInFlight === renewal) {
+                            leaseHeartbeatInFlight = null;
+                          }
+                        });
+                      leaseHeartbeatInFlight = renewal ?? null;
+                    }, SYNC_QUEUE_LEASE_HEARTBEAT_MS)
+                  : null;
+                let result: SyncTransportResult | void;
+                try {
+                  const sending = transport.run(task, assertCanPublish);
+                  result = options.signal
+                    ? await waitForSend(sending, options.signal)
+                    : await sending;
+                } finally {
+                  transportSettled = true;
+                  if (leaseHeartbeat !== null) clearInterval(leaseHeartbeat);
+                  if (leaseHeartbeatInFlight) await leaseHeartbeatInFlight;
+                }
                 // Its ACK would write a day the failed logout cleared; the cleanup retry decides.
                 if (stopped()) return;
                 const deleted = await store.deleteClaimed(
                   task.id,
-                  { ...dispatchClaim, leaseUntil },
+                  { ...dispatchClaim, leaseUntil: activeLeaseUntil },
                   result?.authoritativeRecord
                 );
                 if (!deleted) recordSyncQueueStaleClaimTelemetry(task, 'delete');

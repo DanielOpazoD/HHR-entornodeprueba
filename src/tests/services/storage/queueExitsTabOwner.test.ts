@@ -50,7 +50,7 @@ vi.mock('@/services/storage/firestore/firestoreShared', async original => ({
 }));
 vi.mock('firebase/firestore', async original => ({
   ...(await original<object>()),
-  getDoc: async () => ({
+  getDocFromServer: async () => ({
     exists: () => true,
     data: () => ({ rayenSync: { runId: 'synthetic-authority' } }),
   }),

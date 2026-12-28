@@ -64,4 +64,37 @@ describe('TransferCoverTool', () => {
     fireEvent.change(screen.getByLabelText('RUT'), { target: { value: '9.876.543-2' } });
     expect(screen.getByTestId('transfer-cover-print')).toBeEnabled();
   });
+
+  it('asks for confirmation before switching patients or clearing back to manual entry when dirty', () => {
+    const onDirtyChange = vi.fn();
+    render(
+      <TransferCoverTool
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+        patients={[
+          ...patients,
+          {
+            bedId: 'R2',
+            label: 'R2 · Carlos Tuki',
+            patientName: 'Carlos Tuki',
+            rut: '9.876.543-2',
+            age: '54',
+            admissionDate: '01-09-2026',
+          },
+        ]}
+        onDirtyChange={onDirtyChange}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('Desde el censo'), { target: { value: 'R1' } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    // Switching back to manual entry asks before clearing and actually clears the prior patient identity.
+    fireEvent.change(screen.getByLabelText('Desde el censo'), { target: { value: '' } });
+    expect(screen.getByText('Reemplazar los datos de la carátula')).toBeVisible();
+    expect(screen.getByTestId('transfer-cover-print')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reemplazar datos' }));
+    expect(screen.getByLabelText('Nombre y apellidos')).toHaveValue('');
+    expect(screen.getByLabelText('RUT')).toHaveValue('');
+  });
 });
