@@ -32,7 +32,7 @@ export const CudyrDailyTable = ({
   const movementRow = rows.find(row => row.key === movementKey);
   return (
     <>
-      <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white lg:overflow-visible">
+      <div className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white lg:max-h-none lg:overflow-visible">
         <table className="w-full min-w-[960px] border-separate border-spacing-0 table-fixed text-left text-xs">
           <caption className="sr-only">Medias: NEO 1–2 y H1C1–H6C2 · Intermedias: R1–R4.</caption>
           <thead className="hhr-table-head sticky top-0 z-10 text-[11px] lg:top-[var(--hhr-chrome-height)] lg:z-20">

@@ -82,6 +82,7 @@ export const Time24Input: React.FC<Time24InputProps> = ({
   maxTime,
   placeholder = '22:00',
   onBlur,
+  onKeyDown,
   ...rest
 }) => {
   const [draft, setDraft] = useDraftValue(value);
@@ -126,6 +127,29 @@ export const Time24Input: React.FC<Time24InputProps> = ({
         } else {
           input.setCustomValidity('');
         }
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          const input = event.currentTarget;
+          const normalized = normalizeTime24Input(draft);
+          if (normalized === null) {
+            validateElement(input, draft);
+            input.reportValidity();
+            event.preventDefault();
+          } else {
+            validateElement(input, normalized);
+            if (normalized !== draft) setDraft(normalized);
+            if (normalized !== value) {
+              onValueChange(normalized);
+              // Prevent modal/form Enter confirmation from submitting the stale pre-commit value.
+              event.preventDefault();
+            } else if (!input.checkValidity()) {
+              input.reportValidity();
+              event.preventDefault();
+            }
+          }
+        }
+        onKeyDown?.(event);
       }}
       onBlur={event => {
         const input = event.currentTarget;

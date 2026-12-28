@@ -72,7 +72,7 @@ export const resolveMovementTimeInputMax = ({
   dateValue: string;
   nextDay: string;
   nextDayMaxTime: string;
-}): string | undefined => (dateValue === nextDay ? nextDayMaxTime : undefined);
+}): string | undefined => (Boolean(nextDay) && dateValue === nextDay ? nextDayMaxTime : undefined);
 
 export const resolveMovementDateTimeValidationError = ({
   recordDate,

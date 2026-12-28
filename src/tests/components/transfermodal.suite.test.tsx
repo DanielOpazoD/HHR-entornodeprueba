@@ -117,6 +117,39 @@ describe('TransferModal', () => {
         expect.objectContaining({ diagnosis: 'Neumonía basal derecha' })
       );
     });
+
+    it('commits a shorthand time draft on Enter instead of submitting the previous time', () => {
+      const onConfirm = vi.fn();
+
+      render(
+        <TransferModal
+          isOpen={true}
+          isEditing={false}
+          evacuationMethod={EVACUATION_METHOD_COMMERCIAL}
+          evacuationMethodOther=""
+          receivingCenter={DEFAULT_RECEIVING_CENTER}
+          receivingCenterOther=""
+          transferEscort="Enfermera"
+          initialTime="14:00"
+          recordDate="2026-12-28"
+          onUpdate={vi.fn()}
+          onClose={vi.fn()}
+          onConfirm={onConfirm}
+        />
+      );
+
+      const timeInput = screen.getByLabelText('Hora') as HTMLInputElement;
+      expect(timeInput.value).toBe('14:00');
+
+      fireEvent.change(timeInput, { target: { value: '9' } });
+      fireEvent.keyDown(timeInput, { key: 'Enter' });
+
+      expect(timeInput.value).toBe('09:00');
+      expect(onConfirm).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(timeInput, { key: 'Enter' });
+      expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ time: '09:00' }));
+    });
   });
 });
 
