@@ -5,6 +5,7 @@ import {
   parseDailyRecordWithDefaultsReport,
 } from '@/schemas/zodSchemas';
 import { repositoryValidationLogger } from '@/services/repositories/repositoryLoggers';
+import { markValidatedDailyRecord } from '@/services/repositories/helpers/scopedRecordValidation';
 
 const logSalvageSummary = (
   date: string,
@@ -29,7 +30,7 @@ const logSalvageSummary = (
 export const validateAndSalvageRecord = (record: DailyRecord, date: string): DailyRecord => {
   try {
     // 1. Attempt strict parse
-    return DailyRecordSchema.parse(record);
+    return markValidatedDailyRecord(DailyRecordSchema.parse(record));
   } catch (err) {
     repositoryValidationLogger.warn(
       `Strict validation failed for ${date}, attempting salvage...`,
@@ -42,7 +43,7 @@ export const validateAndSalvageRecord = (record: DailyRecord, date: string): Dai
 
     // 3. Re-validate the salvaged record to guarantee it meets the schema
     try {
-      return DailyRecordSchema.parse(salvaged);
+      return markValidatedDailyRecord(DailyRecordSchema.parse(salvaged));
     } catch (finalErr) {
       repositoryValidationLogger.error(`Salvage failed strict validation for ${date}`, finalErr);
       throw new Error(

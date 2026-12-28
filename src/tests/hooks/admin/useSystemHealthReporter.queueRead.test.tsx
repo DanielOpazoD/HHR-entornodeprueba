@@ -26,7 +26,9 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
 }));
-vi.mock('@tanstack/react-query', () => ({ useIsMutating: () => 0 }));
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ isMutating: () => 0 }),
+}));
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
   getErrorLogs: mocks.errorLogs,
   saveErrorLog: vi.fn(),

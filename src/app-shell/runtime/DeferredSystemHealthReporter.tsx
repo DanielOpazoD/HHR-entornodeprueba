@@ -10,12 +10,15 @@ const loadSystemHealthReporterBridge = async (): Promise<
     module => module.SystemHealthReporterBridge
   );
 
-export const DeferredSystemHealthReporter = () => {
+export const DeferredSystemHealthReporter = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const [Reporter, setReporter] = React.useState<null | typeof SystemHealthReporterBridgeComponent>(
     null
   );
 
   React.useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
     let isMounted = true;
     const load = () => {
       void loadSystemHealthReporterBridge()
@@ -40,9 +43,9 @@ export const DeferredSystemHealthReporter = () => {
       window.clearTimeout(timeoutId);
       window.removeEventListener('online', load);
     };
-  }, []);
+  }, [enabled]);
 
-  if (!Reporter) {
+  if (!enabled || !Reporter) {
     return null;
   }
 

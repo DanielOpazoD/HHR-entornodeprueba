@@ -71,6 +71,7 @@ interface EnsureDailyRecordRemoteFreshnessInput {
 let hiddenSince: number | null = null;
 let resumeEpoch = 0;
 let lastStaleResumeAt: number | undefined;
+const MAX_FRESHNESS_TRACKED_DATES = 60;
 const freshnessByDate = new Map<string, DailyRecordFreshnessState>();
 const freshnessListeners = new Set<() => void>();
 
@@ -96,6 +97,9 @@ const setFreshnessStatus = (
 const getOrCreateFreshnessState = (date: string): DailyRecordFreshnessState => {
   const existing = freshnessByDate.get(date);
   if (existing) {
+    // Refresh recency order for bounded LRU eviction.
+    freshnessByDate.delete(date);
+    freshnessByDate.set(date, existing);
     return existing;
   }
 
@@ -113,6 +117,14 @@ const getOrCreateFreshnessState = (date: string): DailyRecordFreshnessState => {
       'stale_due_to_inactivity',
       resumeEpoch
     );
+  }
+  if (freshnessByDate.size >= MAX_FRESHNESS_TRACKED_DATES) {
+    for (const [candidateDate, candidateState] of freshnessByDate) {
+      if (candidateState.status !== 'refreshing_on_resume' && !candidateState.refreshPromise) {
+        freshnessByDate.delete(candidateDate);
+        if (freshnessByDate.size < MAX_FRESHNESS_TRACKED_DATES) break;
+      }
+    }
   }
   freshnessByDate.set(date, state);
   return state;

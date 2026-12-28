@@ -154,9 +154,14 @@ export const WoundCarePhotoCountProvider: React.FC<WoundCarePhotoCountProviderPr
   children,
 }) => {
   const [store] = useState<WoundCarePhotoCountStore>(() => createWoundCarePhotoCountStore());
+  const activeKeysSignature = Array.from(
+    new Set(episodeKeys.map(key => key.trim()).filter(Boolean))
+  )
+    .sort()
+    .join('\u0000');
   const activeKeys = useMemo(
-    () => Array.from(new Set(episodeKeys.map(key => key.trim()).filter(Boolean))).sort(),
-    [episodeKeys]
+    () => (activeKeysSignature ? activeKeysSignature.split('\u0000') : []),
+    [activeKeysSignature]
   );
   const enabled = activeKeys.length > 0;
 

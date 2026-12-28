@@ -13,14 +13,19 @@ interface PrescriptionStorageImageServiceDeps {
   storageRuntime?: Pick<StorageRuntime, 'getStorage'>;
 }
 
+const MAX_PRESCRIPTION_IMAGE_OBJECT_URLS = 40;
 const sessionObjectUrls = new Map<string, string>();
 let subscribedToSessionChange = false;
 
+const revokeObjectUrlSafe = (url: string): void => {
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url);
+  }
+};
+
 export const revokeAllPrescriptionImageObjectUrls = (): void => {
   for (const url of sessionObjectUrls.values()) {
-    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-      URL.revokeObjectURL(url);
-    }
+    revokeObjectUrlSafe(url);
   }
   sessionObjectUrls.clear();
 };
@@ -42,6 +47,9 @@ const buildResolver =
     ensureSessionCleanupSubscription();
     const cached = sessionObjectUrls.get(storagePath);
     if (cached) {
+      // Refresh LRU recency on hit.
+      sessionObjectUrls.delete(storagePath);
+      sessionObjectUrls.set(storagePath, cached);
       return cached;
     }
     const isCurrent = sessionEpochGuard();
@@ -52,8 +60,20 @@ const buildResolver =
     const blob = await getBlob(ref(storage, storagePath));
     const objectUrl = URL.createObjectURL(blob);
     if (!isCurrent()) {
-      URL.revokeObjectURL(objectUrl);
+      revokeObjectUrlSafe(objectUrl);
       throw new Error('La sesión cambió antes de cargar la receta.');
+    }
+    const previousUrl = sessionObjectUrls.get(storagePath);
+    if (previousUrl && previousUrl !== objectUrl) {
+      revokeObjectUrlSafe(previousUrl);
+      sessionObjectUrls.delete(storagePath);
+    }
+    while (sessionObjectUrls.size >= MAX_PRESCRIPTION_IMAGE_OBJECT_URLS) {
+      const oldestKey = sessionObjectUrls.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldestUrl = sessionObjectUrls.get(oldestKey);
+      sessionObjectUrls.delete(oldestKey);
+      if (oldestUrl) revokeObjectUrlSafe(oldestUrl);
     }
     sessionObjectUrls.set(storagePath, objectUrl);
     return objectUrl;

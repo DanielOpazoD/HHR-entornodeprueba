@@ -25,7 +25,8 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
 }));
-vi.mock('@tanstack/react-query', () => ({ useIsMutating: () => mocks.mutatingCount }));
+const fakeQueryClient = { isMutating: () => mocks.mutatingCount };
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => fakeQueryClient }));
 vi.mock('@/services/storage/firestore', () => ({ firestoreDb: { setDoc: mocks.write } }));
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
   getErrorLogs: mocks.getErrorLogs,

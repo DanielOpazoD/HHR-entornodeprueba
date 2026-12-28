@@ -44,10 +44,11 @@ export const canRequestAuthorityPatchDelta = (
   );
 };
 
-const setValueAtDotPath = (
-  target: Record<string, unknown>,
+const setValueAtImmutableDotPath = (
+  root: Record<string, unknown>,
   path: string,
-  value: unknown
+  value: unknown,
+  clonedNodes: WeakSet<object>
 ): boolean => {
   const parts = path
     .split('.')
@@ -57,15 +58,21 @@ const setValueAtDotPath = (
     return false;
   }
 
-  let cursor: Record<string, unknown> = target;
+  let cursor: Record<string, unknown> = root;
   for (const part of parts.slice(0, -1)) {
-    const next = cursor[part];
-    if (!isPlainObject(next)) {
+    const existing = cursor[part];
+    if (!isPlainObject(existing)) {
       const created: Record<string, unknown> = {};
+      clonedNodes.add(created);
       cursor[part] = created;
       cursor = created;
+    } else if (clonedNodes.has(existing)) {
+      cursor = existing;
     } else {
-      cursor = next;
+      const shallowCopy: Record<string, unknown> = { ...existing };
+      clonedNodes.add(shallowCopy);
+      cursor[part] = shallowCopy;
+      cursor = shallowCopy;
     }
   }
 
@@ -122,14 +129,15 @@ export const reconstructAuthorityPatchResponse = (
     return failClosed();
   }
 
-  const reconstructed: DailyRecord = structuredClone(baseRecord);
-  const mutableView: Record<string, unknown> = Object.fromEntries(Object.entries(reconstructed));
+  const clonedNodes = new WeakSet<object>();
+  const mutableView: Record<string, unknown> = { ...baseRecord };
+  clonedNodes.add(mutableView);
   for (const [path, value] of Object.entries(recordState.delta.values)) {
-    if (!setValueAtDotPath(mutableView, path, value)) {
+    if (!setValueAtImmutableDotPath(mutableView, path, value, clonedNodes)) {
       return failClosed();
     }
   }
-  Object.assign(reconstructed, mutableView, {
+  const reconstructed: DailyRecord = Object.assign({ ...baseRecord }, mutableView, {
     lastUpdated: recordState.lastUpdated,
     meta: structuredClone(recordState.meta),
   });
@@ -171,11 +179,13 @@ export const reconstructAuthorityFullSaveResponse = (
     };
   }
 
-  const reconstructed: DailyRecord = structuredClone(sentRecord);
-  Object.assign(reconstructed, {
-    lastUpdated: recordState.lastUpdated,
-    meta: structuredClone(recordState.meta),
-  });
+  const reconstructed: DailyRecord = Object.assign(
+    { ...sentRecord },
+    {
+      lastUpdated: recordState.lastUpdated,
+      meta: structuredClone(recordState.meta),
+    }
+  );
 
   return {
     ...response,

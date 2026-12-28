@@ -195,7 +195,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     >
       <CensusProvider value={censusContextValue}>
         {censusEmailBridge}
-        <DeferredSystemHealthReporter />
+        <DeferredSystemHealthReporter enabled={isPostRemoteStartupReady} />
         {shouldMountHandoffExtensionConnection ? (
           <React.Suspense fallback={null}>
             <LazyHandoffExtensionConnection auth={auth} />

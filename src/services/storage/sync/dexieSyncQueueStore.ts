@@ -7,7 +7,10 @@ import type {
   SyncQueueTelemetryRow,
 } from '@/services/storage/sync/syncQueuePorts';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
-import { dispatchDailyRecordStoreChanged } from '@/services/storage/indexeddb/indexedDbRecordEvents';
+import {
+  dispatchDailyRecordStoreChanged,
+  hasDailyRecordPatientData,
+} from '@/services/storage/indexeddb/indexedDbRecordEvents';
 import { localPersistence } from '@/services/storage/localpersistence/localPersistenceService';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -113,7 +116,11 @@ const mirrorTransactionalDailyRecordWrite = (record: DailyRecord): void => {
     });
   }
 
-  dispatchDailyRecordStoreChanged({ operation: 'save', dates: [record.date] });
+  dispatchDailyRecordStoreChanged({
+    operation: 'save',
+    dates: [record.date],
+    hasPatientDataByDate: { [record.date]: hasDailyRecordPatientData(record) },
+  });
 };
 
 const countVisibleByStatus = (

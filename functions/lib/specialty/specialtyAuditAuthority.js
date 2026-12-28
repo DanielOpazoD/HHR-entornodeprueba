@@ -33,6 +33,47 @@ const auditRefFor = (hospitalRef, meta) =>
     .collection('specialtyDecisions')
     .doc(meta.decisionId);
 
+/**
+ * @param {FirestoreTransactionLike} transaction
+ * @param {FirestoreDocumentRefLike[]} refs
+ * @returns {Promise<FirestoreDocumentSnapshotLike[]>}
+ */
+const readRefsInTransaction = async (transaction, refs) => {
+  if (refs.length === 0) return [];
+  if (typeof transaction.getAll === 'function') {
+    return transaction.getAll(...refs);
+  }
+  return Promise.all(refs.map(ref => transaction.get(ref)));
+};
+
+/**
+ * @param {FirestoreDocumentRefLike} ref
+ * @param {string} fallbackKey
+ * @returns {string}
+ */
+const refCacheKey = (ref, fallbackKey) =>
+  typeof ref?.path === 'string' && ref.path ? ref.path : fallbackKey;
+
+/**
+ * @param {DailyRecordPatientDoc | JsonRecord | null | undefined} patient
+ * @param {import('./specialtyDecisionContract').SpecialtyAssignmentMeta} meta
+ * @param {FirestoreDocumentSnapshotLike | undefined} snapshot
+ * @returns {void}
+ */
+const assertValidAuditSnapshot = (patient, meta, snapshot) => {
+  const audit = snapshot?.exists ? snapshot.data() : null;
+  if (
+    !audit ||
+    audit.recordDate !== meta.recordDate ||
+    audit.decisionId !== meta.decisionId ||
+    audit.episodeId !== meta.episodeId ||
+    audit.value !== patient?.specialty ||
+    !isDeepStrictEqual(audit.metadata, meta)
+  ) {
+    throw new SpecialtyDecisionError('failed-precondition', 'Unverified specialty provenance.');
+  }
+};
+
 // Direct clients cannot create audit documents. This verifies that provenance
 // seen before catalog activation was actually produced by the server.
 /**
@@ -49,17 +90,7 @@ const assertTrustedSpecialtyPatient = async ({ transaction, hospitalRef, patient
     throw new SpecialtyDecisionError('failed-precondition', 'Unverified specialty provenance.');
   }
   const snapshot = await transaction.get(auditRefFor(hospitalRef, meta));
-  const audit = snapshot.exists ? snapshot.data() : null;
-  if (
-    !audit ||
-    audit.recordDate !== meta.recordDate ||
-    audit.decisionId !== meta.decisionId ||
-    audit.episodeId !== meta.episodeId ||
-    audit.value !== patient?.specialty ||
-    !isDeepStrictEqual(audit.metadata, meta)
-  ) {
-    throw new SpecialtyDecisionError('failed-precondition', 'Unverified specialty provenance.');
-  }
+  assertValidAuditSnapshot(patient, meta, snapshot);
 };
 
 /**
@@ -67,15 +98,51 @@ const assertTrustedSpecialtyPatient = async ({ transaction, hospitalRef, patient
  *   transaction: FirestoreTransactionLike,
  *   hospitalRef: FirestoreDocumentRefLike,
  *   records: Array<DailyRecordDoc | JsonRecord | null | undefined>,
+ *   verifiedPaths?: Set<string>,
  * }} params
- * @returns {Promise<void[]>}
+ * @returns {Promise<void>}
  */
-const assertTrustedSpecialtyAssignments = async ({ transaction, hospitalRef, records }) =>
-  Promise.all(
-    records
-      .flatMap(targets)
-      .map(patient => assertTrustedSpecialtyPatient({ transaction, hospitalRef, patient }))
-  );
+const assertTrustedSpecialtyAssignments = async ({
+  transaction,
+  hospitalRef,
+  records,
+  verifiedPaths,
+}) => {
+  const patients = records.flatMap(targets);
+  if (patients.length === 0) return;
+
+  /** @type {Array<{ patient: DailyRecordPatientDoc, meta: import('./specialtyDecisionContract').SpecialtyAssignmentMeta, key: string }>} */
+  const checks = [];
+  /** @type {Map<string, FirestoreDocumentRefLike>} */
+  const uniqueRefs = new Map();
+
+  for (const patient of patients) {
+    const meta = patient?.specialtyAssignment;
+    if (!validExistingMeta(meta, patient)) {
+      throw new SpecialtyDecisionError('failed-precondition', 'Unverified specialty provenance.');
+    }
+    const ref = auditRefFor(hospitalRef, meta);
+    const key = refCacheKey(ref, `${meta.recordDate}/${meta.decisionId}`);
+    if (verifiedPaths?.has(key)) continue;
+    checks.push({ patient, meta, key });
+    if (!uniqueRefs.has(key)) {
+      uniqueRefs.set(key, ref);
+    }
+  }
+
+  if (checks.length === 0) return;
+  const keys = [...uniqueRefs.keys()];
+  const snapshots = await readRefsInTransaction(transaction, [...uniqueRefs.values()]);
+  /** @type {Map<string, FirestoreDocumentSnapshotLike | undefined>} */
+  const snapshotByKey = new Map(keys.map((key, index) => [key, snapshots[index]]));
+
+  for (const { patient, meta, key } of checks) {
+    assertValidAuditSnapshot(patient, meta, snapshotByKey.get(key));
+  }
+  if (verifiedPaths) {
+    for (const key of keys) verifiedPaths.add(key);
+  }
+};
 
 /**
  * @param {{
@@ -86,11 +153,17 @@ const assertTrustedSpecialtyAssignments = async ({ transaction, hospitalRef, rec
  * @returns {Promise<void>}
  */
 const assertUnusedSpecialtyDecisionIds = async ({ transaction, docRef, decisions }) => {
-  const snapshots = await Promise.all(
-    decisions.map(decision =>
-      transaction.get(docRef.collection('specialtyDecisions').doc(decision.decisionId))
-    )
-  );
+  if (decisions.length === 0) return;
+  /** @type {Map<string, FirestoreDocumentRefLike>} */
+  const uniqueRefs = new Map();
+  for (const decision of decisions) {
+    const ref = docRef.collection('specialtyDecisions').doc(decision.decisionId);
+    const key = refCacheKey(ref, decision.decisionId);
+    if (!uniqueRefs.has(key)) {
+      uniqueRefs.set(key, ref);
+    }
+  }
+  const snapshots = await readRefsInTransaction(transaction, [...uniqueRefs.values()]);
   if (snapshots.some(snapshot => snapshot.exists)) {
     throw new SpecialtyDecisionError('aborted', 'Specialty decision ID was already used.');
   }

@@ -20,6 +20,8 @@ import type { HandoffClinicalEventActions } from './handoffRowContracts';
 const handoffPatientKey = (patient: PatientData): string =>
   specialistHandoffIdentityKey(buildSpecialistHandoffIdentity(patient));
 
+const EMPTY_HANDOFF_PATIENT: PatientData = Object.freeze(createEmptyPatient(''));
+
 interface HandoffPatientTableProps {
   visibleBeds: BedDefinition[];
   record: HandoffDailyRecordContract;
@@ -186,7 +188,7 @@ export const HandoffPatientTable: React.FC<HandoffPatientTableProps> = ({
       const basePatient =
         patient && (patient.isBlocked || !patient.patientName || shouldShowPatient(bed.id))
           ? patient
-          : createEmptyPatient('');
+          : EMPTY_HANDOFF_PATIENT;
       const { rut, admissionDate, admissionTime } = basePatient;
       if (rut?.trim() && admissionDate?.trim())
         visibleEpisodeKeys.push(buildClinicalEpisodeKey(rut, admissionDate, admissionTime));

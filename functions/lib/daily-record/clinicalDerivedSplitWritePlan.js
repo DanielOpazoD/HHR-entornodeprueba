@@ -83,14 +83,20 @@ const episodeDocRef = (dayRef, clinicalEpisodeId) =>
  *
  * @param {{
  *   get: DocumentGetterFn,
+ *   getAll?: (refs: FirestoreDocumentRefLike[]) => Promise<FirestoreDocumentSnapshotLike[]>,
  *   dayRef: FirestoreDocumentRefLike,
  *   episodeIds: string[],
  * }} params
  * @returns {Promise<Map<string, JsonRecord | null>>}
  */
-const readEpisodeDocs = async ({ get, dayRef, episodeIds }) => {
+const readEpisodeDocs = async ({ get, getAll, dayRef, episodeIds }) => {
   const ids = [...new Set(episodeIds)].sort();
-  const snapshots = await Promise.all(ids.map(id => get(episodeDocRef(dayRef, id))));
+  if (ids.length === 0) return new Map();
+  const refs = ids.map(id => episodeDocRef(dayRef, id));
+  const snapshots =
+    typeof getAll === 'function'
+      ? await getAll(refs)
+      : await Promise.all(refs.map(ref => get(ref)));
   return new Map(
     ids.map((id, index) => {
       const snapshot = snapshots[index];

@@ -16,6 +16,7 @@ import {
   touchDailyRecordLastUpdated,
 } from '@/services/repositories/dailyRecordMetadataDomainService';
 import { validateAndSalvageRecord } from '@/services/repositories/helpers/validationHelper';
+import { tryValidatePatchedDailyRecord } from '@/services/repositories/helpers/scopedRecordValidation';
 import { buildInvariantRepairReviewContext } from '@/services/repositories/invariantRepairReviewContext';
 import { logError } from '@/services/utils/errorService';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -123,7 +124,9 @@ export const preparePatchedRecordPersistence = (
 
   touchDailyRecordLastUpdated(updated);
 
-  const validatedRecord = validateAndSalvageRecord(updated, date);
+  const validatedRecord =
+    tryValidatePatchedDailyRecord(current, updated, Object.keys(mergedPatches)) ??
+    validateAndSalvageRecord(updated, date);
 
   return {
     record: validatedRecord,

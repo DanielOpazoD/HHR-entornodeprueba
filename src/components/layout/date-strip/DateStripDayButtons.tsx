@@ -2,6 +2,7 @@ import React from 'react';
 import clsx from 'clsx';
 import {
   resolveDateStripDayWindow,
+  resolveDateStripVisibleDays,
   resolveIsFutureDayBlocked,
 } from '@/components/layout/date-strip/dateStripDayWindowController';
 import {
@@ -54,21 +55,31 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
   currentModule,
   onPrefetchDay,
 }) => {
-  const [windowWidth, setWindowWidth] = React.useState(
-    typeof window !== 'undefined' ? window.innerWidth : 1200
+  const [visibleDays, setVisibleDays] = React.useState(() =>
+    resolveDateStripVisibleDays(
+      typeof window !== 'undefined' ? window.innerWidth : 1200,
+      currentModule
+    )
   );
   const existingDaysSet = React.useMemo(() => new Set(existingDaysInMonth), [existingDaysInMonth]);
 
   React.useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    const syncVisibleDays = () => {
+      const next = resolveDateStripVisibleDays(
+        typeof window !== 'undefined' ? window.innerWidth : 1200,
+        currentModule
+      );
+      setVisibleDays(prev => (prev === next ? prev : next));
+    };
+    syncVisibleDays();
+    window.addEventListener('resize', syncVisibleDays);
+    return () => window.removeEventListener('resize', syncVisibleDays);
+  }, [currentModule]);
 
   const { startDay, endDay } = resolveDateStripDayWindow({
     selectedDay,
     daysInMonth,
-    windowWidth,
+    visibleDays,
     currentModule,
   });
 

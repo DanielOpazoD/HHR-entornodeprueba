@@ -51,4 +51,21 @@ describe('DeferredSystemHealthReporter', () => {
 
     expect(screen.getByTestId('system-health-reporter')).toHaveAttribute('data-enabled', 'true');
   });
+
+  it('stays unmounted while enabled is false and loads once post-remote startup is ready', async () => {
+    const { rerender } = render(<DeferredSystemHealthReporter enabled={false} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SYSTEM_HEALTH_REPORTING_ENABLE_DELAY_MS * 2);
+      await vi.dynamicImportSettled();
+    });
+    expect(screen.queryByTestId('system-health-reporter')).not.toBeInTheDocument();
+
+    rerender(<DeferredSystemHealthReporter enabled />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SYSTEM_HEALTH_REPORTING_ENABLE_DELAY_MS);
+      await vi.dynamicImportSettled();
+    });
+    expect(screen.getByTestId('system-health-reporter')).toHaveAttribute('data-enabled', 'true');
+  });
 });

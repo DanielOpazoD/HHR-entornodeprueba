@@ -21,7 +21,8 @@ export interface DateStripDayWindow {
 interface ResolveDateStripDayWindowParams {
   selectedDay: number;
   daysInMonth: number;
-  windowWidth: number;
+  windowWidth?: number;
+  visibleDays?: number;
   currentModule?: ModuleType;
 }
 
@@ -47,10 +48,12 @@ export const resolveDateStripVisibleDays = (
 export const resolveDateStripDayWindow = ({
   selectedDay,
   daysInMonth,
-  windowWidth,
+  windowWidth = 1200,
+  visibleDays: explicitVisibleDays,
   currentModule,
 }: ResolveDateStripDayWindowParams): DateStripDayWindow => {
-  const visibleDays = resolveDateStripVisibleDays(windowWidth, currentModule);
+  const visibleDays =
+    explicitVisibleDays ?? resolveDateStripVisibleDays(windowWidth, currentModule);
   const offset = Math.floor(visibleDays / 2);
 
   let startDay = selectedDay - offset;
