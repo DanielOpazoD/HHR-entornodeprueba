@@ -128,19 +128,6 @@ describe('firestoreRecordWrites', () => {
     expect(setDoc).not.toHaveBeenCalled();
   });
 
-  it('offline, fails fast without performing a reachability read or waiting in a transaction', async () => {
-    vi.stubGlobal('navigator', { onLine: false });
-    try {
-      await expect(
-        updateRecordPartial('2026-03-14', { status: 'ok' }, '2026-03-14T10:00:00.000Z')
-      ).rejects.toMatchObject({ code: 'unavailable' });
-      expect(getDoc).not.toHaveBeenCalled();
-      expect(updateRecordPartiallyAtomically).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
   it('online, skips redundant getDoc before atomic partial update transaction', async () => {
     await updateRecordPartial('2026-03-14', { status: 'ok' }, '2026-03-14T10:00:00.000Z');
     expect(getDoc).not.toHaveBeenCalled();

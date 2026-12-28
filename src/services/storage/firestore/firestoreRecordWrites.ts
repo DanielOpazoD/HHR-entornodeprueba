@@ -267,15 +267,6 @@ export const updateRecordPartial = async (
       const changedPaths = Object.keys(sanitizedPatch);
       const staffing = changedPaths.some(path => STAFFING_PATH.test(path));
       const exact = options.requireAtomicCas || staffing;
-      // Fail fast offline without paying an extra full-document read on every online edit.
-      if (
-        !exact &&
-        !options.replayAfterServerRead &&
-        typeof navigator !== 'undefined' &&
-        navigator.onLine === false
-      ) {
-        throw Object.assign(new Error('Sin conexión a internet.'), { code: 'unavailable' });
-      }
       if (!exact) options.assertCanPublish?.();
 
       // Reconcile disjoint edits per field or movement ID only for ordinary day patches.
