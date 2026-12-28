@@ -32,10 +32,10 @@ export const CudyrDailyTable = ({
   const movementRow = rows.find(row => row.key === movementKey);
   return (
     <>
-      <div className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-[960px] table-fixed text-left text-xs">
+      <div className="relative overflow-x-auto rounded-lg border border-slate-200 bg-white lg:overflow-visible">
+        <table className="w-full min-w-[960px] border-separate border-spacing-0 table-fixed text-left text-xs">
           <caption className="sr-only">Medias: NEO 1–2 y H1C1–H6C2 · Intermedias: R1–R4.</caption>
-          <thead className="hhr-table-head sticky top-0 z-10 border-b text-[11px]">
+          <thead className="hhr-table-head sticky top-0 z-10 text-[11px] lg:top-[var(--hhr-chrome-height)] lg:z-20">
             <tr>
               {[
                 ['Cama · Eloísa', 'w-36'],
@@ -49,7 +49,11 @@ export const CudyrDailyTable = ({
                 ['Estado', 'w-36'],
                 ['Excepción', 'w-12'],
               ].map(([label, width]) => (
-                <th key={label} scope="col" className={`px-2 py-0.5 font-medium ${width}`}>
+                <th
+                  key={label}
+                  scope="col"
+                  className={`border-b border-slate-200 px-2 py-0.5 font-medium first:rounded-tl-[7px] last:rounded-tr-[7px] ${width}`}
+                >
                   {label === 'Excepción' ? (
                     <span title="Excepción manual">
                       <span className="sr-only">Excepción</span>
@@ -66,7 +70,7 @@ export const CudyrDailyTable = ({
             {rows.map(row => (
               <tr
                 key={row.key}
-                className="h-7 border-b border-slate-100 last:border-0 hover:bg-[var(--hhr-table-row-hover)]"
+                className="h-7 [&_td]:border-b [&_td]:border-slate-100 last:[&_td]:border-b-0 hover:bg-[var(--hhr-table-row-hover)]"
               >
                 <td
                   className="truncate px-2 py-0.5 font-medium leading-tight"

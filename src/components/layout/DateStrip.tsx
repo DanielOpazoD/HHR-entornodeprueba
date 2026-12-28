@@ -25,6 +25,7 @@ import {
 import { DateStripYearNavigator } from './date-strip/DateStripYearNavigator';
 import { DateStripMonthNavigator } from './date-strip/DateStripMonthNavigator';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import type { ModuleType } from '@/constants/navigationConfig';
 import { canUseDayActions } from '@/shared/access/operationalAccessPolicy';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
@@ -161,6 +162,53 @@ const DateStripComponent: React.FC<DateStripProps> = ({
   };
 
   const calendarToday = getClinicalCalendarDateISO();
+  const futureBlockReferenceDay =
+    currentModule === 'CENSUS' && clinicalToday ? clinicalToday : calendarToday;
+
+  useEffect(() => {
+    if (isLoading) return undefined;
+    const handleDayShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+      const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+      if (!delta) return;
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        return;
+      }
+      if (
+        delta > 0 &&
+        addCalendarDays(currentDateString, delta) > addCalendarDays(futureBlockReferenceDay, 1)
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      navigateDays(delta);
+    };
+
+    document.addEventListener('keydown', handleDayShortcut);
+    return () => document.removeEventListener('keydown', handleDayShortcut);
+  }, [currentDateString, futureBlockReferenceDay, isLoading, navigateDays]);
   const specialistCensusAccess =
     currentModule === 'CENSUS' && isSpecialistCensusAccessProfile(accessProfile);
   const isHandoffModule = currentModule === 'NURSING_HANDOFF';
@@ -280,6 +328,7 @@ const DateStripComponent: React.FC<DateStripProps> = ({
 
           <div
             ref={daysContainerRef}
+            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
             className="flex gap-1 py-0.5 overflow-hidden justify-center shrink-0"
           >
             <DateStripDayButtons

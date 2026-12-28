@@ -134,9 +134,9 @@ export const CudyrView = ({
       </Suspense>
     );
   return (
-    <section className="mx-auto max-w-7xl space-y-2.5 px-3 pb-6 sm:px-5" aria-label="Control CUDYR">
+    <section className="mx-auto max-w-7xl space-y-2 px-2 pb-6 sm:px-3" aria-label="Control CUDYR">
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <button
               type="button"
@@ -188,7 +188,7 @@ export const CudyrView = ({
           </div>
         </header>
 
-        <div className="grid grid-cols-1 items-center gap-x-5 gap-y-2 px-3.5 py-2 lg:grid-cols-[auto_auto_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-center gap-x-4 gap-y-1.5 px-3 py-1.5 lg:grid-cols-[auto_auto_minmax(0,1fr)]">
           <div role="group" aria-label="Cumplimiento del día" className="min-w-0">
             <p className="text-[11px] font-medium text-slate-500">Cumplimiento del día</p>
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
@@ -247,7 +247,7 @@ export const CudyrView = ({
         </div>
 
         {(dayPending || data) && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-100 bg-slate-50/50 px-3.5 py-1.5 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-slate-100 bg-slate-50/50 px-3 py-1 text-[11px] text-slate-600">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {data && <CudyrExclusionSummary data={data} embedded />}
               {dayPending && (
@@ -347,9 +347,32 @@ export const CudyrView = ({
         </button>
       </div>
       {busy && !data ? (
-        <p role="status" className="rounded-xl bg-white p-8 text-slate-500">
-          Leyendo información guardada en HHR…
-        </p>
+        <div
+          role="status"
+          aria-live="polite"
+          className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+        >
+          <p className="border-b border-slate-100 bg-slate-50/70 px-3 py-2 text-xs text-slate-500">
+            Leyendo información guardada en HHR…
+          </p>
+          <div className="divide-y divide-slate-100 px-3 py-1" aria-hidden="true">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div
+                key={index}
+                className="grid h-7 grid-cols-[7rem_4.5rem_1fr_3rem_3rem_3.5rem_7rem_7rem] items-center gap-2"
+              >
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 w-3/4 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-4 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+                <div className="h-3 rounded bg-slate-100 animate-pulse motion-reduce:animate-none" />
+              </div>
+            ))}
+          </div>
+        </div>
       ) : (
         data && (
           <CudyrDailyTable

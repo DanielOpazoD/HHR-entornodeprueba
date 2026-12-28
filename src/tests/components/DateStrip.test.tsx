@@ -340,4 +340,49 @@ describe('DateStrip', () => {
     expect(screen.queryByTestId('date-strip-leading-divider')).not.toBeInTheDocument();
     expect(screen.queryByTestId('date-strip-quick-actions-divider')).not.toBeInTheDocument();
   });
+
+  it('navigates days with Alt+ArrowLeft/Right while respecting future bounds, inputs, and dialogs', () => {
+    const navigateDays = vi.fn();
+    const { rerender } = render(
+      <DateStrip
+        {...defaultProps}
+        currentDateString="2024-02-10"
+        clinicalToday="2024-02-10"
+        navigateDays={navigateDays}
+      />
+    );
+
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', altKey: true });
+    expect(navigateDays).toHaveBeenLastCalledWith(-1);
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', altKey: true });
+    expect(navigateDays).toHaveBeenLastCalledWith(1);
+
+    // Tomorrow (clinicalToday + 1) cannot advance further into the future.
+    rerender(
+      <DateStrip
+        {...defaultProps}
+        currentDateString="2024-02-11"
+        clinicalToday="2024-02-10"
+        navigateDays={navigateDays}
+      />
+    );
+    navigateDays.mockClear();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', altKey: true });
+    expect(navigateDays).not.toHaveBeenCalled();
+
+    // Shortcuts do not fire from editable controls or while a dialog is open.
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    fireEvent.keyDown(input, { key: 'ArrowLeft', altKey: true });
+    expect(navigateDays).not.toHaveBeenCalled();
+    input.remove();
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    document.body.appendChild(dialog);
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', altKey: true });
+    expect(navigateDays).not.toHaveBeenCalled();
+    dialog.remove();
+  });
 });

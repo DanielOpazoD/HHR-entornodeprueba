@@ -86,12 +86,16 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
     [actionSectionBinding]
   );
 
+  const clinicalStatusTone =
+    data.status === 'Grave' ? 'grave' : data.status === 'De cuidado' ? 'cuidado' : undefined;
+
   return (
     <tr
       className={`${mainRowViewState.rowClassName} group/patient-row ${isPendingClear ? 'bg-amber-50/70 opacity-75' : ''}`}
       style={style}
       data-testid="patient-row"
       data-bed-id={bed.id}
+      data-clinical-status={clinicalStatusTone}
       data-clear-pending={isPendingClear || undefined}
       aria-busy={isPendingClear}
     >

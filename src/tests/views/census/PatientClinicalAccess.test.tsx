@@ -365,4 +365,44 @@ describe('PatientClinicalAccess', () => {
       'Panel de RN de prueba'
     );
   });
+
+  it('shows a resting document count badge on the trigger without adding extra buttons', () => {
+    const { rerender } = renderAccess({ clinicalDocumentCount: 0 });
+    expect(screen.queryByTestId('clinical-access-doc-badge-R2')).toBeNull();
+
+    rerender(
+      <table>
+        <tbody>
+          <tr>
+            <td>
+              <PatientClinicalAccess
+                patient={patient}
+                censusDate="2026-09-03"
+                clinicalDocumentCount={3}
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByTestId('clinical-access-doc-badge-R2')).toHaveTextContent('3');
+
+    rerender(
+      <table>
+        <tbody>
+          <tr>
+            <td>
+              <PatientClinicalAccess
+                patient={patient}
+                censusDate="2026-09-03"
+                clinicalDocumentCount={12}
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    );
+    expect(screen.getByTestId('clinical-access-doc-badge-R2')).toHaveTextContent('9+');
+  });
 });

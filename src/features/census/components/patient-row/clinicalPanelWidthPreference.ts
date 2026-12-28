@@ -1,7 +1,7 @@
 export const CLINICAL_PANEL_WIDE_STORAGE_KEY = 'hhr_clinical_panel_wide';
 
 export const clinicalPanelDrawerClass = (wide: boolean) =>
-  'clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full cursor-auto select-text flex-col border-l border-slate-200 bg-slate-50 shadow-lg focus:outline-none ' +
+  'clinical-panel-drawer fixed right-0 top-0 flex h-full max-w-full cursor-auto select-text flex-col border-l border-slate-200 bg-slate-50 shadow-[-12px_0_36px_-8px_rgba(15,23,42,0.16)] focus:outline-none ' +
   (wide ? 'w-[624px]' : 'w-[440px] lg:w-[464px] xl:w-[480px]');
 
 export const clinicalPanelHeaderClass =

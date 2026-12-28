@@ -14,7 +14,6 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { RefreshCw } from 'lucide-react';
-import { type EvolutionProfession } from '@/features/rayen-import/clinical-panel';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
@@ -26,7 +25,7 @@ import { PatientDocumentManagerButton } from './PatientDocumentManagerButton';
 import { useClinicalPanelSnapshot } from './useClinicalPanelSnapshot';
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalPanelPrescriptionButton } from './ClinicalPanelPrescriptionButton';
-import { ClinicalPanelProfessionTabs } from './ClinicalPanelProfessionTabs';
+import { ClinicalPanelProfessionTabs, type EvolutionFilter } from './ClinicalPanelProfessionTabs';
 import {
   clinicalPanelDrawerClass,
   clinicalPanelHeaderClass,
@@ -87,12 +86,12 @@ interface ClinicalPanelDrawerProps {
 }
 
 type PanelTab = 'evolutions' | 'indications' | 'care' | 'antecedents';
-type EvolutionView = 'notes' | 'handoffs';
 
-const EMPTY_EVOLUTIONS: Record<EvolutionProfession, string> = {
-  medical: 'Sin registros médicos en los últimos 14 días.',
-  nursing: 'Sin registros de enfermería en los últimos 14 días.',
+const EMPTY_EVOLUTIONS: Record<EvolutionFilter, string> = {
+  medical: 'Sin evoluciones médicas en los últimos 14 días.',
+  nursing: 'Sin evoluciones de enfermería en los últimos 14 días.',
   other: 'Sin evoluciones de otros profesionales en los últimos 14 días.',
+  handoffs: 'Sin entregas de turno en los últimos 14 días.',
 };
 
 export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
@@ -111,14 +110,11 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<PanelTab>('evolutions');
-  const [profession, setProfession] = useState<EvolutionProfession>('medical');
+  const [evolutionFilter, setEvolutionFilter] = useState<EvolutionFilter>('medical');
   const [antecedentsEpisode, setAntecedentsEpisode] = useState<string | null>(null);
-  const [evolutionView, setEvolutionView] = useState<EvolutionView>('notes');
   const [isDocumentManagerOpen, setIsDocumentManagerOpen] = useState(false);
-  const { state, documentState, isRefreshing, refreshError, reload } = useClinicalPanelSnapshot(
-    clinicalEpisodeId,
-    isDocumentManagerOpen
-  );
+  const { state, documentState, isRefreshing, refreshError, loadedAt, reload } =
+    useClinicalPanelSnapshot(clinicalEpisodeId, isDocumentManagerOpen);
   const [isWide, setIsWide] = useState<boolean>(readClinicalPanelWidePreference);
   const { modalRef: drawerRef } = useBaseModalLifecycle<HTMLElement>({
     isOpen: true,
@@ -167,17 +163,16 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   }, [drawerRef, isDocumentManagerOpen, onNavigateNext, onNavigatePrevious]);
 
   const panel = state.phase === 'ready' ? state.panel : null;
-  const professionCount = (key: EvolutionProfession): number =>
-    panel ? panel.evolutions.filter(e => e.profession === key).length : 0;
-  const professionEntries = panel
-    ? panel.evolutions.filter(entry => entry.profession === profession)
-    : [];
-  const visibleEvolutions = professionEntries.filter(entry => {
-    if (profession === 'other') return true;
-    return evolutionView === 'handoffs'
-      ? entry.kind === 'shift-change'
-      : entry.kind !== 'shift-change';
-  });
+  const entriesForFilter = (filter: EvolutionFilter) =>
+    panel
+      ? panel.evolutions.filter(entry =>
+          filter === 'handoffs'
+            ? entry.kind === 'shift-change'
+            : entry.kind !== 'shift-change' && entry.profession === filter
+        )
+      : [];
+  const evolutionFilterCount = (filter: EvolutionFilter): number => entriesForFilter(filter).length;
+  const visibleEvolutions = entriesForFilter(evolutionFilter);
   const latestVisibleEntry = visibleEvolutions.find(entry => !entry.crossedOut);
 
   const tabButton = (key: PanelTab, label: string, count: number | null): React.ReactElement => (
@@ -213,7 +208,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
         tabIndex={-1}
         data-testid="clinical-panel-overlay"
         style={{ zIndex: LAYER_Z_INDEX.drawerBackdrop }}
-        className="fixed inset-0 cursor-default bg-slate-900/30"
+        className="fixed inset-0 cursor-default bg-slate-900/25 backdrop-blur-[1.5px]"
         onClick={onClose}
       />
       <aside
@@ -267,12 +262,25 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               count={documentState.phase === 'ready' ? documentState.documents.length : null}
               onOpen={() => setIsDocumentManagerOpen(true)}
             />
+            {loadedAt && !isRefreshing && (
+              <span
+                data-testid="clinical-panel-loaded-at"
+                className="hidden select-none px-1 text-[10px] font-medium tabular-nums text-slate-400 sm:inline"
+                title={`Última lectura desde Ficha Médico: ${loadedAt} (hora Rapa Nui)`}
+              >
+                {loadedAt}
+              </span>
+            )}
             <button
               type="button"
               onClick={reload}
               disabled={state.phase === 'loading' || isRefreshing}
               className="disabled:cursor-wait disabled:opacity-50 inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
-              title="Actualizar desde Ficha Médico"
+              title={
+                loadedAt
+                  ? `Última lectura ${loadedAt} · Actualizar desde Ficha Médico`
+                  : 'Actualizar desde Ficha Médico'
+              }
               aria-label="Actualizar panel clínico"
             >
               <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : undefined} />
@@ -305,13 +313,9 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
         {tab === 'evolutions' && (
           <ClinicalPanelProfessionTabs
-            selected={profession}
-            onSelect={setProfession}
-            count={professionCount}
-            view={evolutionView}
-            onViewChange={setEvolutionView}
-            notesCount={professionEntries.filter(entry => entry.kind !== 'shift-change').length}
-            handoffsCount={professionEntries.filter(entry => entry.kind === 'shift-change').length}
+            selected={evolutionFilter}
+            onSelect={setEvolutionFilter}
+            count={evolutionFilterCount}
           >
             <ClinicalPanelHistoryPrintButton
               patientName={patientName}
@@ -382,9 +386,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             tab === 'evolutions' &&
             (visibleEvolutions.length === 0 ? (
               <p className="py-10 text-center text-[13px] italic text-slate-600">
-                {evolutionView === 'handoffs' && profession !== 'other'
-                  ? `Sin entregas de turno de ${profession === 'medical' ? 'medicina' : 'enfermería'} en los últimos 14 días.`
-                  : EMPTY_EVOLUTIONS[profession]}
+                {EMPTY_EVOLUTIONS[evolutionFilter]}
               </p>
             ) : (
               visibleEvolutions.map(entry => (

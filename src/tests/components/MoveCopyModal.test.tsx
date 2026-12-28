@@ -419,4 +419,37 @@ describe('MoveCopyModal', () => {
     expect(resolveOptionsSpy).toHaveBeenCalledTimes(1);
     resolveOptionsSpy.mockRestore();
   });
+
+  it('confirms on Enter only when a valid target bed is selected', () => {
+    const onConfirm = vi.fn();
+    const { rerender } = render(
+      <MoveCopyModal
+        isOpen={true}
+        type="move"
+        sourceBedId="R1"
+        targetBedId={null}
+        onClose={vi.fn()}
+        onSetTarget={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    rerender(
+      <MoveCopyModal
+        isOpen={true}
+        type="move"
+        sourceBedId="R1"
+        targetBedId="R2"
+        onClose={vi.fn()}
+        onSetTarget={vi.fn()}
+        onConfirm={onConfirm}
+      />
+    );
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 });

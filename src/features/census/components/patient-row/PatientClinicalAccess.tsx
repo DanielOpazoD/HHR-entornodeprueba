@@ -88,9 +88,18 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
       ? () => openClinicalExplorer({ censusDate, bedId: patient.bedId })
       : undefined;
 
+  const hasDocuments = clinicalDocumentCount !== undefined && clinicalDocumentCount > 0;
+  const documentSummary = hasDocuments
+    ? ` · ${clinicalDocumentCount} ${clinicalDocumentCount === 1 ? 'documento clínico' : 'documentos clínicos'}`
+    : '';
+
   return (
     <>
-      <span className={episode ? 'relative mx-auto block h-10 w-[46px]' : 'mx-auto block size-10'}>
+      <span
+        className={
+          episode ? 'relative mx-auto block h-10 w-[46px]' : 'relative mx-auto block size-10'
+        }
+      >
         <button
           ref={triggerRef}
           type="button"
@@ -99,7 +108,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
           aria-haspopup="menu"
           aria-expanded={anchor !== null}
           aria-label={`Accesos de ${patientName}`}
-          title="Ficha clínica, laboratorio, imágenes, documentos y explorador clínico"
+          title={`Ficha clínica, laboratorio, imágenes, documentos y explorador clínico${documentSummary}`}
           onClick={event => {
             event.stopPropagation();
             const button = event.currentTarget;
@@ -109,7 +118,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             }
             setAnchor(open => (open ? null : button));
           }}
-          className="group flex size-10 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          className="group relative flex size-10 items-center justify-center rounded-full transition-colors duration-200 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
         >
           <img
             src={CLINICAL_ACCESS_ICON_SRC}
@@ -117,6 +126,15 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             draggable={false}
             className="size-[30px] object-contain opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100"
           />
+          {hasDocuments && (
+            <span
+              data-testid={`clinical-access-doc-badge-${triggerKey}`}
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-semibold leading-none tabular-nums text-white ring-1 ring-white"
+            >
+              {clinicalDocumentCount > 9 ? '9+' : clinicalDocumentCount}
+            </span>
+          )}
         </button>
         {episode && (
           <a

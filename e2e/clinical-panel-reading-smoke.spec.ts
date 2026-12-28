@@ -258,9 +258,10 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer).toBeVisible();
   await expect(root).toHaveCSS('overflow-y', 'hidden');
 
+  await expect(drawer.getByRole('button', { name: /^Notas/ })).toHaveCount(0);
   await drawer.getByRole('button', { name: 'Entregas (1)' }).click();
   await expect(drawer.getByText('Entrega médica sintética.')).toBeVisible();
-  await drawer.getByRole('button', { name: 'Notas (12)' }).click();
+  await drawer.getByRole('button', { name: 'Médico (12)' }).click();
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
 
   await page.setViewportSize({ width: 375, height: 812 });

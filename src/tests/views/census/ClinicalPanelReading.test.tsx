@@ -94,15 +94,7 @@ describe('Clinical panel reading density', () => {
           onToggleWidth={vi.fn()}
           onClose={vi.fn()}
         />
-        <ClinicalPanelProfessionTabs
-          selected="medical"
-          onSelect={vi.fn()}
-          count={() => 2}
-          view="notes"
-          onViewChange={vi.fn()}
-          notesCount={1}
-          handoffsCount={1}
-        >
+        <ClinicalPanelProfessionTabs selected="medical" onSelect={vi.fn()} count={() => 2}>
           {null}
         </ClinicalPanelProfessionTabs>
         <EvolutionCard entry={{ ...entry, kind: 'shift-change' }} />
@@ -225,12 +217,15 @@ describe('Clinical panel reading density', () => {
     }
   );
 
-  it.each([false, true])('keeps non-annulled notes visible, including archived=%s', archived => {
-    render(<EvolutionCard entry={{ ...entry, archived }} />);
-    expect(screen.getByText(entry.text)).toBeVisible();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    if (archived) expect(screen.getByText('Archivada')).toBeVisible();
-  });
+  it.each(['medical', 'nursing', 'other'] as const)(
+    'keeps archived evolutions visible without showing an Archivada badge (%s)',
+    profession => {
+      render(<EvolutionCard entry={{ ...entry, profession, archived: true }} />);
+      expect(screen.getByText(entry.text)).toBeVisible();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByText('Archivada')).not.toBeInTheDocument();
+    }
+  );
 
   it('separates long notes into paragraphs and highlights only the latest valid entry', () => {
     render(

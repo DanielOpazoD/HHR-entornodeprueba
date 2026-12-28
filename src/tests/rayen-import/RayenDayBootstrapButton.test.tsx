@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RayenExtensionHealthReport } from '@/features/rayen-import/bridge/extensionHealthBridge';
 import { RayenDayBootstrapButton } from '@/features/rayen-import/components/RayenDayBootstrapButton';
 
 const mocks = vi.hoisted(() => ({
@@ -9,10 +10,14 @@ const mocks = vi.hoisted(() => ({
     connection: 'ready',
     canSync: true,
     message: 'Extensión operativa.',
+    report: null as RayenExtensionHealthReport | null,
   },
 }));
 
-vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', () => ({
+vi.mock('@/features/rayen-import/hooks/useRayenExtensionHealth', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/rayen-import/hooks/useRayenExtensionHealth')
+  >()),
   useRayenExtensionHealth: () => ({ ...mocks.health, refresh: mocks.refresh }),
 }));
 
@@ -23,6 +28,7 @@ describe('RayenDayBootstrapButton', () => {
     mocks.health.connection = 'ready';
     mocks.health.canSync = true;
     mocks.health.message = 'Extensión operativa.';
+    mocks.health.report = null;
   });
 
   it('copies the prior census and then requests the reviewed import', async () => {
@@ -109,6 +115,66 @@ describe('compact copy connection summary', () => {
       expect(screen.getByRole('button', { name: 'Copiar censo y sincronizar' })).toBeEnabled();
     }
   );
+
+  it('shows each Eloísa page status and offers an open link only for pages without an active session', () => {
+    mocks.health.connection = 'blocked';
+    mocks.health.canSync = false;
+    mocks.health.message = 'Gestión de Camas sin sesión.';
+    mocks.health.report = {
+      version: '0.48.450',
+      protocolVersion: 5,
+      checkedAt: '2026-09-23T15:00:00.000Z',
+      fichaMedico: { status: 'ready', message: 'Sesión activa.' },
+      gestionCamas: { status: 'missing', reason: 'tab_missing', message: 'Pestaña cerrada.' },
+    };
+
+    const { rerender } = render(
+      <RayenDayBootstrapButton
+        copySourceDate="2026-09-23"
+        onCopyPrevious={vi.fn()}
+        onReady={vi.fn()}
+      />
+    );
+
+    const fichaRow = screen.getByTestId('eloisa-source-status-fichaMedico');
+    const camasRow = screen.getByTestId('eloisa-source-status-gestionCamas');
+    expect(fichaRow).toHaveTextContent('Ficha Clínica Eloísa');
+    expect(fichaRow).toHaveTextContent('Conectada');
+    expect(within(fichaRow).queryByRole('link')).toBeNull();
+
+    expect(camasRow).toHaveTextContent('Gestión de Camas Eloísa');
+    expect(camasRow).toHaveTextContent('Cerrada');
+    const openCamas = within(camasRow).getByRole('link', {
+      name: 'Abrir Gestión de Camas Eloísa',
+    });
+    expect(openCamas).toHaveAttribute('href', 'https://hospitalizado.rayensalud.cl/');
+    expect(openCamas).toHaveAttribute('target', '_blank');
+
+    mocks.health.report = {
+      ...mocks.health.report,
+      fichaMedico: { status: 'stale', reason: 'session_expired', message: 'Sesión vencida.' },
+      gestionCamas: { status: 'ready', message: 'Sesión activa.' },
+    };
+    rerender(
+      <RayenDayBootstrapButton
+        copySourceDate="2026-09-23"
+        onCopyPrevious={vi.fn()}
+        onReady={vi.fn()}
+      />
+    );
+
+    const openFicha = within(screen.getByTestId('eloisa-source-status-fichaMedico')).getByRole(
+      'link',
+      { name: 'Abrir Ficha Clínica Eloísa' }
+    );
+    expect(openFicha).toHaveAttribute(
+      'href',
+      'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse'
+    );
+    expect(
+      within(screen.getByTestId('eloisa-source-status-gestionCamas')).queryByRole('link')
+    ).toBeNull();
+  });
 });
 
 describe('creation schedule lock', () => {

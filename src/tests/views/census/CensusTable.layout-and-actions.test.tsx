@@ -48,9 +48,11 @@ vi.mock('@/context/AuthContext', () => ({
   })),
 }));
 
-const patientRowMock = vi.fn((_props: unknown) => <tr data-testid="patient-row" />);
+const patientRowMock = vi.fn((props: { bed?: { id?: string } }) => (
+  <tr data-testid="patient-row" data-bed-id={props.bed?.id} />
+));
 vi.mock('@/features/census/components/PatientRow', () => ({
-  PatientRow: (props: unknown) => patientRowMock(props),
+  PatientRow: (props: { bed?: { id?: string } }) => patientRowMock(props),
 }));
 
 vi.mock('@/features/census/components/EmptyBedRow', () => ({
@@ -354,5 +356,27 @@ describe('CensusTable layout and actions', () => {
       patientName: 'Nuevo Paciente',
     });
     expect(screen.queryByTestId('empty-bed-demographics-modal')).not.toBeInTheDocument();
+  });
+
+  it('moves keyboard focus across occupied bed rows with Alt+ArrowDown and Alt+ArrowUp', () => {
+    renderTable({
+      beds: {
+        R1: DataFactory.createMockPatient('R1', { patientName: 'Paciente Uno' }),
+        R2: DataFactory.createMockPatient('R2', { patientName: 'Paciente Dos' }),
+      },
+    });
+
+    const rows = screen.getAllByTestId('patient-row');
+    expect(rows[0]).toHaveAttribute('data-bed-id', 'R1');
+    expect(rows[1]).toHaveAttribute('data-bed-id', 'R2');
+
+    fireEvent.keyDown(document.body, { key: 'ArrowDown', altKey: true });
+    expect(rows[0]).toHaveFocus();
+
+    fireEvent.keyDown(rows[0], { key: 'ArrowDown', altKey: true });
+    expect(rows[1]).toHaveFocus();
+
+    fireEvent.keyDown(rows[1], { key: 'ArrowUp', altKey: true });
+    expect(rows[0]).toHaveFocus();
   });
 });

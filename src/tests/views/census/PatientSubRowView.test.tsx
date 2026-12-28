@@ -139,4 +139,44 @@ describe('PatientSubRowView', () => {
     expect(screen.getByRole('status')).toHaveAccessibleName('Confirmando limpieza de la cuna');
     expect(screen.queryByTitle('Acciones')).not.toBeInTheDocument();
   });
+
+  it('shows operational hospitalized days under the crib label when admission date is present', () => {
+    const { rerender } = render(
+      <table>
+        <tbody>
+          <PatientSubRowView
+            {...baseProps}
+            parentBedId="H3C2"
+            currentDateString="2026-02-15"
+            data={DataFactory.createMockPatient('H3C2', {
+              patientName: 'RN de Prueba',
+              admissionDate: '2026-02-12',
+            })}
+            readOnly
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByTitle('3 días hospitalizado')).toHaveTextContent('3d');
+
+    rerender(
+      <table>
+        <tbody>
+          <PatientSubRowView
+            {...baseProps}
+            parentBedId="H3C2"
+            currentDateString="2026-02-15"
+            data={DataFactory.createMockPatient('H3C2', {
+              patientName: 'RN de Prueba',
+              admissionDate: '',
+            })}
+            readOnly
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.queryByTitle(/días hospitalizado/)).not.toBeInTheDocument();
+  });
 });

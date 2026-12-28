@@ -1,3 +1,24 @@
+.clinical-access-radial {
+  transform-origin: center center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clinical-access-radial {
+    animation: clinical-access-radial-enter 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes clinical-access-radial-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .clinical-access-radial-base {
-  filter: drop-shadow(0 22px 34px rgb(15 23 42 / 0.18)) drop-shadow(0 2px 5px rgb(15 23 42 / 0.08));
+  filter: drop-shadow(0 20px 32px rgb(15 23 42 / 0.17)) drop-shadow(0 4px 10px rgb(15 23 42 / 0.07));
 }

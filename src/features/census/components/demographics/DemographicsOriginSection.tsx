@@ -15,7 +15,7 @@ interface DemographicsOriginSectionProps {
   canUseArbitraryAdmissionDate?: boolean;
 }
 
-const missingRequiredClass = 'border-amber-300 bg-amber-50/60 focus:border-amber-500';
+const missingRequiredClass = 'demographics-pending-field';
 
 export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps> = ({
   localData,
@@ -65,28 +65,8 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
   };
 
   return (
-    <div className="space-y-3">
-      <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-800 pb-1.5 border-b border-slate-100">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-3.5 w-3.5 text-emerald-500"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-          />
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-          />
-        </svg>
+    <div className="space-y-2.5">
+      <h4 className="border-b border-slate-100 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
         Origen y Estadía
       </h4>
 
@@ -152,13 +132,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
             <div
               role="group"
               aria-label="Configuración de hora de ingreso"
-              className={clsx(
-                // The three parts draw no outline of their own: the group shows the focus ring.
-                'grid grid-cols-[minmax(3.75rem,1.2fr)_minmax(2.65rem,0.9fr)_minmax(2.65rem,0.9fr)] overflow-hidden rounded-xl border bg-white shadow-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700',
-                isMissingRequired('hora de ingreso')
-                  ? 'border-amber-300 bg-amber-50/60'
-                  : 'border-slate-200'
-              )}
+              className="grid grid-cols-[minmax(3.75rem,1.2fr)_minmax(2.65rem,0.9fr)_minmax(2.65rem,0.9fr)] overflow-hidden rounded-lg border border-[#cbd5e1] bg-white transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700"
             >
               <input
                 id="demographics-admission-time"
@@ -168,10 +142,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 aria-label="Hora de ingreso"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
                 placeholder="14:00"
-                className={clsx(
-                  'w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[13px] tabular-nums text-slate-700 outline-none transition-colors',
-                  isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
-                )}
+                className="w-full min-w-0 border-0 bg-transparent px-2 py-1.5 text-[13px] tabular-nums text-slate-700 outline-none"
                 value={time || partial.text}
                 onChange={updateAdmissionTimeText}
               />
@@ -180,10 +151,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 name="admissionTimeHour"
                 aria-label="Hora de ingreso - horas"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
-                className={clsx(
-                  'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
-                  isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
-                )}
+                className="w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none"
                 value={time ? hour : partial.hour}
                 onChange={updateAdmissionTimePart('hour')}
               >
@@ -199,10 +167,7 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 name="admissionTimeMinute"
                 aria-label="Hora de ingreso - minutos"
                 aria-invalid={isMissingRequired('hora de ingreso') || undefined}
-                className={clsx(
-                  'w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none transition-colors',
-                  isMissingRequired('hora de ingreso') ? 'focus:bg-amber-50' : 'focus:bg-white'
-                )}
+                className="w-full min-w-0 border-0 border-l border-slate-200 bg-transparent px-1 py-1.5 text-center text-[12px] tabular-nums text-slate-700 outline-none"
                 value={time ? minute : partial.minute}
                 onChange={updateAdmissionTimePart('minute')}
               >
@@ -257,25 +222,25 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
           </div>
         </div>
 
-        <div className="pt-1">
+        <div className="pt-0.5">
           <label
             className={clsx(
-              'flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-all cursor-pointer select-none',
+              'flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition-colors cursor-pointer select-none',
               localData.isRapanui
-                ? 'bg-amber-50 border-amber-200 shadow-sm'
-                : 'bg-white border-slate-200 hover:bg-slate-50'
+                ? 'border-teal-200 bg-teal-50/70'
+                : 'border-slate-200 bg-white hover:bg-slate-50'
             )}
           >
             <div
               className={clsx(
-                'w-5 h-5 rounded border flex items-center justify-center transition-colors',
-                localData.isRapanui ? 'bg-amber-500 border-amber-600' : 'bg-white border-slate-300'
+                'flex h-4 w-4 items-center justify-center rounded border transition-colors',
+                localData.isRapanui ? 'border-teal-700 bg-teal-700' : 'border-slate-300 bg-white'
               )}
             >
               {localData.isRapanui && (
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
-                  className="h-3.5 w-3.5 text-white"
+                  className="h-3 w-3 text-white"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                 >
@@ -297,16 +262,14 @@ export const DemographicsOriginSection: React.FC<DemographicsOriginSectionProps>
                 }
               />
             </div>
-            <div>
-              <span
-                className={clsx(
-                  'text-[13px] font-bold block',
-                  localData.isRapanui ? 'text-amber-900' : 'text-slate-700'
-                )}
-              >
-                Pertenencia Rapanui
-              </span>
-            </div>
+            <span
+              className={clsx(
+                'text-xs font-semibold',
+                localData.isRapanui ? 'text-teal-900' : 'text-slate-700'
+              )}
+            >
+              Pertenencia Rapanui
+            </span>
           </label>
         </div>
 

@@ -29,6 +29,10 @@
         "src/features/clinical-documents/services/ieehPdfService.ts",
         "src/features/clinical-documents/services/ieehPdfSupport.ts"
       ]
+    },
+    {
+      "reason": "Contrato de paridad compartido con la extensión Eloísa (contratos/eloisa-patient-code-contract.js); el flujo manual en el modal de ingreso fue retirado.",
+      "files": ["src/features/rayen-import/domain/eloisaPatientCode.ts"]
     }
   ]
 }

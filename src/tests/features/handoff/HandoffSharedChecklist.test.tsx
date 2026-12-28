@@ -169,4 +169,42 @@ describe('shared crash cart checklist UI', () => {
       screen.getByRole('combobox', { name: 'Recibe: enfermería 1' })
     );
   });
+
+  it('tracks checklist completion progress and folds the checklist band on demand', () => {
+    const { container, rerender } = render(
+      <HandoffChecklistSection
+        {...checklistProps}
+        record={initialRecord()}
+        selectedShift="day"
+        readOnly={false}
+        onUpdateChecklist={vi.fn()}
+      />
+    );
+
+    const toggle = screen.getByTestId('handoff-checklist-toggle');
+    expect(toggle).toHaveTextContent('Checklist 0/3');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelector('#handoff-checklist-panel')).not.toHaveClass('hidden');
+
+    rerender(
+      <HandoffChecklistSection
+        {...checklistProps}
+        record={createDailyRecordFixture({
+          handoffDayChecklist: {
+            escalaBraden: true,
+            escalaRiesgoCaidas: true,
+            escalaRiesgoLPP: true,
+          },
+        })}
+        selectedShift="day"
+        readOnly={false}
+        onUpdateChecklist={vi.fn()}
+      />
+    );
+    expect(toggle).toHaveTextContent('Checklist 3/3');
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('#handoff-checklist-panel')).toHaveClass('hidden');
+  });
 });

@@ -81,6 +81,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
+      onConfirm={submit}
       title={isEditing ? 'Editar Alta Médica' : 'Confirmar Alta Médica'}
       icon={<LogOut size={16} />}
       size="md"

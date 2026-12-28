@@ -228,20 +228,24 @@ describe('ClinicalPanelDrawer', () => {
     expect(onPrevious).toHaveBeenCalledTimes(1);
   });
 
-  it('separates handoffs, labels inactive medications, and renders care execution', async () => {
+  it('separates handoffs without a redundant Notas tab, labels inactive medications, and renders care execution', async () => {
     renderDrawer('H1C2');
 
     await waitFor(() => expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument());
     expect(mocks.request).toHaveBeenCalledWith('141121', undefined, expect.any(AbortSignal), {
       section: 'clinical',
     });
+    expect(screen.queryByRole('button', { name: /^Notas/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Entrega médica: controlar laboratorio.')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Entregas (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas (2)' }));
     expect(screen.getByText('Entrega médica: controlar laboratorio.')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Enfermería (1)' }));
     expect(screen.getByText('Entrega enfermería: sin novedades.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enfermería (0)' }));
+    expect(
+      screen.getByText('Sin evoluciones de enfermería en los últimos 14 días.')
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Indicaciones/i }));
     expect(screen.queryByText('Nueva')).not.toBeInTheDocument();
@@ -541,5 +545,17 @@ describe('ClinicalPanelDrawer', () => {
     view.unmount();
     expect(outsideButton).toHaveFocus();
     outsideButton.remove();
+  });
+
+  it('shows the hospital-clock read timestamp next to the reload button after loading', async () => {
+    renderDrawer('H1C2');
+    await screen.findByText('Evolución médica estable.');
+
+    const stamp = screen.getByTestId('clinical-panel-loaded-at');
+    expect(stamp.textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(screen.getByRole('button', { name: 'Actualizar panel clínico' })).toHaveAttribute(
+      'title',
+      `Última lectura ${stamp.textContent} · Actualizar desde Ficha Médico`
+    );
   });
 });
