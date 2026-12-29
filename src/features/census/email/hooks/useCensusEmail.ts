@@ -192,6 +192,17 @@ export const useCensusEmail = ({
   const emailBlockedReason = recipientReview
     ? 'Revisa los destinatarios en la configuración de envío.'
     : formatCensusEmailBlockReason(emailBlockingIssues);
+  useEffect(() => {
+    if (!pendingPreSend) return;
+    if (!enabled || pendingPreSend.date !== currentDateString) {
+      const resolve = preSendResolverRef.current;
+      if (resolve) {
+        preSendResolverRef.current = null;
+        resolve(false);
+      }
+    }
+  }, [currentDateString, enabled, pendingPreSend]);
+
   const preSendReview = useMemo<CensusEmailPreSendReviewState | null>(() => {
     if (!enabled || !pendingPreSend || pendingPreSend.date !== currentDateString) return null;
     return {

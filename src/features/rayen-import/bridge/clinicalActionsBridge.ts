@@ -20,11 +20,11 @@ export interface ClinicalAntecedentEntry {
 export interface ClinicalActionResult {
   ok: boolean;
   opened?: boolean;
-  source?: ClinicalAntecedentSource;
   error?: string;
+  source?: ClinicalAntecedentSource;
   entries?: ClinicalAntecedentEntry[];
   warnings?: string[];
-  unavailableSources?: Array<ClinicalAntecedentSource>;
+  unavailableSources?: ClinicalAntecedentSource[];
   windowStart?: string;
   windowEnd?: string;
   nextBeforeDate?: string | null;
@@ -110,8 +110,6 @@ const requestClinicalActionOnce = (
         result: {
           ok: data.ok === true && !invalidDetail,
           opened: data.opened === true,
-          source:
-            data.source === 'Primaria' || data.source === 'Secundaria' ? data.source : undefined,
           error:
             typeof data.error === 'string'
               ? data.error
@@ -119,6 +117,8 @@ const requestClinicalActionOnce = (
                 ? 'El detalle clínico tiene un formato inválido. Actualiza la extensión y reintenta.'
                 : undefined,
           entries: decodeEntries(data.entries),
+          source:
+            data.source === 'Primaria' || data.source === 'Secundaria' ? data.source : undefined,
           detail,
           auth: operation === 'dau' ? decodeClinicalDauAuth(data.auth) : undefined,
           warnings: Array.isArray(data.warnings)
@@ -126,7 +126,7 @@ const requestClinicalActionOnce = (
             : undefined,
           unavailableSources: Array.isArray(data.unavailableSources)
             ? data.unavailableSources.filter(
-                (value: unknown): value is ClinicalAntecedentSource =>
+                (value: unknown): value is 'Primaria' | 'Secundaria' =>
                   value === 'Primaria' || value === 'Secundaria'
               )
             : undefined,
@@ -192,4 +192,56 @@ export const requestClinicalAction = async (
     source
   );
   return second.result;
+};
+
+const SOURCE_LABELS: Record<ClinicalAntecedentSource, string> = {
+  Primaria: 'Atención primaria y urgencia',
+  Secundaria: 'Atención secundaria (hospitalizaciones y especialidades)',
+};
+
+export const combineProgressiveAntecedentResults = (
+  primary: ClinicalActionResult | null,
+  secondary: ClinicalActionResult | null
+): ClinicalActionResult => {
+  const parts: Array<{ source: ClinicalAntecedentSource; value: ClinicalActionResult }> = [];
+  if (primary) parts.push({ source: 'Primaria', value: primary });
+  if (secondary) parts.push({ source: 'Secundaria', value: secondary });
+  const okParts = parts.filter(part => part.value.ok);
+  if (!okParts.length) {
+    return {
+      ok: false,
+      error: primary?.error || secondary?.error || 'No se pudieron consultar los antecedentes.',
+    };
+  }
+  const seen = new Set<string>();
+  const entries: ClinicalAntecedentEntry[] = [];
+  for (const { value } of okParts) {
+    for (const entry of value.entries ?? []) {
+      const key = JSON.stringify([entry.source, entry.id]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(entry);
+    }
+  }
+  const warnings = new Set<string>();
+  const unavailableSources = new Set<ClinicalAntecedentSource>();
+  for (const { source, value } of parts) {
+    if (!value.ok) {
+      unavailableSources.add(source);
+      warnings.add(`${SOURCE_LABELS[source]}: ${value.error || 'No disponible temporalmente.'}`);
+      continue;
+    }
+    for (const w of value.warnings ?? []) warnings.add(w);
+    for (const s of value.unavailableSources ?? []) unavailableSources.add(s);
+  }
+  const anchor = (primary?.ok ? primary : secondary) as ClinicalActionResult;
+  return {
+    ok: true,
+    entries,
+    warnings: [...warnings],
+    unavailableSources: [...unavailableSources],
+    windowStart: anchor.windowStart,
+    windowEnd: anchor.windowEnd,
+    nextBeforeDate: anchor.nextBeforeDate,
+  };
 };

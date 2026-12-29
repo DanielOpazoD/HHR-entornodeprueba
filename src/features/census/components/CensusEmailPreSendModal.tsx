@@ -77,13 +77,13 @@ const buildDefaultEloisaDischargeDraft = (
   };
 };
 
+const isRegularBedFree = (slot?: PatientData): boolean =>
+  !slot?.isBlocked && !slot?.patientName?.trim() && !slot?.clinicalCrib?.patientName?.trim();
+
 const groupRegularBedsBySector = (
   record: DailyRecord
 ): Array<{ label: string; beds: Array<{ id: string; name: string }> }> => {
-  const freeBeds = REGULAR_BEDS.filter(bed => {
-    const slot = record.beds[bed.id];
-    return !slot?.isBlocked && !slot?.patientName?.trim();
-  });
+  const freeBeds = REGULAR_BEDS.filter(bed => isRegularBedFree(record.beds[bed.id]));
   const sectors = [
     {
       label: 'Intermedios (UTI)',
@@ -170,11 +170,13 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
     }
     setBusyBedId(item.bedId);
     try {
+      const hasOccupiedCrib = Boolean(patient.clinicalCrib?.patientName?.trim());
       const saved = await addDischarge(item.bedId, {
         status: 'Vivo',
         type: 'Domicilio (Habitual)',
         time,
         movementDate: draft.dischargeDate,
+        ...(hasOccupiedCrib ? { dischargeTarget: 'mother' as const } : {}),
       });
       if (!saved) {
         updateEloisaDraft(item, { error: 'No se pudo registrar el alta en el censo.' });
@@ -182,7 +184,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
       }
       setRecentActions(prev => [
         ...prev,
-        `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time}).`,
+        `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time})${hasOccupiedCrib ? ' · cuna RN conservada' : ''}.`,
       ]);
       setEloisaDrafts(current => {
         const next = { ...current };
@@ -226,12 +228,24 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
 
     setBusyBedId(item.bedId);
     try {
+      const hasOccupiedCrib = Boolean(patient.clinicalCrib?.patientName?.trim());
       if (draft.dischargeKind === 'cma') {
+        if (hasOccupiedCrib) {
+          updateDraft(item, {
+            error:
+              'Este paciente tiene una cuna RN activa; selecciona «Alta hospitalaria» para conservar la cuna.',
+          });
+          return;
+        }
         const cmaPayload = CensusManager.formatCMAData(patient, item.bedId);
-        addCMA({
+        const saved = await addCMA({
           ...cmaPayload,
           dischargeTime: time,
         });
+        if (!saved) {
+          updateDraft(item, { error: 'No se pudo registrar el egreso CMA en el censo.' });
+          return;
+        }
         setRecentActions(prev => [
           ...prev,
           `Egreso CMA registrado para ${item.patientName} (${formatDateDDMMYYYY(date)} ${time}).`,
@@ -242,6 +256,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
           type: 'Domicilio (Habitual)',
           time,
           movementDate: draft.dischargeDate,
+          ...(hasOccupiedCrib ? { dischargeTarget: 'mother' as const } : {}),
         });
         if (!saved) {
           updateDraft(item, { error: 'No se pudo registrar el alta hospitalaria.' });
@@ -249,7 +264,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
         }
         setRecentActions(prev => [
           ...prev,
-          `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time}).`,
+          `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time})${hasOccupiedCrib ? ' · cuna RN conservada' : ''}.`,
         ]);
       }
       setDrafts(current => {
@@ -275,7 +290,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
       return;
     }
     const targetSlot = record.beds[targetBedId];
-    if (targetSlot?.isBlocked || targetSlot?.patientName?.trim()) {
+    if (!isRegularBedFree(targetSlot)) {
       updateDraft(item, { error: 'La cama seleccionada ya no está disponible. Elige otra.' });
       return;
     }

@@ -82,9 +82,9 @@ export const useCMA = (
   });
 
   const addCMA = useCallback(
-    (data: Omit<CMAData, 'id' | 'timestamp'>) => {
+    (data: Omit<CMAData, 'id' | 'timestamp'>): Promise<boolean> => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
 
       // Normalize data before saving
       const normalizedData = normalizePatientData(data);
@@ -120,7 +120,7 @@ export const useCMA = (
         };
       }
 
-      void Promise.resolve(
+      return Promise.resolve(
         patchRecord(
           buildAtomicPatientMovementPatch({
             updatedRecord,
@@ -128,9 +128,12 @@ export const useCMA = (
             sourceBedIds: sourceBedId ? [sourceBedId] : [],
           })
         )
-      ).catch(error => {
-        logCmaPersistenceFailure('create', error);
-      });
+      )
+        .then(() => true)
+        .catch(error => {
+          logCmaPersistenceFailure('create', error);
+          return false;
+        });
     },
     [recordRef, actor, patchRecord]
   );

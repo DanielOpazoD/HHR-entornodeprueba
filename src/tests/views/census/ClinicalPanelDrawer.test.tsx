@@ -71,27 +71,17 @@ describe('ClinicalPanelDrawer', () => {
       await vi.dynamicImportSettled();
     });
     await screen.findByText('Antecedentes de Eloísa');
-    await waitFor(() => expect(mocks.clinicalAction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.clinicalAction).toHaveBeenCalledTimes(1));
     expect(mocks.clinicalAction).toHaveBeenCalledWith(
       '141121',
       'list',
       undefined,
-      expect.any(AbortSignal),
-      undefined,
-      'Primaria'
-    );
-    expect(mocks.clinicalAction).toHaveBeenCalledWith(
-      '141121',
-      'list',
-      undefined,
-      expect.any(AbortSignal),
-      undefined,
-      'Secundaria'
+      expect.any(AbortSignal)
     );
     const signal = mocks.clinicalAction.mock.calls[0][3] as AbortSignal;
     fireEvent.click(screen.getByRole('button', { name: /Evoluciones/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Antecedentes' }));
-    expect(mocks.clinicalAction).toHaveBeenCalledTimes(2);
+    expect(mocks.clinicalAction).toHaveBeenCalledTimes(1);
     expect(signal.aborted).toBe(false);
     view.unmount();
     expect(signal.aborted).toBe(true);

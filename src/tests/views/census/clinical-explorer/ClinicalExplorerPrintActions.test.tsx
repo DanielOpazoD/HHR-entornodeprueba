@@ -82,7 +82,14 @@ describe('ClinicalExplorerPrintActions', () => {
     renderActions();
     fireEvent.click(screen.getByRole('button', { name: 'Imprimir indicaciones' }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(1));
-    expect(mocks.panel.mock.calls[0][0]).toBe('147950');
+    expect(mocks.panel).toHaveBeenCalledExactlyOnceWith(
+      '147950',
+      undefined,
+      expect.any(AbortSignal),
+      {
+        section: 'clinical',
+      }
+    );
     const html = mocks.print.mock.calls[0][0] as string;
     expect(html).toContain('Indicaciones médicas del 13-07-2026');
     expect(html).toContain('AMOXICILINA 500 mg');

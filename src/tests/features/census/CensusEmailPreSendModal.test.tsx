@@ -41,7 +41,7 @@ describe('CensusEmailPreSendModal', () => {
   beforeEach(() => {
     mocks.patchRecord.mockReset().mockResolvedValue(undefined);
     mocks.saveAndUpdate.mockReset().mockResolvedValue(undefined);
-    mocks.addCMA.mockReset();
+    mocks.addCMA.mockReset().mockResolvedValue(true);
     mocks.addDischarge.mockReset().mockResolvedValue(true);
     mocks.record = DataFactory.createMockDailyRecord(DATE, {
       beds: {
@@ -157,6 +157,73 @@ describe('CensusEmailPreSendModal', () => {
         type: 'Domicilio (Habitual)',
         time: '11:45',
         movementDate: '2026-12-28',
+      })
+    );
+  });
+
+  it('awaits addCMA result (surfaces error on failure), preserves occupied cribs on maternal discharge, and excludes beds with orphan cribs', async () => {
+    mocks.addCMA.mockResolvedValueOnce(false);
+    mocks.record = DataFactory.createMockDailyRecord(DATE, {
+      beds: {
+        H1C1: DataFactory.createMockPatient('H1C1', {
+          patientName: 'Madre Doble Egreso',
+          clinicalEpisodeId: 'ep-m',
+          dischargeVerification: {
+            medicalEpicrisis: 'confirmed',
+            nursingEpicrisis: 'confirmed',
+            encounterId: 'ep-m',
+          },
+          clinicalCrib: DataFactory.createMockPatient('H1C1', {
+            patientName: 'RN Activo',
+            bedMode: 'Cuna',
+          }),
+        }),
+        H2C1: DataFactory.createMockPatient('H2C1', {
+          patientName: '',
+          clinicalCrib: DataFactory.createMockPatient('H2C1', {
+            patientName: 'RN Huérfano',
+            bedMode: 'Cuna',
+          }),
+        }),
+        CMA_H2C1: DataFactory.createMockPatient('CMA_H2C1', {
+          patientName: 'Paciente CMA Fallido',
+          clinicalEpisodeId: 'ep-cma-fail',
+        }),
+      },
+    });
+    renderModal();
+
+    // 1) Failed addCMA shows alert and does NOT emit success banner
+    fireEvent.click(screen.getByRole('button', { name: 'Fue dado de alta' }));
+    const timeInput = screen.getByLabelText('Hora de alta de Paciente CMA Fallido');
+    fireEvent.change(timeInput, { target: { value: '18:00' } });
+    fireEvent.blur(timeInput);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ejecutar alta' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/No se pudo registrar el egreso CMA/i);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    // 2) H2C1 with occupied orphan crib is excluded from target regular beds
+    fireEvent.click(screen.getByRole('button', { name: 'Permanece hospitalizado' }));
+    const bedSelect = screen.getByLabelText(
+      'Cama destino para Paciente CMA Fallido'
+    ) as HTMLSelectElement;
+    const optionValues = Array.from(bedSelect.options).map(option => option.value);
+    expect(optionValues).not.toContain('H2C1');
+
+    // 3) Mother with occupied crib uses dischargeTarget: 'mother' to preserve newborn
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar alta' }));
+    const momTime = screen.getByLabelText('Hora de alta Eloísa de Madre Doble Egreso');
+    fireEvent.change(momTime, { target: { value: '12:00' } });
+    fireEvent.blur(momTime);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar alta' }));
+    });
+    expect(mocks.addDischarge).toHaveBeenCalledWith(
+      'H1C1',
+      expect.objectContaining({
+        dischargeTarget: 'mother',
       })
     );
   });

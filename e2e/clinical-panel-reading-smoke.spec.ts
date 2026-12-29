@@ -215,9 +215,12 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer.getByRole('button', { name: /explorador/i })).toHaveCount(0);
   expect((await drawer.boundingBox())?.width).toBeLessThanOrEqual(480);
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
-  await expect(
-    drawer.getByRole('navigation', { name: 'Secciones clínicas' }).getByRole('button')
-  ).toHaveCount(3);
+  const sections = drawer.getByRole('navigation', { name: 'Secciones clínicas' });
+  await expect(sections.getByRole('button')).toHaveCount(3);
+  await expect(sections.getByRole('button', { name: /^Evoluciones/ })).toBeVisible();
+  await expect(sections.getByRole('button', { name: /^Indicaciones/ })).toBeVisible();
+  await expect(sections.getByRole('button', { name: 'Antecedentes' })).toBeVisible();
+  await expect(sections.getByRole('button', { name: /^Cuidados/ })).toHaveCount(0);
   await expect(drawer.getByRole('group', { name: 'Filtrar evoluciones' })).toBeVisible();
   await expect(drawer.locator('article').first()).toContainText('Nota más reciente.');
   await expect(drawer.locator('article').first()).toHaveClass(/border-l-medical-600/);
@@ -271,7 +274,7 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   expect(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   expect(mobileBounds?.x).toBe(0);
   expect(mobileBounds?.width).toBe(overlayBounds?.width);
-  await expect(drawer.getByRole('navigation', { name: 'Secciones clínicas' })).toBeVisible();
+  await expect(sections).toBeVisible();
   await expect(root).toHaveCSS('overflow-y', 'hidden');
   await page.screenshot({ path: test.info().outputPath('clinical-panel-mobile.png') });
   await page.keyboard.press('Escape');

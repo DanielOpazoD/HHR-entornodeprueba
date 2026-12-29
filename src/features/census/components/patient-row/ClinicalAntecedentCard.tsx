@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Paperclip, RefreshCw } from 'lucide-react';
 import {
   requestClinicalAction,
@@ -10,37 +10,51 @@ import { ClinicalAntecedentContent } from './ClinicalAntecedentContent';
 import { ClinicalAntecedentDau } from './ClinicalAntecedentDau';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
-const MAX_CONCURRENT_AUTO_DETAIL_REQUESTS = 3;
-let activeAutoDetailRequests = 0;
-const pendingAutoDetailWaiters: Array<() => void> = [];
+const AUTO_DETAIL_LIMIT_BY_SOURCE: Record<string, number> = {
+  Primaria: 3,
+  Secundaria: 2,
+};
+type AutoDetailPool = { active: number; waiters: Array<() => void> };
+const autoDetailPools = new Map<string, AutoDetailPool>();
+const poolForSource = (source: string): { limit: number; pool: AutoDetailPool } => {
+  const key = source === 'Secundaria' ? 'Secundaria' : 'Primaria';
+  let pool = autoDetailPools.get(key);
+  if (!pool) {
+    pool = { active: 0, waiters: [] };
+    autoDetailPools.set(key, pool);
+  }
+  return { limit: AUTO_DETAIL_LIMIT_BY_SOURCE[key] ?? 3, pool };
+};
 
 const runWithAutoDetailLimit = async <T,>(
+  source: string,
   signal: AbortSignal,
   task: () => Promise<T>
 ): Promise<T | null> => {
   if (signal.aborted) return null;
-  if (activeAutoDetailRequests >= MAX_CONCURRENT_AUTO_DETAIL_REQUESTS) {
+  const { limit, pool } = poolForSource(source);
+  if (pool.active >= limit) {
     const acquired = await new Promise<boolean>(resolve => {
       const wake = () => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
       };
       const onAbort = () => {
-        const idx = pendingAutoDetailWaiters.indexOf(wake);
-        if (idx >= 0) pendingAutoDetailWaiters.splice(idx, 1);
+        const idx = pool.waiters.indexOf(wake);
+        if (idx >= 0) pool.waiters.splice(idx, 1);
         resolve(false);
       };
       signal.addEventListener('abort', onAbort, { once: true });
-      pendingAutoDetailWaiters.push(wake);
+      pool.waiters.push(wake);
     });
     if (!acquired || signal.aborted) return null;
   }
-  activeAutoDetailRequests += 1;
+  pool.active += 1;
   try {
     return await task();
   } finally {
-    activeAutoDetailRequests -= 1;
-    pendingAutoDetailWaiters.shift()?.();
+    pool.active -= 1;
+    pool.waiters.shift()?.();
   }
 };
 
@@ -48,40 +62,18 @@ export const ClinicalAntecedentCard = ({
   entry,
   episode,
   autoLoadDetail = true,
-  eagerAutoLoad = true,
 }: {
   entry: ClinicalAntecedentEntry;
   episode: string;
   autoLoadDetail?: boolean;
-  eagerAutoLoad?: boolean;
 }) => {
-  const supportsViewportObserver = typeof IntersectionObserver === 'function';
   const [result, setResult] = useState<ClinicalActionResult | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const [detailRequested, setDetailRequested] = useState(false);
+  const [detailRequested, setDetailRequested] = useState(autoLoadDetail);
   const [attachmentError, setAttachmentError] = useState('');
-  const cardRef = useRef<HTMLElement>(null);
   const canLoadDetail = entry.source === 'Primaria' || entry.source === 'Secundaria';
-  const isDetailActive =
-    detailRequested || (autoLoadDetail && (eagerAutoLoad || !supportsViewportObserver));
   useEffect(() => {
-    if (!canLoadDetail || !autoLoadDetail || isDetailActive || !supportsViewportObserver) return;
-    const element = cardRef.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries.some(item => item.isIntersecting)) {
-          setDetailRequested(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '240px 0px' }
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [autoLoadDetail, canLoadDetail, isDetailActive, supportsViewportObserver]);
-  useEffect(() => {
-    if (!canLoadDetail || !isDetailActive) return;
+    if (!canLoadDetail || !detailRequested) return;
     const controller = new AbortController();
     const id = `${entry.source}:${entry.id}`;
     const historicalWindowEnd = autoLoadDetail ? undefined : entry.windowEnd;
@@ -91,7 +83,7 @@ export const ClinicalAntecedentCard = ({
         : requestClinicalAction(episode, 'detail', id, controller.signal);
     const request =
       autoLoadDetail && detailAttempt === 0
-        ? runWithAutoDetailLimit(controller.signal, fetchDetail)
+        ? runWithAutoDetailLimit(entry.source, controller.signal, fetchDetail)
         : fetchDetail();
     void request.then(value => {
       if (value && !controller.signal.aborted) setResult(value);
@@ -104,7 +96,7 @@ export const ClinicalAntecedentCard = ({
     entry.windowEnd,
     autoLoadDetail,
     detailAttempt,
-    isDetailActive,
+    detailRequested,
     canLoadDetail,
   ]);
 
@@ -119,7 +111,7 @@ export const ClinicalAntecedentCard = ({
   };
 
   return (
-    <article ref={cardRef} className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+    <article className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
         <time className="font-semibold tabular-nums text-slate-700">
           {formatClinicalAntecedentDate(entry.date)}
@@ -142,7 +134,7 @@ export const ClinicalAntecedentCard = ({
           {entry.diagnosis || 'Atención sin diagnóstico informado'}
         </h4>
       )}
-      {canLoadDetail && !isDetailActive && (
+      {canLoadDetail && !detailRequested && (
         <button
           type="button"
           onClick={() => setDetailRequested(true)}
@@ -151,7 +143,7 @@ export const ClinicalAntecedentCard = ({
           Ver detalle de la atención
         </button>
       )}
-      {canLoadDetail && isDetailActive && (
+      {canLoadDetail && detailRequested && (
         <div className="mt-1.5 whitespace-pre-wrap border-t border-slate-100 pt-1.5 text-xs leading-[1.4] text-slate-600">
           {!result ? (
             <p>Cargando atención…</p>

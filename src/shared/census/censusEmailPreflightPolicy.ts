@@ -325,7 +325,8 @@ export const resolveCensusEmailAdvisories = (
         candidatePhysical &&
         REGULAR_BED_IDS.has(candidatePhysical) &&
         !candidateSlot?.isBlocked &&
-        !candidateSlot?.patientName?.trim()
+        !candidateSlot?.patientName?.trim() &&
+        !candidateSlot?.clinicalCrib?.patientName?.trim()
           ? candidatePhysical
           : null;
       hospitalizedCmaPatients.push({
