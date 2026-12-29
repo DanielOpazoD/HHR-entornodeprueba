@@ -1,13 +1,15 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   buildPatientActionSectionBinding,
   buildPatientClinicalAccessBinding,
 } from '../../controllers/patientRowActionSectionBindingsController';
+import { HospitalizeNewbornModal } from './HospitalizeNewbornModal';
 import { PatientBedConfig } from './PatientBedConfig';
 import { PatientInputCells } from './PatientInputCells';
 import { PatientMainRowActionCell } from './PatientMainRowActionCell';
 import { PatientMainRowBlockedCell } from './PatientMainRowBlockedCell';
 import type { PatientMainRowViewProps } from './patientRowContracts';
+import { NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE } from '@/shared/census/neonatalHospitalizationPolicy';
 
 export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
   bed,
@@ -86,72 +88,102 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
     [actionSectionBinding]
   );
 
+  const [showHospitalizeModal, setShowHospitalizeModal] = useState(false);
+
   const handleDismissCmaBedReminder = useCallback(async () => {
     if (!data.bedReview?.fromBedId) return;
     const { fromBedId: _cleared, ...remainingReview } = data.bedReview;
     await onChange.multiple({ bedReview: remainingReview });
   }, [data.bedReview, onChange]);
 
+  const handleDismissNeonatalBedReminder = useCallback(async () => {
+    if (data.bedReview?.evidence !== NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE) return;
+    await onChange.multiple({ bedReview: undefined });
+  }, [data.bedReview, onChange]);
+
   const clinicalStatusTone =
     data.status === 'Grave' ? 'grave' : data.status === 'De cuidado' ? 'cuidado' : undefined;
 
   return (
-    <tr
-      className={`${mainRowViewState.rowClassName} group/patient-row ${isPendingClear ? 'bg-amber-50/70 opacity-75' : ''}`}
-      style={style}
-      data-testid="patient-row"
-      data-bed-id={bed.id}
-      data-clinical-status={clinicalStatusTone}
-      data-clear-pending={isPendingClear || undefined}
-      aria-busy={isPendingClear}
-    >
-      <PatientMainRowActionCell {...actionSectionBinding} isPendingClear={isPendingClear} />
+    <>
+      <tr
+        className={`${mainRowViewState.rowClassName} group/patient-row ${isPendingClear ? 'bg-amber-50/70 opacity-75' : ''}`}
+        style={style}
+        data-testid="patient-row"
+        data-bed-id={bed.id}
+        data-clinical-status={clinicalStatusTone}
+        data-clear-pending={isPendingClear || undefined}
+        aria-busy={isPendingClear}
+      >
+        <PatientMainRowActionCell {...actionSectionBinding} isPendingClear={isPendingClear} />
 
-      <PatientBedConfig
-        bed={bed}
-        data={data}
-        currentDateString={currentDateString}
-        isBlocked={isBlocked}
-        hasCompanion={hasCompanion}
-        hasClinicalCrib={hasClinicalCrib}
-        isCunaMode={isCunaMode}
-        onToggleMode={onToggleMode}
-        onToggleCompanion={onToggleCompanion}
-        onToggleClinicalCrib={onToggleClinicalCrib}
-        onUpdateClinicalCrib={onUpdateClinicalCrib}
-        onDismissCmaBedReminder={
-          data.bedReview?.fromBedId?.startsWith('CMA_') ? handleDismissCmaBedReminder : undefined
-        }
-        readOnly={readOnly || clinicalEditingDisabled}
-        align={actionMenuAlign}
-      />
-
-      {/* Columna "Tipo de cama" oculta (rediseño 2026): el estado clínico ocupa ahora este lugar,
-          renderizado como primera celda de PatientInputCells. */}
-
-      {mainRowViewState.showBlockedContent ? (
-        <PatientMainRowBlockedCell
-          bedName={bed.name}
-          blockedReason={data.blockedReason}
-          accessProfile={accessProfile}
-          canEdit={!readOnly && !clinicalEditingDisabled && !isPendingClear}
-          onUpdateBlockedReason={onUpdateBlockedReason}
-          onUnblockBed={onUnblockBed}
-        />
-      ) : (
-        <PatientInputCells
+        <PatientBedConfig
+          bed={bed}
           data={data}
           currentDateString={currentDateString}
-          isNewAdmission={indicators.isNewAdmission}
-          isEmpty={isEmpty}
-          onChange={onChange}
-          onDemo={onOpenDemographics}
-          readOnly={readOnly}
-          clinicalEditingDisabled={clinicalEditingDisabled}
-          accessProfile={accessProfile}
-          clinicalAccess={clinicalAccess}
+          isBlocked={isBlocked}
+          hasCompanion={hasCompanion}
+          hasClinicalCrib={hasClinicalCrib}
+          isCunaMode={isCunaMode}
+          onToggleMode={onToggleMode}
+          onToggleCompanion={onToggleCompanion}
+          onToggleClinicalCrib={onToggleClinicalCrib}
+          onUpdateClinicalCrib={onUpdateClinicalCrib}
+          onDismissCmaBedReminder={
+            data.bedReview?.fromBedId?.startsWith('CMA_') ? handleDismissCmaBedReminder : undefined
+          }
+          onDismissNeonatalBedReminder={
+            data.bedReview?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE
+              ? handleDismissNeonatalBedReminder
+              : undefined
+          }
+          onHospitalizeNewborn={
+            isCunaMode && !readOnly && !clinicalEditingDisabled && Boolean(data.patientName?.trim())
+              ? () => setShowHospitalizeModal(true)
+              : undefined
+          }
+          readOnly={readOnly || clinicalEditingDisabled}
+          align={actionMenuAlign}
+        />
+
+        {/* Columna "Tipo de cama" oculta (rediseño 2026): el estado clínico ocupa ahora este lugar,
+            renderizado como primera celda de PatientInputCells. */}
+
+        {mainRowViewState.showBlockedContent ? (
+          <PatientMainRowBlockedCell
+            bedName={bed.name}
+            blockedReason={data.blockedReason}
+            accessProfile={accessProfile}
+            canEdit={!readOnly && !clinicalEditingDisabled && !isPendingClear}
+            onUpdateBlockedReason={onUpdateBlockedReason}
+            onUnblockBed={onUnblockBed}
+          />
+        ) : (
+          <PatientInputCells
+            data={data}
+            currentDateString={currentDateString}
+            isNewAdmission={indicators.isNewAdmission}
+            isEmpty={isEmpty}
+            onChange={onChange}
+            onDemo={onOpenDemographics}
+            readOnly={readOnly}
+            clinicalEditingDisabled={clinicalEditingDisabled}
+            accessProfile={accessProfile}
+            clinicalAccess={clinicalAccess}
+          />
+        )}
+      </tr>
+      {showHospitalizeModal && (
+        <HospitalizeNewbornModal
+          isOpen={showHospitalizeModal}
+          onClose={() => setShowHospitalizeModal(false)}
+          patient={data}
+          sourceBedId={bed.id}
+          isNestedCrib={false}
+          censusDate={currentDateString}
+          onSaveStandalone={onChange.multiple}
         />
       )}
-    </tr>
+    </>
   );
 };

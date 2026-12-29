@@ -1,5 +1,10 @@
 import { withCensusSummary } from './censusImportDiffFactory';
 import { clinicalCribConflictBeds } from './clinicalCribConflictBeds';
+import { CLINICAL_CRIB_PARENT_BEDS, mapRayenBed } from '../mapping/bedMapping';
+import {
+  isEloisaMedicoQuirurgicoService,
+  NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
+} from '@/shared/census/neonatalHospitalizationPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import {
   CONFIRMED_HOSPITAL_DISCHARGE,
@@ -404,8 +409,9 @@ export const applyEgresoReport = (
     }),
     ...releasedBeds.promotedMoveUpdates,
   ];
-  // Preserve CMA→regular-ward conversion clearance when a blocked move promotes after discharge.
+  // Preserve CMA→regular-ward and neonatal crib→AMQI clearance when a blocked move promotes after discharge.
   const confirmedCmaConversionBedIds = [...(diff.confirmedCmaConversionBedIds ?? [])];
+  const confirmedNeonatalHospitalizations = [...(diff.confirmedNeonatalHospitalizations ?? [])];
   for (const move of releasedBeds.promotedMoves) {
     const sourcePatient = record.beds[move.fromBedId];
     const hasCmaConversionReview =
@@ -417,6 +423,25 @@ export const applyEgresoReport = (
       !confirmedCmaConversionBedIds.includes(move.toBedId)
     ) {
       confirmedCmaConversionBedIds.push(move.toBedId);
+    }
+    const rawPlacement = mapRayenBed(move.source);
+    if (
+      sourcePatient?.bedReview?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE &&
+      sourcePatient.clinicalEpisodeId &&
+      sourcePatient.clinicalEpisodeId === move.source.encounterId &&
+      rawPlacement.bedId === move.toBedId &&
+      CLINICAL_CRIB_PARENT_BEDS.has(rawPlacement.bedId) &&
+      !rawPlacement.isClinicalCrib &&
+      !rawPlacement.isCma &&
+      isEloisaMedicoQuirurgicoService(move.source.service) &&
+      !confirmedNeonatalHospitalizations.some(
+        item => item.bedId === move.toBedId && item.episodeId === move.source.encounterId
+      )
+    ) {
+      confirmedNeonatalHospitalizations.push({
+        bedId: move.toBedId,
+        episodeId: move.source.encounterId,
+      });
     }
   }
   // Attach an incoming newborn crib waiting on `unconfirmed-principal-bed` once its mother's
@@ -504,6 +529,9 @@ export const applyEgresoReport = (
       discharges: finalDischarges,
       pendingAdministrativeDischarges: relocatedPendingDischarges,
       ...(confirmedCmaConversionBedIds.length > 0 ? { confirmedCmaConversionBedIds } : {}),
+      ...(confirmedNeonatalHospitalizations.length > 0
+        ? { confirmedNeonatalHospitalizations }
+        : {}),
       conflicts: finalConflicts,
       reportEgresos,
       unchangedCount: Math.max(0, diff.unchangedCount - overriddenUnchanged),

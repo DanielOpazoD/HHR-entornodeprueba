@@ -8,6 +8,10 @@ import type { PatientBedConfigProps } from '@/features/census/components/patient
 import { IsolationBadge } from '@/features/census/components/patient-row/IsolationBadge';
 import { RayenDischargeBadges } from '@/features/census/components/patient-row/RayenDischargeBadges';
 import { isCmaConvertedBedReminderActive } from '@/shared/census/censusEmailPreflightPolicy';
+import {
+  isNeonatalHospitalizationReminderActive,
+  resolveNeonatalHospitalizationAlert,
+} from '@/shared/census/neonatalHospitalizationPolicy';
 
 export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
   bed,
@@ -21,11 +25,19 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
   onToggleClinicalCrib,
   onUpdateClinicalCrib,
   onDismissCmaBedReminder,
+  onDismissNeonatalBedReminder,
+  onHospitalizeNewborn,
   readOnly = false,
   align = 'top',
 }) => {
   const showCmaBedChangeAlarm = isCmaConvertedBedReminderActive(bed.id, data);
+  const showNeonatalBedChangeAlarm = isNeonatalHospitalizationReminderActive(bed.id, data);
+  const neonatalAlert =
+    isCunaMode && !isBlocked
+      ? resolveNeonatalHospitalizationAlert(data, new Date(), { censusDate: currentDateString })
+      : null;
   const [confirmingCmaDismiss, setConfirmingCmaDismiss] = useState(false);
+  const [confirmingRnDismiss, setConfirmingRnDismiss] = useState(false);
   const {
     isMenuOpen,
     menuRef,
@@ -60,6 +72,7 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
       onToggleCompanion,
       onToggleClinicalCrib,
       onUpdateClinicalCrib,
+      onHospitalizeNewborn,
       readOnly,
       align,
     },
@@ -166,6 +179,76 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
               <span>Cambiar CMA</span>
             </span>
           ))}
+
+        {showNeonatalBedChangeAlarm &&
+          (!readOnly && onDismissNeonatalBedReminder ? (
+            confirmingRnDismiss ? (
+              <span
+                data-testid="rn-bed-change-confirm"
+                className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-medium leading-none text-amber-900"
+              >
+                <span>¿Avisado?</span>
+                <button
+                  type="button"
+                  aria-label="Confirmar aviso de cambio de cama RN en Gestión de Camas"
+                  onClick={() => {
+                    setConfirmingRnDismiss(false);
+                    void onDismissNeonatalBedReminder();
+                  }}
+                  className="inline-flex size-4 items-center justify-center rounded bg-amber-600 text-white hover:bg-amber-700"
+                >
+                  <Check size={10} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Mantener recordatorio de cambio de cama RN"
+                  onClick={() => setConfirmingRnDismiss(false)}
+                  className="inline-flex size-4 items-center justify-center rounded text-amber-800 hover:bg-amber-200/70"
+                >
+                  <X size={10} aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingRnDismiss(true)}
+                data-testid="rn-bed-change-alarm"
+                title="RN hospitalizado en cama médico-quirúrgica: avisar cambio de tipo de cama/servicio en Gestión de Camas (clic para marcar como avisado)"
+                aria-label="Avisar cambio de cama RN en Gestión de Camas"
+                className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+              >
+                <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+                <span>Cambiar cama RN</span>
+              </button>
+            )
+          ) : (
+            <span
+              data-testid="rn-bed-change-alarm"
+              title="RN hospitalizado en cama médico-quirúrgica: avisar cambio de tipo de cama/servicio en Gestión de Camas"
+              className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-800"
+            >
+              <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+              <span>Cambiar cama RN</span>
+            </span>
+          ))}
+
+        {neonatalAlert && (
+          <button
+            type="button"
+            disabled={readOnly || !onHospitalizeNewborn}
+            onClick={() => !readOnly && onHospitalizeNewborn?.()}
+            data-testid="rn-hospitalization-alert"
+            title={
+              !readOnly && onHospitalizeNewborn
+                ? `${neonatalAlert.title} (clic para hospitalizar en cama MQ)`
+                : neonatalAlert.title
+            }
+            className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition-colors enabled:hover:bg-amber-100 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          >
+            <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+            <span>{neonatalAlert.shortLabel}</span>
+          </button>
+        )}
 
         {/* Static Indicators (Persistent information) */}
         {sections.display.showIndicators && (

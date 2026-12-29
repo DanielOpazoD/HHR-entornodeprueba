@@ -10,9 +10,11 @@ interface PatientBedConfigMenuBindings {
   showClinicalCribToggle: boolean;
   showClinicalCribActions: boolean;
   showLegacyCompanionCleanup: boolean;
+  showHospitalizeNewborn: boolean;
   onToggleClinicalCrib: () => void;
   onClearLegacyCompanion: () => void;
   onRemoveClinicalCrib: MouseEventHandler<HTMLButtonElement>;
+  onHospitalizeNewborn?: () => void;
 }
 
 interface PatientBedConfigDisplayBindings {
@@ -78,8 +80,12 @@ export const buildPatientBedConfigSections = ({
     showClinicalCribToggle: viewState.showClinicalCribToggle,
     showClinicalCribActions: viewState.showClinicalCribActions,
     showLegacyCompanionCleanup: viewState.showLegacyCompanionCleanup,
+    showHospitalizeNewborn: Boolean(
+      props.isCunaMode && props.data.patientName?.trim() && props.onHospitalizeNewborn
+    ),
     onToggleClinicalCrib: handlers.handleToggleClinicalCrib,
     onClearLegacyCompanion: handlers.handleToggleCompanion,
     onRemoveClinicalCrib: handlers.handleRemoveClinicalCrib,
+    onHospitalizeNewborn: props.onHospitalizeNewborn,
   },
 });

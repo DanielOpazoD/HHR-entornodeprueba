@@ -53,11 +53,14 @@ export const planReviewedNeonatalSourceChanges = (
           ? principal.patientName?.trim() || decision.maternalName
           : decision.maternalName;
 
+      const sourceService = decision.sourceService?.trim() || source.service?.trim();
+
       if (
         key === decision.sourcePlacementKey &&
         sameRun &&
         (!maternalRut || maternalRut === decision.maternalRut) &&
-        (!maternalName || maternalName === decision.maternalName)
+        (!maternalName || maternalName === decision.maternalName) &&
+        (!sourceService || sourceService === decision.sourceService?.trim())
       )
         continue;
       const nested = patient !== principal;
@@ -111,6 +114,7 @@ export const planReviewedNeonatalSourceChanges = (
         bedId: updateBedId,
         ...(maternalRut ? { maternalRut } : {}),
         ...(maternalName ? { maternalName } : {}),
+        ...(sourceService ? { sourceService } : {}),
       };
       let changes: CensusImportDiff['updates'][number]['changes'];
       if (nested) {

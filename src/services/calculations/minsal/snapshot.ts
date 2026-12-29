@@ -18,7 +18,9 @@ export function summarizeBedOccupancy(
   for (const bed of BEDS) {
     const patient = beds?.[bed.id];
     if (patient?.isBlocked) bloqueadas++;
-    else if (patient?.patientName?.trim()) {
+    // Healthy newborn cribs (`bedMode === 'Cuna'`) do not consume installed hospital bed occupancy;
+    // hospitalized newborns moved to a Médico-Quirúrgico bed (`bedMode === 'Cama'`) do count.
+    else if (patient?.patientName?.trim() && patient.bedMode !== 'Cuna') {
       ocupadas++;
       onOccupied?.(patient);
     }

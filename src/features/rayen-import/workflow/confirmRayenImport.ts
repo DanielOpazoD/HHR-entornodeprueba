@@ -56,6 +56,8 @@ const comparableStructuralPlan = (diff: CensusImportDiff) => ({
   previousDayEdits: diff.previousDayEdits,
   previousDayAdmissionCandidates: diff.previousDayAdmissionCandidates,
   deferredHistoricalAdmissionBedIds: diff.deferredHistoricalAdmissionBedIds,
+  confirmedCmaConversionBedIds: diff.confirmedCmaConversionBedIds ?? [],
+  confirmedNeonatalHospitalizations: diff.confirmedNeonatalHospitalizations ?? [],
 });
 
 export const areRayenStructuralPlansEquivalent = (

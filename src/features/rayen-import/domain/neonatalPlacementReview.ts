@@ -18,6 +18,12 @@ import { isValidRut, isSameRut } from '@/utils/rutUtils';
 import type { NeonatalPlacementDecision } from '@/types/domain/neonatalPlacementDecision';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { CensusImportDiff, FieldChange } from '../contracts/censusImportDiff';
+import { CLINICAL_CRIB_PARENT_BEDS, mapRayenBed } from '../mapping/bedMapping';
+import { ownerKey as buildRayenReviewOwnerKey } from './reviewReceipt';
+import {
+  isEloisaMedicoQuirurgicoService,
+  NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
+} from '@/shared/census/neonatalHospitalizationPolicy';
 
 import type {
   NeonatalPlacementReview as Review,
@@ -264,6 +270,7 @@ function relocatePrincipal(
   const fields: (keyof PatientData)[] = [];
   if (existing.bedMode !== patient.bedMode) fields.push('bedMode');
   if (carriesMaternalRun) fields.push('rut', 'identityStatus');
+  if (patient.bedReview !== existing.bedReview) fields.push('bedReview');
   fields.push('neonatalPlacementDecision');
   next.updates.push(
     update(
@@ -394,7 +401,16 @@ export const resolveNeonatalPlacements = (
       mother && isNeonatalPlaceholderName(review.patient.patientName)
         ? { ...review.patient, ...formatRnOfMotherName(mother.name) }
         : review.patient;
-    const patient: PatientData = {
+    const rawSourcePlacement = mapRayenBed(source);
+    const sourceAlreadyAmqiBed = Boolean(
+      rawSourcePlacement.bedId &&
+      CLINICAL_CRIB_PARENT_BEDS.has(rawSourcePlacement.bedId) &&
+      !rawSourcePlacement.isClinicalCrib &&
+      !rawSourcePlacement.isCma &&
+      isEloisaMedicoQuirurgicoService(source.service)
+    );
+    const shouldSetBedReminder = kind === 'independent' && !sourceAlreadyAmqiBed;
+    const basePatient: PatientData = {
       ...namedReviewPatient,
       neonatalMaternalRut: mother
         ? decision.maternalRut
@@ -402,7 +418,32 @@ export const resolveNeonatalPlacements = (
       ...(carriesMaternalRun ? { rut: '', identityStatus: 'provisional' as const } : {}),
       bedId,
       bedMode: kind === 'mother' ? 'Cuna' : 'Cama',
+      clinicalCrib: undefined,
       neonatalPlacementDecision: decision,
+    };
+    const neonatalBedReview = shouldSetBedReminder
+      ? {
+          day: current.date,
+          validThrough: current.date,
+          at: reviewedAt,
+          by: reviewedBy,
+          actorId: reviewedBy,
+          episode: episodeId,
+          ownerKey: buildRayenReviewOwnerKey(basePatient),
+          evidence: NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
+          runId: current.rayenSync?.runId || 'neonatal-placement-review',
+          confirmedBedId: bedId,
+          fromBedId: review.existingBedId
+            ? `C-${review.existingBedId}`
+            : rawSourcePlacement.bedId
+              ? `C-${rawSourcePlacement.bedId}`
+              : `C-${bedId}`,
+          summary: `RN hospitalizado en ${bedId} · avisar cambio de cama a Médico Quirúrgica en Gestión de Camas`,
+        }
+      : existing?.bedReview;
+    const patient: PatientData = {
+      ...basePatient,
+      ...(neonatalBedReview ? { bedReview: neonatalBedReview } : {}),
     };
 
     const principal = existing && review.existingKind !== 'mother';

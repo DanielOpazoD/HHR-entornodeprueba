@@ -11,6 +11,7 @@ import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { CensusManager } from '@/domain/CensusManager';
 import { BEDS, OCCUPANCY_ONLY_EXTRA_BED_IDS } from '@/constants/beds';
+import { NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE } from '@/shared/census/neonatalHospitalizationPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DischargeData, TransferData, CMAData } from '@/types/domain/movements';
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
@@ -465,6 +466,18 @@ export const applyCensusImportDiff = (
     } else if (review.fromBedId?.startsWith('CMA_')) {
       const { fromBedId: _clearedFromBedId, ...remainingReview } = review;
       nextBeds[bedId] = { ...patient, bedReview: remainingReview };
+    }
+  }
+
+  // Auto-clear the neonatal crib->AMQI reminder once Eloísa confirms the exact episode in a regular AMQI bed.
+  for (const { bedId, episodeId } of effectiveDiff.confirmedNeonatalHospitalizations ?? []) {
+    const patient = nextBeds[bedId];
+    if (
+      patient?.clinicalEpisodeId === episodeId &&
+      patient.bedReview?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE
+    ) {
+      const { bedReview: _clearedReview, ...rest } = patient;
+      nextBeds[bedId] = rest;
     }
   }
 

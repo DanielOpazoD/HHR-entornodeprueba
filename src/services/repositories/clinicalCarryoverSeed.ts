@@ -1,6 +1,33 @@
 import type { PatientData } from '@/types/domain/patient';
+import { NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE } from '@/shared/census/neonatalHospitalizationPolicy';
+import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import { deepClone } from '@/utils/deepClone';
 import { canCarryClinicalEvidence } from './clinicalCarryoverIdentity';
+
+export const canCarryNeonatalBedReminder = (
+  source: PatientData,
+  destination: PatientData,
+  sourceDate: string,
+  destinationDate: string
+): boolean => {
+  const review = source?.bedReview;
+  const episode = source?.clinicalEpisodeId?.trim();
+  return Boolean(
+    review?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE &&
+    review.ownerKey &&
+    isCalendarDate(sourceDate) &&
+    isCalendarDate(destinationDate) &&
+    Date.parse(`${destinationDate}T00:00:00Z`) - Date.parse(`${sourceDate}T00:00:00Z`) ===
+      86_400_000 &&
+    episode &&
+    episode === destination?.clinicalEpisodeId?.trim() &&
+    review.episode === episode &&
+    (review.validThrough ?? review.day) === sourceDate &&
+    source.bedMode === 'Cama' &&
+    destination.bedMode === 'Cama' &&
+    destination.bedReview?.day !== destinationDate
+  );
+};
 
 const documentKey = (value?: string): string =>
   String(value || '')
@@ -14,8 +41,16 @@ export const seedClinicalCarryover = (
   sourceDate: string,
   destinationDate: string
 ): PatientData => {
-  if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate))
+  if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate)) {
+    // Provisional newborns without a personal RUN still carry their active bed-change reminder
+    // across days when the exact episode matches, without opening general clinical carryover.
+    if (canCarryNeonatalBedReminder(source, destination, sourceDate, destinationDate)) {
+      const next = deepClone(destination);
+      next.bedReview = { ...deepClone(source.bedReview!), validThrough: destinationDate };
+      return next;
+    }
     return destination;
+  }
   const result = deepClone(destination);
   let carriedReview = false;
   // Extend only explicit answers in an uninterrupted chain. Keep the original signature.

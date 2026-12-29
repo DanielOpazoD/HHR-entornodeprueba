@@ -1,5 +1,5 @@
 import { isDischargedEncounter } from './censusReconciliationPredicates';
-import { BEDS } from '@/constants/beds';
+import { REGULAR_BEDS } from '@/constants/beds';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
@@ -28,7 +28,7 @@ export const plannedCribOccupied = (diff: CensusImportDiff, bedId: string): bool
     )
   );
 
-const bedIds = BEDS.map(b => b.id);
+const bedIds = REGULAR_BEDS.map(b => b.id);
 
 export const prepareNeonatalPlacementReviews = (
   current: DailyRecord,

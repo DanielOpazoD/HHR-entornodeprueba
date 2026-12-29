@@ -34,7 +34,11 @@ import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPre
 import { activeBedPlacements } from './gestionCamasActiveBedPolicy';
 import { createEmptyCensusImportDiff, withCensusSummary } from './censusImportDiffFactory';
 import { preparePavilionRecoverySyncScope } from './pavilionRecoverySyncPolicy';
-import { mapRayenBed } from '../mapping/bedMapping';
+import { CLINICAL_CRIB_PARENT_BEDS, mapRayenBed } from '../mapping/bedMapping';
+import {
+  isEloisaMedicoQuirurgicoService,
+  NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
+} from '@/shared/census/neonatalHospitalizationPolicy';
 import { prepareEquivalentBedSourceCollisions } from './bedOccupancyCollisionPolicy';
 import {
   appendMissingFichaSignals,
@@ -411,7 +415,26 @@ export const reconcileCensus = (
       const hasCmaConversionReview =
         match.patient.bedReview?.fromBedId?.startsWith('CMA_') ||
         match.patient.bedReview?.evidence === 'cma-overnight-stay';
+      const hasNeonatalBedReminder =
+        match.patient.bedReview?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE;
+      // Evaluate the ORIGINAL Eloísa encounter (before clinicalCribPlacementPolicy transforms a
+      // reviewed crib into isClinicalCrib: false) so reminders never auto-clear prematurely.
+      const rawPlacement = mapRayenBed(encounter);
+      const isConfirmedAmqiInpatientBed = Boolean(
+        rawPlacement.bedId &&
+        CLINICAL_CRIB_PARENT_BEDS.has(rawPlacement.bedId) &&
+        !rawPlacement.isClinicalCrib &&
+        !rawPlacement.isCma &&
+        isEloisaMedicoQuirurgicoService(encounter.service)
+      );
       const changes = diffSyncablePatientFields(match.patient, patient);
+      if (
+        match.patient.bedMode === 'Cuna' &&
+        isConfirmedAmqiInpatientBed &&
+        !changes.some(change => change.field === 'bedMode')
+      ) {
+        changes.push({ field: 'bedMode', from: 'Cuna', to: 'Cama' });
+      }
       const pendingMoveUpdate = changes.length
         ? {
             bedId,
@@ -432,6 +455,18 @@ export const reconcileCensus = (
 
       if (!bedId.startsWith('CMA_') && !mapped.isCma && hasCmaConversionReview) {
         (diff.confirmedCmaConversionBedIds ??= []).push(bedId);
+      }
+      if (
+        hasNeonatalBedReminder &&
+        isConfirmedAmqiInpatientBed &&
+        rawPlacement.bedId === bedId &&
+        match.patient.clinicalEpisodeId &&
+        match.patient.clinicalEpisodeId === encounter.encounterId
+      ) {
+        (diff.confirmedNeonatalHospitalizations ??= []).push({
+          bedId,
+          episodeId: encounter.encounterId,
+        });
       }
 
       // A confirmed move carries the same source changes as an occupied bed.

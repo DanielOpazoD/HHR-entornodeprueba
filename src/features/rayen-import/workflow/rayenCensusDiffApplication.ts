@@ -106,6 +106,13 @@ const deferHistoricalDependentOperations = (
             ),
           }
         : {}),
+      ...(diff.confirmedNeonatalHospitalizations
+        ? {
+            confirmedNeonatalHospitalizations: diff.confirmedNeonatalHospitalizations.filter(
+              entry => !deferredMoveTargets.has(entry.bedId)
+            ),
+          }
+        : {}),
     },
     deferredDependentsCount,
   };
