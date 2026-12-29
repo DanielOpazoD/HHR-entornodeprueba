@@ -1,10 +1,5 @@
 import { cribMovement } from '../domain/rayenPreviewClosePolicy';
-import type {
-  CensusImportDiff,
-  UpdateEntry,
-  BedOccupancyCollision,
-  BedOccupancyCollisionResolution,
-} from '../contracts/censusImportDiff';
+import type { CensusImportDiff, UpdateEntry } from '../contracts/censusImportDiff';
 
 /** An attached newborn may arrive as a change to the mother's bed, not a standalone admission. */
 export const summarizePatientUpdates = (updates: readonly UpdateEntry[]) => {
@@ -27,29 +22,3 @@ export const countReviewChanges = (diff: CensusImportDiff | null): number => {
     (diff.clinicalCribDischargeRepairs?.length ?? 0)
   );
 };
-
-export interface CollisionDraft {
-  selectedEpisodeId: string;
-  action: '' | 'discharge' | 'transfer' | 'remove' | 'move';
-  targetBedId: string;
-}
-
-export const resolveCollisionDrafts = (
-  collisions: BedOccupancyCollision[],
-  drafts: Record<string, CollisionDraft>
-): BedOccupancyCollisionResolution[] =>
-  collisions.flatMap(collision => {
-    const draft = drafts[collision.id];
-    if (!draft?.selectedEpisodeId || !draft.action) return [];
-    if (draft.action === 'move' && !draft.targetBedId) return [];
-    return [
-      {
-        collisionId: collision.id,
-        selectedEpisodeId: draft.selectedEpisodeId,
-        otherDisposition:
-          draft.action === 'move'
-            ? { kind: 'move' as const, targetBedId: draft.targetBedId }
-            : { kind: draft.action },
-      },
-    ];
-  });

@@ -17,7 +17,6 @@ import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImport
 import { officialCalendarDay, parseStatisticalEgresoStamp } from '../mapping/reportEgresoDateTime';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
 import { normalizeRut, isSameDocumentBeforeLetterRule } from '@/utils/rutUtils';
-import { applyBedOccupancyCollisionResolutions } from './applyBedOccupancyCollisionResolutions';
 import { applyRayenDischargeVerification } from './applyRayenDischargeVerification';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import { matchesDischargeSubject } from './dischargeSubjectIdentity';
@@ -285,25 +284,9 @@ export const applyCensusImportDiff = (
   const retained = new Set(
     effectiveDiff.retainedBedCollisionResolutions?.map(r => r.selectedEpisodeId)
   );
-  const {
-    applied,
-    skipped: collisionSkips,
-    resolutionReceipts: collisionReceipts,
-    consumedDischarges,
-  } = applyBedOccupancyCollisionResolutions({
-    diff: effectiveDiff,
-    retained,
-    nextBeds,
-    discharges,
-    transfers,
-    buildDischarge: (patient, entry) =>
-      buildDischarge(patient, entry, current, ctx, false, 'manual'),
-    buildTransfer: (patient, entry) => buildTransfer(patient, entry, current, ctx, 'manual'),
-  });
-  skipped.push(...collisionSkips);
+  const applied = { admissions: 0, updates: 0, moves: 0, discharges: 0 };
   // Discharges: vacate the bed and append the matching movement record.
   for (const entry of effectiveDiff.discharges) {
-    if (consumedDischarges.has(entry)) continue;
     const subject = current.beds[entry.bedId];
     if (!isOccupied(subject)) continue; // nothing to discharge (already gone)
     if (!matchesDischargeSubject(subject, entry)) {
@@ -503,7 +486,7 @@ export const applyCensusImportDiff = (
     activeExtraBeds: [...new Set(activeExtraBeds)],
     rayenBedCollisionResolutions: mergeRayenBedCollisionResolutionReceipts(
       current.rayenBedCollisionResolutions ?? [],
-      collisionReceipts
+      []
     ),
     lastUpdated: ctx.now.toISOString(),
   };

@@ -193,58 +193,6 @@ describe('manual HHR census authority', () => {
     }
   );
 
-  it('keeps the active candidate when the other side of a bed collision was resolved manually', () => {
-    const resolvedEncounter = makeEncounter({ encounterId: 'RESOLVED' });
-    const activeEncounter = makeEncounter({ encounterId: 'ACTIVE', run: '155661110' });
-    const resolvedPatient = rayenToPatientData(resolvedEncounter, REFERENCE).patient;
-    const activePatient = {
-      ...rayenToPatientData(activeEncounter, REFERENCE).patient,
-      bedId: 'R1',
-    };
-    const current = makeRecord();
-    current.discharges = [
-      {
-        id: 'manual-discharge',
-        rut: resolvedPatient.rut,
-        clinicalEpisodeId: resolvedEncounter.encounterId,
-        movementProvenance: {
-          source: 'manual',
-          lineageId: 'manual-discharge',
-          classifiedAt: NOW.toISOString(),
-        },
-      } as never,
-    ];
-    const diff = makeDiff({
-      bedOccupancyCollisions: [
-        {
-          id: 'R1:ACTIVE:RESOLVED',
-          bedId: 'R1',
-          candidates: [
-            {
-              clinicalEpisodeId: resolvedEncounter.encounterId,
-              sourceKind: 'cma',
-              patient: resolvedPatient,
-              source: resolvedEncounter,
-            },
-            {
-              clinicalEpisodeId: activeEncounter.encounterId,
-              sourceKind: 'medical-surgical',
-              patient: activePatient,
-              source: activeEncounter,
-            },
-          ],
-          availableAlternativeBedIds: [],
-        },
-      ],
-    });
-
-    const result = applyCensusImportDiff(current, diff, makeContext());
-
-    expect(result.record.beds.R1?.clinicalEpisodeId).toBe(activeEncounter.encounterId);
-    expect(result.record.discharges).toHaveLength(1);
-    expect(result.skipped).toHaveLength(0);
-  });
-
   it('does not duplicate a manual outcome when an administrative report lacks an episode id', () => {
     const encounter = makeEncounter({ encounterId: 'MANUAL-EPISODE' });
     const { patient } = rayenToPatientData(encounter, REFERENCE);

@@ -53,14 +53,6 @@ export interface AdmissionEntry {
   source?: RayenEncounter;
 }
 
-export type CmaAdmissionDisposition = 'admit' | 'defer';
-
-/** Explicit operator decision for one first-sync admission from an administrative CMA location. */
-export interface CmaAdmissionResolution {
-  admissionKey: string;
-  disposition: CmaAdmissionDisposition;
-}
-
 /** Active newborn observed in an attached Rayen crib, keyed by its mother's physical bed. */
 export interface ActiveClinicalCribEntry {
   parentBedId: string;
@@ -234,42 +226,10 @@ export interface ConflictEntry {
   blockedAdmission?: AdmissionEntry;
   /** Move held back only because its target bed was occupied when the snapshot was planned. */
   blockedMove?: MoveEntry;
+  /** Syncable field update attached to a blocked move so promotion preserves field changes. */
+  blockedMoveUpdate?: UpdateEntry;
   reason: string;
   source?: RayenEncounter;
-}
-
-export type BedOccupancyCollisionSource = 'cma' | 'medical-surgical';
-
-export interface BedOccupancyCollisionCandidate {
-  clinicalEpisodeId: string;
-  sourceKind: BedOccupancyCollisionSource;
-  patient: PatientData;
-  source: RayenEncounter;
-  /** Current HHR position, when this episode is already present in the selected census. */
-  currentBedId?: string;
-}
-
-export type CmaEquivalentBedId = 'R1' | 'R2' | 'R3' | 'R4' | 'NEO1' | 'NEO2';
-
-/** Two distinct Rayen source beds that both map to one physical HHR bed. */
-export interface BedOccupancyCollision {
-  id: string;
-  bedId: CmaEquivalentBedId;
-  candidates: [BedOccupancyCollisionCandidate, BedOccupancyCollisionCandidate];
-  /** Free HHR beds offered for an explicit relocation of the candidate that does not stay. */
-  availableAlternativeBedIds: string[];
-}
-
-export type BedOccupancyCollisionDisposition =
-  | { kind: 'discharge' }
-  | { kind: 'transfer' }
-  | { kind: 'remove' }
-  | { kind: 'move'; targetBedId: string };
-
-export interface BedOccupancyCollisionResolution {
-  collisionId: string;
-  selectedEpisodeId: string;
-  otherDisposition: BedOccupancyCollisionDisposition;
 }
 
 export interface CensusImportSummary {
@@ -304,10 +264,6 @@ export interface CensusImportDiff {
   /** Regular beds whose CMA→inpatient conversion is now confirmed by Eloísa (auto-clears reminder). */
   confirmedCmaConversionBedIds?: string[];
   conflicts: ConflictEntry[];
-  /** Explicit review gate for simultaneous CMA and equivalent physical-bed occupancy. */
-  bedOccupancyCollisions?: BedOccupancyCollision[];
-  /** Operator decisions attached only after the preview has been fully reviewed. */
-  bedOccupancyCollisionResolutions?: BedOccupancyCollisionResolution[];
   /**
    * Durable collision decisions that still match the live Rayen placements. They protect the
    * retained episode from an older administrative-discharge row during this import only.

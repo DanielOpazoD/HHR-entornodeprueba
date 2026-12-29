@@ -4,7 +4,6 @@ import { RayenImportPreviewModal } from '@/features/rayen-import/components/Raye
 import { RayenNursingShiftProposalModal } from '@/features/rayen-import/components/RayenNursingShiftProposalModal';
 import { RayenReportEgresoStamp } from '@/features/rayen-import/components/RayenReportEgresoStamp';
 import { RayenSyncHistoryModal } from '@/features/rayen-import/components/RayenSyncHistoryModal';
-import { SYNC_TONE } from '@/features/rayen-import/components/syncTone';
 import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { NursingStaffingProposal } from '@/features/rayen-import/contracts/nursingShiftInference';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -47,7 +46,7 @@ describe('RayenImportPreviewModalCmaAdmission', () => {
   };
 
   describe('Rayen CMA first-sync admission review', () => {
-    it('requires an explicit incorporate decision before confirming a CMA-source admission', () => {
+    it('shows CMA-source admissions directly inside Ingresos without blocking confirmation behind per-CMA radio gates', () => {
       const onConfirm = vi.fn();
       render(
         <RayenImportPreviewModal
@@ -59,88 +58,13 @@ describe('RayenImportPreviewModalCmaAdmission', () => {
         />
       );
 
-      expect(screen.getByText('Revisar ingresos provenientes de CMA (1)')).toBeVisible();
       expect(screen.getByTestId('rayen-import-preview')).toHaveTextContent('Paciente CMA');
       expect(screen.getByText('(procedencia CMA)')).toBeVisible();
       const confirm = screen.getByRole('button', { name: 'Confirmar e importar' });
-      expect(confirm).toBeDisabled();
-      // A decision that blocks confirming is told apart by shape and icon, not by an alarm colour.
-      const panel = screen.getByText('Revisar ingresos provenientes de CMA (1)').parentElement!;
-      expect(panel).toHaveClass(...SYNC_TONE.action.surface.split(' '));
-      expect(panel.querySelector('svg')).not.toBeNull();
-
-      fireEvent.click(
-        screen.getByRole('radio', {
-          name: 'Incorporar al censo en la cama R1',
-        })
-      );
       expect(confirm).toBeEnabled();
       fireEvent.click(confirm);
 
-      expect(onConfirm).toHaveBeenCalledWith(false, undefined, [
-        { admissionKey: '["CMA-1","R1",null,"","Paciente CMA"]', disposition: 'admit' },
-      ]);
-    });
-
-    it('allows deferring the patient and explains that a future sync will propose it again', () => {
-      const onConfirm = vi.fn();
-      render(
-        <RayenImportPreviewModal
-          isOpen
-          diff={cmaAdmissionDiff}
-          error={null}
-          onConfirm={onConfirm}
-          onCancel={vi.fn()}
-        />
-      );
-
-      fireEvent.click(screen.getByRole('radio', { name: /No incorporar por ahora/i }));
-      expect(
-        screen.getByText('Se volverá a proponer mientras continúe presente en Eloísa.')
-      ).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Confirmar e importar' }));
-
-      expect(onConfirm).toHaveBeenCalledWith(false, undefined, [
-        { admissionKey: '["CMA-1","R1",null,"","Paciente CMA"]', disposition: 'defer' },
-      ]);
-    });
-
-    it('requires a new decision when the proposed physical bed changes', () => {
-      const onConfirm = vi.fn();
-      const { rerender } = render(
-        <RayenImportPreviewModal
-          isOpen
-          diff={cmaAdmissionDiff}
-          error={null}
-          onConfirm={onConfirm}
-          onCancel={vi.fn()}
-        />
-      );
-      fireEvent.click(screen.getByRole('radio', { name: 'Incorporar al censo en la cama R1' }));
-      expect(screen.getByRole('button', { name: 'Confirmar e importar' })).toBeEnabled();
-
-      const changedDiff: CensusImportDiff = {
-        ...cmaAdmissionDiff,
-        admissions: cmaAdmissionDiff.admissions.map(admission => ({
-          ...admission,
-          bedId: 'R2',
-          patient: { ...admission.patient, bedId: 'R2' },
-        })),
-      };
-      rerender(
-        <RayenImportPreviewModal
-          isOpen
-          diff={changedDiff}
-          error={null}
-          onConfirm={onConfirm}
-          onCancel={vi.fn()}
-        />
-      );
-
-      expect(screen.getByRole('button', { name: 'Confirmar e importar' })).toBeDisabled();
-      expect(
-        screen.getByRole('radio', { name: 'Incorporar al censo en la cama R2' })
-      ).not.toBeChecked();
+      expect(onConfirm).toHaveBeenCalledWith(false);
     });
   });
 });

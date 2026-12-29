@@ -31,10 +31,6 @@ describe('NeonatalPlacementReview', () => {
             <RayenImportConfirmButton
               onConfirm={vi.fn()}
               previousDays={false}
-              collisions={[]}
-              hasCollisions={false}
-              cma={[]}
-              needsCma={false}
               neonatal={
                 stale ? [{ episodeId: review.episodeId, kind: 'independent', bedId: 'H2C1' }] : []
               }
@@ -144,7 +140,7 @@ describe('NeonatalPlacementReview', () => {
         />
       );
       fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
-      expect(confirm).toHaveBeenCalledWith(false, undefined, undefined, [
+      expect(confirm).toHaveBeenCalledWith(false, [
         { episodeId: '1001', kind: 'deferred', bedId: '' },
       ]);
     });
@@ -187,7 +183,7 @@ describe('NeonatalPlacementReview', () => {
         <RayenImportConfirmButton {...props} neonatalSourceAcknowledgements={['1001']} />
       );
       fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
-      expect(confirm).toHaveBeenCalledWith(false, undefined, undefined, [], ['1001']);
+      expect(confirm).toHaveBeenCalledWith(false, [], ['1001']);
       view.rerender(
         <RayenImportConfirmButton
           {...props}

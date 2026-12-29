@@ -4,7 +4,12 @@ import {
 } from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
-import type { AdmissionEntry, ConflictEntry, MoveEntry } from '../contracts/censusImportDiff';
+import type {
+  AdmissionEntry,
+  ConflictEntry,
+  MoveEntry,
+  UpdateEntry,
+} from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
 import type { ActivePrincipalPlacement } from './bedOccupancyCollisionPolicy';
@@ -136,7 +141,8 @@ export const blockedPrincipalMoveConflict = (
   sourceBedId: string,
   targetBedId: string,
   patient: PatientData,
-  source: RayenEncounter
+  source: RayenEncounter,
+  blockedMoveUpdate?: UpdateEntry
 ): ConflictEntry => {
   const blockedMove: MoveEntry = {
     fromBedId: sourceBedId,
@@ -146,7 +152,13 @@ export const blockedPrincipalMoveConflict = (
     source,
   };
   const occupiedConflict = occupiedLocalBedConflict(current, targetBedId, patient, source);
-  if (occupiedConflict) return { ...occupiedConflict, blockedMove };
+  if (occupiedConflict) {
+    return {
+      ...occupiedConflict,
+      blockedMove,
+      ...(blockedMoveUpdate ? { blockedMoveUpdate } : {}),
+    };
+  }
   return {
     bedId: targetBedId,
     rut: patient.rut,
@@ -155,6 +167,7 @@ export const blockedPrincipalMoveConflict = (
     reason: `El movimiento a ${targetBedId} no es único en Rayen y requiere revisión.`,
     source,
     blockedMove,
+    ...(blockedMoveUpdate ? { blockedMoveUpdate } : {}),
   };
 };
 

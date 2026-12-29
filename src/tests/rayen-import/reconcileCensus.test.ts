@@ -440,6 +440,30 @@ describe('reconcileCensus', () => {
     ]);
   });
 
+  it('holds both incoming MQ episodes in conflict regardless of snapshot order when claiming an empty bed', () => {
+    const first = makeEncounter({
+      encounterId: 'EP-A',
+      run: '111111111',
+      firstGivenName: 'Alicia',
+    });
+    const second = makeEncounter({
+      encounterId: 'EP-B',
+      run: '222222222',
+      firstGivenName: 'Beatriz',
+    });
+
+    for (const ordered of [
+      [first, second],
+      [second, first],
+    ]) {
+      const diff = reconcileCensus(makeRecord({}), snapshotOf(ordered), { reference: REFERENCE });
+      expect(diff.admissions).toEqual([]);
+      expect(diff.conflicts).toHaveLength(2);
+      expect(diff.conflicts.map(c => c.source?.encounterId).sort()).toEqual(['EP-A', 'EP-B']);
+      expect(diff.conflicts.every(c => c.code === 'principal-bed-collision')).toBe(true);
+    }
+  });
+
   it('reports a conflict when the Rayen bed cannot be mapped', () => {
     const diff = reconcileCensus(
       makeRecord({}),

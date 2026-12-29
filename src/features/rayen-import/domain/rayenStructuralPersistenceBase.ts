@@ -1,4 +1,3 @@
-import { reviewedBedChoices } from './bedOccupancyCollisionPolicy';
 import {
   isOccupiedCensusPatient as isOccupied,
   isUnavailableForAdmission as hasBedState,
@@ -174,14 +173,6 @@ export const buildRayenStructuralPersistenceBase = (
     localByEpisode.set(patient.clinicalEpisodeId, candidates);
   });
 
-  const collisionTargets = new Map<string, string>();
-  const removals = new Set<string>();
-  for (const { selected, other, bedId, target, resolution } of reviewedBedChoices(diff)) {
-    collisionTargets.set(selected.clinicalEpisodeId, bedId);
-    if (target) collisionTargets.set(other.clinicalEpisodeId, target);
-    else if (resolution.otherDisposition.kind === 'remove') removals.add(other.clinicalEpisodeId);
-  }
-
   const isReviewedLocalMove = (
     episodeId: string,
     authoritativeBedId: string,
@@ -195,24 +186,11 @@ export const buildRayenStructuralPersistenceBase = (
         patient.clinicalEpisodeId === episodeId
       );
     };
-    const target = collisionTargets.get(episodeId);
-    return (
-      (target !== undefined && isLocalTarget(target)) ||
-      diff.moves.some(
-        move =>
-          move.source.encounterId === episodeId &&
-          move.fromBedId === authoritativeBedId &&
-          isLocalTarget(move.toBedId)
-      )
-    );
-  };
-
-  const isReviewedLocalRemoval = (episodeId: string): boolean => {
-    return (
-      removals.has(episodeId) &&
-      !Object.values(local.beds).some(
-        patient => isOccupied(patient) && patient.clinicalEpisodeId?.trim() === episodeId
-      )
+    return diff.moves.some(
+      move =>
+        move.source.encounterId === episodeId &&
+        move.fromBedId === authoritativeBedId &&
+        isLocalTarget(move.toBedId)
     );
   };
 
@@ -233,10 +211,7 @@ export const buildRayenStructuralPersistenceBase = (
     .filter(([bedId, patient]) => {
       if (matchesAuthoritativeOccupant(local.beds[bedId], patient)) return false;
       const episodeId = patient.clinicalEpisodeId?.trim();
-      return !(
-        episodeId &&
-        (isReviewedLocalMove(episodeId, bedId) || isReviewedLocalRemoval(episodeId))
-      );
+      return !(episodeId && isReviewedLocalMove(episodeId, bedId));
     })
     .map(([bedId]) => bedId);
   const unmatchedBeds = [...new Set([...unmatchedLocalBeds, ...unmatchedAuthoritativeBeds])];

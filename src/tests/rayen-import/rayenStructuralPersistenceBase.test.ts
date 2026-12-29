@@ -70,42 +70,6 @@ const reviewedMoveDiff = diffWithMoves([
 const emptyDiff = diffWithMoves();
 const pendingLocal = { localWriteState: 'active' } as const;
 
-const collisionDiff = (
-  disposition: { kind: 'move'; targetBedId: string } | { kind: 'discharge' | 'transfer' | 'remove' }
-): CensusImportDiff => ({
-  ...emptyDiff,
-  bedOccupancyCollisions: [
-    {
-      id: 'collision-r1',
-      bedId: 'R1',
-      availableAlternativeBedIds: ['R2'],
-      candidates: [
-        {
-          clinicalEpisodeId: 'episode-selected',
-          sourceKind: 'medical-surgical',
-          currentBedId: 'R4',
-          patient: { ...patient('R4'), clinicalEpisodeId: 'episode-selected' },
-          source: { encounterId: 'episode-selected' } as never,
-        },
-        {
-          clinicalEpisodeId: 'episode-other',
-          sourceKind: 'cma',
-          currentBedId: 'R1',
-          patient: { ...patient('R1'), clinicalEpisodeId: 'episode-other' },
-          source: { encounterId: 'episode-other' } as never,
-        },
-      ],
-    },
-  ],
-  bedOccupancyCollisionResolutions: [
-    {
-      collisionId: 'collision-r1',
-      selectedEpisodeId: 'episode-selected',
-      otherDisposition: disposition,
-    },
-  ],
-});
-
 describe('buildRayenStructuralPersistenceBase', () => {
   it.each([
     ['without a local record', null, undefined],
@@ -294,68 +258,6 @@ describe('buildRayenStructuralPersistenceBase', () => {
 
     expect(() =>
       buildRayenStructuralPersistenceBase(authoritative, local, emptyDiff, pendingLocal)
-    ).toThrow('Hay movimientos locales sin confirmar');
-  });
-
-  it('accepts a pending outbox that already reflects a reviewed collision relocation', () => {
-    const selected = { ...patient('R4'), clinicalEpisodeId: 'episode-selected' };
-    const other = { ...patient('R1'), clinicalEpisodeId: 'episode-other' };
-    const authoritative = record({ R4: selected, R1: other }, '2026-08-17T20:00:00.000Z');
-    const local = record(
-      {
-        R1: { ...selected, bedId: 'R1', medicalHandoffNote: 'Nota local revisada' },
-        R2: { ...other, bedId: 'R2' },
-      },
-      '2026-08-17T20:01:00.000Z'
-    );
-
-    const base = buildRayenStructuralPersistenceBase(
-      authoritative,
-      local,
-      collisionDiff({ kind: 'move', targetBedId: 'R2' }),
-      pendingLocal
-    );
-
-    expect(base.beds.R4?.medicalHandoffNote).toBe('Nota local revisada');
-    expect(base.beds.R1?.clinicalEpisodeId).toBe('episode-other');
-    expect(base.beds.R2).toBeUndefined();
-  });
-
-  it('rejects a reviewed local-only collision candidate whose fields cannot be rebased safely', () => {
-    const selected = { ...patient('R4'), clinicalEpisodeId: 'episode-selected' };
-    const other = { ...patient('R2'), clinicalEpisodeId: 'episode-other' };
-    const authoritative = record({ R4: selected }, '2026-08-17T20:00:00.000Z');
-    const local = record(
-      { R1: { ...selected, bedId: 'R1' }, R2: other },
-      '2026-08-17T20:01:00.000Z'
-    );
-
-    expect(() =>
-      buildRayenStructuralPersistenceBase(
-        authoritative,
-        local,
-        collisionDiff({ kind: 'move', targetBedId: 'R2' }),
-        pendingLocal
-      )
-    ).toThrow('Hay cambios locales de cama sin confirmar en R2');
-  });
-
-  it('rejects a pending collision discharge because its clinical details cannot be safely rebuilt', () => {
-    const selected = { ...patient('R4'), clinicalEpisodeId: 'episode-selected' };
-    const other = { ...patient('R1'), clinicalEpisodeId: 'episode-other' };
-    const authoritative = record({ R4: selected, R1: other }, '2026-08-17T20:00:00.000Z');
-    const local = record({ R1: { ...selected, bedId: 'R1' } }, '2026-08-17T20:01:00.000Z');
-    local.discharges = [
-      { id: 'collision-discharge', clinicalEpisodeId: 'episode-other' },
-    ] as DailyRecord['discharges'];
-
-    expect(() =>
-      buildRayenStructuralPersistenceBase(
-        authoritative,
-        local,
-        collisionDiff({ kind: 'discharge' }),
-        pendingLocal
-      )
     ).toThrow('Hay movimientos locales sin confirmar');
   });
 

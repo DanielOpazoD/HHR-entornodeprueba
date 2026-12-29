@@ -5,9 +5,8 @@ import {
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { ApplyResult } from '../domain/applyCensusImportDiff';
 import type { RayenSyncRun } from '../domain/rayenSyncHistory';
-import type { CensusImportDiff, CmaAdmissionResolution } from '../contracts/censusImportDiff';
+import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { applyCmaAdmissionResolutions } from '../domain/cmaAdmissionReview';
 import { getRayenImportErrorMessage } from './rayenImportState';
 import { toIsoReportDate } from './reportDateHelpers';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
@@ -51,8 +50,6 @@ const comparableStructuralPlan = (diff: CensusImportDiff) => ({
   discharges: diff.discharges,
   pendingAdministrativeDischarges: diff.pendingAdministrativeDischarges,
   conflicts: diff.conflicts,
-  bedOccupancyCollisions: diff.bedOccupancyCollisions,
-  bedOccupancyCollisionResolutions: diff.bedOccupancyCollisionResolutions,
   activeClinicalCribs: diff.activeClinicalCribs,
   reportEgresos: diff.reportEgresos,
   clinicalCribDischargeRepairs: diff.clinicalCribDischargeRepairs ?? [],
@@ -135,7 +132,6 @@ export const committedRayenImportResultFromError = <TApplyResult extends ApplyRe
 export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult>({
   session = guardAuthoringSession(),
   applyPreviousDays,
-  cmaAdmissionResolutions = [],
   base,
   diff,
   dailyRecord,
@@ -151,7 +147,6 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
 }: {
   session?: AuthoringSessionGuard;
   applyPreviousDays: boolean;
-  cmaAdmissionResolutions?: CmaAdmissionResolution[];
   base: DailyRecord;
   diff: CensusImportDiff;
   dailyRecord: DailyRecordRepositoryPort;
@@ -171,7 +166,7 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
   onRetry?: () => void;
 }): Promise<ConfirmedRayenImportResult<TApplyResult>> => {
   let candidate = base;
-  let candidateDiff = applyCmaAdmissionResolutions(diff, cmaAdmissionResolutions);
+  let candidateDiff = diff;
   let lastConflict: unknown;
   let appliedResult: TApplyResult | undefined;
   for (let attempt = 0; attempt <= MAX_FRESH_RECORD_RETRIES; attempt += 1) {
@@ -192,14 +187,8 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
         throw new ConcurrencyError(
           'El equipo confirmó una decisión durante la sincronización. Vuelve a sincronizar para usar los datos actuales.'
         );
-      const rawReplannedDiff = await replanDiff(fresh);
+      const replannedDiff = await replanDiff(fresh);
       session.check();
-      let replannedDiff: CensusImportDiff;
-      try {
-        replannedDiff = applyCmaAdmissionResolutions(rawReplannedDiff, cmaAdmissionResolutions);
-      } catch {
-        throw new RayenStructuralPlanChangedError(fresh, rawReplannedDiff);
-      }
       if (!areRayenStructuralPlansEquivalent(candidateDiff, replannedDiff)) {
         throw new RayenStructuralPlanChangedError(fresh, replannedDiff);
       }
@@ -216,6 +205,34 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
     throw exhausted;
   }
 
+  // Once historical discharges are confirmed on their prior day and cleared from the selected day,
+  // apply any replacement admissions/moves that had been held back behind those historical beds.
+  const applyDeferredHistoricalDependents = async (
+    current: TApplyResult,
+    deferredCount: number
+  ): Promise<TApplyResult> => {
+    if (deferredCount <= 0) return current;
+    session.check();
+    const followUpDiff = await replanDiff(current.record);
+    session.check();
+    const hasWork =
+      followUpDiff.admissions.length > 0 ||
+      followUpDiff.moves.length > 0 ||
+      followUpDiff.updates.length > 0;
+    if (!hasWork) return current;
+    const followUp = await applyDiff(current.record, followUpDiff, clinicalDay);
+    return {
+      ...followUp,
+      applied: {
+        admissions: current.applied.admissions + followUp.applied.admissions,
+        updates: current.applied.updates + followUp.applied.updates,
+        moves: current.applied.moves + followUp.applied.moves,
+        discharges: current.applied.discharges + followUp.applied.discharges,
+      },
+      skipped: [...current.skipped, ...followUp.skipped],
+    };
+  };
+
   // Historical edits must correspond to the structural plan that actually won the CAS. Running
   // them before the selected-day save can persist an obsolete plan and a later replan can then be
   // reported as applied even though its historical changes never ran.
@@ -229,6 +246,9 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
         ),
       };
   const writesPreviousDays = applyPreviousDays || Boolean(historicalDiff.previousDayEdits?.length);
+  const deferredDependentsCount =
+    (appliedResult as { deferredHistoricalDependentsCount?: number })
+      .deferredHistoricalDependentsCount ?? 0;
   if (writesPreviousDays) {
     const run = ensureRun();
     const { fileCrossDayCorrections } = await import('../domain/previousDayCorrections');
@@ -250,6 +270,10 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
         historicalCorrectionsPending = correctionResult.durablyQueued > 0;
         if ((!historicalCorrectionsPending || !applyPreviousDays) && finalizeHistoricalDischarges) {
           appliedResult = await finalizeHistoricalDischarges(appliedResult);
+          appliedResult = await applyDeferredHistoricalDependents(
+            appliedResult,
+            deferredDependentsCount
+          );
         }
         lastHistoricalConflict = undefined;
         break;
@@ -278,6 +302,10 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
     try {
       session.check();
       appliedResult = await finalizeHistoricalDischarges(appliedResult);
+      appliedResult = await applyDeferredHistoricalDependents(
+        appliedResult,
+        deferredDependentsCount
+      );
     } catch (error) {
       throw new RayenHistoricalCorrectionAfterCommitError(
         { ...appliedResult, appliedDiff: candidateDiff, historicalCorrectionsPending: false },
