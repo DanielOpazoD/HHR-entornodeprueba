@@ -570,4 +570,141 @@ describe('clinical crib discharge promotion', () => {
     expect(applied.record.beds.H4C1.clinicalCrib).toBeUndefined();
     expect(applied.record.beds.H5C1).toEqual(createEmptyPatient('H5C1'));
   });
+
+  it('admits an incoming mother and newborn onto a newly discharged bed in a single sync pass', () => {
+    const departing = encounter({
+      encounterId: 'DEPARTING',
+      run: '444444444',
+      firstGivenName: 'Saliente',
+      room: 'H5',
+      bed: 'C1',
+    });
+    const newMother = encounter({
+      encounterId: 'NEW-MOTHER',
+      run: '100001314',
+      firstGivenName: 'Nueva',
+      room: 'H5',
+      bed: 'C1',
+    });
+    const newChild = {
+      ...newborn(),
+      encounterId: 'NEW-RN',
+      firstGivenName: 'RN de Nueva',
+      run: '',
+    };
+    const current: DailyRecord = {
+      ...recordWith(departing, newChild),
+      beds: { H5C1: seed(departing) },
+    };
+
+    const { enriched, applied } = apply(current, [dischargeRow(departing)], [newMother, newChild]);
+
+    expect(enriched.conflicts).toEqual([]);
+    expect(enriched.discharges).toHaveLength(1);
+    expect(enriched.admissions).toHaveLength(1);
+    expect(applied.skipped).toEqual([]);
+    expect(applied.record.discharges).toHaveLength(1);
+    expect(applied.record.beds.H5C1).toMatchObject({
+      clinicalEpisodeId: 'NEW-MOTHER',
+      clinicalCrib: expect.objectContaining({ clinicalEpisodeId: 'NEW-RN' }),
+    });
+  });
+
+  it('preserves diagnosis updates and CMA conversion clearance when a blocked move promotes after discharge', () => {
+    const departing = encounter({
+      encounterId: 'DEPARTING-R1',
+      run: '444444444',
+      firstGivenName: 'Saliente',
+      room: 'R1',
+      bed: 'R1',
+    });
+    const cmaPatient = encounter({
+      encounterId: 'CMA-CONVERTED',
+      run: '100001314',
+      firstGivenName: 'Convertido',
+      service: 'Área quirúrgica indiferenciada',
+      room: 'CMA R1',
+      bed: 'CMAR1',
+      diagnosis: 'Diagnóstico inicial',
+    });
+    const movedToR1 = {
+      ...cmaPatient,
+      service: 'Área Médico Quirúrgica Indiferenciada',
+      room: 'R1',
+      bed: 'R1',
+      diagnosis: 'Diagnóstico actualizado en sala',
+    };
+    const current: DailyRecord = {
+      ...recordWith(departing, newborn()),
+      beds: {
+        R1: seed(departing),
+        CMA_R1: {
+          ...seed(cmaPatient),
+          bedId: 'CMA_R1',
+          bedReview: {
+            confirmedBedId: 'CMA_R1',
+            episode: 'CMA-CONVERTED',
+            day: '2026-07-08',
+            at: '2026-07-08T10:30:00Z',
+            by: 'Test',
+            actorId: 'test-uid',
+            runId: 'test-run',
+            evidence: 'cma-overnight-stay',
+          },
+        },
+      },
+    };
+
+    const { enriched, applied } = apply(
+      current,
+      [{ ...dischargeRow(departing), bedLabel: 'R1' }],
+      [movedToR1]
+    );
+
+    expect(enriched.conflicts).toEqual([]);
+    expect(enriched.moves).toEqual([
+      expect.objectContaining({ fromBedId: 'CMA_R1', toBedId: 'R1' }),
+    ]);
+    expect(enriched.confirmedCmaConversionBedIds).toContain('R1');
+    expect(applied.record.beds.R1).toMatchObject({
+      clinicalEpisodeId: 'CMA-CONVERTED',
+      pathology: 'Diagnóstico actualizado en sala',
+    });
+    expect(applied.record.beds.R1.bedReview).toBeUndefined();
+  });
+
+  it('restores an active admission on an empty bed once a competing closed episode is confirmed discharged', () => {
+    const activePatient = encounter({
+      encounterId: 'ACTIVE-B',
+      run: '222222222',
+      firstGivenName: 'Activa',
+      room: 'H5',
+      bed: 'C1',
+    });
+    const closedPatient = encounter({
+      encounterId: 'CLOSED-A',
+      run: '100001314',
+      firstGivenName: 'Cerrada',
+      room: 'H5',
+      bed: 'C1',
+      hasMedicalDischarge: true,
+      hasNurseDischarge: true,
+    });
+    const emptyCurrent: DailyRecord = {
+      ...recordWith(closedPatient, newborn()),
+      beds: {},
+    };
+
+    const { enriched, applied } = apply(
+      emptyCurrent,
+      [dischargeRow(closedPatient)],
+      [activePatient, closedPatient]
+    );
+
+    expect(enriched.conflicts).toEqual([]);
+    expect(enriched.admissions).toHaveLength(1);
+    expect(enriched.admissions[0]?.patient.clinicalEpisodeId).toBe('ACTIVE-B');
+    expect(enriched.reportEgresos).toEqual([expect.objectContaining({ encounterId: 'CLOSED-A' })]);
+    expect(applied.record.beds.H5C1?.clinicalEpisodeId).toBe('ACTIVE-B');
+  });
 });

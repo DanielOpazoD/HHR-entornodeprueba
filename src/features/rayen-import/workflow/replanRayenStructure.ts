@@ -130,36 +130,54 @@ export const replanRayenStructure = async (
       )
     );
     evidenceSnapshot = reconstruction.snapshot;
-    diff = appendConflicts(plan(evidenceSnapshot), reconstruction.conflicts);
+    diff = applyEgresoReport(
+      appendConflicts(plan(evidenceSnapshot), reconstruction.conflicts),
+      [...evidence.egresoRows],
+      record
+    );
   } else {
-    diff =
+    let baseEnriched =
       initial?.diff ?? applyEgresoReport(plan(evidenceSnapshot), [...evidence.egresoRows], record);
-    const targets = collectEgresoLookupTargets(diff);
+    const targets = collectEgresoLookupTargets(baseEnriched);
     if (targets.length) lookupResults = await measure(() => dependencies.lookupEgresos(targets));
     const recovered = await measure(() =>
       recoverMissingSnapshotPlacements(
         record,
         evidenceSnapshot,
-        diff,
+        baseEnriched,
         lookupResults,
         { fetchReport: dependencies.fetchPatientFlowReport },
         plan
       )
     );
+    if (recovered.snapshot !== evidenceSnapshot) {
+      evidenceSnapshot = recovered.snapshot;
+      baseEnriched = applyEgresoReport(recovered.diff, [...evidence.egresoRows], record);
+    }
+    // Incorporate confirmed per-episode lookup discharges BEFORE bed traceability so already
+    // discharged occupants do not trigger unnecessary patient-flow PDF fetches.
+    const diffForTraceability =
+      lookupResults.length > 0
+        ? applyEgresoLookupFallback(baseEnriched, lookupResults, record)
+        : baseEnriched;
     const traceability = await measure(() =>
       resolveOccupiedBedTraceabilityChain(
         record,
-        recovered.snapshot,
-        recovered.diff,
+        evidenceSnapshot,
+        diffForTraceability,
         { fetchReport: dependencies.fetchPatientFlowReport },
         plan
       )
     );
-    evidenceSnapshot = traceability.snapshot;
-    diff = traceability.diff;
+    if (traceability.snapshot !== evidenceSnapshot) {
+      evidenceSnapshot = traceability.snapshot;
+      diff = applyEgresoReport(traceability.diff, [...evidence.egresoRows], record);
+    } else {
+      // Snapshot did not change: keep the single-pass enriched diff without re-applying raw rows.
+      diff = baseEnriched;
+    }
   }
 
-  diff = applyEgresoReport(diff, [...evidence.egresoRows], record);
   const lookupTargets = collectEgresoLookupTargets(diff, lookupResults);
   if (lookupTargets.length > 0) {
     lookupResults = [

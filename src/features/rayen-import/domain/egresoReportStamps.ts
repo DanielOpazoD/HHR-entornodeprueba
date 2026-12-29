@@ -9,6 +9,7 @@ import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 interface CmaOriginEvidence {
+  bedId?: string;
   admissionDate?: string;
   admissionTime?: string;
   location?: string;
@@ -131,12 +132,26 @@ export const reportPredatesAdmission = (
 export const resolveReportDischarge = (row: EgresoReportRow, evidence: CmaOriginEvidence = {}) => {
   const mapped = mapDestinoDeAlta(row.destino, row.motivo);
   mapped.status = row.dischargeStatus ?? mapped.status;
+  const stamp = reportRowStamp(row);
+  // Compare admission calendar day against discharge calendar day (never the clinical shift day),
+  // so a CMA patient who stayed overnight and discharged early next morning (e.g. 05:00) is
+  // classified as an inpatient hospital discharge instead of same-day CMA.
+  const dischargeCalendarDay =
+    stamp.correctedCalendarDay ??
+    (stamp.correctedDay && stamp.correctedTime
+      ? calendarDateForMovement(stamp.correctedDay, stamp.correctedTime)
+      : stamp.correctedDay);
+  const convertedToRegularWard =
+    Boolean(evidence.bedId && !evidence.bedId.startsWith('CMA_')) &&
+    Boolean(evidence.location) &&
+    !isCmaLocation(evidence.location);
   const isSameDayCma =
     mapped.kind === 'alta' &&
     mapped.status === 'Vivo' &&
+    !convertedToRegularWard &&
     (isCmaLocation(evidence.location) || isCmaBedLabel(row.bedLabel)) &&
     Boolean(evidence.admissionDate) &&
-    toIsoDay(evidence.admissionDate ?? '') === reportRowStamp(row).correctedDay;
+    toIsoDay(evidence.admissionDate ?? '') === dischargeCalendarDay;
   return isSameDayCma ? { ...mapped, kind: 'cma' as const } : mapped;
 };
 

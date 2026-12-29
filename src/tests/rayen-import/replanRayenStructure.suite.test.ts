@@ -535,5 +535,77 @@ describe('replanRayenStructureClosedMotherCrib', () => {
       expect((diff.reportEgresos ?? []).some(e => e.encounterId === '1002')).toBe(false);
       expect(diff.conflicts.filter(c => c.reason.includes('quedó sin vincular'))).toHaveLength(1);
     });
+
+    it('aplica resultados del lookup antes de trazabilidad y evita descargar flujo innecesario para ocupantes ya egresados', async () => {
+      const occupant = encounter({
+        encounterId: '1001',
+        run: MOTHER_RUN,
+        room: 'H5',
+        bed: 'C1',
+      });
+      const replacement = encounter({
+        encounterId: '2002',
+        run: '222222222',
+        firstGivenName: 'Entrante',
+        room: 'H5',
+        bed: 'C1',
+      });
+      const record = makeRecord({
+        H5C1: {
+          ...EMPTY_PATIENT,
+          bedId: 'H5C1',
+          patientName: 'Torol Corivama Vovipevi Linava',
+          rut: MOTHER_RUN,
+          clinicalEpisodeId: '1001',
+          admissionDate: '2026-08-31',
+          admissionTime: '08:00',
+        },
+      });
+      const fetchPatientFlowReport = vi
+        .fn()
+        .mockResolvedValue({ base64: '', error: 'unavailable' });
+      const repository = {
+        getForDate: vi.fn().mockResolvedValue(null),
+        getAuthoritativeForDate: vi.fn().mockResolvedValue(null),
+      } as unknown as DailyRecordRepositoryPort;
+      const diff = await replanRayenStructure(
+        record,
+        {
+          sourceSnapshot: snapshotOf([closed(occupant), replacement]),
+          egresoRows: [],
+          reportDate: '2026-09-02',
+          isHistoricalDay: false,
+          invalidEpisodeIds: new Set<string>(),
+        },
+        {
+          dailyRecord: repository,
+          isAdmin: false,
+          fetchPatientFlowReport,
+          fetchStatisticalDischarge: vi
+            .fn()
+            .mockResolvedValue({ base64: '', error: 'unavailable' }),
+          lookupEgresos: vi.fn().mockResolvedValue([
+            {
+              run: MOTHER_RUN,
+              encounterId: '1001',
+              egreso: {
+                hasAdministrativeDischarge: true,
+                hasMedicalDischarge: true,
+                hasNurseDischarge: true,
+                dateDischarge: '2026-09-02T10:00:00',
+                dischargeDestinationName: 'Domicilio',
+              },
+            },
+          ]),
+        }
+      );
+
+      expect(fetchPatientFlowReport).not.toHaveBeenCalled();
+      expect(diff.discharges.map(d => `${d.bedId}:${d.encounterId}`)).toEqual(['H5C1:1001']);
+      expect(diff.admissions.map(a => `${a.bedId}:${a.patient.clinicalEpisodeId}`)).toEqual([
+        'H5C1:2002',
+      ]);
+      expect(diff.conflicts).toEqual([]);
+    });
   });
 });

@@ -30,30 +30,6 @@ export const filterRecordedOutcomeActions = (
       admissionDay: operation.patient?.admissionDate,
       admissionTime: operation.patient?.admissionTime,
     });
-  const activeCollisions = (diff.bedOccupancyCollisions ?? []).filter(collision =>
-    collision.candidates.some(candidate => !operationWasResolved(candidate))
-  );
-  const activeCollisionIds = new Set(activeCollisions.map(collision => collision.id));
-  const automaticallyResolvedCollisions = activeCollisions.flatMap(collision => {
-    const activeCandidates = collision.candidates.filter(
-      candidate => !operationWasResolved(candidate)
-    );
-    const soleActive = activeCandidates.length === 1 ? activeCandidates[0] : undefined;
-    if (!soleActive) return [];
-    return [
-      {
-        collisionId: collision.id,
-        selectedEpisodeId: soleActive.clinicalEpisodeId,
-        // The other episode already has its manually recorded outcome. Removing only its stale
-        // bed representation avoids duplicating that alta, traslado or CMA movement.
-        otherDisposition: { kind: 'remove' as const },
-      },
-    ];
-  });
-  const automaticallyResolvedIds = new Set(
-    automaticallyResolvedCollisions.map(resolution => resolution.collisionId)
-  );
-
   return {
     ...diff,
     admissions: diff.admissions.filter(entry => !operationWasResolved(entry)),
@@ -88,14 +64,5 @@ export const filterRecordedOutcomeActions = (
           admissionTime: entry.admissionTime,
         })
     ),
-    bedOccupancyCollisions: activeCollisions,
-    bedOccupancyCollisionResolutions: [
-      ...(diff.bedOccupancyCollisionResolutions ?? []).filter(
-        resolution =>
-          activeCollisionIds.has(resolution.collisionId) &&
-          !automaticallyResolvedIds.has(resolution.collisionId)
-      ),
-      ...automaticallyResolvedCollisions,
-    ],
   };
 };

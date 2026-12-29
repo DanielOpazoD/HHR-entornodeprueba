@@ -9,7 +9,6 @@ export const canSyncWithoutMovementConfirmation = (diff: CensusImportDiff): bool
   !diff.moves.length &&
   !diff.discharges.length &&
   !diff.reportEgresos?.length &&
-  !diff.bedOccupancyCollisions?.length &&
   !diff.neonatalSourceChanges?.length &&
   !diff.neonatalPlacementReviews?.length &&
   !diff.clinicalCribDischargeRepairs?.length &&

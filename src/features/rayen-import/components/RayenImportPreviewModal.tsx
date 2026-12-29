@@ -7,11 +7,7 @@ import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacement
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import type {
-  CensusImportDiff,
-  ClinicalCribDischargeRepair,
-  CmaAdmissionResolution,
-} from '../contracts/censusImportDiff';
+import type { CensusImportDiff, ClinicalCribDischargeRepair } from '../contracts/censusImportDiff';
 import {
   ddmmyyyy,
   HistoricalReconstructionReview,
@@ -19,17 +15,9 @@ import {
   Section,
   VerificationBadges,
 } from './RayenImportDiffReviewParts';
-import {
-  countReviewChanges,
-  summarizePatientUpdates,
-  resolveCollisionDrafts,
-  type CollisionDraft,
-} from './rayenImportUpdatePresentation';
+import { countReviewChanges, summarizePatientUpdates } from './rayenImportUpdatePresentation';
 import type { RayenSyncStage } from '../workflow/rayenSyncExecutionState';
-import { EquivalentBedCollisionReview } from './EquivalentBedCollisionReview';
-import { reservedRayenStructuralTargetBedIds } from '../domain/bedOccupancyCollisionPolicy';
 import { RayenAdmissionReview } from './RayenAdmissionReview';
-import { areCmaAdmissionsResolved } from '../domain/cmaAdmissionReview';
 import { RayenReportEgresoStamp } from './RayenReportEgresoStamp';
 import { SYNC_TONE } from './syncTone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -86,7 +74,6 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
 }) => {
   const {
     previousDayEdits: allPreviousDayEdits = [],
-    bedOccupancyCollisions: bedCollisions = [],
     neonatalPlacementReviews: neonatalReviews = [],
     neonatalSourceChanges: sourceChanges = [],
     conflicts = [],
@@ -103,7 +90,6 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   const hasChanges =
     !!diff &&
     (countReviewChanges(diff) > 0 ||
-      bedCollisions.length > 0 ||
       neonatalReviews.length > 0 ||
       sourceChanges.length > 0 ||
       hasActionablePreviousDayEdit ||
@@ -117,38 +103,16 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
     string[]
   >([]);
   const [acceptedPreviousDays, setAcceptedPreviousDays] = React.useState(false);
-  const [cmaAdmissionResolutions, setCmaAdmissionResolutions] = React.useState<
-    CmaAdmissionResolution[]
-  >([]);
-  const [collisionDrafts, setCollisionDrafts] = React.useState<Record<string, CollisionDraft>>({});
   const reviewChanged = useChangedOnRender([
     isOpen,
     diff?.admissions,
-    diff?.bedOccupancyCollisions,
     diff?.neonatalPlacementReviews,
     diff?.neonatalSourceChanges,
   ]);
-  const reservedCollisionTargetBedIds =
-    diff && bedCollisions.length ? reservedRayenStructuralTargetBedIds(diff) : [];
   if (reviewChanged && isOpen) {
     setAcceptedPreviousDays(false);
     setNeonatalResolutions([]);
     setNeonatalSourceAcknowledgements([]);
-    setCmaAdmissionResolutions([]);
-    setCollisionDrafts({});
-  } else if (isOpen && reservedCollisionTargetBedIds.length) {
-    // Clear all newly reserved destinations in one update, even if the beds later reopen.
-    const invalid = Object.entries(collisionDrafts).filter(
-      ([, draft]) =>
-        draft.action === 'move' &&
-        draft.targetBedId &&
-        reservedCollisionTargetBedIds.includes(draft.targetBedId)
-    );
-    if (invalid.length) {
-      const next = { ...collisionDrafts };
-      for (const [id, draft] of invalid) next[id] = { ...draft, targetBedId: '' };
-      setCollisionDrafts(next);
-    }
   }
   const hasConflicts = countStructuralConflicts(diff) > 0;
   const { count: updateCount, cribPlacements } = React.useMemo(
@@ -167,9 +131,6 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
         )
       )
   );
-  const needsCmaAdmissionAck = Boolean(diff?.admissions.some(entry => entry.isCma));
-  const collisionResolutions = resolveCollisionDrafts(bedCollisions, collisionDrafts);
-  const allBedCollisionsResolved = collisionResolutions.length === bedCollisions.length;
   const canReview =
     !isApplied &&
     (!stage ||
@@ -179,15 +140,6 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   const conflictReview = (
     <>
       <HistoricalReconstructionReview conflicts={historicalConflicts} />
-
-      {showReview && bedCollisions.length > 0 && (
-        <EquivalentBedCollisionReview
-          collisions={bedCollisions}
-          reservedTargetBedIds={reservedCollisionTargetBedIds}
-          drafts={collisionDrafts}
-          onChange={setCollisionDrafts}
-        />
-      )}
 
       <Section title="Cambios que requieren revisión" count={blockingConflicts.length}>
         {blockingConflicts.map((entry, index) => (
@@ -252,11 +204,7 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
                       : `${updateCount} actualizaciones automáticas de datos`}
                   </p>
                 )}
-                <RayenAdmissionReview
-                  admissions={diff.admissions}
-                  cmaAdmissionResolutions={cmaAdmissionResolutions}
-                  onCmaAdmissionResolutionsChange={setCmaAdmissionResolutions}
-                />
+                <RayenAdmissionReview admissions={diff.admissions} />
                 <NeonatalPlacementReview
                   reviews={neonatalReviews}
                   choices={neonatalResolutions}
@@ -405,18 +353,10 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
           <RayenImportConfirmButton
             onConfirm={onConfirm}
             previousDays={acceptedPreviousDays}
-            collisions={collisionResolutions}
-            hasCollisions={bedCollisions.length > 0}
-            cma={cmaAdmissionResolutions}
-            needsCma={needsCmaAdmissionAck}
             neonatal={neonatalResolutions}
             neonatalReviews={neonatalReviews}
             neonatalSourceChanges={sourceChanges}
             neonatalSourceAcknowledgements={neonatalSourceAcknowledgements}
-            disabled={
-              !allBedCollisionsResolved ||
-              (needsCmaAdmissionAck && !areCmaAdmissionsResolved(diff, cmaAdmissionResolutions))
-            }
             label={confirmLabel}
           />
         )}

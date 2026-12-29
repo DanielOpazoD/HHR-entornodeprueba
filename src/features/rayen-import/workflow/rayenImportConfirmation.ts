@@ -12,11 +12,6 @@ import {
   consumeRayenStructuralReviewTiming,
   matchesRayenStructuralReplan,
 } from './rayenStructuralConvergence';
-import type {
-  BedOccupancyCollisionResolution,
-  CmaAdmissionResolution,
-} from '../contracts/censusImportDiff';
-import { resolveBedOccupancyCollisions } from '../domain/bedOccupancyCollisionPolicy';
 import { persistRayenStructureThenClinical } from './rayenSnapshotPersistenceExecution';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { defaultMonotonicNow } from '../domain/rayenSyncPerformance';
@@ -41,8 +36,6 @@ export const createRayenImportConfirmation =
   }: RayenImportConfirmationInput) =>
   async (
     applyPreviousDays: boolean = true,
-    bedCollisionResolutions: BedOccupancyCollisionResolution[] = [],
-    cmaAdmissionResolutions: CmaAdmissionResolution[] = [],
     neonatalResolutions: NeonatalPlacementResolution[] = [],
     neonatalSourceAcknowledgements: string[] = []
   ) => {
@@ -62,7 +55,7 @@ export const createRayenImportConfirmation =
       assertNeonatalSourceChangesReviewed(state.diff, neonatalSourceAcknowledgements);
       diff = resolveNeonatalPlacements(
         base,
-        resolveBedOccupancyCollisions(state.diff, bedCollisionResolutions),
+        state.diff,
         neonatalResolutions,
         reviewedAt,
         ensureRun().by ?? ''
@@ -71,20 +64,6 @@ export const createRayenImportConfirmation =
       setState(previous => ({
         ...previous,
         error: getRayenImportErrorMessage(error),
-      }));
-      return;
-    }
-    const unresolvedBedCollision = (diff.bedOccupancyCollisions ?? []).some(
-      collision =>
-        !(diff.bedOccupancyCollisionResolutions ?? []).some(
-          resolution => resolution.collisionId === collision.id
-        )
-    );
-    if (unresolvedBedCollision) {
-      setState(previous => ({
-        ...previous,
-        error:
-          'La distribución elegida usa una cama que ya está reservada. Revisa las camas destino antes de confirmar.',
       }));
       return;
     }
@@ -125,7 +104,6 @@ export const createRayenImportConfirmation =
         return {
           base,
           diff,
-          cmaAdmissionResolutions,
           finalizeHistoricalDischarges: result =>
             finalizeRayenHistoricalDischarges(
               result,
@@ -139,7 +117,7 @@ export const createRayenImportConfirmation =
             assertNeonatalSourceChangesReviewed(replanned, neonatalSourceAcknowledgements);
             return resolveNeonatalPlacements(
               record,
-              resolveBedOccupancyCollisions(replanned, bedCollisionResolutions),
+              replanned,
               neonatalResolutions,
               reviewedAt,
               run.by ?? ''

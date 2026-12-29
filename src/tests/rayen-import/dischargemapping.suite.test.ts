@@ -63,6 +63,53 @@ describe('resolveReportDischarge', () => {
       });
     }
   );
+
+  it('classifies an overnight CMA patient discharged at 05:00 the next morning as hospital alta (not CMA)', () => {
+    const row = {
+      run: '100001314',
+      patientName: 'Ejemplo Pernocta',
+      edad: '',
+      servicio: '',
+      motivo: 'Alta hospitalaria',
+      fechaEgreso: '09-07-2026 07:00', // mainland 07:00 = Rapa Nui 05:00 on 2026-07-09 (clinical day 2026-07-08)
+      correctedDay: '2026-07-08',
+      correctedTime: '05:00',
+      correctedCalendarDay: '2026-07-09',
+      bedLabel: 'CMA R1',
+      destino: 'Domicilio',
+      dischargeStatus: 'Vivo' as const,
+    };
+    expect(
+      resolveReportDischarge(row, { bedId: 'R1', location: 'CMA', admissionDate: '2026-07-08' })
+    ).toEqual({
+      kind: 'alta',
+      status: 'Vivo',
+    });
+  });
+
+  it('classifies a patient converted to a regular ward bed as hospital alta even with a stale CMA report label', () => {
+    const row = {
+      run: '100001314',
+      patientName: 'Ejemplo Convertido',
+      edad: '',
+      servicio: '',
+      motivo: 'Alta hospitalaria',
+      fechaEgreso: '09-07-2026 19:00',
+      bedLabel: 'CMA R1',
+      destino: 'Domicilio',
+      dischargeStatus: 'Vivo' as const,
+    };
+    expect(
+      resolveReportDischarge(row, {
+        bedId: 'R1',
+        location: 'Medicina',
+        admissionDate: '2026-07-09',
+      })
+    ).toEqual({
+      kind: 'alta',
+      status: 'Vivo',
+    });
+  });
 });
 
 describe('dischargePlanInvariants', () => {

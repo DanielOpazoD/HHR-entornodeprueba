@@ -1,11 +1,4 @@
-import { withCensusConflicts } from './censusImportDiffFactory';
-import type {
-  BedOccupancyCollision,
-  BedOccupancyCollisionResolution,
-  BedOccupancyCollisionCandidate,
-  CensusImportDiff,
-  ConflictEntry,
-} from '../contracts/censusImportDiff';
+import type { CensusImportDiff, ConflictEntry } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
@@ -22,16 +15,6 @@ interface CollisionPreparationOptions {
   findCurrent: (encounter: RayenEncounter) => { bedId: string } | undefined;
   diff: CensusImportDiff;
 }
-
-/** Beds already claimed by the structural plan and unavailable as collision destinations. */
-const plannedTargets = (diff: CensusImportDiff) => [
-  ...diff.admissions.map(a => a.bedId),
-  ...diff.moves.map(m => m.toBedId),
-];
-export const reservedRayenStructuralTargetBedIds = (diff: CensusImportDiff): string[] => [
-  ...plannedTargets(diff),
-  ...(diff.bedOccupancyCollisions ?? []).map(c => c.bedId),
-];
 
 /** Conflicting destinations of one episode are not two patients or evidence of a move. */
 const uniqueEpisodePlacements = (
@@ -86,7 +69,6 @@ export const extractEquivalentBedSourceCollisions = (
   findCurrent: (encounter: RayenEncounter) => { bedId: string } | undefined
 ): {
   remaining: ActivePrincipalPlacement[];
-  collisions: BedOccupancyCollision[];
   retainedResolutions: RayenBedCollisionResolutionReceipt[];
   conflicts: ConflictEntry[];
 } => {
@@ -112,7 +94,6 @@ export const extractEquivalentBedSourceCollisions = (
   }
   return {
     remaining: placements,
-    collisions: [],
     retainedResolutions,
     conflicts: unique.conflicts,
   };
@@ -126,78 +107,6 @@ export const prepareEquivalentBedSourceCollisions = ({
 }: CollisionPreparationOptions): ActivePrincipalPlacement[] => {
   const prepared = extractEquivalentBedSourceCollisions(current, placements, findCurrent);
   diff.conflicts.push(...prepared.conflicts);
-  diff.bedOccupancyCollisions = prepared.collisions;
   diff.retainedBedCollisionResolutions = prepared.retainedResolutions;
   return prepared.remaining;
-};
-
-interface ReviewedBedChoice {
-  resolution: BedOccupancyCollisionResolution;
-  bedId: string;
-  selected: BedOccupancyCollisionCandidate;
-  other: BedOccupancyCollisionCandidate;
-  target?: string;
-}
-
-// Preview, local reconciliation and commit must agree on who stays and which beds are reserved.
-// Reject the entire selection if an episode or destination is claimed twice.
-export function reviewedBedChoices(
-  diff: CensusImportDiff,
-  resolutions = diff.bedOccupancyCollisionResolutions ?? []
-): ReviewedBedChoice[] {
-  if (!resolutions.length) return [];
-  const collisions = new Map(diff.bedOccupancyCollisions?.map(c => [c.id, c]));
-
-  const assigned = new Set(plannedTargets(diff));
-  const collisionBeds = new Set<string>(diff.bedOccupancyCollisions?.map(c => c.bedId));
-  const episodes = new Set<string>();
-  const choices: ReviewedBedChoice[] = [];
-  for (const resolution of resolutions) {
-    const collision = collisions.get(resolution.collisionId);
-    if (!collision || assigned.has(collision.bedId)) return [];
-    assigned.add(collision.bedId);
-    const {
-      bedId,
-      candidates: [a, b],
-    } = collision;
-    const [selected, other] =
-      a.clinicalEpisodeId === resolution.selectedEpisodeId ? [a, b] : [b, a];
-    if (selected.clinicalEpisodeId !== resolution.selectedEpisodeId) return [];
-    for (const patient of [selected, other]) {
-      if (!patient.clinicalEpisodeId || episodes.has(patient.clinicalEpisodeId)) return [];
-      episodes.add(patient.clinicalEpisodeId);
-    }
-    const action = resolution.otherDisposition;
-    const target = action.kind === 'move' ? action.targetBedId : undefined;
-    if (action.kind === 'move') {
-      if (
-        !target ||
-        assigned.has(target) ||
-        collisionBeds.has(target) ||
-        !collision.availableAlternativeBedIds.includes(target)
-      )
-        return [];
-      assigned.add(target);
-    }
-    choices.push({ resolution, bedId, selected, other, target });
-  }
-  return choices;
-}
-
-export const resolveBedOccupancyCollisions = (
-  diff: CensusImportDiff,
-  resolutions: BedOccupancyCollisionResolution[]
-): CensusImportDiff => {
-  if (!diff.bedOccupancyCollisions?.length) return diff;
-  const choices = reviewedBedChoices(diff, resolutions);
-  const resolved = new Set(
-    choices.flatMap(({ selected, other }) => [selected.clinicalEpisodeId, other.clinicalEpisodeId])
-  );
-  const conflicts = diff.conflicts.filter(
-    c => c.code !== 'cma-physical-bed-collision' || !resolved.has(c.source?.encounterId ?? '')
-  );
-  return {
-    ...withCensusConflicts(diff, conflicts),
-    bedOccupancyCollisionResolutions: choices.map(c => c.resolution),
-  };
 };

@@ -50,7 +50,66 @@ export interface ConfirmedRayenCensusApplyResult extends ApplyResult {
   confirmedHandoff: ConfirmedRayenCensusHandoff;
   structuralStage: StructuralStageResult;
   deferredHistoricalDischarges?: readonly DischargeEntry[];
+  /** Admissions/moves held back until deferred historical discharges are confirmed on their prior day. */
+  deferredHistoricalDependentsCount?: number;
 }
+
+/**
+ * Separates operations that depend on a bed vacated by a prior-day historical discharge so
+ * a replacement or move never evicts the prior occupant before its historical movement is
+ * authoritatively confirmed on `D-1`.
+ */
+const deferHistoricalDependentOperations = (
+  persistenceBase: DailyRecord,
+  diff: CensusImportDiff
+): { immediateDiff: CensusImportDiff; deferredDependentsCount: number } => {
+  const historicalDischarges = diff.discharges.filter(
+    entry =>
+      Boolean(entry.correctedDay && entry.correctedDay < persistenceBase.date) &&
+      Boolean(persistenceBase.beds[entry.bedId]?.patientName)
+  );
+  if (historicalDischarges.length === 0) {
+    return { immediateDiff: diff, deferredDependentsCount: 0 };
+  }
+  const blockedBeds = new Set(historicalDischarges.map(entry => entry.bedId));
+  const deferredMoves = new Set<CensusImportDiff['moves'][number]>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const move of diff.moves) {
+      if (!deferredMoves.has(move) && blockedBeds.has(move.toBedId)) {
+        deferredMoves.add(move);
+        blockedBeds.add(move.fromBedId);
+        grew = true;
+      }
+    }
+  }
+  const deferredAdmissions = new Set(diff.admissions.filter(entry => blockedBeds.has(entry.bedId)));
+  const deferredDependentsCount = deferredMoves.size + deferredAdmissions.size;
+  if (deferredDependentsCount === 0) {
+    return { immediateDiff: diff, deferredDependentsCount: 0 };
+  }
+  const deferredMoveTargets = new Set([...deferredMoves].map(move => move.toBedId));
+  const deferredAdmissionBeds = new Set([...deferredAdmissions].map(entry => entry.bedId));
+  return {
+    immediateDiff: {
+      ...diff,
+      moves: diff.moves.filter(move => !deferredMoves.has(move)),
+      admissions: diff.admissions.filter(entry => !deferredAdmissions.has(entry)),
+      updates: diff.updates.filter(
+        update => !deferredMoveTargets.has(update.bedId) && !deferredAdmissionBeds.has(update.bedId)
+      ),
+      ...(diff.confirmedCmaConversionBedIds
+        ? {
+            confirmedCmaConversionBedIds: diff.confirmedCmaConversionBedIds.filter(
+              bedId => !deferredMoveTargets.has(bedId)
+            ),
+          }
+        : {}),
+    },
+    deferredDependentsCount,
+  };
+};
 
 /**
  * Applies a structural diff on behalf of the session that began the sync run. The day's write turn
@@ -140,7 +199,11 @@ export const createRayenCensusDiffApplication =
             localWriteState: localResult.writeState,
           }
         );
-        const result = applyCensusImportDiff(persistenceBase, diff, {
+        const { immediateDiff, deferredDependentsCount } = deferHistoricalDependentOperations(
+          persistenceBase,
+          diff
+        );
+        const result = applyCensusImportDiff(persistenceBase, immediateDiff, {
           idFactory: () => crypto.randomUUID(),
           actor: run.by,
           syncRunId: run.id,
@@ -148,7 +211,7 @@ export const createRayenCensusDiffApplication =
         // A prior-day movement is filed only after this selected-day CAS wins. Keep its
         // occupant until that movement is confirmed, otherwise the erasure guard restores it
         // through auto-merge and prevents clinical enrichment for every other patient.
-        const deferredHistoricalDischarges = diff.discharges.filter(
+        const deferredHistoricalDischarges = immediateDiff.discharges.filter(
           entry =>
             entry.correctedDay &&
             entry.correctedDay < record.date &&
@@ -280,6 +343,9 @@ export const createRayenCensusDiffApplication =
           confirmedHandoff: clinicalHandoff,
           structuralStage,
           ...(deferredHistoricalDischarges.length ? { deferredHistoricalDischarges } : {}),
+          ...(deferredDependentsCount > 0
+            ? { deferredHistoricalDependentsCount: deferredDependentsCount }
+            : {}),
         };
       },
       { kind: 'structural_sync' }

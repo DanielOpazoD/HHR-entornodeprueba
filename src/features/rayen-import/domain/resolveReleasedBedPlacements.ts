@@ -3,14 +3,17 @@ import type {
   ConflictEntry,
   DischargeEntry,
   MoveEntry,
+  UpdateEntry,
 } from '../contracts/censusImportDiff';
 import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
 import { isVerifiableLegacyOccupant } from './dischargeSubjectIdentity';
 
 interface ReleasedBedPlacementResult {
   admissions: AdmissionEntry[];
+  promotedAdmissions: AdmissionEntry[];
   moves: MoveEntry[];
   promotedMoves: MoveEntry[];
+  promotedMoveUpdates: UpdateEntry[];
   conflicts: ConflictEntry[];
 }
 
@@ -89,7 +92,8 @@ export const resolveReleasedBedPlacements = (
   admissions: AdmissionEntry[],
   moves: MoveEntry[],
   discharges: DischargeEntry[],
-  conflicts: ConflictEntry[]
+  conflicts: ConflictEntry[],
+  isEmptyLocalBed?: (bedId: string) => boolean
 ): ReleasedBedPlacementResult => {
   const unavailable = new Set([
     ...admissions.map(entry => entry.bedId),
@@ -122,19 +126,31 @@ export const resolveReleasedBedPlacements = (
       )
     )
       continue;
+    // An incoming newborn crib waiting for its mother's principal bed must not veto the
+    // mother's placement onto the newly released bed; it is attached once the mother promotes.
+    if (conflict.scope === 'clinical-crib' && conflict.code === 'unconfirmed-principal-bed') {
+      continue;
+    }
+    const isPromotableCode =
+      conflict.code === 'occupied-local-bed' || conflict.code === 'principal-bed-collision';
     // Any other conflict or second claimant vetoes this bed, regardless of order.
-    if (!identity || conflict.code !== 'occupied-local-bed' || pending.has(bedId)) {
+    if (!identity || !isPromotableCode || pending.has(bedId)) {
       pending.delete(bedId);
       unavailable.add(bedId);
       continue;
     }
     pending.set(bedId, conflict);
-    if (departures.length && hasDistinctDischargedOccupant(identity, departures))
+    if (
+      (departures.length && hasDistinctDischargedOccupant(identity, departures)) ||
+      (conflict.code === 'principal-bed-collision' && isEmptyLocalBed?.(bedId))
+    )
       released.add(bedId);
   }
 
   const resolvedAdmissions = [...admissions];
+  const promotedAdmissions: AdmissionEntry[] = [];
   const promotedMoves: MoveEntry[] = [];
+  const promotedMoveUpdates: UpdateEntry[] = [];
   let previousCount: number;
   do {
     previousCount = promotedMoves.length;
@@ -142,8 +158,10 @@ export const resolveReleasedBedPlacements = (
       if (!released.has(bedId)) continue;
       if (candidate.blockedAdmission) {
         resolvedAdmissions.push(candidate.blockedAdmission);
+        promotedAdmissions.push(candidate.blockedAdmission);
       } else if (candidate.blockedMove) {
         promotedMoves.push(candidate.blockedMove);
+        if (candidate.blockedMoveUpdate) promotedMoveUpdates.push(candidate.blockedMoveUpdate);
         released.add(candidate.blockedMove.fromBedId);
       }
       pending.delete(bedId);
@@ -152,8 +170,10 @@ export const resolveReleasedBedPlacements = (
   } while (promotedMoves.length !== previousCount);
   return {
     admissions: resolvedAdmissions,
+    promotedAdmissions,
     moves: [...moves, ...promotedMoves],
     promotedMoves,
+    promotedMoveUpdates,
     conflicts: conflicts.filter(conflict => !resolved.has(conflict)),
   };
 };

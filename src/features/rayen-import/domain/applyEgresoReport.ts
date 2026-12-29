@@ -39,6 +39,7 @@ import { buildClinicalCribPromotionCandidates } from './associatedClinicalCribDi
 import { hasIndependentClinicalCribOutcome } from './censusDischargeHistory';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
+import { isUnavailableForAdmission } from './censusReconciliationPredicates';
 import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';
@@ -374,7 +375,8 @@ export const applyEgresoReport = (
     admissions,
     moves,
     discharges,
-    dropRedundantUnverifiedReportConflicts(conflicts, finalDischarges, record, reportEgresos)
+    dropRedundantUnverifiedReportConflicts(conflicts, finalDischarges, record, reportEgresos),
+    bedId => !isUnavailableForAdmission(record.beds[bedId])
   );
   const promotedMoveBySource = new Map(
     releasedBeds.promotedMoves.map(move => [move.fromBedId, move])
@@ -388,26 +390,121 @@ export const applyEgresoReport = (
       : isSameDocumentBeforeLetterRule(move.rut, entry.rut);
     return samePatient ? { ...entry, bedId: move.toBedId } : entry;
   });
-  const relocatedUpdates = updates.map(entry => {
-    const move = promotedMoveBySource.get(entry.bedId);
-    if (!move) return entry;
-    const parentEpisode = entry.patient?.clinicalEpisodeId?.trim();
-    const sameParent = parentEpisode
-      ? move.source.encounterId === parentEpisode
-      : isSameDocumentBeforeLetterRule(move.rut, entry.patient?.rut ?? entry.rut);
-    return sameParent
-      ? { ...entry, bedId: move.toBedId, patient: { ...entry.patient, bedId: move.toBedId } }
-      : entry;
+  const relocatedUpdates = [
+    ...updates.map(entry => {
+      const move = promotedMoveBySource.get(entry.bedId);
+      if (!move) return entry;
+      const parentEpisode = entry.patient?.clinicalEpisodeId?.trim();
+      const sameParent = parentEpisode
+        ? move.source.encounterId === parentEpisode
+        : isSameDocumentBeforeLetterRule(move.rut, entry.patient?.rut ?? entry.rut);
+      return sameParent
+        ? { ...entry, bedId: move.toBedId, patient: { ...entry.patient, bedId: move.toBedId } }
+        : entry;
+    }),
+    ...releasedBeds.promotedMoveUpdates,
+  ];
+  // Preserve CMA→regular-ward conversion clearance when a blocked move promotes after discharge.
+  const confirmedCmaConversionBedIds = [...(diff.confirmedCmaConversionBedIds ?? [])];
+  for (const move of releasedBeds.promotedMoves) {
+    const sourcePatient = record.beds[move.fromBedId];
+    const hasCmaConversionReview =
+      sourcePatient?.bedReview?.fromBedId?.startsWith('CMA_') ||
+      sourcePatient?.bedReview?.evidence === 'cma-overnight-stay';
+    if (
+      hasCmaConversionReview &&
+      !move.toBedId.startsWith('CMA_') &&
+      !confirmedCmaConversionBedIds.includes(move.toBedId)
+    ) {
+      confirmedCmaConversionBedIds.push(move.toBedId);
+    }
+  }
+  // Attach an incoming newborn crib waiting on `unconfirmed-principal-bed` once its mother's
+  // admission or move onto the newly discharged bed is promoted in this same pass.
+  const resolvedCribConflictBeds = new Set<string>();
+  const finalAdmissions = releasedBeds.admissions.map(entry => {
+    if (
+      !releasedBeds.promotedAdmissions.includes(entry) ||
+      entry.patient.clinicalCrib?.patientName?.trim() ||
+      entry.patient.biologicalSex === 'Masculino' ||
+      conflictedCribParents.has(entry.bedId)
+    ) {
+      return entry;
+    }
+    const matchingCribs = (diff.activeClinicalCribs ?? []).filter(
+      crib =>
+        crib.parentBedId === entry.bedId &&
+        !reportConfirmsEpisode(crib.patient.rut, crib.source.encounterId)
+    );
+    if (matchingCribs.length !== 1) return entry;
+    const [crib] = matchingCribs;
+    if (!crib) return entry;
+    resolvedCribConflictBeds.add(entry.bedId);
+    return {
+      ...entry,
+      patient: {
+        ...entry.patient,
+        hasCompanionCrib: false,
+        clinicalCrib: { ...crib.patient, bedId: entry.bedId },
+      },
+    };
   });
+  for (const move of releasedBeds.promotedMoves) {
+    const sourcePatient = record.beds[move.fromBedId];
+    if (
+      !sourcePatient ||
+      sourcePatient.clinicalCrib?.patientName?.trim() ||
+      sourcePatient.biologicalSex === 'Masculino' ||
+      conflictedCribParents.has(move.toBedId)
+    ) {
+      continue;
+    }
+    const matchingCribs = (diff.activeClinicalCribs ?? []).filter(
+      crib =>
+        crib.parentBedId === move.toBedId &&
+        !reportConfirmsEpisode(crib.patient.rut, crib.source.encounterId)
+    );
+    if (matchingCribs.length !== 1) continue;
+    const [crib] = matchingCribs;
+    if (!crib) continue;
+    resolvedCribConflictBeds.add(move.toBedId);
+    relocatedUpdates.push({
+      bedId: move.toBedId,
+      rut: crib.patient.rut,
+      patientName: crib.patient.patientName,
+      changes: [
+        {
+          field: 'clinicalCrib',
+          from: undefined,
+          to: { ...crib.patient, bedId: move.toBedId },
+        },
+        ...(sourcePatient.hasCompanionCrib
+          ? [{ field: 'hasCompanionCrib' as const, from: true, to: false }]
+          : []),
+      ],
+      patient: { ...sourcePatient, bedId: move.toBedId },
+      source: crib.source,
+    });
+  }
+  const finalConflicts = releasedBeds.conflicts.filter(
+    entry =>
+      !(
+        entry.scope === 'clinical-crib' &&
+        entry.code === 'unconfirmed-principal-bed' &&
+        entry.bedId !== null &&
+        resolvedCribConflictBeds.has(entry.bedId)
+      )
+  );
   return withCensusSummary(
     {
       ...diff,
-      admissions: releasedBeds.admissions,
+      admissions: finalAdmissions,
       updates: relocatedUpdates,
       moves: releasedBeds.moves,
       discharges: finalDischarges,
       pendingAdministrativeDischarges: relocatedPendingDischarges,
-      conflicts: releasedBeds.conflicts,
+      ...(confirmedCmaConversionBedIds.length > 0 ? { confirmedCmaConversionBedIds } : {}),
+      conflicts: finalConflicts,
       reportEgresos,
       unchangedCount: Math.max(0, diff.unchangedCount - overriddenUnchanged),
     },

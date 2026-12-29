@@ -129,7 +129,7 @@ describe('reconcileClinicalCribs', () => {
         expect.objectContaining({ bedId: 'H5C1', code: 'unconfirmed-principal-bed' }),
       ])
     );
-    expect(diff.admissions[0].patient.clinicalCrib).toBeUndefined();
+    expect(diff.admissions).toEqual([]);
   });
 
   it('attaches an occupied Gestion de Camas crib to its existing principal bed', () => {

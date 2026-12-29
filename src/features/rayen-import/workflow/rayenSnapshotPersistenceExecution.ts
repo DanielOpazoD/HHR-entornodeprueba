@@ -108,12 +108,7 @@ type ConfirmedRayenImportInput = Parameters<
 /** What one structural write applies; the reviewed route adds the person's resolutions. */
 export type RayenStructuralWritePlan = Pick<
   ConfirmedRayenImportInput,
-  | 'base'
-  | 'diff'
-  | 'replanDiff'
-  | 'clinicalDay'
-  | 'cmaAdmissionResolutions'
-  | 'finalizeHistoricalDischarges'
+  'base' | 'diff' | 'replanDiff' | 'clinicalDay' | 'finalizeHistoricalDischarges'
 >;
 
 interface PersistRayenStructureThenClinicalInput extends RayenPersistenceContext {

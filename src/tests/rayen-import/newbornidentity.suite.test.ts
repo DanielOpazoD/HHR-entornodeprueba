@@ -460,7 +460,6 @@ describe('operationalBedOccupancy', () => {
         const source = snapshot([cma, medical]);
         const diff = plan(current, source);
         expect(diff.conflicts).toEqual([]);
-        expect(diff.bedOccupancyCollisions ?? []).toEqual([]);
         const result = apply(current, diff);
         expect(result.skipped).toEqual([]);
         expect(DailyRecordSchema.safeParse(result.record).error?.issues ?? []).toEqual([]);

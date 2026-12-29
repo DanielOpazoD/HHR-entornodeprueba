@@ -342,7 +342,6 @@ describe('equivalentSourceBedCollision', () => {
           const { cma, hospital, current, snapshot } = fixture(bedId, reversed);
           const diff = reconcileCensus(current, snapshot);
           expect(diff.conflicts).toEqual([]);
-          expect(diff.bedOccupancyCollisions).toEqual([]);
           const result = applyCensusImportDiff(current, diff, context());
           expect(result.skipped).toEqual([]);
           expect(result.record.beds[`CMA_${bedId}`]).toMatchObject({
@@ -403,7 +402,6 @@ describe('equivalentSourceBedCollision', () => {
       const diff = reconcileCensus(current, snapshot, {
         reference: new Date('2026-08-21T12:00:00-06:00'),
       });
-      expect(diff.bedOccupancyCollisions).toEqual([]);
       expect(diff.admissions.some(entry => entry.source?.encounterId === 'MQ-R1')).toBe(false);
       expect(diff.moves.some(entry => entry.source?.encounterId === 'MQ-R1')).toBe(false);
     });
@@ -563,14 +561,9 @@ describe('equivalentSourceBedCollisionUniqueness', () => {
         () => undefined
       );
 
-      expect(result.collisions).toHaveLength(0);
       expect(result.conflicts).toEqual([
         expect.objectContaining({ code: 'principal-bed-collision' }),
       ]);
-      const candidateEpisodes = result.collisions.flatMap(collision =>
-        collision.candidates.map(candidate => candidate.clinicalEpisodeId)
-      );
-      expect(candidateEpisodes).toHaveLength(new Set(candidateEpisodes).size);
       expect(result.remaining.map(item => item.encounter.encounterId)).not.toContain('EP-REPEATED');
     });
   });

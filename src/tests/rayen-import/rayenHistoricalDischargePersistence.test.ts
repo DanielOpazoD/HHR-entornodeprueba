@@ -19,6 +19,7 @@ import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusI
 import type { RayenSyncRun } from '@/features/rayen-import/domain/rayenSyncHistory';
 import { createRayenCensusDiffApplication } from '@/features/rayen-import/workflow/rayenCensusDiffApplication';
 import { finalizeRayenHistoricalDischarges } from '@/features/rayen-import/workflow/finalizeRayenHistoricalDischarges';
+import { applyConfirmedRayenImport } from '@/features/rayen-import/workflow/confirmRayenImport';
 import { findPatientErasures } from '@/services/repositories/dailyRecordErasureGuard';
 import { checkRegression } from '@/utils/integrityGuard';
 import { evaluateDailyRecordClinicalAuthority } from '@/services/repositories/dailyRecordClinicalAuthorityPolicy';
@@ -565,5 +566,152 @@ describe('historical discharge structural-to-clinical handoff', () => {
     expect(finished.record.beds.R3.patientName).toBe('');
     expect(finished.record.beds.R3.clinicalCrib).toBeUndefined();
     expect(finished.deferredHistoricalDischarges).toEqual([]);
+  });
+
+  it('defers a replacement admission behind a historical discharge until D-1 is confirmed, then admits it', async () => {
+    const x = await setup();
+    const replacement: PatientData = {
+      ...buildPatient('R3', 'Paciente Reemplazo Sintético'),
+      rut: '22.222.222-2',
+      clinicalEpisodeId: 'episode-replacement',
+    };
+    const date = '2026-09-27';
+    const baseRecord: DailyRecord = {
+      ...buildRecord(date),
+      beds: {
+        R3: {
+          ...buildPatient('R3', 'Paciente histórico sintético'),
+          clinicalEpisodeId: 'episode-departed',
+          location: 'HOSPITALIZACION',
+          bedMode: 'Cuna',
+        },
+        R2: {
+          ...buildPatient('R2', 'Paciente activo sintético'),
+          clinicalEpisodeId: 'episode-active',
+        },
+      },
+    };
+    let remote = baseRecord;
+    const diffWithReplacement: CensusImportDiff = {
+      ...x.diff,
+      admissions: [{ bedId: 'R3', patient: replacement, isCma: false }],
+      summary: { ...x.diff.summary, admissions: 1 },
+    };
+    const run: RayenSyncRun = {
+      id: 'synthetic-historical-run',
+      sourceDate: date,
+      startedAt: '2026-09-28T03:00:00.000Z',
+      by: 'Test',
+    };
+    const stamp = (record: DailyRecord, appliedDiff: CensusImportDiff) => ({
+      record: {
+        ...record,
+        rayenSync: {
+          at: run.startedAt,
+          by: run.by,
+          runId: run.id,
+          status: 'applied' as const,
+          changes: {
+            admissions: appliedDiff.summary.admissions,
+            updates: appliedDiff.summary.updates,
+            moves: appliedDiff.summary.moves,
+            discharges: appliedDiff.summary.discharges,
+            unchanged: appliedDiff.summary.unchanged,
+          },
+        },
+        rayenSyncHistory: [
+          {
+            ...run,
+            completedAt: run.startedAt,
+            status: 'applied' as const,
+            changes: {
+              admissions: appliedDiff.summary.admissions,
+              updates: appliedDiff.summary.updates,
+              moves: appliedDiff.summary.moves,
+              discharges: appliedDiff.summary.discharges,
+              unchanged: appliedDiff.summary.unchanged,
+            },
+          },
+        ],
+      },
+    });
+    const applyDiff = createRayenCensusDiffApplication({
+      ensureRun: () => run,
+      applyRunToRecord: stamp,
+      saveDailyRecord: async record => {
+        remote = { ...record, lastUpdated: `${record.lastUpdated}-saved` };
+        return { record: remote, result: makeConfirmedResult(remote) };
+      },
+      checkpointRepository: {
+        updatePartial: async (_d, partial) => {
+          remote = {
+            ...remote,
+            ...(partial as Partial<DailyRecord>),
+            lastUpdated: `${remote.lastUpdated}-cp`,
+          };
+          return makeConfirmedResult(remote);
+        },
+      },
+      queryClient: x.queryClient,
+      loadAuthoritativeRecord: async () => remote,
+      loadLocalRecord: async () => ({
+        record: null,
+        hasPendingWrites: false,
+        hasPendingWritesForDate: false,
+        writeState: 'none' as const,
+      }),
+      recordRunPerformance: vi.fn(),
+    });
+
+    // Phase 1 alone MUST keep the prior historical occupant and defer the replacement.
+    const phase1 = await applyDiff(baseRecord, diffWithReplacement, date, guardAuthoringSession());
+    expect(phase1.record.beds.R3.clinicalEpisodeId).toBe('episode-departed');
+    expect(phase1.deferredHistoricalDischarges).toHaveLength(1);
+    expect(phase1.deferredHistoricalDependentsCount).toBe(1);
+
+    // Full confirmed flow: D-1 already holds the confirmed discharge -> clears R3 -> admits replacement.
+    const repo = createMockDailyRecordRepositoryPort({
+      getAuthoritativeForDate: async (day: string) => (day === '2026-09-26' ? x.history : remote),
+      updatePartial: async (_day, partial) => {
+        const nextBeds = { ...remote.beds };
+        for (const [key, value] of Object.entries(partial)) {
+          if (key.startsWith('beds.')) {
+            nextBeds[key.slice(5)] = value as PatientData;
+          }
+        }
+        remote = { ...remote, beds: nextBeds, lastUpdated: `${remote.lastUpdated}-cleared` };
+        return makeConfirmedResult(remote);
+      },
+    });
+    remote = baseRecord;
+    const confirmed = await applyConfirmedRayenImport({
+      applyPreviousDays: false,
+      base: baseRecord,
+      diff: diffWithReplacement,
+      dailyRecord: repo,
+      isAdmin: true,
+      ensureRun: () => run,
+      applyDiff: (rec, d, day) => applyDiff(rec, d, day, guardAuthoringSession()),
+      finalizeHistoricalDischarges: res =>
+        finalizeRayenHistoricalDischarges(res, repo, x.queryClient, false),
+      getFreshRecord: async () => remote,
+      replanDiff: async fresh => ({
+        ...diffWithReplacement,
+        discharges: fresh.beds.R3?.patientName ? diffWithReplacement.discharges : [],
+        summary: {
+          ...diffWithReplacement.summary,
+          discharges: fresh.beds.R3?.patientName ? 1 : 0,
+        },
+      }),
+      clinicalDay: date,
+      createId: () => 'id-1',
+    });
+
+    expect(confirmed.record.beds.R3.clinicalEpisodeId).toBe('episode-replacement');
+    expect(confirmed.applied.admissions).toBe(1);
+    expect(confirmed.record.rayenSyncHistory?.[0]?.changes).toMatchObject({
+      admissions: 1,
+      discharges: 1,
+    });
   });
 });
