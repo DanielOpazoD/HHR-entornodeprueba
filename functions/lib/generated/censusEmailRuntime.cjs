@@ -2201,6 +2201,40 @@ var buildCensusWorkbookPlan = ({
 var LEGACY_SCHEMA_VERSION = 0;
 var CURRENT_SCHEMA_VERSION = 1;
 
+// src/utils/rutUtils.ts
+var calculateRutVerifier = (rutBody) => {
+  const cleaned = rutBody.replace(/\D/g, "");
+  let sum = 0;
+  let multiplier = 2;
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const digit = cleaned[i];
+    if (digit === void 0) continue;
+    sum += parseInt(digit, 10) * multiplier;
+    multiplier = multiplier === 7 ? 2 : multiplier + 1;
+  }
+  const remainder = 11 - sum % 11;
+  if (remainder === 11) return "0";
+  if (remainder === 10) return "K";
+  return remainder.toString();
+};
+var hasNonRutLetter = (value) => new RegExp("\\p{L}", "u").test(value.replace(/[kK](?=[^\p{L}\p{N}]*$)/u, ""));
+var isValidRut = (rut) => {
+  if (!rut) return false;
+  if (hasNonRutLetter(rut)) return false;
+  const cleaned = rut.replace(/[^0-9kK]/g, "").toUpperCase();
+  if (cleaned.length < 2 || cleaned.length > 9) return false;
+  const body = cleaned.slice(0, -1);
+  const verifier = cleaned.slice(-1);
+  if (!/^\d+$/.test(body)) return false;
+  const expectedVerifier = calculateRutVerifier(body);
+  return verifier === expectedVerifier;
+};
+var hasPassportShapeBeforeLetterRule = (value) => {
+  if (!value) return false;
+  const cleaned = value.replace(/[\s-.]/g, "");
+  return /^[A-Za-z]/.test(cleaned) || /[A-Za-z]{2,}/.test(cleaned);
+};
+
 // node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
@@ -5354,7 +5388,9 @@ var PatientDataSchema = _lazy(
             sourceService: OptionalStringSchema,
             sourceRun: OptionalStringSchema,
             sourceRunIsMaternal: optional(boolean2()),
-            maternalRut: OptionalStringSchema
+            maternalRut: OptionalStringSchema,
+            maternalName: OptionalStringSchema,
+            adoptedManualEpisodeId: OptionalStringSchema
           })
         ),
         void 0
@@ -6722,7 +6758,9 @@ var reconcileLegacyPatientIdentity = (patient, recoveredIssues) => {
     }
   }
   const previousIdentityStatus = patient.identityStatus;
-  if (!patient.rut) {
+  const isNeonatal = patient.bedMode === "Cuna" || Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) || /^\s*R\.?\s*N\.?\s+de\b/i.test(patient.patientName ?? "") || /^\d+d$/.test(patient.age ?? "");
+  const hasUnusableNeonatalDoc = isNeonatal && Boolean(patient.rut?.trim()) && patient.documentType !== "Pasaporte" && !hasPassportShapeBeforeLetterRule(patient.rut) && !isValidRut(patient.rut);
+  if (!patient.rut || hasUnusableNeonatalDoc) {
     patient.identityStatus = "provisional";
   } else if (!patient.identityStatus || patient.identityStatus === "provisional") {
     patient.identityStatus = "official";

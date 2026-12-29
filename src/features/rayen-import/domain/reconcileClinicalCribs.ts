@@ -4,7 +4,6 @@ import type { PatientData } from '@/types/domain/patient';
 import type { CensusImportDiff } from '../contracts/censusImportDiff';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { MappedClinicalEncounter } from './clinicalCribMaternalAssociation';
-import { withLocalNameParts } from '../mapping/rayenToPatientData';
 import {
   diffSyncablePatientFields,
   applyReviewedPatientChanges,
@@ -13,9 +12,9 @@ import {
 import { hasCompatibleSourceDocumentType } from './censusPatientIdentityIndex';
 import {
   clinicalCribDocumentIdentity,
-  hasRegisteredClinicalCribRut,
   withClinicalCribDefaults,
 } from './clinicalCribPlacementPolicy';
+import { hasRegisteredNeonatalDocument, resolveNeonatalNameFields } from './neonatalIdentityPolicy';
 
 interface CurrentClinicalCribRef {
   parentBedId: string;
@@ -24,13 +23,23 @@ interface CurrentClinicalCribRef {
 
 const preserveExistingCribIdentity = (
   current: PatientData,
-  incoming: PatientData
-): PatientData => ({
-  ...withLocalNameParts(incoming, current),
-  rut: current.rut,
-  documentType: current.documentType,
-  identityStatus: hasRegisteredClinicalCribRut(current) ? current.identityStatus : 'provisional',
-});
+  incoming: PatientData,
+  options: {
+    usesMaternalRun: boolean;
+    unusableSourceRun: boolean;
+    confirmedMotherName?: string;
+  }
+): PatientData => {
+  const named = resolveNeonatalNameFields(current, incoming, options);
+  return {
+    ...named,
+    rut: current.rut,
+    documentType: current.documentType,
+    identityStatus: hasRegisteredNeonatalDocument(current, { allowLegacyPassportShape: true })
+      ? (current.identityStatus ?? 'official')
+      : 'provisional',
+  };
+};
 
 // Compare once. Only build a replacement when a synchronized field or the crib identity changed.
 const existingCribChanges = (
@@ -102,7 +111,7 @@ const canMatchCribByDocumentFallback = (
 
 // Resolve identity before location. A maternal document can never identify the newborn by itself.
 const resolveCribIdentity = (
-  { mapped, encounter, usesMaternalRun }: MappedClinicalEncounter,
+  { mapped, encounter, usesMaternalRun, associatedMotherName }: MappedClinicalEncounter,
   currentCribs: ReturnType<typeof indexCurrentClinicalCribs>
 ) => {
   const rawIncomingCrib = withClinicalCribDefaults(mapped.patient);
@@ -116,13 +125,22 @@ const resolveCribIdentity = (
     hasCompatibleSourceDocumentType(documentMatch.patient, encounter)
       ? documentMatch
       : undefined);
-  // While the RN has no RUN, HHR preserves the locally curated provisional name. Once Eloísa
-  // provides a RUN, Registro Civil identity becomes authoritative and all syncable demographics
-  // (including names and surnames) are refreshed from the official record.
-  const preserved =
-    existingCrib && (usesMaternalRun || !hasRegisteredClinicalCribRut(rawIncomingCrib))
-      ? preserveExistingCribIdentity(existingCrib.patient, rawIncomingCrib)
-      : rawIncomingCrib;
+  const unusableSourceRun =
+    !usesMaternalRun && !hasRegisteredNeonatalDocument(rawIncomingCrib) && Boolean(encounter.run);
+  const nameOptions = {
+    usesMaternalRun: Boolean(usesMaternalRun),
+    unusableSourceRun,
+    confirmedMotherName: associatedMotherName,
+  };
+  // While the RN has no personal RUN/passport, preserve curated local names while still upgrading
+  // generic placeholders ("NN", "RN") or completing "RN de <Mother>" from valid Eloísa data.
+  // When Eloísa carries a valid personal RUN/passport, still pass through the unified name policy
+  // so a curated personal name is never downgraded back to "RN de <Mother>".
+  const preserved = !existingCrib
+    ? rawIncomingCrib
+    : usesMaternalRun || !hasRegisteredNeonatalDocument(rawIncomingCrib)
+      ? preserveExistingCribIdentity(existingCrib.patient, rawIncomingCrib, nameOptions)
+      : resolveNeonatalNameFields(existingCrib.patient, rawIncomingCrib, nameOptions);
   // The source number is not the RN's own (the mother's RUN, or a newborn's unusable number):
   // a stored copy of it is dropped too, while a RUN entered in HHR stays.
   const sourceRunIsNotOwn = usesMaternalRun || (!rawIncomingCrib.rut && Boolean(encounter.run));

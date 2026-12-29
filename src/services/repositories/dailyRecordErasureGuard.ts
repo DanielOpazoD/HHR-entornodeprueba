@@ -96,6 +96,15 @@ const isManualEpisodeSourceAdoption = (
   if (!remoteEpisode.startsWith('ep_') || localEpisode.startsWith('ep_')) return false;
   const remoteDoc = documentIdentity(remote);
   const localDoc = documentIdentity(local);
+  // Explicit human-reviewed adoption of a manual provisional crib (`ep_` without document) into
+  // an Eloísa neonatal episode, verified identically on client and server.
+  if (
+    !remoteDoc &&
+    local.neonatalPlacementDecision?.adoptedManualEpisodeId === remoteEpisode &&
+    local.neonatalPlacementDecision?.clinicalEpisodeId === localEpisode
+  ) {
+    return true;
+  }
   const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
   const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
   return (

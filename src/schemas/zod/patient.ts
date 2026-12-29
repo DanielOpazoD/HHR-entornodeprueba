@@ -199,6 +199,8 @@ export const PatientDataSchema: z.ZodMiniType<PatientData, unknown> = z.lazy(() 
             sourceRun: OptionalStringSchema,
             sourceRunIsMaternal: z.optional(z.boolean()),
             maternalRut: OptionalStringSchema,
+            maternalName: OptionalStringSchema,
+            adoptedManualEpisodeId: OptionalStringSchema,
           })
         ),
         undefined

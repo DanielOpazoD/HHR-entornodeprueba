@@ -1,6 +1,7 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { isNeonatalPatient, newbornOwnRut } from './clinicalCribMaternalAssociation';
+import { hasRegisteredNeonatalDocument } from './neonatalIdentityPolicy';
 import type { FieldChange, MoveEntry } from '../contracts/censusImportDiff';
 
 import {
@@ -238,10 +239,21 @@ const preserveReviewedCribEdits = (
     if (current.diagnosisManualOverrideBase)
       result.diagnosisManualOverrideBase = current.diagnosisManualOverrideBase;
   }
-  if (current.documentManualOverride) {
+  const concurrentDocumentEdit =
+    Boolean(preview) &&
+    (current.rut !== preview!.rut || current.documentType !== preview!.documentType);
+  if (concurrentDocumentEdit) {
     result.rut = current.rut;
     result.documentType = current.documentType;
-    result.documentManualOverride = true;
+    if (current.documentManualOverride) result.documentManualOverride = true;
+    else delete result.documentManualOverride;
+  }
+  if (isNeonatalPatient(result)) {
+    result.identityStatus = hasRegisteredNeonatalDocument(result, {
+      allowLegacyPassportShape: true,
+    })
+      ? 'official'
+      : 'provisional';
   }
   return result;
 };

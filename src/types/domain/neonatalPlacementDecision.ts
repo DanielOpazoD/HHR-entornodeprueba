@@ -16,4 +16,8 @@ export interface NeonatalPlacementDecision {
   sourceRunIsMaternal?: boolean;
   /** Lookup identity only; never the RN personal document. */
   maternalRut?: string;
+  /** Confirmed mother display name preserved across separation/hospitalization. */
+  maternalName?: string;
+  /** Manual `ep_...` crib episode explicitly adopted into this Eloísa episode during review. */
+  adoptedManualEpisodeId?: string;
 }

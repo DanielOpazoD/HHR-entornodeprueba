@@ -93,6 +93,10 @@ export const planReviewedNeonatalSourceChanges = (
             m => m.fromBedId === bedId && m.source.encounterId === source.encounterId
           );
       const updateBedId = rootMove?.toBedId ?? targetBedId;
+      const maternalName =
+        decision.kind === 'mother' && principal.clinicalEpisodeId === decision.parentEpisodeId
+          ? principal.patientName?.trim() || decision.maternalName
+          : decision.maternalName;
       const nextDecision = {
         ...decision,
         sourcePlacementKey: key,
@@ -104,6 +108,7 @@ export const planReviewedNeonatalSourceChanges = (
         ),
         bedId: updateBedId,
         ...(maternalRut ? { maternalRut } : {}),
+        ...(maternalName ? { maternalName } : {}),
       };
       let changes: CensusImportDiff['updates'][number]['changes'];
       if (nested) {

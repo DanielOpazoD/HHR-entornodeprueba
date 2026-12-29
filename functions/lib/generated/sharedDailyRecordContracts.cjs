@@ -372,6 +372,9 @@ var isManualEpisodeSourceAdoption = (remote, local, remoteEpisode, localEpisode)
   if (!remoteEpisode.startsWith("ep_") || localEpisode.startsWith("ep_")) return false;
   const remoteDoc = documentIdentity(remote);
   const localDoc = documentIdentity(local);
+  if (!remoteDoc && local.neonatalPlacementDecision?.adoptedManualEpisodeId === remoteEpisode && local.neonatalPlacementDecision?.clinicalEpisodeId === localEpisode) {
+    return true;
+  }
   const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
   const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
   return Boolean(remoteDoc && remoteDoc === localDoc) && Boolean(remoteAdmissionDate && remoteAdmissionDate === localAdmissionDate) && scalar(remote.admissionTime) === scalar(local.admissionTime);
