@@ -44,6 +44,7 @@ function hasNewDecision(base: DailyRecord, fresh: DailyRecord, diff: CensusImpor
 const comparableStructuralPlan = (diff: CensusImportDiff) => ({
   neonatalSourceChanges: diff.neonatalSourceChanges ?? [],
   neonatalPlacementReviews: diff.neonatalPlacementReviews ?? [],
+  maternalDischargeReviews: diff.maternalDischargeReviews ?? [],
   admissions: diff.admissions,
   updates: diff.updates,
   moves: diff.moves,

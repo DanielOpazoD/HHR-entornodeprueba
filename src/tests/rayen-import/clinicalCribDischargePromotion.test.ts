@@ -220,30 +220,25 @@ describe('clinical crib discharge promotion', () => {
     ]);
   });
 
-  it('promotes an active attached newborn when the mother is discharged first', () => {
+  it('holds maternal discharge for explicit review and atomically hospitalizes active attached newborn when confirmed', () => {
     const mother = encounter();
     const child = newborn();
     const current = recordWith(mother, child);
     if (current.beds.H5C1.clinicalCrib) {
       current.beds.H5C1.clinicalCrib.handoffNote = 'Observación neonatal local';
     }
-    const { enriched: firstReportResult, applied } = apply(
-      current,
-      [dischargeRow(mother)],
-      [mother, child]
-    );
+    const {
+      enriched: firstReportResult,
+      resolved,
+      applied,
+    } = apply(current, [dischargeRow(mother)], [mother, child]);
 
-    expect(firstReportResult.discharges).toEqual([
-      expect.objectContaining({ bedId: 'H5C1', rut: seed(mother).rut }),
-    ]);
-    expect(firstReportResult.admissions).toEqual([
+    expect(firstReportResult.discharges).toEqual([]);
+    expect(firstReportResult.maternalDischargeReviews).toEqual([
       expect.objectContaining({
-        bedId: 'H5C1',
-        patient: expect.objectContaining({
-          clinicalEpisodeId: 'NEWBORN',
-          bedMode: 'Cuna',
-          clinicalCrib: undefined,
-        }),
+        motherBedId: 'H5C1',
+        motherEpisodeId: 'MOTHER',
+        newbornEpisodeId: 'NEWBORN',
       }),
     ]);
     const secondReportResult = applyEgresoReport(
@@ -251,16 +246,31 @@ describe('clinical crib discharge promotion', () => {
       [dischargeRow(mother)],
       current
     );
-    expect(secondReportResult.admissions).toHaveLength(1);
-    expect(secondReportResult.admissions[0]?.patient.clinicalEpisodeId).toBe('NEWBORN');
+    expect(secondReportResult.maternalDischargeReviews).toHaveLength(1);
+    expect(resolved.discharges).toEqual([
+      expect.objectContaining({
+        bedId: 'H5C1',
+        rut: seed(mother).rut,
+        promotedClinicalCrib: expect.objectContaining({
+          targetBedId: 'H5C1',
+          patient: expect.objectContaining({
+            clinicalEpisodeId: 'NEWBORN',
+            bedMode: 'Cama',
+            clinicalCrib: undefined,
+          }),
+        }),
+      }),
+    ]);
     expect(applied.skipped).toHaveLength(0);
     expect(applied.record.beds.H5C1).toMatchObject({
       clinicalEpisodeId: 'NEWBORN',
-      bedMode: 'Cuna',
+      bedMode: 'Cama',
       patientName: 'Rn De Ana Perez',
       handoffNote: 'Observación neonatal local',
     });
     expect(applied.record.beds.H5C1.clinicalCrib).toBeUndefined();
+    // Mother's undo snapshot never retains the active newborn.
+    expect(applied.record.discharges[0]?.originalData?.clinicalCrib).toBeUndefined();
 
     const repeated = reconcileCensus(applied.record, snapshotOf([child]), {
       reference: REFERENCE,
@@ -275,18 +285,13 @@ describe('clinical crib discharge promotion', () => {
     const mother = encounter({ run: '' });
     const child = { ...newborn(), run: '' };
     const current = recordWith(mother, child);
-    const { enriched, applied } = apply(current, [dischargeRow(mother)], [mother, child]);
+    const { enriched, resolved, applied } = apply(current, [dischargeRow(mother)], [mother, child]);
 
-    expect(enriched.admissions).toEqual([
-      expect.objectContaining({
-        bedId: 'H5C1',
-        patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cuna' }),
-      }),
-    ]);
-    expect(enriched.summary.unchanged).toBe(0);
+    expect(enriched.maternalDischargeReviews).toHaveLength(1);
+    expect(resolved.summary.unchanged).toBe(0);
     expect(applied.record.beds.H5C1).toMatchObject({
       clinicalEpisodeId: 'NEWBORN',
-      bedMode: 'Cuna',
+      bedMode: 'Cama',
     });
   });
 
@@ -295,26 +300,17 @@ describe('clinical crib discharge promotion', () => {
     const child = newborn();
     const current = recordWith(mother, child);
     const staleIdentityRow = { ...dischargeRow(mother), run: '999999999' };
-    const { enriched, applied } = apply(current, [staleIdentityRow], [mother, child]);
+    const { enriched, resolved, applied } = apply(current, [staleIdentityRow], [mother, child]);
 
-    expect(enriched.discharges).toEqual([
+    expect(enriched.maternalDischargeReviews).toHaveLength(1);
+    expect(resolved.discharges).toEqual([
       expect.objectContaining({ bedId: 'H5C1', encounterId: 'MOTHER' }),
     ]);
-    expect(enriched.admissions).toEqual([
-      expect.objectContaining({
-        bedId: 'H5C1',
-        patient: expect.objectContaining({
-          clinicalEpisodeId: 'NEWBORN',
-          rut: '',
-          bedMode: 'Cuna',
-        }),
-      }),
-    ]);
-    expect(enriched.summary.unchanged).toBe(0);
+    expect(resolved.summary.unchanged).toBe(0);
     expect(applied.record.beds.H5C1).toMatchObject({
       clinicalEpisodeId: 'NEWBORN',
       rut: '',
-      bedMode: 'Cuna',
+      bedMode: 'Cama',
     });
   });
 
@@ -341,7 +337,7 @@ describe('clinical crib discharge promotion', () => {
     expect(applied.record.beds.H5C1).toMatchObject({
       clinicalEpisodeId: 'NEWBORN',
       rut: '',
-      bedMode: 'Cuna',
+      bedMode: 'Cama',
     });
   });
 
@@ -456,12 +452,17 @@ describe('clinical crib discharge promotion', () => {
     const current = recordWith(mother, child);
     const updatedMother = { ...mother, diagnosis: 'Hemorragia postparto' };
 
-    const { enriched, applied } = apply(current, [dischargeRow(mother)], [updatedMother, child]);
+    const { enriched, resolved, applied } = apply(
+      current,
+      [dischargeRow(mother)],
+      [updatedMother, child]
+    );
 
-    expect(enriched.discharges).toHaveLength(1);
+    expect(enriched.maternalDischargeReviews).toHaveLength(1);
+    expect(resolved.discharges).toHaveLength(1);
     expect(applied.record.beds.H5C1).toMatchObject({
       clinicalEpisodeId: child.encounterId,
-      bedMode: 'Cuna',
+      bedMode: 'Cama',
       pathology: 'Ictericia neonatal',
     });
     expect(applied.record.beds.H5C1.pathology).not.toBe('Hemorragia postparto');

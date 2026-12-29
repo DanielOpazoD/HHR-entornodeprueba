@@ -212,10 +212,56 @@ describe('CensusEmailPreSendModal', () => {
     const optionValues = Array.from(bedSelect.options).map(option => option.value);
     expect(optionValues).not.toContain('H2C1');
 
-    // 3) Mother with occupied crib uses dischargeTarget: 'mother' to preserve newborn
+    // 3) Mother with occupied crib (pending RN epicrisis) shows explicit warning and requires choice
+    expect(screen.getByText(/Madre con alta · RN pendiente/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Registrar alta' }));
+    const confirmBtn = screen.getByRole('button', { name: 'Confirmar alta' });
+    expect(confirmBtn).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'Solo madre (RN queda en censo)' }));
+    expect(confirmBtn).not.toBeDisabled();
     const momTime = screen.getByLabelText('Hora de alta Eloísa de Madre Doble Egreso');
     fireEvent.change(momTime, { target: { value: '12:00' } });
+    fireEvent.blur(momTime);
+    await act(async () => {
+      fireEvent.click(confirmBtn);
+    });
+    expect(mocks.addDischarge).toHaveBeenCalledWith(
+      'H1C1',
+      expect.objectContaining({
+        dischargeTarget: 'mother',
+      })
+    );
+  });
+
+  it('offers Revisar alta conjunta with dischargeTarget both when mother and RN both have complete epicrises', async () => {
+    mocks.record = DataFactory.createMockDailyRecord(DATE, {
+      beds: {
+        H1C1: DataFactory.createMockPatient('H1C1', {
+          patientName: 'Madre Alta Conjunta',
+          clinicalEpisodeId: 'ep-m-joint',
+          dischargeVerification: {
+            medicalEpicrisis: 'confirmed',
+            nursingEpicrisis: 'confirmed',
+            encounterId: 'ep-m-joint',
+          },
+          clinicalCrib: DataFactory.createMockPatient('H1C1', {
+            patientName: 'RN Alta Conjunta',
+            clinicalEpisodeId: 'ep-rn-joint',
+            bedMode: 'Cuna',
+            dischargeVerification: {
+              medicalEpicrisis: 'confirmed',
+              nursingEpicrisis: 'confirmed',
+              encounterId: 'ep-rn-joint',
+            },
+          }),
+        }),
+      },
+    });
+    renderModal();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar alta conjunta' }));
+    const momTime = screen.getByLabelText('Hora de alta Eloísa de Madre Alta Conjunta');
+    fireEvent.change(momTime, { target: { value: '14:00' } });
     fireEvent.blur(momTime);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirmar alta' }));
@@ -223,7 +269,9 @@ describe('CensusEmailPreSendModal', () => {
     expect(mocks.addDischarge).toHaveBeenCalledWith(
       'H1C1',
       expect.objectContaining({
-        dischargeTarget: 'mother',
+        dischargeTarget: 'both',
+        cribStatus: 'Vivo',
+        time: '14:00',
       })
     );
   });

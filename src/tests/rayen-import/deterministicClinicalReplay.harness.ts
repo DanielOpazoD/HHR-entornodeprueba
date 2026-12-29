@@ -3,7 +3,9 @@ import { renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { resolveMaternalDischargeCribReviews } from '@/features/rayen-import/domain/maternalDischargeCribReview';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
+import type { MaternalDischargeCribAction } from '@/features/rayen-import/contracts/maternalDischargeCribReview';
 import type { RayenHistoryScaleEvent } from '@/features/rayen-import/bridge/rayenImportBridge';
 import type { RayenInvasiveDeviceEntry } from '@/features/rayen-import/mapping/mapDeviceToInstance';
 import { buildStructuralReviewEvidence } from '@/features/rayen-import/domain/clinicalStageResolution';
@@ -29,6 +31,7 @@ interface ReplayEvidence {
   formsByEpisode?: Record<string, unknown[]>;
   formsErrorByEpisode?: Record<string, string>;
   cudyrResponse?: Awaited<ReturnType<ClinicalFillDeps['fetchCudyrCategories']>>;
+  maternalDischargeAction?: MaternalDischargeCribAction;
 }
 
 interface ReplayResult {
@@ -84,10 +87,29 @@ export const replay = async (
   });
   const reference = new Date(snapshot.capturedAt);
   const planned = reconcileCensus(prepared.record, snapshot, { reference });
-  const diff =
+  const rawDiff =
     bundle.egresoRows.length > 0
       ? applyEgresoReport(planned, bundle.egresoRows, prepared.record)
       : planned;
+  const diff =
+    rawDiff.maternalDischargeReviews?.length && evidence.maternalDischargeAction
+      ? resolveMaternalDischargeCribReviews(
+          prepared.record,
+          rawDiff,
+          rawDiff.maternalDischargeReviews.map(review => ({
+            reviewId: review.reviewId,
+            action: evidence.maternalDischargeAction!,
+            ...(evidence.maternalDischargeAction === 'hospitalize-rn'
+              ? {
+                  targetBedId: review.suggestedTargetBedId,
+                  effectiveAt: reference.toISOString(),
+                }
+              : {}),
+          })),
+          reference.toISOString(),
+          'Operador sintético'
+        )
+      : rawDiff;
   let movementSequence = 0;
   const structural = applyCensusImportDiff(prepared.record, diff, {
     idFactory: () => `${runId}-movement-${++movementSequence}`,

@@ -223,7 +223,10 @@ export const createRayenCensusDiffApplication =
             entry.correctedDay &&
             entry.correctedDay < record.date &&
             persistenceBase.beds[entry.bedId]?.patientName &&
-            !result.record.beds[entry.bedId]?.patientName &&
+            (!result.record.beds[entry.bedId]?.patientName ||
+              (Boolean(entry.promotedClinicalCrib) &&
+                result.record.beds[entry.bedId]?.clinicalEpisodeId !==
+                  persistenceBase.beds[entry.bedId]?.clinicalEpisodeId)) &&
             !result.skipped.some(
               skipped => skipped.kind === 'discharge' && skipped.bedId === entry.bedId
             )
@@ -231,6 +234,17 @@ export const createRayenCensusDiffApplication =
         for (const entry of deferredHistoricalDischarges) {
           const preserved = persistenceBase.beds[entry.bedId];
           if (preserved) result.record.beds[entry.bedId] = preserved;
+          if (
+            entry.promotedClinicalCrib &&
+            entry.promotedClinicalCrib.targetBedId !== entry.bedId
+          ) {
+            const preservedTarget = persistenceBase.beds[entry.promotedClinicalCrib.targetBedId];
+            if (preservedTarget) {
+              result.record.beds[entry.promotedClinicalCrib.targetBedId] = preservedTarget;
+            } else {
+              delete result.record.beds[entry.promotedClinicalCrib.targetBedId];
+            }
+          }
         }
         const startedAt = Date.now();
         // applyCensusImportDiff stamps a new lastUpdated. CAS must keep the base record revision,

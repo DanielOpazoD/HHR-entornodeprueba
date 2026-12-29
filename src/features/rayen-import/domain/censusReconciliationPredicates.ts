@@ -35,6 +35,7 @@ export const isDischargedEncounter = (encounter: RayenEncounter): boolean =>
 export const requiresReview = (diff: CensusImportDiff): boolean =>
   (diff.neonatalSourceChanges?.length ?? 0) > 0 ||
   (diff.neonatalPlacementReviews?.length ?? 0) > 0 ||
+  (diff.maternalDischargeReviews?.length ?? 0) > 0 ||
   diff.conflicts.length > 0 ||
   diff.pendingAdministrativeDischarges.length > 0 ||
   (diff.reportEgresos?.length ?? 0) > 0 ||

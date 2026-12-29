@@ -83,6 +83,7 @@ export const finalizeRayenHistoricalDischarges = async (
           expectedOccupant: { clinicalEpisodeId: episode, rut: crib.rut },
         });
       const cribConfirmed = async (history: DailyRecord, crib: PatientData | undefined) => {
+        if (entry.promotedClinicalCrib) return true;
         if (!crib || !hasCribOccupant(crib)) return true;
         if (!expectedCribEpisode || crib.clinicalEpisodeId !== expectedCribEpisode) return false;
         if (matchesCribMovement(history, crib, expectedCribEpisode)) return true;
@@ -199,12 +200,33 @@ export const finalizeRayenHistoricalDischarges = async (
       };
       if (!canRebaseIntentionalBedClear(intent, current)) throw conflict();
       const patch: DailyRecordPatch = {};
-      patch[`beds.${entry.bedId}`] = {
-        ...EMPTY_PATIENT,
-        bedId: entry.bedId,
-        bedMode: currentBed.bedMode,
-        location: currentBed.location,
-      };
+      if (entry.promotedClinicalCrib) {
+        if (entry.promotedClinicalCrib.targetBedId !== entry.bedId) {
+          const targetSlot = current.beds[entry.promotedClinicalCrib.targetBedId];
+          if (
+            targetSlot?.isBlocked ||
+            targetSlot?.patientName?.trim() ||
+            targetSlot?.clinicalCrib?.patientName?.trim()
+          ) {
+            throw conflict();
+          }
+          patch[`beds.${entry.bedId}`] = {
+            ...EMPTY_PATIENT,
+            bedId: entry.bedId,
+            bedMode: currentBed.bedMode,
+            location: currentBed.location,
+          };
+        }
+        patch[`beds.${entry.promotedClinicalCrib.targetBedId}`] =
+          entry.promotedClinicalCrib.patient;
+      } else {
+        patch[`beds.${entry.bedId}`] = {
+          ...EMPTY_PATIENT,
+          bedId: entry.bedId,
+          bedMode: currentBed.bedMode,
+          location: currentBed.location,
+        };
+      }
       const write = await repository.updatePartial(current.date, patch, {
         authoringSession: session.session,
         baseRecord: current,
@@ -215,12 +237,20 @@ export const finalizeRayenHistoricalDischarges = async (
       });
       session.check();
       assertRayenCensusPersistenceConfirmed({ record: current, result: write });
+      const promoted = entry.promotedClinicalCrib;
+      const bedSettled = promoted
+        ? write.confirmedRecord?.beds[promoted.targetBedId]?.clinicalEpisodeId ===
+            promoted.patient.clinicalEpisodeId &&
+          (promoted.targetBedId === entry.bedId ||
+            (!write.confirmedRecord?.beds[entry.bedId]?.patientName &&
+              !write.confirmedRecord?.beds[entry.bedId]?.clinicalCrib))
+        : !write.confirmedRecord?.beds[entry.bedId]?.patientName &&
+          !write.confirmedRecord?.beds[entry.bedId]?.clinicalCrib;
       if (
         !write.confirmedRecord ||
         write.confirmedRecord.date !== current.date ||
         write.confirmedRecord.rayenSync?.runId !== result.confirmedHandoff.runId ||
-        write.confirmedRecord.beds[entry.bedId]?.patientName ||
-        write.confirmedRecord.beds[entry.bedId]?.clinicalCrib
+        !bedSettled
       )
         throw conflict();
       confirmed = write.confirmedRecord;

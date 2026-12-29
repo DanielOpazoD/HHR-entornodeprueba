@@ -1,16 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import {
-  AlertTriangle,
-  BedDouble,
-  CheckCircle2,
-  ClipboardCheck,
-  Loader2,
-  Mail,
-  Send,
-} from 'lucide-react';
+import { AlertTriangle, BedDouble, CheckCircle2, Loader2, Mail, Send } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { CensusEmailBedRemindersSection } from '@/features/census/components/CensusEmailBedRemindersSection';
+import {
+  CensusEmailEloisaDischargesSection,
+  type EloisaDischargeDraft,
+} from '@/features/census/components/CensusEmailEloisaDischargesSection';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { REGULAR_BEDS } from '@/constants/beds';
@@ -34,7 +30,7 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import type { PatientData } from '@/types/domain/patient';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
-import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 
 export interface CensusEmailPreSendModalProps {
   isOpen: boolean;
@@ -54,13 +50,6 @@ interface CmaCardDraft {
   error?: string;
 }
 
-interface EloisaDischargeDraft {
-  open: boolean;
-  dischargeDate: string;
-  dischargeTime: string;
-  error?: string;
-}
-
 const VALID_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const buildDefaultEloisaDischargeDraft = (
@@ -75,6 +64,7 @@ const buildDefaultEloisaDischargeDraft = (
     open: false,
     dischargeDate: Number.isFinite(registeredMs) ? stamp.iso : date,
     dischargeTime: stamp.hhmm,
+    ...(item.clinicalCribBothEpicrisisConfirmed ? { dischargeTarget: 'both' as const } : {}),
   };
 };
 
@@ -169,15 +159,23 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
       updateEloisaDraft(item, { error: 'Selecciona una fecha válida.' });
       return;
     }
+    const hasOccupiedCrib = Boolean(patient.clinicalCrib?.patientName?.trim());
+    if (hasOccupiedCrib && !draft.dischargeTarget) {
+      updateEloisaDraft(item, {
+        error: 'Selecciona si el alta es conjunta (madre + RN) o solo materna.',
+      });
+      return;
+    }
     setBusyBedId(item.bedId);
     try {
-      const hasOccupiedCrib = Boolean(patient.clinicalCrib?.patientName?.trim());
+      const target = hasOccupiedCrib ? draft.dischargeTarget : undefined;
       const saved = await addDischarge(item.bedId, {
         status: 'Vivo',
         type: 'Domicilio (Habitual)',
         time,
         movementDate: draft.dischargeDate,
-        ...(hasOccupiedCrib ? { dischargeTarget: 'mother' as const } : {}),
+        ...(target ? { dischargeTarget: target } : {}),
+        ...(target === 'both' ? { cribStatus: 'Vivo' as const } : {}),
       });
       if (!saved) {
         updateEloisaDraft(item, { error: 'No se pudo registrar el alta en el censo.' });
@@ -185,7 +183,13 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
       }
       setRecentActions(prev => [
         ...prev,
-        `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time})${hasOccupiedCrib ? ' · cuna RN conservada' : ''}.`,
+        `Alta hospitalaria registrada para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time})${
+          target === 'both'
+            ? ' · alta conjunta con cuna RN'
+            : target === 'mother'
+              ? ' · cuna RN conservada'
+              : ''
+        }.`,
       ]);
       setEloisaDrafts(current => {
         const next = { ...current };
@@ -366,124 +370,13 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
         </div>
       )}
 
-      {/* Non-blocking alert 1: Completed medical & nursing discharges in Eloísa still pending in Gestión de Camas */}
-      {preflight.completedEloisaDischarges.length > 0 && (
-        <section
-          aria-label="Egresos completos pendientes en Gestión de Camas"
-          className="rounded-lg border border-sky-200 bg-sky-50/70 p-3"
-        >
-          <div className="flex items-start gap-2">
-            <ClipboardCheck size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-sky-700" />
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <p className="text-xs font-semibold text-sky-900">
-                Egreso médico y de enfermería completos en Eloísa (pendientes en Gestión de Camas)
-              </p>
-              <p className="text-xs text-sky-800/90">
-                Aviso no bloqueante: estos pacientes ya registran ambas altas en Eloísa pero siguen
-                activos en Gestión de Camas.
-              </p>
-              <ul className="space-y-1.5 pt-0.5 text-xs text-slate-800">
-                {preflight.completedEloisaDischarges.map(item => {
-                  const eDraft = getEloisaDraft(item);
-                  const isBusy = busyBedId === item.bedId;
-                  return (
-                    <li
-                      key={item.bedId}
-                      data-testid={`eloisa-discharge-card-${item.bedId}`}
-                      className="space-y-2 rounded bg-white/90 px-2.5 py-1.5 ring-1 ring-sky-200/80"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="font-medium">
-                            <span className="font-semibold tabular-nums text-sky-900">
-                              {item.bedName}
-                            </span>{' '}
-                            · {item.patientName}
-                          </span>
-                          {item.registeredAt && (
-                            <span className="ml-2 text-[11px] tabular-nums text-slate-500">
-                              Alta médica {formatDateTimeCL(item.registeredAt)}
-                            </span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            updateEloisaDraft(item, { open: !eDraft.open, error: undefined })
-                          }
-                          className={clsx(
-                            'rounded px-2 py-0.5 text-[11px] font-medium transition-colors',
-                            eDraft.open
-                              ? 'bg-sky-700 text-white'
-                              : 'border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
-                          )}
-                        >
-                          {eDraft.open ? 'Ocultar' : 'Registrar alta'}
-                        </button>
-                      </div>
-
-                      {eDraft.open && (
-                        <div className="space-y-1.5 border-t border-sky-100 pt-2">
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_110px_auto] sm:items-end">
-                            <label className="block space-y-1">
-                              <span className="text-[11px] font-medium text-slate-600">Fecha</span>
-                              <input
-                                type="date"
-                                aria-label={`Fecha de alta Eloísa de ${item.patientName}`}
-                                value={eDraft.dischargeDate}
-                                onChange={event =>
-                                  updateEloisaDraft(item, {
-                                    dischargeDate: event.target.value,
-                                    error: undefined,
-                                  })
-                                }
-                                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-xs tabular-nums text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
-                              />
-                            </label>
-                            <label className="block space-y-1">
-                              <span className="text-[11px] font-medium text-slate-600">
-                                Hora (24h)
-                              </span>
-                              <Time24Input
-                                aria-label={`Hora de alta Eloísa de ${item.patientName}`}
-                                value={eDraft.dischargeTime}
-                                onValueChange={value =>
-                                  updateEloisaDraft(item, {
-                                    dischargeTime: value,
-                                    error: undefined,
-                                  })
-                                }
-                                className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-xs tabular-nums text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleRegisterEloisaDischarge(item)}
-                              className={buttonClassName('primary', 'sm', 'h-8')}
-                            >
-                              {isBusy ? (
-                                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
-                              ) : null}
-                              Confirmar alta
-                            </button>
-                          </div>
-                          {eDraft.error && (
-                            <p role="alert" className="text-xs text-red-700">
-                              {eDraft.error}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
+      <CensusEmailEloisaDischargesSection
+        items={preflight.completedEloisaDischarges}
+        busyBedId={busyBedId}
+        getDraft={getEloisaDraft}
+        onUpdateDraft={updateEloisaDraft}
+        onConfirmDischarge={item => void handleRegisterEloisaDischarge(item)}
+      />
 
       {/* Non-blocking interactive alert 2: Hospitalized CMA patients */}
       {preflight.hospitalizedCmaPatients.length > 0 && (

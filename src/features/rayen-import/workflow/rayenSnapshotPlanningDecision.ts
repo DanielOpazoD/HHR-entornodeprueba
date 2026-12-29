@@ -11,6 +11,7 @@ export const canSyncWithoutMovementConfirmation = (diff: CensusImportDiff): bool
   !diff.reportEgresos?.length &&
   !diff.neonatalSourceChanges?.length &&
   !diff.neonatalPlacementReviews?.length &&
+  !diff.maternalDischargeReviews?.length &&
   !diff.clinicalCribDischargeRepairs?.length &&
   !diff.previousDayEdits?.length &&
   !diff.updates.some(cribMovement);

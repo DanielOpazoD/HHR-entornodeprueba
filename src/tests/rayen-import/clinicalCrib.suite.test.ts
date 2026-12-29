@@ -4,6 +4,7 @@ import type {
   RayenCensusSnapshot,
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
+import { resolveAllMaternalHospitalize } from './clinicalCribDischargePromotion.fixtures';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
@@ -75,12 +76,13 @@ describe('clinicalCribDischargeTransitions', () => {
   const apply = (current: DailyRecord, rows: EgresoReportRow[], encounters: RayenEncounter[]) => {
     const diff = reconcileCensus(current, snapshotOf(encounters), { reference: REFERENCE });
     const enriched = applyEgresoReport(diff, rows, current);
-    const applied = applyCensusImportDiff(current, enriched, {
+    const resolved = resolveAllMaternalHospitalize(current, enriched, REFERENCE);
+    const applied = applyCensusImportDiff(current, resolved, {
       idFactory: () => 'movement-id',
       now: REFERENCE,
       syncRunId: 'crib-discharge-sync',
     });
-    return { enriched, applied };
+    return { enriched, resolved, applied };
   };
 
   describe('clinical crib discharge promotion', () => {
@@ -118,22 +120,26 @@ describe('clinicalCribDischargeTransitions', () => {
         ...recordWith(priorMother, child),
         beds: { H4C1: { ...seed(priorMother), clinicalCrib: seed(child) } },
       };
-      const { enriched, applied } = apply(
+      const { enriched, resolved, applied } = apply(
         current,
         [dischargeRow(movedMother)],
         [movedMother, child]
       );
 
       expect(enriched.moves).toHaveLength(0);
-      expect(enriched.admissions).toEqual([
+      expect(enriched.maternalDischargeReviews).toEqual([
         expect.objectContaining({
-          bedId: 'H5C1',
-          patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cuna' }),
+          motherBedId: 'H4C1',
+          suggestedTargetBedId: 'H5C1',
+          newbornEpisodeId: 'NEWBORN',
         }),
       ]);
-      expect(enriched.summary.unchanged).toBe(0);
+      expect(resolved.summary.unchanged).toBe(0);
       expect(applied.record.beds.H4C1).toEqual(createEmptyPatient('H4C1'));
-      expect(applied.record.beds.H5C1).toMatchObject({ clinicalEpisodeId: 'NEWBORN' });
+      expect(applied.record.beds.H5C1).toMatchObject({
+        clinicalEpisodeId: 'NEWBORN',
+        bedMode: 'Cama',
+      });
     });
 
     it('strips a confirmed newborn discharge from a new maternal admission', () => {
@@ -224,13 +230,17 @@ describe('clinicalCribDischargeTransitions', () => {
         [mother, closedWithoutLocation]
       );
 
-      expect(enriched.admissions).toEqual([
+      expect(enriched.maternalDischargeReviews).toEqual([
         expect.objectContaining({
-          bedId: 'H5C1',
-          patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cuna' }),
+          motherBedId: 'H5C1',
+          newbornEpisodeId: 'NEWBORN',
+          newbornHasMedicalEpicrisis: true,
         }),
       ]);
-      expect(applied.record.beds.H5C1).toMatchObject({ clinicalEpisodeId: 'NEWBORN' });
+      expect(applied.record.beds.H5C1).toMatchObject({
+        clinicalEpisodeId: 'NEWBORN',
+        bedMode: 'Cama',
+      });
     });
 
     it('promotes the nested newborn when only the child remains in the snapshot', () => {
@@ -240,13 +250,13 @@ describe('clinicalCribDischargeTransitions', () => {
       const { enriched, applied } = apply(current, [dischargeRow(mother)], [child]);
 
       expect(enriched.conflicts).toHaveLength(0);
-      expect(enriched.admissions).toEqual([
-        expect.objectContaining({
-          bedId: 'H5C1',
-          patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cuna' }),
-        }),
+      expect(enriched.maternalDischargeReviews).toEqual([
+        expect.objectContaining({ motherBedId: 'H5C1', newbornEpisodeId: 'NEWBORN' }),
       ]);
-      expect(applied.record.beds.H5C1).toMatchObject({ clinicalEpisodeId: 'NEWBORN' });
+      expect(applied.record.beds.H5C1).toMatchObject({
+        clinicalEpisodeId: 'NEWBORN',
+        bedMode: 'Cama',
+      });
     });
 
     it('promotes a legacy RUN-bearing newborn when only the child remains visible', () => {
@@ -258,7 +268,7 @@ describe('clinicalCribDischargeTransitions', () => {
       expect(enriched.conflicts).toHaveLength(0);
       expect(applied.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: 'NEWBORN',
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
       });
     });
 

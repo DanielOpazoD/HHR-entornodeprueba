@@ -64,13 +64,25 @@ export const buildDischargeEntries = (
     });
   };
 
-  // A manual discharge undoes the mother together with her crib, so her copy keeps it.
+  // When mother leaves alone, the newborn stays active in the bed, so strip clinicalCrib from
+  // her undo snapshot to prevent duplicating the active newborn on undo. On a joint discharge
+  // ('both'), keep clinicalCrib on the mother's snapshot and always record the newborn row too.
+  const effectiveCribStatus =
+    cribStatus ?? (target === 'both' && status === 'Vivo' ? 'Vivo' : undefined);
   if (target === 'mother' || target === 'both') {
-    recordDischarge(ensurePatientClinicalEpisodeId(patient), false, status);
+    const motherForSnapshot =
+      target === 'mother' && crib?.patientName?.trim()
+        ? { ...patient, clinicalCrib: undefined }
+        : patient;
+    recordDischarge(ensurePatientClinicalEpisodeId(motherForSnapshot), false, status);
   }
 
-  if ((target === 'baby' || target === 'both') && crib?.patientName && cribStatus) {
-    recordDischarge(ensurePatientClinicalEpisodeId(crib), true, cribStatus);
+  if (
+    (target === 'baby' || target === 'both') &&
+    crib?.patientName?.trim() &&
+    effectiveCribStatus
+  ) {
+    recordDischarge(ensurePatientClinicalEpisodeId(crib), true, effectiveCribStatus);
   }
 
   return {

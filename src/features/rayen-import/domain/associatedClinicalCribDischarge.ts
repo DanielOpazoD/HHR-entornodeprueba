@@ -11,6 +11,12 @@ import { recordedOutcomeEpisodeId } from './censusDischargeHistory';
 
 const episodeIdOf = (value: unknown): string => String(value ?? '').trim();
 
+/** Manual or legacy HHR episode IDs never come from Eloísa and cannot be discharged by snapshot absence. */
+export const isLocalSyntheticEpisodeId = (value: unknown): boolean => {
+  const id = episodeIdOf(value);
+  return id.startsWith('ep_') || id.startsWith('legacy_ep_') || id.startsWith('rn_');
+};
+
 /** An already recorded maternal alta can be completed, never duplicated or re-timed. */
 export const recordedMaternalDischarge = (record: DailyRecord, entry: DischargeEntry) => {
   const episode = episodeIdOf(entry.encounterId ?? entry.source?.encounterId);
@@ -114,9 +120,14 @@ export const buildClinicalCribPromotionCandidates = (
   for (const crib of occupiedCribs.values()) {
     if (!crib.parent?.rut) continue;
     const cribEpisode = episodeIdOf(crib.patient.clinicalEpisodeId);
-    // A complete snapshot is authoritative: a missing exact episode is stale local state, not a
-    // newborn that should be promoted into the mother's newly released bed.
-    if (diff.snapshotComplete === true && !activeEpisodes.has(cribEpisode)) continue;
+    // A complete snapshot is authoritative for Eloísa episodes, but local manual/legacy cribs
+    // (`ep_` / `legacy_ep_`) are never in Eloísa and must stay visible for explicit maternal review.
+    if (
+      diff.snapshotComplete === true &&
+      !activeEpisodes.has(cribEpisode) &&
+      !isLocalSyntheticEpisodeId(cribEpisode)
+    )
+      continue;
     const parentMove = diff.moves.find(
       entry =>
         entry.fromBedId === crib.parentBedId &&
@@ -207,6 +218,7 @@ export const attachAssociatedClinicalCribDischarges = (
     if (
       !crib?.patientName?.trim() ||
       !clinicalEpisodeId ||
+      isLocalSyntheticEpisodeId(clinicalEpisodeId) ||
       activeEpisodes.has(clinicalEpisodeId) ||
       reportedEpisodes.has(clinicalEpisodeId)
     ) {

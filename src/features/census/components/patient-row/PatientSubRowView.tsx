@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, Clock, LoaderCircle } from 'lucide-react';
 import { PatientInputCells } from './PatientInputCells';
 import { HospitalizeNewbornModal } from './HospitalizeNewbornModal';
+import { RayenDischargeBadges } from './RayenDischargeBadges';
 import type { PatientSubRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
 import { PatientActionMenu } from '@/features/census/components/patient-row/PatientActionMenu';
@@ -103,6 +104,15 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
                 {daysHospitalized}d
               </span>
             )}
+            <RayenDischargeBadges
+              verification={data.dischargeVerification}
+              patientName={data.patientName}
+              patientRun={data.rut}
+              patientDocumentType={data.documentType}
+              clinicalEpisodeId={data.clinicalEpisodeId || data.dischargeVerification?.encounterId}
+              admissionDate={data.admissionDate}
+              censusDate={currentDateString}
+            />
             {neonatalAlert && (
               <button
                 type="button"

@@ -8,6 +8,7 @@ import type {
   RayenCensusSnapshot,
   RayenEncounter,
 } from '@/features/rayen-import/contracts/rayenSnapshot';
+import { resolveAllMaternalHospitalize } from './clinicalCribDischargePromotion.fixtures';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { resolveClinicalEnrichmentBatchPolicyForRun } from '@/features/rayen-import/domain/clinicalEnrichmentBatchMode';
@@ -148,25 +149,20 @@ describe('clinicalCribSnapshotOmission', () => {
     it('retains and promotes the nested newborn when one snapshot omits it', () => {
       const diff = reconcileCensus(record, snapshot, { reference: REFERENCE });
       const enriched = applyEgresoReport(diff, [motherDischarge], record);
-      const applied = applyCensusImportDiff(record, enriched, {
+      expect(enriched.conflicts).toHaveLength(0);
+      expect(enriched.maternalDischargeReviews).toEqual([
+        expect.objectContaining({ motherBedId: 'H5C1', newbornEpisodeId: 'NEWBORN' }),
+      ]);
+      const resolved = resolveAllMaternalHospitalize(record, enriched, REFERENCE);
+      const applied = applyCensusImportDiff(record, resolved, {
         idFactory: () => 'movement-id',
         now: REFERENCE,
         syncRunId: 'crib-snapshot-omission',
       });
 
-      expect(enriched.conflicts).toHaveLength(0);
-      expect(enriched.admissions).toEqual([
-        expect.objectContaining({
-          bedId: 'H5C1',
-          patient: expect.objectContaining({
-            clinicalEpisodeId: 'NEWBORN',
-            bedMode: 'Cuna',
-          }),
-        }),
-      ]);
       expect(applied.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: 'NEWBORN',
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
       });
     });
 
@@ -186,17 +182,18 @@ describe('clinicalCribSnapshotOmission', () => {
       };
       const diff = reconcileCensus(current, snapshot, { reference: REFERENCE });
       const enriched = applyEgresoReport(diff, [motherDischarge], current);
-      const applied = applyCensusImportDiff(current, enriched, {
+      const resolved = resolveAllMaternalHospitalize(current, enriched, REFERENCE);
+      const applied = applyCensusImportDiff(current, resolved, {
         idFactory: () => 'movement-without-run',
         now: REFERENCE,
         syncRunId: 'crib-without-run',
       });
 
       expect(enriched.conflicts).toHaveLength(0);
-      expect(enriched.summary.unchanged).toBe(0);
+      expect(resolved.summary.unchanged).toBe(0);
       expect(applied.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: 'NEWBORN',
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
         handoffNote: 'Vigilancia neonatal',
       });
     });
@@ -215,17 +212,18 @@ describe('clinicalCribSnapshotOmission', () => {
       const currentSnapshot = { ...snapshot, encounters: [mother, childWithoutRun] };
       const diff = reconcileCensus(current, currentSnapshot, { reference: REFERENCE });
       const enriched = applyEgresoReport(diff, [motherDischarge], current);
-      const applied = applyCensusImportDiff(current, enriched, {
+      const resolved = resolveAllMaternalHospitalize(current, enriched, REFERENCE);
+      const applied = applyCensusImportDiff(current, resolved, {
         idFactory: () => 'movement-by-episode',
         now: REFERENCE,
         syncRunId: 'crib-without-run-by-episode',
       });
 
       expect(enriched.conflicts).toHaveLength(0);
-      expect(enriched.summary.unchanged).toBe(0);
+      expect(resolved.summary.unchanged).toBe(0);
       expect(applied.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: 'NEWBORN',
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
         handoffNote: 'Control térmico',
       });
     });
@@ -238,7 +236,8 @@ describe('clinicalCribSnapshotOmission', () => {
       };
       const diff = reconcileCensus(current, snapshot, { reference: REFERENCE });
       const enriched = applyEgresoReport(diff, [motherDischarge], current);
-      const applied = applyCensusImportDiff(current, enriched, {
+      const resolved = resolveAllMaternalHospitalize(current, enriched, REFERENCE);
+      const applied = applyCensusImportDiff(current, resolved, {
         idFactory: () => 'movement-id',
         now: REFERENCE,
         syncRunId: 'crib-snapshot-omission-after-move',
@@ -246,17 +245,18 @@ describe('clinicalCribSnapshotOmission', () => {
 
       expect(enriched.conflicts).toHaveLength(0);
       expect(enriched.moves).toHaveLength(0);
-      expect(enriched.admissions).toEqual([
+      expect(enriched.maternalDischargeReviews).toEqual([
         expect.objectContaining({
-          bedId: 'H5C1',
-          patient: expect.objectContaining({
-            clinicalEpisodeId: 'NEWBORN',
-            bedMode: 'Cuna',
-          }),
+          motherBedId: 'H4C1',
+          suggestedTargetBedId: 'H5C1',
+          newbornEpisodeId: 'NEWBORN',
         }),
       ]);
       expect(applied.record.beds.H4C1).toEqual(createEmptyPatient('H4C1'));
-      expect(applied.record.beds.H5C1).toMatchObject({ clinicalEpisodeId: 'NEWBORN' });
+      expect(applied.record.beds.H5C1).toMatchObject({
+        clinicalEpisodeId: 'NEWBORN',
+        bedMode: 'Cama',
+      });
     });
   });
 });

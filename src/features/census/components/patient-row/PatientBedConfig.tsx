@@ -9,6 +9,7 @@ import { IsolationBadge } from '@/features/census/components/patient-row/Isolati
 import { RayenDischargeBadges } from '@/features/census/components/patient-row/RayenDischargeBadges';
 import { isCmaConvertedBedReminderActive } from '@/shared/census/censusEmailPreflightPolicy';
 import {
+  isMaternalAwaitingJointDischargeActive,
   isNeonatalHospitalizationReminderActive,
   resolveNeonatalHospitalizationAlert,
 } from '@/shared/census/neonatalHospitalizationPolicy';
@@ -32,6 +33,7 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
 }) => {
   const showCmaBedChangeAlarm = isCmaConvertedBedReminderActive(bed.id, data);
   const showNeonatalBedChangeAlarm = isNeonatalHospitalizationReminderActive(bed.id, data);
+  const showAwaitingJointDischargeBadge = isMaternalAwaitingJointDischargeActive(data);
   const neonatalAlert =
     isCunaMode && !isBlocked
       ? resolveNeonatalHospitalizationAlert(data, new Date(), { censusDate: currentDateString })
@@ -127,6 +129,17 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
           admissionDate={data.admissionDate}
           censusDate={currentDateString}
         />
+
+        {showAwaitingJointDischargeBadge && (
+          <span
+            data-testid="maternal-awaiting-joint-discharge-badge"
+            title="Alta administrativa materna registrada en Gestión de Camas · madre y RN esperan alta conjunta"
+            className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900"
+          >
+            <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+            <span>Alta conjunta</span>
+          </span>
+        )}
 
         {showCmaBedChangeAlarm &&
           (!readOnly && onDismissCmaBedReminder ? (

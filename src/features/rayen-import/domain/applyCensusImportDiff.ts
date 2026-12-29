@@ -143,8 +143,16 @@ export const buildDischarge = (
 });
 
 const matchesAssociatedCrib = (patient: PatientData, entry: DischargeEntry): boolean => {
-  const expectedEpisode = entry.associatedClinicalCrib?.clinicalEpisodeId;
-  return Boolean(expectedEpisode && patient.clinicalCrib?.clinicalEpisodeId === expectedEpisode);
+  const expected = entry.associatedClinicalCrib;
+  const crib = patient.clinicalCrib;
+  if (!expected || !crib?.patientName?.trim()) return false;
+  if (crib.clinicalEpisodeId && expected.clinicalEpisodeId) {
+    return crib.clinicalEpisodeId === expected.clinicalEpisodeId;
+  }
+  return (
+    !crib.clinicalEpisodeId &&
+    crib.patientName.trim().toLocaleUpperCase() === expected.patientName.trim().toLocaleUpperCase()
+  );
 };
 
 export const buildTransfer = (
@@ -300,8 +308,24 @@ export const applyCensusImportDiff = (
     }
     if (subject.clinicalEpisodeId !== undefined && retained.has(subject.clinicalEpisodeId))
       continue;
+    const promotedCrib = entry.promotedClinicalCrib;
+    if (
+      promotedCrib &&
+      promotedCrib.targetBedId !== entry.bedId &&
+      isUnavailableForAdmission(nextBeds[promotedCrib.targetBedId])
+    ) {
+      skipped.push({
+        kind: 'discharge',
+        bedId: entry.bedId,
+        reason: `La cama destino (${promotedCrib.targetBedId}) para hospitalizar al RN dejó de estar disponible.`,
+      });
+      continue;
+    }
     // A reviewed replacement can already occupy this bed. Only vacate the original subject.
     if (nextBeds[entry.bedId] === subject) delete nextBeds[entry.bedId];
+    if (promotedCrib) {
+      nextBeds[promotedCrib.targetBedId] = promotedCrib.patient;
+    }
     // A discharge whose official island day is EARLIER than this census day: the bed is vacated here
     // (the patient really left before today), but its movement record belongs to that previous day —
     // it is filed there by the cross-day writer on confirm, not appended to today.
@@ -318,13 +342,28 @@ export const applyCensusImportDiff = (
         subject.clinicalCrib
       );
       const associatedCrib =
-        !independentCribDeparture && matchesAssociatedCrib(subject, entry)
-          ? subject.clinicalCrib
+        !promotedCrib && !independentCribDeparture && matchesAssociatedCrib(subject, entry)
+          ? {
+              ...subject.clinicalCrib!,
+              ...(entry.associatedClinicalCrib?.clinicalEpisodeId &&
+              !subject.clinicalCrib?.clinicalEpisodeId
+                ? { clinicalEpisodeId: entry.associatedClinicalCrib.clinicalEpisodeId }
+                : {}),
+            }
           : undefined;
-      // The newborn gets its own reversible movement. Keeping it in the mother's originalData too
-      // would make either undo order fail because both rows would try to restore the same crib.
+      const cribStaysActiveSeparately =
+        Boolean(promotedCrib) ||
+        Boolean(
+          subject.clinicalCrib?.clinicalEpisodeId &&
+          effectiveDiff.admissions.some(
+            admission =>
+              admission.patient.clinicalEpisodeId === subject.clinicalCrib?.clinicalEpisodeId
+          )
+        );
+      // The newborn either has its own reversible movement or stays active in its own bed.
+      // Keeping it inside the mother's originalData would duplicate the active newborn on undo.
       const principalSnapshot =
-        associatedCrib || independentCribDeparture
+        associatedCrib || independentCribDeparture || cribStaysActiveSeparately
           ? { ...subject, clinicalCrib: undefined }
           : subject;
       const recordedMother = recordedMaternalDischarge(current, entry);

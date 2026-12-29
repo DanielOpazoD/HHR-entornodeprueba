@@ -1,8 +1,10 @@
+import { REGULAR_BEDS } from '@/constants/beds';
 import { withCensusSummary } from './censusImportDiffFactory';
 import { clinicalCribConflictBeds } from './clinicalCribConflictBeds';
 import { CLINICAL_CRIB_PARENT_BEDS, mapRayenBed } from '../mapping/bedMapping';
 import {
   isEloisaMedicoQuirurgicoService,
+  MATERNAL_AWAITING_JOINT_DISCHARGE_EVIDENCE,
   NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
 } from '@/shared/census/neonatalHospitalizationPolicy';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -12,7 +14,9 @@ import {
   type DischargeEntry,
   type PendingAdministrativeDischargeEntry,
 } from '../contracts/censusImportDiff';
+import type { MaternalDischargeWithActiveCribReview } from '../contracts/maternalDischargeCribReview';
 import type { EgresoReportRow, ReportEgreso } from '../contracts/egresoReport';
+import { reviewApplies } from './reviewReceipt';
 import {
   resolveReportedOccupant,
   reportRowStamp,
@@ -40,7 +44,10 @@ import {
 import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/utils/rutUtils';
 import { selectEligibleEgresoRows, type PromotionCandidate } from './egresoReportEligibility';
 import { dropRedundantUnverifiedReportConflicts } from './redundantReportRowConflicts';
-import { buildClinicalCribPromotionCandidates } from './associatedClinicalCribDischarge';
+import {
+  buildClinicalCribPromotionCandidates,
+  isLocalSyntheticEpisodeId,
+} from './associatedClinicalCribDischarge';
 import { hasIndependentClinicalCribOutcome } from './censusDischargeHistory';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
@@ -117,6 +124,7 @@ export const applyEgresoReport = (
   const principalBedFor = indexPrincipalBeds(diff, occupied);
   const conflictedCribParents = clinicalCribConflictBeds(diff, record);
   const promotedCribs = new Map<string, PromotionCandidate>();
+  const reviewedMaternalParents = new Map<string, PromotionCandidate>();
   const blockedPromotionCribParents = new Set<string>();
   const confirmsPatient = ({ patient, source }: PromotionCandidate) =>
     reportConfirmsEpisode(patient.rut, source?.encounterId ?? patient.clinicalEpisodeId);
@@ -147,9 +155,19 @@ export const applyEgresoReport = (
       if (exactPrincipal?.bedId) blockedPromotionCribParents.add(exactPrincipal.bedId);
       continue;
     }
+    if (exactPrincipal) {
+      const resolution = resolveReportDischarge(reportRow, exactPrincipal);
+      if (resolution.kind === 'alta' && resolution.status === 'Vivo') {
+        reviewedMaternalParents.set(parentBedId, crib);
+      }
+      continue;
+    }
     promotedCribs.set(parentBedId, crib);
   }
-  const promotedCribDocuments = [...promotedCribs.values()].map(crib => crib.patient.rut);
+  const promotedCribDocuments = [
+    ...promotedCribs.values(),
+    ...reviewedMaternalParents.values(),
+  ].map(crib => crib.patient.rut);
   const isPromotedCrib = (rut?: string): boolean =>
     promotedCribDocuments.some(document => isSameDocumentBeforeLetterRule(document, rut));
   const unchangedCribEpisodes = unchangedClinicalCribEpisodes(diff, occupiedCribs);
@@ -185,6 +203,17 @@ export const applyEgresoReport = (
       source: crib.source,
     });
   }
+  const maternalDischargeReviews = new Map<string, MaternalDischargeWithActiveCribReview>();
+  const releasedMaternalDischarges: DischargeEntry[] = [];
+  for (const review of diff.maternalDischargeReviews ?? []) {
+    // If a follow-up pass (e.g. individual Gestión de Camas lookup) now confirms the newborn's
+    // own discharge too, release the held maternal discharge cleanly instead of leaving a stale review.
+    if (reportConfirmsEpisode(review.newborn.rut, review.newbornEpisodeId)) {
+      releasedMaternalDischarges.push(review.maternalDischarge);
+    } else {
+      maternalDischargeReviews.set(review.reviewId, review);
+    }
+  }
   const updates = diff.updates.flatMap(entry => {
     const isCribOnlyUpdate =
       entry.changes.length > 0 &&
@@ -202,7 +231,7 @@ export const applyEgresoReport = (
       return [];
     }
     const removesPromotedCrib =
-      promotedCribs.has(entry.bedId) &&
+      (promotedCribs.has(entry.bedId) || reviewedMaternalParents.has(entry.bedId)) &&
       isPromotedCrib(entry.rut) &&
       entry.changes.some(change => change.field === 'clinicalCrib');
     return removesPromotedCrib ? [] : [entry];
@@ -227,12 +256,12 @@ export const applyEgresoReport = (
     }
     return !(
       entry.bedId !== null &&
-      promotedCribs.has(entry.bedId) &&
+      (promotedCribs.has(entry.bedId) || reviewedMaternalParents.has(entry.bedId)) &&
       isPromotedCrib(entry.rut) &&
       entry.code === 'unconfirmed-principal-bed'
     );
   });
-  const discharges = diff.discharges.filter(notReported);
+  const discharges = [...diff.discharges.filter(notReported), ...releasedMaternalDischarges];
   const reportEgresos: ReportEgreso[] = [];
   let overriddenUnchanged = 0;
   for (const cribEpisode of unchangedCribEpisodes) {
@@ -295,8 +324,117 @@ export const applyEgresoReport = (
       const promotionBedId =
         findPlannedBedByEpisode(diff, activeEpisode) ?? principalBedFor(row.run) ?? current.bedId;
       const promotedCrib = promotedCribs.get(promotionBedId);
+      const reviewedCrib = reviewedMaternalParents.get(promotionBedId);
       const dischargeResolution = resolveReportDischarge(row, current);
       const occupiedCrib = record.beds[current.bedId]?.clinicalCrib;
+      const maternalDischargeEntry: DischargeEntry = {
+        // The report label may already show a later physical placement. Application still targets
+        // the currently occupied HHR bed; its confirmed provisional move was removed above.
+        bedId: current.bedId,
+        rut: record.beds[current.bedId]?.rut || row.run,
+        patientName: current.patientName,
+        ...dischargeResolution,
+        reason: 'administrative-discharge',
+        encounterId: row.encounterId ?? current.clinicalEpisodeId,
+        expectedOccupant: {
+          clinicalEpisodeId: current.clinicalEpisodeId,
+          rut: current.rut ?? row.run,
+          admissionDate: current.admissionDate,
+          admissionTime: current.admissionTime,
+        },
+        verification: CONFIRMED_HOSPITAL_DISCHARGE,
+        ...reportRowStamp(row),
+      };
+      if (
+        reviewedCrib &&
+        dischargeResolution.kind === 'alta' &&
+        dischargeResolution.status === 'Vivo'
+      ) {
+        // If clinician already explicitly chose «Esperan alta conjunta» today, retain mother + RN
+        // quietly without re-prompting until the newborn's own discharge arrives or next day starts.
+        const currentMotherPatient = record.beds[current.bedId];
+        if (
+          currentMotherPatient?.dischargeReview?.evidence ===
+            MATERNAL_AWAITING_JOINT_DISCHARGE_EVIDENCE &&
+          reviewApplies(currentMotherPatient, currentMotherPatient.dischargeReview, record.date)
+        ) {
+          return;
+        }
+        const currentCribOccupant =
+          findOccupiedClinicalCrib(
+            occupiedCribs,
+            reviewedCrib.patient.rut,
+            reviewedCrib.source?.encounterId,
+            promotionBedId
+          )?.patient ?? occupiedCrib;
+        const mergedNewborn = currentCribOccupant
+          ? mergeSyncablePatient(currentCribOccupant, reviewedCrib.patient)
+          : reviewedCrib.patient;
+        const newbornEpisodeId =
+          reviewedCrib.source?.encounterId ||
+          reviewedCrib.patient.clinicalEpisodeId ||
+          mergedNewborn.clinicalEpisodeId ||
+          '';
+        const newbornPending = diff.pendingAdministrativeDischarges.find(
+          entry =>
+            Boolean(newbornEpisodeId) &&
+            (entry.encounterId === newbornEpisodeId ||
+              entry.source?.encounterId === newbornEpisodeId)
+        );
+        const newbornDv = mergedNewborn.dischargeVerification;
+        const newbornHasMedicalEpicrisis = Boolean(
+          reviewedCrib.source?.hasMedicalDischarge ||
+          reviewedCrib.source?.hasNurseDischarge ||
+          newbornPending?.verification.medicalEpicrisis === 'confirmed' ||
+          newbornDv?.medicalEpicrisis === 'confirmed'
+        );
+        const newbornHasNursingEpicrisis = Boolean(
+          reviewedCrib.source?.hasNurseDischarge ||
+          newbornPending?.verification.nursingEpicrisis === 'confirmed' ||
+          newbornDv?.nursingEpicrisis === 'confirmed'
+        );
+        const freeRegularBeds = REGULAR_BEDS.map(bed => bed.id).filter(
+          bedId => bedId === current.bedId || !isUnavailableForAdmission(record.beds[bedId])
+        );
+        const suggestedTargetBedId = freeRegularBeds.includes(promotionBedId)
+          ? promotionBedId
+          : freeRegularBeds.includes(current.bedId)
+            ? current.bedId
+            : (freeRegularBeds[0] ?? current.bedId);
+        const availableBeds = [
+          suggestedTargetBedId,
+          ...freeRegularBeds.filter(bedId => bedId !== suggestedTargetBedId),
+        ];
+        const motherEpisodeId = row.encounterId ?? current.clinicalEpisodeId ?? current.bedId;
+        const reviewId = `${current.bedId}:${motherEpisodeId}`;
+        const unchangedCountDelta =
+          (!hasPlannedPatientIdentity(diff, row.run, activeEpisode) ? 1 : 0) +
+          (unchangedCribEpisodes.has(reviewedCrib.source?.encounterId ?? '') ? 1 : 0);
+        maternalDischargeReviews.set(reviewId, {
+          reviewId,
+          motherBedId: current.bedId,
+          motherEpisodeId,
+          motherName: current.patientName,
+          motherRut: record.beds[current.bedId]?.rut || row.run,
+          maternalDischarge: maternalDischargeEntry,
+          newborn: {
+            ...mergedNewborn,
+            clinicalEpisodeId: newbornEpisodeId || mergedNewborn.clinicalEpisodeId,
+          },
+          newbornEpisodeId,
+          newbornName: mergedNewborn.patientName,
+          ...(reviewedCrib.source ? { newbornSource: reviewedCrib.source } : {}),
+          suggestedTargetBedId,
+          availableBeds,
+          newbornHasMedicalEpicrisis,
+          newbornHasNursingEpicrisis,
+          ...(isLocalSyntheticEpisodeId(newbornEpisodeId) && !reviewedCrib.source
+            ? { isLocalOnlyCrib: true }
+            : {}),
+          ...(unchangedCountDelta > 0 ? { unchangedCountDelta } : {}),
+        });
+        return;
+      }
       if (
         occupiedCrib?.patientName?.trim() &&
         !promotedCrib &&
@@ -318,24 +456,7 @@ export const applyEgresoReport = (
       if (promotedCrib && unchangedCribEpisodes.has(promotedCrib.source?.encounterId ?? '')) {
         overriddenUnchanged += 1;
       }
-      discharges.push({
-        // The report label may already show a later physical placement. Application still targets
-        // the currently occupied HHR bed; its confirmed provisional move was removed above.
-        bedId: current.bedId,
-        rut: record.beds[current.bedId]?.rut || row.run,
-        patientName: current.patientName,
-        ...dischargeResolution,
-        reason: 'administrative-discharge',
-        encounterId: row.encounterId ?? current.clinicalEpisodeId,
-        expectedOccupant: {
-          clinicalEpisodeId: current.clinicalEpisodeId,
-          rut: current.rut ?? row.run,
-          admissionDate: current.admissionDate,
-          admissionTime: current.admissionTime,
-        },
-        verification: CONFIRMED_HOSPITAL_DISCHARGE,
-        ...reportRowStamp(row),
-      });
+      discharges.push(maternalDischargeEntry);
       return;
     }
     if (currentCrib) {
@@ -390,8 +511,9 @@ export const applyEgresoReport = (
     const move = promotedMoveBySource.get(entry.bedId);
     if (!move) return entry;
     const pendingEpisode = entry.encounterId ?? entry.source?.encounterId;
+    const movedCribEpisode = record.beds[move.fromBedId]?.clinicalCrib?.clinicalEpisodeId;
     const samePatient = pendingEpisode
-      ? move.source.encounterId === pendingEpisode
+      ? move.source.encounterId === pendingEpisode || movedCribEpisode === pendingEpisode
       : isSameDocumentBeforeLetterRule(move.rut, entry.rut);
     return samePatient ? { ...entry, bedId: move.toBedId } : entry;
   });
@@ -520,6 +642,7 @@ export const applyEgresoReport = (
         resolvedCribConflictBeds.has(entry.bedId)
       )
   );
+  const finalMaternalReviews = [...maternalDischargeReviews.values()];
   return withCensusSummary(
     {
       ...diff,
@@ -528,6 +651,9 @@ export const applyEgresoReport = (
       moves: releasedBeds.moves,
       discharges: finalDischarges,
       pendingAdministrativeDischarges: relocatedPendingDischarges,
+      ...(finalMaternalReviews.length > 0
+        ? { maternalDischargeReviews: finalMaternalReviews }
+        : {}),
       ...(confirmedCmaConversionBedIds.length > 0 ? { confirmedCmaConversionBedIds } : {}),
       ...(confirmedNeonatalHospitalizations.length > 0
         ? { confirmedNeonatalHospitalizations }

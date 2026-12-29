@@ -9,6 +9,7 @@ import type { PatientData } from '@/types/domain/patient';
  */
 
 import type { NeonatalPlacementReview } from './neonatalPlacementReview';
+import type { MaternalDischargeWithActiveCribReview } from './maternalDischargeCribReview';
 import type { RayenSyncCaseContext, RayenSyncDiagnosticContext } from '@/types/domain/rayenSync';
 
 import type { DischargeData } from '@/types/domain/movements';
@@ -141,6 +142,15 @@ export interface DischargeEntry {
     clinicalEpisodeId: string;
     correctedDay?: string;
   };
+  /**
+   * Atomic newborn placement accompanying an independent maternal discharge: applied in the same
+   * step as the mother's discharge so either both succeed or both skip, and the mother's undo
+   * snapshot never retains the active newborn.
+   */
+  promotedClinicalCrib?: {
+    targetBedId: string;
+    patient: PatientData;
+  };
 }
 
 /** One previous clinical day the sync would touch, with its confirmation policy. */
@@ -246,6 +256,7 @@ export interface CensusImportSummary {
 
 export interface CensusImportDiff {
   neonatalPlacementReviews?: NeonatalPlacementReview[];
+  maternalDischargeReviews?: MaternalDischargeWithActiveCribReview[];
   neonatalSourceChanges?: Array<{
     episodeId: string;
     patientName: string;
