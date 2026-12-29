@@ -191,30 +191,73 @@ describe('syncIncident domain', () => {
     expect(threeWayDrafts[0].incidentId).not.toBe(threeWayDrafts[1].incidentId);
   });
 
-  it('captures skipped ops, unconfirmed historical discharges and apply failures', () => {
+  it('captures skipped admissions/moves with both blocking and incoming patients, plus previousDayEdits omissions', () => {
     const record = makeRecord({
       R1: makePatient({ bedId: 'R1', clinicalEpisodeId: 'ep_r1', patientName: 'Paciente R1' }),
+      H5C1: makePatient({
+        bedId: 'H5C1',
+        clinicalEpisodeId: 'ep_h5',
+        patientName: 'Ocupante H5C1',
+      }),
     });
     const diff = createEmptyCensusImportDiff(true);
-    diff.discharges.push({
-      bedId: 'R1',
-      patientName: 'Paciente R1',
-      rut: '11.111.111-1',
-      encounterId: 'ep_r1',
-      correctedDay: '2026-12-27',
-    } as never);
+    diff.admissions.push({
+      bedId: 'H5C1',
+      isCma: false,
+      patient: makePatient({
+        bedId: 'H5C1',
+        clinicalEpisodeId: 'ep_incoming_h5',
+        patientName: 'Entrante H5C1',
+        rut: '22.222.222-2',
+        pathology: 'Colecistitis aguda',
+      }),
+    });
+    diff.moves.push({
+      fromBedId: 'H6C1',
+      toBedId: 'R1',
+      patientName: 'Trasladado Interno',
+      rut: '33.333.333-3',
+      source: {
+        encounterId: 'ep_moving',
+        run: '33.333.333-3',
+        firstGivenName: 'Trasladado',
+        firstFamilyName: 'Interno',
+        diagnosis: 'Sepsis abdominal',
+        admissionDatetime: '2026-12-26T10:00:00-06:00',
+      } as never,
+    });
+    diff.previousDayEdits = [
+      {
+        day: '2026-12-27',
+        reason: 'discharge-day-correction',
+        patientNames: ['Paciente Historico'],
+        recordExists: true,
+        withinEditingWindow: true,
+        isSigned: true,
+      },
+    ];
 
     const drafts = buildSyncIncidentsFromCommitOutcome({
       runId: 'run-commit',
       record,
       diff,
-      skipped: [{ kind: 'move', bedId: 'R1', reason: 'Cama destino ocupada' }],
-      historicalRequiresFreshCapture: true,
+      skipped: [
+        { kind: 'admission', bedId: 'H5C1', reason: 'Cama ocupada' },
+        { kind: 'move', bedId: 'R1', reason: 'Cama destino ocupada' },
+      ],
+      hasHistoricalFollowUp: true,
     });
     expect(drafts.map(d => d.code)).toEqual([
       'sync-skipped-operation',
+      'sync-skipped-operation',
       'historical-discharge-unconfirmed',
     ]);
+    // Skipped admission captures BOTH blocking occupant and incoming patient.
+    expect(drafts[0].patients.map(p => p.clinicalEpisodeId)).toEqual(['ep_h5', 'ep_incoming_h5']);
+    // Skipped move captures BOTH destination occupant and moving patient.
+    expect(drafts[1].patients.map(p => p.clinicalEpisodeId)).toEqual(['ep_r1', 'ep_moving']);
+    // Unapplied previousDayEdit produces a historical incident even without requires_fresh_capture.
+    expect(drafts[2].patients[0]?.patientName).toBe('Paciente Historico');
     expect(drafts.every(d => d.outcome === 'partial')).toBe(true);
 
     const failure = buildSyncApplyFailureIncident({
@@ -229,7 +272,7 @@ describe('syncIncident domain', () => {
     });
   });
 
-  it('appends linked resolved incidents only for preview conflicts no longer remaining after commit', () => {
+  it('links resolved incidents across runs while keeping still-unresolved conflicts open', () => {
     const record = makeRecord({
       H5C1: makePatient({ bedId: 'H5C1', clinicalEpisodeId: 'ep_a', patientName: 'Paciente A' }),
       H5C2: makePatient({ bedId: 'H5C2', clinicalEpisodeId: 'ep_b', patientName: 'Paciente B' }),
@@ -255,41 +298,60 @@ describe('syncIncident domain', () => {
     );
 
     const previewDrafts = buildSyncIncidentsFromDiff({
-      runId: 'run-resolve',
+      runId: 'run-resolve-1',
       record,
       diff: previewDiff,
     });
-    rememberPreviewSyncIncidents('run-resolve', previewDrafts);
+    rememberPreviewSyncIncidents(previewDrafts);
 
-    // H5C1 was resolved, H5C2 remains in conflict.
-    const resolutions = consumeResolvedSyncIncidents({
-      runId: 'run-resolve',
+    // Run 1 resolves H5C1, while H5C2 remains in conflict.
+    const run1Resolutions = consumeResolvedSyncIncidents({
+      runId: 'run-resolve-1',
+      censusDate: '2026-12-28',
       remainingConflicts: [previewDiff.conflicts[1]],
       skipped: [],
-      historicalRequiresFreshCapture: false,
+      hasHistoricalFollowUp: false,
     });
 
-    expect(resolutions).toHaveLength(1);
-    expect(resolutions[0]).toMatchObject({
+    expect(run1Resolutions).toHaveLength(1);
+    expect(run1Resolutions[0]).toMatchObject({
       code: 'sync-conflict-resolved',
       outcome: 'resolved',
       bedId: 'H5C1',
       resolvesId: previewDrafts[0].incidentId,
     });
-    expect(resolutions[0].incidentId).not.toBe(previewDrafts[0].incidentId);
+    expect(run1Resolutions[0].incidentId).not.toBe(previewDrafts[0].incidentId);
 
-    // Second consumption for the same run yields empty (consumed once).
+    // Run 2 (new runId) finally resolves H5C2 -> still links back to the ORIGINAL run-1 incidentId.
+    const run2Resolutions = consumeResolvedSyncIncidents({
+      runId: 'run-resolve-2',
+      censusDate: '2026-12-28',
+      remainingConflicts: [],
+      skipped: [],
+      hasHistoricalFollowUp: false,
+    });
+    expect(run2Resolutions).toHaveLength(1);
+    expect(run2Resolutions[0]).toMatchObject({
+      runId: 'run-resolve-2',
+      code: 'sync-conflict-resolved',
+      outcome: 'resolved',
+      bedId: 'H5C2',
+      resolvesId: previewDrafts[1].incidentId,
+    });
+
+    // After all open incidents are resolved, subsequent commits produce no duplicate resolutions.
     expect(
       consumeResolvedSyncIncidents({
-        runId: 'run-resolve',
+        runId: 'run-resolve-3',
+        censusDate: '2026-12-28',
         remainingConflicts: [],
         skipped: [],
-        historicalRequiresFreshCapture: false,
+        hasHistoricalFollowUp: false,
       })
     ).toEqual([]);
 
     const manualResolution = buildSyncIncidentResolution({
-      runId: 'run-2',
+      runId: 'run-manual',
       priorIncident: previewDrafts[1],
     });
     expect(manualResolution.resolvesId).toBe(previewDrafts[1].incidentId);

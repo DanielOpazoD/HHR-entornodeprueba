@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn((ref: unknown, ...constraints: unknown[]) => ({ ref, constraints })),
   serverTimestamp: vi.fn(() => ({ __serverTimestamp: true })),
   setDoc: vi.fn(),
+  startAfter: vi.fn((cursor: unknown) => ({ type: 'startAfter', cursor })),
   where: vi.fn((field: string, op: string, value: unknown) => ({
     type: 'where',
     field,
@@ -23,7 +24,11 @@ vi.mock('firebase/firestore', async importOriginal => {
   return { ...actual, ...mocks };
 });
 
-import { listSyncIncidents, recordSyncIncidents } from '@/services/admin/syncIncidentService';
+import {
+  listSyncIncidents,
+  listSyncIncidentsPage,
+  recordSyncIncidents,
+} from '@/services/admin/syncIncidentService';
 
 const sampleDraft: SyncIncidentDraft = {
   incidentId: 'si_0123456789abcdef',
@@ -72,7 +77,7 @@ describe('syncIncidentService', () => {
 
     const result = await recordSyncIncidents([sampleDraft], makeAdapter('nurse_uid'));
 
-    expect(result).toEqual({ recorded: 1, alreadyRecorded: 0, failed: 0 });
+    expect(result).toEqual({ recorded: 1, alreadyRecorded: 0, denied: 0, failed: 0 });
     expect(mocks.doc).toHaveBeenCalledWith(
       { __db: true },
       expect.stringMatching(/\/syncIncidents$/),
@@ -94,7 +99,7 @@ describe('syncIncidentService', () => {
     );
   });
 
-  it('treats duplicate write rejections as idempotent without throwing', async () => {
+  it('separates confirmed already-exists from unconfirmed permission-denied without throwing', async () => {
     mocks.setDoc
       .mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }))
       .mockRejectedValueOnce(Object.assign(new Error('exists'), { code: 'already-exists' }));
@@ -104,24 +109,79 @@ describe('syncIncidentService', () => {
       makeAdapter('nurse_uid')
     );
 
-    expect(result).toEqual({ recorded: 0, alreadyRecorded: 2, failed: 0 });
+    expect(result).toEqual({ recorded: 0, alreadyRecorded: 1, denied: 1, failed: 0 });
   });
 
   it('never throws when unauthenticated, offline, or Firestore fails', async () => {
     const noAuth = await recordSyncIncidents([sampleDraft], makeAdapter(null));
-    expect(noAuth).toEqual({ recorded: 0, alreadyRecorded: 0, failed: 1 });
+    expect(noAuth).toEqual({ recorded: 0, alreadyRecorded: 0, denied: 0, failed: 1 });
 
     const notReady = await recordSyncIncidents(
       [sampleDraft],
       makeAdapter('nurse_uid', Promise.reject(new Error('offline')))
     );
-    expect(notReady).toEqual({ recorded: 0, alreadyRecorded: 0, failed: 1 });
+    expect(notReady).toEqual({ recorded: 0, alreadyRecorded: 0, denied: 0, failed: 1 });
 
     mocks.setDoc.mockRejectedValueOnce(
       Object.assign(new Error('unavailable'), { code: 'unavailable' })
     );
     const unavailable = await recordSyncIncidents([sampleDraft], makeAdapter('nurse_uid'));
-    expect(unavailable).toEqual({ recorded: 0, alreadyRecorded: 0, failed: 1 });
+    expect(unavailable).toEqual({ recorded: 0, alreadyRecorded: 0, denied: 0, failed: 1 });
+  });
+
+  it('paginates across multiple 250-doc pages before filtering and sorting', async () => {
+    const page1Docs = Array.from({ length: 250 }, (_, idx) => ({
+      id: `si_${String(idx).padStart(16, '0')}`,
+      data: () => ({
+        runId: `run-${idx}`,
+        censusDate: '2026-12-27',
+        occurredAt: { toDate: () => new Date('2026-12-27T10:00:00.000Z') },
+        actorUid: 'nurse_1',
+        code: 'occupied-local-bed',
+        outcome: 'blocked',
+        bedId: 'H2C1',
+        bedType: 'MEDIA',
+        patients: [],
+        resolvesId: null,
+      }),
+    }));
+    const page2Docs = [
+      {
+        id: 'si_2222222222222222',
+        data: () => ({
+          runId: 'run-new',
+          censusDate: '2026-12-28',
+          occurredAt: { toDate: () => new Date('2026-12-28T14:00:00.000Z') },
+          actorUid: 'nurse_2',
+          code: 'principal-bed-collision',
+          outcome: 'blocked',
+          bedId: 'H5C1',
+          bedType: 'MEDIA',
+          patients: [sampleDraft.patients[0]],
+          resolvesId: null,
+        }),
+      },
+    ];
+    mocks.getDocs
+      .mockResolvedValueOnce({ docs: page1Docs })
+      .mockResolvedValueOnce({ docs: page2Docs });
+
+    const result = await listSyncIncidentsPage(
+      {
+        fromDate: '2026-12-27',
+        toDate: '2026-12-28',
+        code: 'principal-bed-collision',
+        outcome: 'blocked',
+      },
+      makeRuntime()
+    );
+
+    expect(mocks.getDocs).toHaveBeenCalledTimes(2);
+    expect(mocks.startAfter).toHaveBeenCalledWith(page1Docs[249]);
+    expect(mocks.orderBy).toHaveBeenCalledWith('censusDate', 'desc');
+    expect(result.truncated).toBe(false);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].id).toBe('si_2222222222222222');
   });
 
   it('lists, filters, and sorts incidents newest-first using single-field orderBy', async () => {

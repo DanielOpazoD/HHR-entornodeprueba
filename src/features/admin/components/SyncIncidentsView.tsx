@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw, Search, ShieldAlert } from 'lucide-react';
-import { listSyncIncidents } from '@/services/admin/syncIncidentService';
+import { listSyncIncidentsPage } from '@/services/admin/syncIncidentService';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { downloadBlob } from '@/utils/downloadBlob';
@@ -48,6 +48,8 @@ export const SyncIncidentsView: React.FC = () => {
   const [includeIdentifyingData, setIncludeIdentifyingData] = useState(false);
 
   const [incidents, setIncidents] = useState<SyncIncidentRecord[]>([]);
+  const [loadedRange, setLoadedRange] = useState<{ fromDate: string; toDate: string } | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -55,18 +57,23 @@ export const SyncIncidentsView: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    listSyncIncidents({
+    listSyncIncidentsPage({
       fromDate: fromDate || undefined,
       toDate: toDate || undefined,
     })
-      .then(items => {
+      .then(result => {
         if (cancelled) return;
-        setIncidents(items);
+        setIncidents(result.items);
+        setTruncated(result.truncated);
+        setLoadedRange({ fromDate, toDate });
         setLoadError(null);
         setLoading(false);
       })
       .catch(() => {
         if (cancelled) return;
+        setIncidents([]);
+        setTruncated(false);
+        setLoadedRange(null);
         setLoadError('No se pudo cargar el registro documental de incidentes de sincronización.');
         setLoading(false);
       });
@@ -78,18 +85,24 @@ export const SyncIncidentsView: React.FC = () => {
   const handleRefresh = () => {
     setLoading(true);
     setLoadError(null);
+    setLoadedRange(null);
+    setTruncated(false);
     setReloadToken(current => current + 1);
   };
 
   const handleFromDateChange = (next: string) => {
     setLoading(true);
     setLoadError(null);
+    setLoadedRange(null);
+    setTruncated(false);
     setFromDate(next);
   };
 
   const handleToDateChange = (next: string) => {
     setLoading(true);
     setLoadError(null);
+    setLoadedRange(null);
+    setTruncated(false);
     setToDate(next);
   };
 
@@ -129,8 +142,11 @@ export const SyncIncidentsView: React.FC = () => {
     [filtered]
   );
 
+  const canExport =
+    !exporting && !loading && !loadError && loadedRange !== null && filtered.length > 0;
+
   const handleExport = async () => {
-    if (exporting || filtered.length === 0) return;
+    if (!canExport || !loadedRange) return;
     setExporting(true);
     setLoadError(null);
     try {
@@ -143,7 +159,7 @@ export const SyncIncidentsView: React.FC = () => {
       });
       downloadBlob(
         blob,
-        `incidentes-sincronizacion-${fromDate || 'inicio'}-a-${toDate || today}.xlsx`
+        `incidentes-sincronizacion-${loadedRange.fromDate || 'inicio'}-a-${loadedRange.toDate || today}.xlsx`
       );
     } catch {
       setLoadError('No se pudo exportar el archivo Excel de incidentes de sincronización.');
@@ -178,7 +194,7 @@ export const SyncIncidentsView: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleExport()}
-            disabled={exporting || filtered.length === 0}
+            disabled={!canExport}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             <Download size={13} />
@@ -277,6 +293,16 @@ export const SyncIncidentsView: React.FC = () => {
           Resueltos: {counts.resolved}
         </span>
       </div>
+
+      {truncated && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+        >
+          Se alcanzó el tope de lectura para este rango. Acota las fechas para revisar y exportar la
+          totalidad de los incidentes.
+        </div>
+      )}
 
       {loadError && (
         <div

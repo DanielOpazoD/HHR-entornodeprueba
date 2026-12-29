@@ -312,19 +312,91 @@ export const buildSyncIncidentsFromDiff = ({
   return drafts;
 };
 
-/** Builds documentary drafts for skipped operations or unconfirmed historical discharges. */
+const patientsForSkippedOp = (
+  item: SkippedOp,
+  record: DailyRecord,
+  diff: CensusImportDiff | null | undefined
+): SyncIncidentPatient[] => {
+  const bed = item.bedId ? record.beds?.[item.bedId] : undefined;
+  const currentOccupant = patientSnapshot('current', bed?.patientName?.trim() ? bed : undefined);
+  const currentCrib = patientSnapshot(
+    'crib',
+    bed?.clinicalCrib?.patientName?.trim() ? bed.clinicalCrib : undefined
+  );
+  const affected: Array<SyncIncidentPatient | null> = [];
+
+  if (item.kind === 'admission') {
+    const match = (diff?.admissions ?? []).find(entry => entry.bedId === item.bedId);
+    if (match) {
+      affected.push(
+        patientSnapshot('incoming', match.patient) ?? encounterSnapshot('incoming', match.source)
+      );
+    }
+  } else if (item.kind === 'move') {
+    const match = (diff?.moves ?? []).find(
+      entry => entry.toBedId === item.bedId || entry.fromBedId === item.bedId
+    );
+    if (match) {
+      const sourceBed = record.beds?.[match.fromBedId];
+      affected.push(
+        encounterSnapshot('incoming', match.source, {
+          patientName: match.patientName,
+          rut: match.rut,
+        }) ?? patientSnapshot('incoming', sourceBed?.patientName?.trim() ? sourceBed : undefined)
+      );
+    }
+  } else if (item.kind === 'update') {
+    const match = (diff?.updates ?? []).find(entry => entry.bedId === item.bedId);
+    if (match) {
+      affected.push(
+        patientSnapshot('incoming', match.patient) ??
+          encounterSnapshot('incoming', match.source, {
+            patientName: match.patientName,
+            rut: match.rut,
+          })
+      );
+    }
+  } else if (item.kind === 'discharge') {
+    const match = (diff?.discharges ?? []).find(entry => entry.bedId === item.bedId);
+    if (match) {
+      affected.push(
+        encounterSnapshot('current', match.source, {
+          clinicalEpisodeId: match.encounterId,
+          patientName: match.patientName,
+          rut: match.rut,
+        })
+      );
+    }
+  } else if (item.kind === 'bed-collision') {
+    for (const conflict of (diff?.conflicts ?? []).filter(c => c.bedId === item.bedId)) {
+      affected.push(
+        conflict.blockedAdmission?.patient
+          ? patientSnapshot('incoming', conflict.blockedAdmission.patient)
+          : encounterSnapshot('incoming', conflict.source, {
+              clinicalEpisodeId: conflict.clinicalEpisodeId,
+              patientName: conflict.patientName,
+              rut: conflict.rut,
+            })
+      );
+    }
+  }
+
+  return dedupePatients([currentOccupant, ...affected, currentCrib]);
+};
+
+/** Builds documentary drafts for skipped operations or unconfirmed/omitted historical follow-ups. */
 export const buildSyncIncidentsFromCommitOutcome = ({
   runId,
   record,
   diff,
   skipped,
-  historicalRequiresFreshCapture,
+  hasHistoricalFollowUp,
 }: {
   runId: string;
   record: DailyRecord | null | undefined;
   diff: CensusImportDiff | null | undefined;
   skipped: readonly SkippedOp[] | null | undefined;
-  historicalRequiresFreshCapture: boolean;
+  hasHistoricalFollowUp: boolean;
 }): SyncIncidentDraft[] => {
   if (!runId?.trim() || !record?.date || !ISO_DATE_RE.test(record.date)) return [];
   const drafts = buildSyncIncidentsFromDiff({ runId, record, diff, outcome: 'partial' });
@@ -339,14 +411,7 @@ export const buildSyncIncidentsFromCommitOutcome = ({
 
   (skipped ?? []).forEach((item, index) => {
     const bedId = truncateOrNull(item.bedId, 40);
-    const bed = bedId ? record.beds?.[bedId] : undefined;
-    const patients = dedupePatients([
-      patientSnapshot('current', bed?.patientName?.trim() ? bed : undefined),
-      patientSnapshot(
-        'crib',
-        bed?.clinicalCrib?.patientName?.trim() ? bed.clinicalCrib : undefined
-      ),
-    ]);
+    const patients = patientsForSkippedOp(item, record, diff);
     push(
       splitIntoIncidentDocs(
         {
@@ -364,44 +429,115 @@ export const buildSyncIncidentsFromCommitOutcome = ({
     );
   });
 
-  if (historicalRequiresFreshCapture) {
-    const historicalEntries = (diff?.discharges ?? []).filter(entry =>
+  if (hasHistoricalFollowUp) {
+    const historicalDischarges = (diff?.discharges ?? []).filter(entry =>
       Boolean(entry.correctedDay && entry.correctedDay < record.date)
     );
-    if (historicalEntries.length > 0) {
-      historicalEntries.forEach((entry, index) => {
-        const bed = record.beds?.[entry.bedId];
-        const patients = dedupePatients([
-          patientSnapshot('current', bed?.patientName?.trim() ? bed : undefined) ?? {
-            role: 'current',
-            clinicalEpisodeId: truncateOrNull(entry.encounterId, 100),
-            patientName: truncateOrNull(entry.patientName, 200),
-            rut: truncateOrNull(entry.rut, 64),
-            diagnosis: null,
-            admissionDate: isoDateOrNull(entry.expectedOccupant?.admissionDate),
+    const previousDayEdits = (diff?.previousDayEdits ?? []).filter(
+      edit => !edit.automaticNightAdmission
+    );
+    let recordedAnyHistorical = false;
+
+    historicalDischarges.forEach((entry, index) => {
+      recordedAnyHistorical = true;
+      const bed = record.beds?.[entry.bedId];
+      const patients = dedupePatients([
+        patientSnapshot('current', bed?.patientName?.trim() ? bed : undefined) ?? {
+          role: 'current',
+          clinicalEpisodeId: truncateOrNull(entry.encounterId, 100),
+          patientName: truncateOrNull(entry.patientName, 200),
+          rut: truncateOrNull(entry.rut, 64),
+          diagnosis: null,
+          admissionDate: isoDateOrNull(entry.expectedOccupant?.admissionDate),
+        },
+        patientSnapshot(
+          'crib',
+          bed?.clinicalCrib?.patientName?.trim() ? bed.clinicalCrib : undefined
+        ),
+      ]);
+      push(
+        splitIntoIncidentDocs(
+          {
+            runId: runId.slice(0, 100),
+            censusDate: record.date,
+            code: 'historical-discharge-unconfirmed',
+            outcome: 'partial',
+            bedId: truncateOrNull(entry.bedId, 40),
+            bedType: resolveSyncIncidentBedType(entry.bedId),
+            resolvesId: null,
           },
-          patientSnapshot(
-            'crib',
-            bed?.clinicalCrib?.patientName?.trim() ? bed.clinicalCrib : undefined
-          ),
-        ]);
-        push(
-          splitIntoIncidentDocs(
-            {
-              runId: runId.slice(0, 100),
-              censusDate: record.date,
-              code: 'historical-discharge-unconfirmed',
-              outcome: 'partial',
-              bedId: truncateOrNull(entry.bedId, 40),
-              bedType: resolveSyncIncidentBedType(entry.bedId),
-              resolvesId: null,
-            },
-            patients,
-            `hist:${index}`
-          )
-        );
+          patients,
+          `hist:${index}`
+        )
+      );
+    });
+
+    if (!recordedAnyHistorical && previousDayEdits.length > 0) {
+      previousDayEdits.forEach((edit, editIndex) => {
+        const subjects = edit.admissionSubjects ?? [];
+        if (subjects.length > 0) {
+          subjects.forEach((subject, subjectIndex) => {
+            recordedAnyHistorical = true;
+            const bed = record.beds?.[subject.bedId];
+            const role: SyncIncidentPatientRole =
+              subject.kind === 'clinical-crib' ? 'crib' : 'incoming';
+            const patient = patientSnapshot(
+              role,
+              subject.kind === 'clinical-crib' ? bed?.clinicalCrib : bed
+            ) ?? {
+              role,
+              clinicalEpisodeId: truncateOrNull(subject.clinicalEpisodeId, 100),
+              patientName: truncateOrNull(edit.patientNames[subjectIndex], 200),
+              rut: truncateOrNull(subject.rut, 64),
+              diagnosis: null,
+              admissionDate: isoDateOrNull(edit.day),
+            };
+            push(
+              splitIntoIncidentDocs(
+                {
+                  runId: runId.slice(0, 100),
+                  censusDate: record.date,
+                  code: 'historical-discharge-unconfirmed',
+                  outcome: 'partial',
+                  bedId: truncateOrNull(subject.bedId, 40),
+                  bedType: resolveSyncIncidentBedType(subject.bedId),
+                  resolvesId: null,
+                },
+                [patient],
+                `hist-edit:${editIndex}:${subjectIndex}`
+              )
+            );
+          });
+        } else {
+          recordedAnyHistorical = true;
+          const patients: SyncIncidentPatient[] = edit.patientNames.filter(Boolean).map(name => ({
+            role: 'current',
+            clinicalEpisodeId: null,
+            patientName: truncateOrNull(name, 200),
+            rut: null,
+            diagnosis: null,
+            admissionDate: isoDateOrNull(edit.day),
+          }));
+          push(
+            splitIntoIncidentDocs(
+              {
+                runId: runId.slice(0, 100),
+                censusDate: record.date,
+                code: 'historical-discharge-unconfirmed',
+                outcome: 'partial',
+                bedId: null,
+                bedType: null,
+                resolvesId: null,
+              },
+              patients,
+              `hist-edit:${edit.day}:${editIndex}`
+            )
+          );
+        }
       });
-    } else {
+    }
+
+    if (!recordedAnyHistorical) {
       push(
         splitIntoIncidentDocs(
           {
@@ -483,44 +619,56 @@ export const buildSyncIncidentResolution = ({
   resolvesId: priorIncident.incidentId,
 });
 
-const MAX_REMEMBERED_PREVIEW_RUNS = 10;
-const previewIncidentsByRun = new Map<string, SyncIncidentDraft[]>();
+const MAX_REMEMBERED_DATES = 10;
+const MAX_OPEN_INCIDENTS_PER_DATE = 64;
+const openIncidentsByDate = new Map<string, Map<string, SyncIncidentDraft>>();
 
-/** Remembers preview-stage incidents for one run so resolved items can append linked resolution docs. */
-export const rememberPreviewSyncIncidents = (
-  runId: string,
-  drafts: readonly SyncIncidentDraft[]
-): void => {
-  if (!runId.trim() || drafts.length === 0) return;
-  const existing = previewIncidentsByRun.get(runId) ?? [];
-  const byId = new Map(existing.map(item => [item.incidentId, item]));
+const openIncidentSlotKey = (draft: SyncIncidentDraft): string =>
+  `${draft.bedId ?? ''}|${draft.code}`;
+
+/**
+ * Remembers unresolved incidents keyed by censusDate (not only runId) so a conflict that survives
+ * one run and is resolved in a later run still emits a `'resolved'` entry linked to the original
+ * incidentId.
+ */
+export const rememberPreviewSyncIncidents = (drafts: readonly SyncIncidentDraft[]): void => {
   for (const draft of drafts) {
-    byId.set(draft.incidentId, draft);
+    if (draft.outcome === 'resolved' || !ISO_DATE_RE.test(draft.censusDate)) continue;
+    let bySlot = openIncidentsByDate.get(draft.censusDate);
+    if (!bySlot) {
+      bySlot = new Map<string, SyncIncidentDraft>();
+      openIncidentsByDate.set(draft.censusDate, bySlot);
+    } else {
+      openIncidentsByDate.delete(draft.censusDate);
+      openIncidentsByDate.set(draft.censusDate, bySlot);
+    }
+    const slot = openIncidentSlotKey(draft);
+    if (!bySlot.has(slot) && bySlot.size < MAX_OPEN_INCIDENTS_PER_DATE) {
+      bySlot.set(slot, draft);
+    }
   }
-  previewIncidentsByRun.delete(runId);
-  previewIncidentsByRun.set(runId, [...byId.values()]);
-  while (previewIncidentsByRun.size > MAX_REMEMBERED_PREVIEW_RUNS) {
-    const oldestKey = previewIncidentsByRun.keys().next().value;
-    if (oldestKey === undefined) break;
-    previewIncidentsByRun.delete(oldestKey);
+  while (openIncidentsByDate.size > MAX_REMEMBERED_DATES) {
+    const oldestDate = openIncidentsByDate.keys().next().value;
+    if (oldestDate === undefined) break;
+    openIncidentsByDate.delete(oldestDate);
   }
 };
 
-export const clearPreviewSyncIncidents = (runId?: string): void => {
-  if (runId === undefined) {
-    previewIncidentsByRun.clear();
+export const clearPreviewSyncIncidents = (censusDate?: string): void => {
+  if (censusDate === undefined) {
+    openIncidentsByDate.clear();
     return;
   }
-  previewIncidentsByRun.delete(runId);
+  openIncidentsByDate.delete(censusDate);
 };
 
 const isPriorIncidentStillUnresolved = (
   prior: SyncIncidentDraft,
   remainingConflicts: readonly ConflictEntry[],
   skipped: readonly SkippedOp[],
-  historicalRequiresFreshCapture: boolean
+  hasHistoricalFollowUp: boolean
 ): boolean => {
-  if (prior.code === 'historical-discharge-unconfirmed' && historicalRequiresFreshCapture) {
+  if (prior.code === 'historical-discharge-unconfirmed' && hasHistoricalFollowUp) {
     return true;
   }
   if (prior.bedId) {
@@ -531,32 +679,36 @@ const isPriorIncidentStillUnresolved = (
 };
 
 /**
- * Consumes remembered preview incidents for `runId` and returns append-only `'resolved'` drafts
- * for every prior incident whose conflict/skip no longer persists after structural commit.
+ * Checks open incidents remembered for `censusDate`: removes only those no longer present in
+ * `remainingConflicts`/`skipped`/historical follow-ups and emits append-only `'resolved'` drafts
+ * linked to each original incidentId, while keeping still-unresolved incidents open for later runs.
  */
 export const consumeResolvedSyncIncidents = ({
   runId,
+  censusDate,
   remainingConflicts,
   skipped,
-  historicalRequiresFreshCapture,
+  hasHistoricalFollowUp,
 }: {
   runId: string;
+  censusDate: string;
   remainingConflicts: readonly ConflictEntry[];
   skipped: readonly SkippedOp[];
-  historicalRequiresFreshCapture: boolean;
+  hasHistoricalFollowUp: boolean;
 }): SyncIncidentDraft[] => {
-  const remembered = previewIncidentsByRun.get(runId);
-  previewIncidentsByRun.delete(runId);
-  if (!remembered || remembered.length === 0) return [];
-  return remembered
-    .filter(
-      prior =>
-        !isPriorIncidentStillUnresolved(
-          prior,
-          remainingConflicts,
-          skipped,
-          historicalRequiresFreshCapture
-        )
-    )
-    .map(priorIncident => buildSyncIncidentResolution({ runId, priorIncident }));
+  const bySlot = openIncidentsByDate.get(censusDate);
+  if (!bySlot || bySlot.size === 0) return [];
+  const resolutions: SyncIncidentDraft[] = [];
+  for (const [slot, prior] of [...bySlot.entries()]) {
+    if (
+      !isPriorIncidentStillUnresolved(prior, remainingConflicts, skipped, hasHistoricalFollowUp)
+    ) {
+      resolutions.push(buildSyncIncidentResolution({ runId, priorIncident: prior }));
+      bySlot.delete(slot);
+    }
+  }
+  if (bySlot.size === 0) {
+    openIncidentsByDate.delete(censusDate);
+  }
+  return resolutions;
 };

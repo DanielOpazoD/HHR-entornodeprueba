@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SyncIncidentRecord } from '@/types/domain/syncIncident';
 
 const serviceMocks = vi.hoisted(() => ({
-  listSyncIncidents: vi.fn(),
+  listSyncIncidentsPage: vi.fn(),
   generateSyncIncidentsWorkbook: vi.fn(),
   downloadBlob: vi.fn(),
 }));
 
 vi.mock('@/services/admin/syncIncidentService', () => ({
-  listSyncIncidents: serviceMocks.listSyncIncidents,
+  listSyncIncidentsPage: serviceMocks.listSyncIncidentsPage,
 }));
 
 vi.mock('@/features/admin/services/syncIncidentsWorkbook', () => ({
@@ -88,7 +88,10 @@ describe('SyncIncidentsView', () => {
   });
 
   it('renders incidents, filters by category/outcome/search, and shows resolvesId linkage', async () => {
-    serviceMocks.listSyncIncidents.mockResolvedValueOnce(sampleIncidents);
+    serviceMocks.listSyncIncidentsPage.mockResolvedValueOnce({
+      items: sampleIncidents,
+      truncated: false,
+    });
     const user = userEvent.setup();
 
     render(<SyncIncidentsView />);
@@ -107,20 +110,32 @@ describe('SyncIncidentsView', () => {
     expect(screen.getByText('Paciente Dos')).toBeInTheDocument();
   });
 
-  it('displays an explicit alert when loading incidents fails', async () => {
-    serviceMocks.listSyncIncidents.mockRejectedValueOnce(new Error('network-error'));
+  it('displays an explicit alert and disables export when loading a new range fails', async () => {
+    serviceMocks.listSyncIncidentsPage
+      .mockResolvedValueOnce({ items: sampleIncidents, truncated: true })
+      .mockRejectedValueOnce(new Error('network-error'));
+    const user = userEvent.setup();
 
     render(<SyncIncidentsView />);
+
+    await waitFor(() => expect(screen.getByText('Paciente Dos')).toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent(/tope de lectura/i);
+
+    await user.click(screen.getByRole('button', { name: /Actualizar/i }));
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
         /No se pudo cargar el registro documental/i
       )
     );
+    expect(screen.getByRole('button', { name: /Exportar Excel/i })).toBeDisabled();
   });
 
   it('exports Excel masked by default and respects the identifying-data checkbox', async () => {
-    serviceMocks.listSyncIncidents.mockResolvedValueOnce(sampleIncidents);
+    serviceMocks.listSyncIncidentsPage.mockResolvedValueOnce({
+      items: sampleIncidents,
+      truncated: false,
+    });
     const user = userEvent.setup();
 
     render(<SyncIncidentsView />);

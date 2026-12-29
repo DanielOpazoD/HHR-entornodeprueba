@@ -7,7 +7,9 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   where,
+  type DocumentSnapshot,
   type QueryConstraint,
 } from 'firebase/firestore';
 import { getHospitalPath, HOSPITAL_COLLECTIONS } from '@/constants/firestorePaths';
@@ -38,18 +40,17 @@ const syncIncidentsPath = (): string =>
 const ALLOWED_CODES = new Set<string>(SYNC_INCIDENT_CODES);
 const ALLOWED_OUTCOMES = new Set<string>(SYNC_INCIDENT_OUTCOMES);
 const ALLOWED_ROLES = new Set<string>(SYNC_INCIDENT_PATIENT_ROLES);
-const DEFAULT_QUERY_LIMIT = 250;
+const PAGE_SIZE = 250;
+const MAX_RANGE_RESULTS = 2500;
 
 export interface RecordSyncIncidentsResult {
   recorded: number;
   alreadyRecorded: number;
+  denied: number;
   failed: number;
 }
 
-const isDuplicateWriteRejection = (error: unknown): boolean => {
-  const code = (error as { code?: string } | null)?.code ?? '';
-  return code === 'permission-denied' || code === 'already-exists';
-};
+const errorCodeOf = (error: unknown): string => (error as { code?: string } | null)?.code ?? '';
 
 const toIsoInstant = (value: unknown): string | null => {
   if (typeof value === 'string') return value;
@@ -104,26 +105,27 @@ export const recordSyncIncidents = async (
   drafts: readonly SyncIncidentDraft[],
   adapter: FirebaseConfigRuntimeAdapter = defaultFirebaseConfigRuntimeAdapter
 ): Promise<RecordSyncIncidentsResult> => {
-  if (drafts.length === 0) return { recorded: 0, alreadyRecorded: 0, failed: 0 };
+  if (drafts.length === 0) return { recorded: 0, alreadyRecorded: 0, denied: 0, failed: 0 };
   if (
     typeof window !== 'undefined' &&
     isE2ERuntimeEnabled() &&
     import.meta.env?.VITE_E2E_MODE === 'true'
   ) {
-    return { recorded: drafts.length, alreadyRecorded: 0, failed: 0 };
+    return { recorded: drafts.length, alreadyRecorded: 0, denied: 0, failed: 0 };
   }
   try {
     await adapter.readyFirestore;
   } catch {
-    return { recorded: 0, alreadyRecorded: 0, failed: drafts.length };
+    return { recorded: 0, alreadyRecorded: 0, denied: 0, failed: drafts.length };
   }
   const actorUid = adapter.getAuth().currentUser?.uid;
-  if (!actorUid) return { recorded: 0, alreadyRecorded: 0, failed: drafts.length };
+  if (!actorUid) return { recorded: 0, alreadyRecorded: 0, denied: 0, failed: drafts.length };
   const db = adapter.getDb();
   const basePath = syncIncidentsPath();
 
   let recorded = 0;
   let alreadyRecorded = 0;
+  let denied = 0;
   let failed = 0;
 
   await Promise.all(
@@ -143,8 +145,12 @@ export const recordSyncIncidents = async (
         });
         recorded += 1;
       } catch (error) {
-        if (isDuplicateWriteRejection(error)) {
+        const code = errorCodeOf(error);
+        if (code === 'already-exists') {
           alreadyRecorded += 1;
+        } else if (code === 'permission-denied') {
+          // Cannot distinguish duplicate overwrite from expired session/rule failure without an extra admin read.
+          denied += 1;
         } else {
           failed += 1;
         }
@@ -152,7 +158,7 @@ export const recordSyncIncidents = async (
     })
   );
 
-  return { recorded, alreadyRecorded, failed };
+  return { recorded, alreadyRecorded, denied, failed };
 };
 
 export interface SyncIncidentQueryFilters {
@@ -163,33 +169,71 @@ export interface SyncIncidentQueryFilters {
   maxResults?: number;
 }
 
+export interface SyncIncidentListResult {
+  items: SyncIncidentRecord[];
+  truncated: boolean;
+}
+
 /**
  * Admin query for documentary sync incidents.
+ * Paginates through the full requested range before applying category/outcome filters so reports
+ * and exports never silently miss incidents beyond 250 documents.
  * Throws on Firestore read failure so the UI displays an explicit error state instead of fake empty data.
  */
-export const listSyncIncidents = async (
+export const listSyncIncidentsPage = async (
   filters: SyncIncidentQueryFilters = {},
   runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
-): Promise<SyncIncidentRecord[]> => {
+): Promise<SyncIncidentListResult> => {
   await ensureFirestoreRuntimeReady(runtime);
-  const constraints: QueryConstraint[] = [];
-  if (filters.fromDate) constraints.push(where('censusDate', '>=', filters.fromDate));
-  if (filters.toDate) constraints.push(where('censusDate', '<=', filters.toDate));
+  const baseConstraints: QueryConstraint[] = [];
+  if (filters.fromDate) baseConstraints.push(where('censusDate', '>=', filters.fromDate));
+  if (filters.toDate) baseConstraints.push(where('censusDate', '<=', filters.toDate));
   // Single-field ordering avoids composite index requirements; refine newest-first order in memory.
-  constraints.push(
+  baseConstraints.push(
     orderBy(filters.fromDate || filters.toDate ? 'censusDate' : 'occurredAt', 'desc')
   );
-  constraints.push(limit(filters.maxResults ?? DEFAULT_QUERY_LIMIT));
 
-  const snapshot = await getDocs(
-    query(collection(runtime.getDb(), syncIncidentsPath()), ...constraints)
-  );
-  return snapshot.docs
-    .map(document => parseIncidentDoc(document.id, document.data() as Record<string, unknown>))
-    .filter((item): item is SyncIncidentRecord => item !== null)
+  const ceiling = Math.max(1, filters.maxResults ?? MAX_RANGE_RESULTS);
+  const collectionRef = collection(runtime.getDb(), syncIncidentsPath());
+  const rawRecords: SyncIncidentRecord[] = [];
+  let cursor: DocumentSnapshot | null = null;
+  let truncated = false;
+
+  while (rawRecords.length < ceiling) {
+    const remaining = ceiling - rawRecords.length;
+    const batchLimit = Math.min(PAGE_SIZE, remaining);
+    const pageConstraints: QueryConstraint[] = [
+      ...baseConstraints,
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(batchLimit),
+    ];
+    const snapshot = await getDocs(query(collectionRef, ...pageConstraints));
+    for (const document of snapshot.docs) {
+      const parsed = parseIncidentDoc(document.id, document.data() as Record<string, unknown>);
+      if (parsed) rawRecords.push(parsed);
+    }
+    if (snapshot.docs.length < batchLimit) {
+      break;
+    }
+    cursor = snapshot.docs[snapshot.docs.length - 1] ?? null;
+    if (!cursor) break;
+    if (rawRecords.length >= ceiling) {
+      truncated = true;
+      break;
+    }
+  }
+
+  const items = rawRecords
     .filter(item => (!filters.code ? true : item.code === filters.code))
     .filter(item => (!filters.outcome ? true : item.outcome === filters.outcome))
     .sort((left, right) =>
       (right.occurredAt ?? right.censusDate).localeCompare(left.occurredAt ?? left.censusDate)
     );
+
+  return { items, truncated };
 };
+
+export const listSyncIncidents = async (
+  filters: SyncIncidentQueryFilters = {},
+  runtime: FirestoreServiceRuntimePort = defaultFirestoreServiceRuntime
+): Promise<SyncIncidentRecord[]> => (await listSyncIncidentsPage(filters, runtime)).items;

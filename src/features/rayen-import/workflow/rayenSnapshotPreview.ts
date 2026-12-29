@@ -212,7 +212,7 @@ export const createRayenSnapshotPreview =
         diff,
         outcome: 'blocked',
       });
-      rememberPreviewSyncIncidents(run.id, incidentDrafts);
+      rememberPreviewSyncIncidents(incidentDrafts);
       void recordSyncIncidents(incidentDrafts).catch(() => undefined);
     }
     const canSyncAutomatically = canSyncWithoutMovementConfirmation(diff);

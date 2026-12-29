@@ -25,7 +25,6 @@ import {
   buildSyncApplyFailureIncident,
   buildSyncIncidentsFromCommitOutcome,
   buildSyncIncidentsFromDiff,
-  clearPreviewSyncIncidents,
   consumeResolvedSyncIncidents,
   rememberPreviewSyncIncidents,
 } from '../domain/syncIncident';
@@ -202,19 +201,28 @@ export const persistRayenStructureThenClinical = async ({
       }
       transition({ type: 'syncing_clinical' });
     }
+    const commitRecord = outcome.result?.record ?? plan?.base;
+    const hasHistoricalFollowUp =
+      outcome.commit?.hasHistoricalFollowUp ?? outcome.kind === 'requires_fresh_capture';
     const commitIncidents = buildSyncIncidentsFromCommitOutcome({
       runId,
-      record: outcome.result?.record ?? plan?.base,
+      record: commitRecord,
       diff: outcome.commit?.diff,
       skipped: outcome.result?.skipped ?? [],
-      historicalRequiresFreshCapture: outcome.kind === 'requires_fresh_capture',
+      hasHistoricalFollowUp,
     });
-    const resolvedIncidents = consumeResolvedSyncIncidents({
-      runId,
-      remainingConflicts: outcome.commit?.diff?.conflicts ?? [],
-      skipped: outcome.result?.skipped ?? [],
-      historicalRequiresFreshCapture: outcome.kind === 'requires_fresh_capture',
-    });
+    const resolvedIncidents = commitRecord?.date
+      ? consumeResolvedSyncIncidents({
+          runId,
+          censusDate: commitRecord.date,
+          remainingConflicts: outcome.commit?.diff?.conflicts ?? [],
+          skipped: outcome.result?.skipped ?? [],
+          hasHistoricalFollowUp,
+        })
+      : [];
+    if (commitIncidents.length > 0) {
+      rememberPreviewSyncIncidents(commitIncidents);
+    }
     const recordedIncidents = [...commitIncidents, ...resolvedIncidents];
     if (recordedIncidents.length > 0) {
       void recordSyncIncidents(recordedIncidents).catch(() => undefined);
@@ -248,7 +256,7 @@ export const persistRayenStructureThenClinical = async ({
           diff: error.replannedDiff,
           outcome: 'blocked',
         });
-        rememberPreviewSyncIncidents(runId, replannedIncidents);
+        rememberPreviewSyncIncidents(replannedIncidents);
         void recordSyncIncidents(replannedIncidents).catch(() => undefined);
       }
       setState(previous => ({
@@ -261,7 +269,6 @@ export const persistRayenStructureThenClinical = async ({
       }));
       return;
     }
-    clearPreviewSyncIncidents(runId);
     transition({ type: 'failed' });
     // The classified cause is what separates «the session lost permission» from «the server
     // refused» in the history; a committed structure keeps its error out of the apply evidence.
