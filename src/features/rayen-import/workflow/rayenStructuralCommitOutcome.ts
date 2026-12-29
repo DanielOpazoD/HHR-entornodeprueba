@@ -25,6 +25,7 @@ export const summarizeRayenStructuralCommit = (
     structuralConflicts,
     skippedItems,
     hasSkippedItems: skippedItems > 0,
+    hasHistoricalFollowUp,
     clinicalHandoff: applyRayenHistoricalCorrectionState(result.confirmedHandoff, {
       pending: result.historicalCorrectionsPending,
       requiresFreshCapture,

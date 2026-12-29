@@ -21,6 +21,14 @@ import {
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
+import {
+  buildSyncApplyFailureIncident,
+  buildSyncIncidentsFromCommitOutcome,
+  buildSyncIncidentsFromDiff,
+  consumeResolvedSyncIncidents,
+  rememberPreviewSyncIncidents,
+} from '../domain/syncIncident';
+import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
 
 export type CommittedRayenStructuralPersistenceOutcome = Exclude<
   RayenStructuralPersistenceOutcome,
@@ -193,6 +201,32 @@ export const persistRayenStructureThenClinical = async ({
       }
       transition({ type: 'syncing_clinical' });
     }
+    const commitRecord = outcome.result?.record ?? plan?.base;
+    const hasHistoricalFollowUp =
+      outcome.commit?.hasHistoricalFollowUp ?? outcome.kind === 'requires_fresh_capture';
+    const commitIncidents = buildSyncIncidentsFromCommitOutcome({
+      runId,
+      record: commitRecord,
+      diff: outcome.commit?.diff,
+      skipped: outcome.result?.skipped ?? [],
+      hasHistoricalFollowUp,
+    });
+    const resolvedIncidents = commitRecord?.date
+      ? consumeResolvedSyncIncidents({
+          runId,
+          censusDate: commitRecord.date,
+          remainingConflicts: outcome.commit?.diff?.conflicts ?? [],
+          skipped: outcome.result?.skipped ?? [],
+          hasHistoricalFollowUp,
+        })
+      : [];
+    if (commitIncidents.length > 0) {
+      rememberPreviewSyncIncidents(commitIncidents);
+    }
+    const recordedIncidents = [...commitIncidents, ...resolvedIncidents];
+    if (recordedIncidents.length > 0) {
+      void recordSyncIncidents(recordedIncidents).catch(() => undefined);
+    }
     // The structural CAS already committed. Even if its UI execution was superseded (same session)
     // while the write was in flight, enqueue the handoff; the clinical queue revalidates run authority
     // before any patch and discards an obsolete run without touching the newer census.
@@ -215,6 +249,16 @@ export const persistRayenStructureThenClinical = async ({
       if (matchesRayenStructuralReplan(replan, identity)) {
         registry.replan.current = startRayenStructuralReviewTiming(replan, monotonicNow);
       }
+      if (error.replannedDiff.conflicts.length > 0) {
+        const replannedIncidents = buildSyncIncidentsFromDiff({
+          runId,
+          record: error.freshRecord,
+          diff: error.replannedDiff,
+          outcome: 'blocked',
+        });
+        rememberPreviewSyncIncidents(replannedIncidents);
+        void recordSyncIncidents(replannedIncidents).catch(() => undefined);
+      }
       setState(previous => ({
         ...previous,
         diff: error.replannedDiff,
@@ -233,6 +277,15 @@ export const persistRayenStructureThenClinical = async ({
       runId,
       structureCommitted ? undefined : error
     ).catch(() => undefined);
+    if (!structureCommitted && plan?.base.date) {
+      const failureIncident = buildSyncApplyFailureIncident({
+        runId,
+        censusDate: plan.base.date,
+      });
+      if (failureIncident) {
+        void recordSyncIncidents([failureIncident]).catch(() => undefined);
+      }
+    }
     if (isDateVisible()) {
       setState(previous => ({
         ...previous,

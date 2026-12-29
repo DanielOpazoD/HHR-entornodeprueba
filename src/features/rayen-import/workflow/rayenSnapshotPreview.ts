@@ -30,6 +30,8 @@ import {
 import { getPreviousDay } from '@/utils/clinicalDayUtils';
 import { RayenPlanningStop } from '../domain/rayenPlanningStop';
 import { raceWithTimeout } from '../domain/raceWithTimeout';
+import { buildSyncIncidentsFromDiff, rememberPreviewSyncIncidents } from '../domain/syncIncident';
+import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
 
 interface RayenSnapshotExecutionIdentity {
   runId: string;
@@ -203,6 +205,16 @@ export const createRayenSnapshotPreview =
     );
     const structuralConflictCount = countStructuralConflicts(diff);
     execution.recordOutcome({ structuralConflicts: structuralConflictCount });
+    if (diff.conflicts.length > 0) {
+      const incidentDrafts = buildSyncIncidentsFromDiff({
+        runId: run.id,
+        record: authoritativeBaseRecord,
+        diff,
+        outcome: 'blocked',
+      });
+      rememberPreviewSyncIncidents(incidentDrafts);
+      void recordSyncIncidents(incidentDrafts).catch(() => undefined);
+    }
     const canSyncAutomatically = canSyncWithoutMovementConfirmation(diff);
     if (canSyncAutomatically) {
       await persistRayenStructureThenClinical({

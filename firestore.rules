@@ -737,6 +737,69 @@ service cloud.firestore {
       allow read: if canReadClinicalData();
       allow create, update, delete: if false;
     }
+    function isValidSyncIncidentNullableString(data, key, maxLen) {
+      return (data[key] == null) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isValidSyncIncidentPatient(entry) {
+      return entry is map &&
+        entry.keys().hasOnly([
+          'role', 'clinicalEpisodeId', 'patientName', 'rut', 'diagnosis', 'admissionDate'
+        ]) &&
+        entry.keys().hasAll([
+          'role', 'clinicalEpisodeId', 'patientName', 'rut', 'diagnosis', 'admissionDate'
+        ]) &&
+        entry.role in ['current', 'incoming', 'crib'] &&
+        isValidSyncIncidentNullableString(entry, 'clinicalEpisodeId', 100) &&
+        isValidSyncIncidentNullableString(entry, 'patientName', 200) &&
+        isValidSyncIncidentNullableString(entry, 'rut', 64) &&
+        isValidSyncIncidentNullableString(entry, 'diagnosis', 300) &&
+        ((entry.admissionDate == null) ||
+          (entry.admissionDate is string && entry.admissionDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')));
+    }
+    function isValidSyncIncident(data) {
+      return data.keys().hasOnly([
+          'runId', 'censusDate', 'occurredAt', 'actorUid', 'code', 'outcome',
+          'bedId', 'bedType', 'patients', 'resolvesId'
+        ]) &&
+        data.keys().hasAll([
+          'runId', 'censusDate', 'occurredAt', 'actorUid', 'code', 'outcome',
+          'bedId', 'bedType', 'patients', 'resolvesId'
+        ]) &&
+        data.runId is string && data.runId.size() > 0 && data.runId.size() <= 100 &&
+        data.censusDate is string && data.censusDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
+        data.occurredAt == request.time &&
+        data.actorUid is string && data.actorUid == request.auth.uid &&
+        data.code in [
+          'principal-bed-collision',
+          'occupied-local-bed',
+          'unconfirmed-principal-bed',
+          'crib-conflict-blocks-discharge',
+          'neonatal-association-review',
+          'identity-mismatch',
+          'historical-discharge-unconfirmed',
+          'historical-reconstruction',
+          'previous-census-continuity',
+          'report-row-unverified',
+          'sync-skipped-operation',
+          'sync-apply-failed',
+          'sync-conflict-resolved'
+        ] &&
+        data.outcome in ['blocked', 'partial', 'resolved'] &&
+        isValidSyncIncidentNullableString(data, 'bedId', 40) &&
+        isValidSyncIncidentNullableString(data, 'bedType', 40) &&
+        ((data.resolvesId == null) ||
+          (data.resolvesId is string && data.resolvesId.matches('si_[a-f0-9]{16,32}'))) &&
+        data.patients is list && data.patients.size() <= 2 &&
+        (data.patients.size() < 1 || isValidSyncIncidentPatient(data.patients[0])) &&
+        (data.patients.size() < 2 || isValidSyncIncidentPatient(data.patients[1]));
+    }
+    match /hospitals/{hospitalId}/syncIncidents/{incidentId} {
+      allow read: if isAdmin();
+      allow create: if canEdit() &&
+        incidentId.matches('si_[a-f0-9]{16,32}') &&
+        isValidSyncIncident(request.resource.data);
+      allow update, delete: if false;
+    }
     match /hospitals/{hospitalId}/invalidClinicalEpisodes/{episodeId} {
       allow read: if canReadClinicalData();
       allow create: if canEdit() &&

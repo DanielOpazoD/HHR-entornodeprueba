@@ -21,6 +21,10 @@ vi.mock('@/features/admin/components/LocalErrorLogsView', () => ({
   LocalErrorLogsView: () => <div>Local Error Logs View</div>,
 }));
 
+vi.mock('@/features/admin/components/SyncIncidentsView', () => ({
+  SyncIncidentsView: () => <div>Sync Incidents View</div>,
+}));
+
 describe('SystemDiagnosticsView (Observabilidad)', () => {
   it('renders the audit tab by default', () => {
     render(<SystemDiagnosticsView />);
@@ -53,5 +57,14 @@ describe('SystemDiagnosticsView (Observabilidad)', () => {
     await user.click(screen.getByRole('button', { name: /errores locales/i }));
 
     expect(screen.getByText('Local Error Logs View')).toBeInTheDocument();
+  });
+
+  it('switches to the sync incidents tab on click', async () => {
+    const user = userEvent.setup();
+    render(<SystemDiagnosticsView />);
+
+    await user.click(screen.getByRole('button', { name: /incidentes de sync/i }));
+
+    expect(screen.getByText('Sync Incidents View')).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import { registerClinicalDocumentIntegrityRules } from './firestoreRulesClinical
 import { registerFirestoreRulesTemporalBoundaries } from './firestoreRulesTemporalBoundaries';
 import { registerInvalidClinicalEpisodeRules } from './firestoreRulesInvalidClinicalEpisodes';
 import { registerNurseTemplatesRules } from './firestoreRulesNurseTemplates';
+import { registerSyncIncidentsRules } from './firestoreRulesSyncIncidents';
 import { registerTransferPaperworkRules } from './firestoreRulesTransferPaperwork';
 
 registerFirestoreRulesSuite(harness => {
@@ -33,6 +34,7 @@ registerFirestoreRulesSuite(harness => {
   registerClinicalDocumentIntegrityRules(harness);
   registerInvalidClinicalEpisodeRules(harness);
   registerNurseTemplatesRules(harness);
+  registerSyncIncidentsRules(harness);
   registerTransferPaperworkRules(harness);
   registerFirestoreRulesTemporalBoundaries();
 });
