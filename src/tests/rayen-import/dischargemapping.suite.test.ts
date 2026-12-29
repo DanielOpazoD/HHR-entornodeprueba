@@ -217,6 +217,20 @@ describe('dischargePlanInvariants', () => {
           record
         );
         expect(earlierDay[0].associatedClinicalCrib).toBeUndefined();
+        const historicalBoth = finalizeDischargePlan(
+          {
+            ...diff,
+            activeClinicalEpisodeIds: ['1002'],
+            reportEgresos: [{ ...report, correctedDay: '2026-09-01' }],
+          },
+          [{ ...entry, associatedClinicalCrib: undefined, correctedDay: '2026-09-01' }],
+          record
+        );
+        expect(historicalBoth[0].associatedClinicalCrib).toBeUndefined();
+        expect(historicalBoth[0].independentClinicalCribOutcome).toEqual({
+          clinicalEpisodeId: '1002',
+          correctedDay: '2026-09-01',
+        });
         const futureDay = finalizeDischargePlan(
           { ...diff, reportEgresos: [{ ...report, correctedDay: '2026-09-03' }] },
           [entry],

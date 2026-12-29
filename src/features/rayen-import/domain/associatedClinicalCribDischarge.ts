@@ -168,8 +168,23 @@ export const attachAssociatedClinicalCribDischarges = (
   };
   const independentDischarges = discharges.map(entry => {
     const associatedId = episodeIdOf(entry.associatedClinicalCrib?.clinicalEpisodeId);
-    if (!associatedId || !reportedEpisodes.has(associatedId)) return entry;
-    return withIndependentOutcome({ ...entry, associatedClinicalCrib: undefined }, associatedId);
+    if (associatedId && reportedEpisodes.has(associatedId)) {
+      return withIndependentOutcome({ ...entry, associatedClinicalCrib: undefined }, associatedId);
+    }
+    if (
+      entry.correctedDay &&
+      entry.correctedDay < record.date &&
+      !entry.independentClinicalCribOutcome
+    ) {
+      const candidateBeds = parentBedCandidates(diff, entry, record);
+      const parentBedId = candidateBeds.find(bedId => samePrincipal(record.beds[bedId], entry));
+      const crib = parentBedId ? record.beds[parentBedId]?.clinicalCrib : undefined;
+      const cribEpisodeId = episodeIdOf(crib?.clinicalEpisodeId);
+      if (crib?.patientName?.trim() && cribEpisodeId && reportedEpisodes.has(cribEpisodeId)) {
+        return withIndependentOutcome(entry, cribEpisodeId);
+      }
+    }
+    return entry;
   });
   if (diff.snapshotComplete !== true) return independentDischarges;
 
@@ -189,11 +204,13 @@ export const attachAssociatedClinicalCribDischarges = (
     const parentBedId = candidateBeds.find(bedId => samePrincipal(record.beds[bedId], entry));
     const crib = parentBedId ? record.beds[parentBedId]?.clinicalCrib : undefined;
     const clinicalEpisodeId = episodeIdOf(crib?.clinicalEpisodeId);
-    if (!crib?.patientName?.trim() || !clinicalEpisodeId || activeEpisodes.has(clinicalEpisodeId)) {
+    if (
+      !crib?.patientName?.trim() ||
+      !clinicalEpisodeId ||
+      activeEpisodes.has(clinicalEpisodeId) ||
+      reportedEpisodes.has(clinicalEpisodeId)
+    ) {
       return entry;
-    }
-    if (reportedEpisodes.has(clinicalEpisodeId)) {
-      return withIndependentOutcome(entry, clinicalEpisodeId);
     }
     if (hasRecordedMovement(record, crib.rut, clinicalEpisodeId)) return entry;
 
