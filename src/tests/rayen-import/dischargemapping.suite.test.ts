@@ -211,14 +211,18 @@ describe('dischargePlanInvariants', () => {
         expect(final).toHaveLength(1);
         expect(final[0].associatedClinicalCrib).toBeUndefined();
         expect(entry.associatedClinicalCrib).toBe(associated);
-        for (const correctedDay of ['2026-09-01', '2026-09-03']) {
-          const otherDay = finalizeDischargePlan(
-            { ...diff, reportEgresos: [{ ...report, correctedDay }] },
-            [entry],
-            record
-          );
-          expect(otherDay[0].associatedClinicalCrib?.clinicalEpisodeId).toBe('1002');
-        }
+        const earlierDay = finalizeDischargePlan(
+          { ...diff, reportEgresos: [{ ...report, correctedDay: '2026-09-01' }] },
+          [entry],
+          record
+        );
+        expect(earlierDay[0].associatedClinicalCrib).toBeUndefined();
+        const futureDay = finalizeDischargePlan(
+          { ...diff, reportEgresos: [{ ...report, correctedDay: '2026-09-03' }] },
+          [entry],
+          record
+        );
+        expect(futureDay[0].associatedClinicalCrib?.clinicalEpisodeId).toBe('1002');
         const unrelated = finalizeDischargePlan(
           {
             ...diff,

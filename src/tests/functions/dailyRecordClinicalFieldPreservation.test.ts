@@ -152,4 +152,45 @@ describe('daily-record clinical field preservation', () => {
       patientName: 'Paciente nuevo',
     });
   });
+
+  it('preserves devices, vitals and evaluationScores when a clinical crib promotes to a principal bed', () => {
+    const remote = {
+      beds: {
+        H5C1: {
+          clinicalEpisodeId: 'ep-mother',
+          patientName: 'Madre',
+          clinicalCrib: {
+            clinicalEpisodeId: 'ep-rn',
+            patientName: 'RN Promovido',
+            devices: ['VVP'],
+            deviceInstanceHistory: [{ id: 'vvp-1', type: 'VVP' }],
+            vitalSigns: { heartRate: 142 },
+            vitalSignsHistory: [{ timestamp: '2026-07-08T10:00:00Z', heartRate: 142 }],
+            evaluationScores: { cudyr: { category: 'B2' } },
+          },
+        },
+      },
+    };
+    const incoming = {
+      beds: {
+        H5C1: {
+          clinicalEpisodeId: 'ep-rn',
+          patientName: 'RN Promovido',
+          bedMode: 'Cuna',
+          devices: [],
+        },
+      },
+    };
+
+    const result = preserveRayenClinicalFields({ remoteRecord: remote, incomingRecord: incoming });
+    expect(result.beds.H5C1).toMatchObject({
+      clinicalEpisodeId: 'ep-rn',
+      patientName: 'RN Promovido',
+      devices: ['VVP'],
+      deviceInstanceHistory: [{ id: 'vvp-1', type: 'VVP' }],
+      vitalSigns: { heartRate: 142 },
+      vitalSignsHistory: [{ timestamp: '2026-07-08T10:00:00Z', heartRate: 142 }],
+      evaluationScores: { cudyr: { category: 'B2' } },
+    });
+  });
 });

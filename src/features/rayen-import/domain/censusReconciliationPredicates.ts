@@ -17,7 +17,13 @@ export const isFreeReviewBed = (p: PatientData) =>
 
 export const isUnavailableForAdmission = (
   patient: PatientData | undefined
-): patient is PatientData => !!patient?.isBlocked || isOccupiedCensusPatient(patient);
+): patient is PatientData => {
+  if (!patient) return false;
+  const crib = patient.clinicalCrib;
+  return (
+    Boolean(patient.isBlocked) || isOccupiedCensusPatient(patient) || isOccupiedCensusPatient(crib)
+  );
+};
 
 export const isDischargedEncounter = (encounter: RayenEncounter): boolean =>
   !!encounter.hasMedicalDischarge ||

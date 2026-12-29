@@ -1,4 +1,7 @@
-import { isOccupiedCensusPatient as isOccupied } from './censusReconciliationPredicates';
+import {
+  isOccupiedCensusPatient as isOccupied,
+  isUnavailableForAdmission,
+} from './censusReconciliationPredicates';
 import type { PatientData } from '@/types/domain/patient';
 
 import type { AdmissionEntry, ConflictEntry, MoveEntry } from '../contracts/censusImportDiff';
@@ -60,7 +63,7 @@ export const feasiblePrincipalMoveSourceBedIds = (
   do {
     size = destinations.size;
     for (const [from, to] of destinations) {
-      if (beds[to]?.isBlocked || (isOccupied(beds[to]) && !destinations.has(to)))
+      if (beds[to]?.isBlocked || (isUnavailableForAdmission(beds[to]) && !destinations.has(to)))
         destinations.delete(from);
     }
   } while (size !== destinations.size);
@@ -96,6 +99,7 @@ export const occupiedLocalBedConflict = (
   source: RayenEncounter
 ): ConflictEntry | null => {
   const occupant = current.beds[bedId];
+  const orphanCrib = occupant?.clinicalCrib;
   if (occupant?.isBlocked)
     return {
       bedId,
@@ -105,14 +109,24 @@ export const occupiedLocalBedConflict = (
       code: 'unconfirmed-principal-bed',
       reason: `La cama ${bedId} está bloqueada. Revisa su disponibilidad en el censo.`,
     };
-  return isOccupied(occupant)
+  if (isOccupied(occupant)) {
+    return {
+      bedId,
+      rut: patient.rut,
+      patientName: patient.patientName,
+      source,
+      code: 'occupied-local-bed',
+      reason: `La cama ${bedId} ya está ocupada por ${occupant.patientName} en el censo local.`,
+    };
+  }
+  return isOccupied(orphanCrib)
     ? {
         bedId,
         rut: patient.rut,
         patientName: patient.patientName,
-        code: 'occupied-local-bed',
-        reason: `La cama ${bedId} ya está ocupada por ${occupant.patientName} en el censo local.`,
         source,
+        code: 'occupied-local-bed',
+        reason: `La cama ${bedId} tiene una cuna RN activa (${orphanCrib.patientName}) en el censo local.`,
       }
     : null;
 };

@@ -182,15 +182,27 @@ export const diffSyncablePatientFields = (
   return changes;
 };
 
-/** Preserve the fresh decision when applying a whole-crib update from an older preview. */
+/**
+ * Preserve all local clinical state (notes, CUDYR, devices, vitals, events, status, UPC,
+ * specialty, manual overrides) when applying a whole-crib update from an older preview.
+ */
 const preserveReviewedCribEdits = (
   current: PatientData | undefined,
   preview: PatientData | undefined,
   incoming: PatientData | undefined
 ): PatientData | undefined => {
   if (!current || !incoming) return incoming;
-  const sameCrib = current.clinicalEpisodeId
-    ? current.clinicalEpisodeId === incoming.clinicalEpisodeId
+  const currentEpisode = current.clinicalEpisodeId ?? '';
+  const incomingEpisode = incoming.clinicalEpisodeId ?? '';
+  const isManualOrLegacyHydration =
+    Boolean(currentEpisode) &&
+    (currentEpisode.startsWith('ep_') || currentEpisode.startsWith('legacy_ep_')) &&
+    preview?.clinicalEpisodeId === currentEpisode &&
+    Boolean(incomingEpisode) &&
+    !incomingEpisode.startsWith('ep_') &&
+    !incomingEpisode.startsWith('legacy_ep_');
+  const sameCrib = currentEpisode
+    ? currentEpisode === incomingEpisode || isManualOrLegacyHydration
     : Boolean(
         normalizeRut(current.rut) &&
         isSameDocument(current.rut, incoming.rut) &&
@@ -199,14 +211,24 @@ const preserveReviewedCribEdits = (
         (current.admissionTime ?? '') === (incoming.admissionTime ?? '')
       );
   if (!sameCrib) return incoming;
-  const result = {
-    ...incoming,
-    specialty: current.specialty,
-    specialtyAssignment: current.specialtyAssignment,
-  };
+  // Start from `current` (carrying pending local/offline clinical edits) and merge only
+  // Rayen-syncable fields plus structural neonatal metadata, preserving every clinical field.
+  const baseForDiagnosisCheck = preview ?? current;
+  const syncableChanges = diffSyncablePatientFields(current, incoming);
+  const result = applyReviewedPatientChanges(current, incoming, syncableChanges);
+  result.bedId = incoming.bedId;
+  if (incoming.identityStatus) result.identityStatus = incoming.identityStatus;
+  if (incoming.clinicalEpisodeId) result.clinicalEpisodeId = incoming.clinicalEpisodeId;
+  if (
+    incoming.neonatalPlacementDecision !== undefined &&
+    JSON.stringify(current.neonatalPlacementDecision) ===
+      JSON.stringify(preview?.neonatalPlacementDecision)
+  ) {
+    result.neonatalPlacementDecision = incoming.neonatalPlacementDecision;
+  }
   if (
     current.diagnosisManualOverride === true &&
-    ((preview && DIAGNOSIS_FIELDS.some(field => preview[field] !== current[field])) ||
+    (DIAGNOSIS_FIELDS.some(field => baseForDiagnosisCheck[field] !== current[field]) ||
       !hasNewerSourceDiagnosisThanOverrideBase(current, incoming))
   ) {
     result.pathology = current.pathology;

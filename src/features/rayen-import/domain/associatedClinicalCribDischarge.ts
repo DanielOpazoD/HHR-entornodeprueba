@@ -143,11 +143,11 @@ export const attachAssociatedClinicalCribDischarges = (
   discharges: DischargeEntry[],
   record: DailyRecord
 ): DischargeEntry[] => {
-  // An explicit newborn outcome takes precedence, including when a later report enriches
-  // a diff that already inferred an associated discharge from an earlier complete snapshot.
+  // An explicit newborn outcome on or before this census day (including an independent historical
+  // egreso filed to an earlier day) takes precedence so a newborn never receives a duplicate copy.
   const reportedEpisodes = new Set(
     (diff.reportEgresos ?? [])
-      .filter(entry => !entry.correctedDay || entry.correctedDay === record.date.slice(0, 10))
+      .filter(entry => !entry.correctedDay || entry.correctedDay <= record.date)
       .map(entry => episodeIdOf(entry.encounterId))
       .filter(Boolean)
   );

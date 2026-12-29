@@ -571,7 +571,7 @@ describe('newbornDischargeReportPrecedence', () => {
         expect(result.record.discharges.filter(item => !item.isNested)).toHaveLength(1);
       }
     );
-    it('only suppresses the maternal snapshot for an outcome applied on this census day', () => {
+    it('suppresses the maternal snapshot for outcomes on or before this census day, but not future days', () => {
       const current = makeRecord();
       const crib = { ...EMPTY_PATIENT, bedId: 'H6C1', clinicalEpisodeId: 'rn-episode' };
       const report = {
@@ -585,18 +585,18 @@ describe('newbornDischargeReportPrecedence', () => {
         status: 'Vivo' as const,
         fromClinicalCrib: true,
       };
-      for (const correctedDay of ['2026-07-13', '2026-07-15']) {
-        expect(
-          hasIndependentClinicalCribOutcome(current, [{ ...report, correctedDay }], crib)
-        ).toBe(false);
-      }
       expect(
         hasIndependentClinicalCribOutcome(
           current,
-          [{ ...report, correctedDay: current.date }],
+          [{ ...report, correctedDay: '2026-07-15' }],
           crib
         )
-      ).toBe(true);
+      ).toBe(false);
+      for (const correctedDay of ['2026-07-13', current.date]) {
+        expect(
+          hasIndependentClinicalCribOutcome(current, [{ ...report, correctedDay }], crib)
+        ).toBe(true);
+      }
     });
   });
 });

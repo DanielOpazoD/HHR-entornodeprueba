@@ -16,7 +16,7 @@ import type { DischargeData, TransferData, CMAData } from '@/types/domain/moveme
 import type { CensusImportDiff, DischargeEntry } from '../contracts/censusImportDiff';
 import { officialCalendarDay, parseStatisticalEgresoStamp } from '../mapping/reportEgresoDateTime';
 import { reportEgresoEntry, reportEgresoPatient } from '../mapping/reportEgresoMapping';
-import { normalizeRut } from '@/utils/rutUtils';
+import { normalizeRut, isSameDocumentBeforeLetterRule } from '@/utils/rutUtils';
 import { applyBedOccupancyCollisionResolutions } from './applyBedOccupancyCollisionResolutions';
 import { applyRayenDischargeVerification } from './applyRayenDischargeVerification';
 import type { RayenBedCollisionResolutionReceipt } from '@/types/domain/rayenSync';
@@ -189,6 +189,58 @@ export const buildCma = (
 /** Normalize mainland report clocks only when no API-corrected time is available. */
 const reportEgresoTime = (fechaEgreso: string): string =>
   parseStatisticalEgresoStamp(fechaEgreso)?.hhmm ?? '';
+
+const matchesUpdateEpisodeOwnership = (
+  existing: PatientData,
+  entry: CensusImportDiff['updates'][number]
+): string | null => {
+  const isCribOnlyUpdate =
+    entry.changes.length > 0 &&
+    entry.changes.every(
+      change => change.field === 'clinicalCrib' || change.field === 'hasCompanionCrib'
+    );
+  const existingParentEp = existing.clinicalEpisodeId?.trim() || '';
+  const expectedParentEp =
+    entry.patient?.clinicalEpisodeId?.trim() ||
+    (!isCribOnlyUpdate ? entry.source?.encounterId?.trim() || '' : '');
+  if (existingParentEp && expectedParentEp && existingParentEp !== expectedParentEp) {
+    return 'El ocupante de la cama cambió de episodio.';
+  }
+  const expectedParentRut = (isCribOnlyUpdate ? entry.patient?.rut : entry.rut)?.trim() || '';
+  if (
+    (!existingParentEp || !expectedParentEp) &&
+    existing.rut?.trim() &&
+    expectedParentRut &&
+    !isSameDocumentBeforeLetterRule(existing.rut, expectedParentRut)
+  ) {
+    return 'El ocupante de la cama cambió de identidad.';
+  }
+  if (isCribOnlyUpdate) {
+    const cribChange = entry.changes.find(change => change.field === 'clinicalCrib');
+    const existingCrib = existing.clinicalCrib;
+    if (cribChange && existingCrib?.patientName?.trim()) {
+      const fromCrib = cribChange.from as PatientData | undefined;
+      const expectedCribEp =
+        fromCrib?.clinicalEpisodeId?.trim() ||
+        (cribChange.to === undefined ? entry.source?.encounterId?.trim() || '' : '');
+      const existingCribEp = existingCrib.clinicalEpisodeId?.trim() || '';
+      if (expectedCribEp && existingCribEp && existingCribEp !== expectedCribEp) {
+        return 'La cuna clínica de la cama corresponde a otro episodio.';
+      }
+      const expectedCribRut =
+        fromCrib?.rut?.trim() || (cribChange.to === undefined ? entry.rut?.trim() || '' : '');
+      if (
+        (!expectedCribEp || !existingCribEp) &&
+        expectedCribRut &&
+        existingCrib.rut?.trim() &&
+        !isSameDocumentBeforeLetterRule(existingCrib.rut, expectedCribRut)
+      ) {
+        return 'La cuna clínica de la cama corresponde a otro paciente.';
+      }
+    }
+  }
+  return null;
+};
 
 const dischargeIdentityMismatchReason = (patient: PatientData, entry: DischargeEntry): string => {
   const expected = entry.expectedOccupant;
@@ -406,6 +458,11 @@ export const applyCensusImportDiff = (
     const existing = nextBeds[entry.bedId];
     if (!isOccupied(existing)) {
       skipped.push({ kind: 'update', bedId: entry.bedId, reason: 'Sin paciente en la cama.' });
+      continue;
+    }
+    const ownershipMismatch = matchesUpdateEpisodeOwnership(existing, entry);
+    if (ownershipMismatch) {
+      skipped.push({ kind: 'update', bedId: entry.bedId, reason: ownershipMismatch });
       continue;
     }
     nextBeds[entry.bedId] = applyReviewedPatientChanges(existing, entry.patient, entry.changes);

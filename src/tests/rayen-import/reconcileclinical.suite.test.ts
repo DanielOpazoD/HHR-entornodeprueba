@@ -240,6 +240,40 @@ describe('reconcileClinicalCribs.documentIdentity', () => {
       const samePending = pendingClinicalCribDischargeIdentities([candidate(a, source)]);
       expect(reconcile(record(a), a, source, false, samePending).unchangedCount).toBe(0);
     });
+
+    it('never inherits prior clinical data when a readmitted newborn has a distinct numeric Eloísa episode', () => {
+      const prior = patient('22.222.222-2', 'RUT', '141001');
+      const readmittedSource: RayenEncounter = {
+        ...encounter,
+        encounterId: '149999',
+        run: '222222222',
+      };
+      const diff = reconcile(
+        record(prior),
+        patient('222222222', 'RUT', '149999'),
+        readmittedSource
+      );
+      expect(diff.updates).toEqual([]);
+      expect(diff.conflicts[0]?.reason).toContain('ya está ocupada');
+    });
+
+    it('never inherits prior clinical data when a readmitted newborn has a different admission date', () => {
+      const prior = { ...patient('22.222.222-2', 'RUT', 'RN-EP-1'), admissionDate: '2026-07-01' };
+      const readmittedSource: RayenEncounter = {
+        ...encounter,
+        encounterId: 'RN-EP-2',
+        run: '222222222',
+        admissionDatetime: '2026-07-10T14:00:00-06:00',
+      };
+      const readmitted = {
+        ...patient('222222222', 'RUT', 'RN-EP-2'),
+        admissionDate: '2026-07-10',
+        admissionTime: '14:00',
+      };
+      const diff = reconcile(record(prior), readmitted, readmittedSource);
+      expect(diff.updates).toEqual([]);
+      expect(diff.conflicts[0]?.reason).toContain('ya está ocupada');
+    });
   });
 });
 

@@ -65,6 +65,41 @@ const indexCurrentClinicalCribs = (current: DailyRecord) => {
   return { byEpisode, byDocument };
 };
 
+const isNumericEloisaEpisodeId = (value?: string): boolean => /^\d+$/.test((value ?? '').trim());
+
+/**
+ * Document fallback can hydrate a manual/legacy crib ID for the same hospitalization,
+ * but must never link two distinct hospitalizations (e.g. a newborn readmission with a
+ * different admission stamp or two distinct numeric Eloísa episodes) onto the prior crib.
+ */
+const canMatchCribByDocumentFallback = (
+  stored: PatientData,
+  incoming: PatientData,
+  encounterId: string
+): boolean => {
+  const storedEpisode = (stored.clinicalEpisodeId ?? '').trim();
+  const nextEpisode = encounterId.trim();
+  if (!storedEpisode || !nextEpisode || storedEpisode === nextEpisode) return true;
+  if (isNumericEloisaEpisodeId(storedEpisode) && isNumericEloisaEpisodeId(nextEpisode)) {
+    return false;
+  }
+  if (
+    stored.admissionDate &&
+    incoming.admissionDate &&
+    stored.admissionDate !== incoming.admissionDate
+  ) {
+    return false;
+  }
+  if (
+    stored.admissionTime &&
+    incoming.admissionTime &&
+    stored.admissionTime !== incoming.admissionTime
+  ) {
+    return false;
+  }
+  return true;
+};
+
 // Resolve identity before location. A maternal document can never identify the newborn by itself.
 const resolveCribIdentity = (
   { mapped, encounter, usesMaternalRun }: MappedClinicalEncounter,
@@ -76,7 +111,9 @@ const resolveCribIdentity = (
     : currentCribs.byDocument.get(clinicalCribDocumentIdentity(rawIncomingCrib.rut));
   const existingCrib =
     currentCribs.byEpisode.get(encounter.encounterId) ??
-    (documentMatch && hasCompatibleSourceDocumentType(documentMatch.patient, encounter)
+    (documentMatch &&
+    canMatchCribByDocumentFallback(documentMatch.patient, rawIncomingCrib, encounter.encounterId) &&
+    hasCompatibleSourceDocumentType(documentMatch.patient, encounter)
       ? documentMatch
       : undefined);
   // While the RN has no RUN, HHR preserves the locally curated provisional name. Once Eloísa

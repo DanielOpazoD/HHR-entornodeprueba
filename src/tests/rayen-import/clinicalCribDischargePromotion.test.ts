@@ -449,4 +449,125 @@ describe('clinical crib discharge promotion', () => {
     });
     expect(applied.record.beds.H5C1).toEqual(createEmptyPatient('H5C1'));
   });
+
+  it('never leaks a pending maternal diagnosis update onto the promoted newborn', () => {
+    const mother = encounter({ diagnosis: 'Parto espontáneo' });
+    const child = { ...newborn(), diagnosis: 'Ictericia neonatal' };
+    const current = recordWith(mother, child);
+    const updatedMother = { ...mother, diagnosis: 'Hemorragia postparto' };
+
+    const { enriched, applied } = apply(current, [dischargeRow(mother)], [updatedMother, child]);
+
+    expect(enriched.discharges).toHaveLength(1);
+    expect(applied.record.beds.H5C1).toMatchObject({
+      clinicalEpisodeId: child.encounterId,
+      bedMode: 'Cuna',
+      pathology: 'Ictericia neonatal',
+    });
+    expect(applied.record.beds.H5C1.pathology).not.toBe('Hemorragia postparto');
+    expect(applied.skipped).toHaveLength(0);
+  });
+
+  it('blocks maternal discharge instead of dropping an active newborn when another incoming principal targets the bed', () => {
+    const mother = encounter();
+    const child = newborn();
+    const incomingPrincipal = encounter({
+      encounterId: 'INCOMING-OTHER',
+      run: '999999999',
+      firstGivenName: 'Otra',
+      firstFamilyName: 'Paciente',
+      room: 'H5',
+      bed: 'C1',
+    });
+    const current = recordWith(mother, child);
+
+    const { enriched, applied } = apply(
+      current,
+      [dischargeRow(mother)],
+      [mother, child, incomingPrincipal]
+    );
+
+    expect(enriched.discharges).toHaveLength(0);
+    expect(enriched.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          bedId: 'H5C1',
+          code: 'crib-conflict-blocks-discharge',
+        }),
+      ])
+    );
+    expect(applied.record.beds.H5C1.clinicalEpisodeId).toBe(mother.encounterId);
+    expect(applied.record.beds.H5C1.clinicalCrib?.clinicalEpisodeId).toBe(child.encounterId);
+  });
+
+  it('blocks maternal transfer or fallecido discharge when the nested crib remains occupied without an independent outcome', () => {
+    const mother = encounter();
+    const child = newborn();
+    const current = recordWith(mother, child);
+    const transferRow = {
+      ...dischargeRow(mother),
+      destino: 'Traslado a otro establecimiento',
+      motivo: 'Traslado',
+    };
+
+    const diff = reconcileCensus(
+      current,
+      { ...snapshotOf([mother]), isComplete: true },
+      { reference: REFERENCE }
+    );
+    const enriched = applyEgresoReport(diff, [transferRow], current);
+    const applied = applyCensusImportDiff(current, enriched, {
+      idFactory: () => 'movement-id',
+      now: REFERENCE,
+      syncRunId: 'transfer-crib-guard',
+    });
+
+    expect(enriched.discharges).toHaveLength(0);
+    expect(enriched.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          bedId: 'H5C1',
+          code: 'crib-conflict-blocks-discharge',
+        }),
+      ])
+    );
+    expect(applied.record.beds.H5C1.clinicalCrib?.clinicalEpisodeId).toBe(child.encounterId);
+  });
+
+  it('relocates a crib removal update when the mother move promotes after the target bed discharges', () => {
+    const occupantH4 = encounter({
+      encounterId: 'OCCUPANT-H4',
+      run: '444444444',
+      firstGivenName: 'Saliente',
+      room: 'H4',
+      bed: 'C1',
+    });
+    const mother = encounter({ room: 'H5', bed: 'C1' });
+    const child = newborn();
+    const current: DailyRecord = {
+      ...recordWith(mother, child),
+      beds: {
+        H4C1: seed(occupantH4),
+        H5C1: { ...seed(mother), clinicalCrib: seed(child) },
+      },
+    };
+    const motherMovedToH4 = { ...mother, room: 'H4', bed: 'C1' };
+
+    const { enriched, applied } = apply(
+      current,
+      [
+        { ...dischargeRow(occupantH4), bedLabel: 'H4C1' },
+        { ...dischargeRow(child), bedLabel: 'Cuna H5C1' },
+      ],
+      [motherMovedToH4, child]
+    );
+
+    expect(enriched.moves).toEqual(
+      expect.arrayContaining([expect.objectContaining({ fromBedId: 'H5C1', toBedId: 'H4C1' })])
+    );
+    expect(applied.skipped).toHaveLength(0);
+    expect(applied.record.beds.H4C1.clinicalEpisodeId).toBe(mother.encounterId);
+    expect(applied.record.beds.H4C1.clinicalCrib).toBeUndefined();
+    expect(applied.record.beds.H5C1).toEqual(createEmptyPatient('H5C1'));
+  });
 });

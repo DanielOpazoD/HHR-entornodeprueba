@@ -36,6 +36,7 @@ import { isSameDocument, isSameDocumentBeforeLetterRule, normalizeRut } from '@/
 import { selectEligibleEgresoRows, type PromotionCandidate } from './egresoReportEligibility';
 import { dropRedundantUnverifiedReportConflicts } from './redundantReportRowConflicts';
 import { buildClinicalCribPromotionCandidates } from './associatedClinicalCribDischarge';
+import { hasIndependentClinicalCribOutcome } from './censusDischargeHistory';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
 import { resolveReportBedId } from '../mapping/resolveReportBed';
@@ -110,6 +111,7 @@ export const applyEgresoReport = (
   const principalBedFor = indexPrincipalBeds(diff, occupied);
   const conflictedCribParents = clinicalCribConflictBeds(diff, record);
   const promotedCribs = new Map<string, PromotionCandidate>();
+  const blockedPromotionCribParents = new Set<string>();
   const confirmsPatient = ({ patient, source }: PromotionCandidate) =>
     reportConfirmsEpisode(patient.rut, source?.encounterId ?? patient.clinicalEpisodeId);
   for (const reportRow of byRun.values()) {
@@ -132,10 +134,14 @@ export const applyEgresoReport = (
       (exactPrincipal && cribConflictBlocksDischarge(exactPrincipal, record, conflictedCribParents))
     )
       continue;
-    if (hasDifferentIncomingPrincipal(diff, parentBedId, reportedEpisode, document)) continue;
     const episode = resolveActiveEpisode(diff, document, exactPrincipal?.clinicalEpisodeId);
-    if (reportConfirmsEpisode(document, episode) && !confirmsPatient(crib))
-      promotedCribs.set(parentBedId, crib);
+    if (!reportConfirmsEpisode(document, episode) || confirmsPatient(crib)) continue;
+    if (hasDifferentIncomingPrincipal(diff, parentBedId, reportedEpisode, document)) {
+      blockedPromotionCribParents.add(parentBedId);
+      if (exactPrincipal?.bedId) blockedPromotionCribParents.add(exactPrincipal.bedId);
+      continue;
+    }
+    promotedCribs.set(parentBedId, crib);
   }
   const promotedCribDocuments = [...promotedCribs.values()].map(crib => crib.patient.rut);
   const isPromotedCrib = (rut?: string): boolean =>
@@ -174,9 +180,20 @@ export const applyEgresoReport = (
     });
   }
   const updates = diff.updates.flatMap(entry => {
-    if (reportConfirmsEpisode(entry.rut, entry.source?.encounterId)) {
-      const changes = entry.changes.filter(change => change.field !== 'clinicalCrib');
-      return changes.length ? [{ ...entry, changes }] : [];
+    const isCribOnlyUpdate =
+      entry.changes.length > 0 &&
+      entry.changes.every(
+        change => change.field === 'clinicalCrib' || change.field === 'hasCompanionCrib'
+      );
+    // Drop every pending update for a discharged principal (never leak maternal edits onto promoted RN).
+    if (
+      reportConfirmsEpisode(entry.patient?.rut ?? entry.rut, entry.patient?.clinicalEpisodeId) ||
+      (!isCribOnlyUpdate && reportConfirmsEpisode(entry.rut, entry.source?.encounterId))
+    ) {
+      return [];
+    }
+    if (isCribOnlyUpdate && reportConfirmsEpisode(entry.rut, entry.source?.encounterId)) {
+      return [];
     }
     const removesPromotedCrib =
       promotedCribs.has(entry.bedId) &&
@@ -263,16 +280,35 @@ export const applyEgresoReport = (
       return;
     }
     if (current) {
-      const cribBlock = cribConflictBlocksDischarge(current, record, conflictedCribParents);
+      const blockedParents = new Set([...conflictedCribParents, ...blockedPromotionCribParents]);
+      const cribBlock = cribConflictBlocksDischarge(current, record, blockedParents);
       if (cribBlock) {
         pushUniqueConflict(conflicts, cribBlock);
         return;
       }
-      // Confirmed departures stop contributing to the unchanged aggregate.
-      if (!hasPlannedPatientIdentity(diff, row.run, activeEpisode)) overriddenUnchanged += 1;
       const promotionBedId =
         findPlannedBedByEpisode(diff, activeEpisode) ?? principalBedFor(row.run) ?? current.bedId;
       const promotedCrib = promotedCribs.get(promotionBedId);
+      const dischargeResolution = resolveReportDischarge(row, current);
+      const occupiedCrib = record.beds[current.bedId]?.clinicalCrib;
+      if (
+        occupiedCrib?.patientName?.trim() &&
+        !promotedCrib &&
+        !reportConfirmsEpisode(occupiedCrib.rut, occupiedCrib.clinicalEpisodeId) &&
+        !hasIndependentClinicalCribOutcome(record, diff.reportEgresos, occupiedCrib) &&
+        (dischargeResolution.kind !== 'alta' || dischargeResolution.status !== 'Vivo')
+      ) {
+        pushUniqueConflict(conflicts, {
+          bedId: current.bedId,
+          code: 'crib-conflict-blocks-discharge',
+          rut: current.rut ?? '',
+          patientName: current.patientName,
+          reason: `El egreso (${dischargeResolution.kind}) de ${current.patientName} no se aplicó: la cuna de ${current.bedId} (${occupiedCrib.patientName}) sigue ocupada sin destino confirmado; resuélvelo y vuelve a sincronizar.`,
+        });
+        return;
+      }
+      // Confirmed departures stop contributing to the unchanged aggregate.
+      if (!hasPlannedPatientIdentity(diff, row.run, activeEpisode)) overriddenUnchanged += 1;
       if (promotedCrib && unchangedCribEpisodes.has(promotedCrib.source?.encounterId ?? '')) {
         overriddenUnchanged += 1;
       }
@@ -282,7 +318,7 @@ export const applyEgresoReport = (
         bedId: current.bedId,
         rut: record.beds[current.bedId]?.rut || row.run,
         patientName: current.patientName,
-        ...resolveReportDischarge(row, current),
+        ...dischargeResolution,
         reason: 'administrative-discharge',
         encounterId: row.encounterId ?? current.clinicalEpisodeId,
         expectedOccupant: {
@@ -352,11 +388,22 @@ export const applyEgresoReport = (
       : isSameDocumentBeforeLetterRule(move.rut, entry.rut);
     return samePatient ? { ...entry, bedId: move.toBedId } : entry;
   });
+  const relocatedUpdates = updates.map(entry => {
+    const move = promotedMoveBySource.get(entry.bedId);
+    if (!move) return entry;
+    const parentEpisode = entry.patient?.clinicalEpisodeId?.trim();
+    const sameParent = parentEpisode
+      ? move.source.encounterId === parentEpisode
+      : isSameDocumentBeforeLetterRule(move.rut, entry.patient?.rut ?? entry.rut);
+    return sameParent
+      ? { ...entry, bedId: move.toBedId, patient: { ...entry.patient, bedId: move.toBedId } }
+      : entry;
+  });
   return withCensusSummary(
     {
       ...diff,
       admissions: releasedBeds.admissions,
-      updates,
+      updates: relocatedUpdates,
       moves: releasedBeds.moves,
       discharges: finalDischarges,
       pendingAdministrativeDischarges: relocatedPendingDischarges,
