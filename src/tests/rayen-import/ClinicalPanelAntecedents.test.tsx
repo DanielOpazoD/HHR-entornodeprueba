@@ -9,9 +9,15 @@ vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => ({
 }));
 
 import { ClinicalPanelAntecedents } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
+import {
+  resetLatestRayenExtensionVersionForTests,
+  subscribeToRayenExtensionHealthPush,
+  supportsProgressiveClinicalAntecedents,
+} from '@/features/rayen-import/bridge/extensionHealthBridge';
 
 describe('ClinicalPanelAntecedents', () => {
   beforeEach(() => {
+    resetLatestRayenExtensionVersionForTests();
     requestClinicalAction.mockReset();
     requestClinicalAction.mockImplementation(async (_episode: string, operation: string) =>
       operation === 'list'
@@ -549,5 +555,273 @@ describe('ClinicalPanelAntecedents', () => {
 
     expect(await screen.findByText('Detalle recuperado automáticamente')).toBeInTheDocument();
     expect(listCalls).toBe(2);
+  });
+
+  it('pinta Primaria de inmediato en extensiones >= 0.48.939 sin esperar a Secundaria y fusiona al llegar', async () => {
+    expect(supportsProgressiveClinicalAntecedents('0.48.938')).toBe(false);
+    expect(supportsProgressiveClinicalAntecedents('0.48.939')).toBe(true);
+    expect(supportsProgressiveClinicalAntecedents('0.48.943')).toBe(true);
+
+    // Seed extension version >= 0.48.939 via normal health push channel.
+    const unsub = subscribeToRayenExtensionHealthPush(() => {});
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: {
+            type: 'HHR_RAYEN_EXTENSION_HEALTH_PUSH',
+            report: {
+              version: '0.48.943',
+              protocolVersion: 5,
+              checkedAt: new Date().toISOString(),
+              fichaMedico: { status: 'ready', reason: 'connected', message: 'Disponible' },
+              gestionCamas: { status: 'ready', reason: 'connected', message: 'Disponible' },
+            },
+          },
+        })
+      );
+    });
+    unsub();
+
+    let resolveSecondary!: (value: unknown) => void;
+    const secondaryPromise = new Promise(resolve => {
+      resolveSecondary = resolve;
+    });
+
+    requestClinicalAction.mockImplementation(
+      async (
+        _episode: string,
+        operation: string,
+        entryId?: string,
+        _signal?: AbortSignal,
+        _beforeDate?: string,
+        source?: string
+      ) => {
+        if (operation === 'list' && source === 'Primaria') {
+          return {
+            ok: true,
+            source: 'Primaria',
+            entries: [
+              {
+                id: '101',
+                source: 'Primaria',
+                date: '20261220 10:00',
+                windowEnd: '20261228',
+                diagnosis: 'Consulta APS rápida',
+                facility: 'CESFAM',
+                type: 'Consulta',
+              },
+            ],
+            warnings: [],
+            unavailableSources: [],
+            nextBeforeDate: '20231228',
+          };
+        }
+        if (operation === 'list' && source === 'Secundaria') {
+          return secondaryPromise;
+        }
+        if (operation === 'detail') {
+          return {
+            ok: true,
+            detail: {
+              reason: '',
+              history: entryId === 'Primaria:101' ? 'Detalle APS inmediato' : 'Detalle HOS tardío',
+              professional: '',
+              attachments: [],
+            },
+          };
+        }
+        return { ok: true };
+      }
+    );
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="88" isActive />);
+
+    // Primaria y su detalle aparecen inmediatamente mientras Secundaria aún carga.
+    expect(await screen.findByText('Detalle APS inmediato')).toBeInTheDocument();
+    expect(
+      screen.getByText('Consultando atención secundaria (hospitalizaciones y especialidades)…')
+    ).toBeInTheDocument();
+
+    // Al resolver Secundaria, se fusiona y desaparece el estado pendiente.
+    await act(async () => {
+      resolveSecondary({
+        ok: true,
+        source: 'Secundaria',
+        entries: [
+          {
+            id: 'HHR~202',
+            source: 'Secundaria',
+            date: '20261110 08:30',
+            windowEnd: '20261228',
+            diagnosis: 'Hospitalización previa',
+            facility: 'Hospital Hanga Roa',
+            type: 'Hospitalización',
+          },
+        ],
+        warnings: [],
+        unavailableSources: [],
+        nextBeforeDate: '20231228',
+      });
+    });
+
+    expect(await screen.findByText('Detalle HOS tardío')).toBeInTheDocument();
+    expect(screen.getByText('Detalle APS inmediato')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Consultando atención secundaria (hospitalizaciones y especialidades)…')
+    ).not.toBeInTheDocument();
+  });
+
+  it('mantiene visibles los antecedentes de Primaria si Secundaria falla en modo progresivo', async () => {
+    const unsub = subscribeToRayenExtensionHealthPush(() => {});
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: {
+            type: 'HHR_RAYEN_EXTENSION_HEALTH_PUSH',
+            report: {
+              version: '0.48.943',
+              protocolVersion: 5,
+              checkedAt: new Date().toISOString(),
+              fichaMedico: { status: 'ready', reason: 'connected', message: 'Disponible' },
+              gestionCamas: { status: 'ready', reason: 'connected', message: 'Disponible' },
+            },
+          },
+        })
+      );
+    });
+    unsub();
+
+    requestClinicalAction.mockImplementation(
+      async (
+        _episode: string,
+        operation: string,
+        _entryId?: string,
+        _signal?: AbortSignal,
+        _beforeDate?: string,
+        source?: string
+      ) => {
+        if (operation === 'list' && source === 'Primaria') {
+          return {
+            ok: true,
+            source: 'Primaria',
+            entries: [
+              {
+                id: '55',
+                source: 'Primaria',
+                date: '20261222 14:00',
+                windowEnd: '20261228',
+                diagnosis: 'Urgencia UEA',
+                facility: 'Hospital Hanga Roa',
+                type: 'Urgencia',
+              },
+            ],
+            warnings: [],
+            unavailableSources: [],
+          };
+        }
+        if (operation === 'list' && source === 'Secundaria') {
+          return { ok: false, error: 'Timeout visor secundario' };
+        }
+        return {
+          ok: true,
+          detail: {
+            reason: '',
+            history: 'Detalle UEA conservado',
+            professional: '',
+            attachments: [],
+          },
+        };
+      }
+    );
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="99" isActive />);
+    expect(await screen.findByText('Detalle UEA conservado')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Historial parcial · Los antecedentes cargados siguen disponibles\./)
+    ).toBeInTheDocument();
+  });
+
+  it('aísla las colas de detalle automático entre Primaria (3) y Secundaria (2) sin bloqueo cruzado', async () => {
+    const blockedSecondary: Array<() => void> = [];
+    requestClinicalAction.mockImplementation(
+      async (_episode: string, operation: string, entryId?: string) => {
+        if (operation === 'list') {
+          return {
+            ok: true,
+            entries: [
+              {
+                id: 'S1',
+                source: 'Secundaria',
+                date: '20261220',
+                diagnosis: 'Sec 1',
+                facility: 'H',
+                type: 'Hosp',
+              },
+              {
+                id: 'S2',
+                source: 'Secundaria',
+                date: '20261219',
+                diagnosis: 'Sec 2',
+                facility: 'H',
+                type: 'Hosp',
+              },
+              {
+                id: 'S3',
+                source: 'Secundaria',
+                date: '20261218',
+                diagnosis: 'Sec 3',
+                facility: 'H',
+                type: 'Hosp',
+              },
+              {
+                id: 'P1',
+                source: 'Primaria',
+                date: '20261217',
+                diagnosis: 'Pri 1',
+                facility: 'APS',
+                type: 'APS',
+              },
+            ],
+            warnings: [],
+          };
+        }
+        if (entryId?.startsWith('Secundaria:')) {
+          return new Promise(resolve => {
+            blockedSecondary.push(() =>
+              resolve({
+                ok: true,
+                detail: { reason: '', history: 'Sec listo', professional: '', attachments: [] },
+              })
+            );
+          });
+        }
+        return {
+          ok: true,
+          detail: {
+            reason: '',
+            history: 'Primaria no bloqueada',
+            professional: '',
+            attachments: [],
+          },
+        };
+      }
+    );
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="105" isActive />);
+    // Aunque las 2 ranuras de Secundaria estén ocupadas y S3 esperando, Primaria resuelve de inmediato.
+    expect(await screen.findByText('Primaria no bloqueada')).toBeInTheDocument();
+    expect(blockedSecondary).toHaveLength(2);
+    await act(async () => {
+      blockedSecondary.splice(0).forEach(fn => fn());
+    });
+    await waitFor(() => expect(blockedSecondary).toHaveLength(1));
+    await act(async () => {
+      blockedSecondary.splice(0).forEach(fn => fn());
+    });
+    await waitFor(() => expect(screen.getAllByText('Sec listo')).toHaveLength(3));
   });
 });

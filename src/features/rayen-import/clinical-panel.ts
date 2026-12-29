@@ -12,8 +12,15 @@ export type {
   ClinicalPanelCareActionStatus,
   ClinicalPanelCareDay,
 } from './mapping/parseClinicalCarePlan';
-export { requestClinicalAction } from './bridge/clinicalActionsBridge';
-export type { ClinicalActionResult, ClinicalAntecedentEntry } from './bridge/clinicalActionsBridge';
+export {
+  combineProgressiveAntecedentResults,
+  requestClinicalAction,
+} from './bridge/clinicalActionsBridge';
+export type {
+  ClinicalActionResult,
+  ClinicalAntecedentEntry,
+  ClinicalAntecedentSource,
+} from './bridge/clinicalActionsBridge';
 export type {
   ClinicalAntecedentDetail,
   ClinicalAntecedentPrescription,
@@ -22,6 +29,8 @@ export { requestRayenEncounterNavigation } from './bridge/encounterNavigationBri
 export { requestRayenHospitalizationDocument } from './bridge/hospitalizationReportsBridge';
 // The version tells the explorer's download whether the extension hands files to the page.
 export {
+  getLatestRayenExtensionVersion,
   requestRayenExtensionHealth,
   subscribeToRayenExtensionHealthPush,
+  supportsProgressiveClinicalAntecedents,
 } from './bridge/extensionHealthBridge';

@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import {
+  combineProgressiveAntecedentResults,
   requestClinicalAction,
   subscribeToRayenExtensionHealthPush,
+  supportsProgressiveClinicalAntecedents,
   type ClinicalActionResult,
   type ClinicalAntecedentEntry,
+  type ClinicalAntecedentSource,
 } from '@/features/rayen-import/clinical-panel';
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalAntecedentCard } from './ClinicalAntecedentCard';
@@ -54,6 +57,66 @@ const mergePartialResult = (
       }
     : value;
 
+const mergeSingleSourceProgress = (
+  current: ClinicalActionResult | null,
+  part: ClinicalActionResult,
+  arrivedSource: ClinicalAntecedentSource
+): ClinicalActionResult => {
+  if (!part.ok || !current?.ok) return part;
+  const otherSource: ClinicalAntecedentSource =
+    arrivedSource === 'Primaria' ? 'Secundaria' : 'Primaria';
+  const keptOther = (current.entries ?? []).filter(entry => entry.source === otherSource);
+  const ordered =
+    arrivedSource === 'Primaria'
+      ? [...(part.entries ?? []), ...keptOther]
+      : [...keptOther, ...(part.entries ?? [])];
+  return {
+    ...part,
+    entries: uniqueClinicalAntecedentEntries(ordered),
+  };
+};
+
+const requestAntecedentList = async (
+  episodeId: string,
+  signal: AbortSignal,
+  beforeDate?: string,
+  callbacks?: {
+    onPendingSource?: (source: ClinicalAntecedentSource | null) => void;
+    onPartial?: (part: ClinicalActionResult, source: ClinicalAntecedentSource) => void;
+  }
+): Promise<ClinicalActionResult> => {
+  const canSplit =
+    typeof supportsProgressiveClinicalAntecedents === 'function' &&
+    supportsProgressiveClinicalAntecedents();
+  if (!canSplit) {
+    return beforeDate
+      ? requestClinicalAction(episodeId, 'list', undefined, signal, beforeDate)
+      : requestClinicalAction(episodeId, 'list', undefined, signal);
+  }
+  let primaryResult: ClinicalActionResult | null = null;
+  let secondaryResult: ClinicalActionResult | null = null;
+  const onHalf = (source: ClinicalAntecedentSource, value: ClinicalActionResult): void => {
+    if (source === 'Primaria') primaryResult = value;
+    else secondaryResult = value;
+    if (signal.aborted) return;
+    const otherDone = source === 'Primaria' ? secondaryResult !== null : primaryResult !== null;
+    if (!otherDone && value.ok) {
+      callbacks?.onPendingSource?.(source === 'Primaria' ? 'Secundaria' : 'Primaria');
+      callbacks?.onPartial?.(value, source);
+    }
+  };
+  await Promise.all([
+    requestClinicalAction(episodeId, 'list', undefined, signal, beforeDate, 'Primaria').then(v =>
+      onHalf('Primaria', v)
+    ),
+    requestClinicalAction(episodeId, 'list', undefined, signal, beforeDate, 'Secundaria').then(v =>
+      onHalf('Secundaria', v)
+    ),
+  ]);
+  if (!signal.aborted) callbacks?.onPendingSource?.(null);
+  return combineProgressiveAntecedentResults(primaryResult, secondaryResult);
+};
+
 type AntecedentsProps = { clinicalEpisodeId: string; isActive?: boolean };
 
 const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
@@ -64,6 +127,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
   const updateRefreshSchedule = useRef<() => void>(() => undefined);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<ClinicalActionResult | null>(null);
+  const [pendingSource, setPendingSource] = useState<ClinicalAntecedentSource | null>(null);
   const [olderPages, setOlderPages] = useState<OlderPage[]>([]);
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState('');
@@ -100,9 +164,21 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       nextRefreshAt = Date.now() + REFRESH_MS;
       refreshing = true;
       inFlightController.current = controller;
-      void requestClinicalAction(clinicalEpisodeId, 'list', undefined, controller.signal)
+      void requestAntecedentList(clinicalEpisodeId, controller.signal, undefined, {
+        onPendingSource: setPendingSource,
+        onPartial: (part, arrivedSource) => {
+          hasSuccessfulResult.current = true;
+          autoRecovery.current = { count: 0, lastAt: 0 };
+          setRefreshError('');
+          setResult(current => {
+            const next = mergeSingleSourceProgress(current, part, arrivedSource);
+            return arePatchValuesDeepEqual(current, next) ? current : next;
+          });
+        },
+      })
         .then(value => {
           if (controller.signal.aborted) return;
+          setPendingSource(null);
           if (!value.ok && hasSuccessfulResult.current) {
             setRefreshError(value.error || 'No se pudieron actualizar los antecedentes.');
             return;
@@ -119,6 +195,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
         })
         .finally(() => {
           refreshing = false;
+          if (!controller.signal.aborted) setPendingSource(null);
           if (inFlightController.current === controller) inFlightController.current = null;
           schedule();
         });
@@ -183,12 +260,25 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
     setOlderLoading(true);
     setOlderError('');
     try {
-      const value = await requestClinicalAction(
+      const value = await requestAntecedentList(
         clinicalEpisodeId,
-        'list',
-        undefined,
         controller.signal,
-        nextBeforeDate
+        nextBeforeDate,
+        {
+          onPartial: (part, arrivedSource) => {
+            setOlderPages(pages => {
+              const existing = pages.findIndex(page => page.requestedEnd === nextBeforeDate);
+              const existingPage = existing < 0 ? undefined : pages[existing];
+              const next = {
+                requestedEnd: nextBeforeDate,
+                data: mergeSingleSourceProgress(existingPage?.data ?? null, part, arrivedSource),
+              };
+              return existing < 0
+                ? [...pages, next]
+                : pages.map((page, index) => (index === existing ? next : page));
+            });
+          },
+        }
       );
       if (controller.signal.aborted) return;
       if (!value.ok) {
@@ -286,12 +376,23 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
               </p>
             ))
           )}
-          {!cards.length && !result.warnings?.length && (
+          {!cards.length && !result.warnings?.length && !pendingSource && (
             <p className="py-8 text-center text-xs text-slate-500">
               No se encontraron atenciones en los períodos consultados.
             </p>
           )}
           {cards}
+          {pendingSource && (
+            <p
+              role="status"
+              className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600"
+            >
+              <Loader2 size={13} className="shrink-0 animate-spin" aria-hidden="true" />
+              {pendingSource === 'Secundaria'
+                ? 'Consultando atención secundaria (hospitalizaciones y especialidades)…'
+                : 'Consultando atención primaria y urgencia…'}
+            </p>
+          )}
           {olderError && (
             <p role="alert" className="text-xs text-amber-800">
               {olderError}

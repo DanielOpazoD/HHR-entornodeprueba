@@ -6,6 +6,8 @@ import {
 export type { ClinicalAntecedentDetail } from './clinicalAntecedentDetail';
 import { decodeClinicalDauAuth, type ClinicalDauAuth } from './clinicalDauAuth';
 
+export type ClinicalAntecedentSource = 'Primaria' | 'Secundaria';
+
 export interface ClinicalAntecedentEntry {
   id: string;
   source: string;
@@ -19,9 +21,10 @@ export interface ClinicalActionResult {
   ok: boolean;
   opened?: boolean;
   error?: string;
+  source?: ClinicalAntecedentSource;
   entries?: ClinicalAntecedentEntry[];
   warnings?: string[];
-  unavailableSources?: Array<'Primaria' | 'Secundaria'>;
+  unavailableSources?: ClinicalAntecedentSource[];
   windowStart?: string;
   windowEnd?: string;
   nextBeforeDate?: string | null;
@@ -74,13 +77,14 @@ const requestClinicalActionOnce = (
   operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
   entryId?: string,
   signal?: AbortSignal,
-  beforeDate?: string
+  beforeDate?: string,
+  source?: ClinicalAntecedentSource
 ): Promise<{ result: ClinicalActionResult; fromBridgeReply: boolean }> =>
   requestViaBridgeChannel<{ result: ClinicalActionResult; fromBridgeReply: boolean }>({
     prefix: 'clinical-action',
     requestType: 'HHR_RAYEN_CLINICAL_ACTION_REQUEST',
     resultType: 'HHR_RAYEN_CLINICAL_ACTION_RESULT',
-    payload: { encId, operation, entryId, beforeDate },
+    payload: { encId, operation, entryId, beforeDate, ...(source ? { source } : {}) },
     timeoutMs: 90_000,
     signal,
     onAbort: () => ({
@@ -113,6 +117,8 @@ const requestClinicalActionOnce = (
                 ? 'El detalle clínico tiene un formato inválido. Actualiza la extensión y reintenta.'
                 : undefined,
           entries: decodeEntries(data.entries),
+          source:
+            data.source === 'Primaria' || data.source === 'Secundaria' ? data.source : undefined,
           detail,
           auth: operation === 'dau' ? decodeClinicalDauAuth(data.auth) : undefined,
           warnings: Array.isArray(data.warnings)
@@ -147,7 +153,8 @@ export const requestClinicalAction = async (
   operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
   entryId?: string,
   signal?: AbortSignal,
-  beforeDate?: string
+  beforeDate?: string,
+  source?: ClinicalAntecedentSource
 ): Promise<ClinicalActionResult> => {
   if (typeof window === 'undefined' || !/^\d+$/.test(encId) || signal?.aborted) {
     return {
@@ -155,7 +162,14 @@ export const requestClinicalAction = async (
       error: 'Consulta clínica cancelada o episodio inválido.',
     };
   }
-  const first = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  const first = await requestClinicalActionOnce(
+    encId,
+    operation,
+    entryId,
+    signal,
+    beforeDate,
+    source
+  );
   if (
     first.result.ok ||
     !first.fromBridgeReply ||
@@ -169,6 +183,65 @@ export const requestClinicalAction = async (
   if (!(await waitActionRetry(450, signal))) {
     return { ok: false, error: 'Consulta cancelada.' };
   }
-  const second = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  const second = await requestClinicalActionOnce(
+    encId,
+    operation,
+    entryId,
+    signal,
+    beforeDate,
+    source
+  );
   return second.result;
+};
+
+const SOURCE_LABELS: Record<ClinicalAntecedentSource, string> = {
+  Primaria: 'Atención primaria y urgencia',
+  Secundaria: 'Atención secundaria (hospitalizaciones y especialidades)',
+};
+
+export const combineProgressiveAntecedentResults = (
+  primary: ClinicalActionResult | null,
+  secondary: ClinicalActionResult | null
+): ClinicalActionResult => {
+  const parts: Array<{ source: ClinicalAntecedentSource; value: ClinicalActionResult }> = [];
+  if (primary) parts.push({ source: 'Primaria', value: primary });
+  if (secondary) parts.push({ source: 'Secundaria', value: secondary });
+  const okParts = parts.filter(part => part.value.ok);
+  if (!okParts.length) {
+    return {
+      ok: false,
+      error: primary?.error || secondary?.error || 'No se pudieron consultar los antecedentes.',
+    };
+  }
+  const seen = new Set<string>();
+  const entries: ClinicalAntecedentEntry[] = [];
+  for (const { value } of okParts) {
+    for (const entry of value.entries ?? []) {
+      const key = JSON.stringify([entry.source, entry.id]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(entry);
+    }
+  }
+  const warnings = new Set<string>();
+  const unavailableSources = new Set<ClinicalAntecedentSource>();
+  for (const { source, value } of parts) {
+    if (!value.ok) {
+      unavailableSources.add(source);
+      warnings.add(`${SOURCE_LABELS[source]}: ${value.error || 'No disponible temporalmente.'}`);
+      continue;
+    }
+    for (const w of value.warnings ?? []) warnings.add(w);
+    for (const s of value.unavailableSources ?? []) unavailableSources.add(s);
+  }
+  const anchor = (primary?.ok ? primary : secondary) as ClinicalActionResult;
+  return {
+    ok: true,
+    entries,
+    warnings: [...warnings],
+    unavailableSources: [...unavailableSources],
+    windowStart: anchor.windowStart,
+    windowEnd: anchor.windowEnd,
+    nextBeforeDate: anchor.nextBeforeDate,
+  };
 };

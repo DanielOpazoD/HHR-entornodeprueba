@@ -3,7 +3,10 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClinicalPanelAntecedents } from '@/features/census/components/patient-row/ClinicalPanelAntecedents';
 const request = vi.hoisted(() => vi.fn());
-vi.mock('@/features/rayen-import/clinical-panel', () => ({ requestClinicalAction: request }));
+vi.mock('@/features/rayen-import/clinical-panel', () => ({
+  requestClinicalAction: request,
+  supportsProgressiveClinicalAntecedents: () => false,
+}));
 vi.mock('@/features/census/components/patient-row/ClinicalAntecedentCard', () => ({
   ClinicalAntecedentCard: () => <div>Historia conservada</div>,
 }));

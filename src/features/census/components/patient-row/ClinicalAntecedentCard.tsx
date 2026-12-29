@@ -10,37 +10,51 @@ import { ClinicalAntecedentContent } from './ClinicalAntecedentContent';
 import { ClinicalAntecedentDau } from './ClinicalAntecedentDau';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 
-const MAX_CONCURRENT_AUTO_DETAIL_REQUESTS = 3;
-let activeAutoDetailRequests = 0;
-const pendingAutoDetailWaiters: Array<() => void> = [];
+const AUTO_DETAIL_LIMIT_BY_SOURCE: Record<string, number> = {
+  Primaria: 3,
+  Secundaria: 2,
+};
+type AutoDetailPool = { active: number; waiters: Array<() => void> };
+const autoDetailPools = new Map<string, AutoDetailPool>();
+const poolForSource = (source: string): { limit: number; pool: AutoDetailPool } => {
+  const key = source === 'Secundaria' ? 'Secundaria' : 'Primaria';
+  let pool = autoDetailPools.get(key);
+  if (!pool) {
+    pool = { active: 0, waiters: [] };
+    autoDetailPools.set(key, pool);
+  }
+  return { limit: AUTO_DETAIL_LIMIT_BY_SOURCE[key] ?? 3, pool };
+};
 
 const runWithAutoDetailLimit = async <T,>(
+  source: string,
   signal: AbortSignal,
   task: () => Promise<T>
 ): Promise<T | null> => {
   if (signal.aborted) return null;
-  if (activeAutoDetailRequests >= MAX_CONCURRENT_AUTO_DETAIL_REQUESTS) {
+  const { limit, pool } = poolForSource(source);
+  if (pool.active >= limit) {
     const acquired = await new Promise<boolean>(resolve => {
       const wake = () => {
         signal.removeEventListener('abort', onAbort);
         resolve(true);
       };
       const onAbort = () => {
-        const idx = pendingAutoDetailWaiters.indexOf(wake);
-        if (idx >= 0) pendingAutoDetailWaiters.splice(idx, 1);
+        const idx = pool.waiters.indexOf(wake);
+        if (idx >= 0) pool.waiters.splice(idx, 1);
         resolve(false);
       };
       signal.addEventListener('abort', onAbort, { once: true });
-      pendingAutoDetailWaiters.push(wake);
+      pool.waiters.push(wake);
     });
     if (!acquired || signal.aborted) return null;
   }
-  activeAutoDetailRequests += 1;
+  pool.active += 1;
   try {
     return await task();
   } finally {
-    activeAutoDetailRequests -= 1;
-    pendingAutoDetailWaiters.shift()?.();
+    pool.active -= 1;
+    pool.waiters.shift()?.();
   }
 };
 
@@ -69,7 +83,7 @@ export const ClinicalAntecedentCard = ({
         : requestClinicalAction(episode, 'detail', id, controller.signal);
     const request =
       autoLoadDetail && detailAttempt === 0
-        ? runWithAutoDetailLimit(controller.signal, fetchDetail)
+        ? runWithAutoDetailLimit(entry.source, controller.signal, fetchDetail)
         : fetchDetail();
     void request.then(value => {
       if (value && !controller.signal.aborted) setResult(value);
