@@ -199,7 +199,7 @@ export const subscribeToRayenExtensionHealthPush = (
 
 export const requestRayenExtensionHealth = (
   timeoutMs = RAYEN_EXTENSION_PASSIVE_HEALTH_TIMEOUT_MS,
-  options: { verifySessions?: boolean } = {}
+  options: { verifySessions?: boolean; signal?: AbortSignal } = {}
 ): Promise<RayenExtensionHealthCheck> => {
   if (typeof window === 'undefined') {
     return Promise.resolve({
@@ -214,6 +214,8 @@ export const requestRayenExtensionHealth = (
     resultType: RAYEN_EXTENSION_HEALTH_RESULT_TYPE,
     payload: options.verifySessions ? { verifySessions: true } : {},
     timeoutMs,
+    signal: options.signal,
+    onAbort: unavailableHealth,
     onTimeout: unavailableHealth,
     onDispatchError: unavailableHealth,
     mapResult: readHealth,

@@ -23,6 +23,10 @@ import { ClinicalPanelHeading } from './ClinicalPanelHeading';
 import { RayenEncounterButton } from './RayenEncounterButton';
 import { PatientDocumentManagerButton } from './PatientDocumentManagerButton';
 import { useClinicalPanelSnapshot } from './useClinicalPanelSnapshot';
+import {
+  getLatestRayenExtensionVersion,
+  requestRayenExtensionHealth,
+} from '@/features/rayen-import/clinical-panel';
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalPanelPrescriptionButton } from './ClinicalPanelPrescriptionButton';
 import { ClinicalPanelProfessionTabs, type EvolutionFilter } from './ClinicalPanelProfessionTabs';
@@ -174,6 +178,14 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   const evolutionFilterCount = (filter: EvolutionFilter): number => entriesForFilter(filter).length;
   const visibleEvolutions = entriesForFilter(evolutionFilter);
   const latestVisibleEntry = visibleEvolutions.find(entry => !entry.crossedOut);
+
+  // Discover extension version on read-only/specialist views where RayenImportButton is not mounted.
+  useEffect(() => {
+    if (getLatestRayenExtensionVersion() !== null) return undefined;
+    const controller = new AbortController();
+    void requestRayenExtensionHealth(2_000, { signal: controller.signal });
+    return () => controller.abort();
+  }, []);
 
   const tabButton = (key: PanelTab, label: string, count: number | null): React.ReactElement => (
     <button
