@@ -21,6 +21,15 @@ import {
   type RayenSyncStage,
 } from './rayenSyncExecutionState';
 import type { ConfirmedRayenCensusApplyResult } from './rayenCensusDiffApplication';
+import {
+  buildSyncApplyFailureIncident,
+  buildSyncIncidentsFromCommitOutcome,
+  buildSyncIncidentsFromDiff,
+  clearPreviewSyncIncidents,
+  consumeResolvedSyncIncidents,
+  rememberPreviewSyncIncidents,
+} from '../domain/syncIncident';
+import { recordSyncIncidents } from '@/services/admin/syncIncidentService';
 
 export type CommittedRayenStructuralPersistenceOutcome = Exclude<
   RayenStructuralPersistenceOutcome,
@@ -193,6 +202,23 @@ export const persistRayenStructureThenClinical = async ({
       }
       transition({ type: 'syncing_clinical' });
     }
+    const commitIncidents = buildSyncIncidentsFromCommitOutcome({
+      runId,
+      record: outcome.result?.record ?? plan?.base,
+      diff: outcome.commit?.diff,
+      skipped: outcome.result?.skipped ?? [],
+      historicalRequiresFreshCapture: outcome.kind === 'requires_fresh_capture',
+    });
+    const resolvedIncidents = consumeResolvedSyncIncidents({
+      runId,
+      remainingConflicts: outcome.commit?.diff?.conflicts ?? [],
+      skipped: outcome.result?.skipped ?? [],
+      historicalRequiresFreshCapture: outcome.kind === 'requires_fresh_capture',
+    });
+    const recordedIncidents = [...commitIncidents, ...resolvedIncidents];
+    if (recordedIncidents.length > 0) {
+      void recordSyncIncidents(recordedIncidents).catch(() => undefined);
+    }
     // The structural CAS already committed. Even if its UI execution was superseded (same session)
     // while the write was in flight, enqueue the handoff; the clinical queue revalidates run authority
     // before any patch and discards an obsolete run without touching the newer census.
@@ -215,6 +241,16 @@ export const persistRayenStructureThenClinical = async ({
       if (matchesRayenStructuralReplan(replan, identity)) {
         registry.replan.current = startRayenStructuralReviewTiming(replan, monotonicNow);
       }
+      if (error.replannedDiff.conflicts.length > 0) {
+        const replannedIncidents = buildSyncIncidentsFromDiff({
+          runId,
+          record: error.freshRecord,
+          diff: error.replannedDiff,
+          outcome: 'blocked',
+        });
+        rememberPreviewSyncIncidents(runId, replannedIncidents);
+        void recordSyncIncidents(replannedIncidents).catch(() => undefined);
+      }
       setState(previous => ({
         ...previous,
         diff: error.replannedDiff,
@@ -225,6 +261,7 @@ export const persistRayenStructureThenClinical = async ({
       }));
       return;
     }
+    clearPreviewSyncIncidents(runId);
     transition({ type: 'failed' });
     // The classified cause is what separates «the session lost permission» from «the server
     // refused» in the history; a committed structure keeps its error out of the apply evidence.
@@ -233,6 +270,15 @@ export const persistRayenStructureThenClinical = async ({
       runId,
       structureCommitted ? undefined : error
     ).catch(() => undefined);
+    if (!structureCommitted && plan?.base.date) {
+      const failureIncident = buildSyncApplyFailureIncident({
+        runId,
+        censusDate: plan.base.date,
+      });
+      if (failureIncident) {
+        void recordSyncIncidents([failureIncident]).catch(() => undefined);
+      }
+    }
     if (isDateVisible()) {
       setState(previous => ({
         ...previous,

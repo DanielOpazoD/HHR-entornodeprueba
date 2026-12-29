@@ -64,6 +64,8 @@ export const HOSPITAL_COLLECTIONS = {
   ANALYTICS_SPECIALTY_RECLASSIFICATIONS: 'analyticsSpecialtyReclassifications',
   /** Eloísa episodes marked «paciente no válido»; the sync never brings them back */
   INVALID_CLINICAL_EPISODES: 'invalidClinicalEpisodes',
+  /** Append-only documentary registry of Eloísa–HHR sync incidents and conflicts */
+  SYNC_INCIDENTS: 'syncIncidents',
 } as const;
 
 // ============================================================================
