@@ -384,6 +384,50 @@ const patientsForSkippedOp = (
   return dedupePatients([currentOccupant, ...affected, currentCrib]);
 };
 
+const normalizeDocKey = (value: string | null | undefined): string =>
+  String(value ?? '')
+    .replace(/[.\-\s]/g, '')
+    .toUpperCase();
+
+const matchesSubjectIdentity = (
+  candidate: Partial<PatientData> | undefined,
+  clinicalEpisodeId?: string | null,
+  rut?: string | null
+): boolean => {
+  if (!candidate?.patientName?.trim()) return false;
+  const targetEp = String(clinicalEpisodeId ?? '').trim();
+  const candEp = String(candidate.clinicalEpisodeId ?? '').trim();
+  if (targetEp && candEp) return targetEp === candEp;
+  const targetRut = normalizeDocKey(rut);
+  const candRut = normalizeDocKey(candidate.rut);
+  if (targetRut && candRut) return targetRut === candRut;
+  return false;
+};
+
+const findMatchingPatientInRecord = (
+  record: DailyRecord,
+  target: {
+    bedId?: string | null;
+    kind?: 'principal' | 'clinical-crib';
+    clinicalEpisodeId?: string | null;
+    rut?: string | null;
+  }
+): Partial<PatientData> | undefined => {
+  if (!target.clinicalEpisodeId && !target.rut) return undefined;
+  const preferredBed = target.bedId ? record.beds?.[target.bedId] : undefined;
+  const preferred = target.kind === 'clinical-crib' ? preferredBed?.clinicalCrib : preferredBed;
+  if (matchesSubjectIdentity(preferred, target.clinicalEpisodeId, target.rut)) {
+    return preferred;
+  }
+  for (const bed of Object.values(record.beds ?? {})) {
+    if (matchesSubjectIdentity(bed, target.clinicalEpisodeId, target.rut)) return bed;
+    if (matchesSubjectIdentity(bed?.clinicalCrib, target.clinicalEpisodeId, target.rut)) {
+      return bed.clinicalCrib;
+    }
+  }
+  return undefined;
+};
+
 /** Builds documentary drafts for skipped operations or unconfirmed/omitted historical follow-ups. */
 export const buildSyncIncidentsFromCommitOutcome = ({
   runId,
@@ -440,20 +484,37 @@ export const buildSyncIncidentsFromCommitOutcome = ({
 
     historicalDischarges.forEach((entry, index) => {
       recordedAnyHistorical = true;
-      const bed = record.beds?.[entry.bedId];
+      const matchedBedPatient = findMatchingPatientInRecord(record, {
+        bedId: entry.bedId,
+        kind: 'principal',
+        clinicalEpisodeId: entry.encounterId ?? entry.expectedOccupant?.clinicalEpisodeId,
+        rut: entry.rut || entry.expectedOccupant?.rut,
+      });
+      const associatedCrib = entry.associatedClinicalCrib
+        ? ({
+            role: 'crib',
+            clinicalEpisodeId: truncateOrNull(entry.associatedClinicalCrib.clinicalEpisodeId, 100),
+            patientName: truncateOrNull(entry.associatedClinicalCrib.patientName, 200),
+            rut: truncateOrNull(entry.associatedClinicalCrib.rut, 64),
+            diagnosis: null,
+            admissionDate: null,
+          } satisfies SyncIncidentPatient)
+        : null;
       const patients = dedupePatients([
-        patientSnapshot('current', bed?.patientName?.trim() ? bed : undefined) ?? {
+        patientSnapshot('current', matchedBedPatient) ?? {
           role: 'current',
-          clinicalEpisodeId: truncateOrNull(entry.encounterId, 100),
+          clinicalEpisodeId: truncateOrNull(
+            entry.encounterId ?? entry.expectedOccupant?.clinicalEpisodeId,
+            100
+          ),
           patientName: truncateOrNull(entry.patientName, 200),
-          rut: truncateOrNull(entry.rut, 64),
-          diagnosis: null,
-          admissionDate: isoDateOrNull(entry.expectedOccupant?.admissionDate),
+          rut: truncateOrNull(entry.rut || entry.expectedOccupant?.rut, 64),
+          diagnosis: truncateOrNull(entry.source?.diagnosis, 300),
+          admissionDate: isoDateOrNull(
+            entry.expectedOccupant?.admissionDate ?? entry.source?.admissionDatetime
+          ),
         },
-        patientSnapshot(
-          'crib',
-          bed?.clinicalCrib?.patientName?.trim() ? bed.clinicalCrib : undefined
-        ),
+        associatedCrib,
       ]);
       push(
         splitIntoIncidentDocs(
@@ -472,19 +533,26 @@ export const buildSyncIncidentsFromCommitOutcome = ({
       );
     });
 
-    if (!recordedAnyHistorical && previousDayEdits.length > 0) {
-      previousDayEdits.forEach((edit, editIndex) => {
+    const editsToRecord = previousDayEdits.filter(
+      edit =>
+        edit.reason === 'admission-night-shift-correction' || historicalDischarges.length === 0
+    );
+
+    if (editsToRecord.length > 0) {
+      editsToRecord.forEach((edit, editIndex) => {
         const subjects = edit.admissionSubjects ?? [];
         if (subjects.length > 0) {
           subjects.forEach((subject, subjectIndex) => {
             recordedAnyHistorical = true;
-            const bed = record.beds?.[subject.bedId];
             const role: SyncIncidentPatientRole =
               subject.kind === 'clinical-crib' ? 'crib' : 'incoming';
-            const patient = patientSnapshot(
-              role,
-              subject.kind === 'clinical-crib' ? bed?.clinicalCrib : bed
-            ) ?? {
+            const matched = findMatchingPatientInRecord(record, {
+              bedId: subject.bedId,
+              kind: subject.kind,
+              clinicalEpisodeId: subject.clinicalEpisodeId,
+              rut: subject.rut,
+            });
+            const patient = patientSnapshot(role, matched) ?? {
               role,
               clinicalEpisodeId: truncateOrNull(subject.clinicalEpisodeId, 100),
               patientName: truncateOrNull(edit.patientNames[subjectIndex], 200),

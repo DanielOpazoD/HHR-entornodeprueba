@@ -272,6 +272,98 @@ describe('syncIncident domain', () => {
     });
   });
 
+  it('records pending historical admissions alongside historical discharges and never copies an unrelated bed occupant', () => {
+    // H5C1 is now occupied by a DIFFERENT patient than the D-1 admission subject and discharged patient.
+    const record = makeRecord({
+      H5C1: makePatient({
+        bedId: 'H5C1',
+        clinicalEpisodeId: 'ep_unrelated_occupant',
+        patientName: 'Ocupante Nuevo No Relacionado',
+        rut: '99.999.999-9',
+      }),
+      R2: makePatient({
+        bedId: 'R2',
+        clinicalEpisodeId: 'ep_moved_adm',
+        patientName: 'Paciente Movido D-1',
+        rut: '44.444.444-4',
+        pathology: 'Pancreatitis aguda',
+        admissionDate: '2026-12-27',
+      }),
+    });
+    const diff = createEmptyCensusImportDiff(true);
+    diff.discharges.push({
+      bedId: 'H5C1',
+      patientName: 'Paciente Egresado Ayer',
+      rut: '55.555.555-5',
+      encounterId: 'ep_discharged_d1',
+      correctedDay: '2026-12-27',
+    } as never);
+    diff.previousDayEdits = [
+      {
+        day: '2026-12-27',
+        reason: 'discharge-day-correction',
+        patientNames: ['Paciente Egresado Ayer'],
+        recordExists: true,
+        withinEditingWindow: true,
+        isSigned: false,
+      },
+      {
+        day: '2026-12-27',
+        reason: 'admission-night-shift-correction',
+        patientNames: ['Paciente Movido D-1', 'Paciente Solo En Subject'],
+        recordExists: true,
+        withinEditingWindow: true,
+        isSigned: false,
+        admissionSubjects: [
+          {
+            kind: 'principal',
+            bedId: 'H5C1',
+            clinicalEpisodeId: 'ep_moved_adm',
+            rut: '44.444.444-4',
+          },
+          {
+            kind: 'principal',
+            bedId: 'H5C1',
+            clinicalEpisodeId: 'ep_not_in_record',
+            rut: '66.666.666-6',
+          },
+        ],
+      },
+    ];
+
+    const drafts = buildSyncIncidentsFromCommitOutcome({
+      runId: 'run-hist-both',
+      record,
+      diff,
+      skipped: [],
+      hasHistoricalFollowUp: true,
+    });
+
+    // 1 historical discharge + 2 historical admission subjects (discharge-day-correction edit not duplicated).
+    expect(drafts).toHaveLength(3);
+    expect(drafts[0].patients[0]).toMatchObject({
+      clinicalEpisodeId: 'ep_discharged_d1',
+      patientName: 'Paciente Egresado Ayer',
+      rut: '55.555.555-5',
+    });
+    // Found the moved patient in R2 by episode identity instead of copying H5C1's unrelated occupant.
+    expect(drafts[1].patients[0]).toMatchObject({
+      clinicalEpisodeId: 'ep_moved_adm',
+      patientName: 'Paciente Movido D-1',
+      rut: '44.444.444-4',
+      diagnosis: 'Pancreatitis aguda',
+    });
+    // Subject not found anywhere in record uses its own saved details, NEVER H5C1's unrelated occupant.
+    expect(drafts[2].patients[0]).toMatchObject({
+      clinicalEpisodeId: 'ep_not_in_record',
+      patientName: 'Paciente Solo En Subject',
+      rut: '66.666.666-6',
+    });
+    expect(
+      drafts.flatMap(d => d.patients).some(p => p.clinicalEpisodeId === 'ep_unrelated_occupant')
+    ).toBe(false);
+  });
+
   it('links resolved incidents across runs while keeping still-unresolved conflicts open', () => {
     const record = makeRecord({
       H5C1: makePatient({ bedId: 'H5C1', clinicalEpisodeId: 'ep_a', patientName: 'Paciente A' }),
