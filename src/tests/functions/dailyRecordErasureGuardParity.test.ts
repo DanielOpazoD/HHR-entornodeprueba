@@ -156,7 +156,7 @@ const fixtures: { name: string; remote: DailyRecord; local: DailyRecord }[] = [
     name: 'same-bed manual episode adoption for the same person and admission is not an erasure',
     remote: record({
       R4: {
-        patientName: 'RN Manual',
+        patientName: 'RN de Madre',
         rut: '22.222.222-2',
         clinicalEpisodeId: 'ep_manual_1',
         admissionDate: '2026-07-08',
@@ -165,7 +165,7 @@ const fixtures: { name: string; remote: DailyRecord; local: DailyRecord }[] = [
     }),
     local: record({
       R4: {
-        patientName: 'RN Manual',
+        patientName: 'Lucas Perez Oficial',
         rut: '22.222.222-2',
         clinicalEpisodeId: '149999',
         admissionDate: '2026-07-08',

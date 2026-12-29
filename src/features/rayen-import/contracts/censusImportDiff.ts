@@ -140,6 +140,15 @@ export interface DischargeEntry {
     patientName: string;
     rut: string;
   };
+  /**
+   * Independent historical newborn egreso (carried in `reportEgresos`) that superseded
+   * `associatedClinicalCrib`, so historical bed finalization can still verify the newborn's own
+   * confirmed movement before clearing the occupied bed without duplicating the discharge.
+   */
+  independentClinicalCribOutcome?: {
+    clinicalEpisodeId: string;
+    correctedDay?: string;
+  };
 }
 
 /** One previous clinical day the sync would touch, with its confirmation policy. */

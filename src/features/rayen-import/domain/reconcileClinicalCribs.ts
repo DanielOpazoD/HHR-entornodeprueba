@@ -79,7 +79,7 @@ const canMatchCribByDocumentFallback = (
 ): boolean => {
   const storedEpisode = (stored.clinicalEpisodeId ?? '').trim();
   const nextEpisode = encounterId.trim();
-  if (!storedEpisode || !nextEpisode || storedEpisode === nextEpisode) return true;
+  if (storedEpisode && nextEpisode && storedEpisode === nextEpisode) return true;
   if (isNumericEloisaEpisodeId(storedEpisode) && isNumericEloisaEpisodeId(nextEpisode)) {
     return false;
   }

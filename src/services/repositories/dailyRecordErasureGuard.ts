@@ -96,11 +96,11 @@ const isManualEpisodeSourceAdoption = (
   if (!remoteEpisode.startsWith('ep_') || localEpisode.startsWith('ep_')) return false;
   const remoteDoc = documentIdentity(remote);
   const localDoc = documentIdentity(local);
+  const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
+  const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
   return (
     Boolean(remoteDoc && remoteDoc === localDoc) &&
-    patientNameIdentity(remote) === patientNameIdentity(local) &&
-    scalar(remote.firstSeenDate || remote.admissionDate) ===
-      scalar(local.firstSeenDate || local.admissionDate) &&
+    Boolean(remoteAdmissionDate && remoteAdmissionDate === localAdmissionDate) &&
     scalar(remote.admissionTime) === scalar(local.admissionTime)
   );
 };

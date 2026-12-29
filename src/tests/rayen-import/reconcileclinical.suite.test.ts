@@ -274,6 +274,24 @@ describe('reconcileClinicalCribs.documentIdentity', () => {
       expect(diff.updates).toEqual([]);
       expect(diff.conflicts[0]?.reason).toContain('ya está ocupada');
     });
+
+    it('never inherits prior clinical data when a stored episode-less crib has a different admission date', () => {
+      const prior = { ...patient('22.222.222-2', 'RUT', ''), admissionDate: '2026-07-01' };
+      const readmittedSource: RayenEncounter = {
+        ...encounter,
+        encounterId: 'RN-EP-NEW',
+        run: '222222222',
+        admissionDatetime: '2026-07-10T14:00:00-06:00',
+      };
+      const readmitted = {
+        ...patient('222222222', 'RUT', 'RN-EP-NEW'),
+        admissionDate: '2026-07-10',
+        admissionTime: '14:00',
+      };
+      const diff = reconcile(record(prior), readmitted, readmittedSource);
+      expect(diff.updates).toEqual([]);
+      expect(diff.conflicts[0]?.reason).toContain('ya está ocupada');
+    });
   });
 });
 

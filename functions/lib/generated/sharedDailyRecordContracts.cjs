@@ -372,7 +372,9 @@ var isManualEpisodeSourceAdoption = (remote, local, remoteEpisode, localEpisode)
   if (!remoteEpisode.startsWith("ep_") || localEpisode.startsWith("ep_")) return false;
   const remoteDoc = documentIdentity(remote);
   const localDoc = documentIdentity(local);
-  return Boolean(remoteDoc && remoteDoc === localDoc) && patientNameIdentity(remote) === patientNameIdentity(local) && scalar(remote.firstSeenDate || remote.admissionDate) === scalar(local.firstSeenDate || local.admissionDate) && scalar(remote.admissionTime) === scalar(local.admissionTime);
+  const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
+  const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
+  return Boolean(remoteDoc && remoteDoc === localDoc) && Boolean(remoteAdmissionDate && remoteAdmissionDate === localAdmissionDate) && scalar(remote.admissionTime) === scalar(local.admissionTime);
 };
 var isDistinctBedReplacement = (remote, local) => {
   if (!remote || !local || !trimmedName(local)) return false;
