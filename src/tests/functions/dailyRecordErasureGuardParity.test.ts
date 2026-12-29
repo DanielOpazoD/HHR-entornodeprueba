@@ -115,6 +115,79 @@ const fixtures: { name: string; remote: DailyRecord; local: DailyRecord }[] = [
     remote: record({ R4: bed('Kisib') }),
     local: record({ R3: bed('Otro') }),
   },
+  {
+    name: 'same-bed replacement by a different episode without a movement flags as erasure',
+    remote: record({
+      R4: {
+        patientName: 'Paciente Anterior',
+        rut: '11.111.111-1',
+        clinicalEpisodeId: '141001',
+      } as never,
+    }),
+    local: record({
+      R4: {
+        patientName: 'Paciente Nuevo',
+        rut: '22.222.222-2',
+        clinicalEpisodeId: '149999',
+      } as never,
+    }),
+  },
+  {
+    name: 'same-bed replacement by a different episode is allowed when the prior patient has a movement',
+    remote: record({
+      R4: {
+        patientName: 'Paciente Anterior',
+        rut: '11.111.111-1',
+        clinicalEpisodeId: '141001',
+      } as never,
+    }),
+    local: record(
+      {
+        R4: {
+          patientName: 'Paciente Nuevo',
+          rut: '22.222.222-2',
+          clinicalEpisodeId: '149999',
+        } as never,
+      },
+      { discharges: [{ patientName: 'Paciente Anterior', bedId: 'R4' }] }
+    ),
+  },
+  {
+    name: 'same-bed manual episode adoption for the same person and admission is not an erasure',
+    remote: record({
+      R4: {
+        patientName: 'RN de Madre',
+        rut: '22.222.222-2',
+        clinicalEpisodeId: 'ep_manual_1',
+        admissionDate: '2026-07-08',
+        admissionTime: '10:00',
+      } as never,
+    }),
+    local: record({
+      R4: {
+        patientName: 'Lucas Perez Oficial',
+        rut: '22.222.222-2',
+        clinicalEpisodeId: '149999',
+        admissionDate: '2026-07-08',
+        admissionTime: '10:00',
+      } as never,
+    }),
+  },
+  {
+    name: 'in-place typo edit without accredited episodes is not an erasure',
+    remote: record({
+      R4: {
+        patientName: 'Juan Perez',
+        rut: '11.111.111-1',
+      } as never,
+    }),
+    local: record({
+      R4: {
+        patientName: 'Juan Pérez González',
+        rut: '11.111.111-1',
+      } as never,
+    }),
+  },
 ];
 
 describe('findPatientErasures client/server parity', () => {
@@ -125,5 +198,21 @@ describe('findPatientErasures client/server parity', () => {
       local as unknown as Record<string, unknown>
     );
     expect(server).toEqual(client);
+  });
+
+  it('flags same-bed replacement without movement and permits movement-backed or manual adoption', () => {
+    const replaced = fixtures.find(f => f.name.includes('without a movement flags'))!;
+    const withMovement = fixtures.find(f =>
+      f.name.includes('when the prior patient has a movement')
+    )!;
+    const manualAdoption = fixtures.find(f => f.name.includes('manual episode adoption'))!;
+    const typoEdit = fixtures.find(f => f.name.includes('typo edit'))!;
+
+    expect(clientFindPatientErasures(replaced.remote, replaced.local)).toEqual([
+      { bedId: 'R4', remotePatientName: 'Paciente Anterior' },
+    ]);
+    expect(clientFindPatientErasures(withMovement.remote, withMovement.local)).toEqual([]);
+    expect(clientFindPatientErasures(manualAdoption.remote, manualAdoption.local)).toEqual([]);
+    expect(clientFindPatientErasures(typoEdit.remote, typoEdit.local)).toEqual([]);
   });
 });

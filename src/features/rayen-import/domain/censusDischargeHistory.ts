@@ -124,7 +124,7 @@ export const hasRecordedReportOutcome = (current: DailyRecord, report: ReportEgr
     admissionTime: report.admissionTime,
   });
 
-/** A reported or already resolved crib episode must not be inferred again from its mother's alta. */
+/** A reported (on or before this census day) or already resolved crib episode must not be inferred again from its mother's alta. */
 export const hasIndependentClinicalCribOutcome = (
   current: DailyRecord,
   reports: readonly ReportEgreso[] | undefined,
@@ -135,8 +135,8 @@ export const hasIndependentClinicalCribOutcome = (
     reports?.some(
       report =>
         report.fromClinicalCrib === true &&
-        (!report.correctedDay || report.correctedDay === current.date.slice(0, 10)) &&
-        report.encounterId === crib.clinicalEpisodeId
+        report.encounterId === crib.clinicalEpisodeId &&
+        (!report.correctedDay || report.correctedDay <= current.date)
     ) ||
     createRecordedOutcomeMatcher(current)({
       clinicalEpisodeId: crib.clinicalEpisodeId,

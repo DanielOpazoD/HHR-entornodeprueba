@@ -21,28 +21,46 @@ const episodeKey = (patient, clinicalCrib) => {
 };
 
 /**
+ * @param {JsonRecord | null | undefined} patient
+ * @returns {string | null}
+ */
+const rawEpisodeId = patient => {
+  const clinicalEpisodeId = String(patient?.clinicalEpisodeId || '').trim();
+  return clinicalEpisodeId || null;
+};
+
+/**
  * @param {JsonRecord | null | undefined} record
- * @returns {Map<string, JsonRecord>}
+ * @returns {{ bySlot: Map<string, JsonRecord>, byEpisode: Map<string, JsonRecord | null> }}
  */
 const collectRemotePatients = record => {
   /** @type {Map<string, JsonRecord>} */
-  const patients = new Map();
+  const bySlot = new Map();
+  /** @type {Map<string, JsonRecord | null>} */
+  const byEpisode = new Map();
+  /** @param {JsonRecord} patient @param {boolean} isCrib */
+  const register = (patient, isCrib) => {
+    const slotKey = episodeKey(patient, isCrib);
+    if (slotKey) bySlot.set(slotKey, patient);
+    const epId = rawEpisodeId(patient);
+    if (epId) {
+      byEpisode.set(epId, byEpisode.has(epId) ? null : patient);
+    }
+  };
   Object.values(isPlainObject(record?.beds) ? record.beds : {}).forEach(bed => {
     if (!isPlainObject(bed)) return;
-    const patientKey = episodeKey(bed, false);
-    if (patientKey) patients.set(patientKey, bed);
+    register(bed, false);
     if (isPlainObject(bed.clinicalCrib)) {
-      const cribKey = episodeKey(bed.clinicalCrib, true);
-      if (cribKey) patients.set(cribKey, bed.clinicalCrib);
+      register(bed.clinicalCrib, true);
     }
   });
-  return patients;
+  return { bySlot, byEpisode };
 };
 
 /**
  * @template {JsonRecord} T
  * @param {T} incomingPatient
- * @param {Map<string, JsonRecord>} remotePatients
+ * @param {{ bySlot: Map<string, JsonRecord>, byEpisode: Map<string, JsonRecord | null> }} remotePatients
  * @param {boolean} clinicalCrib
  * @param {readonly string[]} fields
  * @returns {T}
@@ -52,7 +70,13 @@ const preservePatientClinicalFields = (incomingPatient, remotePatients, clinical
   /** @type {JsonRecord} */
   const nextPatient = clonePlainValue(incomingPatient);
   const key = episodeKey(incomingPatient, clinicalCrib);
-  const remotePatient = key ? remotePatients.get(key) : null;
+  const epId = rawEpisodeId(incomingPatient);
+  // Exact slot match wins; fall back to unambiguous episode match so crib <-> principal promotions
+  // never wipe server-preserved devices, vital signs, or evaluation scores.
+  const remotePatient =
+    (key ? remotePatients.bySlot.get(key) : null) ??
+    (epId ? remotePatients.byEpisode.get(epId) : null) ??
+    null;
 
   fields.forEach(field => {
     if (remotePatient && Object.prototype.hasOwnProperty.call(remotePatient, field)) {
@@ -135,10 +159,16 @@ const preserveRayenClinicalFields = ({
 }) => {
   const preservedFields = Array.isArray(fields) && fields.length ? fields : RAYEN_CLINICAL_FIELDS;
   const nextRecord = clonePlainValue(incomingRecord);
-  const remotePatients = new Map([
-    ...collectRemotePatients(movementRestoreRecord(remoteRecord, incomingRecord)),
-    ...collectRemotePatients(remoteRecord),
-  ]);
+  const restoredRemote = collectRemotePatients(movementRestoreRecord(remoteRecord, incomingRecord));
+  const currentRemote = collectRemotePatients(remoteRecord);
+  const byEpisode = new Map(restoredRemote.byEpisode);
+  currentRemote.byEpisode.forEach((value, epId) => {
+    byEpisode.set(epId, value);
+  });
+  const remotePatients = {
+    bySlot: new Map([...restoredRemote.bySlot, ...currentRemote.bySlot]),
+    byEpisode,
+  };
   /** @type {Record<string, DailyRecordPatientDoc | undefined>} */
   const incomingBeds = isPlainObject(nextRecord?.beds) ? nextRecord.beds : {};
 

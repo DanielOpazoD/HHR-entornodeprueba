@@ -143,20 +143,49 @@ export const attachAssociatedClinicalCribDischarges = (
   discharges: DischargeEntry[],
   record: DailyRecord
 ): DischargeEntry[] => {
-  // An explicit newborn outcome takes precedence, including when a later report enriches
-  // a diff that already inferred an associated discharge from an earlier complete snapshot.
-  const reportedEpisodes = new Set(
-    (diff.reportEgresos ?? [])
-      .filter(entry => !entry.correctedDay || entry.correctedDay === record.date.slice(0, 10))
-      .map(entry => episodeIdOf(entry.encounterId))
-      .filter(Boolean)
-  );
-  const independentDischarges = discharges.map(entry =>
-    entry.associatedClinicalCrib &&
-    reportedEpisodes.has(episodeIdOf(entry.associatedClinicalCrib.clinicalEpisodeId))
-      ? { ...entry, associatedClinicalCrib: undefined }
-      : entry
-  );
+  // An explicit newborn outcome on or before this census day (including an independent historical
+  // egreso filed to an earlier day) takes precedence so a newborn never receives a duplicate copy.
+  const reportedEpisodes = new Map<string, string | undefined>();
+  for (const report of diff.reportEgresos ?? []) {
+    if (report.correctedDay && report.correctedDay > record.date) continue;
+    const id = episodeIdOf(report.encounterId);
+    if (id && !reportedEpisodes.has(id)) reportedEpisodes.set(id, report.correctedDay);
+  }
+  const withIndependentOutcome = (
+    entry: DischargeEntry,
+    clinicalEpisodeId: string
+  ): DischargeEntry => {
+    const isHistorical = Boolean(entry.correctedDay && entry.correctedDay < record.date);
+    if (!isHistorical) return entry;
+    const correctedDay = reportedEpisodes.get(clinicalEpisodeId);
+    return {
+      ...entry,
+      independentClinicalCribOutcome: {
+        clinicalEpisodeId,
+        ...(correctedDay ? { correctedDay } : {}),
+      },
+    };
+  };
+  const independentDischarges = discharges.map(entry => {
+    const associatedId = episodeIdOf(entry.associatedClinicalCrib?.clinicalEpisodeId);
+    if (associatedId && reportedEpisodes.has(associatedId)) {
+      return withIndependentOutcome({ ...entry, associatedClinicalCrib: undefined }, associatedId);
+    }
+    if (
+      entry.correctedDay &&
+      entry.correctedDay < record.date &&
+      !entry.independentClinicalCribOutcome
+    ) {
+      const candidateBeds = parentBedCandidates(diff, entry, record);
+      const parentBedId = candidateBeds.find(bedId => samePrincipal(record.beds[bedId], entry));
+      const crib = parentBedId ? record.beds[parentBedId]?.clinicalCrib : undefined;
+      const cribEpisodeId = episodeIdOf(crib?.clinicalEpisodeId);
+      if (crib?.patientName?.trim() && cribEpisodeId && reportedEpisodes.has(cribEpisodeId)) {
+        return withIndependentOutcome(entry, cribEpisodeId);
+      }
+    }
+    return entry;
+  });
   if (diff.snapshotComplete !== true) return independentDischarges;
 
   const activeEpisodes = activeClinicalEpisodes(diff);

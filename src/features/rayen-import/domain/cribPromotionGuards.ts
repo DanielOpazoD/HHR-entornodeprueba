@@ -31,7 +31,9 @@ export const hasDifferentIncomingPrincipal = (
     entry =>
       entry.scope !== 'clinical-crib' &&
       entry.bedId === parentBedId &&
+      Boolean(entry.source) &&
       entry.source?.encounterId !== reportedEpisode &&
+      !isSameDocumentBeforeLetterRule(entry.source?.run, document) &&
       Boolean(normalizeRut(entry.source?.run ?? entry.rut))
   );
 

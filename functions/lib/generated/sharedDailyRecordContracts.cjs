@@ -368,6 +368,26 @@ var sameRelocatedEpisode = (left, right) => {
   return documentIdentity(left) === documentIdentity(right) && patientNameIdentity(left) === patientNameIdentity(right) && scalar(left.firstSeenDate || left.admissionDate) === scalar(right.firstSeenDate || right.admissionDate) && scalar(left.admissionTime) === scalar(right.admissionTime);
 };
 var collectPatients = (record) => Object.values(record?.beds || {}).flatMap((bed) => [bed, bed?.clinicalCrib]).filter((patient) => Boolean(trimmedName(patient)));
+var isManualEpisodeSourceAdoption = (remote, local, remoteEpisode, localEpisode) => {
+  if (!remoteEpisode.startsWith("ep_") || localEpisode.startsWith("ep_")) return false;
+  const remoteDoc = documentIdentity(remote);
+  const localDoc = documentIdentity(local);
+  const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
+  const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
+  return Boolean(remoteDoc && remoteDoc === localDoc) && Boolean(remoteAdmissionDate && remoteAdmissionDate === localAdmissionDate) && scalar(remote.admissionTime) === scalar(local.admissionTime);
+};
+var isDistinctBedReplacement = (remote, local) => {
+  if (!remote || !local || !trimmedName(local)) return false;
+  const remoteEpisode = resolveAccreditedClinicalEpisodeId(remote);
+  const localEpisode = resolveAccreditedClinicalEpisodeId(local);
+  if (remoteEpisode && localEpisode) {
+    if (remoteEpisode === localEpisode) return false;
+    return !isManualEpisodeSourceAdoption(remote, local, remoteEpisode, localEpisode);
+  }
+  const remoteDoc = documentIdentity(remote);
+  const localDoc = documentIdentity(local);
+  return patientNameIdentity(remote) !== patientNameIdentity(local) && Boolean(remoteDoc && localDoc && remoteDoc !== localDoc);
+};
 var findPatientErasures = (remote, local) => {
   const allLocalMovements = [
     ...asArray(local?.discharges),
@@ -388,11 +408,11 @@ var findPatientErasures = (remote, local) => {
   for (const [bedId, remoteBed] of Object.entries(remoteBeds)) {
     const localBed = localBeds[bedId];
     const remotePatientName = trimmedName(remoteBed);
-    if (remotePatientName && !trimmedName(localBed) && !movementAccountsForBed(allLocalMovements, bedId, remotePatientName) && !stillPresentLocally(remoteBed)) {
+    if (remotePatientName && (!trimmedName(localBed) || isDistinctBedReplacement(remoteBed, localBed)) && !movementAccountsForBed(allLocalMovements, bedId, remotePatientName) && !stillPresentLocally(remoteBed)) {
       erasures.push({ bedId, remotePatientName });
     }
     const remoteCribName = trimmedName(remoteBed?.clinicalCrib);
-    if (remoteCribName && !trimmedName(localBed?.clinicalCrib) && !movementAccountsForBed(allLocalMovements, bedId, remoteCribName) && !stillPresentLocally(remoteBed?.clinicalCrib)) {
+    if (remoteCribName && (!trimmedName(localBed?.clinicalCrib) || isDistinctBedReplacement(remoteBed?.clinicalCrib, localBed?.clinicalCrib)) && !movementAccountsForBed(allLocalMovements, bedId, remoteCribName) && !stillPresentLocally(remoteBed?.clinicalCrib)) {
       erasures.push({ bedId: `${bedId} (cuna RN)`, remotePatientName: remoteCribName });
     }
   }

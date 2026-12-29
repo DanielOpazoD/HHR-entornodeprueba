@@ -301,6 +301,22 @@ describe('a replay of a committed edit after another computer saved', () => {
       const { meta, ...day } = await stored();
       const next = {
         ...day,
+        discharges: [
+          ...(Array.isArray(day.discharges) ? day.discharges : []),
+          {
+            id: `discharge-r1-${kind}`,
+            bedId: 'R1',
+            bedName: 'R1',
+            bedType: 'Media',
+            patientName: day.beds.R1.patientName,
+            rut: day.beds.R1.rut,
+            diagnosis: day.beds.R1.pathology ?? '',
+            time: '11:00',
+            status: 'Vivo',
+            clinicalEpisodeId: day.beds.R1.clinicalEpisodeId,
+            movementDate: date,
+          },
+        ],
         beds: {
           ...day.beds,
           R1: {

@@ -211,14 +211,32 @@ describe('dischargePlanInvariants', () => {
         expect(final).toHaveLength(1);
         expect(final[0].associatedClinicalCrib).toBeUndefined();
         expect(entry.associatedClinicalCrib).toBe(associated);
-        for (const correctedDay of ['2026-09-01', '2026-09-03']) {
-          const otherDay = finalizeDischargePlan(
-            { ...diff, reportEgresos: [{ ...report, correctedDay }] },
-            [entry],
-            record
-          );
-          expect(otherDay[0].associatedClinicalCrib?.clinicalEpisodeId).toBe('1002');
-        }
+        const earlierDay = finalizeDischargePlan(
+          { ...diff, reportEgresos: [{ ...report, correctedDay: '2026-09-01' }] },
+          [entry],
+          record
+        );
+        expect(earlierDay[0].associatedClinicalCrib).toBeUndefined();
+        const historicalBoth = finalizeDischargePlan(
+          {
+            ...diff,
+            activeClinicalEpisodeIds: ['1002'],
+            reportEgresos: [{ ...report, correctedDay: '2026-09-01' }],
+          },
+          [{ ...entry, associatedClinicalCrib: undefined, correctedDay: '2026-09-01' }],
+          record
+        );
+        expect(historicalBoth[0].associatedClinicalCrib).toBeUndefined();
+        expect(historicalBoth[0].independentClinicalCribOutcome).toEqual({
+          clinicalEpisodeId: '1002',
+          correctedDay: '2026-09-01',
+        });
+        const futureDay = finalizeDischargePlan(
+          { ...diff, reportEgresos: [{ ...report, correctedDay: '2026-09-03' }] },
+          [entry],
+          record
+        );
+        expect(futureDay[0].associatedClinicalCrib?.clinicalEpisodeId).toBe('1002');
         const unrelated = finalizeDischargePlan(
           {
             ...diff,

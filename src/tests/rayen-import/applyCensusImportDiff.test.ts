@@ -516,4 +516,165 @@ describe('applyCensusImportDiff', () => {
     });
     expect(result.record.discharges).toHaveLength(0);
   });
+
+  it('skips an update targeting a different principal episode on the same bed', () => {
+    const [, patientA] = seedBed(makeEncounter({ encounterId: 'EP-A', run: '100001314' }), 'H1C2');
+    const [, patientB] = seedBed(
+      makeEncounter({
+        encounterId: 'EP-B',
+        run: '222222222',
+        firstGivenName: 'Beatriz',
+        diagnosis: 'Diagnóstico B',
+      }),
+      'H1C2'
+    );
+    const diff = makeDiff({
+      updates: [
+        {
+          bedId: 'H1C2',
+          rut: patientA.rut,
+          patientName: patientA.patientName,
+          patient: patientA,
+          changes: [{ field: 'pathology', from: 'Neumonía', to: 'Diagnóstico de A' }],
+        },
+      ],
+    });
+    const result = applyCensusImportDiff(makeRecord({ H1C2: patientB }), diff, makeCtx());
+    expect(result.applied.updates).toBe(0);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.record.beds.H1C2.pathology).toBe('Diagnóstico B');
+  });
+
+  it('skips a crib-removal update when the bed holds a different clinical crib episode', () => {
+    const [, mother] = seedBed(makeEncounter({ encounterId: 'MOTHER-1' }), 'H1C2');
+    const [, cribA] = seedBed(
+      makeEncounter({
+        encounterId: 'CRIB-A',
+        run: '222222222',
+        firstGivenName: 'RN A',
+        room: 'Cunas',
+        bed: 'CH1C2',
+      }),
+      'H1C2'
+    );
+    const [, cribB] = seedBed(
+      makeEncounter({
+        encounterId: 'CRIB-B',
+        run: '333333333',
+        firstGivenName: 'RN B',
+        room: 'Cunas',
+        bed: 'CH1C2',
+      }),
+      'H1C2'
+    );
+    const diff = makeDiff({
+      updates: [
+        {
+          bedId: 'H1C2',
+          rut: cribA.rut,
+          patientName: cribA.patientName,
+          patient: mother,
+          changes: [{ field: 'clinicalCrib', from: cribA, to: undefined }],
+        },
+      ],
+    });
+    const result = applyCensusImportDiff(
+      makeRecord({ H1C2: { ...mother, clinicalCrib: cribB } }),
+      diff,
+      makeCtx()
+    );
+    expect(result.applied.updates).toBe(0);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.record.beds.H1C2.clinicalCrib?.clinicalEpisodeId).toBe('CRIB-B');
+  });
+
+  it('preserves pending local clinical edits on a clinical crib during structural updates', () => {
+    const [, mother] = seedBed(makeEncounter({ encounterId: 'MOTHER-1' }), 'H1C2');
+    const [, cribPreview] = seedBed(
+      makeEncounter({
+        encounterId: 'CRIB-1',
+        run: '222222222',
+        firstGivenName: 'RN Uno',
+        birthDate: '2026-07-08',
+        room: 'Cunas',
+        bed: 'CH1C2',
+        diagnosis: 'Ictericia',
+      }),
+      'H1C2'
+    );
+    const cribWithLocalEdits: PatientData = {
+      ...cribPreview,
+      handoffNote: 'Nota local recién guardada',
+      devices: ['VVP'],
+      cudyr: { changeClothes: 2 } as PatientData['cudyr'],
+      isUPC: true,
+    };
+    const cribIncoming: PatientData = {
+      ...cribPreview,
+      pathology: 'Ictericia en fototerapia',
+      handoffNote: '',
+      devices: [],
+      isUPC: false,
+    };
+    const diff = makeDiff({
+      updates: [
+        {
+          bedId: 'H1C2',
+          rut: cribIncoming.rut,
+          patientName: cribIncoming.patientName,
+          patient: mother,
+          changes: [{ field: 'clinicalCrib', from: cribPreview, to: cribIncoming }],
+        },
+      ],
+    });
+    const result = applyCensusImportDiff(
+      makeRecord({ H1C2: { ...mother, clinicalCrib: cribWithLocalEdits } }),
+      diff,
+      makeCtx()
+    );
+    expect(result.applied.updates).toBe(1);
+    expect(result.record.beds.H1C2.clinicalCrib).toMatchObject({
+      clinicalEpisodeId: 'CRIB-1',
+      pathology: 'Ictericia en fototerapia',
+      handoffNote: 'Nota local recién guardada',
+      devices: ['VVP'],
+      isUPC: true,
+    });
+  });
+
+  it('does not overwrite a bed occupied only by an orphan clinical crib', () => {
+    const [, orphanCrib] = seedBed(
+      makeEncounter({
+        encounterId: 'ORPHAN-CRIB',
+        run: '222222222',
+        firstGivenName: 'RN Huérfano',
+      }),
+      'H1C2'
+    );
+    const current = makeRecord({
+      H1C2: {
+        ...createEmptyPatient('H1C2'),
+        clinicalCrib: orphanCrib,
+      },
+    });
+    const incoming = makeEncounter({
+      encounterId: 'INCOMING-1',
+      run: '999999999',
+      room: 'H1',
+      bed: 'C2',
+    });
+    const { diff } = planRayenCensusImport({
+      current,
+      snapshot: snapshotOf([incoming]),
+      reference: REFERENCE,
+    });
+    expect(diff.admissions).toHaveLength(0);
+    expect(diff.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ bedId: 'H1C2', code: 'occupied-local-bed' }),
+      ])
+    );
+    const applied = applyCensusImportDiff(current, diff, makeCtx());
+    expect(applied.record.beds.H1C2.clinicalCrib?.clinicalEpisodeId).toBe('ORPHAN-CRIB');
+  });
 });

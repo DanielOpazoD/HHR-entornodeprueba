@@ -525,4 +525,45 @@ describe('historical discharge structural-to-clinical handoff', () => {
     expect(x.patch).not.toHaveBeenCalled();
     expect(finished.deferredHistoricalDischarges).toEqual([]);
   });
+
+  it('finalizes a historical maternal bed clear when the newborn left via its own independent historical movement', async () => {
+    const x = await setup();
+    const child = { ...buildPatient('R3', 'RN sintético'), clinicalEpisodeId: 'newborn-indep' };
+    x.applied.record.beds.R3 = { ...x.applied.record.beds.R3, clinicalCrib: child };
+    x.replaceRemote({
+      ...x.current(),
+      beds: { ...x.current().beds, R3: { ...x.current().beds.R3, clinicalCrib: child } },
+    });
+    const entry = {
+      ...x.diff.discharges[0],
+      associatedClinicalCrib: undefined,
+      independentClinicalCribOutcome: {
+        clinicalEpisodeId: 'newborn-indep',
+        correctedDay: '2026-09-25',
+      },
+    };
+    x.applied.deferredHistoricalDischarges = [entry];
+    const earlierDayRecord = DataFactory.createMockDailyRecord('2026-09-25', {
+      discharges: [
+        buildDischarge(child, { ...entry, encounterId: 'newborn-indep' }, x.history, {
+          idFactory: () => 'newborn-earlier-day-movement',
+          now: new Date('2026-09-25T12:00:00.000Z'),
+          syncRunId: 'test',
+        }),
+      ],
+    });
+    const originalGetAuth = x.repository.getAuthoritativeForDate.getMockImplementation();
+    x.repository.getAuthoritativeForDate.mockImplementation(async (day: string) =>
+      day === '2026-09-25' ? earlierDayRecord : originalGetAuth ? originalGetAuth(day) : x.history
+    );
+
+    const finished = await finalizeRayenHistoricalDischarges(
+      x.applied,
+      x.repository,
+      x.queryClient
+    );
+    expect(finished.record.beds.R3.patientName).toBe('');
+    expect(finished.record.beds.R3.clinicalCrib).toBeUndefined();
+    expect(finished.deferredHistoricalDischarges).toEqual([]);
+  });
 });

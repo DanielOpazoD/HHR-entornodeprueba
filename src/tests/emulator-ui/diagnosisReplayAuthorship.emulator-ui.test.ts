@@ -457,6 +457,22 @@ describe('a census diagnosis saved through the production authority', () => {
             date,
             record: {
               ...current,
+              discharges: [
+                ...(current.discharges ?? []),
+                {
+                  id: 'discharge-r2-before-relocation',
+                  bedId: 'R2',
+                  bedName: 'R2',
+                  bedType: 'Media',
+                  patientName: current.beds.R2.patientName,
+                  rut: current.beds.R2.rut,
+                  diagnosis: current.beds.R2.pathology ?? '',
+                  time: '11:00',
+                  status: 'Vivo',
+                  clinicalEpisodeId: current.beds.R2.clinicalEpisodeId,
+                  movementDate: date,
+                },
+              ],
               beds: {
                 ...current.beds,
                 R1: {
