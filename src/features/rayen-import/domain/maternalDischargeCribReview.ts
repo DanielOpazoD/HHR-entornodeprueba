@@ -84,6 +84,7 @@ export const resolveMaternalDischargeCribReviews = (
 
   const nextDischarges = [...diff.discharges];
   const nextUpdates = [...diff.updates];
+  const droppedPreviousDayDischarges: Array<{ day: string; patientName: string }> = [];
   const claimedTargetBeds = new Set<string>([
     ...diff.admissions.map(entry => entry.bedId),
     ...diff.moves.map(entry => entry.toBedId),
@@ -99,10 +100,28 @@ export const resolveMaternalDischargeCribReviews = (
     }
 
     if (choice.action === 'defer') {
+      if (
+        review.maternalDischarge.correctedDay &&
+        review.maternalDischarge.correctedDay < current.date
+      ) {
+        droppedPreviousDayDischarges.push({
+          day: review.maternalDischarge.correctedDay,
+          patientName: review.maternalDischarge.patientName,
+        });
+      }
       continue;
     }
 
     if (choice.action === 'await-joint-discharge') {
+      if (
+        review.maternalDischarge.correctedDay &&
+        review.maternalDischarge.correctedDay < current.date
+      ) {
+        droppedPreviousDayDischarges.push({
+          day: review.maternalDischarge.correctedDay,
+          patientName: review.maternalDischarge.patientName,
+        });
+      }
       const mother = current.beds[review.motherBedId];
       if (!mother?.patientName?.trim()) continue;
       const dischargeReview: RayenManualReview = {
@@ -208,11 +227,26 @@ export const resolveMaternalDischargeCribReviews = (
     resolvedDepartures += review.unchangedCountDelta ?? 1;
   }
 
+  const nextPreviousDayEdits =
+    droppedPreviousDayDischarges.length > 0 && diff.previousDayEdits
+      ? diff.previousDayEdits.flatMap(edit => {
+          if (edit.reason !== 'discharge-day-correction') return [edit];
+          const names = [...edit.patientNames];
+          for (const dropped of droppedPreviousDayDischarges) {
+            if (dropped.day !== edit.day) continue;
+            const idx = names.indexOf(dropped.patientName);
+            if (idx >= 0) names.splice(idx, 1);
+          }
+          return names.length > 0 ? [{ ...edit, patientNames: names }] : [];
+        })
+      : diff.previousDayEdits;
+
   return withCensusSummary(
     {
       ...diff,
       discharges: nextDischarges,
       updates: nextUpdates,
+      ...(nextPreviousDayEdits !== undefined ? { previousDayEdits: nextPreviousDayEdits } : {}),
       maternalDischargeReviews: [],
       unchangedCount: Math.max(0, diff.unchangedCount - resolvedDepartures),
     },

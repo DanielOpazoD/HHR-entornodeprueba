@@ -510,6 +510,7 @@ describe('replanRayenStructureClosedMotherCrib', () => {
 
       const diff = await runPipeline(record, snapshot, [verifiedMotherRow], ['1002']);
 
+      expect(diff.maternalDischargeReviews ?? []).toEqual([]);
       expect(diff.discharges.map(d => `${d.bedId}:${d.encounterId}`)).toEqual(['H5C1:1001']);
       expect((diff.reportEgresos ?? []).some(e => e.encounterId === '1002')).toBe(true);
       expect(diff.updates.filter(u => u.bedId === 'H5C1')).toEqual([]);

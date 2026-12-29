@@ -35,6 +35,10 @@ export const planPreviousDayEdits = (
   }> = [
     ...diff.discharges.map(entry => ({ ...entry, rut: entry.rut })),
     ...(diff.reportEgresos ?? []).map(entry => ({ ...entry, rut: entry.run })),
+    ...(diff.maternalDischargeReviews ?? []).map(review => ({
+      ...review.maternalDischarge,
+      rut: review.maternalDischarge.rut,
+    })),
   ];
 
   const namesByDay = new Map<string, string[]>();

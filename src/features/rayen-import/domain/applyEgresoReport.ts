@@ -653,7 +653,9 @@ export const applyEgresoReport = (
       pendingAdministrativeDischarges: relocatedPendingDischarges,
       ...(finalMaternalReviews.length > 0
         ? { maternalDischargeReviews: finalMaternalReviews }
-        : {}),
+        : diff.maternalDischargeReviews !== undefined
+          ? { maternalDischargeReviews: [] }
+          : {}),
       ...(confirmedCmaConversionBedIds.length > 0 ? { confirmedCmaConversionBedIds } : {}),
       ...(confirmedNeonatalHospitalizations.length > 0
         ? { confirmedNeonatalHospitalizations }

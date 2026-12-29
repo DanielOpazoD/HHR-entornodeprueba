@@ -4,9 +4,11 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
 import { resolveUndoPatientMovement } from '@/features/census/controllers/patientMovementUndoController';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
+import { applyCrossDayDiff } from '@/features/rayen-import/domain/applyCrossDayDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
 import { attachAssociatedClinicalCribDischarges } from '@/features/rayen-import/domain/associatedClinicalCribDischarge';
 import { resolveMaternalDischargeCribReviews } from '@/features/rayen-import/domain/maternalDischargeCribReview';
+import { planPreviousDayEdits } from '@/features/rayen-import/domain/planPreviousDayEdits';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { reviewApplies } from '@/features/rayen-import/domain/reviewReceipt';
 import { resolveCensusEmailPreflight } from '@/shared/census/censusEmailPreflightPolicy';
@@ -434,5 +436,78 @@ describe('maternal discharge with active RN, P0 guards, RN epicrisis & preflight
         clinicalCribBothEpicrisisConfirmed: true,
       }),
     ]);
+  });
+
+  it('plans previousDayEdits for held prior-day maternal discharges, prunes them on defer/await, strips crib on cross-day write, and clears released reviews on follow-up pass', () => {
+    const mother = encounter({ admissionDatetime: '2026-07-07T09:00:00-06:00' });
+    const child = { ...newborn(), admissionDatetime: '2026-07-07T09:30:00-06:00' };
+    const current = recordWith(mother, child);
+    const yesterdayMotherRow = {
+      ...dischargeRow(mother),
+      fechaEgreso: '07-07-2026 18:00',
+      correctedDay: '2026-07-07',
+      correctedTime: '18:00',
+    };
+
+    const diff = reconcileCensus(current, snapshotOf([mother, child]), { reference: REFERENCE });
+    const pass1 = applyEgresoReport(diff, [yesterdayMotherRow], current);
+    expect(pass1.maternalDischargeReviews).toHaveLength(1);
+
+    // 1) Follow-up pass confirming the newborn releases the maternal review AND empties maternalDischargeReviews.
+    const pass2 = applyEgresoReport(pass1, [dischargeRow(child)], current);
+    expect(pass2.maternalDischargeReviews).toEqual([]);
+    expect(pass2.discharges).toHaveLength(1);
+
+    // 2) planPreviousDayEdits includes held maternal discharges from D-1.
+    const edits = planPreviousDayEdits(pass1, '2026-07-08', {
+      recordExists: () => true,
+      withinEditingWindow: () => true,
+      isSigned: () => false,
+      alreadyDischarged: () => false,
+    });
+    expect(edits).toEqual([
+      expect.objectContaining({
+        day: '2026-07-07',
+        reason: 'discharge-day-correction',
+        patientNames: ['Ana Perez'],
+      }),
+    ]);
+    const withEdits = { ...pass1, previousDayEdits: edits };
+    const [review] = withEdits.maternalDischargeReviews!;
+
+    // 3) Choosing defer prunes the D-1 edit so no unnecessary historical write runs.
+    const deferred = resolveMaternalDischargeCribReviews(
+      current,
+      withEdits,
+      [{ reviewId: review.reviewId, action: 'defer' }],
+      '2026-07-08T12:00:00-06:00',
+      'Dr. Turno'
+    );
+    expect(deferred.previousDayEdits).toEqual([]);
+
+    // 4) Choosing hospitalize-rn keeps the D-1 edit and cross-day write strips active crib from mother's snapshot.
+    const hospitalized = resolveMaternalDischargeCribReviews(
+      current,
+      withEdits,
+      [
+        {
+          reviewId: review.reviewId,
+          action: 'hospitalize-rn',
+          targetBedId: 'H5C1',
+          effectiveAt: '2026-07-08T11:30:00-06:00',
+        },
+      ],
+      '2026-07-08T12:00:00-06:00',
+      'Dr. Turno'
+    );
+    expect(hospitalized.previousDayEdits).toEqual(edits);
+    const yesterdayRecord: DailyRecord = { ...current, date: '2026-07-07' };
+    const crossDay = applyCrossDayDiff(
+      yesterdayRecord,
+      [{ entry: hospitalized.discharges[0]!, patient: current.beds.H5C1 }],
+      { idFactory: () => 'xd-1', now: REFERENCE, syncRunId: 'xd-run' }
+    );
+    expect(crossDay.applied).toBe(1);
+    expect(crossDay.record.discharges[0]?.originalData?.clinicalCrib).toBeUndefined();
   });
 });
