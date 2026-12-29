@@ -23,6 +23,35 @@ export const RAYEN_EXTENSION_PROTOCOL_VERSION = 5;
 export const isRayenExtensionVersion = (version: string) => /^\d+(?:\.\d+){0,3}$/.test(version);
 export type RayenSourceAvailability = 'ready' | 'missing' | 'stale';
 
+const PROGRESSIVE_ANTECEDENTS_MIN_VERSION = '0.48.939';
+let latestRayenExtensionVersion: string | null = null;
+
+export const compareRayenExtensionVersions = (left: string, right: string): number => {
+  const a = left.split('.').map(Number);
+  const b = right.split('.').map(Number);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const diff = (a[i] || 0) - (b[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+};
+
+export const getLatestRayenExtensionVersion = (): string | null => latestRayenExtensionVersion;
+
+export const resetLatestRayenExtensionVersionForTests = (): void => {
+  latestRayenExtensionVersion = null;
+};
+
+export const supportsProgressiveClinicalAntecedents = (
+  version: string | null = latestRayenExtensionVersion
+): boolean =>
+  Boolean(
+    version &&
+    isRayenExtensionVersion(version) &&
+    compareRayenExtensionVersions(version, PROGRESSIVE_ANTECEDENTS_MIN_VERSION) >= 0
+  );
+
 export interface RayenSourceHealth {
   status: RayenSourceAvailability;
   message: string;
@@ -145,9 +174,13 @@ const unavailableHealth = (): RayenExtensionHealthCheck => ({
 
 const readHealth = (data: Record<string, unknown>): RayenExtensionHealthCheck => {
   if (data.ok === false || data.error || data.errorCode) return unavailableHealth();
-  return isRayenExtensionHealthReport(data.report)
-    ? { report: data.report }
-    : { report: null, error: 'No se pudo verificar la conexión con Eloísa.' };
+  if (!isRayenExtensionHealthReport(data.report)) {
+    return { report: null, error: 'No se pudo verificar la conexión con Eloísa.' };
+  }
+  if (isRayenExtensionVersion(data.report.version)) {
+    latestRayenExtensionVersion = data.report.version;
+  }
+  return { report: data.report };
 };
 
 /**
