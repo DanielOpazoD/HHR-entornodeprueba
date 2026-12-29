@@ -193,4 +193,76 @@ describe('daily-record clinical field preservation', () => {
       evaluationScores: { cudyr: { category: 'B2' } },
     });
   });
+
+  it('preserves clinical fields on server when a manual ep_ crib without document is explicitly adopted', () => {
+    const {
+      settleClinicalDerivedFullSave,
+    } = require('../../../functions/lib/daily-record/clinicalDerivedStore.js');
+    const remote = {
+      _clinicalDerivedLayout: { schemaVersion: 1, splitAt: '2026-07-08T00:00:00Z' },
+      beds: {
+        H5C1: {
+          clinicalEpisodeId: '5001',
+          patientName: 'Madre Uno',
+          clinicalCrib: {
+            clinicalEpisodeId: 'ep_manual_rn_1',
+            patientName: 'RN de Madre Uno',
+            rut: '',
+            devices: ['VVP'],
+            vitalSigns: { heartRate: 146 },
+            evaluationScores: { cudyr: { category: 'B1' } },
+          },
+        },
+      },
+    };
+    const incoming = {
+      beds: {
+        R3: {
+          clinicalEpisodeId: '5001',
+          patientName: 'Madre Uno',
+          clinicalCrib: {
+            clinicalEpisodeId: '987654',
+            patientName: 'Rn De Madre Uno',
+            rut: '',
+            devices: [],
+            neonatalPlacementDecision: {
+              clinicalEpisodeId: '987654',
+              kind: 'mother',
+              bedId: 'R3',
+              parentEpisodeId: '5001',
+              adoptedManualEpisodeId: 'ep_manual_rn_1',
+              effectiveAt: '2026-07-08T12:00:00-06:00',
+              reviewedAt: '2026-07-08T12:00:00-06:00',
+              reviewedBy: 'Nurse',
+            },
+          },
+        },
+      },
+    };
+
+    const preserved = preserveRayenClinicalFields({
+      remoteRecord: remote,
+      incomingRecord: incoming,
+    });
+    expect(preserved.beds.R3.clinicalCrib).toMatchObject({
+      clinicalEpisodeId: '987654',
+      devices: ['VVP'],
+      vitalSigns: { heartRate: 146 },
+      evaluationScores: { cudyr: { category: 'B1' } },
+    });
+
+    const settled = settleClinicalDerivedFullSave({
+      snapshotExists: true,
+      remoteData: remote,
+      incoming,
+      record: preserved,
+      date: '2026-07-08',
+      data: {},
+      keepsClientMovedFields: false,
+    });
+    expect(settled.record.beds.R3.clinicalCrib).toMatchObject({
+      clinicalEpisodeId: '987654',
+      vitalSigns: { heartRate: 146 },
+    });
+  });
 });

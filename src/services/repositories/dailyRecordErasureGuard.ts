@@ -58,7 +58,13 @@ const patientNameIdentity = (patient: PatientData): string =>
 const sameRelocatedEpisode = (left: PatientData, right: PatientData): boolean => {
   const leftEpisode = resolveAccreditedClinicalEpisodeId(left);
   const rightEpisode = resolveAccreditedClinicalEpisodeId(right);
-  if (leftEpisode && rightEpisode) return leftEpisode === rightEpisode;
+  if (leftEpisode && rightEpisode) {
+    return (
+      leftEpisode === rightEpisode ||
+      isManualEpisodeSourceAdoption(left, right, leftEpisode, rightEpisode) ||
+      isManualEpisodeSourceAdoption(right, left, rightEpisode, leftEpisode)
+    );
+  }
 
   if (left.documentType && right.documentType && left.documentType !== right.documentType)
     return false;
@@ -96,6 +102,15 @@ const isManualEpisodeSourceAdoption = (
   if (!remoteEpisode.startsWith('ep_') || localEpisode.startsWith('ep_')) return false;
   const remoteDoc = documentIdentity(remote);
   const localDoc = documentIdentity(local);
+  // Explicit human-reviewed adoption of a manual provisional crib (`ep_` without document) into
+  // an Eloísa neonatal episode, verified identically on client and server.
+  if (
+    !remoteDoc &&
+    local.neonatalPlacementDecision?.adoptedManualEpisodeId === remoteEpisode &&
+    local.neonatalPlacementDecision?.clinicalEpisodeId === localEpisode
+  ) {
+    return true;
+  }
   const remoteAdmissionDate = scalar(remote.firstSeenDate || remote.admissionDate);
   const localAdmissionDate = scalar(local.firstSeenDate || local.admissionDate);
   return (

@@ -188,6 +188,88 @@ const fixtures: { name: string; remote: DailyRecord; local: DailyRecord }[] = [
       } as never,
     }),
   },
+  {
+    name: 'explicitly reviewed manual ep_ crib adoption without document is allowed on client and server',
+    remote: record({
+      H5C1: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'RN de Madre Uno',
+          rut: '',
+          clinicalEpisodeId: 'ep_manual_rn_1',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+        },
+      } as never,
+    }),
+    local: record({
+      H5C1: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'Rn De Madre Uno',
+          rut: '',
+          clinicalEpisodeId: '987654',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+          neonatalPlacementDecision: {
+            clinicalEpisodeId: '987654',
+            kind: 'mother',
+            bedId: 'H5C1',
+            parentEpisodeId: '5001',
+            adoptedManualEpisodeId: 'ep_manual_rn_1',
+            effectiveAt: '2026-07-22T12:00:00-06:00',
+            reviewedAt: '2026-07-22T12:00:00-06:00',
+            reviewedBy: 'Nurse',
+          },
+        },
+      } as never,
+    }),
+  },
+  {
+    name: 'manual ep_ crib adoption across beds when mother relocates in the same sync is allowed on client and server',
+    remote: record({
+      H5C1: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'RN de Madre Uno',
+          rut: '',
+          clinicalEpisodeId: 'ep_manual_rn_2',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+        },
+      } as never,
+    }),
+    local: record({
+      R3: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'Rn De Madre Uno',
+          rut: '',
+          clinicalEpisodeId: '987655',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+          neonatalPlacementDecision: {
+            clinicalEpisodeId: '987655',
+            kind: 'mother',
+            bedId: 'R3',
+            parentEpisodeId: '5001',
+            adoptedManualEpisodeId: 'ep_manual_rn_2',
+            effectiveAt: '2026-07-22T12:00:00-06:00',
+            reviewedAt: '2026-07-22T12:00:00-06:00',
+            reviewedBy: 'Nurse',
+          },
+        },
+      } as never,
+    }),
+  },
 ];
 
 describe('findPatientErasures client/server parity', () => {
@@ -206,6 +288,7 @@ describe('findPatientErasures client/server parity', () => {
       f.name.includes('when the prior patient has a movement')
     )!;
     const manualAdoption = fixtures.find(f => f.name.includes('manual episode adoption'))!;
+    const manualCribAdoption = fixtures.find(f => f.name.includes('manual ep_ crib adoption'))!;
     const typoEdit = fixtures.find(f => f.name.includes('typo edit'))!;
 
     expect(clientFindPatientErasures(replaced.remote, replaced.local)).toEqual([
@@ -213,6 +296,9 @@ describe('findPatientErasures client/server parity', () => {
     ]);
     expect(clientFindPatientErasures(withMovement.remote, withMovement.local)).toEqual([]);
     expect(clientFindPatientErasures(manualAdoption.remote, manualAdoption.local)).toEqual([]);
+    expect(clientFindPatientErasures(manualCribAdoption.remote, manualCribAdoption.local)).toEqual(
+      []
+    );
     expect(clientFindPatientErasures(typoEdit.remote, typoEdit.local)).toEqual([]);
   });
 });

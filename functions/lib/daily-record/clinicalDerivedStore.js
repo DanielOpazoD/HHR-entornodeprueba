@@ -20,6 +20,7 @@
 const crypto = require('node:crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { movementRestoreRecord } = require('./movementRestoreSources');
+const { verifiedAdoptedManualEpisodeId } = require('./dailyRecordClinicalFieldPreservation');
 const {
   clonePlainValue,
   embedsMovedField,
@@ -509,7 +510,12 @@ const settleClinicalDerivedFullSave = ({
     // Holders that cannot own a document keep the established (embedded) result.
     if (!isClinicalDerivedDocId(id)) return holder;
     preservedEpisodes += 1;
-    return withMovedFieldsOf(holder, remoteHolders.get(id));
+    const adoptedId = verifiedAdoptedManualEpisodeId(holder);
+    const adoptedRemote = adoptedId ? remoteHolders.get(adoptedId) : undefined;
+    const remoteMatch =
+      remoteHolders.get(id) ??
+      (adoptedRemote && !String(adoptedRemote.rut ?? '').trim() ? adoptedRemote : undefined);
+    return withMovedFieldsOf(holder, remoteMatch);
   });
   return {
     record: {

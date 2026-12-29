@@ -65,6 +65,20 @@ export const NeonatalPlacementReview: React.FC<{
           localTimes[review.episodeId] ??
           (selectedTime ? `${selectedTime.iso}T${selectedTime.hhmm}` : '');
         const possibleTimes = neonatalEffectiveInstants(localTime);
+        const bedCounts = new Map<string, number>();
+        for (const m of review.mothers) bedCounts.set(m.bedId, (bedCounts.get(m.bedId) ?? 0) + 1);
+        const motherOptionValue = (m: Review['mothers'][number]) =>
+          (bedCounts.get(m.bedId) ?? 0) > 1
+            ? `mother:${m.bedId}:${m.episodeId}`
+            : `mother:${m.bedId}`;
+        const selectedMotherOption =
+          choice?.kind === 'mother'
+            ? review.mothers.find(
+                m =>
+                  m.bedId === choice.bedId &&
+                  (!choice.parentEpisodeId || m.episodeId === choice.parentEpisodeId)
+              )
+            : undefined;
         return (
           <div key={review.episodeId} className="mt-3 space-y-2">
             <p className="text-sm font-medium">{review.patient.patientName}</p>
@@ -79,13 +93,15 @@ export const NeonatalPlacementReview: React.FC<{
                 value={
                   choice?.kind === 'deferred'
                     ? 'deferred:pending'
-                    : choice
-                      ? `${choice.kind}:${choice.bedId}`
-                      : ''
+                    : selectedMotherOption
+                      ? motherOptionValue(selectedMotherOption)
+                      : choice
+                        ? `${choice.kind}:${choice.bedId}`
+                        : ''
                 }
                 className="mt-1 block w-full rounded border bg-white p-2"
                 onChange={event => {
-                  const [kind, bedId] = event.target.value.split(':');
+                  const [kind, bedId, selectedParentEpisodeId] = event.target.value.split(':');
                   if (kind === 'deferred') {
                     change({ episodeId: review.episodeId, kind: 'deferred', bedId: '' });
                     return;
@@ -102,7 +118,11 @@ export const NeonatalPlacementReview: React.FC<{
                       ? { effectiveAt: choice.effectiveAt }
                       : {}),
                     ...(kind === 'mother'
-                      ? { parentEpisodeId: review.mothers.find(m => m.bedId === bedId)?.episodeId }
+                      ? {
+                          parentEpisodeId:
+                            selectedParentEpisodeId ||
+                            review.mothers.find(m => m.bedId === bedId)?.episodeId,
+                        }
                       : {}),
                   });
                 }}
@@ -113,11 +133,13 @@ export const NeonatalPlacementReview: React.FC<{
                 </option>
                 <optgroup label="Cuna con madre">
                   {review.mothers.map(m => (
-                    <option key={m.episodeId} value={`mother:${m.bedId}`}>
+                    <option key={m.episodeId} value={motherOptionValue(m)}>
                       C-{m.bedId} · {m.name}
-                      {m.occupiedByEpisodeId && m.occupiedByEpisodeId !== review.episodeId
-                        ? ' · cuna ocupada: revisar'
-                        : ''}
+                      {m.occupiedByManualCrib
+                        ? ` · vincular cuna manual (${m.occupiedByManualCrib.patientName})`
+                        : m.occupiedByEpisodeId && m.occupiedByEpisodeId !== review.episodeId
+                          ? ' · cuna ocupada: revisar'
+                          : ''}
                     </option>
                   ))}
                 </optgroup>

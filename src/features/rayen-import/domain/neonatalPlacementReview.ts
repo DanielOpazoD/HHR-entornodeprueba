@@ -2,6 +2,12 @@ import type { PatientData } from '@/types/domain/patient';
 
 import { EMPTY_PATIENT } from '@/constants/patient';
 import { isMaternalCandidatePatient } from './clinicalCribMaternalAssociation';
+import {
+  formatRnOfMotherName,
+  isNeonatalPlaceholderName,
+  resolveNeonatalNameFields,
+} from './neonatalIdentityPolicy';
+import { mergeSyncablePatient } from './patientSyncPolicy';
 import { neonatalSourcePlacementKey } from './reviewedNeonatalSourcePlacement';
 import {
   includeAutomaticMaternalChoices,
@@ -90,6 +96,9 @@ function maternalIdentity(
   };
 }
 
+const isAdoptableManualCrib = (crib: PatientData | undefined): crib is PatientData =>
+  Boolean(crib?.clinicalEpisodeId?.startsWith('ep_') && !crib.rut?.trim());
+
 function attachCrib(
   current: DailyRecord,
   next: CensusImportDiff,
@@ -124,7 +133,7 @@ function attachCrib(
       a === admission ? { ...a, patient: { ...a.patient, clinicalCrib: patient } } : a
     );
 
-    return admission.patient.rut;
+    return { principalRut: admission.patient.rut, attachedPatient: patient };
   }
   const move = next.moves.find(m => m.toBedId === bedId && m.source.encounterId === episodeId);
   const parent = current.beds[move?.fromBedId ?? bedId];
@@ -139,6 +148,8 @@ function attachCrib(
             parent?.clinicalCrib?.clinicalEpisodeId
       )
   );
+  const adoptableManualCrib =
+    !cribReleased && isAdoptableManualCrib(parent?.clinicalCrib) ? parent.clinicalCrib : undefined;
   if (destination?.isBlocked)
     throw new Error('La cama destino de la madre está bloqueada; vuelve a revisar.');
   if (
@@ -147,7 +158,8 @@ function attachCrib(
     !movesOut &&
     (destination?.clinicalEpisodeId !== episodeId ||
       (occupied(destination.clinicalCrib) &&
-        destination.clinicalCrib?.clinicalEpisodeId !== review.episodeId))
+        destination.clinicalCrib?.clinicalEpisodeId !== review.episodeId &&
+        !isAdoptableManualCrib(destination.clinicalCrib)))
   )
     throw new Error('La cama destino de la madre está ocupada; vuelve a revisar.');
   if (
@@ -155,6 +167,7 @@ function attachCrib(
     !isMaternalCandidatePatient(parent) ||
     (occupied(parent.clinicalCrib) &&
       !cribReleased &&
+      !adoptableManualCrib &&
       !(
         review.existingKind === 'mother' &&
         review.existingBedId &&
@@ -164,13 +177,37 @@ function attachCrib(
   )
     throw new Error('La cama de la madre cambió; vuelve a revisar.');
 
+  const attachedPatient: PatientData = adoptableManualCrib
+    ? {
+        ...mergeSyncablePatient(
+          adoptableManualCrib,
+          resolveNeonatalNameFields(adoptableManualCrib, patient, {
+            usesMaternalRun: Boolean(patient.neonatalPlacementDecision?.sourceRunIsMaternal),
+            unusableSourceRun: !patient.rut && Boolean(review.source.run),
+            confirmedMotherName: mother.name,
+          })
+        ),
+        bedId,
+        bedMode: 'Cuna',
+        clinicalEpisodeId: patient.clinicalEpisodeId,
+        identityStatus: patient.identityStatus,
+        neonatalMaternalRut: patient.neonatalMaternalRut,
+        neonatalPlacementDecision: patient.neonatalPlacementDecision
+          ? {
+              ...patient.neonatalPlacementDecision,
+              adoptedManualEpisodeId: adoptableManualCrib.clinicalEpisodeId,
+            }
+          : undefined,
+      }
+    : patient;
+
   next.updates.push(
     update(bedId, parent, review.source, [
-      { field: 'clinicalCrib', from: undefined, to: patient },
+      { field: 'clinicalCrib', from: adoptableManualCrib, to: attachedPatient },
       { field: 'hasCompanionCrib', from: parent.hasCompanionCrib, to: false },
     ])
   );
-  return parent.rut;
+  return { principalRut: parent.rut, attachedPatient };
 }
 
 function relocatePrincipal(
@@ -337,6 +374,7 @@ export const resolveNeonatalPlacements = (
       mother,
       existing?.neonatalPlacementDecision
     );
+    const maternalName = mother?.name?.trim() || existing?.neonatalPlacementDecision?.maternalName;
     const decision: NeonatalPlacementDecision = {
       clinicalEpisodeId: episodeId,
       kind,
@@ -350,9 +388,14 @@ export const resolveNeonatalPlacements = (
       sourceRun: source.run,
       sourceRunIsMaternal,
       ...(maternalRut ? { maternalRut } : {}),
+      ...(maternalName ? { maternalName } : {}),
     };
+    const namedReviewPatient =
+      mother && isNeonatalPlaceholderName(review.patient.patientName)
+        ? { ...review.patient, ...formatRnOfMotherName(mother.name) }
+        : review.patient;
     const patient: PatientData = {
-      ...review.patient,
+      ...namedReviewPatient,
       neonatalMaternalRut: mother
         ? decision.maternalRut
         : (decision.maternalRut ?? review.patient.neonatalMaternalRut),
@@ -365,10 +408,10 @@ export const resolveNeonatalPlacements = (
     const principal = existing && review.existingKind !== 'mother';
     if (principal) relocatePrincipal(next, review, existing, patient, carriesMaternalRun);
     if (mother) {
-      const principalRut = attachCrib(current, next, review, mother, patient);
+      const { principalRut, attachedPatient } = attachCrib(current, next, review, mother, patient);
       next.activeClinicalCribs = [
         ...(next.activeClinicalCribs ?? []),
-        { parentBedId: bedId, principalRut, patient, source },
+        { parentBedId: bedId, principalRut, patient: attachedPatient, source },
       ];
     } else if (!principal) {
       if (

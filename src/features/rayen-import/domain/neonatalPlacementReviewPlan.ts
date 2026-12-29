@@ -62,12 +62,21 @@ export const prepareNeonatalPlacementReviews = (
     )
     .map(c => {
       const bedId = c.mapped.bedId!;
-      const occupiedByEpisodeId = current.beds[bedId]?.clinicalCrib?.clinicalEpisodeId;
+      const existingCrib = current.beds[bedId]?.clinicalCrib;
+      const occupiedByEpisodeId = existingCrib?.clinicalEpisodeId;
+      const occupiedByManualCrib =
+        occupiedByEpisodeId?.startsWith('ep_') && !existingCrib?.rut?.trim()
+          ? {
+              episodeId: occupiedByEpisodeId,
+              patientName: existingCrib?.patientName?.trim() || 'Cuna manual',
+            }
+          : undefined;
       return {
         bedId,
         episodeId: c.encounter.encounterId,
         name: c.mapped.patient.patientName,
         ...(occupiedByEpisodeId ? { occupiedByEpisodeId } : {}),
+        ...(occupiedByManualCrib ? { occupiedByManualCrib } : {}),
       };
     });
   const reviews: NeonatalPlacementReview[] = [];

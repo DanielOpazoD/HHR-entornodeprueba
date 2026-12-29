@@ -10,7 +10,13 @@ export interface NeonatalPlacementReview {
   automaticMother?: { bedId: string; episodeId: string };
   patient: PatientData;
   source: RayenEncounter;
-  mothers: Array<{ bedId: string; episodeId: string; name: string; occupiedByEpisodeId?: string }>;
+  mothers: Array<{
+    bedId: string;
+    episodeId: string;
+    name: string;
+    occupiedByEpisodeId?: string;
+    occupiedByManualCrib?: { episodeId: string; patientName: string };
+  }>;
   independentBeds: string[];
   unavailableIndependentBeds?: string[];
 }

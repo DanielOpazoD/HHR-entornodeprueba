@@ -58,6 +58,24 @@ const collectRemotePatients = record => {
 };
 
 /**
+ * Verified manual `ep_...` crib episode explicitly adopted into `patient.clinicalEpisodeId`.
+ * @param {JsonRecord | null | undefined} patient
+ * @returns {string | null}
+ */
+const verifiedAdoptedManualEpisodeId = patient => {
+  const decision = isPlainObject(patient?.neonatalPlacementDecision)
+    ? patient.neonatalPlacementDecision
+    : null;
+  const adopted = String(decision?.adoptedManualEpisodeId || '').trim();
+  const currentId = String(patient?.clinicalEpisodeId || '').trim();
+  const decisionId = String(decision?.clinicalEpisodeId || '').trim();
+  if (!adopted || !adopted.startsWith('ep_') || !currentId || decisionId !== currentId) {
+    return null;
+  }
+  return adopted;
+};
+
+/**
  * @template {JsonRecord} T
  * @param {T} incomingPatient
  * @param {{ bySlot: Map<string, JsonRecord>, byEpisode: Map<string, JsonRecord | null> }} remotePatients
@@ -71,12 +89,21 @@ const preservePatientClinicalFields = (incomingPatient, remotePatients, clinical
   const nextPatient = clonePlainValue(incomingPatient);
   const key = episodeKey(incomingPatient, clinicalCrib);
   const epId = rawEpisodeId(incomingPatient);
-  // Exact slot match wins; fall back to unambiguous episode match so crib <-> principal promotions
-  // never wipe server-preserved devices, vital signs, or evaluation scores.
+  const adoptedEpId = verifiedAdoptedManualEpisodeId(incomingPatient);
+  const adoptedRemote = adoptedEpId
+    ? (remotePatients.bySlot.get(`${clinicalCrib ? 'crib' : 'patient'}:${adoptedEpId}`) ??
+        remotePatients.byEpisode.get(adoptedEpId)) ||
+      null
+    : null;
+  const safeAdoptedRemote =
+    adoptedRemote && !String(adoptedRemote.rut || '').trim() ? adoptedRemote : null;
+  // Exact slot match wins; fall back to unambiguous episode match (for crib <-> principal
+  // promotions) or a verified manual `ep_` crib adoption so server-preserved clinical fields
+  // (devices, vital signs, evaluation scores) are never lost.
   const remotePatient =
     (key ? remotePatients.bySlot.get(key) : null) ??
     (epId ? remotePatients.byEpisode.get(epId) : null) ??
-    null;
+    safeAdoptedRemote;
 
   fields.forEach(field => {
     if (remotePatient && Object.prototype.hasOwnProperty.call(remotePatient, field)) {
@@ -242,4 +269,5 @@ module.exports = {
   RAYEN_MANUALLY_MANAGED_DEVICE_FIELDS,
   isRayenClinicalWriteFenceActive,
   preserveRayenClinicalFields,
+  verifiedAdoptedManualEpisodeId,
 };

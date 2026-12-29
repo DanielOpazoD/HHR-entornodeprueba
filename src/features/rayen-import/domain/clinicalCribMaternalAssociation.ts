@@ -1,14 +1,27 @@
 import type { PatientData } from '@/types/domain/patient';
 
 import { mapRayenBed } from '../mapping/bedMapping';
-import { hasPassportShapeBeforeLetterRule, isValidRut, isSameRut } from '@/utils/rutUtils';
+import { isValidRut, isSameRut } from '@/utils/rutUtils';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
-
 import type { MappedPatient } from '../mapping/rayenToPatientData';
+import {
+  extractMaternalNameFromRnLabel,
+  formatRnOfMotherName,
+  isNeonatalPlaceholderName,
+  isUnusableNewbornRun,
+} from './neonatalIdentityPolicy';
+
+export { isUnusableNewbornRun } from './neonatalIdentityPolicy';
 
 export interface MappedClinicalEncounter {
   encounter: RayenEncounter;
   mapped: MappedPatient;
+  /** Raw incoming patientName from Eloísa before local name preservation, for maternal matching. */
+  rawIncomingName?: string;
+  /** Confirmed mother display name resolved during association. */
+  associatedMotherName?: string;
+  /** Confirmed mother clinical episode id resolved during association. */
+  associatedMotherEpisodeId?: string;
   originatedAsClinicalCrib?: boolean;
   maternalAssociationConflict?: 'ambiguous' | 'unmatched' | 'location-mismatch';
   usesMaternalRun?: boolean;
@@ -42,16 +55,8 @@ interface NeonatalSignals {
 export const isNeonatalPatient = (patient: NeonatalSignals): boolean =>
   patient.bedMode === 'Cuna' ||
   Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) ||
-  /^RN\s+de\b/i.test(patient.patientName ?? '') ||
+  Boolean(extractMaternalNameFromRnLabel(patient.patientName)) ||
   /^\d+d$/.test(patient.age ?? '');
-/**
- * Eloísa opens a newborn's episode at birth, before Registro Civil issues a RUN, and may show a
- * delivery-receipt folio or a typo as its identification. For a newborn, a number that is neither
- * a valid RUN nor a passport by its earlier shape is never the child's own document: a letter in
- * the middle leaves the newborn provisional (#1508, #1530) until the owner decides otherwise.
- */
-export const isUnusableNewbornRun = (run: string): boolean =>
-  Boolean(run.trim()) && !hasPassportShapeBeforeLetterRule(run) && !isValidRut(run);
 
 /** A newborn's own document, leaving out a stored number that cannot be one. */
 export const newbornOwnRut = (
@@ -90,6 +95,7 @@ export const associateClinicalCribsWithMothers = (
         episodeId: string;
         bedId: string;
         rut: string;
+        motherName?: string;
         reviewed?: boolean;
         sourceRun?: string;
         sourcePlacementKey?: string;
@@ -106,6 +112,18 @@ export const associateClinicalCribsWithMothers = (
       mapped.bedId &&
       isMaternalCandidatePatient(mapped.patient)
   );
+  const withMotherMetadata = (
+    patient: PatientData,
+    bedId: string,
+    motherName?: string
+  ): PatientData => {
+    const cleanMother = motherName?.trim();
+    const named =
+      cleanMother && isNeonatalPlaceholderName(patient.patientName)
+        ? { ...patient, ...formatRnOfMotherName(cleanMother) }
+        : patient;
+    return { ...named, bedId };
+  };
   return candidates.map(candidate => {
     if (!candidate.mapped.isClinicalCrib) return candidate;
     // Some legacy RN episodes carry the progenitor RUN. A child's own RUN never
@@ -125,6 +143,7 @@ export const associateClinicalCribsWithMothers = (
         return { ...candidate, maternalAssociationConflict: 'ambiguous' };
       const mother = mothers.find(m => m.encounter.encounterId === reviewedMother.episodeId);
       const bedId = mother?.mapped.bedId ?? reviewedMother.bedId;
+      const motherName = mother?.mapped.patient.patientName ?? reviewedMother.motherName;
       const sourcePlacement = mapRayenBed(candidate.encounter);
       const sourceKey = `${sourcePlacement.bedId ?? ''}:cuna`;
       if (
@@ -139,15 +158,23 @@ export const associateClinicalCribsWithMothers = (
         };
       return {
         ...candidate,
+        associatedMotherName: motherName,
+        associatedMotherEpisodeId: reviewedMother.episodeId,
         usesMaternalRun:
           isValidRut(run) &&
           (isSameRut(run, reviewedMother.rut) ||
             (reviewedMother.sourceRunIsMaternal === true &&
               isSameRut(run, reviewedMother.sourceRun ?? ''))),
-        mapped: { ...candidate.mapped, bedId, patient: { ...candidate.mapped.patient, bedId } },
+        mapped: {
+          ...candidate.mapped,
+          bedId,
+          patient: withMotherMetadata(candidate.mapped.patient, bedId, motherName),
+        },
       };
     }
-    const motherName = /^\s*RN\s+de\s+(.+)$/i.exec(candidate.mapped.patient.patientName)?.[1];
+    const motherName =
+      extractMaternalNameFromRnLabel(candidate.rawIncomingName) ??
+      extractMaternalNameFromRnLabel(candidate.mapped.patient.patientName);
     const key = motherName ? nameKey(motherName) : '';
     const matches = byRun.length
       ? byRun
@@ -166,6 +193,7 @@ export const associateClinicalCribsWithMothers = (
       if (!knownMother) return { ...candidate, maternalAssociationConflict: 'unmatched' };
       const activeMother = mothers.find(m => m.encounter.encounterId === knownMother.episodeId);
       const bedId = activeMother?.mapped.bedId ?? knownMother.bedId;
+      const resolvedMotherName = activeMother?.mapped.patient.patientName ?? knownMother.motherName;
       const sourcePlacement = mapRayenBed(candidate.encounter);
       if (sourcePlacement.bedId && sourcePlacement.bedId !== bedId)
         return {
@@ -175,14 +203,22 @@ export const associateClinicalCribsWithMothers = (
         };
       return {
         ...candidate,
+        associatedMotherName: resolvedMotherName,
+        associatedMotherEpisodeId: knownMother.episodeId,
         usesMaternalRun: isValidRut(run) && isSameRut(run, knownMother.rut),
-        mapped: { ...candidate.mapped, bedId, patient: { ...candidate.mapped.patient, bedId } },
+        mapped: {
+          ...candidate.mapped,
+          bedId,
+          patient: withMotherMetadata(candidate.mapped.patient, bedId, resolvedMotherName),
+        },
       };
     }
     const matchedMother = matches[0];
     if (!matchedMother?.mapped.bedId)
       return { ...candidate, maternalAssociationConflict: 'unmatched' };
     const bedId = matchedMother.mapped.bedId;
+    const resolvedMotherName =
+      localNameFor(matchedMother) || matchedMother.mapped.patient.patientName;
     const sourcePlacement = mapRayenBed(candidate.encounter);
     if (sourcePlacement.bedId && sourcePlacement.bedId !== bedId)
       return {
@@ -192,8 +228,14 @@ export const associateClinicalCribsWithMothers = (
       };
     return {
       ...candidate,
+      associatedMotherName: resolvedMotherName,
+      associatedMotherEpisodeId: matchedMother.encounter.encounterId,
       usesMaternalRun: byRun.length === 1,
-      mapped: { ...candidate.mapped, bedId, patient: { ...candidate.mapped.patient, bedId } },
+      mapped: {
+        ...candidate.mapped,
+        bedId,
+        patient: withMotherMetadata(candidate.mapped.patient, bedId, resolvedMotherName),
+      },
     };
   });
 };

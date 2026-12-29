@@ -7,10 +7,9 @@ import {
   isOccupiedCensusPatient as isOccupied,
 } from './censusReconciliationPredicates';
 import { Specialty } from '@/types/domain/patientClassification';
-import { isValidRut, normalizeRut } from '@/utils/rutUtils';
+import { normalizeRut } from '@/utils/rutUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenEncounter } from '../contracts/rayenSnapshot';
-import { withLocalNameParts } from '../mapping/rayenToPatientData';
 import {
   associateClinicalCribsWithMothers,
   isNeonatalPatient,
@@ -19,16 +18,24 @@ import {
   isUnusableNewbornRun,
   type MappedClinicalEncounter,
 } from './clinicalCribMaternalAssociation';
+import {
+  hasRegisteredNeonatalDocument,
+  isNeonatalPlaceholderName,
+  resolveNeonatalNameFields,
+  resolvePreservedNeonatalOwnDocument,
+} from './neonatalIdentityPolicy';
 
 export type { MappedClinicalEncounter } from './clinicalCribMaternalAssociation';
 
 export const hasRegisteredClinicalCribRut = (patient: PatientData): boolean =>
-  isValidRut(patient.rut ?? '');
+  hasRegisteredNeonatalDocument(patient);
 
 export const withClinicalCribDefaults = (patient: PatientData): PatientData => ({
   ...patient,
   specialty: Specialty.PEDIATRIA,
-  identityStatus: hasRegisteredClinicalCribRut(patient) ? 'official' : 'provisional',
+  identityStatus: hasRegisteredNeonatalDocument(patient, { allowLegacyPassportShape: true })
+    ? 'official'
+    : 'provisional',
 });
 
 export const prepareActiveClinicalPlacements = (
@@ -39,8 +46,9 @@ export const prepareActiveClinicalPlacements = (
   { findCurrent, findCurrentCrib }: CensusPatientIdentityIndex
 ): MappedClinicalEncounter[] => {
   const candidates = encounters.map(encounter => {
-    // Keep raw placement separate from the reviewed location used for a crib.
+    // Keep raw placement and original Eloísa name separate from local name preservation.
     const mapped = { ...reported.get(encounter)! };
+    const rawIncomingName = mapped.patient.patientName;
     const principal = findCurrent(encounter);
     const crib = findCurrentCrib(encounter);
     const matches = [principal, crib];
@@ -59,7 +67,7 @@ export const prepareActiveClinicalPlacements = (
       (decision?.sourceRunIsMaternal === true &&
         normalizeRut(decision.sourceRun ?? '') === sourceRun)
     );
-    const parentalRun = provenMaternalRun || mother;
+    const parentalRun = Boolean(provenMaternalRun || mother);
     const unusableRun =
       neonatal &&
       Boolean(encounter.run) &&
@@ -68,27 +76,35 @@ export const prepareActiveClinicalPlacements = (
       isUnusableNewbornRun(encounter.run);
     if (neonatal && (!encounter.run || parentalRun || unusableRun)) {
       const sameEpisode = reviewed?.patient.clinicalEpisodeId === encounter.encounterId;
-      // A local RUN that differs from the source number was entered in HHR and stays; the same
-      // number copied earlier from an unusable source value goes with it.
-      const ownRun =
-        sameEpisode &&
-        reviewed.patient.rut &&
-        (normalizeRut(reviewed.patient.rut) !== sourceRun || (!provenMaternalRun && !unusableRun))
-          ? reviewed.patient.rut
-          : '';
+      const preservedDocument = sameEpisode
+        ? resolvePreservedNeonatalOwnDocument(reviewed.patient, encounter.run, {
+            provenMaternalRun,
+            unusableRun,
+          })
+        : {
+            rut: '',
+            documentType: mapped.patient.documentType,
+            identityStatus: 'provisional' as const,
+          };
+      const namedPatient = sameEpisode
+        ? resolveNeonatalNameFields(reviewed.patient, mapped.patient, {
+            usesMaternalRun: parentalRun,
+            unusableSourceRun: unusableRun,
+            confirmedMotherName: decision?.maternalName,
+          })
+        : mapped.patient;
       mapped.patient = {
-        ...(sameEpisode
-          ? {
-              ...withLocalNameParts(mapped.patient, reviewed.patient),
-              documentType: reviewed.patient.documentType,
-            }
-          : mapped.patient),
+        ...namedPatient,
         ...(maternalRut ? { neonatalMaternalRut: maternalRut } : {}),
-        rut: ownRun,
-        identityStatus: ownRun ? reviewed!.patient.identityStatus : 'provisional',
+        rut: preservedDocument.rut,
+        documentType: preservedDocument.documentType,
+        identityStatus: preservedDocument.identityStatus,
       };
     }
-    if ((reviewedNeonate || isNeonatalPatient(mapped.patient)) && isValidRut(mapped.patient.rut))
+    if (
+      (reviewedNeonate || isNeonatalPatient(mapped.patient)) &&
+      hasRegisteredNeonatalDocument(mapped.patient, { allowLegacyPassportShape: true })
+    )
       mapped.patient = { ...mapped.patient, identityStatus: 'official' };
     if (
       mapped.isClinicalCrib &&
@@ -101,6 +117,7 @@ export const prepareActiveClinicalPlacements = (
     ) {
       return {
         encounter,
+        rawIncomingName,
         originatedAsClinicalCrib: true,
         mapped: {
           ...mapped,
@@ -118,6 +135,7 @@ export const prepareActiveClinicalPlacements = (
       !mapped.bedId && (crib ?? (principal?.patient.bedMode === 'Cuna' && principal));
     return {
       encounter,
+      rawIncomingName,
       originatedAsClinicalCrib: mapped.isClinicalCrib || Boolean(decision),
       mapped: retained
         ? {
@@ -192,6 +210,7 @@ export const prepareActiveClinicalPlacements = (
               episodeId: parent.clinicalEpisodeId,
               bedId: known.bedId,
               rut: parent.rut,
+              motherName: parent.patientName,
               sourceRun: decision?.sourceRun,
               sourcePlacementKey: decision?.sourcePlacementKey,
               sourceRunIsMaternal: decision?.sourceRunIsMaternal,
@@ -260,10 +279,14 @@ export const promoteUnattachedClinicalCribs = (
   candidates.map(candidate => {
     const { mapped } = candidate;
     const bedId = mapped.bedId;
+    const unnamedUnmatched =
+      candidate.maternalAssociationConflict === 'unmatched' &&
+      isNeonatalPlaceholderName(mapped.patient.patientName);
     if (
       !mapped.isClinicalCrib ||
       candidate.maternalAssociationConflict === 'ambiguous' ||
       candidate.maternalAssociationConflict === 'location-mismatch' ||
+      unnamedUnmatched ||
       !bedId ||
       reportedPrincipalBedIds.has(bedId) ||
       isOccupied(current.beds[bedId])
