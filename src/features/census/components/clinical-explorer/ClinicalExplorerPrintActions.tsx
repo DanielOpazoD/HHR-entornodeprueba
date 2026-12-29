@@ -65,7 +65,9 @@ export const ClinicalExplorerPrintActions: React.FC<ClinicalExplorerPrintActions
   const printIndications = async (controller: AbortController): Promise<void> => {
     // Read again at the moment of printing: the paper carries what Ficha Médico says now.
     const date = indicationDate ?? getClinicalCalendarDateISO();
-    const result = await requestClinicalPanel(patient.episodeId, undefined, controller.signal);
+    const result = await requestClinicalPanel(patient.episodeId, undefined, controller.signal, {
+      section: 'clinical',
+    });
     if (!isCurrent(controller)) return;
     if (result.error) {
       setState({ kind: 'error', message: `No se pudo leer Ficha Médico: ${result.error}` });

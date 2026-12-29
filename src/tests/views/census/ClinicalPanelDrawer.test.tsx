@@ -34,6 +34,11 @@ import { panelResult } from './clinicalPanelDrawer.fixture';
 import { ClinicalPanelDrawer } from '@/features/census/components/patient-row/ClinicalPanelDrawer';
 import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/clinicalPanelWidthPreference';
 
+const panelWithoutCare = {
+  ...panelResult,
+  carePlan: { ...panelResult.carePlan, carePlanHeaders: [] },
+};
+
 const renderDrawer = (bedId: string) =>
   render(
     <ClinicalPanelDrawer
@@ -257,6 +262,51 @@ describe('ClinicalPanelDrawer', () => {
     expect(screen.getByText('Cambio de posición')).toBeInTheDocument();
     expect(screen.getByText('Ejecutada')).toBeInTheDocument();
     expect(screen.getByText('1/1 ejecutadas')).toBeInTheDocument();
+  });
+
+  it('hides Cuidados and returns to Evoluciones when the next patient has no care days', async () => {
+    const { rerender } = renderDrawer('R1');
+    fireEvent.click(await screen.findByRole('button', { name: /^Cuidados/ }));
+    expect(screen.getByText('Cambio de posición')).toBeVisible();
+
+    mocks.request.mockResolvedValueOnce(panelWithoutCare);
+    rerender(
+      <ClinicalPanelDrawer
+        bedId="R2"
+        patientName="Segundo paciente de prueba"
+        clinicalEpisodeId="141122"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('Evolución médica estable.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Cuidados/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Evoluciones/, pressed: true })).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Filtrar evoluciones' })).toBeVisible();
+  });
+
+  it('keeps care on refresh failure and resets the selection only after a valid empty plan', async () => {
+    renderDrawer('R1');
+    fireEvent.click(await screen.findByRole('button', { name: /^Cuidados/ }));
+    const refresh = screen.getByRole('button', { name: 'Actualizar panel clínico' });
+    mocks.request
+      .mockResolvedValueOnce({ ...panelWithoutCare, error: 'Microcorte al actualizar.' })
+      .mockResolvedValueOnce(panelWithoutCare);
+
+    fireEvent.click(refresh);
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('Microcorte al actualizar.');
+    expect(screen.getByRole('button', { name: /^Cuidados/, pressed: true })).toBeVisible();
+    expect(screen.getByText('Cambio de posición')).toBeVisible();
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Evolución médica estable.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Cuidados/ })).not.toBeInTheDocument();
+
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('button', { name: /^Cuidados/, pressed: false })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Evoluciones/, pressed: true })).toBeVisible();
   });
 
   it('uses one clinical section row and a single evolution filter row', async () => {
