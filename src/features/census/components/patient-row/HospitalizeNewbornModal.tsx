@@ -4,6 +4,7 @@ import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { REGULAR_BEDS } from '@/constants/beds';
 import { useAuth } from '@/context/AuthContext';
+import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import {
   useDailyRecordRecordReader,
   useOptionalDailyRecordPatch,
@@ -48,14 +49,15 @@ export const HospitalizeNewbornModal: React.FC<HospitalizeNewbornModalProps> = (
   onSaveStandalone,
 }) => {
   const { currentUser } = useAuth();
+  const liveRecord = useDailyRecordRecord();
   const readRecord = useDailyRecordRecordReader();
   const patchRecord = useOptionalDailyRecordPatch();
 
   const freeBeds = useMemo(() => {
     if (!isNestedCrib) return [];
-    const record = readRecord?.();
-    return REGULAR_BEDS.filter(bed => isRegularBedFree(record?.beds?.[bed.id]));
-  }, [isNestedCrib, readRecord]);
+    const beds = liveRecord?.beds ?? readRecord?.()?.beds;
+    return REGULAR_BEDS.filter(bed => isRegularBedFree(beds?.[bed.id]));
+  }, [isNestedCrib, liveRecord?.beds, readRecord]);
 
   const [selectedBedId, setSelectedBedId] = useState<string>(() =>
     isNestedCrib ? (freeBeds[0]?.id ?? '') : sourceBedId
@@ -73,7 +75,11 @@ export const HospitalizeNewbornModal: React.FC<HospitalizeNewbornModalProps> = (
     [timeMode, customLocalTime]
   );
 
-  const effectiveBedId = isNestedCrib ? selectedBedId || freeBeds[0]?.id || '' : sourceBedId;
+  const effectiveBedId = isNestedCrib
+    ? freeBeds.some(bed => bed.id === selectedBedId)
+      ? selectedBedId
+      : (freeBeds[0]?.id ?? '')
+    : sourceBedId;
 
   const resolveEffectiveAt = (now: Date): { iso?: string; validationError?: string } => {
     const iso =
@@ -143,7 +149,12 @@ export const HospitalizeNewbornModal: React.FC<HospitalizeNewbornModalProps> = (
       reviewedAt,
       reviewedBy: actorName,
       actorId,
-      ownerKey: buildRayenReviewOwnerKey(patient),
+      ownerKey: buildRayenReviewOwnerKey({
+        ...patient,
+        bedId: effectiveBedId,
+        bedMode: 'Cama',
+        clinicalCrib: undefined,
+      }),
       runId: record?.rayenSync?.runId,
       maternalName: mother?.patientName?.trim() || patient.neonatalPlacementDecision?.maternalName,
       parentEpisodeId:

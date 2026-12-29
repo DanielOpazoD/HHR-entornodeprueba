@@ -1,5 +1,5 @@
 import React from 'react';
-import { Ban, History } from 'lucide-react';
+import { Ban, BedDouble, History } from 'lucide-react';
 import { PatientRowMenuPortal } from './PatientRowMenuPortal';
 
 import type { PatientActionMenuBinding } from '@/features/census/components/patient-row/patientRowContracts';
@@ -62,6 +62,7 @@ interface PatientActionMenuPanelProps {
   onViewHistory: () => void;
   allowedActions?: readonly PatientRowAction[];
   canMarkInvalid?: boolean;
+  onHospitalizeNewborn?: () => void;
 }
 
 export const PatientActionMenuPanel: React.FC<PatientActionMenuPanelProps> = ({
@@ -74,6 +75,7 @@ export const PatientActionMenuPanel: React.FC<PatientActionMenuPanelProps> = ({
   onViewHistory,
   allowedActions,
   canMarkInvalid = false,
+  onHospitalizeNewborn,
 }) => {
   if (!isOpen) {
     return null;
@@ -111,6 +113,20 @@ export const PatientActionMenuPanel: React.FC<PatientActionMenuPanelProps> = ({
             clinicalActions={model.clinicalActions}
             onAction={onAction}
           />
+        )}
+
+        {onHospitalizeNewborn && (
+          <button
+            role="menuitem"
+            type="button"
+            data-testid="rn-hospitalize-trigger"
+            onClick={onHospitalizeNewborn}
+            title="Convertir cuna sana a cama de hospitalización médico-quirúrgica"
+            className="flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-1.5 text-left text-xs font-medium text-teal-800 transition-colors hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <BedDouble size={13} className="shrink-0 text-teal-700" aria-hidden="true" />
+            Hospitalizar RN (cama MQ)
+          </button>
         )}
 
         {showInvalidAction && (

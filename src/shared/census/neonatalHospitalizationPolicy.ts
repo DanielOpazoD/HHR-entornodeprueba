@@ -124,7 +124,7 @@ export const resolveNeonatalHospitalizationAlert = (
     | null
     | undefined,
   now: Date = new Date(),
-  options: { isSubRow?: boolean } = {}
+  options: { isSubRow?: boolean; censusDate?: string } = {}
 ): NeonatalHospitalizationAlert | null => {
   if (!patient || patient.isBlocked || !patient.patientName?.trim()) return null;
   const isCrib = options.isSubRow === true || patient.bedMode === 'Cuna';
@@ -139,7 +139,20 @@ export const resolveNeonatalHospitalizationAlert = (
     };
   }
 
-  const hours = calculateNeonatalStayHours(patient, now);
+  let reference = now;
+  const censusDate = options.censusDate?.trim();
+  if (censusDate && /^\d{4}-\d{2}-\d{2}$/.test(censusDate)) {
+    const todayIso = calendarStampInClinicalTimeZone(now).iso;
+    if (censusDate > todayIso) return null;
+    if (censusDate < todayIso) {
+      const endOfCensusDay = resolveClinicalWallClockInstants(`${censusDate}T23:59`);
+      const lastCandidate = endOfCensusDay[endOfCensusDay.length - 1];
+      if (!lastCandidate) return null;
+      reference = new Date(lastCandidate);
+    }
+  }
+
+  const hours = calculateNeonatalStayHours(patient, reference);
   if (hours !== null && hours > NEONATAL_STAY_REVIEW_THRESHOLD_HOURS) {
     const wholeHours = Math.floor(hours);
     return {
@@ -190,6 +203,14 @@ export interface BuildNeonatalHospitalizationPatchInput {
   needsBedChangeReminder?: boolean;
 }
 
+/** Extracts Eloísa's service prefix from `patient.location` ("<service> / <room> / <bed>"). */
+export const extractEloisaSourceService = (location?: string): string | undefined => {
+  const raw = location?.trim();
+  if (!raw || !raw.includes(' / ')) return undefined;
+  const [service] = raw.split(' / ');
+  return service?.trim() || undefined;
+};
+
 /**
  * Single domain operation that converts a newborn crib (nested or standalone) into an
  * independent Médico-Quirúrgico inpatient bed (`bedMode: 'Cama'`), preserving all clinical data,
@@ -217,7 +238,10 @@ export const buildNeonatalHospitalizedPatient = ({
   const resolvedMaternalRut = prevDecision?.maternalRut ?? patient.neonatalMaternalRut;
   const resolvedMaternalName = maternalName?.trim() || prevDecision?.maternalName;
   const resolvedParentEpisodeId = parentEpisodeId || prevDecision?.parentEpisodeId;
-  const resolvedSourceService = sourceService ?? prevDecision?.sourceService;
+  const resolvedSourceService =
+    sourceService?.trim() ||
+    prevDecision?.sourceService?.trim() ||
+    extractEloisaSourceService(patient.location);
 
   const decision: NeonatalPlacementDecision = {
     clinicalEpisodeId: episodeId,

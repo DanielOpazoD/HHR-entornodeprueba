@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
-import { seedClinicalCarryover } from './clinicalCarryoverSeed';
+import { canCarryNeonatalBedReminder, seedClinicalCarryover } from './clinicalCarryoverSeed';
 
 const isCarryoverDestination = (date: string): boolean =>
   date === calendarStampInClinicalTimeZone(new Date()).iso;
@@ -53,8 +53,10 @@ export const applyClinicalDayCarryover = (
   const patients = Object.values(source.beds);
   const cribs = patients.flatMap(patient => (patient.clinicalCrib ? [patient.clinicalCrib] : []));
   const carry = (patient: PatientData, candidates: PatientData[]): PatientData => {
-    const matches = candidates.filter(previous =>
-      canCarryClinicalEvidence(previous, patient, source.date, destination.date)
+    const matches = candidates.filter(
+      previous =>
+        canCarryClinicalEvidence(previous, patient, source.date, destination.date) ||
+        canCarryNeonatalBedReminder(previous, patient, source.date, destination.date)
     );
     const [singleMatch] = matches;
     return matches.length === 1 && singleMatch

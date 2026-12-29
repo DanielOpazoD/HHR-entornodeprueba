@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, BedDouble, Clock, LoaderCircle } from 'lucide-react';
+import { AlertTriangle, Clock, LoaderCircle } from 'lucide-react';
 import { PatientInputCells } from './PatientInputCells';
 import { HospitalizeNewbornModal } from './HospitalizeNewbornModal';
 import type { PatientSubRowViewProps } from '@/features/census/components/patient-row/patientRowContracts';
@@ -30,7 +30,10 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
     !isPendingClear &&
     Boolean(parentBedId) &&
     Boolean(data.patientName?.trim());
-  const neonatalAlert = resolveNeonatalHospitalizationAlert(data, new Date(), { isSubRow: true });
+  const neonatalAlert = resolveNeonatalHospitalizationAlert(data, new Date(), {
+    isSubRow: true,
+    censusDate: currentDateString,
+  });
   const daysHospitalized = data.patientName?.trim()
     ? calculateBedOperationalDays({
         admissionDate: data.admissionDate,
@@ -76,6 +79,9 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
                 }}
                 onViewDemographics={onOpenDemographics}
                 onViewHistory={onOpenHistory}
+                onHospitalizeNewborn={
+                  canHospitalize ? () => setShowHospitalizeModal(true) : undefined
+                }
               />
             ) : null}
           </div>
@@ -97,40 +103,23 @@ export const PatientSubRowView: React.FC<PatientSubRowViewProps> = ({
                 {daysHospitalized}d
               </span>
             )}
-            {neonatalAlert ? (
-              canHospitalize ? (
-                <button
-                  type="button"
-                  onClick={() => setShowHospitalizeModal(true)}
-                  data-testid="rn-hospitalization-alert"
-                  title={`${neonatalAlert.title} (clic para hospitalizar en cama MQ)`}
-                  className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
-                >
-                  <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
-                  <span>{neonatalAlert.shortLabel}</span>
-                </button>
-              ) : (
-                <span
-                  data-testid="rn-hospitalization-alert"
-                  title={neonatalAlert.title}
-                  className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900"
-                >
-                  <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
-                  <span>{neonatalAlert.shortLabel}</span>
-                </span>
-              )
-            ) : canHospitalize ? (
+            {neonatalAlert && (
               <button
                 type="button"
-                onClick={() => setShowHospitalizeModal(true)}
-                data-testid="rn-hospitalize-trigger"
-                title="Hospitalizar RN en cama médico-quirúrgica"
-                className="mt-0.5 inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] font-medium leading-none text-slate-500 opacity-0 transition-opacity hover:bg-teal-50 hover:text-teal-800 focus:opacity-100 group-hover/crib-row:opacity-100 focus-visible:opacity-100"
+                disabled={!canHospitalize}
+                onClick={() => canHospitalize && setShowHospitalizeModal(true)}
+                data-testid="rn-hospitalization-alert"
+                title={
+                  canHospitalize
+                    ? `${neonatalAlert.title} (clic para hospitalizar en cama MQ)`
+                    : neonatalAlert.title
+                }
+                className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition-colors enabled:hover:bg-amber-100 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
               >
-                <BedDouble size={9} aria-hidden="true" className="shrink-0" />
-                <span>Cama MQ</span>
+                <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+                <span>{neonatalAlert.shortLabel}</span>
               </button>
-            ) : null}
+            )}
           </div>
         </td>
         <PatientInputCells

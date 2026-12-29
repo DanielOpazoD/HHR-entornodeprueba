@@ -4,7 +4,7 @@ import { isCalendarDate } from '@/utils/clinicalDateUtils';
 import { deepClone } from '@/utils/deepClone';
 import { canCarryClinicalEvidence } from './clinicalCarryoverIdentity';
 
-const canCarryNeonatalBedReminder = (
+export const canCarryNeonatalBedReminder = (
   source: PatientData,
   destination: PatientData,
   sourceDate: string,

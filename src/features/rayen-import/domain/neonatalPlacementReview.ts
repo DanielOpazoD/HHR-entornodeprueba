@@ -410,6 +410,17 @@ export const resolveNeonatalPlacements = (
       isEloisaMedicoQuirurgicoService(source.service)
     );
     const shouldSetBedReminder = kind === 'independent' && !sourceAlreadyAmqiBed;
+    const basePatient: PatientData = {
+      ...namedReviewPatient,
+      neonatalMaternalRut: mother
+        ? decision.maternalRut
+        : (decision.maternalRut ?? review.patient.neonatalMaternalRut),
+      ...(carriesMaternalRun ? { rut: '', identityStatus: 'provisional' as const } : {}),
+      bedId,
+      bedMode: kind === 'mother' ? 'Cuna' : 'Cama',
+      clinicalCrib: undefined,
+      neonatalPlacementDecision: decision,
+    };
     const neonatalBedReview = shouldSetBedReminder
       ? {
           day: current.date,
@@ -418,7 +429,7 @@ export const resolveNeonatalPlacements = (
           by: reviewedBy,
           actorId: reviewedBy,
           episode: episodeId,
-          ownerKey: buildRayenReviewOwnerKey(namedReviewPatient),
+          ownerKey: buildRayenReviewOwnerKey(basePatient),
           evidence: NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
           runId: current.rayenSync?.runId || 'neonatal-placement-review',
           confirmedBedId: bedId,
@@ -431,14 +442,7 @@ export const resolveNeonatalPlacements = (
         }
       : existing?.bedReview;
     const patient: PatientData = {
-      ...namedReviewPatient,
-      neonatalMaternalRut: mother
-        ? decision.maternalRut
-        : (decision.maternalRut ?? review.patient.neonatalMaternalRut),
-      ...(carriesMaternalRun ? { rut: '', identityStatus: 'provisional' as const } : {}),
-      bedId,
-      bedMode: kind === 'mother' ? 'Cuna' : 'Cama',
-      neonatalPlacementDecision: decision,
+      ...basePatient,
       ...(neonatalBedReview ? { bedReview: neonatalBedReview } : {}),
     };
 

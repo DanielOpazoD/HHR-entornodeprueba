@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { resolveNeonatalPlacements } from '@/features/rayen-import/domain/neonatalPlacementReview';
+import { ownerKey, reviewApplies } from '@/features/rayen-import/domain/reviewReceipt';
+import { resolveCudyrDailyPlacement } from '@/domain/cudyr/cudyrDailyPlacement';
 import { calculateDailySnapshot } from '@/services/calculations/minsal/snapshot';
-import { seedClinicalCarryover } from '@/services/repositories/clinicalCarryoverSeed';
+import { applyClinicalDayCarryover } from '@/services/repositories/clinicalDayCarryover';
 import { resolveCensusEmailPreflight } from '@/shared/census/censusEmailPreflightPolicy';
 import {
   buildNeonatalHospitalizedPatient,
   calculateNeonatalStayHours,
+  extractEloisaSourceService,
   isEloisaMedicoQuirurgicoService,
   isNeonatalHospitalizationReminderActive,
   NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
@@ -306,20 +309,96 @@ describe('neonatal hospitalization, >48h alert, bed reminder & MINSAL occupancy 
     const saved = applyNeonatalReview(current, resolved);
     expect(saved.beds.NEO1.bedMode).toBe('Cama');
     expect(saved.beds.NEO1.bedReview?.evidence).toBe(NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE);
+    expect(reviewApplies(saved.beds.NEO1, saved.beds.NEO1.bedReview!, saved.date)).toBe(true);
     expect(isNeonatalHospitalizationReminderActive('NEO1', saved.beds.NEO1)).toBe(true);
   });
 
-  it('carries neonatal bed-change reminder across days even for a provisional RN without RUN', () => {
-    const day1Patient = buildNeonatalHospitalizedPatient({
-      patient: DataFactory.createMockPatient('NEO1', {
+  it('carries neonatal bed-change reminder across days via applyClinicalDayCarryover even for a provisional RN without RUN', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-07-09T12:00:00-06:00'));
+      const basePatient = DataFactory.createMockPatient('NEO1', {
         clinicalEpisodeId: 'ep_rn_99',
         patientName: 'RN de Ana Perez',
         rut: '',
         identityStatus: 'provisional',
         bedMode: 'Cuna',
+        location: 'Área médica indiferenciada / Cunas RN / CNEO1',
         admissionDate: '2026-07-08',
         admissionTime: '09:00',
-      }),
+      });
+      const day1Patient = buildNeonatalHospitalizedPatient({
+        patient: basePatient,
+        targetBedId: 'NEO1',
+        sourceBedId: 'NEO1',
+        censusDate: '2026-07-08',
+        effectiveAt: '2026-07-08T11:00:00-06:00',
+        reviewedAt: '2026-07-08T12:00:00-06:00',
+        reviewedBy: 'Dr. Turno',
+        actorId: 'uid_doc',
+        ownerKey: ownerKey({ ...basePatient, bedMode: 'Cama', clinicalCrib: undefined }),
+      });
+      const day2Destination = DataFactory.createMockPatient('NEO1', {
+        clinicalEpisodeId: 'ep_rn_99',
+        patientName: 'RN de Ana Perez',
+        rut: '',
+        identityStatus: 'provisional',
+        bedMode: 'Cama',
+        location: 'Área médica indiferenciada / Cunas RN / CNEO1',
+        admissionDate: '2026-07-08',
+        admissionTime: '09:00',
+        bedReview: undefined,
+      });
+
+      const sourceRecord = DataFactory.createMockDailyRecord('2026-07-08', {
+        beds: { NEO1: day1Patient },
+      });
+      const destinationRecord = DataFactory.createMockDailyRecord('2026-07-09', {
+        beds: { NEO1: day2Destination },
+      });
+
+      const carriedRecord = applyClinicalDayCarryover(destinationRecord, sourceRecord);
+      const carried = carriedRecord.beds.NEO1;
+      expect(carried.bedReview).toMatchObject({
+        evidence: NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
+        day: '2026-07-08',
+        validThrough: '2026-07-09',
+      });
+      expect(reviewApplies(carried, carried.bedReview!, '2026-07-09')).toBe(true);
+      expect(isNeonatalHospitalizationReminderActive('NEO1', carried)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('extracts sourceService from Eloísa location so standalone crib conversion qualifies for CUDYR and avoids bogus >48h alerts on historical census days', () => {
+    const importedStandaloneCrib = DataFactory.createMockPatient('NEO1', {
+      clinicalEpisodeId: '7777',
+      patientName: 'RN de Ana Perez',
+      rut: '',
+      identityStatus: 'provisional',
+      bedMode: 'Cuna',
+      location: 'Área médica indiferenciada / Cunas RN / CNEO1',
+      admissionDate: '2026-07-08',
+      admissionTime: '09:00',
+    });
+    expect(extractEloisaSourceService(importedStandaloneCrib.location)).toBe(
+      'Área médica indiferenciada'
+    );
+    expect(extractEloisaSourceService('Neo 1')).toBeUndefined();
+
+    // Viewing a July 8 census in December must evaluate against July 8, not December wall clock.
+    expect(
+      resolveNeonatalHospitalizationAlert(
+        importedStandaloneCrib,
+        new Date('2026-12-29T12:00:00-05:00'),
+        { censusDate: '2026-07-08' }
+      )
+    ).toBeNull();
+
+    // Converting without explicit sourceService derives it from location so resolveCudyrDailyPlacement accepts it.
+    const converted = buildNeonatalHospitalizedPatient({
+      patient: importedStandaloneCrib,
       targetBedId: 'NEO1',
       sourceBedId: 'NEO1',
       censusDate: '2026-07-08',
@@ -327,26 +406,49 @@ describe('neonatal hospitalization, >48h alert, bed reminder & MINSAL occupancy 
       reviewedAt: '2026-07-08T12:00:00-06:00',
       reviewedBy: 'Dr. Turno',
       actorId: 'uid_doc',
-      ownerKey: 'episode:ep_rn_99',
+      ownerKey: ownerKey(importedStandaloneCrib),
     });
-    const day2Destination = DataFactory.createMockPatient('NEO1', {
-      clinicalEpisodeId: 'ep_rn_99',
-      patientName: 'RN de Ana Perez',
-      rut: '',
-      identityStatus: 'provisional',
-      bedMode: 'Cama',
+    expect(converted.neonatalPlacementDecision?.sourceService).toBe('Área médica indiferenciada');
+
+    const dailyPlacement = resolveCudyrDailyPlacement({
+      date: '2026-07-08',
+      clinicalEpisodeId: '7777',
+      patientName: converted.patientName,
       admissionDate: '2026-07-08',
       admissionTime: '09:00',
-      bedReview: undefined,
+      evaluationAt: '2026-07-08T20:00:00-06:00',
+      placements: [
+        {
+          bedId: 'NEO1',
+          section: 'census',
+          bedMode: 'Cama',
+          neonatalPlacementDecision: converted.neonatalPlacementDecision,
+        },
+      ],
+      sourcePlacements: [
+        {
+          observedAt: '2026-07-08T20:00:00-06:00',
+          censusDate: '2026-07-08',
+          captureId: 'cap-1',
+          placement: {
+            clinicalEpisodeId: '7777',
+            sourceMappingId: 'm-1',
+            sourceBedId: 'CNEO1',
+            sourceBedLabel: 'CNEO1',
+            sourceDepartmentId: 'dep-1',
+            sourceDepartmentLabel: 'Área médica indiferenciada',
+            sourceVersion: 'v1',
+            sourceStartAt: '2026-07-08T09:00:00-06:00',
+            sourceEndAt: '',
+            bedId: 'NEO1',
+            modality: 'cuna',
+            currentAssignment: true,
+            isDeleted: false,
+          },
+        },
+      ],
     });
-
-    const carried = seedClinicalCarryover(day1Patient, day2Destination, '2026-07-08', '2026-07-09');
-    expect(carried.bedReview).toMatchObject({
-      evidence: NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE,
-      day: '2026-07-08',
-      validThrough: '2026-07-09',
-    });
-    expect(isNeonatalHospitalizationReminderActive('NEO1', carried)).toBe(true);
+    expect(dailyPlacement.eligibility).toBe('elegible');
   });
 
   it('excludes healthy newborn cribs (bedMode Cuna) from MINSAL occupancy while counting hospitalized RN beds (bedMode Cama)', () => {

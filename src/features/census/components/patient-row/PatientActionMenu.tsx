@@ -33,6 +33,8 @@ interface PatientActionMenuProps
   hasPatientIdentity?: boolean;
   /** Only an Eloísa episode can be marked «paciente no válido». */
   canMarkInvalid?: boolean;
+  /** Optional neonatal crib action: convert nested crib to independent Médico-Quirúrgico bed. */
+  onHospitalizeNewborn?: () => void;
 }
 
 const PatientActionPrimaryIcon: React.FC<{
@@ -75,6 +77,7 @@ export const PatientActionMenu: React.FC<PatientActionMenuProps> = ({
   hasPatientIdentity = true,
   allowedActions,
   canMarkInvalid = false,
+  onHospitalizeNewborn,
 }) => {
   const {
     isOpen,
@@ -161,6 +164,14 @@ export const PatientActionMenu: React.FC<PatientActionMenuProps> = ({
             utilityActions={utilityActions}
             allowedActions={allowedActions}
             canMarkInvalid={canMarkInvalid}
+            onHospitalizeNewborn={
+              onHospitalizeNewborn
+                ? () => {
+                    close();
+                    onHospitalizeNewborn();
+                  }
+                : undefined
+            }
             onClose={close}
             onAction={handleAction}
             onViewHistory={handleViewHistory}

@@ -32,7 +32,10 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
 }) => {
   const showCmaBedChangeAlarm = isCmaConvertedBedReminderActive(bed.id, data);
   const showNeonatalBedChangeAlarm = isNeonatalHospitalizationReminderActive(bed.id, data);
-  const neonatalAlert = isCunaMode && !isBlocked ? resolveNeonatalHospitalizationAlert(data) : null;
+  const neonatalAlert =
+    isCunaMode && !isBlocked
+      ? resolveNeonatalHospitalizationAlert(data, new Date(), { censusDate: currentDateString })
+      : null;
   const [confirmingCmaDismiss, setConfirmingCmaDismiss] = useState(false);
   const [confirmingRnDismiss, setConfirmingRnDismiss] = useState(false);
   const {
@@ -229,28 +232,23 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
             </span>
           ))}
 
-        {neonatalAlert &&
-          (!readOnly && onHospitalizeNewborn ? (
-            <button
-              type="button"
-              onClick={onHospitalizeNewborn}
-              data-testid="rn-hospitalization-alert"
-              title={`${neonatalAlert.title} (clic para hospitalizar en cama MQ)`}
-              className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
-            >
-              <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
-              <span>{neonatalAlert.shortLabel}</span>
-            </button>
-          ) : (
-            <span
-              data-testid="rn-hospitalization-alert"
-              title={neonatalAlert.title}
-              className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900"
-            >
-              <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
-              <span>{neonatalAlert.shortLabel}</span>
-            </span>
-          ))}
+        {neonatalAlert && (
+          <button
+            type="button"
+            disabled={readOnly || !onHospitalizeNewborn}
+            onClick={() => !readOnly && onHospitalizeNewborn?.()}
+            data-testid="rn-hospitalization-alert"
+            title={
+              !readOnly && onHospitalizeNewborn
+                ? `${neonatalAlert.title} (clic para hospitalizar en cama MQ)`
+                : neonatalAlert.title
+            }
+            className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-900 transition-colors enabled:hover:bg-amber-100 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+          >
+            <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+            <span>{neonatalAlert.shortLabel}</span>
+          </button>
+        )}
 
         {/* Static Indicators (Persistent information) */}
         {sections.display.showIndicators && (
