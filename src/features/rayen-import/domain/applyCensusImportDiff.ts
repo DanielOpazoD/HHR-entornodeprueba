@@ -414,6 +414,20 @@ export const applyCensusImportDiff = (
 
   applyRayenDischargeVerification(nextBeds, effectiveDiff.pendingAdministrativeDischarges);
 
+  // Auto-clear the CMA bed-change reminder once Gestión de Camas confirms an inpatient bed.
+  for (const bedId of effectiveDiff.confirmedCmaConversionBedIds ?? []) {
+    const patient = nextBeds[bedId];
+    const review = patient?.bedReview;
+    if (!review) continue;
+    if (review.evidence === 'cma-overnight-stay') {
+      const { bedReview: _clearedReview, ...rest } = patient;
+      nextBeds[bedId] = rest;
+    } else if (review.fromBedId?.startsWith('CMA_')) {
+      const { fromBedId: _clearedFromBedId, ...remainingReview } = review;
+      nextBeds[bedId] = { ...patient, bedReview: remainingReview };
+    }
+  }
+
   // Vacating a catalog bed keeps its empty slot, as persistence requires. Visibility
   // still follows occupancy and activeExtraBeds; never retain the departed patient state.
   for (const bed of BEDS) {

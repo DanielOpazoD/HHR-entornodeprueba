@@ -76,7 +76,7 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
   return (
     <td className="handoff-patient-cell border-r border-slate-200/60 align-middle print:text-[10px] print:p-1">
       <div className="flex items-center gap-1.5">
-        {isSubRow && <Baby size={14} className="shrink-0 text-pink-500 print:hidden" />}
+        {isSubRow && <Baby size={13} className="shrink-0 text-slate-400 print:hidden" />}
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="font-semibold leading-snug text-pretty text-slate-700 print:leading-none print:text-black">
             {isSubRow && <span className="hidden print:inline">(RN) </span>}
@@ -99,7 +99,7 @@ export const HandoffPatientCell: React.FC<HandoffPatientCellProps> = ({ patient,
               unavailable
                 ? 'text-amber-600 hover:text-amber-700'
                 : hasPhotos
-                  ? 'text-sky-500 hover:text-sky-600'
+                  ? 'text-teal-700 hover:text-teal-800'
                   : 'text-slate-400 hover:text-teal-700'
             }`}
             title={photoCountDescription}

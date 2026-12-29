@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Clock3 } from 'lucide-react';
+import { Clock3, Lock } from 'lucide-react';
 import clsx from 'clsx';
 import type { ClinicalEvent, PatientData } from '@/types/domain/patient';
 import { calculateOperationalHospitalizedDays } from '@/utils/clinicalDayUtils';
@@ -24,15 +24,20 @@ export const HandoffBedCell: React.FC<HandoffBedCellProps> = ({
   daysHospitalized,
 }) => (
   <td className="border-r border-slate-200/60 text-center align-middle print:w-auto print:text-[10px] print:p-1">
-    <div className="font-semibold text-slate-800 text-sm print:text-[10px] flex flex-col items-center">
-      <span>{!isSubRow && bedName}</span>
-      {!isSubRow && daysHospitalized !== null && (
+    <div
+      className={clsx(
+        'flex flex-col items-center print:text-[10px]',
+        isSubRow ? 'text-xs font-semibold text-slate-500' : 'text-sm font-semibold text-slate-800'
+      )}
+    >
+      <span>{isSubRow ? `C-${bedName}` : bedName}</span>
+      {daysHospitalized !== null && (
         <span className="hidden print:inline font-normal text-[9px] text-slate-500 leading-none mt-0.5">
           ({daysHospitalized}d)
         </span>
       )}
     </div>
-    {!isSubRow && daysHospitalized !== null && (
+    {daysHospitalized !== null && (
       <div
         className="mt-0.5 flex items-center justify-center gap-0.5 text-[10px] font-medium tabular-nums text-slate-500 print:hidden"
         title="Días Hospitalizado"
@@ -66,13 +71,15 @@ export const HandoffDevicesCell: React.FC<HandoffDevicesCellProps> = ({ patient,
           return (
             <MedicalBadge
               key={d}
-              variant="blue"
+              variant="slate"
               pill={false}
-              className="max-w-full leading-3 [overflow-wrap:anywhere]"
+              className="max-w-full border-slate-200/80 bg-slate-50/90 font-semibold leading-3 text-slate-700 [overflow-wrap:anywhere]"
             >
               {d}
               {deviceDays !== null && deviceDays > 0 && (
-                <span className="ml-0.5 font-medium">({deviceDays}d)</span>
+                <span className="ml-0.5 font-medium tabular-nums text-slate-500">
+                  ({deviceDays}d)
+                </span>
               )}
             </MedicalBadge>
           );
@@ -186,17 +193,19 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
   if (!isSubRow && patient.isBlocked) {
     const blockedReason = patient.blockedReason?.trim();
     return (
-      <tr className="bg-slate-50 border-b border-slate-200 text-sm print:last:border-b-0 print:text-[10px]">
-        <td className="p-2 font-semibold text-slate-700 text-center align-middle border-r border-slate-200 print:p-1">
+      <tr className="bg-slate-50/70 border-b border-slate-200 text-sm print:last:border-b-0 print:text-[10px]">
+        <td className="p-2 font-semibold text-slate-500 text-center align-middle border-r border-slate-200 print:p-1">
           {bedName}
         </td>
         <td
           colSpan={4}
-          className="p-2 text-slate-600 align-middle print:p-1 print:whitespace-nowrap"
+          className="handoff-blocked-cell p-2 text-slate-500 align-middle print:p-1 print:whitespace-nowrap"
         >
           <span className="inline-flex items-center gap-1.5 print:gap-1">
-            <AlertCircle size={14} className="text-slate-500 print:hidden" aria-hidden="true" />
-            <span>{blockedReason ? `Bloqueada · ${blockedReason}` : 'Bloqueada'}</span>
+            <Lock size={12} className="text-slate-400 print:hidden" aria-hidden="true" />
+            <span className="text-xs font-medium text-slate-600">
+              {blockedReason ? `Bloqueada · ${blockedReason}` : 'Bloqueada'}
+            </span>
           </span>
         </td>
       </tr>
@@ -217,10 +226,8 @@ export const HandoffRow: React.FC<HandoffRowProps> = React.memo(function Handoff
   return (
     <tr
       data-nested={isSubRow}
-      className={clsx(
-        'handoff-patient-row border-b border-slate-100/80 transition-colors text-[13px] leading-[18px] print:last:border-b-0',
-        isSubRow ? 'bg-pink-50/40 print:!bg-white' : 'bg-white'
-      )}
+      data-clinical-status={patient.status || undefined}
+      className="handoff-patient-row border-b border-slate-100/80 bg-white text-[13px] leading-[18px] transition-colors print:last:border-b-0"
     >
       <HandoffBedCell bedName={bedName} isSubRow={isSubRow} daysHospitalized={daysHospitalized} />
 

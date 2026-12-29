@@ -28,4 +28,5 @@ export interface TransferRowViewModel extends CensusMovementRowBaseViewModel {
   evacuationMethodLabel: string;
   receivingCenterLabel: string;
   transferEscortLabel: string | null;
+  missingFields?: string[];
 }

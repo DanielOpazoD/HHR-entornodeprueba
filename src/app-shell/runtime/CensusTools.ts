@@ -9,6 +9,9 @@ export const createCensusTools = (
     CensusEmailConfigModal: lazyWithRetry(async () => ({
       default: (await loadComponents()).CensusEmailConfigModal,
     })),
+    CensusEmailPreSendModal: lazyWithRetry(async () => ({
+      default: (await loadComponents()).CensusEmailPreSendModal,
+    })),
     GlobalPatientSearchModal: lazyWithRetry(async () => ({
       default: (await loadComponents()).GlobalPatientSearchModal,
     })),

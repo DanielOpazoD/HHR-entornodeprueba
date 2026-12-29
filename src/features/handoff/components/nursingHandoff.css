@@ -86,7 +86,20 @@
     border-right: 1px solid #e9eff4;
   }
   .handoff-patients tr[data-nested='true'] > td {
-    background: #fdf2f8;
+    background: #fff;
+  }
+  .handoff-patients tr[data-clinical-status='Grave'] > :first-child:not([colspan]) {
+    box-shadow: inset 3px 0 0 #f43f5e;
+  }
+  .handoff-patients tr[data-clinical-status='De cuidado'] > :first-child:not([colspan]) {
+    box-shadow: inset 3px 0 0 #f59e0b;
+  }
+  .handoff-blocked-cell {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent 0 7px,
+      rgba(148, 163, 184, 0.08) 7px 8px
+    );
   }
   .handoff-patients tbody tr:hover > td {
     background: var(--hhr-table-row-hover);
@@ -138,6 +151,7 @@
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;
+  box-shadow: var(--hhr-surface-shadow);
   gap: 0.25rem 0;
   padding: 0.375rem 0.5rem;
 }
@@ -150,6 +164,7 @@
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;
+  box-shadow: var(--hhr-surface-shadow);
 }
 .handoff-movement-title {
   display: flex;

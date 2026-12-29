@@ -150,6 +150,11 @@ export const reconcileCensus = (
       !reviewApplies(patient, review, current.date)
     )
       return false;
+    // A CMA overnight conversion only blocks snapping back to a CMA virtual bed;
+    // once Gestión de Camas assigns any real inpatient bed, let that move through.
+    if (review.evidence === 'cma-overnight-stay' && !reportedBedId.startsWith('CMA_')) {
+      return false;
+    }
     (diff.reviewedBedDifferences ??= []).push({ bedId, encounterId: episode, reportedBedId });
     return true;
   };
@@ -307,6 +312,9 @@ export const reconcileCensus = (
     }
     if (match) {
       consumedBedIds.add(match.bedId);
+      const hasCmaConversionReview =
+        match.patient.bedReview?.fromBedId?.startsWith('CMA_') ||
+        match.patient.bedReview?.evidence === 'cma-overnight-stay';
       if (match.bedId === bedId) {
         if (!claimTarget(bedId, patient.patientName, encounter)) continue;
         confirmedPrincipalBedIds.add(bedId);
@@ -314,6 +322,10 @@ export const reconcileCensus = (
         diff.conflicts.push(unverifiedCmaAliasConflict(match.bedId, patient, encounter));
         continue;
       } else if (!tryMove(match.bedId, bedId, patient, encounter)) continue;
+
+      if (!bedId.startsWith('CMA_') && !mapped.isCma && hasCmaConversionReview) {
+        (diff.confirmedCmaConversionBedIds ??= []).push(bedId);
+      }
 
       // A confirmed move carries the same source changes as an occupied bed.
       const changes = diffSyncablePatientFields(match.patient, patient);
@@ -392,6 +404,17 @@ export const reconcileCensus = (
       // flow report confirms it; otherwise the local placement stays review-gated.
       if (!mapped.bedId || mapped.bedId === match.bedId) {
         confirmedPrincipalBedIds.add(match.bedId);
+      }
+      const hasClosedCmaConversionReview =
+        match.patient.bedReview?.fromBedId?.startsWith('CMA_') ||
+        match.patient.bedReview?.evidence === 'cma-overnight-stay';
+      if (
+        hasClosedCmaConversionReview &&
+        mapped.bedId &&
+        !mapped.bedId.startsWith('CMA_') &&
+        !mapped.isCma
+      ) {
+        (diff.confirmedCmaConversionBedIds ??= []).push(retainedBedId);
       }
       const ownRut = newbornOwnRut(match.patient);
       if (retainedBedId === match.bedId && ownRut !== match.patient.rut) {

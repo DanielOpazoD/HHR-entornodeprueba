@@ -17,7 +17,7 @@ import { useClinicalPanelSnapshot } from '@/features/census/components/patient-r
 
 const payload = (label: string): RayenClinicalPanelResult => ({
   events: [],
-  carePlan: { carePlanHeaders: [], medicationStates: [] },
+  carePlan: { medicationStates: [] },
   documents: [
     {
       id: label,

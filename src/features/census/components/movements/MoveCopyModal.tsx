@@ -30,6 +30,16 @@ const subscribeNetworkStatus = (onStoreChange: () => void): (() => void) => {
 const getIsOfflineSnapshot = (): boolean =>
   typeof navigator !== 'undefined' && navigator.onLine === false;
 
+const BED_SECTOR_GROUPS = [
+  { key: 'intermedios', label: 'Intermedios', match: (id: string) => /^R\d/i.test(id) },
+  { key: 'neo', label: 'Neonatología', match: (id: string) => /^NEO/i.test(id) },
+  {
+    key: 'hospitalizacion',
+    label: 'Hospitalización',
+    match: (id: string) => !/^R\d|^NEO/i.test(id),
+  },
+] as const;
+
 export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
   isOpen,
   type,
@@ -108,6 +118,18 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
       resolvedTargetRecord,
     ]
   );
+  const groupedBeds = useMemo(
+    () =>
+      BED_SECTOR_GROUPS.map(group => ({
+        ...group,
+        beds: bedOptions.filter(bed => group.match(bed.id)),
+      })).filter(group => group.beds.length > 0),
+    [bedOptions]
+  );
+  const availableCount = useMemo(
+    () => bedOptions.filter(bed => !bed.isDisabled && !bed.isUnverified).length,
+    [bedOptions]
+  );
   const canConfirm =
     canConfirmSelection &&
     !isTargetLoading &&
@@ -128,16 +150,16 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
       onClose={onClose}
       onConfirm={canConfirm ? handleConfirmAction : undefined}
       title={type === 'move' ? 'Mover Paciente' : 'Copiar Paciente'}
-      icon={type === 'move' ? <Move size={18} /> : <Copy size={18} />}
+      icon={type === 'move' ? <Move size={16} /> : <Copy size={16} />}
       size="lg"
       headerIconColor="text-teal-700"
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {/* Date Selection (Only for Copy) */}
         {type === 'copy' && (
-          <div className="space-y-1.5 pb-3 border-b border-slate-100">
-            <label className="block text-[11px] font-medium text-slate-500">Fecha de destino</label>
-            <div className="flex gap-2">
+          <div className="space-y-1">
+            <label className="block text-[11px] font-medium text-slate-600">Fecha de destino</label>
+            <div className="flex gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-0.5">
               {dateOptions.map(opt => {
                 const isSelected = selectedDate === opt.isoDate;
 
@@ -145,17 +167,27 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                   <button
                     key={opt.isoDate}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleDateSelect(opt.isoDate)}
                     className={clsx(
-                      'flex-1 py-2 px-3 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-2',
+                      'flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
                       isSelected
-                        ? 'bg-teal-700 text-white border-teal-700'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-white font-semibold text-teal-800 shadow-xs ring-1 ring-teal-600/20'
+                        : 'text-slate-600 hover:text-slate-800'
                     )}
                   >
-                    <Calendar size={14} className={isSelected ? 'opacity-100' : 'opacity-50'} />
+                    <Calendar
+                      size={13}
+                      aria-hidden="true"
+                      className={isSelected ? 'text-teal-700' : 'text-slate-400'}
+                    />
                     <span>{opt.label}</span>
-                    <span className={clsx('text-[10px]', isSelected ? 'opacity-80' : 'opacity-50')}>
+                    <span
+                      className={clsx(
+                        'text-[11px] tabular-nums',
+                        isSelected ? 'text-teal-700/80' : 'text-slate-400'
+                      )}
+                    >
                       {opt.displayDate}
                     </span>
                   </button>
@@ -165,41 +197,48 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
           </div>
         )}
 
-        <div className="space-y-1">
-          <label className="block text-[11px] font-medium text-slate-500">Cama de destino</label>
-          <p className="text-xs text-slate-500 mb-2">
-            Desde <span className="font-semibold text-slate-700">{sourceBedName}</span> hacia:
-          </p>
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xs text-slate-500">
+              Desde <span className="font-semibold text-slate-800">{sourceBedName}</span> hacia cama
+              de destino
+            </p>
+            {!isTargetLoading && !isOnlineLoadFailure && !isOfflineUnverified && (
+              <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                {availableCount} {availableCount === 1 ? 'libre' : 'libres'}
+              </span>
+            )}
+          </div>
 
           {isOfflineUnverified && !isTargetLoading && (
             <div
               role="alert"
-              className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600"
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
             >
               <span>{UNAVAILABLE_AVAILABILITY_MESSAGE}</span>
               <button
                 type="button"
                 onClick={retryTargetLoad}
-                className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
               >
                 Reintentar
               </button>
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-1.5 max-h-[50vh] overflow-y-auto pr-1">
+          <div className="max-h-[52vh] space-y-3 overflow-y-auto pr-0.5">
             {isTargetLoading ? (
               <div
-                className="col-span-3 py-8 text-center text-slate-400 text-xs"
+                className="py-8 text-center text-xs text-slate-400"
                 role="status"
                 aria-live="polite"
               >
-                Verificando disponibilidad...
+                Verificando disponibilidad…
               </div>
             ) : isOnlineLoadFailure ? (
               <div
                 role="alert"
-                className="col-span-3 flex flex-col items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-7 text-center"
+                className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-7 text-center"
               >
                 <p className="text-xs font-medium text-slate-600">
                   {UNAVAILABLE_AVAILABILITY_MESSAGE}
@@ -207,61 +246,71 @@ export const MoveCopyModal: React.FC<MoveCopyModalProps> = ({
                 <button
                   type="button"
                   onClick={retryTargetLoad}
-                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                 >
                   Reintentar
                 </button>
               </div>
             ) : (
-              bedOptions.map(bed => {
-                return (
-                  <button
-                    key={bed.id}
-                    type="button"
-                    onClick={() => !bed.isDisabled && onSetTarget(bed.id)}
-                    disabled={bed.isDisabled}
-                    className={clsx(
-                      'p-2 rounded-lg border text-left transition-colors h-[52px] flex flex-col justify-between group',
-                      bed.isSelected
-                        ? 'bg-teal-50 border-teal-600 ring-1 ring-teal-600'
-                        : bed.isDisabled
-                          ? 'bg-slate-50 border-slate-100 opacity-60 cursor-not-allowed'
-                          : 'bg-slate-50 border-slate-200 hover:border-teal-300 hover:bg-white'
-                    )}
-                  >
-                    <div className="flex justify-between items-center w-full">
-                      <p
+              groupedBeds.map(group => (
+                <div key={group.key} className="space-y-1">
+                  <p className="text-[11px] font-medium text-slate-500">{group.label}</p>
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                    {group.beds.map(bed => (
+                      <button
+                        key={bed.id}
+                        type="button"
+                        onClick={() => !bed.isDisabled && onSetTarget(bed.id)}
+                        disabled={bed.isDisabled}
                         className={clsx(
-                          'font-semibold text-[11px] truncate',
-                          bed.isSelected ? 'text-teal-900' : 'text-slate-700'
+                          'flex h-12 flex-col justify-between rounded-lg border px-2.5 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+                          bed.isSelected
+                            ? 'border-teal-600 bg-teal-50/80 ring-1 ring-teal-600'
+                            : bed.isDisabled
+                              ? 'cursor-not-allowed border-slate-100 bg-slate-50/70 opacity-65'
+                              : 'border-slate-200 bg-white hover:border-teal-400 hover:bg-teal-50/35'
                         )}
                       >
-                        {bed.name}
-                      </p>
-                      <div
-                        className={clsx(
-                          'w-1.5 h-1.5 rounded-full shrink-0',
-                          bed.isBlocked
-                            ? 'bg-red-400'
-                            : bed.isOccupied
-                              ? 'bg-amber-400'
-                              : bed.isUnverified
-                                ? 'bg-slate-400'
-                                : 'bg-emerald-500'
-                        )}
-                      />
-                    </div>
-                    <p
-                      className={clsx(
-                        'text-[10px] font-medium',
-                        bed.isSelected ? 'text-teal-700' : 'text-slate-400'
-                      )}
-                    >
-                      {bed.statusLabel}
-                    </p>
-                  </button>
-                );
-              })
+                        <div className="flex w-full items-center justify-between gap-1">
+                          <span
+                            className={clsx(
+                              'truncate text-xs font-semibold',
+                              bed.isSelected
+                                ? 'text-teal-900'
+                                : bed.isDisabled
+                                  ? 'text-slate-500'
+                                  : 'text-slate-800'
+                            )}
+                          >
+                            {bed.name}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={clsx(
+                              'size-1.5 shrink-0 rounded-full',
+                              bed.isBlocked
+                                ? 'bg-rose-400'
+                                : bed.isOccupied
+                                  ? 'bg-amber-400'
+                                  : bed.isUnverified
+                                    ? 'bg-slate-400'
+                                    : 'bg-emerald-500'
+                            )}
+                          />
+                        </div>
+                        <span
+                          className={clsx(
+                            'text-[10px] font-medium',
+                            bed.isSelected ? 'text-teal-700' : 'text-slate-400'
+                          )}
+                        >
+                          {bed.statusLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </div>

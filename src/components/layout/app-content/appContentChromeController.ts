@@ -166,6 +166,7 @@ export const buildDateStripProps = ({
     emailStatus: runtime.censusEmail.status,
     emailErrorMessage: runtime.censusEmail.error,
     emailBlockedReason: runtime.censusEmail.emailBlockedReason,
+    emailBlockingIssues: runtime.censusEmail.emailBlockingIssues,
     onToggleBookmarks: resolveBookmarkToggleAction({
       canShowBookmarkToggle: shouldShowBookmarkToggle({
         currentModule: ui.currentModule,

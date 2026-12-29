@@ -293,4 +293,56 @@ describe('PatientBedConfig', () => {
 
     expect(screen.queryByTestId('rayen-discharge-badges')).toBeNull();
   });
+
+  it('shows the CMA bed-change alarm on a converted bed and confirms dismissal inline', () => {
+    const onDismissCmaBedReminder = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <PatientBedConfig
+              bed={BEDS[0]}
+              data={DataFactory.createMockPatient('R1', {
+                patientName: 'Paciente CMA Pernocta',
+                admissionDate: '2026-07-24',
+                bedReview: {
+                  day: '2026-07-25',
+                  validThrough: '2026-07-25',
+                  at: '2026-07-25T20:00:00.000Z',
+                  by: 'Enfermería',
+                  actorId: 'nurse-1',
+                  episode: 'ep-cma-1',
+                  evidence: 'cma-overnight-stay',
+                  runId: 'run-test',
+                  confirmedBedId: 'R1',
+                  fromBedId: 'CMA_R1',
+                },
+              })}
+              currentDateString="2026-07-25"
+              isBlocked={false}
+              hasCompanion={false}
+              hasClinicalCrib={false}
+              isCunaMode={false}
+              onToggleMode={vi.fn()}
+              onToggleCompanion={vi.fn()}
+              onToggleClinicalCrib={vi.fn()}
+              onUpdateClinicalCrib={vi.fn()}
+              onDismissCmaBedReminder={onDismissCmaBedReminder}
+            />
+          </tr>
+        </tbody>
+      </table>
+    );
+
+    const alarm = screen.getByTestId('cma-bed-change-alarm');
+    expect(alarm).toHaveTextContent('Cambiar CMA');
+    fireEvent.click(alarm);
+    expect(screen.getByTestId('cma-bed-change-confirm')).toBeInTheDocument();
+    expect(onDismissCmaBedReminder).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirmar aviso de cambio CMA en Gestión de Camas' })
+    );
+    expect(onDismissCmaBedReminder).toHaveBeenCalledOnce();
+  });
 });

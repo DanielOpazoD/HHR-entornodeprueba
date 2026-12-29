@@ -27,11 +27,13 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
 
   return (
     <div className="space-y-2">
-      <div className="space-y-1.5">
-        <label htmlFor={receivingCenterId}>Centro que Recibe</label>
+      <div className="space-y-1">
+        <label htmlFor={receivingCenterId} className="block text-[11px] font-medium text-slate-600">
+          Centro que Recibe
+        </label>
         <select
           id={receivingCenterId}
-          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
+          className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
           value={receivingCenter}
           onChange={event => onReceivingCenterChange(event.target.value)}
         >
@@ -45,15 +47,20 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
 
       {(receivingCenter === RECEIVING_CENTER_OTHER ||
         receivingCenter === RECEIVING_CENTER_EXTRASYSTEM) && (
-        <div className="space-y-1.5">
-          <label htmlFor={receivingCenterOtherId}>Especifique Centro</label>
+        <div className="space-y-1">
+          <label
+            htmlFor={receivingCenterOtherId}
+            className="block text-[11px] font-medium text-slate-600"
+          >
+            Especifique Centro
+          </label>
           <input
             id={receivingCenterOtherId}
             type="text"
             aria-invalid={Boolean(otherCenterError) || undefined}
             className={clsx(
-              'w-full p-2 bg-white border rounded-lg text-sm transition-all',
-              otherCenterError ? 'border-red-300' : 'border-slate-200'
+              'h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+              otherCenterError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
             )}
             value={receivingCenterOther}
             onChange={event => onReceivingCenterOtherChange(event.target.value)}
@@ -61,7 +68,7 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
             autoFocus
           />
           {otherCenterError && (
-            <p className="text-xs text-red-700 font-medium mt-1 pl-1">{otherCenterError}</p>
+            <p className="mt-1 text-xs font-medium text-red-600">{otherCenterError}</p>
           )}
         </div>
       )}

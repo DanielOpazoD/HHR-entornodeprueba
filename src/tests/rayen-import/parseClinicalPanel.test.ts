@@ -99,7 +99,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 900, suspended: true, archived: false }],
       }
     );
@@ -126,7 +125,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 901, suspended: false, archived: false, finalized: true }],
       }
     );
@@ -171,7 +169,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 902, suspended: false, archived: false, finalized: false }],
       }
     );
@@ -227,7 +224,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         event({ validationDatetime: '2026-07-14T09:00:00' }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 908, suspended: false, archived: false, finalized: false }],
       }
     );
@@ -287,7 +283,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [
           {
             id: 903,
@@ -330,7 +325,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         event({ validationDatetime: '2026-07-12T09:00:00' }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 904, suspended: true, archived: false, finalized: false }],
       }
     );
@@ -355,7 +349,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         event({ validationDatetime: '2026-07-12T09:00:00' }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [
           {
             id: 905,
@@ -406,7 +399,6 @@ describe('parseClinicalPanel — hoja diaria de indicaciones', () => {
         event({ validationDatetime: '2026-07-11T18:00:00' }),
       ],
       {
-        carePlanHeaders: [],
         medicationStates: [{ id: 907, suspended: false, archived: false, finalized: false }],
       }
     );

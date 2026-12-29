@@ -1,8 +1,8 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useConfirmDialog } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { defaultCensusEmailBrowserRuntime } from '@/features/census/email/controllers/censusEmailRecipientRuntimeController';
-import type { UseCensusEmailReturn } from '@/context/CensusContext';
+import type { CensusEmailPreSendReviewState, UseCensusEmailReturn } from '@/context/CensusContext';
 import {
   canManageGlobalCensusEmailRecipients,
   canReadGlobalCensusEmailRecipients,
@@ -11,10 +11,14 @@ import {
 import {
   useCensusEmailDeliveryActions,
   type CensusEmailSendStatus,
+  type PreSendReviewPromptParams,
 } from '@/features/census/email/hooks/useCensusEmailDeliveryActions';
 import { useCensusEmailRecipientLists } from '@/features/census/email/hooks/useCensusEmailRecipientLists';
 import { buildCensusEmailBody } from '@/constants/email';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import {
+  formatCensusEmailBlockReason,
+  resolveCensusEmailBlockingIssues,
+} from '@/shared/census/censusEmailPreflightPolicy';
 
 export interface UseCensusEmailParams {
   record: DailyRecord | null;
@@ -64,6 +68,43 @@ export const useCensusEmail = ({
 }: UseCensusEmailParams): UseCensusEmailReturn => {
   const { confirm, warning, error: notifyError } = useConfirmDialog();
   const [showEmailConfig, setShowEmailConfig] = useState(false);
+  const [pendingPreSend, setPendingPreSend] = useState<{
+    date: string;
+    params: PreSendReviewPromptParams;
+  } | null>(null);
+  const preSendResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
+
+  const settlePreSendReview = useCallback((confirmed: boolean) => {
+    const resolve = preSendResolverRef.current;
+    preSendResolverRef.current = null;
+    setPendingPreSend(null);
+    resolve?.(confirmed);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (preSendResolverRef.current) {
+        const resolve = preSendResolverRef.current;
+        preSendResolverRef.current = null;
+        resolve(false);
+      }
+    };
+  }, []);
+
+  const confirmWithPreSendReview = useCallback(
+    (params: PreSendReviewPromptParams): Promise<boolean> => {
+      if (preSendResolverRef.current) {
+        preSendResolverRef.current(false);
+        preSendResolverRef.current = null;
+      }
+      return new Promise<boolean>(resolve => {
+        preSendResolverRef.current = resolve;
+        setPendingPreSend({ date: currentDateString, params });
+      });
+    },
+    [currentDateString]
+  );
+
   const activeShowEmailConfig = enabled && showEmailConfig;
   const isAdminUser = canUseAdminMaintenanceActions(role);
   const access = recipientAccess(role, user);
@@ -132,6 +173,7 @@ export const useCensusEmail = ({
     isAdminUser,
     setStatus,
     confirm,
+    confirmWithPreSendReview,
     warning,
     error: notifyError,
   });
@@ -143,21 +185,47 @@ export const useCensusEmail = ({
     }
     await deliver();
   }, [recipientReview, deliver]);
+  const emailBlockingIssues = useMemo(
+    () => (recipientReview ? [] : resolveCensusEmailBlockingIssues(record, currentDateString)),
+    [recipientReview, record, currentDateString]
+  );
   const emailBlockedReason = recipientReview
     ? 'Revisa los destinatarios en la configuración de envío.'
-    : resolveUpcEmailBlockReason(record, currentDateString);
+    : formatCensusEmailBlockReason(emailBlockingIssues);
+  useEffect(() => {
+    if (!pendingPreSend) return;
+    if (!enabled || pendingPreSend.date !== currentDateString) {
+      const resolve = preSendResolverRef.current;
+      if (resolve) {
+        preSendResolverRef.current = null;
+        resolve(false);
+      }
+    }
+  }, [currentDateString, enabled, pendingPreSend]);
+
+  const preSendReview = useMemo<CensusEmailPreSendReviewState | null>(() => {
+    if (!enabled || !pendingPreSend || pendingPreSend.date !== currentDateString) return null;
+    return {
+      ...pendingPreSend.params,
+      onConfirm: () => settlePreSendReview(true),
+      onCancel: () => settlePreSendReview(false),
+    };
+  }, [currentDateString, enabled, pendingPreSend, settlePreSendReview]);
+
   return useMemo(() => {
     const { flushRecipients: _flush, ...recipientState } = lists;
     return {
       ...recipientState,
       showEmailConfig: activeShowEmailConfig,
       setShowEmailConfig: setEnabledShowEmailConfig,
+      preSendReview,
       message,
       onMessageChange,
       onResetMessage,
       status,
       error,
       emailBlockedReason,
+      emailBlockingIssues,
       resetStatus,
       sendEmail,
       testModeEnabled,
@@ -169,6 +237,7 @@ export const useCensusEmail = ({
   }, [
     activeShowEmailConfig,
     setEnabledShowEmailConfig,
+    preSendReview,
     lists,
     message,
     onMessageChange,
@@ -176,6 +245,7 @@ export const useCensusEmail = ({
     status,
     error,
     emailBlockedReason,
+    emailBlockingIssues,
     resetStatus,
     sendEmail,
     testModeEnabled,

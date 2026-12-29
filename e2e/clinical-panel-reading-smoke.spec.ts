@@ -163,7 +163,7 @@ const seedClinicalPanel = async (page: Page) => {
             type: 'HHR_RAYEN_CLINICAL_PANEL_RESULT',
             reqId: request.reqId,
             documents: [],
-            carePlan: { carePlanHeaders: [], medicationStates: [] },
+            carePlan: { medicationStates: [] },
             events: [
               {
                 publishDatetime: '2026-04-03T12:00:00',

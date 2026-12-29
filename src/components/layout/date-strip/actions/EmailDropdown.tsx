@@ -1,10 +1,36 @@
 import { EmailButton } from '../DateStripButtonControls';
 import React from 'react';
-import { Mail, Settings } from 'lucide-react';
+import { ArrowUpRight, Mail, Settings } from 'lucide-react';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 import { DateStripDropdownPanel } from './DateStripDropdownPanel';
 import { DateStripActionItem } from './DateStripActionItem';
 import type { EmailDropdownProps } from './types';
+import type {
+  CensusEmailBlockingKind,
+  CensusEmailBlockingTarget,
+} from '@/shared/census/censusEmailPreflightPolicy';
+
+const BLOCKING_KIND_TITLE: Record<CensusEmailBlockingKind, string> = {
+  'date-mismatch': 'Cambio de fecha',
+  upc: 'Evaluación UPC pendiente',
+  specialty: 'Especialidad sin asignar',
+  transfers: 'Traslados incompletos',
+};
+
+const focusCensusBlockingTarget = (target: CensusEmailBlockingTarget): void => {
+  if (typeof document === 'undefined') return;
+  const attr = target.kind === 'bed' ? 'data-bed-id' : 'data-transfer-id';
+  const rows = Array.from(document.querySelectorAll<HTMLElement>(`tr[${attr}]`));
+  const row = rows.find(element => element.getAttribute(attr) === target.id);
+  if (!row) return;
+  row.tabIndex = -1;
+  row.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+  row.focus({ preventScroll: true });
+  row.classList.add('ring-2', 'ring-inset', 'ring-amber-400', 'bg-amber-50/60');
+  window.setTimeout(() => {
+    row.classList.remove('ring-2', 'ring-inset', 'ring-amber-400', 'bg-amber-50/60');
+  }, 1800);
+};
 
 export const EmailDropdown: React.FC<EmailDropdownProps> = ({
   onSendEmail,
@@ -12,6 +38,7 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
   emailStatus = 'idle',
   emailErrorMessage,
   emailBlockedReason,
+  emailBlockingIssues,
 }) => {
   const { isOpen, menuRef, toggle, close } = useDropdownMenu({
     closeOnOutsideClick: false,
@@ -22,6 +49,10 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
   if (!onSendEmail) {
     return null;
   }
+
+  const structuredIssues = (emailBlockingIssues ?? []).filter(
+    issue => (issue.targets?.length ?? 0) > 0
+  );
 
   return (
     <div className="relative" ref={menuRef}>
@@ -41,7 +72,7 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
           anchorRef={menuRef}
           onClose={close}
           title="Opciones de envío"
-          widthClassName="w-60"
+          widthClassName={emailBlockedReason ? 'w-72' : 'w-60'}
           headerAction={
             onConfigureEmail && (
               <button
@@ -70,11 +101,54 @@ export const EmailDropdown: React.FC<EmailDropdownProps> = ({
             colorClassName="bg-blue-50 text-blue-600"
             iconHoverColorClassName="group-hover:bg-blue-100"
           />
-          {emailBlockedReason && (
-            <p role="status" className="mx-3 mb-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
-              {emailBlockedReason}
-            </p>
-          )}
+          {emailBlockedReason &&
+            (structuredIssues.length > 0 ? (
+              <div
+                role="status"
+                data-testid="email-blocking-checklist"
+                className="mx-3 mb-2 space-y-2 rounded-md border border-amber-200/90 bg-amber-50/90 p-2 text-xs text-amber-950"
+              >
+                {structuredIssues.map(issue => (
+                  <div key={issue.kind} className="space-y-1">
+                    <p className="text-[11px] font-semibold text-amber-900">
+                      {BLOCKING_KIND_TITLE[issue.kind]}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {issue.targets!.map(target => (
+                        <button
+                          key={`${issue.kind}-${target.id}-${target.label}`}
+                          type="button"
+                          onClick={() => {
+                            close();
+                            focusCensusBlockingTarget(target);
+                          }}
+                          title={
+                            target.detail
+                              ? `Ir a ${target.label} (falta: ${target.detail})`
+                              : `Ir a ${target.label}`
+                          }
+                          className="inline-flex max-w-full items-center gap-1 rounded border border-amber-300/90 bg-white px-1.5 py-0.5 text-[11px] font-medium text-amber-900 transition-colors hover:border-amber-400 hover:bg-amber-100/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                        >
+                          <span className="truncate tabular-nums">
+                            {target.label}
+                            {target.detail ? ` · ${target.detail}` : ''}
+                          </span>
+                          <ArrowUpRight
+                            size={11}
+                            aria-hidden="true"
+                            className="shrink-0 text-amber-700"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p role="status" className="mx-3 mb-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
+                {emailBlockedReason}
+              </p>
+            ))}
           {emailErrorMessage && (
             <p
               role="alert"

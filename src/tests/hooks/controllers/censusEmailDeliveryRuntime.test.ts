@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { deliverCensusEmail } from '@/features/census/email/controllers/censusEmailDeliveryRuntime';
+import { DataFactory } from '@/tests/factories/DataFactory';
 
 const executeSend = vi.hoisted(() => vi.fn());
 vi.mock(
@@ -171,5 +172,48 @@ describe('census email delivery runtime', () => {
     await deliverCensusEmail(params);
     expect(params.setStatus).toHaveBeenLastCalledWith('error', 'Revisar correo');
     expect(params.warning).toHaveBeenCalledWith('Modo prueba', 'Revisar correo');
+  });
+
+  it('uses confirmWithPreSendReview when non-blocking advisories exist and skips it otherwise', async () => {
+    executeSend.mockResolvedValue({ status: 'success', issues: [] });
+
+    // No advisories -> regular confirm dialog
+    const plainRecord = DataFactory.createMockDailyRecord('2026-07-04', {
+      beds: {
+        H1C1: DataFactory.createMockPatient('H1C1', {
+          patientName: 'Paciente Normal',
+          specialty: 'Medicina Interna',
+        }),
+      },
+    });
+    const confirmWithPreSendReview = vi.fn().mockResolvedValue(true);
+    const plainParams = {
+      ...createParams(),
+      record: plainRecord,
+      confirmWithPreSendReview,
+      latestContext: { current: { record: plainRecord, currentDateString: '2026-07-04' } },
+    };
+    await deliverCensusEmail(plainParams);
+    expect(confirmWithPreSendReview).not.toHaveBeenCalled();
+    expect(plainParams.confirm).toHaveBeenCalledOnce();
+
+    // Active CMA advisory -> interactive pre-send review modal
+    const cmaRecord = DataFactory.createMockDailyRecord('2026-07-04', {
+      beds: {
+        CMA_H2C1: DataFactory.createMockPatient('CMA_H2C1', {
+          patientName: 'Paciente CMA',
+          specialty: 'Cirugía',
+        }),
+      },
+    });
+    const advisoryParams = {
+      ...createParams(),
+      record: cmaRecord,
+      confirmWithPreSendReview,
+      latestContext: { current: { record: cmaRecord, currentDateString: '2026-07-04' } },
+    };
+    await deliverCensusEmail(advisoryParams);
+    expect(confirmWithPreSendReview).toHaveBeenCalledOnce();
+    expect(advisoryParams.confirm).not.toHaveBeenCalled();
   });
 });

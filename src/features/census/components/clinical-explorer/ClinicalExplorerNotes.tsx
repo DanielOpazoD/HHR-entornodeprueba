@@ -29,8 +29,8 @@ const SOURCE = 'Eloísa · Ficha Médico';
 const COMPACT_EVOLUTIONS = 3;
 const EVOLUTION_BATCH = 20;
 
-type ProfessionFilter = 'all' | EvolutionProfession;
-const PROFESSIONS: ReadonlyArray<{ key: ProfessionFilter; label: string }> = [
+type EvolutionFilter = 'all' | EvolutionProfession | 'handoffs';
+const PROFESSION_FILTERS: ReadonlyArray<{ key: 'all' | EvolutionProfession; label: string }> = [
   { key: 'all', label: 'Todas' },
   { key: 'medical', label: 'Médico' },
   { key: 'nursing', label: 'Enfermería' },
@@ -109,26 +109,31 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
 }) => {
   const { state, reload, isRefreshing, refreshError } = useClinicalPanelSnapshot(episodeId);
   const sessionEpoch = useSessionEpoch();
-  const [profession, setProfession] = useState<ProfessionFilter>('all');
+  const [evolutionFilter, setEvolutionFilter] = useState<EvolutionFilter>('all');
   const [historyPage, setHistoryPage] = useState({ episodeId, count: EVOLUTION_BATCH });
   if (historyPage.episodeId !== episodeId) {
     setHistoryPage({ episodeId, count: EVOLUTION_BATCH });
   }
   const panel = state.phase === 'ready' ? state.panel : null;
-  const byProfession = useMemo(() => {
+  const byFilter = useMemo(() => {
     const all = panel?.evolutions ?? [];
-    const groups: Record<EvolutionProfession, ClinicalPanelEntry[]> = {
+    const groups: Record<EvolutionProfession | 'handoffs', ClinicalPanelEntry[]> = {
       medical: [],
       nursing: [],
       other: [],
+      handoffs: [],
     };
     for (const entry of all) {
+      if (entry.kind === 'shift-change') {
+        groups.handoffs.push(entry);
+        continue;
+      }
       const key = entry.profession;
       if (key && Object.hasOwn(groups, key)) groups[key].push(entry);
     }
     return { ...groups, all };
   }, [panel?.evolutions]);
-  const evolutions = byProfession[profession];
+  const evolutions = byFilter[evolutionFilter];
   const compact = tab === 'all';
   const shownLimit = compact ? COMPACT_EVOLUTIONS : historyPage.count;
   const shownEvolutions = evolutions.slice(0, shownLimit);
@@ -195,26 +200,48 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
         >
           {body(() => (
             <>
-              <div role="group" aria-label="Profesión" className="flex flex-wrap gap-1">
-                {PROFESSIONS.map(item => (
+              <div
+                role="group"
+                aria-label="Filtrar evoluciones"
+                className="flex flex-wrap items-center gap-1"
+              >
+                {PROFESSION_FILTERS.map(item => (
                   <button
                     key={item.key}
                     type="button"
-                    aria-pressed={profession === item.key}
+                    aria-pressed={evolutionFilter === item.key}
                     onClick={() => {
-                      setProfession(item.key);
+                      setEvolutionFilter(item.key);
                       setHistoryPage({ episodeId, count: EVOLUTION_BATCH });
                     }}
                     className={clsx(
                       'min-h-9 rounded-lg px-2 text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
-                      profession === item.key
+                      evolutionFilter === item.key
                         ? 'bg-teal-50 text-teal-800'
                         : 'text-slate-500 hover:bg-slate-50'
                     )}
                   >
-                    {item.label} ({byProfession[item.key].length})
+                    {item.label} ({byFilter[item.key].length})
                   </button>
                 ))}
+                <div className="ml-0.5 flex items-center border-l border-slate-200 pl-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={evolutionFilter === 'handoffs'}
+                    onClick={() => {
+                      setEvolutionFilter('handoffs');
+                      setHistoryPage({ episodeId, count: EVOLUTION_BATCH });
+                    }}
+                    className={clsx(
+                      'min-h-9 rounded-lg px-2 text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+                      evolutionFilter === 'handoffs'
+                        ? 'bg-teal-50 text-teal-800'
+                        : 'text-slate-500 hover:bg-slate-50'
+                    )}
+                  >
+                    Entregas ({byFilter.handoffs.length})
+                  </button>
+                </div>
               </div>
               {shownEvolutions.length === 0 ? (
                 <EmptyNote>
@@ -226,7 +253,7 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
                 <div className="divide-y divide-slate-100">
                   {shownEvolutions.map((entry, index) => (
                     <EvolutionCard
-                      key={`${sessionEpoch}:${profession}:${entry.id}`}
+                      key={`${sessionEpoch}:${evolutionFilter}:${entry.id}`}
                       entry={entry}
                       isLatest={index === 0}
                       collapsible={compact}

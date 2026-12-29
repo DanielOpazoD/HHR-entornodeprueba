@@ -1,23 +1,23 @@
 /**
  * ClinicalPanelDrawer — "Panel clínico" del paciente (vista Eloísa en vivo).
  *
- * Fetched on demand from Ficha Médico: evolutions/handoffs by profession,
- * daily indications (inactive entries collapsed), and care execution grouped by day.
+ * Fetched on demand from Ficha Médico: evolutions/handoffs by profession and
+ * daily indications (inactive entries collapsed).
  *
  * Nothing is persisted in HHR/Firestore: it is a live read-only view, so the clinical text never
  * widens the app's data footprint. Requires the Ficha Médico tab (same requirement as the rest of
  * the Eloísa sync); degrades to an error state with retry.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Search, X } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
-import { CareDayCard, EvolutionCard, IndicationDayCard } from './ClinicalPanelSections';
+import { EvolutionCard, IndicationDayCard } from './ClinicalPanelSections';
 import { ClinicalPanelHistoryPrintButton } from './ClinicalPanelHistoryPrintButton';
 import { ClinicalPanelHeading } from './ClinicalPanelHeading';
 import { RayenEncounterButton } from './RayenEncounterButton';
@@ -67,11 +67,12 @@ const PatientDocumentManagerDialog = lazyWithRetry(() =>
   }))
 );
 
-const ClinicalPanelAntecedents = lazyWithRetry(() =>
+const loadClinicalPanelAntecedents = () =>
   import('./ClinicalPanelAntecedents').then(module => ({
     default: module.ClinicalPanelAntecedents,
-  }))
-);
+  }));
+
+const ClinicalPanelAntecedents = lazyWithRetry(loadClinicalPanelAntecedents);
 
 interface ClinicalPanelDrawerProps {
   bedId: string;
@@ -89,7 +90,7 @@ interface ClinicalPanelDrawerProps {
   onClose: () => void;
 }
 
-type PanelTab = 'evolutions' | 'indications' | 'care' | 'antecedents';
+type PanelTab = 'evolutions' | 'indications' | 'antecedents';
 
 const EMPTY_EVOLUTIONS: Record<EvolutionFilter, string> = {
   medical: 'Sin evoluciones médicas en los últimos 14 días.',
@@ -97,6 +98,12 @@ const EMPTY_EVOLUTIONS: Record<EvolutionFilter, string> = {
   other: 'Sin evoluciones de otros profesionales en los últimos 14 días.',
   handoffs: 'Sin entregas de turno en los últimos 14 días.',
 };
+
+const normalizeSearchText = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   bedId,
@@ -117,14 +124,34 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   const [evolutionFilter, setEvolutionFilter] = useState<EvolutionFilter>('medical');
   const [antecedentsEpisode, setAntecedentsEpisode] = useState<string | null>(null);
   const [isDocumentManagerOpen, setIsDocumentManagerOpen] = useState(false);
+  const [searchState, setSearchState] = useState({
+    episodeId: clinicalEpisodeId,
+    open: false,
+    query: '',
+  });
+  if (searchState.episodeId !== clinicalEpisodeId) {
+    setSearchState({ episodeId: clinicalEpisodeId, open: false, query: '' });
+  }
+  const isSearchOpen = tab === 'evolutions' && searchState.open;
+  const searchQuery = isSearchOpen ? searchState.query : '';
+  const contentRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const { state, documentState, isRefreshing, refreshError, loadedAt, reload } =
     useClinicalPanelSnapshot(clinicalEpisodeId, isDocumentManagerOpen);
   const [isWide, setIsWide] = useState<boolean>(readClinicalPanelWidePreference);
   const { modalRef: drawerRef } = useBaseModalLifecycle<HTMLElement>({
     isOpen: true,
     onClose,
-    closeOnEscape: !isDocumentManagerOpen,
+    closeOnEscape: !isDocumentManagerOpen && !isSearchOpen,
   });
+
+  const openSearch = (): void => {
+    setSearchState({ episodeId: clinicalEpisodeId, open: true, query: searchState.query });
+  };
+
+  const closeSearch = (): void => {
+    setSearchState({ episodeId: clinicalEpisodeId, open: false, query: '' });
+  };
 
   const toggleWidth = (): void => {
     setIsWide(wide => {
@@ -135,23 +162,48 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   };
 
   useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  }, [clinicalEpisodeId, tab, evolutionFilter]);
+
+  useEffect(() => {
+    if (isSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isSearchOpen]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const activeDialog = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]');
-      if (
-        !event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        isDocumentManagerOpen
-      ) {
+      if (isDocumentManagerOpen) return;
+      if (activeDialog && activeDialog !== drawerRef.current) return;
+      if (event.key === 'Escape' && isSearchOpen) {
+        event.preventDefault();
+        setSearchState({ episodeId: clinicalEpisodeId, open: false, query: '' });
         return;
       }
-      if (activeDialog && activeDialog !== drawerRef.current) return;
       const target = event.target;
-      if (
+      const isEditable =
         target instanceof HTMLElement &&
-        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (
+        event.key === '/' &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !isEditable &&
+        tab === 'evolutions'
       ) {
+        event.preventDefault();
+        setSearchState(current => ({
+          episodeId: clinicalEpisodeId,
+          open: true,
+          query: current.episodeId === clinicalEpisodeId ? current.query : '',
+        }));
+        return;
+      }
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditable) {
         return;
       }
       if (event.key === 'ArrowLeft' && onNavigatePrevious) {
@@ -164,13 +216,18 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [drawerRef, isDocumentManagerOpen, onNavigateNext, onNavigatePrevious]);
+  }, [
+    clinicalEpisodeId,
+    drawerRef,
+    isDocumentManagerOpen,
+    isSearchOpen,
+    onNavigateNext,
+    onNavigatePrevious,
+    tab,
+  ]);
 
   const panel = state.phase === 'ready' ? state.panel : null;
-  const effectiveTab =
-    tab === 'care' && (!panel || panel.careDays.length === 0) ? 'evolutions' : tab;
-  // Only a successful read can confirm that the previous selection is no longer available.
-  if (panel && tab !== effectiveTab) setTab(effectiveTab);
+  const effectiveTab = tab;
 
   const entriesForFilter = (filter: EvolutionFilter) =>
     panel
@@ -181,7 +238,17 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
         )
       : [];
   const evolutionFilterCount = (filter: EvolutionFilter): number => entriesForFilter(filter).length;
-  const visibleEvolutions = entriesForFilter(evolutionFilter);
+  const filterEvolutions = entriesForFilter(evolutionFilter);
+  const trimmedSearch = searchQuery.trim();
+  const visibleEvolutions = useMemo(() => {
+    if (!trimmedSearch) return filterEvolutions;
+    const needle = normalizeSearchText(trimmedSearch);
+    return filterEvolutions.filter(entry =>
+      normalizeSearchText(
+        [entry.text, entry.author, entry.role].filter(Boolean).join(' ')
+      ).includes(needle)
+    );
+  }, [filterEvolutions, trimmedSearch]);
   const latestVisibleEntry = visibleEvolutions.find(entry => !entry.crossedOut);
 
   // Discover extension version on read-only/specialist views where RayenImportButton is not mounted.
@@ -195,6 +262,8 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   const tabButton = (key: PanelTab, label: string, count: number | null): React.ReactElement => (
     <button
       type="button"
+      onMouseEnter={key === 'antecedents' ? () => void loadClinicalPanelAntecedents() : undefined}
+      onFocus={key === 'antecedents' ? () => void loadClinicalPanelAntecedents() : undefined}
       onClick={() => {
         setTab(key);
         if (key === 'antecedents') setAntecedentsEpisode(clinicalEpisodeId);
@@ -320,34 +389,83 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 )
               : null
           )}
-          {panel &&
-            panel.careDays.length > 0 &&
-            tabButton(
-              'care',
-              'Cuidados',
-              panel.careDays.reduce((sum, day) => sum + day.actions.length, 0)
-            )}
           {tabButton('antecedents', 'Antecedentes', null)}
         </nav>
 
-        {effectiveTab === 'evolutions' && (
-          <ClinicalPanelProfessionTabs
-            selected={evolutionFilter}
-            onSelect={setEvolutionFilter}
-            count={evolutionFilterCount}
-          >
-            <ClinicalPanelHistoryPrintButton
-              patientName={patientName}
-              patientRun={patientRun}
-              patientDocumentType={patientDocumentType}
-              clinicalEpisodeId={clinicalEpisodeId}
-              admissionDate={admissionDate}
-              censusDate={censusDate}
-            />
-          </ClinicalPanelProfessionTabs>
+        {tab === 'evolutions' && (
+          <>
+            <ClinicalPanelProfessionTabs
+              selected={evolutionFilter}
+              onSelect={setEvolutionFilter}
+              count={evolutionFilterCount}
+            >
+              <ClinicalPanelHistoryPrintButton
+                patientName={patientName}
+                patientRun={patientRun}
+                patientDocumentType={patientDocumentType}
+                clinicalEpisodeId={clinicalEpisodeId}
+                admissionDate={admissionDate}
+                censusDate={censusDate}
+              />
+              <button
+                type="button"
+                onClick={() => (isSearchOpen ? closeSearch() : openSearch())}
+                aria-label="Buscar en evoluciones"
+                aria-pressed={isSearchOpen}
+                title="Buscar en evoluciones (/)"
+                className={clsx(
+                  'inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+                  isSearchOpen
+                    ? 'bg-teal-100/70 text-teal-800'
+                    : 'text-slate-500 hover:bg-slate-200/60 hover:text-slate-800'
+                )}
+              >
+                <Search size={13} aria-hidden="true" />
+              </button>
+            </ClinicalPanelProfessionTabs>
+            {isSearchOpen && (
+              <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-200 bg-white px-2 py-1">
+                <Search size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={event =>
+                    setSearchState({
+                      episodeId: clinicalEpisodeId,
+                      open: true,
+                      query: event.target.value,
+                    })
+                  }
+                  placeholder="Buscar en evoluciones…"
+                  aria-label="Texto a buscar en evoluciones"
+                  className="min-w-0 flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                />
+                {trimmedSearch && (
+                  <span
+                    role="status"
+                    className="shrink-0 text-xs tabular-nums text-slate-500"
+                    data-testid="clinical-panel-search-count"
+                  >
+                    {visibleEvolutions.length} de {filterEvolutions.length}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={closeSearch}
+                  aria-label="Cerrar búsqueda"
+                  title="Cerrar búsqueda (Esc)"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         <div
+          ref={contentRef}
           data-testid="clinical-panel-content"
           role="region"
           aria-label="Contenido de la ficha"
@@ -406,9 +524,22 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           {state.phase === 'ready' &&
             effectiveTab === 'evolutions' &&
             (visibleEvolutions.length === 0 ? (
-              <p className="py-10 text-center text-[13px] italic text-slate-600">
-                {EMPTY_EVOLUTIONS[evolutionFilter]}
-              </p>
+              <div className="py-10 text-center text-[13px] italic text-slate-600">
+                <p>
+                  {trimmedSearch
+                    ? `Sin coincidencias para «${trimmedSearch}».`
+                    : EMPTY_EVOLUTIONS[evolutionFilter]}
+                </p>
+                {trimmedSearch && (
+                  <button
+                    type="button"
+                    onClick={closeSearch}
+                    className="mt-2 not-italic text-xs font-medium text-teal-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                  >
+                    Limpiar búsqueda
+                  </button>
+                )}
+              </div>
             ) : (
               visibleEvolutions.map(entry => (
                 <EvolutionCard
@@ -422,23 +553,33 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
 
           {state.phase === 'ready' && effectiveTab === 'indications' && (
             <>
-              <ClinicalPanelPrescriptionButton
-                key={clinicalEpisodeId}
-                clinicalEpisodeId={clinicalEpisodeId}
-              />
               {panel && panel.indicationDays.length === 0 && (
-                <p className="py-10 text-center text-[13px] italic text-slate-600">
-                  Sin indicaciones en los últimos 14 días.
-                </p>
+                <div className="flex flex-col items-center gap-2 py-10 text-center">
+                  <p className="text-[13px] italic text-slate-600">
+                    Sin indicaciones en los últimos 14 días.
+                  </p>
+                  <ClinicalPanelPrescriptionButton
+                    key={clinicalEpisodeId}
+                    clinicalEpisodeId={clinicalEpisodeId}
+                  />
+                </div>
               )}
-              {panel?.indicationDays.map(day => (
-                <IndicationDayCard key={day.day} day={day} />
+              {panel?.indicationDays.map((day, index) => (
+                <IndicationDayCard
+                  key={day.day}
+                  day={day}
+                  headerAction={
+                    index === 0 ? (
+                      <ClinicalPanelPrescriptionButton
+                        key={clinicalEpisodeId}
+                        clinicalEpisodeId={clinicalEpisodeId}
+                      />
+                    ) : undefined
+                  }
+                />
               ))}
             </>
           )}
-
-          {effectiveTab === 'care' &&
-            panel?.careDays.map(day => <CareDayCard key={day.day} day={day} />)}
         </div>
       </aside>
       {isDocumentManagerOpen && (

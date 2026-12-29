@@ -327,7 +327,7 @@ describe('clinicalPanelStampOrder', () => {
               ],
             }),
           ],
-          { carePlanHeaders: [], medicationStates: [{ id: 910 }] }
+          { medicationStates: [{ id: 910 }] }
         ).indicationDays.map(day => [day.day, day.active.map(entry => entry.validitySource)])
       );
       for (const sheet of sheets) {

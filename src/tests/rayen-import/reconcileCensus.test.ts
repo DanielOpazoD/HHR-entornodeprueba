@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { reconcileCensus, requiresReview } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
 import type {
@@ -529,4 +530,89 @@ it('respects a reviewed bed for the same episode and day in both sources and kee
   }
   current.beds.R1!.bedReview!.day = '2026-07-07';
   expect(reconcileCensus(current, snapshotOf([encounter], true), options).moves).toHaveLength(1);
+});
+
+it('auto-clears Cambiar CMA once Eloísa confirms the inpatient bed (same or different regular bed) while still blocking snap-back to CMA', () => {
+  const inpatientEncounter = makeEncounter({
+    encounterId: 'E-CMA-CONV',
+    service: 'Área Médico Quirúrgica Indiferenciada',
+    room: 'Habitación 2',
+    bed: 'H2C1',
+  });
+  const [bedId, patient] = seedBed(inpatientEncounter);
+  expect(bedId).toBe('H2C1');
+  const buildConvertedRecord = () =>
+    makeRecord({
+      H2C1: {
+        ...patient,
+        bedId: 'H2C1',
+        bedReview: {
+          day: '2026-07-08',
+          validThrough: '2026-07-08',
+          episode: 'E-CMA-CONV',
+          by: 'Dr. Prueba',
+          actorId: 'u1',
+          at: REFERENCE.toISOString(),
+          runId: 'preflight',
+          evidence: 'cma-overnight-stay',
+          confirmedBedId: 'H2C1',
+          fromBedId: 'CMA_H2C1',
+        },
+      },
+    });
+
+  // 1) While Eloísa still reports CMA_H2C1, keep patient in H2C1 with alarm active.
+  const stillCmaEncounter = makeEncounter({
+    encounterId: 'E-CMA-CONV',
+    service: 'Área quirúrgica indiferenciada',
+    room: 'CMA H2C1',
+    bed: 'CMAH2C1',
+  });
+  const stillCmaDiff = reconcileCensus(
+    buildConvertedRecord(),
+    snapshotOf([stillCmaEncounter], true),
+    {
+      reference: REFERENCE,
+    }
+  );
+  expect(stillCmaDiff.moves).toEqual([]);
+  expect(stillCmaDiff.confirmedCmaConversionBedIds).toBeUndefined();
+
+  // 2) Same regular bed confirmed in Eloísa (H2C1) -> clears cma-overnight-stay bedReview.
+  const sameBedCurrent = buildConvertedRecord();
+  const sameBedDiff = reconcileCensus(sameBedCurrent, snapshotOf([inpatientEncounter], true), {
+    reference: REFERENCE,
+  });
+  expect(sameBedDiff.confirmedCmaConversionBedIds).toEqual(['H2C1']);
+  expect(requiresReview(sameBedDiff)).toBe(false);
+  const sameBedApplied = applyCensusImportDiff(sameBedCurrent, sameBedDiff, {
+    idFactory: () => 'id-1',
+    now: REFERENCE,
+    syncRunId: 'sync-1',
+  });
+  expect(sameBedApplied.record.beds.H2C1?.bedReview).toBeUndefined();
+
+  // 3) Different regular bed assigned in Gestión de Camas (H3C1) -> moves cleanly and clears alarm.
+  const differentRegularEncounter = makeEncounter({
+    encounterId: 'E-CMA-CONV',
+    service: 'Área Médico Quirúrgica Indiferenciada',
+    room: 'Habitación 3',
+    bed: 'H3C1',
+  });
+  const diffBedCurrent = buildConvertedRecord();
+  const diffBedDiff = reconcileCensus(
+    diffBedCurrent,
+    snapshotOf([differentRegularEncounter], true),
+    { reference: REFERENCE }
+  );
+  expect(diffBedDiff.moves).toHaveLength(1);
+  expect(diffBedDiff.moves[0]).toMatchObject({ fromBedId: 'H2C1', toBedId: 'H3C1' });
+  expect(diffBedDiff.confirmedCmaConversionBedIds).toEqual(['H3C1']);
+  const diffBedApplied = applyCensusImportDiff(diffBedCurrent, diffBedDiff, {
+    idFactory: () => 'id-2',
+    now: REFERENCE,
+    syncRunId: 'sync-2',
+  });
+  expect(diffBedApplied.record.beds.H3C1?.patientName).toBe(patient.patientName);
+  expect(diffBedApplied.record.beds.H3C1?.bedReview).toBeUndefined();
 });

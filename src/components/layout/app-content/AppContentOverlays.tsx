@@ -1,4 +1,7 @@
-import type { CensusEmailConfigModal } from '@/features/census/public-components';
+import type {
+  CensusEmailConfigModal,
+  CensusEmailPreSendModal,
+} from '@/features/census/public-components';
 import React from 'react';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
@@ -12,6 +15,7 @@ interface PatientSearchOverlayModalProps {
 
 export interface AppContentOverlayViews {
   CensusEmailConfigModal: typeof CensusEmailConfigModal;
+  CensusEmailPreSendModal?: typeof CensusEmailPreSendModal;
   GlobalPatientSearchModal: React.ComponentType<PatientSearchOverlayModalProps>;
   ReminderModal?: React.ComponentType;
 }
@@ -36,6 +40,7 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
     nurseSignature,
   } = runtime;
   const CensusEmailConfigModal = overlayViews?.CensusEmailConfigModal;
+  const CensusEmailPreSendModal = overlayViews?.CensusEmailPreSendModal;
   const GlobalPatientSearchModal = overlayViews?.GlobalPatientSearchModal;
   const ReminderModal = overlayViews?.ReminderModal;
 
@@ -56,6 +61,16 @@ export const AppContentOverlays: React.FC<AppContentOverlaysProps> = ({
             {...censusEmail}
             date={currentDateString}
             nursesSignature={nurseSignature}
+          />
+        </React.Suspense>
+      )}
+
+      {censusEmail.preSendReview && CensusEmailPreSendModal && (
+        <React.Suspense fallback={null}>
+          <CensusEmailPreSendModal
+            isOpen
+            date={currentDateString}
+            review={censusEmail.preSendReview}
           />
         </React.Suspense>
       )}

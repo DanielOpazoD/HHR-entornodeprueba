@@ -14,6 +14,7 @@ import type {
   RayenExtensionConnectionState,
   RayenExtensionHealthState,
 } from '../hooks/useRayenExtensionHealth';
+import { ELOISA_SOURCE_HREF, ELOISA_SOURCE_PAGES } from './eloisaPageLinks';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 
@@ -74,12 +75,13 @@ export const rayenSourceStateLabel = (
 
 interface SourceRowProps {
   label: string;
+  href: string;
   source: RayenSourceHealth;
   blocked: boolean;
   detail?: string | null;
 }
 
-const SourceRow: React.FC<SourceRowProps> = ({ label, source, blocked, detail }) => {
+const SourceRow: React.FC<SourceRowProps> = ({ label, href, source, blocked, detail }) => {
   const ready = source.status === 'ready';
   const available = ready && !blocked && !source.expiring;
   const tone = available ? SYNC_TONE_INFO_VARIANT.ok : SYNC_TONE.review;
@@ -87,9 +89,24 @@ const SourceRow: React.FC<SourceRowProps> = ({ label, source, blocked, detail })
     <div role="group" aria-label={label}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-slate-800">{label}</span>
-        <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${tone.text}`}>
-          <span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
-          {available ? 'Disponible' : source.status === 'missing' ? 'Sin conexión' : 'Revisar'}
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${tone.text}`}>
+            <span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+            {available ? 'Disponible' : source.status === 'missing' ? 'Sin conexión' : 'Revisar'}
+          </span>
+          {!available && (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Abrir ${label}`}
+              title={`Abrir ${label} para iniciar sesión`}
+              className="inline-flex h-5 items-center gap-0.5 rounded border border-slate-200 bg-slate-50 px-1.5 text-[10.5px] font-semibold text-teal-700 transition-colors hover:border-teal-300 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+            >
+              <span>Abrir</span>
+              <ExternalLink size={10} aria-hidden="true" />
+            </a>
+          )}
         </span>
       </div>
       {!ready && <p className="mt-1 text-[11px] leading-snug text-slate-600">{source.message}</p>}
@@ -271,6 +288,15 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
   ].filter((part): part is string => Boolean(part));
   const reportAgo = relativeAgo(report?.checkedAt ?? null, now);
 
+  const fichaAvailable =
+    Boolean(report?.fichaMedico.status === 'ready') &&
+    extension.blockedBy !== 'fichaMedico' &&
+    !report?.fichaMedico.expiring;
+  const gestionAvailable =
+    Boolean(report?.gestionCamas.status === 'ready') &&
+    extension.blockedBy !== 'gestionCamas' &&
+    !report?.gestionCamas.expiring;
+
   return (
     <div ref={containerRef} className="relative flex min-h-8 min-w-[210px] items-center pl-10">
       <div className="min-w-0 flex-1">
@@ -279,21 +305,47 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           onClick={() => onOpenChange(!open)}
           aria-expanded={open}
           aria-controls="rayen-connection-monitor"
-          title={extension.message}
+          title={
+            report
+              ? `Ficha Médico: ${fichaAvailable ? 'conectada' : 'requiere sesión'} · Gestión de Camas: ${gestionAvailable ? 'conectada' : 'requiere sesión'}`
+              : extension.message
+          }
           data-testid="rayen-connection-monitor-trigger"
           className="flex min-h-6 -my-1 w-full min-w-0 items-center gap-1.5 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
         >
           <p className="census-toolbar-title text-slate-700">Eloísa</p>
           <span
-            className={`size-1.5 rounded-full ${
-              checking
-                ? SYNC_TONE_INFO_VARIANT.progress.dot
-                : connection === 'ready'
-                  ? SYNC_TONE_INFO_VARIANT.ok.dot
-                  : SYNC_TONE.review.dot
-            }`}
+            className="inline-flex shrink-0 items-center gap-0.5"
             aria-hidden="true"
-          />
+            data-testid="rayen-connection-source-dots"
+          >
+            <span
+              className={`size-1.5 rounded-full ${
+                checking
+                  ? SYNC_TONE_INFO_VARIANT.progress.dot
+                  : report
+                    ? fichaAvailable
+                      ? SYNC_TONE_INFO_VARIANT.ok.dot
+                      : SYNC_TONE.review.dot
+                    : connection === 'ready'
+                      ? SYNC_TONE_INFO_VARIANT.ok.dot
+                      : SYNC_TONE.review.dot
+              }`}
+            />
+            <span
+              className={`size-1.5 rounded-full ${
+                checking
+                  ? SYNC_TONE_INFO_VARIANT.progress.dot
+                  : report
+                    ? gestionAvailable
+                      ? SYNC_TONE_INFO_VARIANT.ok.dot
+                      : SYNC_TONE.review.dot
+                    : connection === 'ready'
+                      ? SYNC_TONE_INFO_VARIANT.ok.dot
+                      : SYNC_TONE.review.dot
+              }`}
+            />
+          </span>
           <span
             className={`truncate text-[10.5px] font-medium ${
               checking
@@ -318,18 +370,20 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
           <div
             id="rayen-connection-monitor"
             data-testid="rayen-connection-monitor"
-            className="absolute left-1/2 top-[calc(100%+0.5rem)] z-50 max-h-[60dvh] w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-3 text-left text-xs shadow-lg"
+            className="absolute left-1/2 top-[calc(100%+0.5rem)] z-50 max-h-[60dvh] w-[min(19rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-3 text-left text-xs shadow-lg"
           >
             {report ? (
               <div className="space-y-2.5">
                 <SourceRow
                   label="Ficha Médico"
+                  href={ELOISA_SOURCE_HREF.fichaMedico}
                   source={report.fichaMedico}
                   blocked={extension.blockedBy === 'fichaMedico'}
                   detail={fichaDetail}
                 />
                 <SourceRow
                   label="Gestión de Camas"
+                  href={ELOISA_SOURCE_HREF.gestionCamas}
                   source={report.gestionCamas}
                   blocked={extension.blockedBy === 'gestionCamas'}
                   detail={showGestionExpiry ? remainingLabel(gestionCamas, now) : null}
@@ -350,7 +404,44 @@ export const RayenConnectionMonitor: React.FC<RayenConnectionMonitorProps> = ({
                 </details>
               </div>
             ) : (
-              connection !== 'incompatible' && <p className="text-slate-600">{extension.message}</p>
+              connection !== 'incompatible' && (
+                <div className="space-y-2.5">
+                  <p className="text-slate-600">{extension.message}</p>
+                  {!checking && (
+                    <ul
+                      className="divide-y divide-slate-100 rounded-md border border-slate-100"
+                      aria-label="Páginas de Eloísa"
+                    >
+                      {ELOISA_SOURCE_PAGES.map(page => (
+                        <li
+                          key={page.key}
+                          className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px]"
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`size-1.5 shrink-0 rounded-full ${SYNC_TONE.review.dot}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate font-medium text-slate-700">
+                              {page.shortLabel}
+                            </span>
+                          </span>
+                          <a
+                            href={page.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Abrir ${page.shortLabel}`}
+                            className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-slate-200 bg-slate-50 px-1.5 text-[10.5px] font-semibold text-teal-700 transition-colors hover:border-teal-300 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                          >
+                            <span>Abrir</span>
+                            <ExternalLink size={10} aria-hidden="true" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
             )}
             {syncQueueDetail}
             {connection === 'incompatible' && (

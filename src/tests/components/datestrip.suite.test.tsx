@@ -351,7 +351,8 @@ describe('DeviceSelectorOverflow', () => {
 
 describe('DischargeModal', () => {
   describe('DischargeModal', () => {
-    it('shows the operational consequence before confirming a new discharge', () => {
+    it('renders the streamlined discharge form without redundant final-state banner before confirming', () => {
+      const onConfirm = vi.fn();
       render(
         <DischargeModal
           isOpen={true}
@@ -362,12 +363,14 @@ describe('DischargeModal', () => {
           initialTime="11:30"
           onStatusChange={vi.fn()}
           onClose={vi.fn()}
-          onConfirm={vi.fn()}
+          onConfirm={onConfirm}
         />
       );
 
-      expect(screen.getByText('Estado final')).toBeInTheDocument();
-      expect(screen.getByText(/egreso en el censo/i)).toBeInTheDocument();
+      expect(screen.queryByText('Estado final')).not.toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Tipo de alta' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /confirmar alta/i }));
+      expect(onConfirm).toHaveBeenCalledOnce();
     });
 
     it('shows validation error when type is Otra without details', () => {

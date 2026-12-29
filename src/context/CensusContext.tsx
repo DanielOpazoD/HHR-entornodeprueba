@@ -2,6 +2,7 @@ import React, { createContext, useContext, ReactNode } from 'react';
 import { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { UseFileOperationsReturn } from '@/hooks/useFileOperations';
 import type { GlobalEmailRecipientList } from '@/services/email/emailRecipientListService';
+import type { CensusEmailBlockingIssue } from '@/shared/census/censusEmailPreflightPolicy';
 
 export interface CensusEmailRecipients {
   recipients: string[];
@@ -18,11 +19,23 @@ export interface CensusEmailRecipients {
   recipientReview?: import('@/features/census/email/controllers/censusEmailRecipientRuntimeController').RecipientReview;
 }
 
+export interface CensusEmailPreSendReviewState {
+  confirmationMessage: string;
+  recipients: string[];
+  testMode: boolean;
+  repeat: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 /** What the census email flow gives the app shell and the layout; built by the census feature. */
 export interface UseCensusEmailReturn extends CensusEmailRecipients {
   // Config modal state
   showEmailConfig: boolean;
   setShowEmailConfig: (show: boolean, localOnly?: boolean) => void;
+
+  // Interactive pre-send review modal (active only when non-blocking clinical alerts exist)
+  preSendReview?: CensusEmailPreSendReviewState | null;
 
   // Message
   message: string;
@@ -33,6 +46,7 @@ export interface UseCensusEmailReturn extends CensusEmailRecipients {
   status: 'idle' | 'loading' | 'success' | 'error';
   error: string | null;
   emailBlockedReason?: string | null;
+  emailBlockingIssues?: CensusEmailBlockingIssue[];
 
   // Actions
   resetStatus: () => void;

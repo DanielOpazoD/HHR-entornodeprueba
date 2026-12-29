@@ -55,12 +55,15 @@ export interface DateStripActionsProps {
   isArchived?: boolean;
 }
 
+import type { CensusEmailBlockingIssue } from '@/shared/census/censusEmailPreflightPolicy';
+
 export interface EmailConfigProps {
   onConfigureEmail?: () => void;
   onSendEmail?: () => void;
   emailStatus?: 'idle' | 'loading' | 'success' | 'error';
   emailErrorMessage?: string | null;
   emailBlockedReason?: string | null;
+  emailBlockingIssues?: CensusEmailBlockingIssue[];
 }
 
 export interface BookmarkConfigProps {
@@ -118,6 +121,7 @@ const DateStripComponent: React.FC<DateStripProps> = ({
   emailStatus = 'idle',
   emailErrorMessage,
   emailBlockedReason,
+  emailBlockingIssues,
   onToggleBookmarks,
   showBookmarks,
   role,
@@ -294,6 +298,7 @@ const DateStripComponent: React.FC<DateStripProps> = ({
                         emailStatus={emailStatus}
                         emailErrorMessage={emailErrorMessage}
                         emailBlockedReason={emailBlockedReason}
+                        emailBlockingIssues={emailBlockingIssues}
                       />
                     </ErrorBoundary>
                   ) : (

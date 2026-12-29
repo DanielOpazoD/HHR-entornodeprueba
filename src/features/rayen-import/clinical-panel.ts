@@ -8,10 +8,6 @@ export type {
   ClinicalPanelIndicationDay,
   EvolutionProfession,
 } from './mapping/parseClinicalPanel';
-export type {
-  ClinicalPanelCareActionStatus,
-  ClinicalPanelCareDay,
-} from './mapping/parseClinicalCarePlan';
 export {
   combineProgressiveAntecedentResults,
   requestClinicalAction,

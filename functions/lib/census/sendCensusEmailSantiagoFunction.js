@@ -31,6 +31,7 @@ const ISO_DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
  *   CENSUS_DEFAULT_RECIPIENTS?: string[];
  *   MIN_EXCEL_SIZE: number;
  *   resolveUpcEmailBlockReason: (day: DailyRecordDoc, date: string) => string | null | undefined;
+ *   resolveCensusEmailBlockReason?: (day: DailyRecordDoc, date: string) => string | null | undefined;
  *   censusMonthBlockReason: (records: DailyRecordDoc[], date: string) => string | null | undefined;
  *   buildCensusWorkbookPlan?: (input: { monthRecords: DailyRecordDoc[]; currentDateString: string; now: Date }) => { records: DailyRecordDoc[]; sheetDescriptors?: unknown };
  *   reserveCensusEmailDiagnoses: (record: DailyRecordDoc) => DailyRecordDoc;
@@ -258,8 +259,12 @@ const createSendCensusEmailSantiagoHandler = ({
     }
 
     try {
-      const upcBlockReason = runtime.resolveUpcEmailBlockReason(selectedDay, date);
-      if (upcBlockReason) return res.status(409).type('text/plain').send(upcBlockReason);
+      const preflightBlockReason =
+        typeof runtime.resolveCensusEmailBlockReason === 'function'
+          ? runtime.resolveCensusEmailBlockReason(selectedDay, date)
+          : runtime.resolveUpcEmailBlockReason(selectedDay, date);
+      if (preflightBlockReason)
+        return res.status(409).type('text/plain').send(preflightBlockReason);
 
       const coverageError = runtime.censusMonthBlockReason(monthRecords, date);
       if (coverageError) return res.status(409).type('text/plain').send(coverageError);

@@ -189,4 +189,32 @@ describe('TransfersSection', () => {
     });
     expect(mockOnDelete).not.toHaveBeenCalled();
   });
+
+  it('shows a subtle pending-data indicator on incomplete transfer rows and exposes data-transfer-id', () => {
+    const incomplete = DataFactory.createMockTransfer({
+      id: 't-incomplete',
+      bedName: 'H3C1',
+      patientName: 'Paciente Pendiente',
+      time: '',
+      evacuationMethod: 'Avión Comercial',
+      receivingCenter: 'Hospital Salvador',
+      transferEscort: '',
+    });
+    const complete = DataFactory.createMockTransfer({
+      id: 't-complete',
+      bedName: 'H4C1',
+      patientName: 'Paciente Completo',
+      time: '14:00',
+      evacuationMethod: 'Aerocardal',
+      receivingCenter: 'Hospital Salvador',
+      transferEscort: '',
+    });
+    const { container } = renderSection({ transfers: [incomplete, complete] });
+
+    expect(container.querySelector('tr[data-transfer-id="t-incomplete"]')).not.toBeNull();
+    expect(container.querySelector('tr[data-transfer-id="t-complete"]')).not.toBeNull();
+    const indicators = screen.getAllByTestId('transfer-incomplete-indicator');
+    expect(indicators).toHaveLength(1);
+    expect(indicators[0]).toHaveTextContent('Falta: hora, acompañante');
+  });
 });

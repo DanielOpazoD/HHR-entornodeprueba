@@ -1,6 +1,6 @@
 /**
- * Parser for the per-patient CLINICAL PANEL (evoluciones + indicaciones + cuidados) from Ficha
- * Médico's history and current care-plan events (relayed slimmed by the extension).
+ * Parser for the per-patient CLINICAL PANEL (evoluciones + indicaciones) from Ficha
+ * Médico's history and current medication-state endpoints (relayed slimmed by the extension).
  *
  * Pure: raw events in → ready-to-render structures out:
  *   - `evolutions` → medical evolutions (`evolutionResume`) + nursing shift-change notes
@@ -11,8 +11,6 @@
  *     first) listing that day's indications in clinical order (régimen → reposo → fármacos →
  *     libres), with suspended/archived ones split out so the drawer can tuck them behind a
  *     discreet toggle.
- *   - `careDays` → nursing care actions with performed, pending, omitted, suspended and
- *     outside-planning states.
  *
  * Within a day, pharma/free entries are deduped by their stable id (MRE_ID / AMRE_ID) keeping the
  * LATEST publication (its flags reflect the current state); diet/rest have no stable id, so they
@@ -30,7 +28,6 @@ import type {
   ClinicalPanelIndicationDay,
   EvolutionProfession,
 } from './clinicalPanelTypes';
-import { parseClinicalCareDays } from './parseClinicalCarePlan';
 import { compareStamps, dayKey, flag } from './clinicalPanelParsingUtils';
 import { fichaMedicoMedicationOrderStamp } from './fichaMedicoHistoryClock';
 import { projectValidatedMedicationDays } from './projectValidatedMedicationDays';
@@ -136,7 +133,7 @@ const buildIndicationDays = (entries: ClinicalPanelEntry[]): ClinicalPanelIndica
 
 export const parseClinicalPanel = (
   events: RayenClinicalPanelEvent[],
-  carePlan: RayenClinicalPanelCarePlan = { carePlanHeaders: [], medicationStates: [] }
+  carePlan: RayenClinicalPanelCarePlan = { medicationStates: [] }
 ): ClinicalPanel => {
   const evolutions: ClinicalPanelEntry[] = [];
   const indications: ClinicalPanelEntry[] = [];
@@ -308,6 +305,5 @@ export const parseClinicalPanel = (
   return {
     evolutions: evolutions.sort(byNewestFirst),
     indicationDays: buildIndicationDays(indications),
-    careDays: parseClinicalCareDays(carePlan.carePlanHeaders),
   };
 };
