@@ -263,6 +263,8 @@ export interface CensusImportDiff {
   reviewedBedDifferences?: { bedId: string; encounterId: string; reportedBedId: string }[];
   /** Regular beds whose CMA→inpatient conversion is now confirmed by Eloísa (auto-clears reminder). */
   confirmedCmaConversionBedIds?: string[];
+  /** Regular beds whose neonatal crib→AMQI hospitalization is now confirmed by Eloísa (auto-clears reminder). */
+  confirmedNeonatalHospitalizations?: Array<{ bedId: string; episodeId: string }>;
   conflicts: ConflictEntry[];
   /**
    * Durable collision decisions that still match the live Rayen placements. They protect the

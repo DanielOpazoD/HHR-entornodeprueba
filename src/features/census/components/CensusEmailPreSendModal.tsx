@@ -10,6 +10,7 @@ import {
   Send,
 } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { CensusEmailBedRemindersSection } from '@/features/census/components/CensusEmailBedRemindersSection';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { REGULAR_BEDS } from '@/constants/beds';
@@ -736,37 +737,10 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
         </section>
       )}
 
-      {/* Non-blocking alert 3: Persistent reminder for CMA patients converted to inpatient beds */}
-      {preflight.convertedCmaReminders.length > 0 && (
-        <section
-          aria-label="Recordatorio cambio de cama CMA en Gestión de Camas"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-3"
-        >
-          <div className="flex items-start gap-2">
-            <AlertTriangle
-              size={15}
-              aria-hidden="true"
-              className="mt-0.5 shrink-0 text-amber-700"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-semibold text-amber-950">
-                Recordatorio Gestión de Camas · Cambio de tipo de cama (CMA → Hospitalización)
-              </p>
-              <ul className="space-y-1 text-xs text-amber-900">
-                {preflight.convertedCmaReminders.map(item => (
-                  <li key={item.bedId}>
-                    <span className="font-semibold tabular-nums">{item.bedName}</span> ·{' '}
-                    {item.patientName}{' '}
-                    <span className="text-[11px] text-amber-800">
-                      (ingresó en {item.fromBedId.replace(/^CMA_/, 'CMA ')})
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
+      <CensusEmailBedRemindersSection
+        convertedCmaReminders={preflight.convertedCmaReminders}
+        neonatalBedReminders={preflight.neonatalBedReminders}
+      />
 
       {recentActions.length > 0 && (
         <div

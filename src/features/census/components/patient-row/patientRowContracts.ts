@@ -119,6 +119,8 @@ export interface PatientBedConfigProps extends PatientBedConfigCallbacks {
   data: PatientData;
   currentDateString: string;
   onDismissCmaBedReminder?: () => MaybePromiseVoid;
+  onDismissNeonatalBedReminder?: () => MaybePromiseVoid;
+  onHospitalizeNewborn?: () => void;
   isBlocked: boolean;
   hasCompanion: boolean;
   hasClinicalCrib: boolean;

@@ -466,6 +466,23 @@ var findPersistedEpisodeDowngrades = (remote, local) => {
   return downgrades;
 };
 
+// src/types/domain/patientClassification.ts
+var Specialty = /* @__PURE__ */ ((Specialty2) => {
+  Specialty2["MEDICINA"] = "Med Interna";
+  Specialty2["CIRUGIA"] = "Cirug\xEDa";
+  Specialty2["TRAUMATOLOGIA"] = "Traumatolog\xEDa";
+  Specialty2["GINECOBSTETRICIA"] = "Ginecobstetricia";
+  Specialty2["PSIQUIATRIA"] = "Psiquiatr\xEDa";
+  Specialty2["PEDIATRIA"] = "Pediatr\xEDa";
+  Specialty2["ODONTOLOGIA"] = "Odontolog\xEDa";
+  Specialty2["OTRO"] = "Otro";
+  Specialty2["EMPTY"] = "";
+  return Specialty2;
+})(Specialty || {});
+
+// src/shared/census/neonatalHospitalizationPolicy.ts
+var NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE = "rn-clinical-hospitalization";
+
 // src/utils/deepClone.ts
 var deepClone = (value) => {
   if (value === null || typeof value !== "object") {
@@ -489,10 +506,23 @@ var canCarryClinicalEvidence = (source, destination, sourceDate, destinationDate
 };
 
 // src/services/repositories/clinicalCarryoverSeed.ts
+var canCarryNeonatalBedReminder = (source, destination, sourceDate, destinationDate) => {
+  const review = source?.bedReview;
+  const episode = source?.clinicalEpisodeId?.trim();
+  return Boolean(
+    review?.evidence === NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE && review.ownerKey && isCalendarDate(sourceDate) && isCalendarDate(destinationDate) && Date.parse(`${destinationDate}T00:00:00Z`) - Date.parse(`${sourceDate}T00:00:00Z`) === 864e5 && episode && episode === destination?.clinicalEpisodeId?.trim() && review.episode === episode && (review.validThrough ?? review.day) === sourceDate && source.bedMode === "Cama" && destination.bedMode === "Cama" && destination.bedReview?.day !== destinationDate
+  );
+};
 var documentKey2 = (value) => String(value || "").replace(/[.\s-]/g, "").toUpperCase();
 var seedClinicalCarryover = (source, destination, sourceDate, destinationDate) => {
-  if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate))
+  if (!canCarryClinicalEvidence(source, destination, sourceDate, destinationDate)) {
+    if (canCarryNeonatalBedReminder(source, destination, sourceDate, destinationDate)) {
+      const next = deepClone(destination);
+      next.bedReview = { ...deepClone(source.bedReview), validThrough: destinationDate };
+      return next;
+    }
     return destination;
+  }
   const result = deepClone(destination);
   let carriedReview = false;
   for (const field of ["bedReview", "dischargeReview", "deviceReview", "identityReview"]) {
@@ -949,7 +979,7 @@ function summarizeBedOccupancy(beds, capacity, onOccupied) {
   for (const bed of BEDS) {
     const patient = beds?.[bed.id];
     if (patient?.isBlocked) bloqueadas++;
-    else if (patient?.patientName?.trim()) {
+    else if (patient?.patientName?.trim() && patient.bedMode !== "Cuna") {
       ocupadas++;
       onOccupied?.(patient);
     }
@@ -1271,20 +1301,6 @@ var normalizeMovementReportingSnapshot = (movement) => ({
   admissionDate: movement?.admissionDate || movement?.originalData?.admissionDate,
   diagnosis: resolveTraceabilityDiagnosis(movement?.diagnosis || movement?.originalData?.pathology)
 });
-
-// src/types/domain/patientClassification.ts
-var Specialty = /* @__PURE__ */ ((Specialty2) => {
-  Specialty2["MEDICINA"] = "Med Interna";
-  Specialty2["CIRUGIA"] = "Cirug\xEDa";
-  Specialty2["TRAUMATOLOGIA"] = "Traumatolog\xEDa";
-  Specialty2["GINECOBSTETRICIA"] = "Ginecobstetricia";
-  Specialty2["PSIQUIATRIA"] = "Psiquiatr\xEDa";
-  Specialty2["PEDIATRIA"] = "Pediatr\xEDa";
-  Specialty2["ODONTOLOGIA"] = "Odontolog\xEDa";
-  Specialty2["OTRO"] = "Otro";
-  Specialty2["EMPTY"] = "";
-  return Specialty2;
-})(Specialty || {});
 
 // src/services/calculations/minsal/specialtyReporting.ts
 var known = new Set(Object.values(Specialty).filter(Boolean));

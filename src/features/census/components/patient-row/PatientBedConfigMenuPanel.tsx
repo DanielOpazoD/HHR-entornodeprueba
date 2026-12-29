@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { BedDouble, Plus, Trash2, X } from 'lucide-react';
 import { PatientRowMenuPortal } from './PatientRowMenuPortal';
 import type { RowMenuAlign } from './patientRowContracts';
 import type { MouseEventHandler } from 'react';
@@ -11,9 +11,11 @@ interface PatientBedConfigMenuPanelProps {
   showClinicalCribToggle: boolean;
   showClinicalCribActions: boolean;
   showLegacyCompanionCleanup: boolean;
+  showHospitalizeNewborn?: boolean;
   onToggleClinicalCrib: () => void;
   onClearLegacyCompanion: () => void;
   onRemoveClinicalCrib: MouseEventHandler<HTMLButtonElement>;
+  onHospitalizeNewborn?: () => void;
 }
 
 /** Same look as the row actions menu: one section label and full-width items with line icons. */
@@ -27,13 +29,30 @@ export const PatientBedConfigMenuPanel: React.FC<PatientBedConfigMenuPanelProps>
   showClinicalCribToggle,
   showClinicalCribActions,
   showLegacyCompanionCleanup,
+  showHospitalizeNewborn = false,
   onToggleClinicalCrib,
   onClearLegacyCompanion,
   onRemoveClinicalCrib,
+  onHospitalizeNewborn,
 }) => (
   <PatientRowMenuPortal anchorRef={anchorRef} align={align} onClose={onClose}>
     <div className="w-56 max-w-[calc(100vw-16px)] overflow-hidden rounded-lg border border-slate-200 bg-white p-1 text-left shadow-md">
       <span className="block px-2 py-1 text-[11px] font-medium text-slate-400">Cama</span>
+
+      {showHospitalizeNewborn && onHospitalizeNewborn && (
+        <button
+          role="menuitem"
+          type="button"
+          onClick={() => {
+            onClose();
+            onHospitalizeNewborn();
+          }}
+          className={`${ITEM_CLASS} text-teal-800 hover:bg-teal-50`}
+        >
+          <BedDouble size={14} className="shrink-0 text-teal-700" aria-hidden="true" />
+          Hospitalizar RN (cama MQ)
+        </button>
+      )}
 
       {showLegacyCompanionCleanup && (
         <button

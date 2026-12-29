@@ -5,6 +5,7 @@ import {
   resolveUpcEmailBlockReason,
   resolveUpcReviewReason,
 } from '@/shared/census/upcEvaluationPolicy';
+import { isNeonatalHospitalizationReminderActive } from '@/shared/census/neonatalHospitalizationPolicy';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import type { TransferData } from '@/types/domain/movements';
 
@@ -48,6 +49,7 @@ export interface PreflightBedSubject {
     registeredAt?: string;
   };
   bedReview?: {
+    evidence?: string;
     confirmedBedId?: string;
     fromBedId?: string;
   };
@@ -101,10 +103,19 @@ export interface CensusEmailConvertedCmaReminderAlert {
   rut: string;
 }
 
+export interface CensusEmailNeonatalBedReminderAlert {
+  bedId: string;
+  bedName: string;
+  fromBedId?: string;
+  patientName: string;
+  rut: string;
+}
+
 export interface CensusEmailAdvisories {
   completedEloisaDischarges: CensusEmailCompletedEloisaDischargeAlert[];
   hospitalizedCmaPatients: CensusEmailHospitalizedCmaAlert[];
   convertedCmaReminders: CensusEmailConvertedCmaReminderAlert[];
+  neonatalBedReminders: CensusEmailNeonatalBedReminderAlert[];
   hasAdvisories: boolean;
 }
 
@@ -285,6 +296,7 @@ export const resolveCensusEmailAdvisories = (
       completedEloisaDischarges: [],
       hospitalizedCmaPatients: [],
       convertedCmaReminders: [],
+      neonatalBedReminders: [],
       hasAdvisories: false,
     };
   }
@@ -292,6 +304,7 @@ export const resolveCensusEmailAdvisories = (
   const completedEloisaDischarges: CensusEmailCompletedEloisaDischargeAlert[] = [];
   const hospitalizedCmaPatients: CensusEmailHospitalizedCmaAlert[] = [];
   const convertedCmaReminders: CensusEmailConvertedCmaReminderAlert[] = [];
+  const neonatalBedReminders: CensusEmailNeonatalBedReminderAlert[] = [];
 
   for (const [bedId, patient] of Object.entries(record.beds || {})) {
     if (!isOccupiedBed(patient)) continue;
@@ -345,6 +358,14 @@ export const resolveCensusEmailAdvisories = (
         patientName,
         rut,
       });
+    } else if (isNeonatalHospitalizationReminderActive(bedId, patient)) {
+      neonatalBedReminders.push({
+        bedId,
+        bedName,
+        fromBedId: patient.bedReview?.fromBedId,
+        patientName,
+        rut,
+      });
     }
   }
 
@@ -352,10 +373,12 @@ export const resolveCensusEmailAdvisories = (
     completedEloisaDischarges,
     hospitalizedCmaPatients,
     convertedCmaReminders,
+    neonatalBedReminders,
     hasAdvisories:
       completedEloisaDischarges.length > 0 ||
       hospitalizedCmaPatients.length > 0 ||
-      convertedCmaReminders.length > 0,
+      convertedCmaReminders.length > 0 ||
+      neonatalBedReminders.length > 0,
   };
 };
 
