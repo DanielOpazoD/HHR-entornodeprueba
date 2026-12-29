@@ -72,7 +72,16 @@ export const reconcileCensus = (
       conflicted?: boolean;
     }
   >();
-  const retractProvisionalPlacement = (bedId: string, encounterId: string): void => {
+  type ProvisionalPlacement = {
+    blockedAdmission?: CensusImportDiff['admissions'][number];
+    blockedMove?: CensusImportDiff['moves'][number];
+    blockedMoveUpdate?: CensusImportDiff['updates'][number];
+  };
+  const retractProvisionalPlacement = (
+    bedId: string,
+    encounterId: string
+  ): ProvisionalPlacement => {
+    const retracted: ProvisionalPlacement = {};
     for (let i = diff.admissions.length - 1; i >= 0; i -= 1) {
       const entry = diff.admissions[i];
       if (
@@ -81,36 +90,42 @@ export const reconcileCensus = (
         (entry.source?.encounterId === encounterId ||
           entry.patient.clinicalEpisodeId === encounterId)
       ) {
+        retracted.blockedAdmission = entry;
         diff.admissions.splice(i, 1);
       }
     }
     for (let i = diff.moves.length - 1; i >= 0; i -= 1) {
       const entry = diff.moves[i];
       if (entry && entry.toBedId === bedId && entry.source.encounterId === encounterId) {
+        retracted.blockedMove = entry;
         diff.moves.splice(i, 1);
       }
     }
     for (let i = diff.updates.length - 1; i >= 0; i -= 1) {
       const entry = diff.updates[i];
       if (entry && entry.bedId === bedId && entry.source?.encounterId === encounterId) {
+        retracted.blockedMoveUpdate = entry;
         diff.updates.splice(i, 1);
       }
     }
+    return retracted;
   };
   const claimTarget = (
     bedId: string,
     patientName: string,
     source: RayenEncounter,
-    kind: 'existing' | 'admission' | 'move'
+    kind: 'existing' | 'admission' | 'move',
+    pendingPlacement?: ProvisionalPlacement
   ): boolean => {
     const existing = claimedTargets.get(bedId);
     if (existing) {
       confirmedPrincipalBedIds.delete(bedId);
       const reason = `Dos pacientes de Rayen apuntan a la misma cama ${bedId} (${existing.patientName} y ${patientName}).`;
       // When two incoming/moving episodes target the same bed, hold BOTH in conflict
-      // so neither arbitrarily wins based on snapshot order.
+      // so neither arbitrarily wins based on snapshot order. Preserve their blocked placements
+      // so if one claimant is confirmed discharged by Gestión de Camas, the survivor restores cleanly.
       if (existing.kind !== 'existing') {
-        retractProvisionalPlacement(bedId, existing.source.encounterId);
+        const retracted = retractProvisionalPlacement(bedId, existing.source.encounterId);
         if (!existing.conflicted) {
           existing.conflicted = true;
           diff.conflicts.push({
@@ -120,6 +135,7 @@ export const reconcileCensus = (
             code: 'principal-bed-collision',
             reason,
             source: existing.source,
+            ...retracted,
           });
         }
       }
@@ -134,6 +150,7 @@ export const reconcileCensus = (
         code: 'principal-bed-collision',
         reason,
         source,
+        ...pendingPlacement,
       });
       return false;
     }
@@ -272,7 +289,21 @@ export const reconcileCensus = (
     source: RayenEncounter,
     blockedMoveUpdate?: CensusImportDiff['updates'][number]
   ) => {
-    if (!claimTarget(toBedId, patient.patientName, source, 'move')) return false;
+    const move = {
+      fromBedId,
+      toBedId,
+      rut: patient.rut,
+      patientName: patient.patientName,
+      source,
+    };
+    if (
+      !claimTarget(toBedId, patient.patientName, source, 'move', {
+        blockedMove: move,
+        ...(blockedMoveUpdate ? { blockedMoveUpdate } : {}),
+      })
+    ) {
+      return false;
+    }
     if (!feasibleMoveSourceBedIds.has(fromBedId)) {
       diff.conflicts.push(
         blockedPrincipalMoveConflict(
@@ -286,13 +317,7 @@ export const reconcileCensus = (
       );
       return false;
     }
-    diff.moves.push({
-      fromBedId,
-      toBedId,
-      rut: patient.rut,
-      patientName: patient.patientName,
-      source,
-    });
+    diff.moves.push(move);
     confirmedPrincipalBedIds.add(toBedId);
     return true;
   };
@@ -303,8 +328,11 @@ export const reconcileCensus = (
     bedId: string,
     isCma: boolean
   ) => {
-    if (!claimTarget(bedId, patient.patientName, source, 'admission')) return;
     const admission = { bedId, patient, isCma, source };
+    if (
+      !claimTarget(bedId, patient.patientName, source, 'admission', { blockedAdmission: admission })
+    )
+      return;
     const conflict = occupiedLocalBedConflict(current, bedId, patient, source);
     if (conflict && !feasibleMoveSourceBedIds.has(bedId)) {
       diff.conflicts.push({ ...conflict, blockedAdmission: admission });

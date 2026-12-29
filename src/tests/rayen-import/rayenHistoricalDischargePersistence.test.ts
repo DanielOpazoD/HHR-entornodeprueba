@@ -603,11 +603,36 @@ describe('historical discharge structural-to-clinical handoff', () => {
       startedAt: '2026-09-28T03:00:00.000Z',
       by: 'Test',
     };
-    const stamp = (record: DailyRecord) => ({
+    const stamp = (record: DailyRecord, appliedDiff: CensusImportDiff) => ({
       record: {
         ...record,
-        rayenSync: { at: run.startedAt, by: run.by, runId: run.id, status: 'applied' as const },
-        rayenSyncHistory: [{ ...run, completedAt: run.startedAt, status: 'applied' as const }],
+        rayenSync: {
+          at: run.startedAt,
+          by: run.by,
+          runId: run.id,
+          status: 'applied' as const,
+          changes: {
+            admissions: appliedDiff.summary.admissions,
+            updates: appliedDiff.summary.updates,
+            moves: appliedDiff.summary.moves,
+            discharges: appliedDiff.summary.discharges,
+            unchanged: appliedDiff.summary.unchanged,
+          },
+        },
+        rayenSyncHistory: [
+          {
+            ...run,
+            completedAt: run.startedAt,
+            status: 'applied' as const,
+            changes: {
+              admissions: appliedDiff.summary.admissions,
+              updates: appliedDiff.summary.updates,
+              moves: appliedDiff.summary.moves,
+              discharges: appliedDiff.summary.discharges,
+              unchanged: appliedDiff.summary.unchanged,
+            },
+          },
+        ],
       },
     });
     const applyDiff = createRayenCensusDiffApplication({
@@ -684,5 +709,9 @@ describe('historical discharge structural-to-clinical handoff', () => {
 
     expect(confirmed.record.beds.R3.clinicalEpisodeId).toBe('episode-replacement');
     expect(confirmed.applied.admissions).toBe(1);
+    expect(confirmed.record.rayenSyncHistory?.[0]?.changes).toMatchObject({
+      admissions: 1,
+      discharges: 1,
+    });
   });
 });

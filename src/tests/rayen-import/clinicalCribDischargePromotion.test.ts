@@ -672,4 +672,39 @@ describe('clinical crib discharge promotion', () => {
     });
     expect(applied.record.beds.R1.bedReview).toBeUndefined();
   });
+
+  it('restores an active admission on an empty bed once a competing closed episode is confirmed discharged', () => {
+    const activePatient = encounter({
+      encounterId: 'ACTIVE-B',
+      run: '222222222',
+      firstGivenName: 'Activa',
+      room: 'H5',
+      bed: 'C1',
+    });
+    const closedPatient = encounter({
+      encounterId: 'CLOSED-A',
+      run: '100001314',
+      firstGivenName: 'Cerrada',
+      room: 'H5',
+      bed: 'C1',
+      hasMedicalDischarge: true,
+      hasNurseDischarge: true,
+    });
+    const emptyCurrent: DailyRecord = {
+      ...recordWith(closedPatient, newborn()),
+      beds: {},
+    };
+
+    const { enriched, applied } = apply(
+      emptyCurrent,
+      [dischargeRow(closedPatient)],
+      [activePatient, closedPatient]
+    );
+
+    expect(enriched.conflicts).toEqual([]);
+    expect(enriched.admissions).toHaveLength(1);
+    expect(enriched.admissions[0]?.patient.clinicalEpisodeId).toBe('ACTIVE-B');
+    expect(enriched.reportEgresos).toEqual([expect.objectContaining({ encounterId: 'CLOSED-A' })]);
+    expect(applied.record.beds.H5C1?.clinicalEpisodeId).toBe('ACTIVE-B');
+  });
 });

@@ -39,6 +39,7 @@ import { buildClinicalCribPromotionCandidates } from './associatedClinicalCribDi
 import { hasIndependentClinicalCribOutcome } from './censusDischargeHistory';
 import { finalizeDischargePlan } from './dischargePlanInvariants';
 import { cribConflictBlocksDischarge, hasDifferentIncomingPrincipal } from './cribPromotionGuards';
+import { isUnavailableForAdmission } from './censusReconciliationPredicates';
 import { resolveReportBedId } from '../mapping/resolveReportBed';
 import { isPavilionRecoveryLocation } from './pavilionRecoverySyncPolicy';
 export { markEgresoReportUnavailable } from './egresoReportConflicts';
@@ -374,7 +375,8 @@ export const applyEgresoReport = (
     admissions,
     moves,
     discharges,
-    dropRedundantUnverifiedReportConflicts(conflicts, finalDischarges, record, reportEgresos)
+    dropRedundantUnverifiedReportConflicts(conflicts, finalDischarges, record, reportEgresos),
+    bedId => !isUnavailableForAdmission(record.beds[bedId])
   );
   const promotedMoveBySource = new Map(
     releasedBeds.promotedMoves.map(move => [move.fromBedId, move])

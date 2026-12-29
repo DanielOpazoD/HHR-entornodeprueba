@@ -92,7 +92,8 @@ export const resolveReleasedBedPlacements = (
   admissions: AdmissionEntry[],
   moves: MoveEntry[],
   discharges: DischargeEntry[],
-  conflicts: ConflictEntry[]
+  conflicts: ConflictEntry[],
+  isEmptyLocalBed?: (bedId: string) => boolean
 ): ReleasedBedPlacementResult => {
   const unavailable = new Set([
     ...admissions.map(entry => entry.bedId),
@@ -130,14 +131,19 @@ export const resolveReleasedBedPlacements = (
     if (conflict.scope === 'clinical-crib' && conflict.code === 'unconfirmed-principal-bed') {
       continue;
     }
+    const isPromotableCode =
+      conflict.code === 'occupied-local-bed' || conflict.code === 'principal-bed-collision';
     // Any other conflict or second claimant vetoes this bed, regardless of order.
-    if (!identity || conflict.code !== 'occupied-local-bed' || pending.has(bedId)) {
+    if (!identity || !isPromotableCode || pending.has(bedId)) {
       pending.delete(bedId);
       unavailable.add(bedId);
       continue;
     }
     pending.set(bedId, conflict);
-    if (departures.length && hasDistinctDischargedOccupant(identity, departures))
+    if (
+      (departures.length && hasDistinctDischargedOccupant(identity, departures)) ||
+      (conflict.code === 'principal-bed-collision' && isEmptyLocalBed?.(bedId))
+    )
       released.add(bedId);
   }
 

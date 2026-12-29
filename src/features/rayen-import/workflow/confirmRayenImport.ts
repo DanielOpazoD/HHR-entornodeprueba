@@ -220,7 +220,18 @@ export const applyConfirmedRayenImport = async <TApplyResult extends ApplyResult
       followUpDiff.moves.length > 0 ||
       followUpDiff.updates.length > 0;
     if (!hasWork) return current;
-    const followUp = await applyDiff(current.record, followUpDiff, clinicalDay);
+    const followUpWithCumulativeSummary: CensusImportDiff = {
+      ...followUpDiff,
+      summary: {
+        ...followUpDiff.summary,
+        admissions: Math.max(candidateDiff.summary.admissions, followUpDiff.summary.admissions),
+        updates: Math.max(candidateDiff.summary.updates, followUpDiff.summary.updates),
+        moves: Math.max(candidateDiff.summary.moves, followUpDiff.summary.moves),
+        discharges: Math.max(candidateDiff.summary.discharges, followUpDiff.summary.discharges),
+        unchanged: candidateDiff.summary.unchanged,
+      },
+    };
+    const followUp = await applyDiff(current.record, followUpWithCumulativeSummary, clinicalDay);
     return {
       ...followUp,
       applied: {
