@@ -167,6 +167,11 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   }, [drawerRef, isDocumentManagerOpen, onNavigateNext, onNavigatePrevious]);
 
   const panel = state.phase === 'ready' ? state.panel : null;
+  const effectiveTab =
+    tab === 'care' && (!panel || panel.careDays.length === 0) ? 'evolutions' : tab;
+  // Only a successful read can confirm that the previous selection is no longer available.
+  if (panel && tab !== effectiveTab) setTab(effectiveTab);
+
   const entriesForFilter = (filter: EvolutionFilter) =>
     panel
       ? panel.evolutions.filter(entry =>
@@ -195,10 +200,10 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
         if (key === 'antecedents') setAntecedentsEpisode(clinicalEpisodeId);
       }}
       aria-label={count === null ? label : `${label} (${count})`}
-      aria-pressed={tab === key}
+      aria-pressed={effectiveTab === key}
       className={clsx(
         'flex-auto whitespace-nowrap border-b-2 px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
-        tab === key
+        effectiveTab === key
           ? 'border-teal-700 font-semibold text-teal-800'
           : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-800'
       )}
@@ -315,15 +320,17 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 )
               : null
           )}
-          {tabButton(
-            'care',
-            'Cuidados',
-            panel ? panel.careDays.reduce((sum, day) => sum + day.actions.length, 0) : null
-          )}
+          {panel &&
+            panel.careDays.length > 0 &&
+            tabButton(
+              'care',
+              'Cuidados',
+              panel.careDays.reduce((sum, day) => sum + day.actions.length, 0)
+            )}
           {tabButton('antecedents', 'Antecedentes', null)}
         </nav>
 
-        {tab === 'evolutions' && (
+        {effectiveTab === 'evolutions' && (
           <ClinicalPanelProfessionTabs
             selected={evolutionFilter}
             onSelect={setEvolutionFilter}
@@ -347,19 +354,21 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
           tabIndex={0}
           className={clsx(
             'min-h-0 flex-1 cursor-text select-text overflow-y-auto overscroll-contain break-words focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-teal-700',
-            tab === 'evolutions' && panel ? 'bg-white' : 'space-y-2 bg-slate-50 p-1.5'
+            effectiveTab === 'evolutions' && panel ? 'bg-white' : 'space-y-2 bg-slate-50 p-1.5'
           )}
         >
-          {state.phase === 'loading' && tab !== 'antecedents' && <ClinicalPanelLoadingContent />}
-          {state.phase === 'error' && tab !== 'antecedents' && (
+          {state.phase === 'loading' && effectiveTab !== 'antecedents' && (
+            <ClinicalPanelLoadingContent />
+          )}
+          {state.phase === 'error' && effectiveTab !== 'antecedents' && (
             <ClinicalPanelUnavailable message={state.message} onRetry={reload} />
           )}
-          {state.phase === 'ready' && refreshError && tab !== 'antecedents' && (
+          {state.phase === 'ready' && refreshError && effectiveTab !== 'antecedents' && (
             <div
               role="status"
               className={clsx(
                 'flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800',
-                tab === 'evolutions' && 'm-1.5'
+                effectiveTab === 'evolutions' && 'm-1.5'
               )}
             >
               <span>{refreshError} Se conservan los últimos datos cargados.</span>
@@ -377,8 +386,8 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             </div>
           )}
 
-          {(tab === 'antecedents' || antecedentsEpisode === clinicalEpisodeId) && (
-            <div className={tab === 'antecedents' ? '' : 'hidden'}>
+          {(effectiveTab === 'antecedents' || antecedentsEpisode === clinicalEpisodeId) && (
+            <div className={effectiveTab === 'antecedents' ? '' : 'hidden'}>
               <React.Suspense
                 fallback={
                   <p role="status" className="py-8 text-center text-xs text-slate-500">
@@ -389,13 +398,13 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                 <ClinicalPanelAntecedents
                   key={clinicalEpisodeId}
                   clinicalEpisodeId={clinicalEpisodeId}
-                  isActive={tab === 'antecedents'}
+                  isActive={effectiveTab === 'antecedents'}
                 />
               </React.Suspense>
             </div>
           )}
           {state.phase === 'ready' &&
-            tab === 'evolutions' &&
+            effectiveTab === 'evolutions' &&
             (visibleEvolutions.length === 0 ? (
               <p className="py-10 text-center text-[13px] italic text-slate-600">
                 {EMPTY_EVOLUTIONS[evolutionFilter]}
@@ -411,7 +420,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
               ))
             ))}
 
-          {state.phase === 'ready' && tab === 'indications' && (
+          {state.phase === 'ready' && effectiveTab === 'indications' && (
             <>
               <ClinicalPanelPrescriptionButton
                 key={clinicalEpisodeId}
@@ -428,18 +437,8 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
             </>
           )}
 
-          {state.phase === 'ready' && tab === 'care' && (
-            <>
-              {panel && panel.careDays.length === 0 && (
-                <p className="py-10 text-center text-[13px] italic text-slate-600">
-                  Sin cuidados asignados registrados en el plan visible.
-                </p>
-              )}
-              {panel?.careDays.map(day => (
-                <CareDayCard key={day.day} day={day} />
-              ))}
-            </>
-          )}
+          {effectiveTab === 'care' &&
+            panel?.careDays.map(day => <CareDayCard key={day.day} day={day} />)}
         </div>
       </aside>
       {isDocumentManagerOpen && (
