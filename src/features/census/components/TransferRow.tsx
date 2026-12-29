@@ -13,6 +13,7 @@ import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
 import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
 import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
+import { resolveIncompleteTransferFields } from '@/shared/census/censusEmailPreflightPolicy';
 import {
   resolveMovementDocumentType,
   resolveMovementHistoricalAdmissionDate,
@@ -52,6 +53,7 @@ export const resolveTransferRowViewModel = (
     item.evacuationMethod === 'Otro' ? item.evacuationMethodOther || '' : item.evacuationMethod,
   receivingCenterLabel: getTransferCenterLabel(item),
   transferEscortLabel: getTransferEscortLabel(item),
+  missingFields: resolveIncompleteTransferFields(item),
   actions: buildTransferRowActions(item, handlers),
 });
 

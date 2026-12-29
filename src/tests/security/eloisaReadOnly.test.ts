@@ -25,7 +25,7 @@ it('keeps extension dispatch in one place and direct Eloísa API calls out of HH
         ![
           'src/features/census/components/EloisaLinksButton.tsx',
           'src/features/census/components/patient-row/PatientClinicalAccess.tsx',
-          'src/features/rayen-import/components/RayenDayBootstrapButton.tsx',
+          'src/features/rayen-import/components/eloisaPageLinks.ts',
         ].includes(file)
       )
         violations.push(file);

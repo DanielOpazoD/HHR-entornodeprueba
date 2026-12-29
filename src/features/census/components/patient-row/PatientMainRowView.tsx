@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   buildPatientActionSectionBinding,
   buildPatientClinicalAccessBinding,
@@ -86,6 +86,12 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
     [actionSectionBinding]
   );
 
+  const handleDismissCmaBedReminder = useCallback(async () => {
+    if (!data.bedReview?.fromBedId) return;
+    const { fromBedId: _cleared, ...remainingReview } = data.bedReview;
+    await onChange.multiple({ bedReview: remainingReview });
+  }, [data.bedReview, onChange]);
+
   const clinicalStatusTone =
     data.status === 'Grave' ? 'grave' : data.status === 'De cuidado' ? 'cuidado' : undefined;
 
@@ -113,6 +119,9 @@ export const PatientMainRowView: React.FC<PatientMainRowViewProps> = ({
         onToggleCompanion={onToggleCompanion}
         onToggleClinicalCrib={onToggleClinicalCrib}
         onUpdateClinicalCrib={onUpdateClinicalCrib}
+        onDismissCmaBedReminder={
+          data.bedReview?.fromBedId?.startsWith('CMA_') ? handleDismissCmaBedReminder : undefined
+        }
         readOnly={readOnly || clinicalEditingDisabled}
         align={actionMenuAlign}
       />

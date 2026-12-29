@@ -1,12 +1,5 @@
-import type { ClinicalPanelCareDay } from './parseClinicalCarePlan';
-
 export type ClinicalPanelEntryKind =
-  | 'evolution'
-  | 'shift-change'
-  | 'pharma'
-  | 'free-indication'
-  | 'diet'
-  | 'rest';
+  'evolution' | 'shift-change' | 'pharma' | 'free-indication' | 'diet' | 'rest';
 
 export type EvolutionProfession = 'medical' | 'nursing' | 'other';
 
@@ -38,5 +31,4 @@ export interface ClinicalPanelIndicationDay {
 export interface ClinicalPanel {
   evolutions: ClinicalPanelEntry[];
   indicationDays: ClinicalPanelIndicationDay[];
-  careDays: ClinicalPanelCareDay[];
 }

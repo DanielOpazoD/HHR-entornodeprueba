@@ -8,12 +8,12 @@ export type {
   ClinicalPanelIndicationDay,
   EvolutionProfession,
 } from './mapping/parseClinicalPanel';
-export type {
-  ClinicalPanelCareActionStatus,
-  ClinicalPanelCareDay,
-} from './mapping/parseClinicalCarePlan';
 export { requestClinicalAction } from './bridge/clinicalActionsBridge';
-export type { ClinicalActionResult, ClinicalAntecedentEntry } from './bridge/clinicalActionsBridge';
+export type {
+  ClinicalActionResult,
+  ClinicalAntecedentEntry,
+  ClinicalAntecedentSource,
+} from './bridge/clinicalActionsBridge';
 export type {
   ClinicalAntecedentDetail,
   ClinicalAntecedentPrescription,

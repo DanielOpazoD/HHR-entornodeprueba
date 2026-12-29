@@ -149,6 +149,7 @@ export const useDeferredCensusEmail = (
     () => ({
       showEmailConfig: false,
       setShowEmailConfig: deferredSetShowEmailConfig,
+      preSendReview: null,
       recipients: EMPTY_RECIPIENTS,
       setRecipients: noop,
       recipientLists: EMPTY_RECIPIENT_LISTS,
@@ -166,6 +167,7 @@ export const useDeferredCensusEmail = (
       status: 'idle',
       error: null,
       emailBlockedReason: null,
+      emailBlockingIssues: [],
       resetStatus: noop,
       sendEmail: deferredSendEmail,
       testModeEnabled: false,

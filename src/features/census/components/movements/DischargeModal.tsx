@@ -8,7 +8,6 @@ import { DischargeStatusRadioGroup } from '@/features/census/components/movement
 import { DischargeTargetSelector } from '@/features/census/components/movements/discharge/DischargeTargetSelector';
 import { DischargeTimeField } from '@/features/census/components/movements/discharge/DischargeTimeField';
 import { DischargeTypeSelector } from '@/features/census/components/movements/discharge/DischargeTypeSelector';
-import { MovementFinalStateNotice } from '@/features/census/components/movements/shared/MovementFinalStateNotice';
 import type { DischargeTarget } from '@/types/movements';
 import {
   shouldShowBabyStatus,
@@ -87,19 +86,13 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
       size="md"
       headerIconColor="text-teal-700"
     >
-      <div className="space-y-5">
-        {!isEditing && (
-          <MovementFinalStateNotice tone="emerald">
-            Se registrará el egreso en el censo y se actualizará la disponibilidad asociada.
-          </MovementFinalStateNotice>
-        )}
-
+      <div className="space-y-4">
         {!isEditing && hasClinicalCrib && onDischargeTargetChange && (
           <DischargeTargetSelector target={localTarget} onChange={handleTargetChange} />
         )}
 
         {showMotherStatus && (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <DischargeStatusRadioGroup
               inputName="status"
               label={`Estado ${localTarget === 'both' ? 'Madre / Paciente' : 'Paciente'}`}
@@ -179,13 +172,18 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
           />
         )}
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-          <button type="button" onClick={onClose} className={buttonClassName('ghost')}>
-            Cancelar
-          </button>
-          <button type="button" onClick={submit} className={buttonClassName('primary')}>
-            {isEditing ? 'Guardar Cambios' : 'Confirmar Alta'}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <span className="text-xs text-slate-500">
+            {!isEditing ? 'Se registrará el egreso y se actualizará la cama.' : ''}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={onClose} className={buttonClassName('ghost')}>
+              Cancelar
+            </button>
+            <button type="button" onClick={submit} className={buttonClassName('primary')}>
+              {isEditing ? 'Guardar Cambios' : 'Confirmar Alta'}
+            </button>
+          </div>
         </div>
       </div>
     </BaseModal>

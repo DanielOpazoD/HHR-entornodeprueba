@@ -66,7 +66,7 @@ const source = (encId: string) => ({
       restResume: [],
     },
   ],
-  carePlan: { carePlanHeaders: [], medicationStates: [] },
+  carePlan: { medicationStates: [] },
 });
 const query = () => {
   fireEvent.change(screen.getByLabelText('Desde'), { target: { value: DATE } });

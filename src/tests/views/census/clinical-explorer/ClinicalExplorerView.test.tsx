@@ -408,12 +408,15 @@ describe('ClinicalExplorerView', () => {
     );
   });
 
-  it('filters evolutions by profession and opens all of them from the combined view', async () => {
+  it('filters evolutions by profession and handoffs cleanly and opens all of them from the combined view', async () => {
     open();
     await screen.findByText('Entrega enfermería: sin novedades.');
-    fireEvent.click(screen.getByRole('button', { name: 'Enfermería (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Entregas (2)' }));
     expect(screen.getByText('Entrega enfermería: sin novedades.')).toBeVisible();
     expect(screen.queryByText('Evolución médica estable.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Médico (1)' }));
+    expect(screen.getByText('Evolución médica estable.')).toBeVisible();
+    expect(screen.queryByText('Entrega enfermería: sin novedades.')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Evoluciones' }));
     fireEvent.click(screen.getByRole('button', { name: 'Todas (3)' }));
     expect(screen.getByText('Evolución médica estable.')).toBeVisible();

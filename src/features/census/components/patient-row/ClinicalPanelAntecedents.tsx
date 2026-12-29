@@ -5,12 +5,19 @@ import {
   subscribeToRayenExtensionHealthPush,
   type ClinicalActionResult,
   type ClinicalAntecedentEntry,
+  type ClinicalAntecedentSource,
 } from '@/features/rayen-import/clinical-panel';
 import { ClinicalPanelUnavailable } from './ClinicalPanelUnavailable';
 import { ClinicalAntecedentCard } from './ClinicalAntecedentCard';
-import { formatClinicalAntecedentDate } from './clinicalAntecedentDate';
+import {
+  clinicalAntecedentDateSortKey,
+  formatClinicalAntecedentDate,
+} from './clinicalAntecedentDate';
 import { arePatchValuesDeepEqual } from '@/utils/patchValueEquality';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
+
+const ANTECEDENT_SOURCES: readonly ClinicalAntecedentSource[] = ['Primaria', 'Secundaria'];
+const EAGER_AUTO_DETAIL_COUNT = 6;
 
 const clinicalAntecedentEntryKey = (
   entry: Pick<ClinicalAntecedentEntry, 'source' | 'id'>
@@ -29,30 +36,138 @@ export const uniqueClinicalAntecedentEntries = (
   });
 };
 
+const sortClinicalAntecedentEntries = (
+  entries: readonly ClinicalAntecedentEntry[]
+): ClinicalAntecedentEntry[] =>
+  entries
+    .map((entry, index) => ({
+      entry,
+      index,
+      sortKey: clinicalAntecedentDateSortKey(entry.date),
+    }))
+    .sort((left, right) => {
+      if (left.sortKey !== null && right.sortKey !== null && left.sortKey !== right.sortKey) {
+        return right.sortKey - left.sortKey;
+      }
+      if (left.sortKey !== null && right.sortKey === null) return -1;
+      if (left.sortKey === null && right.sortKey !== null) return 1;
+      return left.index - right.index;
+    })
+    .map(item => item.entry);
+
 const REFRESH_MS = 5 * 60_000;
 const AUTO_RECOVERY_COOLDOWN_MS = 2_000;
 const MAX_CONSECUTIVE_AUTO_RECOVERIES = 3;
 type OlderPage = { requestedEnd: string; data: ClinicalActionResult };
+type SourceParts = Partial<Record<ClinicalAntecedentSource, ClinicalActionResult>>;
+
+const fallbackSourceWarning = (source: ClinicalAntecedentSource): string =>
+  source === 'Primaria'
+    ? 'No se pudo consultar la fuente ambulatoria.'
+    : 'No se pudo consultar la fuente secundaria.';
+
+const combineProgressiveParts = (
+  parts: SourceParts,
+  pendingSources: readonly ClinicalAntecedentSource[]
+): ClinicalActionResult | null => {
+  const okParts = ANTECEDENT_SOURCES.map(source => parts[source]).filter(
+    (part): part is ClinicalActionResult => Boolean(part?.ok)
+  );
+  const [firstOk] = okParts;
+  if (!firstOk) {
+    if (pendingSources.length > 0) return null;
+    return parts.Primaria ?? parts.Secundaria ?? { ok: false };
+  }
+  const entries = sortClinicalAntecedentEntries(
+    uniqueClinicalAntecedentEntries(okParts.flatMap(part => part.entries ?? []))
+  );
+  const warnings = new Set<string>();
+  const unavailableSources = new Set<ClinicalAntecedentSource>();
+  for (const source of ANTECEDENT_SOURCES) {
+    const part = parts[source];
+    if (!part) continue;
+    if (part.ok) {
+      for (const warning of part.warnings ?? []) warnings.add(warning);
+      for (const unavailable of part.unavailableSources ?? []) unavailableSources.add(unavailable);
+    } else {
+      warnings.add(part.error || fallbackSourceWarning(source));
+      unavailableSources.add(source);
+    }
+  }
+  const withWindow = okParts.find(part => part.nextBeforeDate !== undefined) ?? firstOk;
+  return {
+    ok: true,
+    entries,
+    warnings: [...warnings],
+    unavailableSources: [...unavailableSources],
+    windowStart: withWindow.windowStart,
+    windowEnd: withWindow.windowEnd,
+    nextBeforeDate: withWindow.nextBeforeDate,
+  };
+};
 
 const mergePartialResult = (
   current: ClinicalActionResult | null,
-  value: ClinicalActionResult
-): ClinicalActionResult =>
-  value.ok && value.unavailableSources?.length && current?.ok
-    ? {
-        ...value,
-        entries: [
-          ...new Map(
-            [
-              ...(current.entries ?? []).filter(entry =>
-                value.unavailableSources?.includes(entry.source as 'Primaria' | 'Secundaria')
-              ),
-              ...(value.entries ?? []),
-            ].map(entry => [clinicalAntecedentEntryKey(entry), entry])
-          ).values(),
-        ],
-      }
-    : value;
+  value: ClinicalActionResult,
+  pendingSources: readonly ClinicalAntecedentSource[] = []
+): ClinicalActionResult => {
+  if (!value.ok || !current?.ok) return value;
+  const retainedSources = new Set<ClinicalAntecedentSource>([
+    ...pendingSources,
+    ...(value.unavailableSources ?? []),
+  ]);
+  if (!retainedSources.size) return value;
+  const retained = (current.entries ?? []).filter(entry =>
+    retainedSources.has(entry.source as ClinicalAntecedentSource)
+  );
+  return {
+    ...value,
+    entries: sortClinicalAntecedentEntries(
+      uniqueClinicalAntecedentEntries([...(value.entries ?? []), ...retained])
+    ),
+  };
+};
+
+const requestProgressiveAntecedents = async (
+  episode: string,
+  signal: AbortSignal,
+  beforeDate: string | undefined,
+  onProgress: (
+    combined: ClinicalActionResult | null,
+    pendingSources: ClinicalAntecedentSource[],
+    settled: boolean
+  ) => void
+): Promise<ClinicalActionResult | null> => {
+  const parts: SourceParts = {};
+  const pending = new Set<ClinicalAntecedentSource>(ANTECEDENT_SOURCES);
+  let latestCombined: ClinicalActionResult | null = null;
+  await Promise.all(
+    ANTECEDENT_SOURCES.map(async source => {
+      const value = await requestClinicalAction(
+        episode,
+        'list',
+        undefined,
+        signal,
+        beforeDate,
+        source
+      );
+      if (signal.aborted) return;
+      parts[source] = value;
+      pending.delete(source);
+      const pendingList = ANTECEDENT_SOURCES.filter(item => pending.has(item));
+      latestCombined = combineProgressiveParts(parts, pendingList);
+      onProgress(latestCombined, pendingList, pendingList.length === 0);
+    })
+  );
+  return latestCombined;
+};
+
+const pendingSourceLabel = (pendingSources: readonly ClinicalAntecedentSource[]): string =>
+  pendingSources.includes('Secundaria') && !pendingSources.includes('Primaria')
+    ? 'Consultando red secundaria…'
+    : pendingSources.includes('Primaria') && !pendingSources.includes('Secundaria')
+      ? 'Consultando atención ambulatoria…'
+      : 'Consultando antecedentes…';
 
 type AntecedentsProps = { clinicalEpisodeId: string; isActive?: boolean };
 
@@ -64,6 +179,9 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
   const updateRefreshSchedule = useRef<() => void>(() => undefined);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<ClinicalActionResult | null>(null);
+  const [pendingSources, setPendingSources] = useState<ClinicalAntecedentSource[]>([
+    ...ANTECEDENT_SOURCES,
+  ]);
   const [olderPages, setOlderPages] = useState<OlderPage[]>([]);
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState('');
@@ -100,11 +218,19 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       nextRefreshAt = Date.now() + REFRESH_MS;
       refreshing = true;
       inFlightController.current = controller;
-      void requestClinicalAction(clinicalEpisodeId, 'list', undefined, controller.signal)
-        .then(value => {
+      setPendingSources([...ANTECEDENT_SOURCES]);
+      void requestProgressiveAntecedents(
+        clinicalEpisodeId,
+        controller.signal,
+        undefined,
+        (value, remainingSources, settled) => {
           if (controller.signal.aborted) return;
+          setPendingSources(remainingSources);
+          if (!value) return;
           if (!value.ok && hasSuccessfulResult.current) {
-            setRefreshError(value.error || 'No se pudieron actualizar los antecedentes.');
+            if (settled) {
+              setRefreshError(value.error || 'No se pudieron actualizar los antecedentes.');
+            }
             return;
           }
           if (value.ok) {
@@ -113,15 +239,15 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
             setRefreshError('');
           }
           setResult(current => {
-            const next = mergePartialResult(current, value);
+            const next = mergePartialResult(current, value, remainingSources);
             return arePatchValuesDeepEqual(current, next) ? current : next;
           });
-        })
-        .finally(() => {
-          refreshing = false;
-          if (inFlightController.current === controller) inFlightController.current = null;
-          schedule();
-        });
+        }
+      ).finally(() => {
+        refreshing = false;
+        if (inFlightController.current === controller) inFlightController.current = null;
+        schedule();
+      });
     };
     updateRefreshSchedule.current = schedule;
     document.addEventListener('visibilitychange', schedule);
@@ -178,34 +304,37 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
     : result?.nextBeforeDate;
   const loadOlder = async (): Promise<void> => {
     if (!nextBeforeDate || olderLoading) return;
+    const requestedEnd = nextBeforeDate;
     const controller = new AbortController();
     olderRequest.current = controller;
     setOlderLoading(true);
     setOlderError('');
     try {
-      const value = await requestClinicalAction(
+      await requestProgressiveAntecedents(
         clinicalEpisodeId,
-        'list',
-        undefined,
         controller.signal,
-        nextBeforeDate
+        requestedEnd,
+        (value, remainingSources, settled) => {
+          if (controller.signal.aborted || !value) return;
+          if (!value.ok) {
+            if (settled) {
+              setOlderError(value.error || 'No se pudo consultar el período anterior.');
+            }
+            return;
+          }
+          setOlderPages(pages => {
+            const existing = pages.findIndex(page => page.requestedEnd === requestedEnd);
+            const existingPage = existing < 0 ? undefined : pages[existing];
+            const next = {
+              requestedEnd,
+              data: mergePartialResult(existingPage?.data ?? null, value, remainingSources),
+            };
+            return existing < 0
+              ? [...pages, next]
+              : pages.map((page, index) => (index === existing ? next : page));
+          });
+        }
       );
-      if (controller.signal.aborted) return;
-      if (!value.ok) {
-        setOlderError(value.error || 'No se pudo consultar el período anterior.');
-        return;
-      }
-      setOlderPages(pages => {
-        const existing = pages.findIndex(page => page.requestedEnd === nextBeforeDate);
-        const existingPage = existing < 0 ? undefined : pages[existing];
-        const next = {
-          requestedEnd: nextBeforeDate,
-          data: mergePartialResult(existingPage?.data ?? null, value),
-        };
-        return existing < 0
-          ? [...pages, next]
-          : pages.map((page, index) => (index === existing ? next : page));
-      });
     } finally {
       if (!controller.signal.aborted) setOlderLoading(false);
     }
@@ -217,19 +346,28 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
       ...current,
       ...olderPages.flatMap(page => page.data.entries ?? []),
     ]);
-    return entries.map(entry => (
+    return entries.map((entry, index) => (
       <ClinicalAntecedentCard
         key={clinicalAntecedentEntryKey(entry)}
         entry={entry}
         episode={clinicalEpisodeId}
         autoLoadDetail={currentEntries.has(entry)}
+        eagerAutoLoad={index < EAGER_AUTO_DETAIL_COUNT}
       />
     ));
   }, [result?.entries, olderPages, clinicalEpisodeId]);
+  const hasPendingSources = pendingSources.length > 0;
+  const showInlinePending = Boolean(result?.ok && cards.length > 0 && hasPendingSources);
   return (
     <div className="space-y-2">
-      <div className="px-1 py-1.5">
+      <div className="flex items-center justify-between gap-2 px-1 py-1.5">
         <p className="text-xs font-semibold text-slate-600">Antecedentes de Eloísa</p>
+        {showInlinePending && (
+          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+            <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+            {pendingSourceLabel(pendingSources)}
+          </span>
+        )}
       </div>
       {!result ? (
         <p className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
@@ -286,7 +424,16 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
               </p>
             ))
           )}
-          {!cards.length && !result.warnings?.length && (
+          {!cards.length && hasPendingSources && (
+            <p
+              role="status"
+              className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500"
+            >
+              <Loader2 size={16} className="animate-spin" />
+              {pendingSourceLabel(pendingSources)}
+            </p>
+          )}
+          {!cards.length && !hasPendingSources && !result.warnings?.length && (
             <p className="py-8 text-center text-xs text-slate-500">
               No se encontraron atenciones en los períodos consultados.
             </p>
@@ -297,7 +444,7 @@ const ClinicalPanelAntecedentsForEpisode: React.FC<AntecedentsProps> = ({
               {olderError}
             </p>
           )}
-          {nextBeforeDate && (
+          {nextBeforeDate && !hasPendingSources && (
             <button
               type="button"
               disabled={olderLoading}

@@ -82,19 +82,5 @@ export const panelResult = {
       { id: 7, suspended: true, archived: false },
       { id: 8, suspended: false, archived: false, finalized: true },
     ],
-    carePlanHeaders: [
-      {
-        scheduledDate: '2026-07-13T00:00:00',
-        carePlanBody: [
-          {
-            entryGuid: 'care-1',
-            title: 'Cambio de posición',
-            isPerformed: true,
-            administrationDate: '2026-07-13T12:00:00',
-            user: 'ANA PÉREZ',
-          },
-        ],
-      },
-    ],
   },
 };

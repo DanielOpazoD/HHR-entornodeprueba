@@ -22,6 +22,13 @@ describe('Handoff basic row cells', () => {
     expect(screen.getByText('4d')).toBeInTheDocument();
   });
 
+  it('renders crib label and hospitalization days for RN sub-rows', () => {
+    renderTableCell(<HandoffBedCell bedName="H3C1" isSubRow={true} daysHospitalized={2} />);
+
+    expect(screen.getByText('C-H3C1')).toBeInTheDocument();
+    expect(screen.getByText('2d')).toBeInTheDocument();
+  });
+
   it('renders read-only observations with an empty fallback', () => {
     renderTableCell(
       <HandoffObservationsCell noteValue="" onNoteChange={vi.fn()} isFieldReadOnly={true} />

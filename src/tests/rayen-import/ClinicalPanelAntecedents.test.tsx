@@ -65,7 +65,7 @@ describe('ClinicalPanelAntecedents', () => {
     view.rerender(<ClinicalPanelAntecedents clinicalEpisodeId="12" />);
     expect(screen.queryByText('Consultando antecedentes…')).not.toBeInTheDocument();
     expect(screen.getByText('Evolución sintética')).toBeInTheDocument();
-    expect(requestClinicalAction.mock.calls.filter(call => call[1] === 'list')).toHaveLength(1);
+    expect(requestClinicalAction.mock.calls.filter(call => call[1] === 'list')).toHaveLength(2);
     expect(requestClinicalAction.mock.calls.filter(call => call[1] === 'detail')).toHaveLength(1);
   });
 
@@ -186,36 +186,60 @@ describe('ClinicalPanelAntecedents', () => {
   );
 
   it('reintenta un período parcial y conserva los datos ya obtenidos de la otra fuente', async () => {
-    let olderCalls = 0;
+    let olderPrimaryCalls = 0;
+    let olderSecondaryCalls = 0;
     requestClinicalAction.mockImplementation(
       async (
         _episode: string,
         operation: string,
         _entryId?: string,
         _signal?: AbortSignal,
-        beforeDate?: string
+        beforeDate?: string,
+        source?: string
       ) => {
         if (operation === 'list' && beforeDate === '20231007') {
-          olderCalls += 1;
-          return olderCalls === 1
+          if (source === 'Primaria') {
+            olderPrimaryCalls += 1;
+            return olderPrimaryCalls === 1
+              ? {
+                  ok: true,
+                  source: 'Primaria',
+                  entries: [
+                    {
+                      id: '99',
+                      source: 'Primaria',
+                      date: '20200115',
+                      facility: 'Hospital',
+                      diagnosis: 'Primaria antigua',
+                      type: '',
+                    },
+                  ],
+                  warnings: [],
+                  unavailableSources: [],
+                  nextBeforeDate: '20201106',
+                }
+              : {
+                  ok: true,
+                  source: 'Primaria',
+                  entries: [],
+                  warnings: ['Primaria no disponible'],
+                  unavailableSources: ['Primaria'],
+                  nextBeforeDate: '20201106',
+                };
+          }
+          olderSecondaryCalls += 1;
+          return olderSecondaryCalls === 1
             ? {
                 ok: true,
-                entries: [
-                  {
-                    id: '99',
-                    source: 'Primaria',
-                    date: '20200115',
-                    facility: 'Hospital',
-                    diagnosis: 'Primaria antigua',
-                    type: '',
-                  },
-                ],
+                source: 'Secundaria',
+                entries: [],
                 warnings: ['Secundaria no disponible'],
                 unavailableSources: ['Secundaria'],
                 nextBeforeDate: '20201106',
               }
             : {
                 ok: true,
+                source: 'Secundaria',
                 entries: [
                   {
                     id: '88',
@@ -226,8 +250,8 @@ describe('ClinicalPanelAntecedents', () => {
                     type: '',
                   },
                 ],
-                warnings: ['Primaria no disponible'],
-                unavailableSources: ['Primaria'],
+                warnings: [],
+                unavailableSources: [],
                 nextBeforeDate: '20201106',
               };
         }
@@ -242,7 +266,8 @@ describe('ClinicalPanelAntecedents', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar período anterior' }));
     expect(await screen.findByText('Secundaria recuperada')).toBeInTheDocument();
     expect(screen.getByText('Primaria antigua')).toBeInTheDocument();
-    expect(olderCalls).toBe(2);
+    expect(olderPrimaryCalls).toBe(2);
+    expect(olderSecondaryCalls).toBe(2);
   });
 
   it('descarta períodos del episodio anterior al cambiar de paciente', async () => {
@@ -285,7 +310,9 @@ describe('ClinicalPanelAntecedents', () => {
         '13',
         'list',
         undefined,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
+        undefined,
+        'Primaria'
       )
     );
   });
@@ -317,52 +344,75 @@ describe('ClinicalPanelAntecedents', () => {
   it('conserva atenciones cargadas durante una actualización parcial', async () => {
     vi.useFakeTimers();
     try {
-      let listCalls = 0;
-      requestClinicalAction.mockImplementation(async (_episode: string, operation: string) => {
-        if (operation === 'list' && listCalls++ > 0)
-          return {
-            ok: true,
-            entries: [
-              {
-                id: '9',
-                source: 'Primaria',
-                date: '20260909',
-                facility: 'Hospital',
-                diagnosis: 'Primaria actual',
-                type: '',
-              },
-            ],
-            warnings: ['Fuente secundaria pendiente'],
-            unavailableSources: ['Secundaria'],
-          };
-        if (operation === 'list')
-          return {
-            ok: true,
-            entries: [
-              {
-                id: '8',
-                source: 'Primaria',
-                date: '20260908',
-                facility: 'Hospital',
-                diagnosis: 'Primaria antigua',
-                type: '',
-              },
-              {
-                id: '7',
+      let primaryCalls = 0;
+      let secondaryCalls = 0;
+      requestClinicalAction.mockImplementation(
+        async (
+          _episode: string,
+          operation: string,
+          _entryId?: string,
+          _signal?: AbortSignal,
+          _beforeDate?: string,
+          source?: string
+        ) => {
+          if (operation === 'list' && source === 'Primaria') {
+            primaryCalls += 1;
+            return {
+              ok: true,
+              source: 'Primaria',
+              entries: [
+                {
+                  id: primaryCalls > 1 ? '9' : '8',
+                  source: 'Primaria',
+                  date: primaryCalls > 1 ? '20260909' : '20260908',
+                  facility: 'Hospital',
+                  diagnosis: primaryCalls > 1 ? 'Primaria actual' : 'Primaria antigua',
+                  type: '',
+                },
+              ],
+              warnings: [],
+              unavailableSources: [],
+            };
+          }
+          if (operation === 'list' && source === 'Secundaria') {
+            secondaryCalls += 1;
+            if (secondaryCalls > 1) {
+              return {
+                ok: true,
                 source: 'Secundaria',
-                date: '20260907',
-                facility: 'Hospital',
-                diagnosis: 'Secundaria conservada',
-                type: '',
-              },
-            ],
-            warnings: [],
+                entries: [],
+                warnings: ['Fuente secundaria pendiente'],
+                unavailableSources: ['Secundaria'],
+              };
+            }
+            return {
+              ok: true,
+              source: 'Secundaria',
+              entries: [
+                {
+                  id: '7',
+                  source: 'Secundaria',
+                  date: '20260907',
+                  facility: 'Hospital',
+                  diagnosis: 'Secundaria conservada',
+                  type: '',
+                },
+              ],
+              warnings: [],
+              unavailableSources: [],
+            };
+          }
+          return {
+            ok: true,
+            detail: {
+              reason: '',
+              history: 'Detalle conservado',
+              professional: '',
+              attachments: [],
+            },
           };
-        return {
-          ok: true,
-          detail: { reason: '', history: 'Detalle conservado', professional: '', attachments: [] },
-        };
-      });
+        }
+      );
       render(<ClinicalPanelAntecedents clinicalEpisodeId="12" />);
       await act(async () => undefined);
       expect(screen.getAllByText('Detalle conservado')).toHaveLength(2);
@@ -380,10 +430,16 @@ describe('ClinicalPanelAntecedents', () => {
     vi.useFakeTimers();
     try {
       const normal = requestClinicalAction.getMockImplementation()!;
-      let listCalls = 0;
+      let listCycles = 0;
+      let callsInCycle = 0;
       requestClinicalAction.mockImplementation((...args: unknown[]) => {
-        if (args[1] === 'list' && ++listCalls === 2)
-          return Promise.resolve({ ok: false, error: 'Actualización interrumpida' });
+        if (args[1] === 'list') {
+          if (callsInCycle === 0) listCycles += 1;
+          callsInCycle = (callsInCycle + 1) % 2;
+          if (listCycles === 2) {
+            return Promise.resolve({ ok: false, error: 'Actualización interrumpida' });
+          }
+        }
         return normal(...args);
       });
       render(<ClinicalPanelAntecedents clinicalEpisodeId="12" />);
@@ -396,7 +452,7 @@ describe('ClinicalPanelAntecedents', () => {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Reintentar antecedentes' }));
       });
-      expect(listCalls).toBe(3);
+      expect(listCycles).toBe(3);
       expect(screen.queryByText(/Actualización interrumpida/)).not.toBeInTheDocument();
       expect(screen.getByText('Evolución sintética')).toBeInTheDocument();
     } finally {
@@ -415,25 +471,131 @@ describe('ClinicalPanelAntecedents', () => {
   });
 
   it('ignores a pending retry when switching episodes', async () => {
-    let finish!: (value: unknown) => void;
-    const pending = new Promise(resolve => {
-      finish = resolve;
-    });
-    let firstCalls = 0;
-    requestClinicalAction.mockImplementation((episode: string, operation: string) => {
-      if (operation !== 'list') return Promise.resolve({ ok: true });
-      if (episode === '13') return Promise.resolve({ ok: true, entries: [], warnings: [] });
-      if (++firstCalls === 1) return Promise.resolve({ ok: false, error: 'Fallo temporal' });
-      return pending;
-    });
+    let finishPrimary!: (value: unknown) => void;
+    let finishSecondary!: (value: unknown) => void;
+    let firstPrimaryCalls = 0;
+    let firstSecondaryCalls = 0;
+    requestClinicalAction.mockImplementation(
+      (
+        episode: string,
+        operation: string,
+        _entryId?: string,
+        _signal?: AbortSignal,
+        _beforeDate?: string,
+        source?: string
+      ) => {
+        if (operation !== 'list') return Promise.resolve({ ok: true });
+        if (episode === '13') return Promise.resolve({ ok: true, entries: [], warnings: [] });
+        if (source === 'Primaria') {
+          if (++firstPrimaryCalls === 1)
+            return Promise.resolve({ ok: false, error: 'Fallo temporal' });
+          return new Promise(resolve => {
+            finishPrimary = resolve;
+          });
+        }
+        if (++firstSecondaryCalls === 1)
+          return Promise.resolve({ ok: false, error: 'Fallo temporal' });
+        return new Promise(resolve => {
+          finishSecondary = resolve;
+        });
+      }
+    );
     const view = render(<ClinicalPanelAntecedents clinicalEpisodeId="12" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
-    await waitFor(() => expect(firstCalls).toBe(2));
+    await waitFor(() => expect(firstPrimaryCalls).toBe(2));
     view.rerender(<ClinicalPanelAntecedents clinicalEpisodeId="13" />);
     await screen.findByText(/No se encontraron atenciones/);
-    await act(async () => finish({ ok: false, error: 'Error del episodio anterior' }));
+    await act(async () => {
+      finishPrimary({ ok: false, error: 'Error del episodio anterior' });
+      finishSecondary({ ok: false, error: 'Error del episodio anterior' });
+    });
     expect(screen.queryByText('Error del episodio anterior')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('muestra Primaria y su detalle de inmediato mientras Secundaria sigue consultando y fusiona por fecha', async () => {
+    let finishSecondary!: (value: unknown) => void;
+    requestClinicalAction.mockImplementation(
+      (
+        _episode: string,
+        operation: string,
+        entryId?: string,
+        _signal?: AbortSignal,
+        _beforeDate?: string,
+        source?: string
+      ) => {
+        if (operation === 'list' && source === 'Primaria') {
+          return Promise.resolve({
+            ok: true,
+            source: 'Primaria',
+            entries: [
+              {
+                id: '8',
+                source: 'Primaria',
+                date: '20261227 18:34',
+                windowEnd: '20261228',
+                diagnosis: 'Lumbago UEA',
+                facility: 'Hospital Hanga Roa',
+                type: 'Urgencia',
+              },
+            ],
+            warnings: [],
+            unavailableSources: [],
+            nextBeforeDate: '20240127',
+          });
+        }
+        if (operation === 'list' && source === 'Secundaria') {
+          return new Promise(resolve => {
+            finishSecondary = resolve;
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          detail: {
+            careType: entryId === 'Primaria:8' ? 'emergency' : 'hospitalization',
+            reason: 'Dolor lumbar',
+            history:
+              entryId === 'Primaria:8' ? 'Evolución UEA inmediata' : 'Resumen hospitalización',
+            professional: 'Profesional',
+            attachments: [],
+          },
+        });
+      }
+    );
+
+    render(<ClinicalPanelAntecedents clinicalEpisodeId="12" />);
+    expect(await screen.findByText('Evolución UEA inmediata')).toBeInTheDocument();
+    expect(screen.getByText('Consultando red secundaria…')).toBeInTheDocument();
+    expect(
+      screen.queryByText('No se encontraron atenciones en los períodos consultados.')
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      finishSecondary({
+        ok: true,
+        source: 'Secundaria',
+        entries: [
+          {
+            id: 'UA101~99',
+            source: 'Secundaria',
+            date: '20261228 08:00',
+            windowEnd: '20261228',
+            diagnosis: 'Hospitalización reciente',
+            facility: 'Hospital Derivación',
+            type: 'Hospitalización',
+          },
+        ],
+        warnings: [],
+        unavailableSources: [],
+        nextBeforeDate: '20240127',
+      });
+    });
+
+    expect(await screen.findByText('Resumen hospitalización')).toBeInTheDocument();
+    expect(screen.queryByText('Consultando red secundaria…')).not.toBeInTheDocument();
+    const dates = screen.getAllByText(/2026/).map(node => node.textContent);
+    expect(dates[0]).toContain('28-12-2026 08:00');
+    expect(dates[1]).toContain('27-12-2026 18:34');
   });
 
   it('bounds concurrent auto-loaded antecedent detail requests to at most 3 in flight', async () => {
@@ -497,7 +659,7 @@ describe('ClinicalPanelAntecedents', () => {
     requestClinicalAction.mockImplementation(async (_episode: string, operation: string) => {
       if (operation === 'list') {
         listCalls += 1;
-        if (listCalls === 1) return { ok: false, error: 'Visor temporalmente ocupado' };
+        if (listCalls <= 2) return { ok: false, error: 'Visor temporalmente ocupado' };
         return {
           ok: true,
           entries: [
@@ -548,6 +710,6 @@ describe('ClinicalPanelAntecedents', () => {
     });
 
     expect(await screen.findByText('Detalle recuperado automáticamente')).toBeInTheDocument();
-    expect(listCalls).toBe(2);
+    expect(listCalls).toBe(4);
   });
 });

@@ -22,7 +22,7 @@ import {
   type CensusEmailDeliveryPort,
 } from '@/application/ports/censusEmailPort';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import { resolveCensusEmailBlockReason } from '@/shared/census/censusEmailPreflightPolicy';
 
 export interface SendCensusEmailInput {
   currentDateString: string;
@@ -86,9 +86,9 @@ export const executeSendCensusEmail = async (
       { kind: 'validation', message: 'No hay datos del censo para enviar.' },
     ]);
   }
-  const upcBlockReason = resolveUpcEmailBlockReason(input.record, input.currentDateString);
-  if (upcBlockReason) {
-    return createApplicationFailed(null, [{ kind: 'validation', message: upcBlockReason }]);
+  const preflightBlockReason = resolveCensusEmailBlockReason(input.record, input.currentDateString);
+  if (preflightBlockReason) {
+    return createApplicationFailed(null, [{ kind: 'validation', message: preflightBlockReason }]);
   }
 
   const recipientsResult = resolveSendingRecipients({
@@ -157,7 +157,7 @@ export const executeSendCensusEmail = async (
     const filteredRecords = monthRecords.filter(record => presentMonth.has(record.date));
     const deliveryRecord = filteredRecords.find(record => record.date === input.currentDateString);
     const deliveryBlockReason = deliveryRecord
-      ? resolveUpcEmailBlockReason(deliveryRecord, input.currentDateString)
+      ? resolveCensusEmailBlockReason(deliveryRecord, input.currentDateString)
       : 'No hay datos del día seleccionado para enviar.';
     if (deliveryBlockReason) {
       return createApplicationFailed(null, [{ kind: 'validation', message: deliveryBlockReason }]);

@@ -6,6 +6,8 @@ import {
 export type { ClinicalAntecedentDetail } from './clinicalAntecedentDetail';
 import { decodeClinicalDauAuth, type ClinicalDauAuth } from './clinicalDauAuth';
 
+export type ClinicalAntecedentSource = 'Primaria' | 'Secundaria';
+
 export interface ClinicalAntecedentEntry {
   id: string;
   source: string;
@@ -18,10 +20,11 @@ export interface ClinicalAntecedentEntry {
 export interface ClinicalActionResult {
   ok: boolean;
   opened?: boolean;
+  source?: ClinicalAntecedentSource;
   error?: string;
   entries?: ClinicalAntecedentEntry[];
   warnings?: string[];
-  unavailableSources?: Array<'Primaria' | 'Secundaria'>;
+  unavailableSources?: Array<ClinicalAntecedentSource>;
   windowStart?: string;
   windowEnd?: string;
   nextBeforeDate?: string | null;
@@ -74,13 +77,14 @@ const requestClinicalActionOnce = (
   operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
   entryId?: string,
   signal?: AbortSignal,
-  beforeDate?: string
+  beforeDate?: string,
+  source?: ClinicalAntecedentSource
 ): Promise<{ result: ClinicalActionResult; fromBridgeReply: boolean }> =>
   requestViaBridgeChannel<{ result: ClinicalActionResult; fromBridgeReply: boolean }>({
     prefix: 'clinical-action',
     requestType: 'HHR_RAYEN_CLINICAL_ACTION_REQUEST',
     resultType: 'HHR_RAYEN_CLINICAL_ACTION_RESULT',
-    payload: { encId, operation, entryId, beforeDate },
+    payload: { encId, operation, entryId, beforeDate, ...(source ? { source } : {}) },
     timeoutMs: 90_000,
     signal,
     onAbort: () => ({
@@ -106,6 +110,8 @@ const requestClinicalActionOnce = (
         result: {
           ok: data.ok === true && !invalidDetail,
           opened: data.opened === true,
+          source:
+            data.source === 'Primaria' || data.source === 'Secundaria' ? data.source : undefined,
           error:
             typeof data.error === 'string'
               ? data.error
@@ -120,7 +126,7 @@ const requestClinicalActionOnce = (
             : undefined,
           unavailableSources: Array.isArray(data.unavailableSources)
             ? data.unavailableSources.filter(
-                (value: unknown): value is 'Primaria' | 'Secundaria' =>
+                (value: unknown): value is ClinicalAntecedentSource =>
                   value === 'Primaria' || value === 'Secundaria'
               )
             : undefined,
@@ -147,7 +153,8 @@ export const requestClinicalAction = async (
   operation: 'prescription' | 'list' | 'detail' | 'attachment' | 'urgency' | 'dau',
   entryId?: string,
   signal?: AbortSignal,
-  beforeDate?: string
+  beforeDate?: string,
+  source?: ClinicalAntecedentSource
 ): Promise<ClinicalActionResult> => {
   if (typeof window === 'undefined' || !/^\d+$/.test(encId) || signal?.aborted) {
     return {
@@ -155,7 +162,14 @@ export const requestClinicalAction = async (
       error: 'Consulta clínica cancelada o episodio inválido.',
     };
   }
-  const first = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  const first = await requestClinicalActionOnce(
+    encId,
+    operation,
+    entryId,
+    signal,
+    beforeDate,
+    source
+  );
   if (
     first.result.ok ||
     !first.fromBridgeReply ||
@@ -169,6 +183,13 @@ export const requestClinicalAction = async (
   if (!(await waitActionRetry(450, signal))) {
     return { ok: false, error: 'Consulta cancelada.' };
   }
-  const second = await requestClinicalActionOnce(encId, operation, entryId, signal, beforeDate);
+  const second = await requestClinicalActionOnce(
+    encId,
+    operation,
+    entryId,
+    signal,
+    beforeDate,
+    source
+  );
   return second.result;
 };

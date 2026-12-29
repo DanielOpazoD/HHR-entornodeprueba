@@ -157,14 +157,6 @@ describe('parseClinicalPanelHospitalDay', () => {
       ],
     });
 
-  const careDayOf = (scheduledDate: string): string =>
-    parseClinicalPanel([], {
-      medicationStates: [],
-      carePlanHeaders: [
-        { scheduledDate, carePlanBody: [{ entryGuid: 'care', title: 'Curación' }] },
-      ],
-    }).careDays[0].label;
-
   // Auckland is more than twelve hours ahead of UTC and Pago Pago eleven behind: a day read on the
   // device clock instead of the hospital clock shifts in one of them.
   describe.each([
@@ -194,7 +186,6 @@ describe('parseClinicalPanelHospitalDay', () => {
       expect(parseClinicalPanel([pharma('2026-07-12T01:00:00-04:00')]).indicationDays[0].day).toBe(
         '2026-07-11'
       );
-      expect(careDayOf('2026-07-16T03:00:00Z')).toBe('15-07-2026');
     });
 
     it('projects a daily validation with an offset onto its Rapa Nui day', () => {
@@ -208,7 +199,6 @@ describe('parseClinicalPanelHospitalDay', () => {
           }),
         ],
         {
-          carePlanHeaders: [],
           medicationStates: [{ id: 910, suspended: false, archived: false, finalized: false }],
         }
       );
@@ -229,8 +219,6 @@ describe('parseClinicalPanelHospitalDay', () => {
       expect(parseClinicalPanel([freeIndication('2026-07-15T00:30')]).indicationDays[0].day).toBe(
         '2026-07-15'
       );
-      expect(careDayOf('2026-07-15')).toBe('15-07-2026');
-      expect(careDayOf('2026-07-15T00:00:00')).toBe('15-07-2026');
     });
   });
 });
@@ -377,7 +365,6 @@ describe('parseClinicalPanelMedicationClock', () => {
           }),
         ],
         {
-          carePlanHeaders: [],
           medicationStates: [{ id: 910, suspended: false, archived: false, finalized: false }],
         }
       );
@@ -398,7 +385,6 @@ describe('parseClinicalPanelMedicationClock', () => {
           }),
         ],
         {
-          carePlanHeaders: [],
           medicationStates: [{ id: 910, suspended: false, archived: false, finalized: false }],
         }
       );

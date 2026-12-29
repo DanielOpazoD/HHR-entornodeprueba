@@ -71,17 +71,27 @@ describe('ClinicalPanelDrawer', () => {
       await vi.dynamicImportSettled();
     });
     await screen.findByText('Antecedentes de Eloísa');
-    await waitFor(() => expect(mocks.clinicalAction).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.clinicalAction).toHaveBeenCalledTimes(2));
     expect(mocks.clinicalAction).toHaveBeenCalledWith(
       '141121',
       'list',
       undefined,
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
+      undefined,
+      'Primaria'
+    );
+    expect(mocks.clinicalAction).toHaveBeenCalledWith(
+      '141121',
+      'list',
+      undefined,
+      expect.any(AbortSignal),
+      undefined,
+      'Secundaria'
     );
     const signal = mocks.clinicalAction.mock.calls[0][3] as AbortSignal;
     fireEvent.click(screen.getByRole('button', { name: /Evoluciones/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Antecedentes' }));
-    expect(mocks.clinicalAction).toHaveBeenCalledTimes(1);
+    expect(mocks.clinicalAction).toHaveBeenCalledTimes(2);
     expect(signal.aborted).toBe(false);
     view.unmount();
     expect(signal.aborted).toBe(true);
@@ -228,7 +238,7 @@ describe('ClinicalPanelDrawer', () => {
     expect(onPrevious).toHaveBeenCalledTimes(1);
   });
 
-  it('separates handoffs without a redundant Notas tab, labels inactive medications, and renders care execution', async () => {
+  it('separates handoffs without a redundant Notas tab, omits Cuidados, and labels inactive medications', async () => {
     renderDrawer('H1C2');
 
     await waitFor(() => expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument());
@@ -236,6 +246,7 @@ describe('ClinicalPanelDrawer', () => {
       section: 'clinical',
     });
     expect(screen.queryByRole('button', { name: /^Notas/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cuidados/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Entrega médica: controlar laboratorio.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Entregas (2)' }));
@@ -252,11 +263,6 @@ describe('ClinicalPanelDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: /2 inactivas/i }));
     expect(screen.getByText('Suspendida')).toBeInTheDocument();
     expect(screen.getByText('Finalizada')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Cuidados/i }));
-    expect(screen.getByText('Cambio de posición')).toBeInTheDocument();
-    expect(screen.getByText('Ejecutada')).toBeInTheDocument();
-    expect(screen.getByText('1/1 ejecutadas')).toBeInTheDocument();
   });
 
   it('uses one clinical section row and a single evolution filter row', async () => {
@@ -557,5 +563,53 @@ describe('ClinicalPanelDrawer', () => {
       'title',
       `Última lectura ${stamp.textContent} · Actualizar desde Ficha Médico`
     );
+  });
+
+  it('resets scroll on patient or tab change and filters evolutions via discreet search', async () => {
+    const closeDrawer = vi.fn();
+    const { rerender } = render(
+      <ClinicalPanelDrawer
+        bedId="H1C2"
+        patientName="Paciente de prueba"
+        clinicalEpisodeId="141121"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={closeDrawer}
+      />
+    );
+    await screen.findByText('Evolución médica estable.');
+
+    const content = screen.getByTestId('clinical-panel-content');
+    content.scrollTop = 240;
+    fireEvent.click(screen.getByRole('button', { name: /Indicaciones/i }));
+    expect(content.scrollTop).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Evoluciones/i }));
+    content.scrollTop = 180;
+    rerender(
+      <ClinicalPanelDrawer
+        bedId="H1C3"
+        patientName="Otro paciente"
+        clinicalEpisodeId="141122"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={closeDrawer}
+      />
+    );
+    expect(content.scrollTop).toBe(0);
+    await screen.findByText('Evolución médica estable.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en evoluciones' }));
+    const searchInput = screen.getByRole('searchbox', { name: 'Texto a buscar en evoluciones' });
+    fireEvent.change(searchInput, { target: { value: 'medica' } });
+    expect(screen.getByTestId('clinical-panel-search-count')).toHaveTextContent('1 de 1');
+    expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument();
+
+    fireEvent.change(searchInput, { target: { value: 'inexistente' } });
+    expect(screen.getByText('Sin coincidencias para «inexistente».')).toBeInTheDocument();
+
+    // Escape closes the search bar first without closing the drawer
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(closeDrawer).not.toHaveBeenCalled();
+    expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument();
   });
 });

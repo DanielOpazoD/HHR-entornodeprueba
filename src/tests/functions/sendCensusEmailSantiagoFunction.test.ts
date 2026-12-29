@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveCensusEmailBlockReason } from '@/shared/census/censusEmailPreflightPolicy';
 import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
 
 const require = createRequire(import.meta.url);
@@ -18,6 +19,7 @@ const ORIGIN = 'https://hhr-hospitalizados.app';
 
 const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
   resolveUpcEmailBlockReason,
+  resolveCensusEmailBlockReason,
   censusMonthBlockReason,
   CensusEmailRequestPayloadSchema: {
     safeParse: vi.fn((input: unknown) => ({ success: true, data: input })),
@@ -48,7 +50,13 @@ const createRuntimeMock = (overrides: Record<string, unknown> = {}) => ({
 
 const createMockFirestore = ({
   dailyRecords = [
-    { id: '2026-05-01', data: { date: '2026-05-01', beds: { H1C1: { patientName: 'Real Uno' } } } },
+    {
+      id: '2026-05-01',
+      data: {
+        date: '2026-05-01',
+        beds: { H1C1: { patientName: 'Real Uno', specialty: 'Medicina Interna' } },
+      },
+    },
   ],
   recipientLists = [] as string[][],
 }: {
@@ -256,7 +264,7 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
 
   it('checks only the requested day and accepts its signed evaluation', async () => {
     const date = '2026-05-02';
-    const patient = { patientName: 'Prueba' };
+    const patient = { patientName: 'Prueba', specialty: 'Medicina Interna' };
     const upcChecklist = {
       evaluatedAt: '2026-05-02T12:00:00Z',
       evaluatedForDate: date,
@@ -279,6 +287,76 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
     });
   });
 
+  it('blocks missing medical specialty (except cribs) and incomplete transfers with HTTP 409', async () => {
+    const date = '2026-05-01';
+    const runtime = createRuntimeMock();
+
+    // Missing specialty on regular bed blocks with 409
+    const missingSpecDeps = createDeps({
+      loadRuntime: () => runtime,
+      firestore: createMockFirestore({
+        dailyRecords: [{ id: date, data: { date, beds: { H1C1: { patientName: 'Sin Esp' } } } }],
+      }),
+    });
+    await withFunction(missingSpecDeps, async endpoint => {
+      const res = await post(endpoint, { date, recipients: ['prueba@hospitalhangaroa.cl'] });
+      expect(res.status).toBe(409);
+      expect(await res.text()).toContain('especialidad médica');
+      expect(missingSpecDeps.sendGmail).not.toHaveBeenCalled();
+    });
+
+    // Crib (bedMode: 'Cuna') without specialty is allowed (always Pediatrics)
+    const cribDeps = createDeps({
+      firestore: createMockFirestore({
+        dailyRecords: [
+          {
+            id: date,
+            data: { date, beds: { H1C1: { patientName: 'RN Cuna', bedMode: 'Cuna' } } },
+          },
+        ],
+      }),
+    });
+    await withFunction(cribDeps, async endpoint => {
+      const res = await post(endpoint, { date, recipients: ['prueba@hospitalhangaroa.cl'] });
+      expect(res.status).toBe(200);
+      expect(cribDeps.sendGmail).toHaveBeenCalledOnce();
+    });
+
+    // Incomplete transfer blocks with 409
+    const transferDeps = createDeps({
+      loadRuntime: () => runtime,
+      firestore: createMockFirestore({
+        dailyRecords: [
+          {
+            id: date,
+            data: {
+              date,
+              beds: {},
+              transfers: [
+                {
+                  id: 'tr-1',
+                  bedId: 'H1C1',
+                  bedName: 'H1C1',
+                  patientName: 'Paciente Traslado',
+                  time: '',
+                  evacuationMethod: 'Avión comercial',
+                  receivingCenter: 'Hospital del Salvador',
+                  transferEscort: '',
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+    await withFunction(transferDeps, async endpoint => {
+      const res = await post(endpoint, { date, recipients: ['prueba@hospitalhangaroa.cl'] });
+      expect(res.status).toBe(409);
+      expect(await res.text()).toContain('traslados');
+      expect(transferDeps.sendGmail).not.toHaveBeenCalled();
+    });
+  });
+
   it('reads authoritative month records from Firestore, ignores client records, redacts diagnoses, encrypts and sends Gmail attachment', async () => {
     const runtime = createRuntimeMock();
     const sendGmail = vi.fn(async () => ({ id: 'gmail-999' }));
@@ -288,11 +366,17 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         dailyRecords: [
           {
             id: '2026-05-02',
-            data: { date: '2026-05-02', beds: { H1C1: { patientName: 'Autoritativo Dos' } } },
+            data: {
+              date: '2026-05-02',
+              beds: { H1C1: { patientName: 'Autoritativo Dos', specialty: 'Medicina Interna' } },
+            },
           },
           {
             id: '2026-05-01',
-            data: { date: '2026-05-01', beds: { H1C1: { patientName: 'Autoritativo Uno' } } },
+            data: {
+              date: '2026-05-01',
+              beds: { H1C1: { patientName: 'Autoritativo Uno', specialty: 'Medicina Interna' } },
+            },
           },
         ],
       }),
@@ -337,11 +421,11 @@ describe('sendCensusEmailSantiago: census master Excel email in Santiago Gen 2',
         monthRecords: [
           expect.objectContaining({
             date: '2026-05-01',
-            beds: { H1C1: { patientName: 'Autoritativo Uno' } },
+            beds: { H1C1: { patientName: 'Autoritativo Uno', specialty: 'Medicina Interna' } },
           }),
           expect.objectContaining({
             date: '2026-05-02',
-            beds: { H1C1: { patientName: 'Autoritativo Dos' } },
+            beds: { H1C1: { patientName: 'Autoritativo Dos', specialty: 'Medicina Interna' } },
           }),
         ],
       })

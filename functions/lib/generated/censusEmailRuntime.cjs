@@ -45,6 +45,7 @@ __export(censusEmailServerEntry_exports, {
   getCensusMasterFilename: () => getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc: () => normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses: () => reserveCensusEmailDiagnoses,
+  resolveCensusEmailBlockReason: () => resolveCensusEmailBlockReason,
   resolveUpcEmailBlockReason: () => resolveUpcEmailBlockReason,
   validateExcelBuffer: () => validateExcelBuffer,
   validateExcelFilename: () => validateExcelFilename
@@ -7054,6 +7055,125 @@ var resolveUpcEmailBlockReason = (record2, date3) => {
   return pending.length ? `Env\xEDo bloqueado: completa la evaluaci\xF3n UPC del d\xEDa en ${pending.join(", ")}.` : null;
 };
 
+// src/shared/census/censusEmailPreflightPolicy.ts
+var BEDS_BY_ID = new Map(BEDS.map((bed) => [bed.id, bed]));
+var REGULAR_BED_IDS = new Set(REGULAR_BEDS.map((bed) => bed.id));
+var VALID_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+var getBedDisplayName = (bedId) => BEDS_BY_ID.get(bedId)?.name || bedId;
+var isOccupiedBed = (patient) => Boolean(patient && !patient.isBlocked && patient.patientName?.trim());
+var resolveIncompleteTransferFields = (transfer) => {
+  const missing = [];
+  const time3 = String(transfer.time || "").trim();
+  if (!VALID_TIME_RE.test(time3)) {
+    missing.push("hora");
+  }
+  const method = String(transfer.evacuationMethod || "").trim();
+  if (!method) {
+    missing.push("v\xEDa de evacuaci\xF3n");
+  } else if (method === "Otro" && !String(transfer.evacuationMethodOther || "").trim()) {
+    missing.push("detalle de v\xEDa");
+  }
+  const center = String(transfer.receivingCenter || "").trim();
+  if (!center) {
+    missing.push("centro receptor");
+  } else if ((center === "Otro" || center === "Extrasistema") && !String(transfer.receivingCenterOther || "").trim()) {
+    missing.push("detalle de centro");
+  }
+  if (method && method !== "Aerocardal" && !String(transfer.transferEscort || "").trim()) {
+    missing.push("acompa\xF1ante");
+  }
+  return missing;
+};
+var resolveCensusEmailBlockingIssues = (record2, date3) => {
+  if (!record2) return [];
+  if (record2.date !== date3) {
+    return [
+      {
+        kind: "date-mismatch",
+        message: "El censo cambi\xF3 de fecha. Revisa el d\xEDa antes de enviar.",
+        items: []
+      }
+    ];
+  }
+  const issues = [];
+  const upcReason = resolveUpcEmailBlockReason(record2, date3);
+  if (upcReason) {
+    const upcTargets = [];
+    for (const [bedId, patient] of Object.entries(record2.beds || {})) {
+      if (!isUpcEligibleBedId(bedId)) continue;
+      if (patient.patientName?.trim() && resolveUpcReviewReason(patient.upcChecklist, bedId, date3)) {
+        upcTargets.push({ kind: "bed", id: bedId, label: getBedDisplayName(bedId) });
+      }
+      if (patient.clinicalCrib?.patientName?.trim() && resolveUpcReviewReason(patient.clinicalCrib.upcChecklist, bedId, date3)) {
+        upcTargets.push({
+          kind: "bed",
+          id: bedId,
+          label: `${getBedDisplayName(bedId)} (cuna)`
+        });
+      }
+    }
+    issues.push({
+      kind: "upc",
+      message: upcReason,
+      items: upcTargets.map((target) => target.label),
+      targets: upcTargets
+    });
+  }
+  const missingSpecialtyBeds = [];
+  const missingSpecialtyTargets = [];
+  for (const [bedId, patient] of Object.entries(record2.beds || {})) {
+    if (!isOccupiedBed(patient)) continue;
+    if (patient.bedMode === "Cuna") continue;
+    if (!String(patient.specialty || "").trim()) {
+      const label = getBedDisplayName(bedId);
+      missingSpecialtyBeds.push(label);
+      missingSpecialtyTargets.push({ kind: "bed", id: bedId, label });
+    }
+  }
+  if (missingSpecialtyBeds.length > 0) {
+    issues.push({
+      kind: "specialty",
+      items: missingSpecialtyBeds,
+      targets: missingSpecialtyTargets,
+      message: `Env\xEDo bloqueado: asigna especialidad m\xE9dica en ${missingSpecialtyBeds.join(", ")}.`
+    });
+  }
+  const activeTransfers = getActiveTransfers(record2.transfers);
+  const incompleteTransfers = [];
+  const incompleteTransferTargets = [];
+  for (const transfer of activeTransfers) {
+    const missing = resolveIncompleteTransferFields(transfer);
+    if (missing.length > 0) {
+      const label = transfer.bedName?.trim() || transfer.bedId?.trim() || transfer.patientName?.trim() || "Traslado";
+      incompleteTransfers.push(`${label} (${missing.join(", ")})`);
+      incompleteTransferTargets.push({
+        kind: "transfer",
+        id: transfer.id,
+        label,
+        detail: missing.join(", ")
+      });
+    }
+  }
+  if (incompleteTransfers.length > 0) {
+    issues.push({
+      kind: "transfers",
+      items: incompleteTransfers,
+      targets: incompleteTransferTargets,
+      message: `Env\xEDo bloqueado: completa los traslados del d\xEDa en ${incompleteTransfers.join(", ")}.`
+    });
+  }
+  return issues;
+};
+var formatCensusEmailBlockReason = (issues) => {
+  if (issues.length === 0) return null;
+  if (issues.length === 1) return issues[0].message;
+  const parts = issues.map(
+    (issue2) => issue2.message.replace(/^Envío bloqueado:\s*/i, "").replace(/\.$/, "")
+  );
+  return `Env\xEDo bloqueado: ${parts.join(" \xB7 ")}.`;
+};
+var resolveCensusEmailBlockReason = (record2, date3) => formatCensusEmailBlockReason(resolveCensusEmailBlockingIssues(record2, date3));
+
 // src/shared/census/censusMonthCoverage.ts
 var censusDatesThrough = (date3) => Array.from(
   { length: Number(date3.slice(8, 10)) },
@@ -7082,6 +7202,7 @@ var censusMonthBlockReason = (records, through, action = "Env\xEDo") => {
   getCensusMasterFilename,
   normalizeFirestoreDailyRecordDoc,
   reserveCensusEmailDiagnoses,
+  resolveCensusEmailBlockReason,
   resolveUpcEmailBlockReason,
   validateExcelBuffer,
   validateExcelFilename

@@ -395,4 +395,48 @@ describe('RayenConnectionMonitor', () => {
     monitor.rerenderMonitor(baseExtension());
     expect(screen.queryByTestId('rayen-incompatible-extension-notice')).not.toBeInTheDocument();
   });
+
+  it('ofrece enlace directo Abrir solo para la página de Eloísa sin sesión activa', () => {
+    const extension = baseExtension({
+      connection: 'blocked',
+      blockedBy: 'fichaMedico',
+      canSync: false,
+      report: {
+        ...baseExtension().report!,
+        fichaMedico: {
+          status: 'missing',
+          reason: 'tab_missing',
+          message: 'Ficha Médico no está abierta.',
+        },
+      },
+    });
+    renderMonitor(extension);
+
+    expect(screen.getByTestId('rayen-connection-source-dots').children).toHaveLength(2);
+    const openFicha = screen.getByRole('link', { name: 'Abrir Ficha Médico' });
+    expect(openFicha).toHaveAttribute(
+      'href',
+      'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse'
+    );
+    expect(screen.queryByRole('link', { name: 'Abrir Gestión de Camas' })).not.toBeInTheDocument();
+  });
+
+  it('ofrece abrir ambas páginas de Eloísa cuando no hay reporte de conexión', () => {
+    const extension = baseExtension({
+      connection: 'offline',
+      canSync: false,
+      report: null,
+      message: 'Extensión sin respuesta.',
+    });
+    renderMonitor(extension);
+
+    expect(screen.getByRole('link', { name: 'Abrir Ficha Médico' })).toHaveAttribute(
+      'href',
+      'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse'
+    );
+    expect(screen.getByRole('link', { name: 'Abrir Gestión de Camas' })).toHaveAttribute(
+      'href',
+      'https://hospitalizado.rayensalud.cl/'
+    );
+  });
 });

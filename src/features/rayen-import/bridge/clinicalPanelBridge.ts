@@ -1,6 +1,6 @@
 /**
- * Bridge request for the per-patient CLINICAL PANEL (evoluciones + indicaciones + cuidados), served
- * by the extension from Ficha Médico's history and current care-plan endpoints. The extension slims
+ * Bridge request for the per-patient CLINICAL PANEL (evoluciones + indicaciones), served
+ * by the extension from Ficha Médico's history and medication-state endpoints. The extension slims
  * every response to a whitelist (see extension/background.js); nothing is persisted in HHR — the
  * panel is fetched on demand when the drawer opens, so the clinical text never enters Firestore.
  */
@@ -38,9 +38,8 @@ export interface RayenClinicalPanelEvent {
   restResume: unknown[];
 }
 
-/** Slim current-state payload from Ficha Medico's care-plan endpoints. */
+/** Slim current-state payload from Ficha Medico's medication-state endpoints. */
 export interface RayenClinicalPanelCarePlan {
-  carePlanHeaders: unknown[];
   medicationStates: unknown[];
 }
 
@@ -59,7 +58,6 @@ export interface RayenClinicalPanelResult {
 }
 
 const EMPTY_CARE_PLAN: RayenClinicalPanelCarePlan = {
-  carePlanHeaders: [],
   medicationStates: [],
 };
 
@@ -78,7 +76,6 @@ const decodeCarePlan = (value: unknown): RayenClinicalPanelCarePlan => {
   if (!value || typeof value !== 'object') return EMPTY_CARE_PLAN;
   const candidate = value as Record<string, unknown>;
   return {
-    carePlanHeaders: Array.isArray(candidate.carePlanHeaders) ? candidate.carePlanHeaders : [],
     medicationStates: Array.isArray(candidate.medicationStates) ? candidate.medicationStates : [],
   };
 };

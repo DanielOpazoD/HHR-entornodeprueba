@@ -8,65 +8,51 @@ interface DischargeTargetSelectorProps {
   onChange: (target: DischargeTarget) => void;
 }
 
+const TARGET_OPTIONS: ReadonlyArray<{
+  value: DischargeTarget;
+  label: string;
+  icon: React.FC<{ size?: number; 'aria-hidden'?: boolean }>;
+}> = [
+  { value: 'mother', label: 'Solo Madre', icon: User },
+  { value: 'baby', label: 'Solo RN', icon: Baby },
+  { value: 'both', label: 'Ambos', icon: Users },
+];
+
 export const DischargeTargetSelector: React.FC<DischargeTargetSelectorProps> = ({
   target,
   onChange,
 }) => (
-  <fieldset className="space-y-2">
-    <legend className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">
-      ¿A quién dar de alta?
-    </legend>
-    <div className="grid grid-cols-3 gap-2">
-      <button
-        type="button"
-        aria-pressed={target === 'mother'}
-        onClick={() => onChange('mother')}
-        className={clsx(
-          'flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all',
-          target === 'mother'
-            ? 'border-pink-400 bg-pink-50 text-pink-700'
-            : 'border-slate-200 hover:border-slate-300 text-slate-500'
-        )}
-      >
-        <User size={20} />
-        <span className="text-[10px] font-bold">Solo Madre</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={target === 'baby'}
-        onClick={() => onChange('baby')}
-        className={clsx(
-          'flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all',
-          target === 'baby'
-            ? 'border-purple-400 bg-purple-50 text-purple-700'
-            : 'border-slate-200 hover:border-slate-300 text-slate-500'
-        )}
-      >
-        <Baby size={20} />
-        <span className="text-[10px] font-bold">Solo RN</span>
-      </button>
-      <button
-        type="button"
-        aria-pressed={target === 'both'}
-        onClick={() => onChange('both')}
-        className={clsx(
-          'flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all',
-          target === 'both'
-            ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
-            : 'border-slate-200 hover:border-slate-300 text-slate-500'
-        )}
-      >
-        <Users size={20} />
-        <span className="text-[10px] font-bold">Ambos</span>
-      </button>
+  <fieldset className="space-y-1.5">
+    <legend className="block text-[11px] font-medium text-slate-600">¿A quién dar de alta?</legend>
+    <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-0.5">
+      {TARGET_OPTIONS.map(({ value, label, icon: Icon }) => {
+        const selected = target === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(value)}
+            className={clsx(
+              'flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700',
+              selected
+                ? 'bg-white font-semibold text-teal-800 shadow-xs ring-1 ring-teal-600/20'
+                : 'text-slate-600 hover:text-slate-800'
+            )}
+          >
+            <Icon size={14} aria-hidden={true} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
     </div>
     {target === 'mother' && (
-      <p className="text-[10px] text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
+      <p className="rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
         El RN pasará a ser el paciente principal de esta cama.
       </p>
     )}
     {target === 'baby' && (
-      <p className="text-[10px] text-purple-600 bg-purple-50 px-2 py-1 rounded-lg">
+      <p className="rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
         La madre permanecerá en la cama. La Cuna RN se retirará de esta cama y quedará registrada
         como alta asociada.
       </p>

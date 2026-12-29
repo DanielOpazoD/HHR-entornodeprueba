@@ -292,6 +292,8 @@ export interface CensusImportDiff {
   /** Clinical closure signals kept in bed until Gestión de Camas confirms administrative discharge. */
   pendingAdministrativeDischarges: PendingAdministrativeDischargeEntry[];
   reviewedBedDifferences?: { bedId: string; encounterId: string; reportedBedId: string }[];
+  /** Regular beds whose CMA→inpatient conversion is now confirmed by Eloísa (auto-clears reminder). */
+  confirmedCmaConversionBedIds?: string[];
   conflicts: ConflictEntry[];
   /** Explicit review gate for simultaneous CMA and equivalent physical-bed occupancy. */
   bedOccupancyCollisions?: BedOccupancyCollision[];

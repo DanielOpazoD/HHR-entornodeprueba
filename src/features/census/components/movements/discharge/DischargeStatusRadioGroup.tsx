@@ -16,49 +16,43 @@ export const DischargeStatusRadioGroup: React.FC<DischargeStatusRadioGroupProps>
   onChange,
 }) => (
   <fieldset className="space-y-1.5">
-    <legend className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">
-      {label}
-    </legend>
-    <div className="flex gap-6 pl-1">
-      <label className="flex items-center gap-2 cursor-pointer group">
+    <legend className="block text-[11px] font-medium text-slate-600">{label}</legend>
+    <div className="grid max-w-[240px] grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-0.5">
+      <label
+        className={clsx(
+          'flex h-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal-700',
+          status === 'Vivo'
+            ? 'bg-white font-semibold text-teal-800 shadow-xs ring-1 ring-teal-600/20'
+            : 'text-slate-600 hover:text-slate-800'
+        )}
+      >
         <input
           type="radio"
           name={inputName}
           value="Vivo"
           checked={status === 'Vivo'}
           onChange={() => onChange('Vivo')}
-          className="w-4 h-4 text-emerald-600"
+          className="sr-only"
         />
-        <span
-          className={clsx(
-            'text-sm transition-colors',
-            status === 'Vivo'
-              ? 'font-bold text-slate-900'
-              : 'text-slate-500 group-hover:text-slate-700'
-          )}
-        >
-          Vivo
-        </span>
+        <span>Vivo</span>
       </label>
-      <label className="flex items-center gap-2 cursor-pointer group">
+      <label
+        className={clsx(
+          'flex h-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal-700',
+          status === 'Fallecido'
+            ? 'bg-white font-semibold text-rose-700 shadow-xs ring-1 ring-rose-500/25'
+            : 'text-slate-600 hover:text-slate-800'
+        )}
+      >
         <input
           type="radio"
           name={inputName}
           value="Fallecido"
           checked={status === 'Fallecido'}
           onChange={() => onChange('Fallecido')}
-          className="w-4 h-4 text-red-600"
+          className="sr-only"
         />
-        <span
-          className={clsx(
-            'text-sm transition-colors',
-            status === 'Fallecido'
-              ? 'font-bold text-slate-900'
-              : 'text-slate-500 group-hover:text-slate-700'
-          )}
-        >
-          Fallecido
-        </span>
+        <span>Fallecido</span>
       </label>
     </div>
   </fieldset>

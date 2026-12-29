@@ -200,7 +200,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       headerIconColor="text-teal-700"
       bodyClassName="transfer-entry p-4 sm:p-5"
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {patient && (
           <p className="break-words text-sm font-semibold text-slate-900">{patient.patientName}</p>
         )}
@@ -292,18 +292,20 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             </span>
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           {!isEditing && (
-            <p className="basis-full text-xs text-slate-600">
+            <p className="text-xs text-slate-500">
               Al confirmar se registrará el traslado clínico como egreso de esta cama.
             </p>
           )}
-          <button type="button" onClick={closeTransfer} className={buttonClassName('ghost')}>
-            Cancelar
-          </button>
-          <button type="button" onClick={submit} className={buttonClassName('primary')}>
-            {isEditing ? 'Guardar Cambios' : 'Confirmar Traslado'}
-          </button>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={closeTransfer} className={buttonClassName('ghost')}>
+              Cancelar
+            </button>
+            <button type="button" onClick={submit} className={buttonClassName('primary')}>
+              {isEditing ? 'Guardar Cambios' : 'Confirmar Traslado'}
+            </button>
+          </div>
         </div>
       </div>
     </BaseModal>

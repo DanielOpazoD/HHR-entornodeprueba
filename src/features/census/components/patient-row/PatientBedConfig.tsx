@@ -1,5 +1,5 @@
-import React from 'react';
-import { Baby, Clock, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, Baby, Check, Clock, Plus, X } from 'lucide-react';
 import clsx from 'clsx';
 import { usePatientBedConfigController } from '@/features/census/components/patient-row/usePatientBedConfigController';
 import { PatientBedConfigMenuPanel } from '@/features/census/components/patient-row/PatientBedConfigMenuPanel';
@@ -7,6 +7,7 @@ import { buildPatientBedConfigSections } from '@/features/census/controllers/pat
 import type { PatientBedConfigProps } from '@/features/census/components/patient-row/patientRowContracts';
 import { IsolationBadge } from '@/features/census/components/patient-row/IsolationBadge';
 import { RayenDischargeBadges } from '@/features/census/components/patient-row/RayenDischargeBadges';
+import { isCmaConvertedBedReminderActive } from '@/shared/census/censusEmailPreflightPolicy';
 
 export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
   bed,
@@ -19,9 +20,12 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
   onToggleCompanion,
   onToggleClinicalCrib,
   onUpdateClinicalCrib,
+  onDismissCmaBedReminder,
   readOnly = false,
   align = 'top',
 }) => {
+  const showCmaBedChangeAlarm = isCmaConvertedBedReminderActive(bed.id, data);
+  const [confirmingCmaDismiss, setConfirmingCmaDismiss] = useState(false);
   const {
     isMenuOpen,
     menuRef,
@@ -110,6 +114,58 @@ export const PatientBedConfig: React.FC<PatientBedConfigProps> = ({
           admissionDate={data.admissionDate}
           censusDate={currentDateString}
         />
+
+        {showCmaBedChangeAlarm &&
+          (!readOnly && onDismissCmaBedReminder ? (
+            confirmingCmaDismiss ? (
+              <span
+                data-testid="cma-bed-change-confirm"
+                className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-medium leading-none text-amber-900"
+              >
+                <span>¿Avisado?</span>
+                <button
+                  type="button"
+                  aria-label="Confirmar aviso de cambio CMA en Gestión de Camas"
+                  onClick={() => {
+                    setConfirmingCmaDismiss(false);
+                    void onDismissCmaBedReminder();
+                  }}
+                  className="inline-flex size-4 items-center justify-center rounded bg-amber-600 text-white hover:bg-amber-700"
+                >
+                  <Check size={10} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Mantener recordatorio de cambio CMA"
+                  onClick={() => setConfirmingCmaDismiss(false)}
+                  className="inline-flex size-4 items-center justify-center rounded text-amber-800 hover:bg-amber-200/70"
+                >
+                  <X size={10} aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingCmaDismiss(true)}
+                data-testid="cma-bed-change-alarm"
+                title="Paciente CMA que pernocta: avisar cambio de tipo de cama en Gestión de Camas (clic para marcar como avisado)"
+                aria-label="Avisar cambio de cama CMA en Gestión de Camas"
+                className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700"
+              >
+                <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+                <span>Cambiar CMA</span>
+              </button>
+            )
+          ) : (
+            <span
+              data-testid="cma-bed-change-alarm"
+              title="Paciente CMA que pernocta: avisar cambio de tipo de cama en Gestión de Camas"
+              className="mt-0.5 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-800"
+            >
+              <AlertTriangle size={10} aria-hidden="true" className="shrink-0" />
+              <span>Cambiar CMA</span>
+            </span>
+          ))}
 
         {/* Static Indicators (Persistent information) */}
         {sections.display.showIndicators && (

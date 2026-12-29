@@ -22,8 +22,8 @@ export interface MovementDateTimeFieldProps {
 /** Focus uses the app-wide ring, which turns red with the border on an invalid value. */
 const resolveFieldClassName = (hasError: boolean): string =>
   clsx(
-    'w-full p-2 bg-slate-50 border rounded-lg text-sm transition-all',
-    hasError ? 'border-red-300' : 'border-slate-200'
+    'h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+    hasError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
   );
 
 export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
@@ -44,10 +44,8 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
   const hasError = Boolean(timeError || dateTimeError);
 
   return (
-    <div className={clsx('space-y-1.5', containerClassName)}>
-      <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest ml-1">
-        {label}
-      </label>
+    <div className={clsx('space-y-1', containerClassName)}>
+      <label className="block text-[11px] font-medium text-slate-600">{label}</label>
       <div
         className={clsx(
           'max-w-[280px] gap-2',
@@ -74,10 +72,8 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
           onValueChange={onTimeChange}
         />
       </div>
-      {timeError && <p className="text-[9px] text-red-500 font-medium mt-1 pl-1">{timeError}</p>}
-      {dateTimeError && (
-        <p className="text-[9px] text-red-500 font-medium mt-1 pl-1">{dateTimeError}</p>
-      )}
+      {timeError && <p className="mt-1 text-xs font-medium text-red-600">{timeError}</p>}
+      {dateTimeError && <p className="mt-1 text-xs font-medium text-red-600">{dateTimeError}</p>}
     </div>
   );
 };

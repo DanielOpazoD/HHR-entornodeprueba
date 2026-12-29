@@ -19,7 +19,7 @@ describe('discharge selectors', () => {
       />
     );
 
-    const group = screen.getByRole('group', { name: 'Tipo de Alta' });
+    const group = screen.getByRole('group', { name: 'Tipo de alta' });
     expect(group).toContainElement(screen.getByRole('radio', { name: 'Otra' }));
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Paperclip, RefreshCw } from 'lucide-react';
 import {
   requestClinicalAction,
@@ -48,18 +48,40 @@ export const ClinicalAntecedentCard = ({
   entry,
   episode,
   autoLoadDetail = true,
+  eagerAutoLoad = true,
 }: {
   entry: ClinicalAntecedentEntry;
   episode: string;
   autoLoadDetail?: boolean;
+  eagerAutoLoad?: boolean;
 }) => {
+  const supportsViewportObserver = typeof IntersectionObserver === 'function';
   const [result, setResult] = useState<ClinicalActionResult | null>(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const [detailRequested, setDetailRequested] = useState(autoLoadDetail);
+  const [detailRequested, setDetailRequested] = useState(false);
   const [attachmentError, setAttachmentError] = useState('');
+  const cardRef = useRef<HTMLElement>(null);
   const canLoadDetail = entry.source === 'Primaria' || entry.source === 'Secundaria';
+  const isDetailActive =
+    detailRequested || (autoLoadDetail && (eagerAutoLoad || !supportsViewportObserver));
   useEffect(() => {
-    if (!canLoadDetail || !detailRequested) return;
+    if (!canLoadDetail || !autoLoadDetail || isDetailActive || !supportsViewportObserver) return;
+    const element = cardRef.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(item => item.isIntersecting)) {
+          setDetailRequested(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '240px 0px' }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [autoLoadDetail, canLoadDetail, isDetailActive, supportsViewportObserver]);
+  useEffect(() => {
+    if (!canLoadDetail || !isDetailActive) return;
     const controller = new AbortController();
     const id = `${entry.source}:${entry.id}`;
     const historicalWindowEnd = autoLoadDetail ? undefined : entry.windowEnd;
@@ -82,7 +104,7 @@ export const ClinicalAntecedentCard = ({
     entry.windowEnd,
     autoLoadDetail,
     detailAttempt,
-    detailRequested,
+    isDetailActive,
     canLoadDetail,
   ]);
 
@@ -97,7 +119,7 @@ export const ClinicalAntecedentCard = ({
   };
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
+    <article ref={cardRef} className="rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
         <time className="font-semibold tabular-nums text-slate-700">
           {formatClinicalAntecedentDate(entry.date)}
@@ -120,7 +142,7 @@ export const ClinicalAntecedentCard = ({
           {entry.diagnosis || 'Atención sin diagnóstico informado'}
         </h4>
       )}
-      {canLoadDetail && !detailRequested && (
+      {canLoadDetail && !isDetailActive && (
         <button
           type="button"
           onClick={() => setDetailRequested(true)}
@@ -129,7 +151,7 @@ export const ClinicalAntecedentCard = ({
           Ver detalle de la atención
         </button>
       )}
-      {canLoadDetail && detailRequested && (
+      {canLoadDetail && isDetailActive && (
         <div className="mt-1.5 whitespace-pre-wrap border-t border-slate-100 pt-1.5 text-xs leading-[1.4] text-slate-600">
           {!result ? (
             <p>Cargando atención…</p>

@@ -39,11 +39,16 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1.5">
-        <label htmlFor={evacuationMethodId}>Medio de Evacuación</label>
+      <div className="space-y-1">
+        <label
+          htmlFor={evacuationMethodId}
+          className="block text-[11px] font-medium text-slate-600"
+        >
+          Medio de Evacuación
+        </label>
         <select
           id={evacuationMethodId}
-          className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
+          className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
           value={evacuationMethod}
           onChange={event => onEvacuationMethodChange(event.target.value)}
         >
@@ -56,12 +61,14 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
       </div>
 
       {evacuationMethod === EVACUATION_METHOD_COMMERCIAL && (
-        <div className="space-y-1.5">
-          <label htmlFor={escortSelectId}>Acompañante Vuelo Comercial</label>
+        <div className="space-y-1">
+          <label htmlFor={escortSelectId} className="block text-[11px] font-medium text-slate-600">
+            Acompañante Vuelo Comercial
+          </label>
           <div className="space-y-2">
             <select
               id={escortSelectId}
-              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm transition-all cursor-pointer"
+              className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
               value={isPredefinedEscort ? transferEscort : 'Otro'}
               onChange={event => onEscortSelectChange(event.target.value)}
             >
@@ -75,7 +82,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
             {!isPredefinedEscort && (
               <input
                 type="text"
-                className="w-full p-2 bg-white border border-slate-200 rounded-lg text-sm transition-all shadow-sm h-9"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
                 aria-label="Especifique acompañante"
                 placeholder="Especifique…"
                 value={transferEscort}
@@ -83,23 +90,26 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
                 autoFocus
               />
             )}
-            {escortError && (
-              <p className="text-xs text-red-700 font-medium mt-1 pl-1">{escortError}</p>
-            )}
+            {escortError && <p className="mt-1 text-xs font-medium text-red-600">{escortError}</p>}
           </div>
         </div>
       )}
 
       {evacuationMethod === EVACUATION_METHOD_OTHER && (
-        <div className="space-y-1.5">
-          <label htmlFor={evacuationMethodOtherId}>Especifique Método</label>
+        <div className="space-y-1">
+          <label
+            htmlFor={evacuationMethodOtherId}
+            className="block text-[11px] font-medium text-slate-600"
+          >
+            Especifique Método
+          </label>
           <input
             id={evacuationMethodOtherId}
             type="text"
             aria-invalid={Boolean(evacuationOtherError) || undefined}
             className={clsx(
-              'w-full p-2 bg-white border rounded-lg text-sm transition-all',
-              evacuationOtherError ? 'border-red-300' : 'border-slate-200'
+              'h-9 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+              evacuationOtherError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
             )}
             value={evacuationMethodOther}
             onChange={event => onEvacuationMethodOtherChange(event.target.value)}
@@ -107,7 +117,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
             autoFocus
           />
           {evacuationOtherError && (
-            <p className="text-xs text-red-700 font-medium mt-1 pl-1">{evacuationOtherError}</p>
+            <p className="mt-1 text-xs font-medium text-red-600">{evacuationOtherError}</p>
           )}
         </div>
       )}

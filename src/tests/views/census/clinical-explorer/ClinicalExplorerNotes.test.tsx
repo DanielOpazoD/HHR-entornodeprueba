@@ -33,7 +33,6 @@ const makePanel = (count: number): ClinicalPanel => ({
     crossedOut: false,
   })),
   indicationDays: [],
-  careDays: [],
 });
 const props = {
   episodeId: 'episode-one',

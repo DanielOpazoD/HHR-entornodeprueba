@@ -7,10 +7,8 @@
 
 import React, { useState } from 'react';
 import clsx from 'clsx';
-import { CheckCircle2, ChevronRight, CircleOff, Clock3 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import type {
-  ClinicalPanelCareActionStatus,
-  ClinicalPanelCareDay,
   ClinicalPanelEntry,
   ClinicalPanelIndicationDay,
   EvolutionProfession,
@@ -213,14 +211,32 @@ const IndicationLine: React.FC<{ entry: ClinicalPanelEntry; muted?: boolean }> =
   </li>
 );
 
-export const IndicationDayCard: React.FC<{ day: ClinicalPanelIndicationDay }> = ({ day }) => {
+export const IndicationDayCard: React.FC<{
+  day: ClinicalPanelIndicationDay;
+  headerAction?: React.ReactNode;
+}> = ({ day, headerAction }) => {
   const [showSuspended, setShowSuspended] = useState(false);
   return (
     <section className="rounded-md border border-slate-200 bg-white p-2">
-      <h3 className="mb-1 flex items-center justify-between border-b border-slate-100 pb-1 text-xs font-semibold text-slate-600">
-        <span>{day.label}</span>
-        <span className="font-medium text-slate-500">{day.active.length} activas</span>
-      </h3>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-100 pb-1">
+        <h3
+          className={clsx(
+            'flex items-baseline gap-1.5 text-xs font-semibold text-slate-600',
+            !headerAction && 'w-full justify-between'
+          )}
+        >
+          <span>{day.label}</span>
+          {headerAction && (
+            <span aria-hidden="true" className="font-normal text-slate-300">
+              ·
+            </span>
+          )}
+          <span className="font-medium tabular-nums text-slate-500">
+            {day.active.length} activas
+          </span>
+        </h3>
+        {headerAction}
+      </div>
       {day.active.length > 0 ? (
         <ul className="space-y-1">
           {day.active.map(entry => (
@@ -253,87 +269,6 @@ export const IndicationDayCard: React.FC<{ day: ClinicalPanelIndicationDay }> = 
           )}
         </div>
       )}
-    </section>
-  );
-};
-
-const CARE_STATUS: Record<
-  ClinicalPanelCareActionStatus,
-  { label: string; className: string; icon: React.ReactNode }
-> = {
-  performed: {
-    label: 'Ejecutada',
-    className: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-    icon: <CheckCircle2 size={11} />,
-  },
-  'outside-plan': {
-    label: 'Ejecutada fuera de plan',
-    className: 'bg-slate-100 text-slate-600 ring-slate-200',
-    icon: <CheckCircle2 size={11} />,
-  },
-  'not-performed': {
-    label: 'No ejecutada',
-    className: 'bg-slate-100 text-slate-600 ring-slate-200',
-    icon: <CircleOff size={11} />,
-  },
-  pending: {
-    label: 'Pendiente',
-    className: 'bg-slate-100 text-slate-600 ring-slate-200',
-    icon: <Clock3 size={11} />,
-  },
-  suspended: {
-    label: 'Suspendida',
-    className: 'bg-slate-100 text-slate-500 ring-slate-200',
-    icon: <CircleOff size={11} />,
-  },
-};
-
-export const CareDayCard: React.FC<{ day: ClinicalPanelCareDay }> = ({ day }) => {
-  const executed = day.actions.filter(
-    action => action.status === 'performed' || action.status === 'outside-plan'
-  ).length;
-
-  return (
-    <section className="rounded-md border border-slate-200 bg-white p-2">
-      <h3 className="mb-1.5 flex items-center justify-between border-b border-slate-100 pb-1 text-xs font-semibold text-slate-600">
-        <span>{day.label}</span>
-        <span className="font-medium text-emerald-800">
-          {executed}/{day.actions.length} ejecutadas
-        </span>
-      </h3>
-      <ul className="space-y-1">
-        {day.actions.map(action => {
-          const status = CARE_STATUS[action.status];
-          return (
-            <li key={action.id} className="rounded border border-slate-100 bg-slate-50/70 p-1.5">
-              <div className="flex items-start gap-1.5">
-                <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-slate-700">
-                  {action.title}
-                </span>
-                <span
-                  className={clsx(
-                    'inline-flex shrink-0 items-center gap-1 rounded px-1 py-px text-xs font-semibold ring-1',
-                    status.className
-                  )}
-                >
-                  {status.icon}
-                  {status.label}
-                </span>
-              </div>
-              {(action.detail || action.schedule) && (
-                <p className="mt-0.5 text-xs leading-snug text-slate-500">
-                  {[action.detail, action.schedule].filter(Boolean).join(' · ')}
-                </p>
-              )}
-              {(action.author || action.performedAt) && (
-                <p className="mt-0.5 text-right text-xs text-slate-500">
-                  {[action.author, formatWhen(action.performedAt)].filter(Boolean).join(' · ')}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 };

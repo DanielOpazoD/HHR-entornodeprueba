@@ -3,11 +3,21 @@ import { guardAuthoringSession } from '@/services/session/authoringSession';
 import type { UIContextType } from '@/context/UIContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
-import { resolveUpcEmailBlockReason } from '@/shared/census/upcEvaluationPolicy';
+import {
+  formatCensusEmailBlockReason,
+  resolveCensusEmailBlockingIssues,
+} from '@/shared/census/censusEmailPreflightPolicy';
 
 import type { UseCensusEmailReturn } from '@/context/CensusContext';
 import type { SendCensusEmailInput } from '../use-cases/sendCensusEmailUseCases';
 export type CensusEmailSendStatus = UseCensusEmailReturn['status'];
+
+export interface PreSendReviewPromptParams {
+  confirmationMessage: string;
+  recipients: string[];
+  testMode: boolean;
+  repeat: boolean;
+}
 
 export interface UseCensusEmailDeliveryActionsParams
   extends
@@ -16,6 +26,7 @@ export interface UseCensusEmailDeliveryActionsParams
   record: DailyRecord | null;
   status: CensusEmailSendStatus;
   setStatus: (status: CensusEmailSendStatus, error?: string | null) => void;
+  confirmWithPreSendReview?: (params: PreSendReviewPromptParams) => Promise<boolean>;
 }
 
 const loadCensusEmailDelivery = createCachedRuntimeLoader(
@@ -40,10 +51,15 @@ export const useCensusEmailDeliveryActions = (params: UseCensusEmailDeliveryActi
     sending.current = true;
     try {
       const session = guardAuthoringSession();
-      const blockReason = resolveUpcEmailBlockReason(record, currentDateString);
+      const blockingIssues = resolveCensusEmailBlockingIssues(record, currentDateString);
+      const blockReason = formatCensusEmailBlockReason(blockingIssues);
       if (blockReason) {
+        const warningTitle =
+          blockingIssues.length === 1 && blockingIssues[0]?.kind === 'upc'
+            ? 'Evaluación UPC pendiente'
+            : 'Envío bloqueado';
         setStatus('error', blockReason);
-        warning('Evaluación UPC pendiente', blockReason);
+        warning(warningTitle, blockReason);
         return;
       }
       let delivery: Awaited<ReturnType<typeof loadCensusEmailDelivery>>;

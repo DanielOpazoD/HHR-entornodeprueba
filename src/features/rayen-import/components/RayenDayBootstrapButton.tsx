@@ -4,24 +4,12 @@ import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { calendarDayAtUtcNoon } from '@/utils/clinicalDateUtils';
 import type { RayenSourceHealth } from '../bridge/extensionHealthBridge';
 import { useRayenExtensionHealth } from '../hooks/useRayenExtensionHealth';
+import { ELOISA_SOURCE_PAGES } from './eloisaPageLinks';
 import { SYNC_TONE, SYNC_TONE_INFO_VARIANT } from './syncTone';
 
 // Nothing is lost when the copy stops: the message says what did not happen yet and what to do.
 const COPY_PENDING = 'El censo anterior todavía no se copió. Vuelve a intentarlo.';
 const MIN_SESSION_REMAINING_SECONDS = 240;
-
-const ELOISA_PAGES = [
-  {
-    key: 'fichaMedico',
-    label: 'Ficha Clínica Eloísa',
-    href: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse',
-  },
-  {
-    key: 'gestionCamas',
-    label: 'Gestión de Camas Eloísa',
-    href: 'https://hospitalizado.rayensalud.cl/',
-  },
-] as const;
 
 type SourceConnectionView = {
   connected: boolean;
@@ -209,7 +197,7 @@ export const RayenDayBootstrapButton: React.FC<RayenDayBootstrapButtonProps> = (
         </div>
 
         <ul className="divide-y divide-slate-100" aria-label="Conexión de páginas de Eloísa">
-          {ELOISA_PAGES.map(page => {
+          {ELOISA_SOURCE_PAGES.map(page => {
             const view = resolveSourceConnectionView({
               source: extension.report?.[page.key],
               checking,

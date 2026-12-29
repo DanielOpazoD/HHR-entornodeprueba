@@ -163,7 +163,7 @@ const seedClinicalPanel = async (page: Page) => {
             type: 'HHR_RAYEN_CLINICAL_PANEL_RESULT',
             reqId: request.reqId,
             documents: [],
-            carePlan: { carePlanHeaders: [], medicationStates: [] },
+            carePlan: { medicationStates: [] },
             events: [
               {
                 publishDatetime: '2026-04-03T12:00:00',
@@ -217,7 +217,7 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
   await expect(
     drawer.getByRole('navigation', { name: 'Secciones clínicas' }).getByRole('button')
-  ).toHaveCount(4);
+  ).toHaveCount(3);
   await expect(drawer.getByRole('group', { name: 'Filtrar evoluciones' })).toBeVisible();
   await expect(drawer.locator('article').first()).toContainText('Nota más reciente.');
   await expect(drawer.locator('article').first()).toHaveClass(/border-l-medical-600/);

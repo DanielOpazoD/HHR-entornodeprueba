@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ClinicalPanelCareDay } from '@/features/rayen-import/mapping/parseClinicalCarePlan';
 import type {
   ClinicalPanelEntry,
   ClinicalPanelIndicationDay,
 } from '@/features/rayen-import/mapping/parseClinicalPanel';
 import {
-  CareDayCard,
   EvolutionCard,
   IndicationDayCard,
 } from '@/features/census/components/patient-row/ClinicalPanelSections';
@@ -67,22 +65,6 @@ const indicationDay: ClinicalPanelIndicationDay = {
   ],
 };
 
-const careDay: ClinicalPanelCareDay = {
-  day: '2026-09-04',
-  label: 'Hoy · 04/09/2026',
-  actions: [
-    {
-      id: 'care',
-      title: 'Curación de prueba',
-      detail: 'Detalle',
-      schedule: '08:00',
-      author: 'Profesional de prueba',
-      performedAt: '2026-09-04T08:10:00',
-      status: 'performed',
-    },
-  ],
-};
-
 describe('Clinical panel reading density', () => {
   it('reads every panel section at 12 px or more, with plain-case labels', () => {
     const { container } = render(
@@ -100,7 +82,6 @@ describe('Clinical panel reading density', () => {
         <EvolutionCard entry={{ ...entry, kind: 'shift-change' }} />
         <EvolutionCard entry={{ ...entry, id: 'annulled', crossedOut: true }} />
         <IndicationDayCard day={indicationDay} />
-        <CareDayCard day={careDay} />
         <ClinicalPanelUnavailable message="Tiempo de espera agotado" onRetry={vi.fn()} />
       </>
     );

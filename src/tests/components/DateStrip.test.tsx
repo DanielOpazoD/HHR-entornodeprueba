@@ -206,6 +206,39 @@ describe('DateStrip', () => {
     expect(defaultProps.onSendEmail).toHaveBeenCalledTimes(1);
   });
 
+  it('renders clickable blocking target chips and focuses the target bed or transfer row', async () => {
+    const bedRow = document.createElement('tr');
+    bedRow.setAttribute('data-bed-id', 'H1C1');
+    const scrollIntoView = vi.fn();
+    bedRow.scrollIntoView = scrollIntoView;
+    const table = document.createElement('table');
+    table.appendChild(bedRow);
+    document.body.appendChild(table);
+    try {
+      render(
+        <DateStrip
+          {...defaultProps}
+          emailBlockedReason="Envío bloqueado: asigna especialidad médica en H1C1."
+          emailBlockingIssues={[
+            {
+              kind: 'specialty',
+              message: 'Envío bloqueado: asigna especialidad médica en H1C1.',
+              items: ['H1C1'],
+              targets: [{ kind: 'bed', id: 'H1C1', label: 'H1C1' }],
+            },
+          ]}
+        />
+      );
+      await clickReadyControl('Enviar censo');
+      expect(screen.getByTestId('email-blocking-checklist')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'H1C1' }));
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(bedRow);
+    } finally {
+      table.remove();
+    }
+  });
+
   it('shows sync status indicators on the direct census Excel export button', async () => {
     const { rerender } = render(<DateStrip {...defaultProps} isBackingUp={true} />);
     const savingButton = await screen.findByTitle('Descargar Excel');
