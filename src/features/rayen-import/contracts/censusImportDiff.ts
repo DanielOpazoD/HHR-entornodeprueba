@@ -178,6 +178,18 @@ export interface PreviousDayEdit {
     rut?: string;
   }>;
   /**
+   * Exact discharge subjects kept alongside `patientNames` when held maternal reviews share this
+   * earlier day, so deferring/retaining a mother removes only her exact review (never a same-name
+   * unrelated discharge).
+   */
+  dischargeSubjects?: Array<{
+    patientName: string;
+    clinicalEpisodeId?: string;
+    bedId?: string;
+    rut?: string;
+    maternalReviewId?: string;
+  }>;
+  /**
    * Ingresos históricos que NO se aplicarán ese día, con su motivo (p.ej. la
    * cama del día previo sigue ocupada por otro paciente). Se muestran en la
    * revisión y no participan de la escritura: una condición de dominio

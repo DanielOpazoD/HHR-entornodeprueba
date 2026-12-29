@@ -31,17 +31,26 @@ export const planPreviousDayEdits = (
     correctedDay?: string;
     patientName: string;
     rut: string;
+    bedId?: string;
     encounterId?: string;
+    maternalReviewId?: string;
   }> = [
     ...diff.discharges.map(entry => ({ ...entry, rut: entry.rut })),
     ...(diff.reportEgresos ?? []).map(entry => ({ ...entry, rut: entry.run })),
     ...(diff.maternalDischargeReviews ?? []).map(review => ({
       ...review.maternalDischarge,
       rut: review.maternalDischarge.rut,
+      maternalReviewId: review.reviewId,
     })),
   ];
 
-  const namesByDay = new Map<string, string[]>();
+  const heldReviewDays = new Set(
+    (diff.maternalDischargeReviews ?? [])
+      .map(review => review.maternalDischarge.correctedDay)
+      .filter((day): day is string => Boolean(day && day < censusDay))
+  );
+
+  const subjectsByDay = new Map<string, NonNullable<PreviousDayEdit['dischargeSubjects']>>();
   for (const candidate of candidates) {
     const day = candidate.correctedDay;
     // Only island days strictly earlier than the day being synced (string ISO order is chronological).
@@ -49,17 +58,24 @@ export const planPreviousDayEdits = (
     // Skip a patient whose egreso is ALREADY consigned in that day's HHR record (verified by RUT):
     // re-adding it would be a no-op, so the "falta el egreso de X" message makes no sense.
     if (probes.alreadyDischarged(day, candidate.rut, candidate.encounterId)) continue;
-    const names = namesByDay.get(day) ?? [];
-    names.push(candidate.patientName);
-    namesByDay.set(day, names);
+    const subjects = subjectsByDay.get(day) ?? [];
+    subjects.push({
+      patientName: candidate.patientName,
+      ...(candidate.encounterId ? { clinicalEpisodeId: candidate.encounterId } : {}),
+      ...(candidate.bedId ? { bedId: candidate.bedId } : {}),
+      ...(candidate.rut ? { rut: candidate.rut } : {}),
+      ...(candidate.maternalReviewId ? { maternalReviewId: candidate.maternalReviewId } : {}),
+    });
+    subjectsByDay.set(day, subjects);
   }
 
-  return [...namesByDay.entries()]
+  return [...subjectsByDay.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([day, patientNames]) => ({
+    .map(([day, subjects]) => ({
       day,
       reason: 'discharge-day-correction' as const,
-      patientNames,
+      patientNames: subjects.map(subject => subject.patientName),
+      ...(heldReviewDays.has(day) ? { dischargeSubjects: subjects } : {}),
       recordExists: probes.recordExists(day),
       withinEditingWindow: probes.withinEditingWindow(day),
       isSigned: probes.isSigned(day),

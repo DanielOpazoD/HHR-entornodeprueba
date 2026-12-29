@@ -84,7 +84,7 @@ export const resolveMaternalDischargeCribReviews = (
 
   const nextDischarges = [...diff.discharges];
   const nextUpdates = [...diff.updates];
-  const droppedPreviousDayDischarges: Array<{ day: string; patientName: string }> = [];
+  const droppedReviewIds = new Set<string>();
   const claimedTargetBeds = new Set<string>([
     ...diff.admissions.map(entry => entry.bedId),
     ...diff.moves.map(entry => entry.toBedId),
@@ -100,28 +100,12 @@ export const resolveMaternalDischargeCribReviews = (
     }
 
     if (choice.action === 'defer') {
-      if (
-        review.maternalDischarge.correctedDay &&
-        review.maternalDischarge.correctedDay < current.date
-      ) {
-        droppedPreviousDayDischarges.push({
-          day: review.maternalDischarge.correctedDay,
-          patientName: review.maternalDischarge.patientName,
-        });
-      }
+      droppedReviewIds.add(review.reviewId);
       continue;
     }
 
     if (choice.action === 'await-joint-discharge') {
-      if (
-        review.maternalDischarge.correctedDay &&
-        review.maternalDischarge.correctedDay < current.date
-      ) {
-        droppedPreviousDayDischarges.push({
-          day: review.maternalDischarge.correctedDay,
-          patientName: review.maternalDischarge.patientName,
-        });
-      }
+      droppedReviewIds.add(review.reviewId);
       const mother = current.beds[review.motherBedId];
       if (!mother?.patientName?.trim()) continue;
       const dischargeReview: RayenManualReview = {
@@ -228,16 +212,27 @@ export const resolveMaternalDischargeCribReviews = (
   }
 
   const nextPreviousDayEdits =
-    droppedPreviousDayDischarges.length > 0 && diff.previousDayEdits
+    droppedReviewIds.size > 0 && diff.previousDayEdits
       ? diff.previousDayEdits.flatMap(edit => {
           if (edit.reason !== 'discharge-day-correction') return [edit];
-          const names = [...edit.patientNames];
-          for (const dropped of droppedPreviousDayDischarges) {
-            if (dropped.day !== edit.day) continue;
-            const idx = names.indexOf(dropped.patientName);
-            if (idx >= 0) names.splice(idx, 1);
+          if (edit.dischargeSubjects) {
+            const remainingSubjects = edit.dischargeSubjects.filter(
+              subject =>
+                !subject.maternalReviewId || !droppedReviewIds.has(subject.maternalReviewId)
+            );
+            if (remainingSubjects.length === 0) return [];
+            return [
+              {
+                ...edit,
+                patientNames: remainingSubjects.map(subject => subject.patientName),
+                dischargeSubjects: remainingSubjects,
+              },
+            ];
           }
-          return names.length > 0 ? [{ ...edit, patientNames: names }] : [];
+          const hasRemainingDayEntry =
+            nextDischarges.some(entry => entry.correctedDay === edit.day) ||
+            (diff.reportEgresos ?? []).some(entry => entry.correctedDay === edit.day);
+          return hasRemainingDayEntry ? [edit] : [];
         })
       : diff.previousDayEdits;
 

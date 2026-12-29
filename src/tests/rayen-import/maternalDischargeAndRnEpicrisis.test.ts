@@ -509,5 +509,46 @@ describe('maternal discharge with active RN, P0 guards, RN epicrisis & preflight
     );
     expect(crossDay.applied).toBe(1);
     expect(crossDay.record.discharges[0]?.originalData?.clinicalCrib).toBeUndefined();
+
+    // 5) Same-name collision guard: if the held mother was already recorded on D-1 (omitted from
+    //    planPreviousDayEdits) while an unrelated same-name patient IS pending on D-1, choosing
+    //    defer or await-joint-discharge must NEVER remove the unrelated patient's D-1 edit!
+    const diffWithSameNameOther = {
+      ...pass1,
+      discharges: [
+        {
+          bedId: 'H4C1',
+          rut: '9.999.999-9',
+          patientName: 'Ana Perez',
+          kind: 'alta' as const,
+          status: 'Vivo' as const,
+          reason: 'administrative-discharge' as const,
+          encounterId: 'OTHER-ANA',
+          correctedDay: '2026-07-07',
+          correctedTime: '17:00',
+        },
+      ],
+    };
+    const sameNameEdits = planPreviousDayEdits(diffWithSameNameOther, '2026-07-08', {
+      recordExists: () => true,
+      withinEditingWindow: () => true,
+      isSigned: () => false,
+      alreadyDischarged: (_day, _rut, encounterId) => encounterId === 'MOTHER',
+    });
+    expect(sameNameEdits).toHaveLength(1);
+    expect(sameNameEdits[0]?.patientNames).toEqual(['Ana Perez']);
+
+    const deferredSameName = resolveMaternalDischargeCribReviews(
+      current,
+      { ...diffWithSameNameOther, previousDayEdits: sameNameEdits },
+      [{ reviewId: review.reviewId, action: 'defer' }],
+      '2026-07-08T12:00:00-06:00',
+      'Dr. Turno'
+    );
+    expect(deferredSameName.previousDayEdits).toHaveLength(1);
+    expect(deferredSameName.previousDayEdits?.[0]?.patientNames).toEqual(['Ana Perez']);
+    expect(deferredSameName.previousDayEdits?.[0]?.dischargeSubjects).toEqual([
+      expect.objectContaining({ clinicalEpisodeId: 'OTHER-ANA', patientName: 'Ana Perez' }),
+    ]);
   });
 });
