@@ -49,6 +49,7 @@ const ADMIN_TECHNICAL = ['RayenSyncTechnicalMetricsPanel.tsx'];
  * what to confirm, so the stricter wording rule applies: no «error» and no «falla/fallida» either.
  */
 const DIALOGS = [
+  'MaternalDischargeCribReview.tsx',
   'NeonatalPlacementReview.tsx',
   'NeonatalSourceChanges.tsx',
   'RayenAdmissionReview.tsx',
@@ -77,6 +78,7 @@ const DIALOGS = [
  * history views, and recoverable notices must stay at `info` or `review`.
  */
 const ACTION_TONE_FILES = [
+  'MaternalDischargeCribReview.tsx',
   'NeonatalPlacementReview.tsx',
   'NeonatalSourceChanges.tsx',
   'RayenPreviousDayReview.tsx',

@@ -270,22 +270,37 @@ describe('clinicalCribDischargeLifecycle', () => {
       });
     });
 
-    it('promotes a clinically closed newborn until its own administrative discharge exists', () => {
+    it('holds maternal discharge for explicit review when a clinically closed newborn still lacks its own administrative discharge', () => {
       const mother = encounter();
       const child = newborn();
       const closedChild = { ...child, hasMedicalDischarge: true };
       const current = recordWith(mother, child);
-      const { enriched, applied } = apply(current, [dischargeRow(mother)], [mother, closedChild]);
+      const { enriched, resolved, applied } = apply(
+        current,
+        [dischargeRow(mother)],
+        [mother, closedChild]
+      );
 
-      expect(enriched.admissions).toEqual([
+      expect(enriched.discharges).toHaveLength(0);
+      expect(enriched.maternalDischargeReviews).toEqual([
+        expect.objectContaining({
+          motherBedId: 'H5C1',
+          newbornEpisodeId: 'NEWBORN',
+          newbornHasMedicalEpicrisis: true,
+        }),
+      ]);
+      expect(resolved.discharges).toEqual([
         expect.objectContaining({
           bedId: 'H5C1',
-          patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cuna' }),
+          promotedClinicalCrib: expect.objectContaining({
+            targetBedId: 'H5C1',
+            patient: expect.objectContaining({ clinicalEpisodeId: 'NEWBORN', bedMode: 'Cama' }),
+          }),
         }),
       ]);
       expect(applied.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: 'NEWBORN',
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
       });
     });
   });

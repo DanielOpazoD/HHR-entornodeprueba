@@ -2,8 +2,10 @@ import { countStructuralConflicts } from '../domain/censusImportDiffFactory';
 import { RayenPreviousDayReview } from './RayenPreviousDayReview';
 import { NeonatalSourceChanges } from './NeonatalSourceChanges';
 import { NeonatalPlacementReview } from './NeonatalPlacementReview';
+import { MaternalDischargeCribReview } from './MaternalDischargeCribReview';
 import { RayenImportConfirmButton } from './RayenImportConfirmButton';
 import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacementReview';
+import type { MaternalDischargeWithActiveCribResolution } from '../contracts/maternalDischargeCribReview';
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
@@ -75,6 +77,7 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   const {
     previousDayEdits: allPreviousDayEdits = [],
     neonatalPlacementReviews: neonatalReviews = [],
+    maternalDischargeReviews = [],
     neonatalSourceChanges: sourceChanges = [],
     conflicts = [],
   } = diff ?? {};
@@ -91,6 +94,7 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
     !!diff &&
     (countReviewChanges(diff) > 0 ||
       neonatalReviews.length > 0 ||
+      maternalDischargeReviews.length > 0 ||
       sourceChanges.length > 0 ||
       hasActionablePreviousDayEdit ||
       allPreviousDayEdits.some(edit => edit.automaticNightAdmission));
@@ -102,17 +106,22 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
   const [neonatalSourceAcknowledgements, setNeonatalSourceAcknowledgements] = React.useState<
     string[]
   >([]);
+  const [maternalDischargeResolutions, setMaternalDischargeResolutions] = React.useState<
+    MaternalDischargeWithActiveCribResolution[]
+  >([]);
   const [acceptedPreviousDays, setAcceptedPreviousDays] = React.useState(false);
   const reviewChanged = useChangedOnRender([
     isOpen,
     diff?.admissions,
     diff?.neonatalPlacementReviews,
+    diff?.maternalDischargeReviews,
     diff?.neonatalSourceChanges,
   ]);
   if (reviewChanged && isOpen) {
     setAcceptedPreviousDays(false);
     setNeonatalResolutions([]);
     setNeonatalSourceAcknowledgements([]);
+    setMaternalDischargeResolutions([]);
   }
   const hasConflicts = countStructuralConflicts(diff) > 0;
   const { count: updateCount, cribPlacements } = React.useMemo(
@@ -209,6 +218,11 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
                   reviews={neonatalReviews}
                   choices={neonatalResolutions}
                   onChange={setNeonatalResolutions}
+                />
+                <MaternalDischargeCribReview
+                  reviews={maternalDischargeReviews}
+                  choices={maternalDischargeResolutions}
+                  onChange={setMaternalDischargeResolutions}
                 />
                 <NeonatalSourceChanges
                   changes={sourceChanges}
@@ -357,6 +371,8 @@ export const RayenImportPreviewModal: React.FC<RayenImportPreviewModalProps> = (
             neonatalReviews={neonatalReviews}
             neonatalSourceChanges={sourceChanges}
             neonatalSourceAcknowledgements={neonatalSourceAcknowledgements}
+            maternalDischargeReviews={maternalDischargeReviews}
+            maternalDischargeResolutions={maternalDischargeResolutions}
             label={confirmLabel}
           />
         )}

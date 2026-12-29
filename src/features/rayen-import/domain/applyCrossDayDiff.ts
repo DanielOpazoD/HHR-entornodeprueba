@@ -155,9 +155,10 @@ export const applyCrossDayDiff = (
       if (rut) seenRuts.add(rut);
       if (episode) seenEpisodes.add(episode);
       const movementContext: ResolvedApplyContext = { ...ctx, idFactory: () => id };
-      const principalSnapshot = hasAssociatedCrib
-        ? { ...patient, clinicalCrib: undefined }
-        : patient;
+      const principalSnapshot =
+        hasAssociatedCrib || Boolean(entry.promotedClinicalCrib)
+          ? { ...patient, clinicalCrib: undefined }
+          : patient;
       if (entry.kind === 'cma') cma.push(buildCma(patient, entry, movementContext));
       else if (entry.kind === 'traslado')
         transfers.push(buildTransfer(patient, entry, targetRecord, movementContext));

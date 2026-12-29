@@ -1,7 +1,9 @@
 import type { RayenPersistenceContext } from './rayenSnapshotPreviewContracts';
 import { assertNeonatalSourceChangesReviewed } from '../domain/reviewedNeonatalSourcePlacement';
 import { resolveNeonatalPlacements } from '../domain/neonatalPlacementReview';
+import { resolveMaternalDischargeCribReviews } from '../domain/maternalDischargeCribReview';
 import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacementReview';
+import type { MaternalDischargeWithActiveCribResolution } from '../contracts/maternalDischargeCribReview';
 import type { RefObject } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { finalizeRayenHistoricalDischarges } from './finalizeRayenHistoricalDischarges';
@@ -37,7 +39,8 @@ export const createRayenImportConfirmation =
   async (
     applyPreviousDays: boolean = true,
     neonatalResolutions: NeonatalPlacementResolution[] = [],
-    neonatalSourceAcknowledgements: string[] = []
+    neonatalSourceAcknowledgements: string[] = [],
+    maternalDischargeResolutions: MaternalDischargeWithActiveCribResolution[] = []
   ) => {
     const {
       execution: { ref: executionRef, run: registry },
@@ -53,10 +56,17 @@ export const createRayenImportConfirmation =
     let diff;
     try {
       assertNeonatalSourceChangesReviewed(state.diff, neonatalSourceAcknowledgements);
-      diff = resolveNeonatalPlacements(
+      const afterNeonatal = resolveNeonatalPlacements(
         base,
         state.diff,
         neonatalResolutions,
+        reviewedAt,
+        ensureRun().by ?? ''
+      );
+      diff = resolveMaternalDischargeCribReviews(
+        base,
+        afterNeonatal,
+        maternalDischargeResolutions,
         reviewedAt,
         ensureRun().by ?? ''
       );
@@ -115,10 +125,17 @@ export const createRayenImportConfirmation =
           replanDiff: async record => {
             const replanned = await structuralReplan.replan(record);
             assertNeonatalSourceChangesReviewed(replanned, neonatalSourceAcknowledgements);
-            return resolveNeonatalPlacements(
+            const afterNeonatal = resolveNeonatalPlacements(
               record,
               replanned,
               neonatalResolutions,
+              reviewedAt,
+              run.by ?? ''
+            );
+            return resolveMaternalDischargeCribReviews(
+              record,
+              afterNeonatal,
+              maternalDischargeResolutions,
               reviewedAt,
               run.by ?? ''
             );

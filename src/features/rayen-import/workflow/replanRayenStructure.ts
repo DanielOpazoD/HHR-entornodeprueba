@@ -261,6 +261,28 @@ export const replanRayenStructure = async (
         historicalMovementRecorded: Boolean(recorded),
       };
     }),
+    ...(diff.maternalDischargeReviews
+      ? {
+          maternalDischargeReviews: diff.maternalDischargeReviews.map(review => {
+            const entry = review.maternalDischarge;
+            const recorded = previousDayPlan.recordedDischarges?.find(
+              item =>
+                item.bedId === entry.bedId &&
+                item.encounterId === entry.encounterId &&
+                item.correctedDay === entry.correctedDay
+            );
+            if (!recorded) return review;
+            return {
+              ...review,
+              maternalDischarge: {
+                ...entry,
+                status: recorded.status ?? entry.status,
+                historicalMovementRecorded: true,
+              },
+            };
+          }),
+        }
+      : {}),
   };
   return previousDayPlan.edits.length > 0
     ? { ...planned, previousDayEdits: previousDayPlan.edits }

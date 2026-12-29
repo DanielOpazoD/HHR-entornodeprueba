@@ -510,6 +510,7 @@ describe('replanRayenStructureClosedMotherCrib', () => {
 
       const diff = await runPipeline(record, snapshot, [verifiedMotherRow], ['1002']);
 
+      expect(diff.maternalDischargeReviews ?? []).toEqual([]);
       expect(diff.discharges.map(d => `${d.bedId}:${d.encounterId}`)).toEqual(['H5C1:1001']);
       expect((diff.reportEgresos ?? []).some(e => e.encounterId === '1002')).toBe(true);
       expect(diff.updates.filter(u => u.bedId === 'H5C1')).toEqual([]);
@@ -531,7 +532,15 @@ describe('replanRayenStructureClosedMotherCrib', () => {
 
       const diff = await runPipeline(record, snapshot, [motherRow, cribRow], ['1001']);
 
-      expect(diff.discharges.map(d => `${d.bedId}:${d.encounterId}`)).toEqual(['H5C1:1001']);
+      // Sin alta administrativa confirmada del RN, la salida materna queda en revisión explícita.
+      expect(diff.discharges).toEqual([]);
+      expect(diff.maternalDischargeReviews).toEqual([
+        expect.objectContaining({
+          motherBedId: 'H5C1',
+          motherEpisodeId: '1001',
+          newbornEpisodeId: '1002',
+        }),
+      ]);
       expect((diff.reportEgresos ?? []).some(e => e.encounterId === '1002')).toBe(false);
       expect(diff.conflicts.filter(c => c.reason.includes('quedó sin vincular'))).toHaveLength(1);
     });

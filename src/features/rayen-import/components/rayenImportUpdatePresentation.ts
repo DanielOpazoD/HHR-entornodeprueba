@@ -19,6 +19,7 @@ export const countReviewChanges = (diff: CensusImportDiff | null): number => {
     discharges +
     (pendingAdministrativeDischarges ?? diff.pendingAdministrativeDischarges.length) +
     (diff.reportEgresos?.length ?? 0) +
-    (diff.clinicalCribDischargeRepairs?.length ?? 0)
+    (diff.clinicalCribDischargeRepairs?.length ?? 0) +
+    (diff.maternalDischargeReviews?.length ?? 0)
   );
 };

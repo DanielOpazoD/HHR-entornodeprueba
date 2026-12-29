@@ -4,6 +4,7 @@ import type { DischargeAddCommandPayload, TransferCommandPayload } from '@/types
 import {
   ControllerError,
   ControllerResult,
+  failWithCode,
   ok,
 } from '@/features/census/controllers/controllerResult';
 import {
@@ -44,6 +45,18 @@ export const resolveAddDischargeMovement = (
   if (!source.ok) return source;
 
   const { record, bedId, payload } = input;
+  const target = payload.dischargeTarget ?? 'both';
+  if (
+    (target === 'both' || target === 'baby') &&
+    source.value.patient.clinicalCrib?.patientName?.trim() &&
+    !payload.cribStatus &&
+    (target === 'baby' || payload.status === 'Fallecido')
+  ) {
+    return failWithCode(
+      'CRIB_STATUS_REQUIRED',
+      'Indica el estado de egreso de la cuna RN antes de registrar el alta.'
+    );
+  }
   const { discharges, auditEntries } = buildDischargeEntries(source.value, payload);
   return ok({
     updatedRecord: {

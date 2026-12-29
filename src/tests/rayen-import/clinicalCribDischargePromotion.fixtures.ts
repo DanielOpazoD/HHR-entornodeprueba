@@ -1,7 +1,9 @@
 import { applyCensusImportDiff } from '@/features/rayen-import/domain/applyCensusImportDiff';
 import { applyEgresoReport } from '@/features/rayen-import/domain/applyEgresoReport';
+import { resolveMaternalDischargeCribReviews } from '@/features/rayen-import/domain/maternalDischargeCribReview';
 import { reconcileCensus } from '@/features/rayen-import/domain/reconcileCensus';
 import { rayenToPatientData } from '@/features/rayen-import/mapping/rayenToPatientData';
+import type { CensusImportDiff } from '@/features/rayen-import/contracts/censusImportDiff';
 import type { EgresoReportRow } from '@/features/rayen-import/contracts/egresoReport';
 import type {
   RayenCensusSnapshot,
@@ -68,6 +70,27 @@ export const dischargeRow = (patient: RayenEncounter): EgresoReportRow => ({
   fechaEgreso: '08-07-2026 12:00',
 });
 
+export const resolveAllMaternalHospitalize = (
+  current: DailyRecord,
+  diff: CensusImportDiff,
+  reference = REFERENCE
+): CensusImportDiff => {
+  const reviews = diff.maternalDischargeReviews ?? [];
+  if (reviews.length === 0) return diff;
+  return resolveMaternalDischargeCribReviews(
+    current,
+    diff,
+    reviews.map(review => ({
+      reviewId: review.reviewId,
+      action: 'hospitalize-rn' as const,
+      targetBedId: review.suggestedTargetBedId,
+      effectiveAt: reference.toISOString(),
+    })),
+    reference.toISOString(),
+    'Dr. Turno'
+  );
+};
+
 export const apply = (
   current: DailyRecord,
   rows: EgresoReportRow[],
@@ -75,10 +98,11 @@ export const apply = (
 ) => {
   const diff = reconcileCensus(current, snapshotOf(encounters), { reference: REFERENCE });
   const enriched = applyEgresoReport(diff, rows, current);
-  const applied = applyCensusImportDiff(current, enriched, {
+  const resolved = resolveAllMaternalHospitalize(current, enriched);
+  const applied = applyCensusImportDiff(current, resolved, {
     idFactory: () => 'movement-id',
     now: REFERENCE,
     syncRunId: 'crib-discharge-sync',
   });
-  return { enriched, applied };
+  return { enriched, resolved, applied };
 };

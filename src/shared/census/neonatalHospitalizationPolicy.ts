@@ -5,7 +5,22 @@ import type { RayenManualReview } from '@/types/domain/rayenSync';
 import { calendarStampInClinicalTimeZone, readClinicalTimestamp } from '@/utils/clinicalTimeZone';
 
 export const NEONATAL_HOSPITALIZATION_BED_REVIEW_EVIDENCE = 'rn-clinical-hospitalization';
+export const MATERNAL_AWAITING_JOINT_DISCHARGE_EVIDENCE = 'maternal-awaiting-joint-rn-discharge';
 export const NEONATAL_STAY_REVIEW_THRESHOLD_HOURS = 48;
+
+/** Active discrepancy flag when Gestión de Camas discharged the mother while mother + healthy RN wait for joint exit. */
+export const isMaternalAwaitingJointDischargeActive = (
+  patient?: {
+    patientName?: string;
+    clinicalCrib?: { patientName?: string };
+    dischargeReview?: { evidence?: string };
+  } | null
+): boolean =>
+  Boolean(
+    patient?.patientName?.trim() &&
+    patient.clinicalCrib?.patientName?.trim() &&
+    patient.dischargeReview?.evidence === MATERNAL_AWAITING_JOINT_DISCHARGE_EVIDENCE
+  );
 
 const normalizeServiceText = (value?: string | null): string =>
   (value ?? '')

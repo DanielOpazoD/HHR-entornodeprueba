@@ -82,7 +82,11 @@ export interface PreviousDayPlan {
 const previousDays = (diff: CensusImportDiff, censusDay: string): string[] => [
   ...new Set(
     [
-      ...[...diff.discharges, ...(diff.reportEgresos ?? [])].map(entry => entry.correctedDay),
+      ...[
+        ...diff.discharges,
+        ...(diff.reportEgresos ?? []),
+        ...(diff.maternalDischargeReviews ?? []).map(review => review.maternalDischarge),
+      ].map(entry => entry.correctedDay),
       ...previousDayAdmissionDays(diff, censusDay),
     ].filter((day): day is string => !!day && day < censusDay)
   ),
@@ -166,7 +170,10 @@ export const computePreviousDayEdits = async (
       )
   );
 
-  const recordedDischarges = diff.discharges.flatMap(entry => {
+  const recordedDischarges = [
+    ...diff.discharges,
+    ...(diff.maternalDischargeReviews ?? []).map(review => review.maternalDischarge),
+  ].flatMap(entry => {
     const recorded =
       entry.correctedDay && entry.correctedDay < censusDay
         ? findRecordedEgreso(records.get(entry.correctedDay), entry.rut, entry.encounterId)

@@ -12,7 +12,8 @@ import {
   ok,
 } from '@/features/census/controllers/controllerResult';
 
-export type MovementCreationErrorCode = 'BED_NOT_FOUND' | 'SOURCE_BED_EMPTY';
+export type MovementCreationErrorCode =
+  'BED_NOT_FOUND' | 'SOURCE_BED_EMPTY' | 'CRIB_STATUS_REQUIRED';
 
 export interface MovementAuditEntry {
   movementId?: string;

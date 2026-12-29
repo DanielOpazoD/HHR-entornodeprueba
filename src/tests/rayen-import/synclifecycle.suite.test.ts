@@ -105,7 +105,7 @@ describe('syncLifecycleReplay', () => {
       const maternal = await replay(
         admitted.record,
         captureFor(day, [newborn], [maternalRow]),
-        {},
+        { maternalDischargeAction: 'hospitalize-rn' },
         now
       );
       expect(maternal.record.discharges.map(row => row.clinicalEpisodeId)).toEqual([
@@ -113,7 +113,7 @@ describe('syncLifecycleReplay', () => {
       ]);
       expect(maternal.record.beds.H5C1).toMatchObject({
         clinicalEpisodeId: newborn.encounterId,
-        bedMode: 'Cuna',
+        bedMode: 'Cama',
       });
       const neonatalRow = discharge(newborn, 'H5C1');
       const finalCapture = captureFor(day, [], [maternalRow, neonatalRow]);
@@ -121,10 +121,10 @@ describe('syncLifecycleReplay', () => {
       expect(closed.record.discharges).toHaveLength(2);
       expect(
         closed.record.discharges.find(row => row.clinicalEpisodeId === newborn.encounterId)
-      ).toMatchObject({ originalData: { bedMode: 'Cuna' } });
+      ).toMatchObject({ originalData: { bedMode: 'Cama' } });
       expect(
         getStatisticalDischarges(closed.record.discharges).map(row => row.clinicalEpisodeId)
-      ).toEqual([mother.encounterId]);
+      ).toEqual([mother.encounterId, newborn.encounterId]);
       const repeated = await replay(closed.record, finalCapture, {}, now);
       expect(repeated.record.discharges).toEqual(closed.record.discharges);
       expect(repeated.structural.applied).toEqual(noChanges);

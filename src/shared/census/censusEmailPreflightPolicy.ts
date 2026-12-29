@@ -5,7 +5,10 @@ import {
   resolveUpcEmailBlockReason,
   resolveUpcReviewReason,
 } from '@/shared/census/upcEvaluationPolicy';
-import { isNeonatalHospitalizationReminderActive } from '@/shared/census/neonatalHospitalizationPolicy';
+import {
+  isMaternalAwaitingJointDischargeActive,
+  isNeonatalHospitalizationReminderActive,
+} from '@/shared/census/neonatalHospitalizationPolicy';
 import type { UpcChecklistRecord } from '@/domain/upc/upcContracts';
 import type { TransferData } from '@/types/domain/movements';
 
@@ -53,6 +56,9 @@ export interface PreflightBedSubject {
     confirmedBedId?: string;
     fromBedId?: string;
   };
+  dischargeReview?: {
+    evidence?: string;
+  };
   clinicalCrib?: PreflightBedSubject;
 }
 
@@ -84,6 +90,10 @@ export interface CensusEmailCompletedEloisaDischargeAlert {
   patientName: string;
   rut: string;
   registeredAt?: string;
+  clinicalCribName?: string;
+  clinicalCribPendingEpicrisis?: boolean;
+  clinicalCribBothEpicrisisConfirmed?: boolean;
+  awaitingJointRnDischarge?: boolean;
 }
 
 export interface CensusEmailHospitalizedCmaAlert {
@@ -317,17 +327,38 @@ export const resolveCensusEmailAdvisories = (
       !dv?.encounterId ||
       !patient.clinicalEpisodeId ||
       dv.encounterId === patient.clinicalEpisodeId;
-    if (
-      episodeMatches &&
-      dv?.medicalEpicrisis === 'confirmed' &&
-      dv?.nursingEpicrisis === 'confirmed'
-    ) {
+    const hasCompletedEpicrisis = Boolean(
+      episodeMatches && dv?.medicalEpicrisis === 'confirmed' && dv?.nursingEpicrisis === 'confirmed'
+    );
+    const awaitingJoint = isMaternalAwaitingJointDischargeActive(patient);
+    if (hasCompletedEpicrisis || awaitingJoint) {
+      const crib = patient.clinicalCrib;
+      const cribName = crib?.patientName?.trim() || '';
+      const cribDv = crib?.dischargeVerification;
+      const cribEpisodeMatches =
+        !cribDv?.encounterId ||
+        !crib?.clinicalEpisodeId ||
+        cribDv.encounterId === crib.clinicalEpisodeId;
+      const cribBothConfirmed = Boolean(
+        cribName &&
+        cribEpisodeMatches &&
+        cribDv?.medicalEpicrisis === 'confirmed' &&
+        cribDv?.nursingEpicrisis === 'confirmed'
+      );
       completedEloisaDischarges.push({
         bedId,
         bedName,
         patientName,
         rut,
-        registeredAt: dv.registeredAt,
+        ...(hasCompletedEpicrisis && dv?.registeredAt ? { registeredAt: dv.registeredAt } : {}),
+        ...(cribName
+          ? {
+              clinicalCribName: cribName,
+              clinicalCribBothEpicrisisConfirmed: cribBothConfirmed,
+              clinicalCribPendingEpicrisis: !cribBothConfirmed,
+            }
+          : {}),
+        ...(awaitingJoint ? { awaitingJointRnDischarge: true } : {}),
       });
     }
 
