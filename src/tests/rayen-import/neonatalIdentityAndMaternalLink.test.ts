@@ -372,4 +372,61 @@ describe('neonatal identity policy and maternal linkage (PR 1)', () => {
     });
     expect(findPatientErasures(current, saved)).toEqual([]);
   });
+
+  it('clears a stored invalid folio on a nested crib when Eloísa later sends an empty RUN or maternal RUN', () => {
+    const mother = encounter({ run: '100001314', firstGivenName: 'Ana', firstFamilyName: 'Perez' });
+    const childEmptyRun = { ...newborn(), run: '' };
+    const current = recordWith(mother, childEmptyRun);
+    current.beds.H5C1.clinicalCrib = {
+      ...current.beds.H5C1.clinicalCrib!,
+      rut: '790.695-3',
+      documentType: 'RUT',
+      identityStatus: 'official',
+    };
+
+    const synced = sync(current, [mother, childEmptyRun]);
+    expect(synced.record.beds.H5C1.clinicalCrib).toMatchObject({
+      rut: '',
+      identityStatus: 'provisional',
+    });
+  });
+
+  it('backfills and refreshes maternalName on an existing reviewed crib during an ordinary sync', () => {
+    const mother = encounter({
+      run: '100001314',
+      firstGivenName: 'Ana',
+      firstFamilyName: 'Perez',
+      secondFamilyName: 'Soto',
+    });
+    const child = { ...newborn(), run: mother.run };
+    const current = recordWith(mother, child);
+    current.beds.H5C1.clinicalCrib = {
+      ...current.beds.H5C1.clinicalCrib!,
+      rut: '',
+      identityStatus: 'provisional',
+      neonatalMaternalRut: '10.000.131-4',
+      neonatalPlacementDecision: {
+        clinicalEpisodeId: child.encounterId,
+        kind: 'mother',
+        bedId: 'H5C1',
+        parentEpisodeId: mother.encounterId,
+        effectiveAt: REVIEWED_AT,
+        reviewedAt: REVIEWED_AT,
+        reviewedBy: 'Nurse',
+        sourcePlacementKey: 'H5C1:cuna',
+        sourceRun: mother.run,
+        sourceRunIsMaternal: true,
+        maternalRut: '10.000.131-4',
+      },
+    };
+
+    const first = sync(current, [mother, child]);
+    expect(first.record.beds.H5C1.clinicalCrib?.neonatalPlacementDecision?.maternalName).toBe(
+      'Ana Perez Soto'
+    );
+
+    const second = sync(first.record, [mother, child]);
+    expect(second.diff.updates).toHaveLength(0);
+    expect(second.diff.conflicts).toHaveLength(0);
+  });
 });

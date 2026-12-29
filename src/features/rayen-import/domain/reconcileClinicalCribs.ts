@@ -14,7 +14,11 @@ import {
   clinicalCribDocumentIdentity,
   withClinicalCribDefaults,
 } from './clinicalCribPlacementPolicy';
-import { hasRegisteredNeonatalDocument, resolveNeonatalNameFields } from './neonatalIdentityPolicy';
+import {
+  hasRegisteredNeonatalDocument,
+  resolveNeonatalNameFields,
+  resolvePreservedNeonatalOwnDocument,
+} from './neonatalIdentityPolicy';
 
 interface CurrentClinicalCribRef {
   parentBedId: string;
@@ -25,19 +29,22 @@ const preserveExistingCribIdentity = (
   current: PatientData,
   incoming: PatientData,
   options: {
+    sourceRun: string;
     usesMaternalRun: boolean;
     unusableSourceRun: boolean;
     confirmedMotherName?: string;
   }
 ): PatientData => {
   const named = resolveNeonatalNameFields(current, incoming, options);
+  const preservedDocument = resolvePreservedNeonatalOwnDocument(current, options.sourceRun, {
+    provenMaternalRun: options.usesMaternalRun,
+    unusableRun: options.unusableSourceRun,
+  });
   return {
     ...named,
-    rut: current.rut,
-    documentType: current.documentType,
-    identityStatus: hasRegisteredNeonatalDocument(current, { allowLegacyPassportShape: true })
-      ? (current.identityStatus ?? 'official')
-      : 'provisional',
+    rut: preservedDocument.rut,
+    documentType: preservedDocument.documentType,
+    identityStatus: preservedDocument.identityStatus,
   };
 };
 
@@ -128,6 +135,7 @@ const resolveCribIdentity = (
   const unusableSourceRun =
     !usesMaternalRun && !hasRegisteredNeonatalDocument(rawIncomingCrib) && Boolean(encounter.run);
   const nameOptions = {
+    sourceRun: encounter.run,
     usesMaternalRun: Boolean(usesMaternalRun),
     unusableSourceRun,
     confirmedMotherName: associatedMotherName,

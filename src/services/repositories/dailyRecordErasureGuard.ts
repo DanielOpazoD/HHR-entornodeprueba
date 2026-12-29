@@ -58,7 +58,13 @@ const patientNameIdentity = (patient: PatientData): string =>
 const sameRelocatedEpisode = (left: PatientData, right: PatientData): boolean => {
   const leftEpisode = resolveAccreditedClinicalEpisodeId(left);
   const rightEpisode = resolveAccreditedClinicalEpisodeId(right);
-  if (leftEpisode && rightEpisode) return leftEpisode === rightEpisode;
+  if (leftEpisode && rightEpisode) {
+    return (
+      leftEpisode === rightEpisode ||
+      isManualEpisodeSourceAdoption(left, right, leftEpisode, rightEpisode) ||
+      isManualEpisodeSourceAdoption(right, left, rightEpisode, leftEpisode)
+    );
+  }
 
   if (left.documentType && right.documentType && left.documentType !== right.documentType)
     return false;

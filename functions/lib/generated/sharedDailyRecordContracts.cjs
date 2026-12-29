@@ -362,7 +362,9 @@ var patientNameIdentity = (patient) => removeAccents(scalar(patient.patientName)
 var sameRelocatedEpisode = (left, right) => {
   const leftEpisode = resolveAccreditedClinicalEpisodeId(left);
   const rightEpisode = resolveAccreditedClinicalEpisodeId(right);
-  if (leftEpisode && rightEpisode) return leftEpisode === rightEpisode;
+  if (leftEpisode && rightEpisode) {
+    return leftEpisode === rightEpisode || isManualEpisodeSourceAdoption(left, right, leftEpisode, rightEpisode) || isManualEpisodeSourceAdoption(right, left, rightEpisode, leftEpisode);
+  }
   if (left.documentType && right.documentType && left.documentType !== right.documentType)
     return false;
   return documentIdentity(left) === documentIdentity(right) && patientNameIdentity(left) === patientNameIdentity(right) && scalar(left.firstSeenDate || left.admissionDate) === scalar(right.firstSeenDate || right.admissionDate) && scalar(left.admissionTime) === scalar(right.admissionTime);

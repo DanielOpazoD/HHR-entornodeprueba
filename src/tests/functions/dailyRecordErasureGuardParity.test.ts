@@ -229,6 +229,47 @@ const fixtures: { name: string; remote: DailyRecord; local: DailyRecord }[] = [
       } as never,
     }),
   },
+  {
+    name: 'manual ep_ crib adoption across beds when mother relocates in the same sync is allowed on client and server',
+    remote: record({
+      H5C1: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'RN de Madre Uno',
+          rut: '',
+          clinicalEpisodeId: 'ep_manual_rn_2',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+        },
+      } as never,
+    }),
+    local: record({
+      R3: {
+        patientName: 'Madre Uno',
+        rut: '10.000.131-4',
+        clinicalEpisodeId: '5001',
+        clinicalCrib: {
+          patientName: 'Rn De Madre Uno',
+          rut: '',
+          clinicalEpisodeId: '987655',
+          bedMode: 'Cuna',
+          admissionDate: '2026-07-22',
+          neonatalPlacementDecision: {
+            clinicalEpisodeId: '987655',
+            kind: 'mother',
+            bedId: 'R3',
+            parentEpisodeId: '5001',
+            adoptedManualEpisodeId: 'ep_manual_rn_2',
+            effectiveAt: '2026-07-22T12:00:00-06:00',
+            reviewedAt: '2026-07-22T12:00:00-06:00',
+            reviewedBy: 'Nurse',
+          },
+        },
+      } as never,
+    }),
+  },
 ];
 
 describe('findPatientErasures client/server parity', () => {
