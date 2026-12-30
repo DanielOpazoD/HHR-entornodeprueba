@@ -140,6 +140,10 @@ describe('ClinicalLibraryDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver a la biblioteca' }));
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.getByTestId('library-document-consentimiento-informado')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Carátula de sobre de traslado' }));
+    expect(await screen.findByTestId('library-tool-transfer-cover')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('can start directly inside a tool', async () => {

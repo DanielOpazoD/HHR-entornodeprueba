@@ -65,12 +65,19 @@ const LibraryToolRow: React.FC<{
       </button>
     )}
     {!flat && (
-      <span
-        aria-hidden="true"
-        className="inline-flex size-9 shrink-0 items-center justify-center text-slate-300 transition-colors group-hover:text-medical-600"
+      <button
+        type="button"
+        onClick={() => onOpen(entry.id)}
+        aria-label={`Abrir ${entry.title}`}
+        title={`Abrir ${entry.title}`}
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          'size-8 shrink-0 text-slate-300 group-hover:text-medical-600 hover:text-medical-700'
+        )}
       >
-        <ChevronRight size={15} />
-      </span>
+        <ChevronRight size={15} aria-hidden="true" />
+      </button>
     )}
   </li>
 );
