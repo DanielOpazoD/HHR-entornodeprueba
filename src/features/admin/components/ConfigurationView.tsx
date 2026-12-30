@@ -18,9 +18,14 @@ import { SettingsTableTab } from '@/features/admin/components/SettingsModalTabs'
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
 import { VitalSignsVisualRangesSettings } from './VitalSignsVisualRangesSettings';
 import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
-import { EloisaExtensionPolicyPanel } from './EloisaExtensionPolicyPanel';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
+
+const EloisaExtensionPolicyPanel = React.lazy(() =>
+  import('./EloisaExtensionPolicyPanel').then(mod => ({
+    default: mod.EloisaExtensionPolicyPanel,
+  }))
+);
 
 interface ConfigurationViewProps {
   /** Optional embedded content for Recetas (QR/PIN), injected from app-shell to preserve feature boundaries. */
@@ -172,7 +177,15 @@ export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
                 id: 'ELOISA_EXTENSION',
                 label: 'Extensión Eloísa',
                 icon: Puzzle,
-                content: <EloisaExtensionPolicyPanel />,
+                content: (
+                  <Suspense
+                    fallback={
+                      <p className="p-4 text-xs text-slate-500">Cargando política de extensión…</p>
+                    }
+                  >
+                    <EloisaExtensionPolicyPanel />
+                  </Suspense>
+                ),
               },
             ]
           : []),
