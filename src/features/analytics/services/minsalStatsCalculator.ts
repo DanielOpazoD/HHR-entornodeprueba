@@ -93,6 +93,7 @@ export function generateDailyTrend(
         tasaOcupacion: 0,
         egresos: totals?.egresos ?? 0,
         fallecidos: totals?.fallecidos ?? 0,
+        hasCensusRecord: false,
       };
     });
 }

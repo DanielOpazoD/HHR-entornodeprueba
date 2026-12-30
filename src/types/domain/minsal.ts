@@ -112,4 +112,6 @@ export interface DailyStatsSnapshot {
   egresos: number;
   fallecidos: number;
   tasaOcupacion: number;
+  /** False when the date carries corrected exits without an underlying daily census record. */
+  hasCensusRecord?: boolean;
 }

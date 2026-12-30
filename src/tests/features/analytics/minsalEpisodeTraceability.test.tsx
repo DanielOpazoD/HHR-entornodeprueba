@@ -894,6 +894,7 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
         tasaOcupacion: 0,
         egresos: 1,
         fallecidos: 0,
+        hasCensusRecord: false,
       },
     ]);
 

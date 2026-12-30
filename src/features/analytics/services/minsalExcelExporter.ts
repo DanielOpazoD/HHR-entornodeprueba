@@ -187,12 +187,13 @@ export async function exportMinsalToExcel(
   addHeader(trendSheet, trendHeaders, 'FF22C55E');
 
   trendData.forEach(day => {
+    const missingCensus = day.hasCensusRecord === false;
     trendSheet.addRow([
       day.date,
-      day.ocupadas,
-      day.disponibles,
-      day.bloqueadas,
-      day.tasaOcupacion,
+      missingCensus ? '' : day.ocupadas,
+      missingCensus ? '' : day.disponibles,
+      missingCensus ? '' : day.bloqueadas,
+      missingCensus ? '' : day.tasaOcupacion,
       day.egresos,
       day.fallecidos,
     ]);

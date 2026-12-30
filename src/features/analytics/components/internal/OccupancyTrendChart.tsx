@@ -69,7 +69,8 @@ const OccupancyTooltip: React.FC<OccupancyTooltipProps> = ({ active, payload, la
 
 export const OccupancyTrendChart: React.FC<OccupancyTrendChartProps> = ({ data }) => {
   const copy = resolveAnalyticsPresentationCopy();
-  if (data.length === 0) {
+  const recordedDays = data.filter(d => d.hasCensusRecord !== false);
+  if (recordedDays.length === 0) {
     return (
       <div className="h-64 flex items-center justify-center text-slate-400">
         No hay datos de tendencia para el período seleccionado.
@@ -78,13 +79,14 @@ export const OccupancyTrendChart: React.FC<OccupancyTrendChartProps> = ({ data }
   }
 
   // Format date for display in Chilean format (DD-MM-YYYY)
-  const formattedData = data.map(d => ({
+  const formattedData = recordedDays.map(d => ({
     ...d,
     displayDate: formatDateDDMMYYYY(d.date),
   }));
 
-  // Calculate average occupancy
-  const avgOccupancy = data.reduce((sum, d) => sum + d.tasaOcupacion, 0) / data.length;
+  // Calculate average occupancy over days with an actual census record
+  const avgOccupancy =
+    recordedDays.reduce((sum, d) => sum + d.tasaOcupacion, 0) / recordedDays.length;
 
   return (
     <div className="h-72">
