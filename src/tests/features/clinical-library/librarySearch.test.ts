@@ -51,8 +51,9 @@ describe('library search', () => {
   it('filters by category and query together', () => {
     const tools = filterLibraryEntries(CLINICAL_LIBRARY_ENTRIES, { query: '', category: 'tools' });
     expect(tools.every(entry => entry.kind === 'tool')).toBe(true);
-    expect(tools).toHaveLength(6);
-    expect(tools.map(tool => tool.id)).toContain('clinical-checklists');
+    expect(tools).toHaveLength(5);
+    expect(tools.map(tool => tool.id)).toContain('transfer-cover');
+    expect(tools.map(tool => tool.id)).not.toContain('clinical-checklists');
     expect(tools.map(tool => tool.id)).not.toContain('medif');
 
     const noradrenaline = filterLibraryEntries(CLINICAL_LIBRARY_ENTRIES, {

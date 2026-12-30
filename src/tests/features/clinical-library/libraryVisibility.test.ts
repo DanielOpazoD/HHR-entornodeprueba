@@ -23,9 +23,10 @@ import {
 import { SCORE_DEFINITIONS } from '@/features/clinical-library/domain/scoreDefinitions';
 
 describe('clinical library visibility contract', () => {
-  it('stays in exact lockstep with the canonical catalog (24 entries) and scores (9)', () => {
+  it('stays in exact lockstep with the canonical catalog (23 entries) and scores (9)', () => {
     expect(CLINICAL_LIBRARY_ENTRY_IDS).toEqual(CLINICAL_LIBRARY_ENTRIES.map(entry => entry.id));
-    expect(CLINICAL_LIBRARY_ENTRY_IDS).toHaveLength(24);
+    expect(CLINICAL_LIBRARY_ENTRY_IDS).toHaveLength(23);
+    expect(CLINICAL_LIBRARY_ENTRY_IDS).not.toContain('clinical-checklists');
     expect(CLINICAL_SCORE_IDS).toEqual(SCORE_DEFINITIONS.map(score => score.id));
     expect(CLINICAL_SCORE_IDS).toHaveLength(9);
     for (const score of SCORE_DEFINITIONS) {
@@ -57,7 +58,7 @@ describe('clinical library visibility contract', () => {
     const decoded = decodeClinicalLibraryVisibility({
       schemaVersion: CLINICAL_LIBRARY_VISIBILITY_SCHEMA_VERSION,
       revision: 3,
-      hiddenEntryIds: ['scores', 'medif-latam', 'future-document-v2'],
+      hiddenEntryIds: ['scores', 'clinical-checklists', 'medif-latam', 'future-document-v2'],
       hiddenScoreIds: ['wells-pe', 'news2', 'future-score-v2'],
       updatedAt: { seconds: 1 },
       updatedByUid: 'user_admin',
@@ -166,7 +167,7 @@ describe('clinical library visibility contract', () => {
       visibility
     );
     expect(visibleDocs.map(entry => entry.id)).not.toContain('medif-latam');
-    expect(visibleDocs).toHaveLength(19);
+    expect(visibleDocs).toHaveLength(18);
 
     const visibleIcu = filterVisibleLibraryEntries(getLibraryEntriesForMode('icu'), visibility);
     expect(visibleIcu.map(entry => entry.id)).toEqual(['critical-medications', 'dosing', 'scores']);

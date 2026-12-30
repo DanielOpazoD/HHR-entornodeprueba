@@ -116,6 +116,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const activeFormIdRef = useRef(activeFormId);
   const activeToolBlockedRef = useRef(false);
   const activeFormBlockedRef = useRef(false);
+  const lastOpenedRowRef = useRef<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -227,7 +228,6 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
       }
       if (
         (effectiveActiveToolId === 'medif' ||
-          effectiveActiveToolId === 'clinical-checklists' ||
           effectiveActiveToolId === 'transfer-cover' ||
           isPharmacyTool ||
           isGlycemiaTool ||
@@ -343,10 +343,23 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
 
   useEffect(() => {
     if (isMinimized) return;
-    (effectiveActiveToolId || effectiveActiveFormId || isShowingSettings || isIcuMode
-      ? drawerRef.current
-      : searchRef.current
-    )?.focus();
+    if (effectiveActiveToolId || effectiveActiveFormId || isShowingSettings) {
+      drawerRef.current?.focus();
+      return;
+    }
+    const lastId = lastOpenedRowRef.current;
+    if (lastId && drawerRef.current) {
+      lastOpenedRowRef.current = null;
+      const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(lastId) : lastId;
+      const rowTarget = drawerRef.current.querySelector<HTMLElement>(
+        `[data-testid="library-document-${escapedId}"] button, [data-testid="library-tool-${escapedId}"]`
+      );
+      if (rowTarget) {
+        rowTarget.focus();
+        return;
+      }
+    }
+    (isIcuMode ? drawerRef.current : searchRef.current)?.focus();
   }, [effectiveActiveToolId, effectiveActiveFormId, isIcuMode, isMinimized, isShowingSettings]);
 
   const activeTool = effectiveActiveToolId ? TOOL_REGISTRY[effectiveActiveToolId] : null;
@@ -431,28 +444,24 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           >
             <ExitConfirmation
               title={
-                effectiveActiveToolId === 'clinical-checklists'
-                  ? '¿Salir de la plantilla?'
-                  : effectiveActiveToolId === 'transfer-cover'
-                    ? '¿Salir de la carátula de traslado?'
-                    : isPharmacyTool
-                      ? '¿Salir del acta de farmacia?'
-                      : isGlycemiaTool
-                        ? '¿Salir de la planilla de glicemia?'
-                        : effectiveActiveFormId
-                          ? '¿Salir del formulario?'
-                          : undefined
+                effectiveActiveToolId === 'transfer-cover'
+                  ? '¿Salir de la carátula de traslado?'
+                  : isPharmacyTool
+                    ? '¿Salir del acta de farmacia?'
+                    : isGlycemiaTool
+                      ? '¿Salir de la planilla de glicemia?'
+                      : effectiveActiveFormId
+                        ? '¿Salir del formulario?'
+                        : undefined
               }
               message={
-                effectiveActiveToolId === 'clinical-checklists'
-                  ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
-                  : effectiveActiveToolId === 'transfer-cover'
-                    ? 'Los datos ingresados en esta carátula se descartarán. Puedes imprimirla antes de salir.'
-                    : isPharmacyTool
-                      ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
-                      : isGlycemiaTool
-                        ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
-                        : undefined
+                effectiveActiveToolId === 'transfer-cover'
+                  ? 'Los datos ingresados en esta carátula se descartarán. Puedes imprimirla antes de salir.'
+                  : isPharmacyTool
+                    ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
+                    : isGlycemiaTool
+                      ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
+                      : undefined
               }
               onCancel={cancelExit}
               onConfirm={() => {
@@ -468,13 +477,13 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           </React.Suspense>
         )}
         {!activeTool && !effectiveActiveFormId && !isShowingSettings && (
-          <header className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-3">
+          <header className="shrink-0 border-b border-slate-200/90 bg-white px-4 pb-2.5 pt-3">
             <div className="flex items-center gap-2">
-              <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-medical-50 text-medical-700">
+              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-medical-50 text-medical-700">
                 {isIcuMode ? (
-                  <Activity size={18} aria-hidden="true" />
+                  <Activity size={16} aria-hidden="true" />
                 ) : (
-                  <FolderOpen size={18} aria-hidden="true" />
+                  <FolderOpen size={16} aria-hidden="true" />
                 )}
               </span>
               <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-slate-800">
@@ -515,10 +524,10 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                     type="search"
                     value={query}
                     onChange={event => setQuery(event.target.value)}
-                    placeholder="Buscar"
+                    placeholder="Buscar documento…"
                     aria-label="Buscar en documentos y herramientas"
                     autoComplete="off"
-                    className="hhr-field appearance-none pl-8 pr-12 [&::-webkit-search-cancel-button]:hidden"
+                    className="hhr-field appearance-none pl-8 pr-10 [&::-webkit-search-cancel-button]:hidden"
                   />
                   {query && (
                     <button
@@ -538,11 +547,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                     </button>
                   )}
                 </div>
-                <div
-                  className="mt-2 flex gap-1 overflow-x-auto pb-0.5"
-                  role="group"
-                  aria-label="Categorías"
-                >
+                <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Categorías">
                   {chips.map(chip => (
                     <button
                       key={chip.id}
@@ -550,15 +555,15 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                       aria-pressed={effectiveDocumentFilter === chip.id}
                       onClick={() => setDocumentFilter(chip.id)}
                       className={clsx(
-                        buttonClassName('ghost', 'sm', 'shrink-0'),
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500',
                         effectiveDocumentFilter === chip.id
                           ? 'border-medical-200 bg-medical-50 text-medical-800'
-                          : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                          : 'border-transparent bg-slate-100/70 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                       )}
                     >
                       {chip.isFavorites && (
                         <Star
-                          size={12}
+                          size={11}
                           aria-hidden="true"
                           className={
                             effectiveDocumentFilter === 'favorites' || visibleFavoriteCount > 0
@@ -720,6 +725,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 }
                 onOpenTool={toolId => {
                   if (!isLibraryEntryVisible(toolId, libraryVisibility.snapshot)) return;
+                  lastOpenedRowRef.current = toolId;
                   setEvictionNotice(null);
                   setActiveToolId(toolId);
                 }}
@@ -729,6 +735,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 }}
                 onFillDocument={entry => {
                   if (!isLibraryEntryVisible(entry.id, libraryVisibility.snapshot)) return;
+                  lastOpenedRowRef.current = entry.id;
                   setEvictionNotice(null);
                   setMedifDirty(false);
                   if (entry.editorId === 'medif') setActiveToolId('medif');

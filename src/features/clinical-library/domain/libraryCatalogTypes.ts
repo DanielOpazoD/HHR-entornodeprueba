@@ -40,17 +40,14 @@ export interface LibraryDocumentEntry {
   sizeKb: number;
   keywords: string[];
   source?: string;
-  /** Keep the original download/print action alongside its interactive editor. */
+  /** Keep the original print/blank-template action alongside its interactive editor. */
   editorId?:
     ClinicalFormId | 'medif' | 'pharmacy-return' | 'pharmacy-disposal' | 'registro-glicemia';
-  /** Expose a direct PDF download button in addition to print and interactive autofill. */
-  downloadable?: boolean;
 }
 
 export const LIBRARY_TOOL_IDS = [
   'medif',
   'transfer-cover',
-  'clinical-checklists',
   'critical-medications',
   'infusion',
   'dosing',

@@ -34,7 +34,6 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
     sizeKb: 69,
     keywords: ['DIAT', 'ACHS', 'accidente laboral', 'trayecto', 'uso interno', 'trabajador'],
     source: 'Asociación Chilena de Seguridad (ACHS)',
-    downloadable: true,
   },
   {
     kind: 'document',
@@ -262,7 +261,6 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
     kind: 'document',
     id: 'pauta-braden-lpp',
     editorId: 'pauta-braden-lpp',
-    downloadable: true,
     category: 'forms',
     title: 'Pauta Braden adulto / Braden Q pediátrico (LPP · NT 234)',
     description:
@@ -333,7 +331,6 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
       'automonitoreo',
     ],
     source: HHR_SOURCE,
-    downloadable: true,
   },
   {
     kind: 'document',
@@ -365,14 +362,6 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
 ];
 
 const TOOLS: ReadonlyArray<LibraryToolEntry> = [
-  {
-    kind: 'tool',
-    id: 'clinical-checklists',
-    category: 'tools',
-    title: 'Pautas clínicas',
-    description: 'Verificar e imprimir una pauta o escala Braden aplicada en Eloísa.',
-    keywords: ['IAAS', 'supervisión', 'evolución', 'código', 'Braden', 'LPP'],
-  },
   {
     kind: 'tool',
     id: 'transfer-cover',

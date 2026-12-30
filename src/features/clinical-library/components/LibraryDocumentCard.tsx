@@ -1,17 +1,8 @@
 import React from 'react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { Download, FilePenLine, FileText, Image, Printer, Star } from 'lucide-react';
-import type { LibraryDocumentEntry, LibraryDocumentFormat } from '../domain/libraryCatalogTypes';
+import { Printer, Star } from 'lucide-react';
+import type { LibraryDocumentEntry } from '../domain/libraryCatalogTypes';
 import { toLibraryDocumentHref } from '../services/libraryDocumentActions';
-import { documentFormatLabel } from '../controllers/libraryPresentation';
-
-const FORMAT_ICONS: Readonly<Record<LibraryDocumentFormat, React.ReactNode>> = {
-  pdf: <FileText size={16} aria-hidden="true" />,
-  docx: <FileText size={16} aria-hidden="true" />,
-  image: <Image size={16} aria-hidden="true" />,
-};
-
-const ACTION_CLASS = buttonClassName('ghost', 'sm', 'shrink-0');
 
 interface LibraryDocumentCardProps {
   entry: LibraryDocumentEntry;
@@ -21,7 +12,11 @@ interface LibraryDocumentCardProps {
   onToggleFavorite?: (entryId: string) => void;
 }
 
-/** Fila plana: título completo, formato junto a él y una acción explícita. */
+/**
+ * Fila compacta y minimalista: clic directo en el documento abre el editor;
+ * a la derecha solo quedan favorito (★) y el único botón de impresora (🖨️)
+ * para imprimir el PDF en blanco o descargar la plantilla Word original.
+ */
 export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
   entry,
   onPrint,
@@ -31,69 +26,36 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
 }) => (
   <li
     data-testid={`library-document-${entry.id}`}
-    className="flex min-h-11 items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-slate-50 focus-within:bg-slate-50"
+    className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 py-0.5 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40"
   >
-    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500">
-      {FORMAT_ICONS[entry.format]}
-    </span>
-    <div className="min-w-0 flex-1">
-      <p
-        className="break-words text-[13px] font-medium leading-snug text-slate-800"
-        title={entry.title}
-      >
-        {entry.title}
-      </p>
-      <p className="mt-0.5 text-xs text-slate-500">
-        {documentFormatLabel(entry.format, entry.pages)}
-      </p>
-    </div>
-    {entry.editorId && onFill && (
+    {entry.editorId && onFill ? (
       <button
         type="button"
-        className={buttonClassName('outline', 'sm', 'shrink-0')}
         onClick={() => onFill(entry)}
         aria-label={`Completar ${entry.title}`}
-        title="Completar formulario"
+        title="Abrir formulario"
+        className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
       >
-        <FilePenLine size={16} aria-hidden="true" />
-        <span>Completar</span>
-      </button>
-    )}
-    {entry.format === 'docx' ? (
-      <a
-        href={toLibraryDocumentHref(entry.url)}
-        download
-        aria-label={`Descargar ${entry.title}`}
-        title="Descargar Word"
-        className={ACTION_CLASS}
-      >
-        <Download size={16} aria-hidden="true" />
-        {!entry.editorId && <span>Descargar</span>}
-      </a>
-    ) : (
-      <>
-        {entry.downloadable && (
-          <a
-            href={toLibraryDocumentHref(entry.url)}
-            download
-            aria-label={`Descargar ${entry.title}`}
-            title="Descargar PDF"
-            className={ACTION_CLASS}
-          >
-            <Download size={16} aria-hidden="true" />
-          </a>
+        <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800 group-hover:text-medical-900">
+          {entry.title}
+        </span>
+        {entry.format === 'docx' && (
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-500">
+            Word
+          </span>
         )}
-        <button
-          type="button"
-          onClick={() => onPrint(entry)}
-          aria-label={`Imprimir ${entry.title}`}
-          title="Imprimir"
-          className={ACTION_CLASS}
-        >
-          <Printer size={16} aria-hidden="true" />
-          {!entry.editorId && <span>Imprimir</span>}
-        </button>
-      </>
+      </button>
+    ) : (
+      <div className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-1.5 py-1">
+        <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800">
+          {entry.title}
+        </span>
+        {entry.format === 'docx' && (
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-500">
+            Word
+          </span>
+        )}
+      </div>
     )}
     {onToggleFavorite && (
       <button
@@ -109,11 +71,40 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
           'ghost',
           'icon',
           isFavorite
-            ? 'shrink-0 text-amber-500 hover:text-amber-600'
-            : 'shrink-0 text-slate-300 hover:text-amber-500'
+            ? 'size-8 shrink-0 text-amber-500 hover:text-amber-600'
+            : 'size-8 shrink-0 text-slate-300 hover:text-amber-500'
         )}
       >
-        <Star size={15} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+        <Star size={14} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+      </button>
+    )}
+    {entry.format === 'docx' ? (
+      <a
+        href={toLibraryDocumentHref(entry.url)}
+        download
+        aria-label={`Descargar ${entry.title}`}
+        title="Descargar Word en blanco para imprimir"
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          'size-8 shrink-0 text-slate-400 hover:text-medical-700'
+        )}
+      >
+        <Printer size={15} aria-hidden="true" />
+      </a>
+    ) : (
+      <button
+        type="button"
+        onClick={() => onPrint(entry)}
+        aria-label={`Imprimir ${entry.title}`}
+        title="Imprimir formulario en blanco"
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          'size-8 shrink-0 text-slate-400 hover:text-medical-700'
+        )}
+      >
+        <Printer size={15} aria-hidden="true" />
       </button>
     )}
   </li>
