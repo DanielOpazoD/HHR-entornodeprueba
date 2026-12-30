@@ -113,8 +113,8 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
       const isClinicalToday = classification
         ? classification.isClinicalToday
         : dayDateString === calendarToday;
-      // A selected day that sits before the clinical today is the dangerous "you are
-      // editing a previous day" state — mark it amber.
+      // A selected day before the clinical today uses a calm neutral slate tone (distinct
+      // from today's teal and unselected white pills), paired with CensusStaleDayBanner.
       const isSelectedPast = isSelected && Boolean(classification?.isBeforeClinicalToday);
       const isFutureBlocked = resolveIsFutureDayBlocked({
         selectedYear,
@@ -145,7 +145,7 @@ export const DateStripDayButtons: React.FC<DateStripDayButtonsProps> = ({
                 ? isClinicalToday
                   ? 'bg-teal-50 text-teal-800 font-semibold border-teal-500'
                   : isSelectedPast
-                    ? 'bg-amber-50 text-amber-900 font-semibold border-amber-400'
+                    ? 'bg-slate-200 text-slate-800 font-semibold border-slate-400'
                     : 'bg-slate-800 text-white font-semibold border-slate-800'
                 : [
                     isClinicalToday

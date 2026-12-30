@@ -418,4 +418,23 @@ describe('DateStrip', () => {
     expect(navigateDays).not.toHaveBeenCalled();
     dialog.remove();
   });
+
+  it('uses a neutral slate tone instead of amber when viewing a previous clinical day', () => {
+    render(
+      <DateStrip
+        {...defaultProps}
+        selectedYear={2024}
+        selectedMonth={1}
+        selectedDay={9}
+        currentDateString="2024-02-09"
+        clinicalToday="2024-02-10"
+      />
+    );
+
+    const previousDay = screen.getByRole('button', { name: /9 de febrero de 2024/i });
+    expect(previousDay).toHaveAttribute('aria-pressed', 'true');
+    expect(previousDay).toHaveClass('bg-slate-200', 'text-slate-800', 'border-slate-400');
+    expect(previousDay).not.toHaveClass('bg-amber-50');
+    expect(previousDay).not.toHaveClass('border-amber-400');
+  });
 });

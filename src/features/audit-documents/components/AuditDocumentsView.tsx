@@ -18,7 +18,7 @@ import { AuditDocumentsResultPanel } from './AuditDocumentsResultPanel';
 const DOCUMENT_TYPES: AuditDocumentType[] = ['history', 'pharmacological'];
 
 const dateInputClass =
-  'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus:border-sky-500 focus:outline-none';
+  'min-h-9 rounded-md border border-slate-200 bg-white px-2.5 text-sm tabular-nums text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-50';
 
 const progressText = (progress: AuditDocumentsProgress): string => {
   if (progress.phase === 'listing') {
@@ -72,30 +72,35 @@ export const AuditDocumentsView: React.FC = () => {
     );
 
   return (
-    <div className="mx-auto max-w-[1100px] animate-in fade-in px-4 py-4 duration-700 md:px-6 md:py-6">
-      <header className="mb-6">
-        <div className="mb-2 flex items-center gap-3">
-          <div className="rounded-2xl bg-sky-600 p-2 text-white shadow-lg shadow-sky-100">
-            <FileDown size={20} />
-          </div>
-          <h1 className="font-display text-2xl font-black tracking-tight text-slate-900 md:text-[2rem]">
-            Documentos para auditoría
-          </h1>
-        </div>
-        <p className="max-w-3xl text-sm font-medium leading-snug text-slate-500 md:text-[15px]">
+    <section
+      className="mx-auto max-w-[1040px] px-4 py-4 md:px-6 md:py-5"
+      aria-label="Documentos para auditoría"
+    >
+      <header className="mb-4">
+        <h1 className="text-lg font-semibold text-slate-900">Documentos para auditoría</h1>
+        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
           Descarga en un ZIP los informes oficiales de Eloísa de hasta{' '}
-          {AUDIT_DOCUMENTS_MAX_PATIENTS} pacientes: un PDF por hospitalización, con nombre, RUT y
-          tipo de documento. Necesita Ficha Médico abierta en este computador. Máximo{' '}
-          {AUDIT_DOCUMENTS_MAX_DOCUMENTS} documentos por descarga.
+          {AUDIT_DOCUMENTS_MAX_PATIENTS} pacientes ({AUDIT_DOCUMENTS_MAX_DOCUMENTS} documentos
+          máximo). Requiere Ficha Médico abierta en este computador.
         </p>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-        <section className="rounded-[1.75rem] border border-slate-100 bg-white p-5 shadow-sm">
-          <label htmlFor="audit-documents-ruts" className="text-sm font-bold text-slate-800">
-            RUT de los pacientes
-          </label>
-          <p className="mb-2 text-xs font-medium text-slate-500">
+      <div
+        className={
+          parsed.runs.length > 0 ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : ''
+        }
+      >
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="audit-documents-ruts" className="text-xs font-semibold text-slate-800">
+              RUT de los pacientes
+            </label>
+            <span className="text-xs tabular-nums text-slate-500">
+              {parsed.runs.length} de {AUDIT_DOCUMENTS_MAX_PATIENTS} RUT
+              {parsed.repeated > 0 ? ` · ${parsed.repeated} repetido(s) omitido(s)` : ''}
+            </span>
+          </div>
+          <p className="mb-2 mt-0.5 text-xs text-slate-500">
             Uno por línea o separados por coma. Puedes pegarlos desde una planilla.
           </p>
           <textarea
@@ -103,81 +108,77 @@ export const AuditDocumentsView: React.FC = () => {
             value={rutText}
             onChange={event => setRutText(event.target.value)}
             disabled={running}
-            rows={8}
-            className="w-full rounded-xl border border-slate-200 p-3 font-mono text-sm text-slate-800 focus:border-sky-500 focus:outline-none"
+            rows={6}
+            className="w-full rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-50"
             placeholder={'11.111.111-1\n12345678-5'}
           />
-          <p className="mt-2 text-xs font-semibold text-slate-600">
-            {parsed.runs.length} de {AUDIT_DOCUMENTS_MAX_PATIENTS} RUT
-            {parsed.repeated > 0 ? ` · ${parsed.repeated} repetido(s) omitido(s)` : ''}
-          </p>
           {parsed.invalid.length > 0 && (
-            <p role="alert" className="mt-1 text-xs font-semibold text-rose-700">
+            <p role="alert" className="mt-1.5 text-xs font-medium text-rose-700">
               No son un RUT válido: {parsed.invalid.join(', ')}
             </p>
           )}
 
-          <fieldset className="mt-5">
-            <legend className="text-sm font-bold text-slate-800">Fechas para todos</legend>
-            <p className="mb-2 text-xs font-medium text-slate-500">
-              Incluye las hospitalizaciones que se cruzan con este periodo. Sin fechas, se incluyen
-              todas.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="date"
-                aria-label="Desde (todos)"
-                value={general.dateFrom}
-                disabled={running}
-                onChange={event =>
-                  setGeneral(current => ({ ...current, dateFrom: event.target.value }))
-                }
-                className={dateInputClass}
-              />
-              <span className="text-xs font-semibold text-slate-400">a</span>
-              <input
-                type="date"
-                aria-label="Hasta (todos)"
-                value={general.dateTo}
-                disabled={running}
-                onChange={event =>
-                  setGeneral(current => ({ ...current, dateTo: event.target.value }))
-                }
-                className={dateInputClass}
-              />
-            </div>
-          </fieldset>
-
-          <fieldset className="mt-5">
-            <legend className="text-sm font-bold text-slate-800">Documentos</legend>
-            {DOCUMENT_TYPES.map(type => (
-              <label key={type} className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+          <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            <fieldset>
+              <legend className="text-xs font-semibold text-slate-800">Fechas para todos</legend>
+              <p className="mb-2 mt-0.5 text-xs text-slate-500">
+                Opcional. Sin fechas se incluyen todas las hospitalizaciones.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
                 <input
-                  type="checkbox"
-                  checked={documentTypes.includes(type)}
+                  type="date"
+                  aria-label="Desde (todos)"
+                  value={general.dateFrom}
                   disabled={running}
-                  onChange={() => toggleType(type)}
+                  onChange={event =>
+                    setGeneral(current => ({ ...current, dateFrom: event.target.value }))
+                  }
+                  className={dateInputClass}
                 />
-                {AUDIT_DOCUMENT_TYPE_LABELS[type]}
-              </label>
-            ))}
-          </fieldset>
+                <span className="text-xs text-slate-400">a</span>
+                <input
+                  type="date"
+                  aria-label="Hasta (todos)"
+                  value={general.dateTo}
+                  disabled={running}
+                  onChange={event =>
+                    setGeneral(current => ({ ...current, dateTo: event.target.value }))
+                  }
+                  className={dateInputClass}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="text-xs font-semibold text-slate-800">Documentos</legend>
+              <div className="mt-1.5 space-y-1.5">
+                {DOCUMENT_TYPES.map(type => (
+                  <label key={type} className="flex items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={documentTypes.includes(type)}
+                      disabled={running}
+                      onChange={() => toggleType(type)}
+                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                    />
+                    {AUDIT_DOCUMENT_TYPE_LABELS[type]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
         </section>
 
-        <section className="rounded-[1.75rem] border border-slate-100 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-bold text-slate-800">Fechas por paciente</h2>
-          <p className="mb-3 text-xs font-medium text-slate-500">
-            Opcional. Una fecha vacía usa la de «Fechas para todos».
-          </p>
-          {parsed.runs.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs font-semibold text-slate-500">
-              Los RUT válidos aparecerán aquí.
+        {parsed.runs.length > 0 && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 className="text-xs font-semibold text-slate-800">Fechas por paciente</h2>
+            <p className="mb-3 mt-0.5 text-xs text-slate-500">
+              Opcional. Una fecha vacía usa el rango general.
             </p>
-          ) : (
-            <ul className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
+            <ul className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
               {parsed.runs.map(run => (
                 <li key={run} className="flex flex-wrap items-center gap-2">
-                  <span className="w-28 font-mono text-sm font-semibold text-slate-800">
+                  <span className="w-28 font-mono text-xs font-semibold tabular-nums text-slate-800">
                     {displayRut(run)}
                   </span>
                   <input
@@ -197,44 +198,48 @@ export const AuditDocumentsView: React.FC = () => {
                     className={dateInputClass}
                   />
                   {ranges.invertedRuns.includes(run) && (
-                    <span className="text-xs font-semibold text-rose-700">Fechas invertidas</span>
+                    <span className="text-xs font-medium text-rose-700">Fechas invertidas</span>
                   )}
                 </li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={Boolean(blocker) || running}
           onClick={() => void start(ranges.patients, documentTypes)}
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-xs font-black uppercase tracking-[0.2em] text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="inline-flex min-h-9 items-center gap-2 rounded-md bg-teal-700 px-3.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {running ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
+          {running ? (
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <FileDown size={14} aria-hidden="true" />
+          )}
           Buscar documentos
         </button>
         {running && (
           <button
             type="button"
             onClick={cancel}
-            className="rounded-2xl border border-slate-200 px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="min-h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
           >
             Cancelar
           </button>
         )}
         {progress ? (
-          <p role="status" className="text-sm font-semibold text-slate-600">
+          <p role="status" className="text-xs font-medium text-slate-600">
             {progressText(progress)}
           </p>
         ) : (
-          blocker && <p className="text-sm font-semibold text-slate-500">{blocker}</p>
+          blocker && <p className="text-xs text-slate-500">{blocker}</p>
         )}
       </div>
 
       {result && <AuditDocumentsResultPanel result={result} />}
-    </div>
+    </section>
   );
 };

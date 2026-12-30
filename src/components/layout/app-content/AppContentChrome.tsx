@@ -3,13 +3,16 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
-import { BarChart3 } from 'lucide-react';
+import { Activity, BarChart3, FileDown, FileImage, FileUp } from 'lucide-react';
 import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import {
   CensusOptionsMenu,
   CensusOptionsMenuSection,
 } from '@/components/layout/date-strip/CensusOptionsMenu';
-import { canAccessAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
+import {
+  canAccessAppModuleRoute,
+  canViewPrescriptions,
+} from '@/shared/access/operationalAccessPolicy';
 import {
   shouldRenderBookmarkBar,
   shouldRenderDateStrip,
@@ -114,9 +117,57 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                           onClick={() => React.startTransition(() => ui.setCurrentModule('CUDYR'))}
                           className="flex items-center gap-2 rounded-md text-teal-800"
                         >
-                          <BarChart3 size={14} />
+                          <BarChart3 size={14} aria-hidden="true" />
                           CUDYR · control diario
                         </button>
+                      )}
+                      {canAccessAppModuleRoute({ role: auth.role, module: 'AUDIT_DOCUMENTS' }) && (
+                        <button
+                          type="button"
+                          data-census-menu-action
+                          onPointerEnter={() => onPrefetchModule?.('AUDIT_DOCUMENTS')}
+                          onFocus={() => onPrefetchModule?.('AUDIT_DOCUMENTS')}
+                          onClick={() =>
+                            React.startTransition(() => ui.setCurrentModule('AUDIT_DOCUMENTS'))
+                          }
+                          className="flex items-center gap-2 rounded-md text-slate-700"
+                        >
+                          <FileDown size={14} aria-hidden="true" />
+                          Documentos para auditoría
+                        </button>
+                      )}
+                    </CensusOptionsMenuSection>
+                    <CensusOptionsMenuSection title="Herramientas clínicas">
+                      {onOpenIcu && (
+                        <button
+                          type="button"
+                          data-census-menu-action
+                          onClick={onOpenIcu}
+                          className="flex items-center gap-2 rounded-md text-slate-700"
+                        >
+                          <Activity size={14} aria-hidden="true" />
+                          Calculadoras y apoyo UCI
+                        </button>
+                      )}
+                      {canViewPrescriptions(auth.role) && (
+                        <a
+                          href="/documentos/pendientes"
+                          data-census-menu-action
+                          className="flex items-center gap-2 rounded-md text-slate-700"
+                        >
+                          <FileUp size={14} aria-hidden="true" />
+                          Pendientes Eloísa
+                        </a>
+                      )}
+                      {canViewPrescriptions(auth.role) && (
+                        <a
+                          href="/recetas/visor"
+                          data-census-menu-action
+                          className="flex items-center gap-2 rounded-md text-slate-700"
+                        >
+                          <FileImage size={14} aria-hidden="true" />
+                          Recetas
+                        </a>
                       )}
                     </CensusOptionsMenuSection>
                     <CensusOptionsMenuSection title="Herramientas del día">
