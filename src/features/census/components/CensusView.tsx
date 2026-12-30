@@ -18,8 +18,6 @@ interface CensusViewProps {
   selectedDay: number;
   selectedMonth: number;
   currentDateString: string;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   onOpenCensusDate?: (date: string) => void;
   renderMedicalHandoffAction?: RenderCensusMedicalHandoffAction;
   readOnly?: boolean;
@@ -30,8 +28,6 @@ export const CensusView: React.FC<CensusViewProps> = ({
   selectedDay,
   selectedMonth,
   currentDateString,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   onOpenCensusDate: _onOpenCensusDate,
   renderMedicalHandoffAction,
   readOnly = false,
@@ -41,8 +37,6 @@ export const CensusView: React.FC<CensusViewProps> = ({
     selectedDay,
     selectedMonth,
     currentDateString,
-    showBedManagerModal,
-    onCloseBedManagerModal,
     renderMedicalHandoffAction,
     readOnly,
     accessProfile,

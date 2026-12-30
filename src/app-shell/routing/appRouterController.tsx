@@ -50,8 +50,6 @@ export interface CoreModuleRouteRenderParams {
   selectedDay: number;
   selectedMonth: number;
   currentDateString: string;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   onOpenCensusDate?: (date: string) => void;
   resolveReadOnly: (module: ModuleType) => boolean;
   censusAccessProfile: AppRouterResolvedContext['censusAccessProfile'];
@@ -140,8 +138,6 @@ export const CORE_MODULE_ROUTE_DEFINITIONS: readonly CoreModuleRouteDefinition[]
       selectedDay,
       selectedMonth,
       currentDateString,
-      showBedManagerModal,
-      onCloseBedManagerModal,
       onOpenCensusDate,
       resolveReadOnly,
       censusAccessProfile,
@@ -151,8 +147,6 @@ export const CORE_MODULE_ROUTE_DEFINITIONS: readonly CoreModuleRouteDefinition[]
         selectedDay={selectedDay}
         selectedMonth={selectedMonth}
         currentDateString={currentDateString}
-        showBedManagerModal={showBedManagerModal}
-        onCloseBedManagerModal={onCloseBedManagerModal}
         onOpenCensusDate={onOpenCensusDate}
         canOpenMedicalHandoffSpreadsheet={canOpenMedicalHandoff}
         readOnly={resolveReadOnly('CENSUS')}

@@ -215,7 +215,6 @@ export const createMockUIState = (overrides: Partial<UseUIStateReturn> = {}): Us
   setCurrentModule: vi.fn(),
   censusViewMode: 'REGISTER',
   setCensusViewMode: vi.fn(),
-  bedManagerModal: createMockModal(),
   patientSearchModal: createMockModal(),
   selectedShift: 'day',
   setSelectedShift: vi.fn(),

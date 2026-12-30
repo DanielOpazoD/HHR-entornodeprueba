@@ -9,8 +9,8 @@
  * @example
  * ```tsx
  * // Simple modal (no data)
- * const bedManagerModal = useModal();
- * <BedManagerModal isOpen={bedManagerModal.isOpen} onClose={bedManagerModal.close} />
+ * const patientSearchModal = useModal();
+ * <GlobalPatientSearchModal isOpen={patientSearchModal.isOpen} onClose={patientSearchModal.close} />
  *
  * // Modal with data
  * const dischargeModal = useModal<PatientData>();

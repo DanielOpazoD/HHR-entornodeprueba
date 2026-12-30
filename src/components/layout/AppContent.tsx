@@ -9,7 +9,6 @@ import type { ModuleType } from '@/constants/navigationConfig';
 
 const resolveModuleTheme = (mod: ModuleType): 'census' | 'nursing-handoff' =>
   mod === 'NURSING_HANDOFF' || mod === 'CUDYR' ? 'nursing-handoff' : 'census';
-import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentOverlayViews } from '@/components/layout/app-content/AppContentOverlays';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -34,7 +33,7 @@ interface AppContentProps {
   renderModuleRouter?: (ui: UseUIStateReturn, shell: AppRouterShellState) => React.ReactNode;
   overlayViews?: AppContentOverlayViews;
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
-  renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  renderCensusTrailingActions?: () => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
   renderReminderBadge?: () => React.ReactNode;
   loadReminderCenterProvider?: () => Promise<React.ComponentType<{ children: React.ReactNode }>>;

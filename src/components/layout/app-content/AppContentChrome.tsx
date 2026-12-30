@@ -4,11 +4,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
 import { BarChart3 } from 'lucide-react';
-import {
-  CensusToolbarMenuTargetContext,
-  CensusToolbarMenuViewsTargetContext,
-} from '@/context/CensusToolbarMenuTargetContext';
-import { useOptionalDailyRecordBeds } from '@/context/DailyRecordContext';
+import { CensusToolbarMenuTargetContext } from '@/context/CensusToolbarMenuTargetContext';
 import {
   CensusOptionsMenu,
   CensusOptionsMenuSection,
@@ -22,25 +18,11 @@ import {
   buildAppRouterShellState,
   buildDateStripProps,
   buildNavbarProps,
-  buildCensusQuickActionPatientsFromBeds,
 } from '@/components/layout/app-content/appContentChromeController';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import type { AppRouterShellState } from '@/components/layout/app-content/appRouterShellState';
 import type { AppContentRuntime } from '@/components/layout/app-content/useAppContentRuntime';
-import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import type { ModuleType } from '@/constants/navigationConfig';
-
-/** Isolates bed subscriptions to the census trailing actions slot so bed edits never re-render AppContentChrome or DateStrip. */
-const CensusTrailingActionsSlot: React.FC<{
-  renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
-}> = React.memo(function CensusTrailingActionsSlot({ renderCensusTrailingActions }) {
-  const contextBeds = useOptionalDailyRecordBeds();
-  const patients = React.useMemo(
-    () => buildCensusQuickActionPatientsFromBeds(contextBeds ?? undefined),
-    [contextBeds]
-  );
-  return <>{renderCensusTrailingActions?.(patients)}</>;
-});
 
 // Listen with the visible toolbar, even while the optional dialogs are still loading.
 // A held key or a shortcut already taken by a focused editor must not toggle the search.
@@ -64,7 +46,7 @@ export interface AppContentChromeProps {
   runtime: AppContentRuntime;
   onOpenCensusDate?: (date: string) => void;
   renderModuleRouter?: (ui: UseUIStateReturn, shell: AppRouterShellState) => React.ReactNode;
-  renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
+  renderCensusTrailingActions?: () => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
   renderReminderBadge?: () => React.ReactNode;
   onPrefetchModule?: (module: ModuleType) => void;
@@ -84,13 +66,12 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
 }) => {
   usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { auth } = runtime;
-  // Census-owned entries portal here: views (explorer, laboratory) and the day's tools.
-  const [viewsTarget, setViewsTarget] = React.useState<HTMLDivElement | null>(null);
+  // Census-owned day tools portal here («Crear entrega de turno médica», «Limpiar datos del día»).
   const [toolsTarget, setToolsTarget] = React.useState<HTMLDivElement | null>(null);
 
   const dateStripProps = buildDateStripProps({ ui, runtime });
   const navbarProps = buildNavbarProps({ ui, runtime });
-  const appRouterShellState = buildAppRouterShellState({ ui, runtime, onOpenCensusDate });
+  const appRouterShellState = buildAppRouterShellState({ runtime, onOpenCensusDate });
 
   const showDateStrip = shouldRenderDateStrip({
     currentModule: ui.currentModule,
@@ -113,11 +94,9 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
             trailingActions={
               ui.currentModule === 'CENSUS' ? (
                 <>
-                  <ErrorBoundary fallback={null}>
-                    <CensusTrailingActionsSlot
-                      renderCensusTrailingActions={renderCensusTrailingActions}
-                    />
-                  </ErrorBoundary>
+                  {renderCensusTrailingActions && (
+                    <ErrorBoundary fallback={null}>{renderCensusTrailingActions()}</ErrorBoundary>
+                  )}
                   {/* Patient search lives in the date bar itself (Buscar · ⌘K), not here. */}
                   <CensusOptionsMenu>
                     <CensusOptionsMenuSection title="Vistas clínicas">
@@ -136,7 +115,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                           CUDYR · control diario
                         </button>
                       )}
-                      <div ref={setViewsTarget} />
                     </CensusOptionsMenuSection>
                     <CensusOptionsMenuSection title="Herramientas del día">
                       <div ref={setToolsTarget} />
@@ -170,9 +148,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
       </div>
       <main className="max-w-screen-2xl mx-auto px-4 pt-2 pb-16 flex-1 w-full print:p-0 print:pb-0 print:max-w-none">
         <CensusToolbarMenuTargetContext.Provider value={toolsTarget}>
-          <CensusToolbarMenuViewsTargetContext.Provider value={viewsTarget}>
-            {renderModuleRouter?.(ui, appRouterShellState)}
-          </CensusToolbarMenuViewsTargetContext.Provider>
+          {renderModuleRouter?.(ui, appRouterShellState)}
         </CensusToolbarMenuTargetContext.Provider>
       </main>
     </>

@@ -307,7 +307,7 @@ describe('public imports in ESLint', () => {
       '@/features/laboratory',
       '@/features/laboratory/public',
       '@/features/laboratory/index',
-      '@/features/laboratory/census-inbox',
+      '@/features/laboratory/report-pdf',
       '@/features/laboratory/not-a-file',
       '@/utils/rutUtils',
     ]) {

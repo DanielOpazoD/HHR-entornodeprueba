@@ -42,12 +42,7 @@ const renderSections = ({
         cma,
       })}
     >
-      <CensusRegisterSections
-        readOnly
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-        accessProfile={accessProfile}
-      />
+      <CensusRegisterSections readOnly accessProfile={accessProfile} />
     </CensusTestHarness>
   );
 

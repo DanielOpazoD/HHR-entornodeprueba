@@ -14,7 +14,6 @@
       "rayen-import",
       "radiology"
     ],
-    "clinical-conflicts": [],
     "clinical-documents": ["clinical-library", "laboratory", "radiology"],
     "clinical-library": ["radiology"],
     "cudyr": ["rayen-import"],
@@ -43,7 +42,6 @@
     "clinical-library": ["@/features/clinical-library/quick-action"],
     "handoff": ["@/features/handoff/medical-handoff-spreadsheet"],
     "laboratory": [
-      "@/features/laboratory/census-inbox",
       "@/features/laboratory/hospitalization-reports",
       "@/features/laboratory/report-pdf"
     ],

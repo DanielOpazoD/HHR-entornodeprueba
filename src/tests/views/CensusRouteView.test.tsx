@@ -28,8 +28,6 @@ describe('CensusRouteView', () => {
         selectedDay={15}
         selectedMonth={2}
         currentDateString="2026-02-15"
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
         canOpenMedicalHandoffSpreadsheet={true}
       />
     );
@@ -51,15 +49,7 @@ describe('CensusRouteView', () => {
   });
 
   it('does not inject the action without access', () => {
-    render(
-      <CensusRouteView
-        selectedDay={15}
-        selectedMonth={2}
-        currentDateString="2026-02-15"
-        showBedManagerModal={false}
-        onCloseBedManagerModal={vi.fn()}
-      />
-    );
+    render(<CensusRouteView selectedDay={15} selectedMonth={2} currentDateString="2026-02-15" />);
 
     expect(routeState.censusProps?.renderMedicalHandoffAction).toBeUndefined();
   });

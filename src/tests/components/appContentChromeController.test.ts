@@ -126,7 +126,6 @@ const createChromeUi = (overrides: Partial<UseUIStateReturn> = {}): UseUIStateRe
   setCurrentModule: vi.fn(),
   censusViewMode: 'REGISTER',
   setCensusViewMode: vi.fn(),
-  bedManagerModal: createModalState(),
   patientSearchModal: createModalState(),
   selectedShift: 'day',
   setSelectedShift: vi.fn(),
@@ -299,7 +298,6 @@ describe('appContentChromeController', () => {
       setModule: ui.setCurrentModule,
       censusViewMode: 'REGISTER',
       setCensusViewMode: ui.setCensusViewMode,
-      onOpenBedManager: ui.bedManagerModal.open,
       onExportCSV: runtime.fileOps.handleExportCSV,
       onImportJSON: runtime.fileOps.handleImportJSON,
       userEmail: 'admin@hospital.cl',
@@ -309,16 +307,9 @@ describe('appContentChromeController', () => {
   });
 
   it('builds AppRouter shell state from the chrome runtime boundary', () => {
-    const closeBedManager = vi.fn();
     const onOpenCensusDate = vi.fn();
 
     const shellState = buildAppRouterShellState({
-      ui: {
-        bedManagerModal: createModalState({
-          isOpen: true,
-          close: closeBedManager,
-        }),
-      },
       runtime: {
         auth: createAuth({
           role: 'doctor_urgency',
@@ -337,8 +328,6 @@ describe('appContentChromeController', () => {
       selectedMonth: 3,
       currentDateString: '2026-04-23',
       role: 'doctor_urgency',
-      showBedManagerModal: true,
-      onCloseBedManagerModal: closeBedManager,
       onOpenCensusDate,
     });
   });

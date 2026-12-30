@@ -141,8 +141,6 @@ const createCensusWorld = (date = CLINICAL_TODAY, previousRecordDate?: string) =
     visibleBeds: [],
     marginStyle: {},
     stats: null,
-    showBedManagerModal: false,
-    onCloseBedManagerModal: vi.fn(),
   };
   mocks.screenModel.mockImplementation(() =>
     world.hasRecord
@@ -200,13 +198,7 @@ const censusElement = (date = CLINICAL_TODAY) => (
     censusContext={censusContextValue}
     dailyRecord={mocks.dailyRecordState()}
   >
-    <CensusView
-      selectedDay={Number(date.slice(-2))}
-      selectedMonth={8}
-      currentDateString={date}
-      showBedManagerModal={false}
-      onCloseBedManagerModal={vi.fn()}
-    />
+    <CensusView selectedDay={Number(date.slice(-2))} selectedMonth={8} currentDateString={date} />
   </CensusTestHarness>
 );
 const renderCensus = (date = CLINICAL_TODAY) => render(censusElement(date));
@@ -419,8 +411,6 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
                 visibleBeds: [],
                 marginStyle: {},
                 stats: null,
-                showBedManagerModal: false,
-                onCloseBedManagerModal: vi.fn(),
               },
             },
           }
@@ -589,8 +579,6 @@ describe('Crear desde Eloísa · costura CensusView → RayenImportButton', () =
                 visibleBeds: [],
                 marginStyle: {},
                 stats: null,
-                showBedManagerModal: false,
-                onCloseBedManagerModal: vi.fn(),
               },
             },
           }

@@ -132,12 +132,10 @@ export const checkCensusToolbarRefresh = async (page: Page, date: string) => {
     await page.keyboard.press('Escape');
     await expect(logo).toBeFocused();
     await expect(page.getByTestId('clinical-library-quick-action')).toBeVisible();
-    await expect(page.getByTestId('conflict-versions-button')).toHaveCount(0);
     await page.getByRole('button', { name: 'Más opciones del censo' }).click();
     const optionsMenu = page.getByRole('group', { name: 'Opciones del censo' });
     await expect(optionsMenu).toBeVisible();
     await expect(optionsMenu.getByRole('button', { name: 'CUDYR · control diario' })).toBeVisible();
-    await expect(page.getByTestId('conflict-versions-button')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(optionsMenu).not.toBeVisible();
     await test.info().attach('toolbar-geometry', {
@@ -161,7 +159,6 @@ export const checkCensusToolbarRefresh = async (page: Page, date: string) => {
     // F5 uses the same origin and persisted browser state; chunk routes keep cache disabled.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('rayen-import-button')).toBeVisible();
-    await expect(page.getByTestId('conflict-versions-button')).toHaveCount(0);
     await page.getByRole('button', { name: 'Más opciones del censo' }).click();
     await expect(optionsMenu).toBeVisible();
     await page.getByRole('button', { name: 'Más opciones del censo' }).press('Escape');

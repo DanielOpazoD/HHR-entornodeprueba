@@ -115,8 +115,6 @@ interface CensusRegisterContentProps {
   visibleBeds: BedDefinition[];
   marginStyle: CSSProperties;
   stats: Statistics | null;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   renderMedicalHandoffAction?: RenderCensusMedicalHandoffAction;
   accessProfile?: CensusAccessProfile;
   rayenBootstrapRequestId?: number;
@@ -130,8 +128,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   visibleBeds,
   marginStyle,
   stats,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   renderMedicalHandoffAction,
   accessProfile = 'default',
   rayenBootstrapRequestId,
@@ -230,8 +226,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
                     <div className="contents" inert={syncProtected || undefined}>
                       <LazyCensusRegisterSections
                         readOnly={readOnly}
-                        showBedManagerModal={showBedManagerModal}
-                        onCloseBedManagerModal={onCloseBedManagerModal}
                         accessProfile={accessProfile}
                       />
                     </div>

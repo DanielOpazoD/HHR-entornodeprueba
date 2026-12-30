@@ -113,8 +113,6 @@ const createProps = (overrides: Partial<AppRouterProps> = {}): AppRouterProps =>
     selectedMonth: 3,
     currentDateString: '2026-04-22',
     role: 'admin',
-    showBedManagerModal: false,
-    onCloseBedManagerModal: vi.fn(),
     onOpenCensusDate: vi.fn(),
   },
   ...overrides,

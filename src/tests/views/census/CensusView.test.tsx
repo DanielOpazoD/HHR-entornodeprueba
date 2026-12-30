@@ -80,8 +80,6 @@ describe('CensusView', () => {
     selectedDay: 1,
     selectedMonth: 0,
     currentDateString: '2025-01-01',
-    showBedManagerModal: false,
-    onCloseBedManagerModal: vi.fn(),
   };
 
   type CensusViewModel = ReturnType<typeof useCensusViewModel>;

@@ -10,7 +10,6 @@ vi.mock('@/features/census/hooks/useCensusModalsModel', () => ({
 
 const mountCounts = {
   staff: 0,
-  bed: 0,
   moveCopy: 0,
   discharge: 0,
   transfer: 0,
@@ -20,12 +19,6 @@ vi.mock('@/features/census/components/staff-catalog/StaffManagerModal', () => ({
   StaffManagerModal: ({ role }: { role: string }) => {
     mountCounts.staff += 1;
     return <div data-testid={`staff-modal-${role}`} />;
-  },
-}));
-vi.mock('@/features/census/components/bed-manager/BedManagerModal', () => ({
-  BedManagerModal: () => {
-    mountCounts.bed += 1;
-    return <div data-testid="bed-modal" />;
   },
 }));
 vi.mock('@/features/census/components/movements/MoveCopyModal', () => ({
@@ -68,7 +61,6 @@ const buildClosedModel = () => ({
 describe('CensusModals', () => {
   beforeEach(() => {
     mountCounts.staff = 0;
-    mountCounts.bed = 0;
     mountCounts.moveCopy = 0;
     mountCounts.discharge = 0;
     mountCounts.transfer = 0;
@@ -78,11 +70,10 @@ describe('CensusModals', () => {
   });
 
   it('does not mount any modal while all modals are closed', () => {
-    render(<CensusModals showBedManagerModal={false} onCloseBedManagerModal={vi.fn()} />);
+    render(<CensusModals />);
 
     expect(mountCounts).toEqual({
       staff: 0,
-      bed: 0,
       moveCopy: 0,
       discharge: 0,
       transfer: 0,
@@ -90,12 +81,17 @@ describe('CensusModals', () => {
   });
 
   it('mounts only the opened modal', () => {
-    render(<CensusModals showBedManagerModal={true} onCloseBedManagerModal={vi.fn()} />);
+    const openedModel = buildClosedModel();
+    openedModel.staffContext.showNurseManager = true;
+    vi.mocked(useCensusModalsModel).mockReturnValue(
+      openedModel as unknown as ReturnType<typeof useCensusModalsModel>
+    );
 
-    expect(screen.getByTestId('bed-modal')).toBeInTheDocument();
+    render(<CensusModals />);
+
+    expect(screen.getByTestId('staff-modal-nurse')).toBeInTheDocument();
     expect(mountCounts).toEqual({
-      staff: 0,
-      bed: 1,
+      staff: 1,
       moveCopy: 0,
       discharge: 0,
       transfer: 0,

@@ -7,7 +7,10 @@ import { Time24Input } from '@/components/ui/Time24Input';
 import { createPortal } from 'react-dom';
 
 import type { CMAData } from '@/types/domain/movements';
-import { isCmaIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
+import {
+  formatMovementOutsideExportDayNotice,
+  isCmaIncludedInCensusExportDay,
+} from '@/domain/movements/movementExportDatePolicy';
 import { CensusMovementActionsMenu } from '@/features/census/components/CensusMovementActionsMenu';
 import { CMA_INTERVENTION_TYPES } from '@/features/census/controllers/censusCmaController';
 import { resolveEditedMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
@@ -127,7 +130,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       recordDate &&
       draftMovementDate &&
       !isCmaIncludedInCensusExportDay({ movementDate: draftMovementDate }, recordDate)
-        ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este registro no aparecerá en el Excel del día.`
+        ? formatMovementOutsideExportDayNotice(recordDate, 'registro')
         : undefined;
 
     return (

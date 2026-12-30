@@ -5,7 +5,5 @@ export interface AppRouterShellState {
   selectedMonth: number;
   currentDateString: string;
   role: UserRole;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   onOpenCensusDate?: (date: string) => void;
 }

@@ -233,6 +233,29 @@ describe('TransferPaperworkDialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('minimizes onto the floating dock preserving edits and guards dirty close from the dock', () => {
+    const { onClose } = showDialog({ initialValues: {} });
+    const contactInput = screen.getByLabelText(/Contacto/);
+    fireEvent.change(contactInput, { target: { value: 'Contacto conservado' } });
+
+    fireEvent.click(screen.getByTestId('transfer-paperwork-minimize'));
+    const dock = screen.getByTestId('transfer-paperwork-minimized-dock');
+    expect(dock).toBeVisible();
+    expect(dock).toHaveTextContent('Persona sintética');
+    expect(screen.getByTestId('transfer-paperwork-dialog').closest('[hidden]')).not.toBeNull();
+
+    fireEvent.click(within(dock).getByRole('button', { name: /Restaurar/i }));
+    expect(screen.queryByTestId('transfer-paperwork-minimized-dock')).not.toBeInTheDocument();
+    expect(contactInput).toHaveValue('Contacto conservado');
+
+    fireEvent.click(screen.getByTestId('transfer-paperwork-minimize'));
+    const dockAgain = screen.getByTestId('transfer-paperwork-minimized-dock');
+    fireEvent.click(within(dockAgain).getByRole('button', { name: /Cerrar/i }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('shows actionable document errors without exposing unexpected error details', async () => {
     downloadDocument
       .mockRejectedValueOnce(new TransferPaperworkDownloadError('Corrige el campo «Contacto».'))

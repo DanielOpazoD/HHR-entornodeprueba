@@ -32,8 +32,6 @@ export interface BuildRegisterContentPropsParams {
   visibleBeds: BedDefinition[];
   marginStyle: CSSProperties;
   stats: Statistics | null;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   renderMedicalHandoffAction?: RenderCensusMedicalHandoffAction;
   accessProfile?: CensusAccessProfile;
 }
@@ -67,8 +65,6 @@ export const buildRegisterContentProps = ({
   visibleBeds,
   marginStyle,
   stats,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   renderMedicalHandoffAction,
   accessProfile,
 }: BuildRegisterContentPropsParams) => ({
@@ -78,8 +74,6 @@ export const buildRegisterContentProps = ({
   visibleBeds,
   marginStyle,
   stats,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   ...(renderMedicalHandoffAction ? { renderMedicalHandoffAction } : {}),
   ...(accessProfile ? { accessProfile } : {}),
 });

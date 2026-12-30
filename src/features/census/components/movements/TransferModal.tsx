@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Baby, ChevronRight, ClipboardList, Share2 } from 'lucide-react';
-import { isDischargeOrTransferIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
-import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import {
+  formatMovementOutsideExportDayNotice,
+  isDischargeOrTransferIncludedInCensusExportDay,
+} from '@/domain/movements/movementExportDatePolicy';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { TransferEvacuationSection } from '@/features/census/components/movements/transfer/TransferEvacuationSection';
@@ -235,7 +237,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                 { movementDate: transferDate, time: transferTime },
                 recordDate
               )
-                ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este traslado no aparecerá en el Excel del día.`
+                ? formatMovementOutsideExportDayNotice(recordDate, 'traslado')
                 : undefined
             }
             onDateChange={setTransferDate}

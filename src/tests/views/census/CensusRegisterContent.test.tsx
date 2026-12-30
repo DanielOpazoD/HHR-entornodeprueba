@@ -87,8 +87,6 @@ const baseProps = {
   visibleBeds: [],
   marginStyle: {},
   stats: null,
-  showBedManagerModal: false,
-  onCloseBedManagerModal: vi.fn(),
 };
 
 const buildRegisterTree = (
