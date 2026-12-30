@@ -30,8 +30,8 @@ export const SystemHealthTriageToolbar = ({
   onEventTypeChange: (value: SystemHealthEventTypeFilter) => void;
   onShiftDate: (deltaDays: number) => void;
 }) => (
-  <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.3fr)_160px_150px_170px_190px]">
+  <section className="rounded-xl border border-slate-200 bg-white p-3">
+    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1.3fr)_160px_150px_170px_190px]">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
         <input
@@ -39,7 +39,7 @@ export const SystemHealthTriageToolbar = ({
           placeholder="Buscar usuario, módulo, cama o campo..."
           value={searchTerm}
           onChange={event => onSearchTermChange(event.target.value)}
-          className="w-full rounded-md border border-slate-200 bg-white py-2 pr-4 pl-9 text-xs outline-none transition-all focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
+          className="w-full rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
         />
       </div>
 
@@ -48,7 +48,7 @@ export const SystemHealthTriageToolbar = ({
         <select
           value={severity}
           onChange={event => onSeverityChange(event.target.value as SystemHealthSeverityFilter)}
-          className="w-full appearance-none rounded-md border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
+          className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-medium text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
         >
           <option value="all">Toda severidad</option>
           <option value="critical">Críticos</option>
@@ -60,7 +60,7 @@ export const SystemHealthTriageToolbar = ({
       <select
         value={eventType}
         onChange={event => onEventTypeChange(event.target.value as SystemHealthEventTypeFilter)}
-        className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
+        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
       >
         <option value="all">Todo tipo</option>
         <option value="sync">Sincronización</option>
@@ -77,7 +77,7 @@ export const SystemHealthTriageToolbar = ({
         <select
           value={dateRange}
           onChange={event => onDateRangeChange(event.target.value as SystemHealthDateRange)}
-          className="w-full appearance-none rounded-md border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20"
+          className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs font-medium text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
         >
           <option value="last24h">Últimas 24 h</option>
           <option value="day">Fecha</option>
@@ -86,12 +86,12 @@ export const SystemHealthTriageToolbar = ({
         </select>
       </label>
 
-      <div className="grid grid-cols-[32px_minmax(0,1fr)_32px] gap-2">
+      <div className="grid grid-cols-[32px_minmax(0,1fr)_32px] gap-1.5">
         <button
           type="button"
           onClick={() => onShiftDate(-1)}
           disabled={dateRange !== 'day'}
-          className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           title="Fecha anterior"
           aria-label="Fecha anterior"
         >
@@ -102,13 +102,13 @@ export const SystemHealthTriageToolbar = ({
           value={selectedDate}
           onChange={event => onSelectedDateChange(event.target.value)}
           disabled={dateRange !== 'day'}
-          className="w-full rounded-md border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-medical-500 focus:ring-2 focus:ring-medical-500/20 disabled:bg-slate-50 disabled:text-slate-400"
+          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-medium text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 disabled:bg-slate-50 disabled:text-slate-400"
         />
         <button
           type="button"
           onClick={() => onShiftDate(1)}
           disabled={dateRange !== 'day'}
-          className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           title="Fecha siguiente"
           aria-label="Fecha siguiente"
         >

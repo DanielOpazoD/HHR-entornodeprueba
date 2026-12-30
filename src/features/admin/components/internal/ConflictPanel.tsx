@@ -15,117 +15,125 @@ export const ConflictPanel: React.FC<ConflictPanelProps> = ({
   onResolve,
   isHarmonizing,
 }) => {
-  const [applyToHistory, setApplyToHistory] = React.useState(true);
+  // Default to master index only; modifying historical daily census records requires explicit opt-in.
+  const [applyToHistory, setApplyToHistory] = React.useState(false);
 
   return (
     <div className="space-y-4">
       {isHarmonizing && (
-        <div className="flex items-center justify-center gap-3 p-3.5 bg-blue-600 text-white rounded-lg mb-4">
-          <RefreshCw className="animate-spin" size={18} />
-          <span className="text-xs font-bold uppercase tracking-wider">
-            Armonizando registros históricos... por favor espere
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2.5 rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-900"
+        >
+          <RefreshCw className="animate-spin text-teal-700" size={15} />
+          <span className="text-xs font-semibold">
+            Armonizando registros históricos… por favor espera
           </span>
         </div>
       )}
 
       {conflicts.length > 0 && (
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-white rounded-lg border border-slate-200 text-blue-600">
-              <History size={18} />
+        <div
+          className={clsx(
+            'flex flex-col justify-between gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center',
+            applyToHistory ? 'border-amber-200 bg-amber-50/70' : 'border-slate-200 bg-slate-50/70'
+          )}
+        >
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600">
+              <History size={15} />
             </div>
             <div>
-              <h4 className="text-xs font-black text-slate-800 uppercase tracking-tight">
-                Armonización Profunda
+              <h4 className="text-xs font-semibold text-slate-800">
+                Alcance de la unificación de identidad
               </h4>
-              <p className="text-[10px] text-slate-500 font-medium">
-                Al unificar, ¿desea corregir también los censos diarios antiguos?
+              <p className="text-[11px] text-slate-600">
+                {applyToHistory
+                  ? 'Corrección histórica activa: además del índice maestro, modificará censos diarios anteriores.'
+                  : 'Solo índice maestro: conserva intactos los censos diarios históricos.'}
               </p>
             </div>
           </div>
           <button
-            onClick={() => setApplyToHistory(!applyToHistory)}
+            type="button"
+            aria-pressed={applyToHistory}
+            onClick={() => setApplyToHistory(value => !value)}
             className={clsx(
-              'flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors',
               applyToHistory
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 shadow-sm shadow-emerald-100'
-                : 'bg-white border-slate-200 text-slate-400'
+                ? 'border-amber-300 bg-white text-amber-900 hover:bg-amber-50'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             )}
           >
             <ShieldCheck
-              size={16}
-              className={applyToHistory ? 'text-emerald-500' : 'text-slate-300'}
+              size={14}
+              className={applyToHistory ? 'text-amber-600' : 'text-slate-400'}
             />
-            {applyToHistory ? 'SI (Corrección Histórica Activa)' : 'NO (Solo Maestro)'}
+            {applyToHistory ? 'Incluir historial (activo)' : 'Solo índice maestro'}
           </button>
         </div>
       )}
 
       {conflicts.length === 0 ? (
-        <div className="p-12 text-center bg-slate-50 rounded-2xl border border-slate-200 border-dashed">
-          <CheckCircle size={48} className="mx-auto text-emerald-400 mb-4" />
-          <h3 className="text-lg font-bold text-slate-800 mb-1">Sin Conflictos</h3>
-          <p className="text-sm text-slate-500">
-            No se detectaron inconsistencias de datos en el historial analizado.
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center">
+          <CheckCircle size={28} className="mx-auto mb-2.5 text-emerald-500" />
+          <h3 className="text-sm font-semibold text-slate-800">Sin conflictos</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            No se detectaron inconsistencias de identidad en el historial analizado.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center gap-2 p-3 bg-white border border-slate-100 rounded-xl text-slate-400">
-            <Info size={16} />
-            <span className="text-[10px] font-bold uppercase">
-              Inconsistencias de Identidad detectadas
-            </span>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <Info size={14} className="text-slate-400" />
+            <span>Inconsistencias de identidad detectadas ({conflicts.length})</span>
           </div>
           {conflicts.map(c => (
             <div
               key={c.rut}
-              className="p-4 bg-white border border-slate-200 rounded-xl hover:border-amber-300 transition-colors shadow-sm"
+              className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300"
             >
-              <div className="flex justify-between items-start mb-3">
+              <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-black text-slate-800 text-sm font-mono tracking-tight">
+                  <div className="font-mono text-sm font-semibold tracking-tight text-slate-800">
                     {c.rut}
                   </div>
-                  <div className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">
-                    {c.description}
-                  </div>
+                  <div className="text-xs text-amber-700">{c.description}</div>
                 </div>
-                <span className="px-2 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px] font-black">
-                  {c.records.length} Ocurrencias
+                <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 tabular-nums">
+                  {c.records.length} ocurrencias
                 </span>
               </div>
 
-              <div className="space-y-2 mb-4">
-                <p className="text-[10px] font-bold text-slate-400 uppercase">
-                  Seleccione el nombre correcto:
+              <div className="mb-3 space-y-1.5">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Selecciona el nombre correcto:
                 </p>
-                <div className="grid grid-cols-1 gap-2">
+                <div className="grid grid-cols-1 gap-1.5">
                   {c.options.map(option => (
                     <button
                       key={option}
+                      type="button"
                       disabled={isHarmonizing}
                       onClick={() => onResolve(c.rut, option, applyToHistory)}
-                      className="flex items-center justify-between p-2.5 text-left text-xs bg-slate-50 border border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-all group disabled:opacity-50"
+                      className="group flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs transition-colors hover:border-teal-300 hover:bg-teal-50/50 disabled:opacity-50"
                     >
-                      <span className="font-semibold text-slate-700">{option}</span>
-                      <div className="px-2 py-1 bg-white border border-slate-200 rounded text-[9px] font-bold text-blue-600 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-colors flex items-center gap-1">
-                        <Check size={10} /> Unificar {applyToHistory && '& Corregir'}
-                      </div>
+                      <span className="font-medium text-slate-800">{option}</span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-teal-700 transition-colors group-hover:border-teal-700 group-hover:bg-teal-700 group-hover:text-white">
+                        <Check size={11} /> Unificar {applyToHistory ? 'y corregir historial' : ''}
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 italic">
-                <p className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">
-                  Fechas detectadas:
-                </p>
+              <div className="border-t border-slate-100 pt-2.5">
+                <p className="mb-1.5 text-[11px] font-medium text-slate-500">Fechas detectadas:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {c.records.map(({ date: r, bedId, crib }) => (
                     <span
                       key={r + bedId + (crib ? 'crib' : '')}
-                      className="text-[9px] font-bold text-slate-500 px-2 py-0.5 bg-slate-50 border border-slate-100 rounded-md"
+                      className="rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 tabular-nums"
                     >
                       {formatDateDDMMYYYY(r)}
                       {crib && ' · Cuna'}

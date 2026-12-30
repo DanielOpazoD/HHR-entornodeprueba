@@ -5,7 +5,7 @@ interface UserMenuPanelProps {
   userInitial: string;
   roleLabel: string;
   connectionLabel: string;
-  isRemoteReady: boolean;
+  connectionTone: 'ready' | 'pending' | 'offline';
   avatarUrl?: string | null;
   /** Opens «Mi cuenta»; absent when the account has nothing of its own to change. */
   onOpenAccount?: () => void;
@@ -22,13 +22,19 @@ export default function UserMenuPanel({
   userInitial,
   roleLabel,
   connectionLabel,
-  isRemoteReady,
+  connectionTone,
   avatarUrl,
   onOpenAccount,
   onLogout,
   loggingOut = false,
   close,
 }: UserMenuPanelProps) {
+  const dotClass =
+    connectionTone === 'ready'
+      ? 'bg-emerald-500'
+      : connectionTone === 'pending'
+        ? 'bg-amber-400'
+        : 'bg-rose-500';
   return (
     <div
       className="absolute right-0 top-full z-50 mt-1.5 w-60 origin-top-right bg-white text-slate-800 rounded-lg shadow-md border border-slate-200 overflow-hidden"
@@ -62,9 +68,7 @@ export default function UserMenuPanel({
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="text-[10px] font-medium text-slate-500">{roleLabel}</span>
               <span className="flex items-center gap-1 text-[10px] font-medium text-slate-400">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${isRemoteReady ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                />
+                <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
                 {connectionLabel}
               </span>
             </div>

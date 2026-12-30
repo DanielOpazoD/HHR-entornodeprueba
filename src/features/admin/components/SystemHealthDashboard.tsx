@@ -301,7 +301,7 @@ export const SystemHealthDashboard = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-4">
+    <div className="space-y-4">
       <SystemHealthTriageToolbar
         searchTerm={searchTerm}
         dateRange={dateRange}
@@ -319,20 +319,20 @@ export const SystemHealthDashboard = () => {
       />
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-40">
-          <RefreshCw className="animate-spin text-medical-500 mb-4" size={40} />
-          <p className="text-slate-400 font-medium">Cargando telemetría de usuarios...</p>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white py-16">
+          <RefreshCw className="mb-3 animate-spin text-teal-600" size={24} />
+          <p className="text-xs font-medium text-slate-500">Cargando estado de equipos…</p>
         </div>
       ) : filteredUsers.length === 0 ? (
-        <div className="card p-20 flex flex-col items-center justify-center text-slate-400">
-          <Users size={48} className="mb-4 opacity-20" />
-          <p className="text-lg font-medium">No hay datos de salud disponibles.</p>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-slate-500">
+          <Users size={28} className="mb-2.5 text-slate-300" />
+          <p className="text-sm font-medium">No hay datos de salud disponibles.</p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <SystemHealthSyncConvergencePanel model={syncConvergenceModel} />
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_410px]">
             <SystemHealthIncidentQueue
               incidents={incidentQueue}
               selectedResolutionKey={selectedResolutionKey}
@@ -345,7 +345,7 @@ export const SystemHealthDashboard = () => {
               canManageSystemHealthOperations={canManageSystemHealthOperations}
             />
 
-            <div className="xl:sticky xl:top-24 xl:self-start">
+            <div className="xl:sticky xl:top-20 xl:self-start">
               <SystemHealthIncidentDetailPanel
                 user={selectedUser}
                 incidents={orderedSelectedIncidents}

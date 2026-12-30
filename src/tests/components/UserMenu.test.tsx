@@ -82,7 +82,7 @@ describe('UserMenu', () => {
       within(screen.getByTestId('user-profile-menu-panel')).getByText('doctor@hospital.cl')
     ).toBeInTheDocument();
     expect(screen.getByText('Invitado')).toBeInTheDocument();
-    expect(screen.getByText('Online')).toBeInTheDocument();
+    expect(screen.getByText('En línea')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
   });
@@ -172,7 +172,7 @@ describe('UserMenu', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Usuario doctor@hospital.cl. Rol Administrador. Firebase Online',
+        name: 'Usuario doctor@hospital.cl. Rol Administrador. Firebase En línea',
       })
     ).toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe('UserMenu', () => {
     rerender(<UserMenu {...defaultProps} isFirebaseConnected={false} />);
     expect(button.querySelector('.bg-emerald-400, .bg-rose-400')).toBeNull();
     expect(button).toHaveAccessibleName(
-      'Usuario doctor@hospital.cl. Rol Invitado. Firebase Offline'
+      'Usuario doctor@hospital.cl. Rol Invitado. Firebase Sin conexión'
     );
   });
 
@@ -223,7 +223,7 @@ describe('UserMenu', () => {
       within(screen.getByTestId('user-profile-menu-panel')).getByText('doctor@hospital.cl')
     ).toBeInTheDocument();
     expect(screen.getByText('Invitado')).toBeInTheDocument();
-    expect(screen.getByText('Online')).toBeInTheDocument();
+    expect(screen.getByText('En línea')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mi cuenta' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
   });
@@ -264,10 +264,10 @@ describe('UserMenu', () => {
     fireEvent.click(screen.getByRole('button'));
     await screen.findByTestId('user-profile-menu-panel');
 
-    expect(screen.getByText('Offline')).toBeInTheDocument();
+    expect(screen.getByText('Sin conexión')).toBeInTheDocument();
   });
 
-  it('surfaces local-only sync state even if Firebase is connected', async () => {
+  it('surfaces local-only sync state with amber tone instead of red error dot', async () => {
     render(<UserMenu {...defaultProps} remoteSyncStatus="local_only" />);
 
     expect(
@@ -277,8 +277,10 @@ describe('UserMenu', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button'));
-    await screen.findByTestId('user-profile-menu-panel');
-    expect(screen.getByText('Local')).toBeInTheDocument();
+    const panel = await screen.findByTestId('user-profile-menu-panel');
+    expect(within(panel).getByText('Local')).toBeInTheDocument();
+    expect(panel.querySelector('.bg-amber-400')).not.toBeNull();
+    expect(panel.querySelector('.bg-rose-500')).toBeNull();
   });
 
   it('closes dropdown when clicking outside', async () => {

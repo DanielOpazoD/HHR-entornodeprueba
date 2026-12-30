@@ -28,58 +28,57 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
   const pending = analysis?.conflicts.length ?? 0;
   const ready = (analysis?.uniquePatients ?? 0) - pending;
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2.5 bg-white rounded-xl shadow-sm border border-slate-200 text-slate-600">
-            <Activity size={20} />
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+        <div className="mb-2.5 flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600">
+            <Activity size={16} />
           </div>
-          <h3 className="font-bold text-slate-800 tracking-tight text-base">
-            Análisis de Historial
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-900">Análisis de historial</h3>
         </div>
 
-        <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-          Escanea todos los registros diarios para reconstruir el historial clínico de cada paciente
+        <p className="mb-4 text-xs leading-relaxed text-slate-500">
+          Escanea los registros diarios para reconstruir el historial clínico de cada paciente
           detectado.
         </p>
 
         {!analysis ? (
           <button
+            type="button"
             onClick={onRunAnalysis}
             disabled={isAnalyzing || isMigrating}
-            className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-sm transition-all flex items-center justify-center disabled:opacity-50 shadow-sm"
+            className="mt-auto inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw
-              size={16}
-              className={isAnalyzing ? 'mr-2 animate-spin text-blue-500' : 'mr-2'}
-            />
-            {isAnalyzing ? 'Analizando...' : 'Iniciar Análisis Retroactivo'}
+            <RefreshCw size={14} className={isAnalyzing ? 'animate-spin text-teal-700' : ''} />
+            {isAnalyzing ? 'Analizando…' : 'Iniciar análisis retroactivo'}
           </button>
         ) : (
-          <div className="space-y-4 flex-1">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-white p-3 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-black mb-1">Días</div>
-                <div className="text-xl font-black text-slate-800">{analysis.totalRecords}</div>
-              </div>
-              <div className="bg-white p-3 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-black mb-1">
-                  Pacientes
+          <div className="flex-1 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] font-medium text-slate-500">Días</div>
+                <div className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
+                  {analysis.totalRecords}
                 </div>
-                <div className="text-xl font-black text-blue-600">{analysis.uniquePatients}</div>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3">
+                <div className="text-[11px] font-medium text-slate-500">Pacientes</div>
+                <div className="mt-0.5 text-lg font-semibold tabular-nums text-teal-700">
+                  {analysis.uniquePatients}
+                </div>
               </div>
             </div>
-            <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl flex justify-between items-center">
-              <span className="text-xs font-bold text-amber-800">Conflictos detectados:</span>
-              <span className="font-black text-amber-600 bg-white px-2 py-0.5 rounded-lg text-sm border border-amber-200">
+            <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
+              <span className="text-xs font-medium text-amber-900">Conflictos detectados</span>
+              <span className="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800">
                 {analysis.conflicts.length}
               </span>
             </div>
             <button
+              type="button"
               disabled={isMigrating}
               onClick={onRunAnalysis}
-              className="w-full text-xs text-slate-400 hover:text-blue-500 font-bold underline transition-colors"
+              className="w-full text-xs font-medium text-slate-500 underline transition-colors hover:text-teal-700"
             >
               Repetir Análisis
             </button>
@@ -87,44 +86,41 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
         )}
       </div>
 
-      <div className="p-5 bg-blue-600 rounded-2xl text-white shadow-xl shadow-blue-100 flex flex-col relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
-
-        <div className="flex items-center gap-3 mb-4 relative z-10">
-          <div className="p-2.5 bg-white/10 backdrop-blur-md rounded-xl border border-white/20 text-white">
-            <UploadCloud size={20} />
+      <div className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
+        <div className="mb-2.5 flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+            <UploadCloud size={16} />
           </div>
-          <h3 className="font-bold tracking-tight text-base">Base maestra de pacientes</h3>
+          <h3 className="text-sm font-semibold text-slate-900">Base maestra de pacientes</h3>
         </div>
 
-        <p className="text-xs text-blue-100 mb-6 leading-relaxed relative z-10">
+        <p className="mb-4 text-xs leading-relaxed text-slate-500">
           {pending
             ? `Quedan fuera de la sincronización por identidad pendiente: ${pending}. Revisa la pestaña Conflictos.`
-            : 'Actualiza los pacientes disponibles para el autocompletado.'}
+            : 'Actualiza los pacientes disponibles para el autocompletado del censo.'}
         </p>
 
         <button
+          type="button"
           onClick={onRunMigration}
           disabled={blocked || isAnalyzing || !analysis || isMigrating || ready <= 0}
-          className="w-full py-4 bg-white text-blue-600 font-black rounded-xl shadow-lg border-b-4 border-blue-100 hover:bg-blue-50 hover:translate-y-[-2px] active:translate-y-[1px] transition-all disabled:opacity-50 disabled:translate-y-0 relative z-10"
+          className="mt-auto inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isMigrating ? (
-            <span className="flex items-center justify-center gap-2">
-              <RefreshCw className="animate-spin" size={20} /> Sincronizando...
-            </span>
+            <>
+              <RefreshCw className="animate-spin" size={14} /> Sincronizando…
+            </>
           ) : (
-            <span className="flex items-center justify-center gap-2 uppercase tracking-tight">
-              Sincronizar Maestro {analysis ? `(${ready})` : ''}
-            </span>
+            <>Sincronizar Maestro {analysis ? `(${ready})` : ''}</>
           )}
         </button>
 
         {migrationResult && (
           <div
             role={migrationResult.status === 'success' ? 'status' : 'alert'}
-            className="mt-4 rounded-xl bg-white p-3 text-sm text-slate-800"
+            className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
           >
-            <strong>
+            <strong className="font-semibold text-slate-900">
               {!counts
                 ? 'No se pudo confirmar la sincronización'
                 : migrationResult.status === 'success'
@@ -134,7 +130,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
                     : 'Sincronización fallida'}
             </strong>
             {counts && (
-              <p>
+              <p className="mt-1 tabular-nums text-slate-600">
                 Actualizados: {counts.successes} · Sin cambios: {counts.unchanged ?? 0} · Con error:{' '}
                 {counts.errors}
               </p>

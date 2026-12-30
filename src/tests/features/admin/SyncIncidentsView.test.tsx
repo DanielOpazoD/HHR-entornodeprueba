@@ -22,6 +22,12 @@ vi.mock('@/utils/downloadBlob', () => ({
   downloadBlob: serviceMocks.downloadBlob,
 }));
 
+vi.mock('@/features/admin/components/InvalidClinicalEpisodesPanel', () => ({
+  InvalidClinicalEpisodesPanel: () => (
+    <div data-testid="invalid-clinical-episodes-panel">Pacientes marcados</div>
+  ),
+}));
+
 import { SyncIncidentsView } from '@/features/admin/components/SyncIncidentsView';
 
 const sampleIncidents: SyncIncidentRecord[] = [
@@ -156,5 +162,23 @@ describe('SyncIncidentsView', () => {
         includeIdentifyingData: true,
       })
     );
+  });
+
+  it('toggles the invalid clinical episodes panel right next to sync incidents', async () => {
+    serviceMocks.listSyncIncidentsPage.mockResolvedValueOnce({
+      items: sampleIncidents,
+      truncated: false,
+    });
+    const user = userEvent.setup();
+
+    render(<SyncIncidentsView />);
+    await waitFor(() => expect(screen.getByText('Paciente Dos')).toBeInTheDocument());
+
+    expect(screen.queryByTestId('invalid-clinical-episodes-panel')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pacientes no válidos' }));
+    expect(await screen.findByTestId('invalid-clinical-episodes-panel')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar no válidos' }));
+    expect(screen.queryByTestId('invalid-clinical-episodes-panel')).not.toBeInTheDocument();
   });
 });
