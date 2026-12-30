@@ -7,6 +7,7 @@ import {
   PANEL_ICON_CLASS,
 } from '@/components/ui/base/panelStyles';
 import type { LibraryPatientOption } from '../../domain/libraryCatalogTypes';
+import type { ClinicalScoreId } from '../../domain/libraryVisibility';
 import type { ScoreReference } from '../../domain/scoreEngine';
 
 /** Props que recibe cada herramienta desde el panel: volver a la lista y cerrar el panel. */
@@ -19,6 +20,8 @@ export interface ToolComponentProps {
   patients: ReadonlyArray<LibraryPatientOption>;
   /** Notify the drawer before a tool with unsaved document data is dismissed. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Scores ocultos por configuración global del hospital (usado por ScoresTool). */
+  hiddenScoreIds?: ReadonlyArray<ClinicalScoreId>;
   backLabel?: string;
   closeLabel?: string;
 }

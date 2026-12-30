@@ -55,7 +55,8 @@ export const useClinicalFormDraft = (
   formId: ClinicalFormId,
   patients: ReadonlyArray<ClinicalFormPatientOption>,
   onFormChange: (id: ClinicalFormId) => void,
-  onDirtyChange?: (dirty: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void,
+  isFormAllowed: (id: ClinicalFormId) => boolean = () => true
 ) => {
   const form = getClinicalForm(formId);
   const [storedValues, setValues] = useState<ClinicalFormValues>({});
@@ -65,6 +66,7 @@ export const useClinicalFormDraft = (
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [notice, setNotice] = useState('');
   const importSequence = useRef(0);
+  const isFormAllowedRef = useRef(isFormAllowed);
   const dirty = hasClinicalFormData(storedValues);
   const currentSource = source
     ? patients.find(
@@ -84,6 +86,9 @@ export const useClinicalFormDraft = (
   const sourceChanged = sourceChanges.length > 0;
 
   useToolDirtyGuard(dirty, onDirtyChange);
+  useEffect(() => {
+    isFormAllowedRef.current = isFormAllowed;
+  }, [isFormAllowed]);
   useEffect(
     () => () => {
       importSequence.current += 1;
@@ -96,6 +101,13 @@ export const useClinicalFormDraft = (
     setValues(next);
   };
   const replace = (next: Replacement) => {
+    if (next.formId && !isFormAllowedRef.current(next.formId)) {
+      setReplacement(null);
+      setNotice(
+        'Este borrador corresponde a un formulario oculto por administración y no se puede importar.'
+      );
+      return;
+    }
     importSequence.current += 1;
     updateValues(storedClinicalFormValues(next.formId ?? formId, next.values));
     setSource(next.source);
@@ -144,6 +156,11 @@ export const useClinicalFormDraft = (
       });
       if (sequence !== importSequence.current) return;
       const imported = importClinicalFormDraft(text);
+      if (!isFormAllowedRef.current(imported.formId)) {
+        throw new Error(
+          'Este borrador corresponde a un formulario oculto por administración y no se puede importar.'
+        );
+      }
       if (
         imported.formId !== formId &&
         (form.internalOnly || getClinicalForm(imported.formId).internalOnly)
@@ -174,6 +191,7 @@ export const useClinicalFormDraft = (
     keepReviewedSource,
     importFile,
     changeForm: (id: ClinicalFormId) => {
+      if (id !== formId && !isFormAllowedRef.current(id)) return;
       importSequence.current += 1;
       onFormChange(id);
     },

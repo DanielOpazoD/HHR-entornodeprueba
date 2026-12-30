@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { ListChecks, RotateCcw } from 'lucide-react';
-import { SCORE_DEFINITIONS, findScoreDefinition } from '../../domain/scoreDefinitions';
+import { SCORE_DEFINITIONS } from '../../domain/scoreDefinitions';
+import { filterVisibleClinicalScores, type ClinicalScoreId } from '../../domain/libraryVisibility';
 import { evaluateScore, type ScoreAnswers, type ScoreItem } from '../../domain/scoreEngine';
 import { TONE_BADGE_CLASSES, formatClinicalNumber } from '../../controllers/libraryPresentation';
 import { ToolFrame, type ToolComponentProps } from './ToolFrame';
+
+const NO_HIDDEN_SCORES: ReadonlyArray<ClinicalScoreId> = [];
 
 const ScoreItemRow: React.FC<{
   scoreId: string;
@@ -65,21 +68,55 @@ export const ScoresTool: React.FC<ToolComponentProps> = ({
   onClose,
   backLabel,
   closeLabel,
+  hiddenScoreIds = NO_HIDDEN_SCORES,
 }) => {
-  const [activeId, setActiveId] = useState(SCORE_DEFINITIONS[0].id);
+  const visibleScores = useMemo(
+    () =>
+      filterVisibleClinicalScores(SCORE_DEFINITIONS, {
+        hiddenEntryIds: [],
+        hiddenScoreIds,
+      }),
+    [hiddenScoreIds]
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(() => visibleScores[0]?.id ?? null);
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [answersById, setAnswersById] = useState<Record<string, ScoreAnswers>>({});
-  const definition = findScoreDefinition(activeId) ?? SCORE_DEFINITIONS[0];
-  const answers = answersById[definition.id] ?? {};
-  const evaluation = evaluateScore(definition, answers);
-  const band = evaluation.band;
+
+  const selectedVisible = selectedId
+    ? visibleScores.find(score => score.id === selectedId)
+    : undefined;
+  const activeScoreWasHidden = Boolean(
+    selectedId && !selectedVisible && hasInteracted && visibleScores.length > 0
+  );
+  const definition = activeScoreWasHidden ? undefined : (selectedVisible ?? visibleScores[0]);
+  const answers = definition ? (answersById[definition.id] ?? {}) : {};
+  const evaluation = definition ? evaluateScore(definition, answers) : null;
+  const band = evaluation?.band ?? null;
+
+  const selectScore = (nextId: string): void => {
+    setHasInteracted(true);
+    setSelectedId(nextId);
+    if (activeScoreWasHidden && selectedId) {
+      setAnswersById(previous => {
+        if (!(selectedId in previous)) return previous;
+        const next = { ...previous };
+        delete next[selectedId];
+        return next;
+      });
+    }
+  };
 
   const setAnswer = (itemId: string, value: boolean | string): void => {
+    if (!definition) return;
+    setHasInteracted(true);
+    setSelectedId(definition.id);
     setAnswersById(previous => ({
       ...previous,
       [definition.id]: { ...(previous[definition.id] ?? {}), [itemId]: value },
     }));
   };
   const reset = (): void => {
+    if (!definition) return;
     setAnswersById(previous => ({ ...previous, [definition.id]: {} }));
   };
 
@@ -91,98 +128,131 @@ export const ScoresTool: React.FC<ToolComponentProps> = ({
       onClose={onClose}
       backLabel={backLabel}
       closeLabel={closeLabel}
-      reference={definition.reference}
+      reference={definition?.reference ?? null}
       testId="library-tool-scores"
     >
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Score">
-        {SCORE_DEFINITIONS.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={item.id === definition.id}
-            onClick={() => setActiveId(item.id)}
-            className={clsx(
-              'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600',
-              item.id === definition.id
-                ? 'border-medical-600 bg-medical-600 text-white'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-medical-300 hover:text-medical-700'
-            )}
-          >
-            {item.shortName}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-3 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h4 className="text-[13px] font-bold text-slate-800">{definition.name}</h4>
-          <p className="mt-0.5 text-xs leading-snug text-slate-500">{definition.purpose}</p>
-        </div>
-        <button
-          type="button"
-          onClick={reset}
-          className={buttonClassName('secondary', 'xs', 'shrink-0')}
+      {visibleScores.length === 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-6 text-center"
         >
-          <RotateCcw size={12} aria-hidden="true" />
-          Limpiar
-        </button>
-      </div>
-
-      <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white">
-        {definition.items.map(item => (
-          <ScoreItemRow
-            key={item.id}
-            scoreId={definition.id}
-            item={item}
-            answer={answers[item.id]}
-            onAnswer={setAnswer}
-          />
-        ))}
-      </div>
-
-      <div
-        role="status"
-        aria-live="polite"
-        data-testid="score-result"
-        data-band={band?.label ?? ''}
-        className={clsx(
-          'mt-3 rounded-lg border p-3',
-          band ? TONE_BADGE_CLASSES[band.tone] : 'border-slate-200 bg-white text-slate-700'
-        )}
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide opacity-70">
-            {definition.shortName}
+          <p className="text-[13px] font-medium text-slate-700">
+            No hay scores clínicos habilitados por administración.
           </p>
-          {!definition.hideTotal && (
-            <p className="text-2xl font-bold tabular-nums">
-              {formatClinicalNumber(evaluation.total)}
-              <span className="text-xs font-semibold opacity-60">
-                {' '}
-                / {formatClinicalNumber(evaluation.maxTotal)}
-              </span>
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={onBack}
+            className={buttonClassName('outline', 'sm', 'mt-3')}
+          >
+            {backLabel ?? 'Volver'}
+          </button>
         </div>
-        {band ? (
-          <>
-            <p className="text-[13px] font-bold">{band.label}</p>
-            <p className="mt-0.5 text-xs leading-snug">{band.detail}</p>
-          </>
-        ) : (
-          <p className="text-xs">
-            {evaluation.missingItemIds.length}{' '}
-            {evaluation.missingItemIds.length === 1 ? 'ítem pendiente' : 'ítems pendientes'}
-          </p>
-        )}
-      </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Score">
+            {visibleScores.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === definition?.id}
+                onClick={() => selectScore(item.id)}
+                className={clsx(
+                  'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600',
+                  item.id === definition?.id
+                    ? 'border-medical-600 bg-medical-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-medical-300 hover:text-medical-700'
+                )}
+              >
+                {item.shortName}
+              </button>
+            ))}
+          </div>
 
-      {definition.notes && definition.notes.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs text-slate-500">
-          {definition.notes.map(note => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
+          {activeScoreWasHidden || !definition || !evaluation ? (
+            <div
+              role="status"
+              data-testid="score-hidden-notice"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-3 text-xs leading-relaxed text-amber-900"
+            >
+              El score seleccionado fue ocultado por administración. Selecciona otro score
+              disponible arriba para continuar.
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h4 className="text-[13px] font-bold text-slate-800">{definition.name}</h4>
+                  <p className="mt-0.5 text-xs leading-snug text-slate-500">{definition.purpose}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={reset}
+                  className={buttonClassName('secondary', 'xs', 'shrink-0')}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                  Limpiar
+                </button>
+              </div>
+
+              <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                {definition.items.map(item => (
+                  <ScoreItemRow
+                    key={item.id}
+                    scoreId={definition.id}
+                    item={item}
+                    answer={answers[item.id]}
+                    onAnswer={setAnswer}
+                  />
+                ))}
+              </div>
+
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="score-result"
+                data-band={band?.label ?? ''}
+                className={clsx(
+                  'mt-3 rounded-lg border p-3',
+                  band ? TONE_BADGE_CLASSES[band.tone] : 'border-slate-200 bg-white text-slate-700'
+                )}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide opacity-70">
+                    {definition.shortName}
+                  </p>
+                  {!definition.hideTotal && (
+                    <p className="text-2xl font-bold tabular-nums">
+                      {formatClinicalNumber(evaluation.total)}
+                      <span className="text-xs font-semibold opacity-60">
+                        {' '}
+                        / {formatClinicalNumber(evaluation.maxTotal)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+                {band ? (
+                  <>
+                    <p className="text-[13px] font-bold">{band.label}</p>
+                    <p className="mt-0.5 text-xs leading-snug">{band.detail}</p>
+                  </>
+                ) : (
+                  <p className="text-xs">
+                    {evaluation.missingItemIds.length}{' '}
+                    {evaluation.missingItemIds.length === 1 ? 'ítem pendiente' : 'ítems pendientes'}
+                  </p>
+                )}
+              </div>
+
+              {definition.notes && definition.notes.length > 0 && (
+                <ul className="mt-2 space-y-1 text-xs text-slate-500">
+                  {definition.notes.map(note => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </>
       )}
     </ToolFrame>
   );
