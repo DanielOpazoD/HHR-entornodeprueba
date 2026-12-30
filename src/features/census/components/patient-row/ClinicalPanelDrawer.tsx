@@ -15,9 +15,12 @@ import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import { useNotification } from '@/context/UIContext';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import { EvolutionCard, IndicationDayCard } from './ClinicalPanelSections';
+import { isPrintableMedicalEvolution } from './clinicalEvolutionPrint';
+import { useMedicalEvolutionPrint } from './useMedicalEvolutionPrint';
 import { ClinicalPanelHistoryPrintButton } from './ClinicalPanelHistoryPrintButton';
 import { ClinicalPanelHeading } from './ClinicalPanelHeading';
 import { RayenEncounterButton } from './RayenEncounterButton';
@@ -80,6 +83,7 @@ interface ClinicalPanelDrawerProps {
   patientRun?: string;
   patientDocumentType?: 'RUT' | 'Pasaporte';
   patientAge?: string;
+  patientDiagnosis?: string;
   clinicalEpisodeId: string;
   admissionDate?: string;
   censusDate?: string;
@@ -111,6 +115,7 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   patientRun = '',
   patientDocumentType,
   patientAge,
+  patientDiagnosis,
   clinicalEpisodeId,
   admissionDate,
   censusDate,
@@ -138,6 +143,32 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { state, documentState, isRefreshing, refreshError, loadedAt, reload } =
     useClinicalPanelSnapshot(clinicalEpisodeId, isDocumentManagerOpen);
+  const { error: notifyError } = useNotification();
+  const printablePatient = useMemo(
+    () => ({
+      bedId,
+      patientName,
+      patientRun,
+      patientDocumentType,
+      patientAge,
+      admissionDate,
+      diagnosis: patientDiagnosis,
+    }),
+    [
+      admissionDate,
+      bedId,
+      patientAge,
+      patientDiagnosis,
+      patientDocumentType,
+      patientName,
+      patientRun,
+    ]
+  );
+  const { printingEntryId, printEvolution } = useMedicalEvolutionPrint({
+    episodeId: clinicalEpisodeId,
+    patient: printablePatient,
+    onError: message => notifyError('No se pudo imprimir la evolución', message),
+  });
   const [isWide, setIsWide] = useState<boolean>(readClinicalPanelWidePreference);
   const { modalRef: drawerRef } = useBaseModalLifecycle<HTMLElement>({
     isOpen: true,
@@ -547,6 +578,12 @@ export const ClinicalPanelDrawer: React.FC<ClinicalPanelDrawerProps> = ({
                   entry={entry}
                   compact
                   isLatest={entry === latestVisibleEntry}
+                  onPrint={
+                    isPrintableMedicalEvolution(entry)
+                      ? () => void printEvolution(entry)
+                      : undefined
+                  }
+                  isPrinting={printingEntryId === entry.id}
                 />
               ))
             ))}

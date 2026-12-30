@@ -138,6 +138,7 @@ export const ClinicalExplorerView: React.FC<ClinicalExplorerViewProps> = ({
                 <ClinicalExplorerNotes
                   key={patientKey}
                   episodeId={patient.episodeId}
+                  patient={patient}
                   selectedDate={indicationSelection.date}
                   onSelectDate={date => setIndicationSelection({ patientKey, date })}
                   tab={tab}

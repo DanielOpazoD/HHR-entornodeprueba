@@ -7,7 +7,7 @@
 
 import React, { useState } from 'react';
 import clsx from 'clsx';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Loader2, Printer } from 'lucide-react';
 import type {
   ClinicalPanelEntry,
   ClinicalPanelIndicationDay,
@@ -42,15 +42,25 @@ export const EvolutionCard: React.FC<{
   isLatest?: boolean;
   collapsible?: boolean;
   compact?: boolean;
-}> = ({ entry, isLatest = false, collapsible = false, compact = false }) => {
+  onPrint?: () => void;
+  isPrinting?: boolean;
+}> = ({
+  entry,
+  isLatest = false,
+  collapsible = false,
+  compact = false,
+  onPrint,
+  isPrinting = false,
+}) => {
   const [expanded, setExpanded] = useState(isLatest);
   const [showAnnulledText, setShowAnnulledText] = useState(false);
   const stamp = compact ? readClinicalTimestamp(entry.publishedAt) : null;
   const author = entry.author || entry.role || 'Sin autor';
+  const showPrintButton = Boolean(onPrint) && !entry.crossedOut;
   return (
     <article
       className={clsx(
-        'border-l-2',
+        'group/evolution border-l-2',
         isLatest ? 'border-l-medical-600' : 'border-transparent',
         !compact && (collapsible ? 'px-2.5 py-2' : 'px-3 py-3.5'),
         !compact && isLatest && 'bg-medical-50/40',
@@ -59,7 +69,7 @@ export const EvolutionCard: React.FC<{
     >
       <header
         className={clsx(
-          'flex justify-between gap-3',
+          'flex justify-between gap-2',
           collapsible ? 'items-center' : 'items-start',
           compact && 'sticky top-0 px-2.5 py-1',
           compact && (isLatest ? 'bg-teal-50' : 'bg-slate-100')
@@ -100,7 +110,10 @@ export const EvolutionCard: React.FC<{
           )}
         </div>
         <div
-          className={`flex shrink-0 ${collapsible ? 'items-center gap-1.5' : 'flex-col items-end gap-1'}`}
+          className={clsx(
+            'flex shrink-0',
+            collapsible || showPrintButton ? 'items-center gap-1' : 'flex-col items-end gap-1'
+          )}
         >
           {collapsible && !entry.crossedOut && (
             <button
@@ -126,6 +139,28 @@ export const EvolutionCard: React.FC<{
               formatWhen(entry.publishedAt)
             )}
           </time>
+          {showPrintButton && (
+            <button
+              type="button"
+              onClick={onPrint}
+              disabled={isPrinting}
+              title="Imprimir evolución médica"
+              aria-label={`Imprimir evolución médica de ${author} del ${formatWhen(entry.publishedAt)}`}
+              className={clsx(
+                'inline-flex size-6 shrink-0 items-center justify-center rounded bg-transparent transition-[opacity,color,background-color] print:hidden focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-progress disabled:opacity-50',
+                compact && '-my-0.5 -mr-1',
+                isLatest && compact
+                  ? 'text-teal-700/50 opacity-75 group-hover/evolution:opacity-100 hover:bg-teal-900/5 hover:text-teal-800'
+                  : 'text-slate-400/75 opacity-70 group-hover/evolution:opacity-100 hover:bg-slate-900/5 hover:text-teal-700'
+              )}
+            >
+              {isPrinting ? (
+                <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Printer size={13} aria-hidden="true" />
+              )}
+            </button>
+          )}
           {entry.crossedOut && (
             <button
               type="button"

@@ -8,8 +8,13 @@ const mocks = vi.hoisted(() => ({
   downloadHospitalizationDocument: vi.fn(),
   navigate: vi.fn(),
   openDocument: vi.fn(),
+  printHtml: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
+}));
+
+vi.mock('@/utils/printIframeDocument', () => ({
+  printHtmlDocument: (...args: unknown[]) => mocks.printHtml(...args),
 }));
 
 vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => {
@@ -58,6 +63,8 @@ describe('ClinicalPanelDrawer', () => {
     mocks.navigate.mockResolvedValue({ ok: true, reused: true });
     mocks.openDocument.mockReset();
     mocks.openDocument.mockResolvedValue({ ok: true, opened: true });
+    mocks.printHtml.mockReset();
+    mocks.printHtml.mockResolvedValue(undefined);
     mocks.success.mockReset();
     mocks.error.mockReset();
   });
@@ -601,5 +608,75 @@ describe('ClinicalPanelDrawer', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(closeDrawer).not.toHaveBeenCalled();
     expect(screen.getByText('Evolución médica estable.')).toBeInTheDocument();
+  });
+
+  it('prints individual medical evolutions and omits the button on non-medical or shift-change notes', async () => {
+    render(
+      <ClinicalPanelDrawer
+        bedId="H1C2"
+        patientName="Paciente de prueba"
+        patientRun="123456785"
+        patientAge="52"
+        patientDiagnosis="Diagnóstico de prueba"
+        admissionDate="2026-09-01"
+        clinicalEpisodeId="141121"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    await screen.findByText('Evolución médica estable.');
+
+    const printButton = screen.getByRole('button', {
+      name: /Imprimir evolución médica de Médico/,
+    });
+    expect(printButton).toHaveClass('bg-transparent');
+    fireEvent.click(printButton);
+
+    await waitFor(() => expect(mocks.printHtml).toHaveBeenCalledTimes(1));
+    const [html, signal] = mocks.printHtml.mock.calls[0] as [string, AbortSignal];
+    expect(html).toContain('Evolución médica');
+    expect(html).toContain('Paciente de prueba');
+    expect(html).toContain('12.345.678-5');
+    expect(html).toContain('Diagnóstico de prueba');
+    expect(html).toContain('Evolución médica estable.');
+    expect(signal).toBeInstanceOf(AbortSignal);
+
+    fireEvent.click(screen.getByRole('button', { name: /Enfermería/ }));
+    expect(
+      screen.queryByRole('button', { name: /Imprimir evolución médica/ })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Entregas/ }));
+    expect(
+      screen.queryByRole('button', { name: /Imprimir evolución médica/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('notifies when printing a medical evolution fails and avoids duplicate concurrent prints', async () => {
+    let rejectPrint!: (reason?: unknown) => void;
+    mocks.printHtml.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectPrint = reject;
+        })
+    );
+
+    renderDrawer('H1C2');
+    await screen.findByText('Evolución médica estable.');
+
+    const printButton = screen.getByRole('button', {
+      name: /Imprimir evolución médica de Médico/,
+    });
+    fireEvent.click(printButton);
+    expect(printButton).toBeDisabled();
+    fireEvent.click(printButton);
+    expect(mocks.printHtml).toHaveBeenCalledTimes(1);
+
+    rejectPrint(new Error('print_unavailable'));
+    await waitFor(() => expect(printButton).toBeEnabled());
+    expect(mocks.error).toHaveBeenCalledWith(
+      'No se pudo imprimir la evolución',
+      'No se pudo preparar la impresión de la evolución médica.'
+    );
   });
 });

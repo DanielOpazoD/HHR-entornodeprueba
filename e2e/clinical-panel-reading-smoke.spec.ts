@@ -225,6 +225,17 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer.locator('article').first()).toContainText('Nota más reciente.');
   await expect(drawer.locator('article').first()).toHaveClass(/border-l-medical-600/);
   await expect(drawer.getByText('Segundo párrafo de la evolución.')).toBeVisible();
+  const firstEvolutionPrint = drawer
+    .locator('article')
+    .first()
+    .getByRole('button', { name: /Imprimir evolución médica de Ana Prueba/ });
+  await expect(firstEvolutionPrint).toBeVisible();
+  const printBounds = await firstEvolutionPrint.boundingBox();
+  expect(printBounds?.width).toBeGreaterThanOrEqual(24);
+  expect(printBounds?.height).toBeGreaterThanOrEqual(24);
+  expect(await firstEvolutionPrint.evaluate(node => getComputedStyle(node).backgroundColor)).toBe(
+    'rgba(0, 0, 0, 0)'
+  );
 
   const root = page.locator('html');
   const content = drawer.getByTestId('clinical-panel-content');
@@ -264,6 +275,7 @@ test('keeps the patient identity fixed above a calm chronological clinical list'
   await expect(drawer.getByRole('button', { name: /^Notas/ })).toHaveCount(0);
   await drawer.getByRole('button', { name: 'Entregas (1)' }).click();
   await expect(drawer.getByText('Entrega médica sintética.')).toBeVisible();
+  await expect(drawer.getByRole('button', { name: /Imprimir evolución médica/ })).toHaveCount(0);
   await drawer.getByRole('button', { name: 'Médico (12)' }).click();
   await expect(drawer.getByText('Nota más reciente.')).toBeVisible();
 

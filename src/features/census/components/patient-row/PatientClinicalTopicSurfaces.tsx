@@ -89,6 +89,7 @@ export const PatientClinicalTopicSurfaces: React.FC<PatientClinicalTopicSurfaces
         patientName={fullName}
         patientRun={patient.rut}
         patientAge={patient.age}
+        patientDiagnosis={patient.pathology}
         patientDocumentType={patient.documentType}
         clinicalEpisodeId={patient.clinicalEpisodeId}
         encounterRouteHint={patient.eloisaManualImportAudit?.encounterRoute}
