@@ -40,6 +40,7 @@ interface ClinicalPanelTriggerProps {
   patientName: string;
   patientRun: string;
   patientAge?: string;
+  patientDiagnosis?: string;
   patientDocumentType?: 'RUT' | 'Pasaporte';
   clinicalEpisodeId?: string;
   encounterRouteHint?: 'medical' | 'nurse';
@@ -145,6 +146,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
   patientName,
   patientRun,
   patientAge,
+  patientDiagnosis,
   patientDocumentType,
   clinicalEpisodeId,
   encounterRouteHint,
@@ -205,6 +207,7 @@ export const ClinicalPanelTrigger: React.FC<ClinicalPanelTriggerProps> = ({
             <DrawerModule
               {...{
                 ...heading,
+                patientDiagnosis,
                 clinicalEpisodeId: episode,
                 encounterRouteHint,
                 onNavigatePrevious: navigation.previous

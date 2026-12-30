@@ -218,6 +218,32 @@ describe('Clinical panel reading density', () => {
     expect(screen.getByText('04-09-2026 10:00').tagName).toBe('TIME');
   });
 
+  it('renders a discreet transparent print icon in the corner when printable and hides it on annulled notes', () => {
+    const onPrint = vi.fn();
+    const { container, rerender } = render(
+      <EvolutionCard entry={entry} compact isLatest onPrint={onPrint} />
+    );
+
+    const printButton = screen.getByRole('button', {
+      name: /Imprimir evolución médica de Profesional de prueba/,
+    });
+    expect(printButton).toHaveClass('bg-transparent');
+    expect(smallOrShoutedClasses(container)).toEqual([]);
+
+    fireEvent.click(printButton);
+    expect(onPrint).toHaveBeenCalledTimes(1);
+
+    rerender(<EvolutionCard entry={entry} compact isLatest onPrint={onPrint} isPrinting />);
+    expect(
+      screen.getByRole('button', { name: /Imprimir evolución médica de Profesional de prueba/ })
+    ).toBeDisabled();
+
+    rerender(<EvolutionCard entry={{ ...entry, crossedOut: true }} compact onPrint={onPrint} />);
+    expect(
+      screen.queryByRole('button', { name: /Imprimir evolución médica/ })
+    ).not.toBeInTheDocument();
+  });
+
   it('shows only the bed below the patient name', () => {
     render(
       <ClinicalPanelHeading

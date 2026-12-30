@@ -3,11 +3,14 @@ import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import React, { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { BookOpenText, ChevronRight, ClipboardList, RefreshCw } from 'lucide-react';
+import type { ClinicalExplorerPatient } from '@/features/census/controllers/clinicalExplorerController';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
 // Same order as the clinical drawer: their shared chunk takes its name from the module that runs
 // last, and the precache leaves out the online-only `useClinicalPanelSnapshot` chunk by that name.
 import { EvolutionCard } from '../patient-row/ClinicalPanelSections';
+import { isPrintableMedicalEvolution } from '../patient-row/clinicalEvolutionPrint';
+import { useMedicalEvolutionPrint } from '../patient-row/useMedicalEvolutionPrint';
 import { useClinicalPanelSnapshot, type PanelState } from '../patient-row/useClinicalPanelSnapshot';
 import {
   AreaCard,
@@ -40,6 +43,7 @@ const PROFESSION_FILTERS: ReadonlyArray<{ key: 'all' | EvolutionProfession; labe
 interface ClinicalExplorerNotesProps {
   children?: React.ReactNode;
   episodeId: string;
+  patient?: ClinicalExplorerPatient;
   selectedDate: string | null;
   onSelectDate: (date: string | null) => void;
   tab: ClinicalExplorerTab;
@@ -102,12 +106,32 @@ const IndicationDay: React.FC<{ day: ClinicalPanelIndicationDay | undefined }> =
 export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
   children,
   episodeId,
+  patient,
   selectedDate,
   onSelectDate,
   tab,
   onShowAll,
 }) => {
   const { state, reload, isRefreshing, refreshError } = useClinicalPanelSnapshot(episodeId);
+  const printablePatient = useMemo(
+    () =>
+      patient
+        ? {
+            bedId: patient.bedId,
+            patientName: patient.data.patientName,
+            patientRun: patient.data.rut,
+            patientDocumentType: patient.data.documentType,
+            patientAge: patient.data.age,
+            admissionDate: patient.data.admissionDate,
+            diagnosis: patient.data.pathology,
+          }
+        : null,
+    [patient]
+  );
+  const { printingEntryId, printError, printEvolution } = useMedicalEvolutionPrint({
+    episodeId,
+    patient: printablePatient,
+  });
   const sessionEpoch = useSessionEpoch();
   const [evolutionFilter, setEvolutionFilter] = useState<EvolutionFilter>('all');
   const [historyPage, setHistoryPage] = useState({ episodeId, count: EVOLUTION_BATCH });
@@ -243,6 +267,11 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
                   </button>
                 </div>
               </div>
+              {printError && (
+                <p role="alert" className="text-[11px] text-red-700">
+                  {printError}
+                </p>
+              )}
               {shownEvolutions.length === 0 ? (
                 <EmptyNote>
                   {panel && panel.evolutions.length > 0
@@ -257,6 +286,12 @@ export const ClinicalExplorerNotes: React.FC<ClinicalExplorerNotesProps> = ({
                       entry={entry}
                       isLatest={index === 0}
                       collapsible={compact}
+                      onPrint={
+                        printablePatient && isPrintableMedicalEvolution(entry)
+                          ? () => void printEvolution(entry)
+                          : undefined
+                      }
+                      isPrinting={printingEntryId === entry.id}
                     />
                   ))}
                 </div>
