@@ -456,7 +456,9 @@ test.describe('MEDIF availability', () => {
     await page.goto(`/?date=${PREVIEW_DATE}`);
     await page.getByTestId('clinical-library-quick-action').click();
     const drawer = page.getByTestId('clinical-library-drawer');
-    const medif = drawer.getByTestId('library-tool-medif');
+    const medif = drawer
+      .getByTestId('library-document-medif-latam')
+      .getByRole('button', { name: /Completar/i });
     const passenger = drawer.locator('#medif-p1_nombre_pasajero');
     await expect(medif).toBeVisible();
 
@@ -509,7 +511,10 @@ test('fills the compact MEDIF from the census, restores its preset and prints th
   ).toHaveValue(SEEDED_PATIENT_NAME, { timeout: 20_000 });
   await page.getByTestId('clinical-library-quick-action').click({ timeout: 15_000 });
   const drawer = page.getByTestId('clinical-library-drawer');
-  await drawer.getByTestId('library-tool-medif').click();
+  await drawer
+    .getByTestId('library-document-medif-latam')
+    .getByRole('button', { name: /Completar/i })
+    .click();
   const editor = drawer.getByTestId('library-tool-medif');
   await expect(editor.locator('#medif-p1_nombre_pasajero')).toBeVisible();
   await expect(editor.getByRole('tablist')).toHaveCount(0);

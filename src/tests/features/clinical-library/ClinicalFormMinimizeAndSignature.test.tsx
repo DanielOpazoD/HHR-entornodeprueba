@@ -167,7 +167,11 @@ describe('Clinical form minimize dock and signature preview sizing', () => {
 
     render(<ShellHarness />);
     fireEvent.click(screen.getByTestId('clinical-library-quick-action'));
-    fireEvent.click(await screen.findByTestId('library-tool-medif'));
+    fireEvent.click(
+      within(await screen.findByTestId('library-document-medif-latam')).getByRole('button', {
+        name: /Completar/i,
+      })
+    );
 
     const editor = await screen.findByTestId('library-tool-medif', {}, { timeout: 5000 });
     const nameInput = within(editor).getByLabelText('Nombre completo');

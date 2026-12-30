@@ -46,7 +46,11 @@ describe('MEDIF drawer integration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver a la biblioteca' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Salir y descartar' }));
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('library-tool-medif'));
+    fireEvent.click(
+      within(screen.getByTestId('library-document-medif-latam')).getByRole('button', {
+        name: /Completar/i,
+      })
+    );
     const editor = await screen.findByTestId('library-tool-medif');
     expect(within(editor).getByLabelText('Nombre completo')).toHaveValue('');
   });
