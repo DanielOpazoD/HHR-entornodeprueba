@@ -1,8 +1,25 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileText, Maximize2, X } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
+
+const MINIMIZED_TRAY_ID = 'hhr-minimized-forms-tray';
+let trayUsers = 0;
+
+const getOrCreateMinimizedTray = (): HTMLElement | null => {
+  if (typeof document === 'undefined' || !document.body) return null;
+  let tray = document.getElementById(MINIMIZED_TRAY_ID);
+  if (!tray) {
+    tray = document.createElement('div');
+    tray.id = MINIMIZED_TRAY_ID;
+    tray.className =
+      'pointer-events-none fixed bottom-4 right-4 flex flex-col-reverse items-end gap-2 print:hidden';
+    tray.style.zIndex = String(LAYER_Z_INDEX.drawer);
+    document.body.appendChild(tray);
+  }
+  return tray;
+};
 
 interface MinimizedFormDockProps {
   title: string;
@@ -16,6 +33,7 @@ interface MinimizedFormDockProps {
 /**
  * Compact bottom-right floating pill for a minimized clinical form so the clinician
  * can keep working on the census/viewer without losing unsaved edits.
+ * Multiple minimized forms stack vertically inside one shared tray without overlapping.
  */
 export const MinimizedFormDock: React.FC<MinimizedFormDockProps> = ({
   title,
@@ -24,14 +42,31 @@ export const MinimizedFormDock: React.FC<MinimizedFormDockProps> = ({
   onRestore,
   onClose,
   testId = 'minimized-form-dock',
-}) =>
-  createPortal(
+}) => {
+  const [tray] = useState<HTMLElement | null>(getOrCreateMinimizedTray);
+
+  useEffect(() => {
+    if (!tray) return undefined;
+    if (!tray.isConnected && document.body) {
+      document.body.appendChild(tray);
+    }
+    trayUsers += 1;
+    return () => {
+      trayUsers = Math.max(0, trayUsers - 1);
+      if (trayUsers === 0) {
+        tray.remove();
+      }
+    };
+  }, [tray]);
+
+  if (!tray) return null;
+
+  return createPortal(
     <div
       role="region"
       aria-label={`Formulario minimizado: ${title}`}
       data-testid={testId}
-      style={{ zIndex: LAYER_Z_INDEX.drawer }}
-      className="fixed bottom-4 right-4 flex max-w-[min(360px,calc(100vw-2rem))] items-center gap-1 rounded-full border border-teal-200/90 bg-white/95 p-1 pl-3 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5 backdrop-blur-sm print:hidden"
+      className="pointer-events-auto flex max-w-[min(360px,calc(100vw-2rem))] items-center gap-1 rounded-full border border-teal-200/90 bg-white/95 p-1 pl-3 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] ring-1 ring-slate-900/5 backdrop-blur-sm"
     >
       <button
         type="button"
@@ -66,5 +101,6 @@ export const MinimizedFormDock: React.FC<MinimizedFormDockProps> = ({
         <X size={14} aria-hidden="true" />
       </button>
     </div>,
-    document.body
+    tray
   );
+};

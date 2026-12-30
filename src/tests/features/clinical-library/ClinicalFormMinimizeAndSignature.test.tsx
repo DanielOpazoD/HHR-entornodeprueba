@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
+import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { ClinicalFormSignatureField } from '@/features/clinical-library/components/tools/forms/SicSignatureField';
 import type { DocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
 
@@ -69,6 +70,57 @@ describe('Clinical form minimize dock and signature preview sizing', () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Salir y descartar' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('guards a dirty minimized TransferCoverTool before closing from the dock', async () => {
+    const onClose = vi.fn();
+    render(<ClinicalLibraryDrawer onClose={onClose} initialToolId="transfer-cover" />);
+
+    const editor = await screen.findByTestId('library-tool-transfer-cover', {}, { timeout: 5000 });
+    const textInput = editor.querySelector<HTMLInputElement>('input[type="text"]');
+    expect(textInput).not.toBeNull();
+    fireEvent.change(textInput!, { target: { value: 'Paciente Carátula' } });
+
+    fireEvent.click(within(editor).getByTestId('clinical-library-minimize'));
+    const dock = screen.getByTestId('clinical-library-minimized-dock');
+    fireEvent.click(within(dock).getByRole('button', { name: /Cerrar/i }));
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salir y descartar' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stacks multiple minimized form docks inside one shared tray without overlapping', () => {
+    const { unmount } = render(
+      <>
+        <MinimizedFormDock
+          title="MEDIF"
+          dirty
+          onRestore={vi.fn()}
+          onClose={vi.fn()}
+          testId="dock-one"
+        />
+        <MinimizedFormDock
+          title="Formularios de traslado"
+          subtitle="Paciente"
+          onRestore={vi.fn()}
+          onClose={vi.fn()}
+          testId="dock-two"
+        />
+      </>
+    );
+
+    const tray = document.getElementById('hhr-minimized-forms-tray');
+    expect(tray).not.toBeNull();
+    const dockOne = screen.getByTestId('dock-one');
+    const dockTwo = screen.getByTestId('dock-two');
+    expect(tray!.contains(dockOne)).toBe(true);
+    expect(tray!.contains(dockTwo)).toBe(true);
+    expect(tray!.childElementCount).toBe(2);
+
+    unmount();
+    expect(document.getElementById('hhr-minimized-forms-tray')).toBeNull();
   });
 
   it('constrains signature and stamp preview images to compact thumbnail bounds', () => {

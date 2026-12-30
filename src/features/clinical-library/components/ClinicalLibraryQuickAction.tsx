@@ -10,32 +10,79 @@ const ClinicalLibraryDrawer = lazyWithRetry(() =>
 
 export const CLINICAL_LIBRARY_QUICK_ACTION_TITLE = 'Documentos y herramientas clínicas';
 
+interface ClinicalLibraryDrawerHostProps {
+  isOpen: boolean;
+  patients?: ReadonlyArray<LibraryPatientOption>;
+  restoreSignal?: number;
+  onClose: () => void;
+  onMinimizedChange?: (minimized: boolean) => void;
+}
+
+/**
+ * Shell-level drawer host so a minimized clinical form survives switching between
+ * Census, CUDYR, and Handoff modules without discarding unsaved drafts.
+ */
+export const ClinicalLibraryDrawerHost: React.FC<ClinicalLibraryDrawerHostProps> = ({
+  isOpen,
+  patients,
+  restoreSignal = 0,
+  onClose,
+  onMinimizedChange,
+}) => {
+  if (!isOpen) return null;
+  return (
+    <Suspense fallback={null}>
+      <ClinicalLibraryDrawer
+        onClose={onClose}
+        patients={patients}
+        restoreSignal={restoreSignal}
+        onMinimizedChange={onMinimizedChange}
+      />
+    </Suspense>
+  );
+};
+
 interface ClinicalLibraryQuickActionProps {
   patients?: ReadonlyArray<LibraryPatientOption>;
+  /** Controlled shell mode: host mounts the drawer outside the census-only toolbar. */
+  isOpen?: boolean;
+  isMinimized?: boolean;
+  onOpenOrRestore?: () => void;
 }
 
 /** Botón «Documentos» de la barra de fechas del censo; abre el panel y recupera el foco al cerrar. */
 export const ClinicalLibraryQuickAction: React.FC<ClinicalLibraryQuickActionProps> = ({
   patients,
+  isOpen: controlledOpen,
+  isMinimized: controlledMinimized,
+  onOpenOrRestore,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
+  const isControlled = Boolean(onOpenOrRestore);
+  const [localOpen, setLocalOpen] = useState(false);
+  const [localMinimized, setLocalMinimized] = useState(false);
   const [restoreSignal, setRestoreSignal] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  const isOpen = isControlled ? Boolean(controlledOpen) : localOpen;
+  const isMinimized = isControlled ? Boolean(controlledMinimized) : localMinimized;
+
   const close = useCallback(() => {
-    setIsOpen(false);
-    setIsMinimized(false);
+    setLocalOpen(false);
+    setLocalMinimized(false);
     buttonRef.current?.focus();
   }, []);
 
   const handleOpenOrRestore = useCallback(() => {
-    if (isOpen && isMinimized) {
+    if (onOpenOrRestore) {
+      onOpenOrRestore();
+      return;
+    }
+    if (localOpen && localMinimized) {
       setRestoreSignal(count => count + 1);
       return;
     }
-    setIsOpen(true);
-  }, [isMinimized, isOpen]);
+    setLocalOpen(true);
+  }, [localMinimized, localOpen, onOpenOrRestore]);
 
   return (
     <>
@@ -56,15 +103,14 @@ export const ClinicalLibraryQuickAction: React.FC<ClinicalLibraryQuickActionProp
         <span className="hidden md:inline">Documentos</span>
         {isMinimized && <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-600" />}
       </button>
-      {isOpen && (
-        <Suspense fallback={null}>
-          <ClinicalLibraryDrawer
-            onClose={close}
-            patients={patients}
-            restoreSignal={restoreSignal}
-            onMinimizedChange={setIsMinimized}
-          />
-        </Suspense>
+      {!isControlled && (
+        <ClinicalLibraryDrawerHost
+          isOpen={localOpen}
+          patients={patients}
+          restoreSignal={restoreSignal}
+          onClose={close}
+          onMinimizedChange={setLocalMinimized}
+        />
       )}
     </>
   );

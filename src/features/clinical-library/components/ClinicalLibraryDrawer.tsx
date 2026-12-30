@@ -108,12 +108,13 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
     [query, category]
   );
 
-  // Escape y clic fuera retroceden un paso. MEDIF confirma antes de descartar datos.
+  // Escape y clic fuera retroceden un paso. Formularios con datos confirman antes de descartar.
   const requestExit = useCallback(
     (target: 'back' | 'close') => {
       if (
         (activeToolId === 'medif' ||
           activeToolId === 'clinical-checklists' ||
+          activeToolId === 'transfer-cover' ||
           isPharmacyTool ||
           isGlycemiaTool ||
           activeFormId) &&
@@ -285,22 +286,26 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
               title={
                 activeToolId === 'clinical-checklists'
                   ? '¿Salir de la plantilla?'
-                  : isPharmacyTool
-                    ? '¿Salir del acta de farmacia?'
-                    : isGlycemiaTool
-                      ? '¿Salir de la planilla de glicemia?'
-                      : activeFormId
-                        ? '¿Salir del formulario?'
-                        : undefined
+                  : activeToolId === 'transfer-cover'
+                    ? '¿Salir de la carátula de traslado?'
+                    : isPharmacyTool
+                      ? '¿Salir del acta de farmacia?'
+                      : isGlycemiaTool
+                        ? '¿Salir de la planilla de glicemia?'
+                        : activeFormId
+                          ? '¿Salir del formulario?'
+                          : undefined
               }
               message={
                 activeToolId === 'clinical-checklists'
                   ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
-                  : isPharmacyTool
-                    ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
-                    : isGlycemiaTool
-                      ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
-                      : undefined
+                  : activeToolId === 'transfer-cover'
+                    ? 'Los datos ingresados en esta carátula se descartarán. Puedes imprimirla antes de salir.'
+                    : isPharmacyTool
+                      ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
+                      : isGlycemiaTool
+                        ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
+                        : undefined
               }
               onCancel={cancelExit}
               onConfirm={() => {

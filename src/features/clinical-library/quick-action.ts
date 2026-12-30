@@ -1,2 +1,5 @@
-// Barrel liviano para el shell autenticado: sólo el botón; el panel se carga al abrirlo.
-export { ClinicalLibraryQuickAction } from './components/ClinicalLibraryQuickAction';
+// Barrel liviano para el shell autenticado: sólo el botón y el host perezoso; el panel se carga al abrirlo.
+export {
+  ClinicalLibraryDrawerHost,
+  ClinicalLibraryQuickAction,
+} from './components/ClinicalLibraryQuickAction';
