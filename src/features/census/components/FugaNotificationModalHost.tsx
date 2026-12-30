@@ -6,6 +6,8 @@ import {
   closeFugaNotificationSession,
   getFugaNotificationSessions,
   registerFugaNotificationHost,
+  resolveDischargeFugaInvalidation,
+  setFugaNotificationSessionMinimized,
   subscribeFugaNotificationHost,
   syncFugaNotificationSessionsFromRecord,
 } from './fugaNotificationHostStore';
@@ -20,8 +22,9 @@ const EMPTY_SESSIONS: ReturnType<typeof getFugaNotificationSessions> = [];
 
 /**
  * Shell-level host for FugaNotificationModal so multiple minimized drafts survive
- * switching census days or modules, retain live same-day corrections and owning-day
- * nurse signatures, and block sending if the discharge is deleted or no longer Fuga.
+ * switching census days or modules, at most one dialog is expanded at a time,
+ * owning-day corrections and nurse signatures are retained, and deleted/retyped
+ * discharges are blocked from sending.
  */
 export const FugaNotificationModalHost: React.FC = () => {
   useEffect(() => registerFugaNotificationHost(), []);
@@ -44,22 +47,32 @@ export const FugaNotificationModalHost: React.FC = () => {
   return (
     <>
       {sessions.map(session => {
+        const isOwningRecordActive =
+          Boolean(currentRecord) && currentRecord?.date === session.recordDate;
+        const liveMatch = isOwningRecordActive
+          ? currentRecord?.discharges?.find(
+              item => item.id === session.dischargeItem.id && !item.deletedAt
+            )
+          : undefined;
+        const effectiveDischarge = liveMatch ?? session.dischargeItem;
+        const effectiveInvalidation = isOwningRecordActive
+          ? resolveDischargeFugaInvalidation(liveMatch)
+          : session.invalidationReason;
         const effectiveSignature =
           session.nursesSignature ||
-          (currentRecord && currentRecord.date === session.recordDate
-            ? resolveShiftNurseSignature(currentRecord, 'night')
-            : '');
+          (isOwningRecordActive ? resolveShiftNurseSignature(currentRecord, 'night') : '');
+
         return (
           <Suspense key={session.key} fallback={null}>
             <LazyFugaNotificationModal
               isOpen
               onClose={() => closeFugaNotificationSession(session.key)}
-              dischargeItem={session.dischargeItem}
+              dischargeItem={effectiveDischarge}
               recordDate={session.recordDate}
               nursesSignatureOverride={effectiveSignature}
-              invalidationReason={session.invalidationReason}
-              restoreSignal={session.openSignal}
-              minimizeSignal={session.minimizeSignal}
+              invalidationReason={effectiveInvalidation}
+              minimized={session.minimized}
+              onMinimizedChange={next => setFugaNotificationSessionMinimized(session.key, next)}
             />
           </Suspense>
         );

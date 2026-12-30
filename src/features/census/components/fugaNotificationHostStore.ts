@@ -10,8 +10,7 @@ export interface FugaNotificationHostSession {
   recordDate: string;
   nursesSignature: string;
   invalidationReason: FugaSessionInvalidationReason;
-  openSignal: number;
-  minimizeSignal: number;
+  minimized: boolean;
 }
 
 interface SyncableFugaRecord extends DailyRecordStaffingState {
@@ -20,7 +19,6 @@ interface SyncableFugaRecord extends DailyRecordStaffingState {
 }
 
 let sessions: FugaNotificationHostSession[] = [];
-let signalSequence = 0;
 const hostTokens = new Set<symbol>();
 const listeners = new Set<() => void>();
 
@@ -30,6 +28,14 @@ const notifyListeners = () => {
 
 const buildSessionKey = (recordDate: string, dischargeId: string): string =>
   `${recordDate}:${dischargeId}`;
+
+export const resolveDischargeFugaInvalidation = (
+  discharge: DischargeData | null | undefined
+): FugaSessionInvalidationReason => {
+  if (!discharge || discharge.deletedAt) return 'deleted';
+  if (discharge.dischargeType !== 'Fuga') return 'no_longer_fuga';
+  return null;
+};
 
 export const registerFugaNotificationHost = (): (() => void) => {
   const token = Symbol('fuga-notification-host');
@@ -56,8 +62,8 @@ export const subscribeFugaNotificationHost = (listener: () => void): (() => void
 
 /**
  * Opens or restores a shell-hosted Fuga notification session without discarding
- * any other patient's existing draft. Returns false when no host is mounted
- * (e.g. isolated row unit tests), letting the row fall back to a local modal.
+ * any other patient's existing draft, minimizing all other sessions so at most
+ * one Fuga dialog is expanded on screen at a time.
  */
 export const openFugaNotificationModal = (
   dischargeItem: DischargeData,
@@ -65,9 +71,9 @@ export const openFugaNotificationModal = (
   nursesSignature = ''
 ): boolean => {
   if (!hasFugaNotificationHost()) return false;
-  signalSequence += 1;
   const key = buildSessionKey(recordDate, dischargeItem.id);
   const existingIndex = sessions.findIndex(session => session.key === key);
+  const invalidationReason = resolveDischargeFugaInvalidation(dischargeItem);
 
   if (existingIndex >= 0) {
     sessions = sessions.map(session =>
@@ -76,38 +82,51 @@ export const openFugaNotificationModal = (
             ...session,
             dischargeItem,
             nursesSignature: nursesSignature || session.nursesSignature,
-            invalidationReason: dischargeItem.deletedAt
-              ? 'deleted'
-              : dischargeItem.dischargeType !== 'Fuga'
-                ? 'no_longer_fuga'
-                : null,
-            openSignal: signalSequence,
+            invalidationReason,
+            minimized: false,
           }
         : {
             ...session,
-            minimizeSignal: signalSequence,
+            minimized: true,
           }
     );
   } else {
     sessions = [
       ...sessions.map(session => ({
         ...session,
-        minimizeSignal: signalSequence,
+        minimized: true,
       })),
       {
         key,
         dischargeItem,
         recordDate,
         nursesSignature,
-        invalidationReason: null,
-        openSignal: signalSequence,
-        minimizeSignal: 0,
+        invalidationReason,
+        minimized: false,
       },
     ];
   }
 
   notifyListeners();
   return true;
+};
+
+/**
+ * Updates a hosted session's minimized state; restoring one session automatically
+ * minimizes all other hosted Fuga sessions so restored drafts are never covered.
+ */
+export const setFugaNotificationSessionMinimized = (key: string, minimized: boolean): void => {
+  let changed = false;
+  const nextSessions = sessions.map(session => {
+    const nextMinimized = session.key === key ? minimized : minimized ? session.minimized : true;
+    if (nextMinimized === session.minimized) return session;
+    changed = true;
+    return { ...session, minimized: nextMinimized };
+  });
+  if (changed) {
+    sessions = nextSessions;
+    notifyListeners();
+  }
 };
 
 /**
@@ -131,17 +150,8 @@ export const syncFugaNotificationSessionsFromRecord = (
       item => item.id === session.dischargeItem.id && !item.deletedAt
     );
 
-    let nextInvalidation: FugaSessionInvalidationReason = null;
-    let nextDischargeItem = session.dischargeItem;
-    if (!match) {
-      nextInvalidation = 'deleted';
-    } else if (match.dischargeType !== 'Fuga') {
-      nextInvalidation = 'no_longer_fuga';
-      nextDischargeItem = match;
-    } else {
-      nextInvalidation = null;
-      nextDischargeItem = match;
-    }
+    const nextInvalidation = resolveDischargeFugaInvalidation(match);
+    const nextDischargeItem = match ?? session.dischargeItem;
 
     if (
       nextDischargeItem === session.dischargeItem &&

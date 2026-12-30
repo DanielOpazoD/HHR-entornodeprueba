@@ -16,8 +16,8 @@ interface FugaNotificationModalProps {
   recordDate: string;
   nursesSignatureOverride?: string;
   invalidationReason?: FugaSessionInvalidationReason;
-  restoreSignal?: number;
-  minimizeSignal?: number;
+  minimized?: boolean;
+  onMinimizedChange?: (minimized: boolean) => void;
 }
 
 export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
@@ -27,18 +27,29 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
   recordDate,
   nursesSignatureOverride,
   invalidationReason = null,
-  restoreSignal,
-  minimizeSignal,
+  minimized: controlledMinimized,
+  onMinimizedChange,
 }) => {
   const { confirm } = useUI();
-  const [minimized, setMinimized] = useState(false);
+  const [uncontrolledMinimized, setUncontrolledMinimized] = useState(false);
   const confirmingCloseRef = useRef(false);
 
-  if (useChangedOnRender([isOpen, dischargeItem.id, restoreSignal], 'updatesOnly')) {
-    setMinimized(false);
-  }
-  if (useChangedOnRender([minimizeSignal], 'updatesOnly') && minimizeSignal && isOpen) {
-    setMinimized(true);
+  const isControlled = controlledMinimized !== undefined;
+  const minimized = isControlled ? controlledMinimized : uncontrolledMinimized;
+  const setMinimized = useCallback(
+    (next: boolean) => {
+      if (isControlled) {
+        onMinimizedChange?.(next);
+      } else {
+        setUncontrolledMinimized(next);
+      }
+    },
+    [isControlled, onMinimizedChange]
+  );
+
+  const uncontrolledResetChanged = useChangedOnRender([isOpen, dischargeItem.id], 'updatesOnly');
+  if (!isControlled && uncontrolledResetChanged) {
+    setUncontrolledMinimized(false);
   }
 
   useEffect(() => {
@@ -104,7 +115,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
       .finally(() => {
         confirmingCloseRef.current = false;
       });
-  }, [confirm, isDirty, isSending, onClose]);
+  }, [confirm, isDirty, isSending, onClose, setMinimized]);
 
   return (
     <>

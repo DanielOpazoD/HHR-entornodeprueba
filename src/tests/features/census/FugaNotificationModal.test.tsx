@@ -378,9 +378,21 @@ describe('FugaNotificationModal', () => {
       openFugaNotificationModal(patientB, '2026-03-31');
     });
     expect(screen.getByText('Paciente B')).toBeVisible();
-    // Minimize Patient B too; both docks coexist.
-    const minimizeButtons = screen.getAllByTestId('fuga-notification-minimize');
-    fireEvent.click(minimizeButtons[minimizeButtons.length - 1]);
+
+    // Restoring Patient A from its dock while Patient B is open automatically minimizes Patient B so A is never covered.
+    const dockAWhileBOpen = screen.getByTestId('fuga-notification-minimized-dock');
+    expect(dockAWhileBOpen).toHaveTextContent('Paciente A');
+    fireEvent.click(
+      within(dockAWhileBOpen).getByRole('button', { name: /Restaurar Notificar fuga/i })
+    );
+    const dockBAfterRestore = screen.getByTestId('fuga-notification-minimized-dock');
+    expect(dockBAfterRestore).toHaveTextContent('Paciente B');
+
+    // Minimize Patient A again so both docks coexist across day switch.
+    const visibleModalABeforeSwitch = screen
+      .getAllByTestId('fuga-notification-modal')
+      .find(el => el.textContent?.includes('Paciente A'))!;
+    fireEvent.click(within(visibleModalABeforeSwitch).getByTestId('fuga-notification-minimize'));
     expect(screen.getAllByTestId('fuga-notification-minimized-dock')).toHaveLength(2);
 
     // Switch to another day with completely different night nurses.
