@@ -11,6 +11,7 @@ import type { DischargeRowViewModel } from '@/features/census/types/censusMoveme
 import type { DischargeData } from '@/types/domain/movements';
 import { MailWarning } from 'lucide-react';
 import { CensusMovementEpicrisisButton } from './CensusMovementEpicrisisButton';
+import { openFugaNotificationModal } from './fugaNotificationHostStore';
 
 const LazyFugaNotificationModal = lazyWithRetry(() =>
   import('@/features/census/components/FugaNotificationModal').then(module => ({
@@ -81,7 +82,11 @@ export const DischargeRowView: React.FC<DischargeRowViewProps> = ({
           {isFugaDischarge && dischargeItem && (
             <button
               type="button"
-              onClick={() => setShowFugaNotificationModal(true)}
+              onClick={() => {
+                if (!openFugaNotificationModal(dischargeItem, recordDate)) {
+                  setShowFugaNotificationModal(true);
+                }
+              }}
               title="Notificar fuga por correo"
               className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded hover:bg-blue-100 hover:border-blue-300 transition-colors h-7"
             >

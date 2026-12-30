@@ -32,6 +32,12 @@ import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
 import { buildCensusQuickActionPatientsFromBeds } from '@/components/layout/app-content/appContentChromeController';
 
+const FugaNotificationModalHost = lazyWithRetry(() =>
+  import('@/features/census/public-components').then(module => ({
+    default: module.FugaNotificationModalHost,
+  }))
+);
+
 const ClinicalLibraryQuickAction = lazyWithRetry(() =>
   import('@/features/clinical-library/quick-action').then(module => ({
     default: module.ClinicalLibraryQuickAction,
@@ -234,6 +240,9 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
             />
           </React.Suspense>
         )}
+        <React.Suspense fallback={null}>
+          <FugaNotificationModalHost />
+        </React.Suspense>
       </CensusProvider>
     </AppProviders>
   );

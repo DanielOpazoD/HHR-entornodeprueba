@@ -2,6 +2,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ClinicalDocumentsModal } from '@/features/clinical-documents/components/ClinicalDocumentsModal';
+import { ClinicalDocumentsMinimizedContext } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
+import { ClinicalDocumentRichTextEditor } from '@/features/clinical-documents/components/ClinicalDocumentRichTextEditor';
 import { getMinimizedFormCount, hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
@@ -184,5 +186,36 @@ describe('ClinicalDocumentsModal minimize workflow', () => {
       />
     );
     expect(screen.queryByTestId('clinical-documents-minimized-dock')).not.toBeInTheDocument();
+  });
+
+  it('closes floating image editor controls when clinical documents are minimized', () => {
+    const htmlWithImage =
+      '<p>Hallazgo</p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Adjunto" />';
+    const { rerender } = render(
+      <ClinicalDocumentsMinimizedContext.Provider value={false}>
+        <ClinicalDocumentRichTextEditor
+          sectionId="sec-1"
+          sectionTitle="Evolución"
+          value={htmlWithImage}
+          onChange={vi.fn()}
+        />
+      </ClinicalDocumentsMinimizedContext.Provider>
+    );
+
+    const img = screen.getByAltText('Adjunto');
+    fireEvent.click(img);
+    expect(screen.getByTitle('Eliminar imagen')).toBeInTheDocument();
+
+    rerender(
+      <ClinicalDocumentsMinimizedContext.Provider value={true}>
+        <ClinicalDocumentRichTextEditor
+          sectionId="sec-1"
+          sectionTitle="Evolución"
+          value={htmlWithImage}
+          onChange={vi.fn()}
+        />
+      </ClinicalDocumentsMinimizedContext.Provider>
+    );
+    expect(screen.queryByTitle('Eliminar imagen')).not.toBeInTheDocument();
   });
 });

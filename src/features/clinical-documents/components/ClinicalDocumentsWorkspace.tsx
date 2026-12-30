@@ -13,6 +13,7 @@ import { ClinicalDocumentSheet } from '@/features/clinical-documents/components/
 import { ClinicalDocumentLabInsertDialog } from '@/features/clinical-documents/components/ClinicalDocumentLabInsertDialog';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 import { ClinicalDocumentMMRADCopyDialog } from '@/features/clinical-documents/components/ClinicalDocumentMMRADCopyDialog';
+import { ClinicalDocumentsMinimizedContext } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
 import { useClinicalDocumentsWorkspaceModel } from '@/features/clinical-documents/hooks/useClinicalDocumentsWorkspaceModel';
 import { useClinicalDocumentSheetState } from '@/features/clinical-documents/hooks/useClinicalDocumentSheetState';
 import { escapeHtml } from '@/utils/htmlEscape';
@@ -250,134 +251,136 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   const inlineTools = !headerActionsContainer || isCompactViewport;
 
   return (
-    <div
-      className={workspaceGridClass}
-      data-testid="clinical-documents-workspace"
-      data-module="clinical-documents"
-      data-unsaved-changes={hasUnsavedOrError || sheetModel.chrome.isSaving || undefined}
-    >
-      {headerActionsContainer &&
-        createPortal(
-          <>
-            {sidebarToggle}
-            {!inlineTools && editorTools}
-          </>,
-          headerActionsContainer
-        )}
-      {!isSidebarCollapsed && (
-        <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden border-r border-slate-200 max-md:max-h-[35dvh] max-md:border-b max-md:border-r-0">
-          <ClinicalDocumentsSidebar
-            {...sidebarProps}
-            onOpenLabDialog={
-              externalDialogContextKey
-                ? () => setExternalDialog({ contextKey: externalDialogContextKey, kind: 'lab' })
-                : undefined
-            }
-            onOpenMMRADDialog={
-              externalDialogContextKey
-                ? () => setExternalDialog({ contextKey: externalDialogContextKey, kind: 'mmrad' })
-                : undefined
-            }
-          />
-        </div>
-      )}
-
-      <section className="relative flex min-h-0 min-w-0 flex-col bg-slate-100">
-        {inlineTools && (!headerActionsContainer || toolbarNode) && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-slate-200 bg-white px-2 py-1">
-            {!headerActionsContainer && sidebarToggle}
-            {editorTools}
-          </div>
-        )}
-        {sheetModel.chrome.hasPendingRemoteUpdate && (
-          <div
-            role="alert"
-            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"
-          >
-            <div className="flex min-w-0 flex-1 basis-72 items-start gap-2">
-              <CirclePause
-                size={16}
-                aria-hidden="true"
-                className="mt-0.5 shrink-0 text-amber-700"
-              />
-              <div>
-                <strong className="font-semibold">Autoguardado en pausa</strong>
-                <p>
-                  Otro profesional editó este documento. Cargar su versión reemplaza tu borrador.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={sheetModel.chrome.onApplyRemoteUpdate}
-                className="h-8 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cargar versión remota
-              </button>
-              <button
-                type="button"
-                onClick={sheetModel.chrome.onDismissRemoteUpdate}
-                className="h-8 rounded-md border border-teal-700 bg-white px-2.5 font-semibold text-teal-800 hover:bg-teal-50"
-              >
-                Mantener mis cambios
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="min-h-0 flex-1 overflow-auto p-3 max-md:p-2">
-          <div
-            data-testid="clinical-document-sheet-zoom-layer"
-            style={{ zoom: effectiveZoom / 100 }}
-          >
-            <ClinicalDocumentSheet
-              key={sheetModel.selectedDocument?.id ?? 'no-document'}
-              selectedDocument={sheetModel.selectedDocument}
-              canEdit={sheetModel.canEdit}
-              documentActions={sheetModel.documentActions}
-              editorState={{
-                activeTitleTarget: sheetState.activeTitleTarget,
-                activeEditorSectionId: sheetState.activeEditorSectionId,
-                onSetActiveTitleTarget: sheetState.setActiveTitleTarget,
-                draggedSectionId: sheetState.draggedSectionId,
-                dragOverSectionId: sheetState.dragOverSectionId,
-                dragHandlers: sheetState.sectionDragHandlers,
-                activePlanSubsectionId: sheetState.activePlanSubsectionId,
-                onSetActivePlanSubsectionId: sheetState.setActivePlanSubsectionId,
-                onEditorActivate: sheetState.handleEditorActivate,
-                onEditorDeactivate: handleEditorDeactivate,
-                onUploadPastedImage: sheetModel.onUploadPastedImage,
-                onImagePasteRejected: sheetModel.onImagePasteRejected,
-              }}
-              indications={{
-                ...sheetModel.indicationsCatalog,
-                isPanelOpen: sheetState.isIndicationsPanelOpen && !isMinimized,
-                onTogglePanel: () => sheetState.setIsIndicationsPanelOpen(prev => !prev),
-              }}
-              attachments={sheetModel.attachments}
-              annex={sheetModel.annex}
-              signature={sheetModel.signature}
+    <ClinicalDocumentsMinimizedContext.Provider value={isMinimized}>
+      <div
+        className={workspaceGridClass}
+        data-testid="clinical-documents-workspace"
+        data-module="clinical-documents"
+        data-unsaved-changes={hasUnsavedOrError || sheetModel.chrome.isSaving || undefined}
+      >
+        {headerActionsContainer &&
+          createPortal(
+            <>
+              {sidebarToggle}
+              {!inlineTools && editorTools}
+            </>,
+            headerActionsContainer
+          )}
+        {!isSidebarCollapsed && (
+          <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden border-r border-slate-200 max-md:max-h-[35dvh] max-md:border-b max-md:border-r-0">
+            <ClinicalDocumentsSidebar
+              {...sidebarProps}
+              onOpenLabDialog={
+                externalDialogContextKey
+                  ? () => setExternalDialog({ contextKey: externalDialogContextKey, kind: 'lab' })
+                  : undefined
+              }
+              onOpenMMRADDialog={
+                externalDialogContextKey
+                  ? () => setExternalDialog({ contextKey: externalDialogContextKey, kind: 'mmrad' })
+                  : undefined
+              }
             />
           </div>
-        </div>
-      </section>
+        )}
 
-      {!isMinimized && visibleExternalDialog?.kind === 'lab' && patient.rut && (
-        <ClinicalDocumentLabInsertDialog
-          key={visibleExternalDialog.contextKey}
-          patientRut={patient.rut}
-          onInsert={handleInsertLabText}
-          onClose={() => setExternalDialog(null)}
-        />
-      )}
-      {!isMinimized && visibleExternalDialog?.kind === 'mmrad' && patient.rut && (
-        <ClinicalDocumentMMRADCopyDialog
-          key={visibleExternalDialog.contextKey}
-          patientRut={patient.rut}
-          onClose={() => setExternalDialog(null)}
-        />
-      )}
-    </div>
+        <section className="relative flex min-h-0 min-w-0 flex-col bg-slate-100">
+          {inlineTools && (!headerActionsContainer || toolbarNode) && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-slate-200 bg-white px-2 py-1">
+              {!headerActionsContainer && sidebarToggle}
+              {editorTools}
+            </div>
+          )}
+          {sheetModel.chrome.hasPendingRemoteUpdate && (
+            <div
+              role="alert"
+              className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+            >
+              <div className="flex min-w-0 flex-1 basis-72 items-start gap-2">
+                <CirclePause
+                  size={16}
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-amber-700"
+                />
+                <div>
+                  <strong className="font-semibold">Autoguardado en pausa</strong>
+                  <p>
+                    Otro profesional editó este documento. Cargar su versión reemplaza tu borrador.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={sheetModel.chrome.onApplyRemoteUpdate}
+                  className="h-8 rounded-md border border-slate-300 bg-white px-2.5 font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Cargar versión remota
+                </button>
+                <button
+                  type="button"
+                  onClick={sheetModel.chrome.onDismissRemoteUpdate}
+                  className="h-8 rounded-md border border-teal-700 bg-white px-2.5 font-semibold text-teal-800 hover:bg-teal-50"
+                >
+                  Mantener mis cambios
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-auto p-3 max-md:p-2">
+            <div
+              data-testid="clinical-document-sheet-zoom-layer"
+              style={{ zoom: effectiveZoom / 100 }}
+            >
+              <ClinicalDocumentSheet
+                key={sheetModel.selectedDocument?.id ?? 'no-document'}
+                selectedDocument={sheetModel.selectedDocument}
+                canEdit={sheetModel.canEdit}
+                documentActions={sheetModel.documentActions}
+                editorState={{
+                  activeTitleTarget: sheetState.activeTitleTarget,
+                  activeEditorSectionId: sheetState.activeEditorSectionId,
+                  onSetActiveTitleTarget: sheetState.setActiveTitleTarget,
+                  draggedSectionId: sheetState.draggedSectionId,
+                  dragOverSectionId: sheetState.dragOverSectionId,
+                  dragHandlers: sheetState.sectionDragHandlers,
+                  activePlanSubsectionId: sheetState.activePlanSubsectionId,
+                  onSetActivePlanSubsectionId: sheetState.setActivePlanSubsectionId,
+                  onEditorActivate: sheetState.handleEditorActivate,
+                  onEditorDeactivate: handleEditorDeactivate,
+                  onUploadPastedImage: sheetModel.onUploadPastedImage,
+                  onImagePasteRejected: sheetModel.onImagePasteRejected,
+                }}
+                indications={{
+                  ...sheetModel.indicationsCatalog,
+                  isPanelOpen: sheetState.isIndicationsPanelOpen && !isMinimized,
+                  onTogglePanel: () => sheetState.setIsIndicationsPanelOpen(prev => !prev),
+                }}
+                attachments={sheetModel.attachments}
+                annex={sheetModel.annex}
+                signature={sheetModel.signature}
+              />
+            </div>
+          </div>
+        </section>
+
+        {!isMinimized && visibleExternalDialog?.kind === 'lab' && patient.rut && (
+          <ClinicalDocumentLabInsertDialog
+            key={visibleExternalDialog.contextKey}
+            patientRut={patient.rut}
+            onInsert={handleInsertLabText}
+            onClose={() => setExternalDialog(null)}
+          />
+        )}
+        {!isMinimized && visibleExternalDialog?.kind === 'mmrad' && patient.rut && (
+          <ClinicalDocumentMMRADCopyDialog
+            key={visibleExternalDialog.contextKey}
+            patientRut={patient.rut}
+            onClose={() => setExternalDialog(null)}
+          />
+        )}
+      </div>
+    </ClinicalDocumentsMinimizedContext.Provider>
   );
 };

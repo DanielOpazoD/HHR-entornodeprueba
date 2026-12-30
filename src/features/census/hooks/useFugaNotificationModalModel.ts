@@ -41,35 +41,68 @@ export const useFugaNotificationModalModel = ({
   const [testMode, setTestMode] = useState(false);
   const [testRecipient, setTestRecipient] = useState('');
   const [note, setNote] = useState('');
-  const [initialAutomaticMessage, setInitialAutomaticMessage] = useState('');
+  const [generatedBaseMessage, setGeneratedBaseMessage] = useState('');
   const [automaticMessage, setAutomaticMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sendInFlightRef = useRef(false);
 
-  // Key draft initialization on stable open/episode identity so background Firestore updates
-  // never wipe user edits while the modal is open or minimized.
-  if (useChangedOnRender([isOpen, dischargeItem.id]) && isOpen) {
-    const defaultMessage = buildDefaultFugaAutomaticMessage({
-      patientName: dischargeItem.patientName,
-      rut: dischargeItem.rut,
-      diagnosis: dischargeItem.diagnosis,
-      bedName: dischargeItem.bedName,
+  const latestGeneratedMessage = useMemo(
+    () =>
+      buildDefaultFugaAutomaticMessage({
+        patientName: dischargeItem.patientName,
+        rut: dischargeItem.rut,
+        diagnosis: dischargeItem.diagnosis,
+        bedName: dischargeItem.bedName,
+        specialty,
+        recordDateLabel: formatDateDDMMYYYY(dischargeItem.movementDate || recordDate),
+        time: dischargeItem.time,
+      }),
+    [
+      dischargeItem.bedName,
+      dischargeItem.diagnosis,
+      dischargeItem.movementDate,
+      dischargeItem.patientName,
+      dischargeItem.rut,
+      dischargeItem.time,
+      recordDate,
       specialty,
-      recordDateLabel: formatDateDDMMYYYY(dischargeItem.movementDate || recordDate),
-      time: dischargeItem.time,
-    });
-    setInitialAutomaticMessage(defaultMessage);
-    setAutomaticMessage(defaultMessage);
+    ]
+  );
+
+  // Key full draft reset on stable open/episode identity so background Firestore refreshes
+  // never wipe user edits while the modal is open or minimized.
+  const sessionChanged = useChangedOnRender([isOpen, dischargeItem.id]);
+  if (sessionChanged && isOpen) {
+    setGeneratedBaseMessage(latestGeneratedMessage);
+    setAutomaticMessage(latestGeneratedMessage);
     setManualRecipients('');
     setTestMode(false);
     setTestRecipient('');
     setNote('');
     setError(null);
+  } else if (
+    isOpen &&
+    latestGeneratedMessage !== generatedBaseMessage &&
+    automaticMessage === generatedBaseMessage
+  ) {
+    // Source fields changed (e.g. corrected departure time) while untouched: keep generated text fresh.
+    setGeneratedBaseMessage(latestGeneratedMessage);
+    setAutomaticMessage(latestGeneratedMessage);
   }
 
+  const hasStaleSourceUpdate =
+    isOpen &&
+    latestGeneratedMessage !== generatedBaseMessage &&
+    automaticMessage !== generatedBaseMessage;
+
+  const applyLatestAutomaticMessage = () => {
+    setGeneratedBaseMessage(latestGeneratedMessage);
+    setAutomaticMessage(latestGeneratedMessage);
+  };
+
   const isDirty =
-    automaticMessage !== initialAutomaticMessage ||
+    automaticMessage !== generatedBaseMessage ||
     Boolean(manualRecipients.trim() || note.trim() || testMode || testRecipient.trim());
 
   const resolvedRecipients = useMemo(
@@ -159,6 +192,7 @@ export const useFugaNotificationModalModel = ({
     testRecipient,
     note,
     automaticMessage,
+    hasStaleSourceUpdate,
     isDirty,
     isSending,
     error,
@@ -170,6 +204,7 @@ export const useFugaNotificationModalModel = ({
     setTestRecipient,
     setNote,
     setAutomaticMessage,
+    applyLatestAutomaticMessage,
     handleSend,
   };
 };

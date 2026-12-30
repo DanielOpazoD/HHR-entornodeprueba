@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FugaNotificationModal } from '@/features/census/components/FugaNotificationModal';
+import { FugaNotificationModalHost } from '@/features/census/components/FugaNotificationModalHost';
+import { openFugaNotificationModal } from '@/features/census/components/fugaNotificationHostStore';
 import { hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { DischargeData } from '@/types/domain/movements';
 
 const sendFugaNotificationMock = vi.fn();
 const useAuthMock = vi.fn();
 const confirmMock = vi.fn();
+const useDailyRecordRecordMock = vi.fn();
 
 vi.mock('@/features/census/services/fugaNotificationService', () => ({
   sendFugaNotification: (...args: unknown[]) => sendFugaNotificationMock(...args),
@@ -27,6 +30,7 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStaff: () => ({
     nursesNightShift: ['Enf Uno', 'Enf Dos'],
   }),
+  useDailyRecordRecord: () => useDailyRecordRecordMock(),
 }));
 
 describe('FugaNotificationModal', () => {
@@ -48,6 +52,7 @@ describe('FugaNotificationModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAuthMock.mockReturnValue({ role: 'nurse_hospital' });
+    useDailyRecordRecordMock.mockReturnValue(null);
     sendFugaNotificationMock.mockResolvedValue({ success: true, message: 'ok', gmailId: '1' });
     confirmMock.mockResolvedValue(true);
   });
@@ -264,5 +269,106 @@ describe('FugaNotificationModal', () => {
     expect(confirmMock).toHaveBeenCalledTimes(1);
     resolveConfirm(true);
     await waitFor(() => expect(sendFugaNotificationMock).toHaveBeenCalledTimes(1));
+  });
+
+  it('refreshes untouched automaticMessage on census corrections and warns without overwriting custom edits', () => {
+    const { rerender } = render(
+      <FugaNotificationModal
+        isOpen
+        onClose={vi.fn()}
+        dischargeItem={baseDischarge}
+        recordDate="2026-03-31"
+      />
+    );
+
+    const recipientsField = screen.getByPlaceholderText(/ejemplo1@hospital.cl/i);
+    const automaticMessageField = screen.getByRole('textbox', {
+      name: /mensaje automático \(editable\)/i,
+    }) as HTMLTextAreaElement;
+    const noteField = screen.getByPlaceholderText(/agregar antecedentes clínicos/i);
+
+    // Edit note & recipients while leaving automaticMessage untouched.
+    fireEvent.change(recipientsField, { target: { value: 'jefe@hospital.cl' } });
+    fireEvent.change(noteField, { target: { value: 'Nota vigente' } });
+    expect(automaticMessageField.value).toContain('14:30');
+
+    // Correcting discharge time on the census updates untouched automaticMessage while preserving note/recipients.
+    rerender(
+      <FugaNotificationModal
+        isOpen
+        onClose={vi.fn()}
+        dischargeItem={{ ...baseDischarge, time: '16:15' }}
+        recordDate="2026-03-31"
+      />
+    );
+
+    expect(automaticMessageField.value).toContain('16:15');
+    expect(automaticMessageField.value).not.toContain('14:30');
+    expect(recipientsField).toHaveValue('jefe@hospital.cl');
+    expect(noteField).toHaveValue('Nota vigente');
+    expect(screen.queryByTestId('fuga-source-updated-warning')).not.toBeInTheDocument();
+
+    // Now customize automaticMessage, then apply another census time correction: preserve custom text and warn.
+    fireEvent.change(automaticMessageField, { target: { value: 'Texto redactado manualmente' } });
+    rerender(
+      <FugaNotificationModal
+        isOpen
+        onClose={vi.fn()}
+        dischargeItem={{ ...baseDischarge, time: '18:00' }}
+        recordDate="2026-03-31"
+      />
+    );
+
+    expect(automaticMessageField).toHaveValue('Texto redactado manualmente');
+    const warning = screen.getByTestId('fuga-source-updated-warning');
+    expect(warning).toBeVisible();
+
+    fireEvent.click(within(warning).getByRole('button', { name: 'Actualizar mensaje' }));
+    expect(automaticMessageField.value).toContain('18:00');
+    expect(screen.queryByTestId('fuga-source-updated-warning')).not.toBeInTheDocument();
+  });
+
+  it('keeps a minimized Fuga draft alive in FugaNotificationModalHost across census day switches', async () => {
+    useDailyRecordRecordMock.mockReturnValue({
+      date: '2026-03-31',
+      discharges: [baseDischarge],
+    });
+    const { rerender } = render(<FugaNotificationModalHost />);
+
+    let opened = false;
+    act(() => {
+      opened = openFugaNotificationModal(baseDischarge, '2026-03-31');
+    });
+    expect(opened).toBe(true);
+    const noteField = await screen.findByPlaceholderText(/agregar antecedentes clínicos/i);
+    fireEvent.change(noteField, { target: { value: 'Borrador entre días' } });
+
+    fireEvent.click(screen.getByTestId('fuga-notification-minimize'));
+    expect(screen.getByTestId('fuga-notification-minimized-dock')).toBeVisible();
+
+    // Switch active census day to another date without that discharge row.
+    useDailyRecordRecordMock.mockReturnValue({
+      date: '2026-03-30',
+      discharges: [],
+    });
+    rerender(<FugaNotificationModalHost />);
+
+    const dock = screen.getByTestId('fuga-notification-minimized-dock');
+    expect(dock).toBeVisible();
+    fireEvent.click(within(dock).getByRole('button', { name: /Restaurar Notificar fuga/i }));
+    expect(screen.getByPlaceholderText(/agregar antecedentes clínicos/i)).toHaveValue(
+      'Borrador entre días'
+    );
+
+    // Return to original day with corrected time and verify live update reaches the hosted modal.
+    useDailyRecordRecordMock.mockReturnValue({
+      date: '2026-03-31',
+      discharges: [{ ...baseDischarge, time: '19:45' }],
+    });
+    rerender(<FugaNotificationModalHost />);
+    const autoField = screen.getByRole('textbox', {
+      name: /mensaje automático \(editable\)/i,
+    }) as HTMLTextAreaElement;
+    expect(autoField.value).toContain('19:45');
   });
 });

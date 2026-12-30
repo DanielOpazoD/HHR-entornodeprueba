@@ -4,6 +4,8 @@ import clsx from 'clsx';
 import type { ClinicalDocumentRichTextEditorActivationApi } from '@/features/clinical-documents/hooks/clinicalDocumentRichTextEditorTypes';
 import { useClinicalDocumentRichTextEditorController } from '@/features/clinical-documents/hooks/useClinicalDocumentRichTextEditorController';
 import { ClinicalDocumentImageEditor } from '@/features/clinical-documents/components/ClinicalDocumentImageEditor';
+import { useIsClinicalDocumentsMinimized } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
+import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import type { ClinicalDocumentMandatoryListType } from '@/features/clinical-documents/controllers/clinicalDocumentEmptySectionTemplateController';
 import {
   editorMatchesMandatoryListShape,
@@ -190,6 +192,11 @@ export const ClinicalDocumentRichTextEditor: React.FC<ClinicalDocumentRichTextEd
     commitEditorDomMutation();
   }, [commitEditorDomMutation]);
 
+  const isMinimized = useIsClinicalDocumentsMinimized();
+  if (useChangedOnRender([isMinimized], 'updatesOnly') && isMinimized && selectedImage) {
+    setSelectedImage(null);
+  }
+
   const handleImageEditorClose = useCallback(() => {
     setSelectedImage(null);
   }, []);
@@ -215,7 +222,7 @@ export const ClinicalDocumentRichTextEditor: React.FC<ClinicalDocumentRichTextEd
         onPaste={handlePaste}
       />
 
-      {selectedImage && (
+      {!isMinimized && selectedImage && (
         <ClinicalDocumentImageEditor
           imageElement={selectedImage}
           onUpdate={handleImageUpdate}

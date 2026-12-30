@@ -13,6 +13,7 @@ interface FugaNotificationModalProps {
   onClose: () => void;
   dischargeItem: DischargeData;
   recordDate: string;
+  restoreSignal?: number;
 }
 
 export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
@@ -20,12 +21,13 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
   onClose,
   dischargeItem,
   recordDate,
+  restoreSignal,
 }) => {
   const { confirm } = useUI();
   const [minimized, setMinimized] = useState(false);
   const confirmingCloseRef = useRef(false);
 
-  if (useChangedOnRender([isOpen, dischargeItem.id], 'updatesOnly')) {
+  if (useChangedOnRender([isOpen, dischargeItem.id, restoreSignal], 'updatesOnly')) {
     setMinimized(false);
   }
 
@@ -43,6 +45,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
     testRecipient,
     note,
     automaticMessage,
+    hasStaleSourceUpdate,
     isDirty,
     isSending,
     error,
@@ -52,6 +55,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
     setTestRecipient,
     setNote,
     setAutomaticMessage,
+    applyLatestAutomaticMessage,
     handleSend,
   } = useFugaNotificationModalModel({
     isOpen,
@@ -188,6 +192,26 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
               />
             </label>
           ) : null}
+
+          {hasStaleSourceUpdate && (
+            <div
+              role="status"
+              data-testid="fuga-source-updated-warning"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <span>
+                Los datos del egreso cambiaron en el censo mientras redactabas. Revisa tu texto o
+                actualiza el mensaje automático.
+              </span>
+              <button
+                type="button"
+                onClick={applyLatestAutomaticMessage}
+                className="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                Actualizar mensaje
+              </button>
+            </div>
+          )}
 
           <label className="block">
             <span className="text-xs font-semibold text-slate-700">
