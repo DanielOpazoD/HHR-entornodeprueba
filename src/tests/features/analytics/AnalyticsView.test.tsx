@@ -173,7 +173,7 @@ import * as specialties from '@/features/analytics/controllers/analyticsSpecialt
 import { AnalyticsView } from '@/features/analytics/public';
 
 describe('AnalyticsView', () => {
-  it('distinguishes occupancy of the period from current occupancy', () => {
+  it('distinguishes occupancy of the period from current occupancy inside Resumen', () => {
     const consoleSpies = suppressConsole(['error', 'warn']);
 
     try {
@@ -182,8 +182,6 @@ describe('AnalyticsView', () => {
       expect(screen.getByText('Ocupación del período')).toBeInTheDocument();
       expect(screen.getByText('69.9%')).toBeInTheDocument();
       expect(screen.getByText('Comparación con período anterior')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByRole('tab', { name: 'Hospitalización' }));
 
       expect(screen.getByText('Tendencia diaria de ocupación')).toBeInTheDocument();
       expect(screen.getByText('Serie diaria del rango seleccionado')).toBeInTheDocument();
@@ -222,23 +220,22 @@ describe('AnalyticsView', () => {
     }
   });
 
-  it('renders professional tabs and the data quality panel in traceability', () => {
+  it('renders the 5 consolidated tabs and contextual data quality panel inside Especialidades', () => {
     const consoleSpies = suppressConsole(['error', 'warn']);
 
     try {
       const open = vi.fn();
       render(<AnalyticsView onOpenCensusDate={open} />);
 
-      expect(screen.getByRole('tab', { name: 'Resumen' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Hospitalización' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'CUDYR / UPC' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'UPC clínico' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Traslados' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'CMA' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Especialidades' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Trazabilidad' })).toBeInTheDocument();
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+        'Resumen',
+        'Cuidados críticos',
+        'Traslados',
+        'CMA',
+        'Especialidades',
+      ]);
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
 
       expect(screen.getByText('Calidad de datos')).toBeInTheDocument();
       expect(screen.getByText('Estadía imposible')).toBeInTheDocument();
@@ -250,12 +247,13 @@ describe('AnalyticsView', () => {
     }
   });
 
-  it('exposes the CUDYR and UPC analysis as a dedicated statistics section', () => {
+  it('unifies CUDYR / UPC utilization and UPC clinical analytics inside Cuidados críticos', () => {
     render(<AnalyticsView />);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'CUDYR / UPC' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Cuidados críticos' }));
 
     expect(screen.getByText('Sin evaluaciones CUDYR analizables')).toBeInTheDocument();
+    expect(screen.getByText('Sin pacientes UPC clasificables')).toBeInTheDocument();
   });
 
   it('exposes transfer analytics as a dedicated statistics section', () => {
@@ -266,33 +264,22 @@ describe('AnalyticsView', () => {
     expect(screen.getByText('Sin traslados en el período')).toBeInTheDocument();
   });
 
-  it('exposes structured UPC clinical analytics as a dedicated section', () => {
-    render(<AnalyticsView />);
-
-    fireEvent.click(screen.getByRole('tab', { name: 'UPC clínico' }));
-
-    expect(screen.getByText('Sin pacientes UPC clasificables')).toBeInTheDocument();
-  });
-
   it('only prepares each detail on its tab and hides issues with no action', () => {
     const trend = vi.spyOn(calculator, 'generateDailyTrend');
     const issues = vi.spyOn(quality, 'buildAnalyticsDataQualityIssues');
     const rows = vi.spyOn(specialties, 'buildAnalyticsMovementReclassificationRows');
     try {
       render(<AnalyticsView />);
-      expect(trend).not.toHaveBeenCalled();
-      expect(issues).not.toHaveBeenCalled();
-      expect(rows).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('tab', { name: 'Hospitalización' }));
+      // Resumen computes daily trend immediately, without computing specialty/traceability details.
       expect(trend).toHaveBeenCalled();
       expect(issues).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      expect(rows).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
       expect(issues).toHaveBeenCalled();
+      expect(rows).toHaveBeenCalled();
       expect(screen.queryByText('Estadía imposible')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Ir al censo' })).not.toBeInTheDocument();
-      expect(rows).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
-      expect(rows).toHaveBeenCalled();
     } finally {
       trend.mockRestore();
       issues.mockRestore();
@@ -305,7 +292,7 @@ describe('AnalyticsView', () => {
     try {
       const open = vi.fn();
       render(<AnalyticsView onOpenCensusDate={open} />);
-      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
       expect(screen.queryByLabelText(/Reclasificar/)).not.toBeInTheDocument();
       expect(screen.queryByText('Paciente sin especialidad')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Ir al censo' }));

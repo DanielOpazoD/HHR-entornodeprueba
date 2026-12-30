@@ -28,8 +28,8 @@ export const MOVEMENT_LABELS: Record<AnalyticsMovementReclassificationRow['movem
 
 const buttonClass = (active: boolean): string =>
   [
-    'px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors',
-    active ? 'bg-sky-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+    'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
+    active ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
   ].join(' ');
 
 export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProps> = ({
@@ -42,11 +42,11 @@ export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProp
   onGroupingModeChange,
   onReclassificationChange,
 }) => (
-  <section className="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
-    <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-      <div className="space-y-3">
-        <h3 className="font-bold text-slate-700 flex items-center gap-2">
-          <SlidersHorizontal className="w-5 h-5 text-sky-600" />
+  <section className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div className="space-y-2.5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <SlidersHorizontal className="h-4 w-4 text-teal-700" />
           Especialidades estadísticas
         </h3>
         <div className="flex flex-wrap gap-2">
@@ -117,14 +117,22 @@ export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProp
                     <td className="px-3 py-2 font-medium text-slate-800">{row.patientName}</td>
                     <td className="px-3 py-2 text-slate-600">{row.originalSpecialty}</td>
                     <td className="px-3 py-2">
-                      <SpecialtySelect
-                        patientName={row.patientName}
-                        value={
-                          row.reportingSpecialtySource === 'manual' ? row.reportingSpecialty : ''
-                        }
-                        onChange={value => onReclassificationChange(row, value)}
-                        disabled={!canEdit || isSaving}
-                      />
+                      {canEdit ? (
+                        <SpecialtySelect
+                          patientName={row.patientName}
+                          value={
+                            row.reportingSpecialtySource === 'manual' ? row.reportingSpecialty : ''
+                          }
+                          onChange={value => onReclassificationChange(row, value)}
+                          disabled={isSaving}
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-600">
+                          {row.reportingSpecialtySource === 'manual'
+                            ? row.reportingSpecialty
+                            : 'Sin cambio'}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -155,7 +163,7 @@ export const SpecialtySelect = ({
   onChange: (value: string) => void;
 }) => (
   <select
-    className="w-full min-w-40 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+    className="w-full min-w-40 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
     value={value}
     onChange={event => onChange(event.target.value)}
     disabled={disabled}

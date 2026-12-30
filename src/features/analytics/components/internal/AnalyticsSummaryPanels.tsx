@@ -16,9 +16,9 @@ const formatDelta = (value: number | null): string =>
 export const AnalyticsComparisonPanel: React.FC<{
   comparison: MinsalComparisonSummary | null;
 }> = ({ comparison }) => (
-  <div className="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
-    <h3 className="font-bold text-slate-700 mb-3">Comparación con período anterior</h3>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+  <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <h3 className="mb-3 text-sm font-semibold text-slate-900">Comparación con período anterior</h3>
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
       {comparison
         ? (
             [
@@ -29,12 +29,12 @@ export const AnalyticsComparisonPanel: React.FC<{
               ['Mortalidad', comparison.mortalidadHospitalaria],
             ] as Array<[string, MinsalComparisonMetric]>
           ).map(([label, metric]) => (
-            <div key={label} className="rounded-lg border border-slate-200 p-3">
-              <div className="text-xs font-semibold uppercase text-slate-500">{label}</div>
-              <div className="mt-1 text-xl font-bold text-slate-800">
+            <div key={label} className="rounded-lg border border-slate-200/80 bg-slate-50/50 p-3">
+              <div className="text-[11px] font-medium text-slate-500">{label}</div>
+              <div className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
                 {formatDelta(metric.absoluteDelta)}
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-[11px] tabular-nums text-slate-500">
                 {metric.previous === null
                   ? 'Sin período comparable'
                   : `${formatDelta(metric.relativeDelta)}%`}
@@ -69,9 +69,9 @@ export const AnalyticsTraceabilityPanel: React.FC<{
     issue.reclassify ? onReclassify && isReclassificationsVerified : onOpenCensusDate && issue.date
   );
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
-        <h3 className="font-bold text-slate-700 mb-3">Calidad de datos</h3>
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-900">Calidad de datos</h3>
         {visible.length ? (
           visible.map(issue => (
             <div
@@ -114,7 +114,7 @@ export const AnalyticsTraceabilityPanel: React.FC<{
                 <button
                   type="button"
                   onClick={() => issue.date && onOpenCensusDate?.(issue.date)}
-                  className="font-medium text-sky-700 underline"
+                  className="text-xs font-semibold text-teal-700 underline underline-offset-2 hover:text-teal-800"
                 >
                   Ir al censo
                 </button>
@@ -132,8 +132,8 @@ export const AnalyticsTraceabilityPanel: React.FC<{
         )}
       </div>
 
-      <div className="bg-white p-5 rounded-lg border border-slate-200 shadow-sm">
-        <h3 className="font-bold text-slate-700 mb-3">Reclasificaciones vigentes</h3>
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-900">Reclasificaciones vigentes</h3>
         {reclassificationsError ? (
           <div
             role="status"

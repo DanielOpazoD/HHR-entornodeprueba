@@ -40,25 +40,14 @@ interface AnalyticsViewProps {
 
 const analyticsViewLogger = createScopedLogger('AnalyticsView');
 
-type AnalyticsTab =
-  | 'summary'
-  | 'hospitalization'
-  | 'cudyr-upc'
-  | 'upc-clinical'
-  | 'transfers'
-  | 'cma'
-  | 'specialties'
-  | 'traceability';
+type AnalyticsTab = 'summary' | 'critical-care' | 'transfers' | 'cma' | 'specialties';
 
 const ANALYTICS_TABS: Array<{ id: AnalyticsTab; label: string }> = [
   { id: 'summary', label: 'Resumen' },
-  { id: 'hospitalization', label: 'Hospitalización' },
-  { id: 'cudyr-upc', label: 'CUDYR / UPC' },
-  { id: 'upc-clinical', label: 'UPC clínico' },
+  { id: 'critical-care', label: 'Cuidados críticos' },
   { id: 'transfers', label: 'Traslados' },
   { id: 'cma', label: 'CMA' },
   { id: 'specialties', label: 'Especialidades' },
-  { id: 'traceability', label: 'Trazabilidad' },
 ];
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }) => {
@@ -107,9 +96,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
 
   const trendData = React.useMemo(
     () =>
-      activeTab === 'hospitalization'
-        ? generateDailyTrend(effectiveRangeRecords, activePeriod)
-        : undefined,
+      activeTab === 'summary' ? generateDailyTrend(effectiveRangeRecords, activePeriod) : undefined,
     [activePeriod, activeTab, effectiveRangeRecords]
   );
   const reclassificationRows = React.useMemo(
@@ -133,7 +120,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
 
   const dataQualityIssues = React.useMemo(
     () =>
-      activeTab === 'traceability'
+      activeTab === 'specialties'
         ? buildAnalyticsDataQualityIssues(allRecords, specialtyTraceabilityOptions)
         : [],
     [activeTab, allRecords, specialtyTraceabilityOptions]
@@ -185,9 +172,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   // Loading state
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin mb-2" />
-        <p>Cargando estadísticas MINSAL...</p>
+      <div className="flex h-56 flex-col items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500">
+        <Loader2 className="mb-2 h-6 w-6 animate-spin text-teal-700" />
+        <p className="text-xs font-medium">Cargando estadísticas MINSAL…</p>
       </div>
     );
   }
@@ -195,21 +182,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   // Error state
   if (error && !stats) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 gap-4 px-4 text-center">
+      <div className="flex h-56 flex-col items-center justify-center gap-3 px-4 text-center">
         <div
           role="alert"
-          className="flex items-start gap-2.5 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-950"
+          className="flex max-w-xl items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs text-amber-950"
         >
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
           <div>
             <p className="font-semibold">No se pudieron cargar las estadísticas MINSAL.</p>
-            <p className="text-amber-800 mt-0.5">{error}</p>
+            <p className="mt-0.5 text-amber-800">{error}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={refresh}
-          className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700"
+          className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
         >
           Reintentar
         </button>
@@ -221,23 +208,23 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   if (!stats) {
     if (reclassificationsError) {
       return (
-        <div className="flex flex-col items-center justify-center h-64 gap-4 px-4 text-center">
+        <div className="flex h-56 flex-col items-center justify-center gap-3 px-4 text-center">
           <div
             role="alert"
-            className="flex items-start gap-2.5 max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-950"
+            className="flex max-w-xl items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs text-amber-950"
           >
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
               <p className="font-semibold">
                 No se pudieron verificar las reclasificaciones de especialidad.
               </p>
-              <p className="text-amber-800 mt-0.5">{reclassificationsError}</p>
+              <p className="mt-0.5 text-amber-800">{reclassificationsError}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={refresh}
-            className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700"
+            className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
           >
             Reintentar
           </button>
@@ -246,42 +233,63 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     }
 
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-slate-400">
-        <BarChart3 className="w-12 h-12 mb-4 text-slate-300" />
-        <p>No hay datos suficientes para generar estadísticas.</p>
-        <p className="text-sm mt-2">Comienza a registrar datos en el censo diario.</p>
+      <div className="flex h-56 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-slate-500">
+        <BarChart3 className="mb-3 h-8 w-8 text-slate-300" />
+        <p className="text-sm font-medium text-slate-700">
+          No hay datos suficientes para generar estadísticas.
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Comienza a registrar datos en el censo diario.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-4 pb-8">
       {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <BarChart3 className="w-7 h-7 text-sky-600" />
-            Estadísticas MINSAL/DEIS
-          </h2>
-          <p className="text-slate-500 mt-1">
-            Indicadores hospitalarios según estándares del Ministerio de Salud
-          </p>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-teal-700">
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Estadísticas MINSAL/DEIS</h2>
+            <p className="text-xs text-slate-500 tabular-nums">
+              Período:{' '}
+              <span className="font-medium text-slate-700">
+                {formatDateDDMMYYYY(stats.periodStart)}
+              </span>
+              {' → '}
+              <span className="font-medium text-slate-700">
+                {formatDateDDMMYYYY(stats.periodEnd)}
+              </span>{' '}
+              <span className="text-slate-400">
+                ({stats.totalDays} días con datos
+                {stats.calendarDays &&
+                  stats.calendarDays !== stats.totalDays &&
+                  ` de ${stats.calendarDays} días calendario`}
+                )
+              </span>
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={refresh}
-            className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-teal-700 disabled:opacity-50"
             title="Actualizar datos"
             aria-label={
-              activeTab === 'cudyr-upc'
-                ? 'Actualizar datos de CUDYR / UPC desde HHR'
+              activeTab === 'critical-care'
+                ? 'Actualizar datos de cuidados críticos desde HHR'
                 : 'Actualizar datos'
             }
             disabled={isRefreshing}
             aria-busy={isRefreshing}
           >
-            <RefreshCw className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           </button>
           <button
             type="button"
@@ -294,9 +302,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
                   : 'Exportación bloqueada mientras se verifican las estadísticas y reclasificaciones de especialidad'
                 : undefined
             }
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            <Download className="h-3.5 w-3.5" />
             Exportar Excel
           </button>
         </div>
@@ -305,10 +313,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
       {(error || reclassificationsError || remoteStatsWarning) && (
         <div
           role="alert"
-          className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
               <p className="font-semibold">
                 {error
@@ -317,7 +325,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
                     ? 'No se pudieron verificar las reclasificaciones de especialidad.'
                     : 'No se pudieron actualizar las estadísticas remotas del período.'}
               </p>
-              <p className="text-amber-800 mt-0.5">
+              <p className="mt-0.5 text-amber-800">
                 {error
                   ? 'Revisa la conexión y vuelve a intentarlo antes de exportar.'
                   : reclassificationsError
@@ -330,7 +338,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             type="button"
             onClick={refresh}
             disabled={isRefreshing}
-            className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-900 font-semibold hover:bg-amber-100 transition-colors"
+            className="shrink-0 self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 sm:self-center"
           >
             Reintentar
           </button>
@@ -348,27 +356,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
         onCurrentYearMonthChange={setCurrentYearMonth}
       />
 
-      {/* Period Info */}
-      <div className="text-sm text-slate-500 bg-slate-50 px-4 py-2 rounded-lg">
-        Período:{' '}
-        <span className="font-medium text-slate-700">{formatDateDDMMYYYY(stats.periodStart)}</span>
-        {' → '}
-        <span className="font-medium text-slate-700">
-          {formatDateDDMMYYYY(stats.periodEnd)}
-        </span>{' '}
-        <span className="text-slate-400">
-          ({stats.totalDays} días con datos
-          {stats.calendarDays &&
-            stats.calendarDays !== stats.totalDays &&
-            ` de ${stats.calendarDays} días calendario`}
-          )
-        </span>
-      </div>
-
       <nav
         role="tablist"
         aria-label="Secciones de estadísticas"
-        className="flex gap-2 overflow-x-auto border-b border-slate-200"
+        className="flex gap-1 overflow-x-auto border-b border-slate-200"
       >
         {ANALYTICS_TABS.map(tab => (
           <button
@@ -376,10 +367,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
-            className={`shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
+            className={`shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'border-sky-600 text-sky-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
             onClick={() => setActiveTab(tab.id)}
           >
@@ -389,62 +380,71 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
       </nav>
 
       {activeTab === 'summary' && (
-        <section className="space-y-6">
+        <section className="space-y-4">
           <MinsalKPICards stats={stats} />
           <AnalyticsComparisonPanel comparison={comparison} />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-3">
+                <h3 className="text-sm font-semibold text-slate-900">{copy.trendTitle}</h3>
+                <p className="mt-0.5 text-xs text-slate-500">{copy.trendSubtitle}</p>
+              </div>
+              <OccupancyTrendChart data={trendData ?? []} />
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-3">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {copy.currentSnapshotTitle}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">{copy.currentSnapshotSubtitle}</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 text-center">
+                  <div className="text-2xl font-semibold tabular-nums text-teal-700">
+                    {stats.pacientesActuales ?? 0}
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-slate-600">
+                    Pacientes del último registro
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 text-center">
+                  <div className="text-2xl font-semibold tabular-nums text-emerald-700">
+                    {stats.camasLibres ?? 0}
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-slate-600">
+                    Camas libres del último registro
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 text-center">
+                  <div className="text-2xl font-semibold tabular-nums text-amber-700">
+                    {stats.camasBloqueadas ?? 0}
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-slate-600">
+                    Camas bloqueadas del último registro
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 text-center">
+                  <div className="text-2xl font-semibold tabular-nums text-slate-800">
+                    {stats.tasaOcupacionActual ?? 0}%
+                  </div>
+                  <div className="mt-1 text-xs font-medium text-slate-600">
+                    {copy.currentOccupancyLabel}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
       )}
 
-      {activeTab === 'hospitalization' && (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
-            <div className="mb-4">
-              <h3 className="font-bold text-slate-700">{copy.trendTitle}</h3>
-              <p className="text-xs text-slate-500 mt-1">{copy.trendSubtitle}</p>
-            </div>
-            <OccupancyTrendChart data={trendData ?? []} />
-          </div>
-
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
-            <div className="mb-4">
-              <h3 className="font-bold text-slate-700">{copy.currentSnapshotTitle}</h3>
-              <p className="text-xs text-slate-500 mt-1">{copy.currentSnapshotSubtitle}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-sky-50 rounded-lg p-4 text-center">
-                <div className="text-4xl font-bold text-sky-600">
-                  {stats.pacientesActuales ?? 0}
-                </div>
-                <div className="text-sm text-sky-800 mt-1">Pacientes del último registro</div>
-              </div>
-              <div className="bg-emerald-50 rounded-lg p-4 text-center">
-                <div className="text-4xl font-bold text-emerald-600">{stats.camasLibres ?? 0}</div>
-                <div className="text-sm text-emerald-800 mt-1">
-                  Camas libres del último registro
-                </div>
-              </div>
-              <div className="bg-orange-50 rounded-lg p-4 text-center">
-                <div className="text-4xl font-bold text-orange-600">
-                  {stats.camasBloqueadas ?? 0}
-                </div>
-                <div className="text-sm text-orange-800 mt-1">
-                  Camas bloqueadas del último registro
-                </div>
-              </div>
-              <div className="bg-slate-50 rounded-lg p-4 text-center">
-                <div className="text-4xl font-bold text-slate-700">
-                  {stats.tasaOcupacionActual ?? 0}%
-                </div>
-                <div className="text-sm text-slate-700 mt-1">{copy.currentOccupancyLabel}</div>
-              </div>
-            </div>
-          </div>
+      {activeTab === 'critical-care' && (
+        <section className="space-y-5">
+          <CudyrUpcAnalysisSection records={allRecords} />
+          <UpcClinicalAnalyticsSection records={allRecords} />
         </section>
       )}
-
-      {activeTab === 'cudyr-upc' && <CudyrUpcAnalysisSection records={allRecords} />}
-
-      {activeTab === 'upc-clinical' && <UpcClinicalAnalyticsSection records={allRecords} />}
 
       {activeTab === 'transfers' && (
         <TransferAnalyticsSection records={effectiveRangeRecords} period={activePeriod} />
@@ -455,7 +455,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
       )}
 
       {activeTab === 'specialties' && (
-        <section className="space-y-6">
+        <section className="space-y-4">
           <SpecialtyReportingControls
             groupingMode={specialtyGroupingMode}
             rows={reclassificationRows}
@@ -466,12 +466,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             onGroupingModeChange={setSpecialtyGroupingMode}
             onReclassificationChange={handleReclassificationChange}
           />
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
-            <h3 className="font-bold text-slate-700 mb-4">Desglose por especialidad del período</h3>
+          <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="mb-3 text-sm font-semibold text-slate-900">
+              Desglose por especialidad del período
+            </h3>
             {reclassificationsError ? (
               <div
                 role="status"
-                className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+                className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900"
               >
                 Distribución preliminar sin reclasificaciones verificadas. Reintenta antes de usar o
                 exportar estas cifras.
@@ -479,9 +481,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             ) : !isReclassificationsVerified ? (
               <div
                 role="status"
-                className="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600"
+                className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-600"
               >
-                Actualizando la distribución por especialidad con las reclasificaciones vigentes...
+                Actualizando la distribución por especialidad con las reclasificaciones vigentes…
               </div>
             ) : null}
             <SpecialtyBreakdownTable
@@ -492,28 +494,21 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
               onOpenCensusDate={onOpenCensusDate}
             />
           </div>
+
+          <AnalyticsTraceabilityPanel
+            dataQualityIssues={dataQualityIssues}
+            hasRecords={allRecords.length > 0}
+            isSaving={isSavingReclassification}
+            onReclassify={
+              isAdmin && isReclassificationsVerified ? handleReclassificationChange : undefined
+            }
+            reclassifications={reclassifications}
+            reclassificationsError={reclassificationsError}
+            isReclassificationsVerified={isReclassificationsVerified}
+            onOpenCensusDate={onOpenCensusDate}
+          />
         </section>
       )}
-
-      {activeTab === 'traceability' && (
-        <AnalyticsTraceabilityPanel
-          dataQualityIssues={dataQualityIssues}
-          hasRecords={allRecords.length > 0}
-          isSaving={isSavingReclassification}
-          onReclassify={
-            isAdmin && isReclassificationsVerified ? handleReclassificationChange : undefined
-          }
-          reclassifications={reclassifications}
-          reclassificationsError={reclassificationsError}
-          isReclassificationsVerified={isReclassificationsVerified}
-          onOpenCensusDate={onOpenCensusDate}
-        />
-      )}
-
-      {/* Footer Info */}
-      <div className="text-xs text-slate-400 text-center py-4">
-        Indicadores calculados según normativa MINSAL/DEIS Chile
-      </div>
     </div>
   );
 };
