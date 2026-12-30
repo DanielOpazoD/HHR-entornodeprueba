@@ -455,6 +455,35 @@ service cloud.firestore {
         data.updatedByUid is string &&
         data.updatedByUid == request.auth.uid;
     }
+    function eloisaExtensionModuleKeys() {
+      return ['worklists', 'chart', 'evolution', 'treatment', 'exams', 'documents', 'nursing'];
+    }
+    function validEloisaExtensionRoleModules(modules) {
+      return modules is map &&
+        modules.keys().hasOnly(eloisaExtensionModuleKeys()) &&
+        modules.keys().hasAll(eloisaExtensionModuleKeys()) &&
+        modules.worklists is bool &&
+        modules.chart is bool &&
+        modules.evolution is bool &&
+        modules.treatment is bool &&
+        modules.exams is bool &&
+        modules.documents is bool &&
+        modules.nursing is bool;
+    }
+    function validEloisaExtensionPolicy(expectedRevision) {
+      let policy = request.resource.data;
+      return policy.keys().hasOnly([
+          'schemaVersion', 'revision', 'minVersion', 'medical', 'nursing', 'unknown', 'updatedAt', 'updatedByUid'
+        ]) &&
+        policy.schemaVersion == 1 &&
+        policy.revision is int && policy.revision == expectedRevision &&
+        policy.minVersion is string && policy.minVersion.size() >= 3 && policy.minVersion.size() <= 32 &&
+        validEloisaExtensionRoleModules(policy.medical) &&
+        validEloisaExtensionRoleModules(policy.nursing) &&
+        validEloisaExtensionRoleModules(policy.unknown) &&
+        policy.updatedAt == request.time &&
+        policy.updatedByUid is string && policy.updatedByUid == request.auth.uid;
+    }
     function isWithinEditingWindow(recordTS) {
       let now = request.time.toMillis();
       return recordTS is int && (
@@ -630,6 +659,8 @@ service cloud.firestore {
           ? isAdmin() && validTransferPaperworkPolicy(1)
           : settingId == 'clinicalLibraryVisibility'
           ? isAdmin() && validClinicalLibraryVisibility(1)
+          : settingId == 'eloisaExtensionPolicy'
+          ? isAdmin() && validEloisaExtensionPolicy(1)
           : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
@@ -640,10 +671,12 @@ service cloud.firestore {
           ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1)
           : settingId == 'clinicalLibraryVisibility'
           ? isAdmin() && resource.data.revision is int && validClinicalLibraryVisibility(resource.data.revision + 1)
+          : settingId == 'eloisaExtensionPolicy'
+          ? isAdmin() && resource.data.revision is int && validEloisaExtensionPolicy(resource.data.revision + 1)
           : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
-        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy', 'clinicalLibraryVisibility']
+        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy', 'clinicalLibraryVisibility', 'eloisaExtensionPolicy']
           ? false
           : isAdmin();
       }

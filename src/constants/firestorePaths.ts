@@ -91,6 +91,8 @@ export const SETTINGS_DOCS = {
   TRANSFER_PAPERWORK_POLICY: 'transferPaperworkPolicy',
   /** Global visibility policy for clinical library documents, tools and scores */
   CLINICAL_LIBRARY_VISIBILITY: 'clinicalLibraryVisibility',
+  /** Admin-managed role-differentiated module flags for the Eloísa Chrome extension (0-PHI) */
+  ELOISA_EXTENSION_POLICY: 'eloisaExtensionPolicy',
 } as const;
 
 /**

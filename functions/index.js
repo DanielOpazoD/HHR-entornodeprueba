@@ -419,6 +419,24 @@ const FUNCTION_GROUPS = [
       };
     },
   },
+  {
+    exports: ['eloisaExtensionPolicySantiago'],
+    load: () => {
+      const {
+        createEloisaExtensionPolicyFunction,
+      } = require('./lib/extension/eloisaExtensionPolicyFunction');
+      return {
+        eloisaExtensionPolicySantiago: createEloisaExtensionPolicyFunction({
+          getFirestore: () =>
+            activeTarget === 'eloisaExtensionPolicySantiago' && !process.env.FIRESTORE_EMULATOR_HOST
+              ? require('firebase-admin/firestore').initializeFirestore(appContext.app, {
+                  preferRest: true,
+                })
+              : appContext.firestore,
+        }),
+      };
+    },
+  },
 ];
 
 const activeTarget = process.env.FUNCTION_TARGET?.trim() || '';
