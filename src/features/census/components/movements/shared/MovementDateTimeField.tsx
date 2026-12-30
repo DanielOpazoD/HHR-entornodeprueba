@@ -9,12 +9,13 @@ export interface MovementDateTimeFieldProps {
   showDateInput?: boolean;
   dateValue: string;
   timeValue: string;
-  minDate: string;
-  maxDate: string;
-  nextDay: string;
-  nextDayMaxTime: string;
+  minDate?: string;
+  maxDate?: string;
+  nextDay?: string;
+  nextDayMaxTime?: string;
   timeError?: string;
   dateTimeError?: string;
+  outsideExportDayHint?: string;
   onDateChange: (value: string) => void;
   onTimeChange: (value: string) => void;
 }
@@ -38,27 +39,33 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
   nextDayMaxTime,
   timeError,
   dateTimeError,
+  outsideExportDayHint,
   onDateChange,
   onTimeChange,
 }) => {
   const hasError = Boolean(timeError || dateTimeError);
+  const maxTime =
+    nextDay && nextDayMaxTime
+      ? resolveMovementTimeInputMax({ dateValue, nextDay, nextDayMaxTime })
+      : undefined;
 
   return (
     <div className={clsx('space-y-1', containerClassName)}>
       <label className="block text-[11px] font-medium text-slate-600">{label}</label>
       <div
         className={clsx(
-          'max-w-[280px] gap-2',
-          showDateInput ? 'grid grid-cols-2' : 'max-w-[120px]'
+          'gap-2',
+          showDateInput ? 'grid max-w-[292px] grid-cols-[minmax(154px,1fr)_92px]' : 'max-w-[120px]'
         )}
       >
         {showDateInput && (
           <input
             type="date"
-            min={minDate}
-            max={maxDate}
+            aria-label="Fecha"
+            min={minDate || undefined}
+            max={maxDate || undefined}
             aria-invalid={Boolean(dateTimeError) || undefined}
-            className={resolveFieldClassName(Boolean(dateTimeError))}
+            className={clsx(resolveFieldClassName(Boolean(dateTimeError)), 'tabular-nums')}
             value={dateValue}
             onChange={event => onDateChange(event.target.value)}
           />
@@ -67,13 +74,16 @@ export const MovementDateTimeField: React.FC<MovementDateTimeFieldProps> = ({
           aria-label="Hora"
           aria-invalid={hasError || undefined}
           className={clsx(resolveFieldClassName(hasError), 'tabular-nums')}
-          maxTime={resolveMovementTimeInputMax({ dateValue, nextDay, nextDayMaxTime })}
+          maxTime={maxTime}
           value={timeValue}
           onValueChange={onTimeChange}
         />
       </div>
       {timeError && <p className="mt-1 text-xs font-medium text-red-600">{timeError}</p>}
       {dateTimeError && <p className="mt-1 text-xs font-medium text-red-600">{dateTimeError}</p>}
+      {!hasError && outsideExportDayHint && (
+        <p className="mt-1 text-[11px] leading-snug text-amber-700">{outsideExportDayHint}</p>
+      )}
     </div>
   );
 };

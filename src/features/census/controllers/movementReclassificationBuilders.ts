@@ -44,6 +44,7 @@ const buildCma = (
   context?: MovementReclassificationContext
 ): CMAData => ({
   id: stableReclassifiedMovementId(item.id, 'cma', createId),
+  movementDate: item.movementDate,
   bedName: item.bedName,
   patientName: item.patientName,
   rut: item.rut,
@@ -101,7 +102,7 @@ const fromCma = (
   context?: MovementReclassificationContext
 ) => ({
   ...patientFields(item),
-  movementDate: record.date,
+  movementDate: item.movementDate || record.date,
   admissionDate: item.originalData?.admissionDate,
   bedId: item.originalBedId,
   bedType: '',

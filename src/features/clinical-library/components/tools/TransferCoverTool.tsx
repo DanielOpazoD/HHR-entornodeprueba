@@ -39,6 +39,7 @@ export const PRINT_ACTION_CLASS =
 export const TransferCoverTool: React.FC<ToolComponentProps> = ({
   onBack,
   onClose,
+  onMinimize,
   patients,
   onDirtyChange,
 }) => {
@@ -94,6 +95,7 @@ export const TransferCoverTool: React.FC<ToolComponentProps> = ({
       icon={<Mail size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       testId="library-tool-transfer-cover"
       action={
         <button

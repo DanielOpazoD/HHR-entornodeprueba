@@ -63,6 +63,8 @@ export interface BaseModalProps {
   /** Raise a modal opened over a drawer without changing the default modal stack. */
   backdropZIndex?: number;
   scrollableBody?: boolean;
+  /** Keeps dialog DOM mounted while hiding backdrop/surface and releasing scroll/focus lock. */
+  minimized?: boolean;
   dataModule?: string;
   dataTestId?: string;
 }
@@ -170,6 +172,7 @@ export const resolveBaseModalContainerClassName = ({
 interface BaseModalBackdropProps {
   printable: boolean;
   scrollableBody: boolean;
+  hidden?: boolean;
   zIndex?: number;
   onClick: (event: React.MouseEvent<HTMLDivElement>) => void;
   children: React.ReactNode;
@@ -178,15 +181,22 @@ interface BaseModalBackdropProps {
 export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
   printable,
   scrollableBody,
+  hidden = false,
   zIndex,
   onClick,
   children,
 }) => (
   <div
     data-printable-modal-root={printable ? '' : undefined}
+    hidden={hidden}
+    inert={hidden || undefined}
     className={clsx(
       'fixed inset-0 bg-slate-900/30 z-[100] backdrop-blur-[2px] animate-fade-in',
-      scrollableBody ? 'flex items-center justify-center p-4' : 'overflow-y-auto p-4',
+      hidden
+        ? 'hidden'
+        : scrollableBody
+          ? 'flex items-center justify-center p-4'
+          : 'overflow-y-auto p-4',
       !printable && 'print:hidden'
     )}
     style={{ isolation: 'isolate', zIndex }}
@@ -214,11 +224,17 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   bodyClassName,
   backdropZIndex,
   scrollableBody = true,
+  minimized = false,
   dataModule,
   dataTestId,
 }) => {
   const titleId = React.useId();
-  const { modalRef } = useBaseModalLifecycle({ isOpen, onClose, onConfirm, initialFocusRef });
+  const { modalRef } = useBaseModalLifecycle({
+    isOpen: isOpen && !minimized,
+    onClose,
+    onConfirm,
+    initialFocusRef,
+  });
 
   if (!isOpen) return null;
 
@@ -238,6 +254,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     <BaseModalBackdrop
       printable={printable}
       scrollableBody={scrollableBody}
+      hidden={minimized}
       zIndex={backdropZIndex}
       onClick={handleBackdropClick}
     >

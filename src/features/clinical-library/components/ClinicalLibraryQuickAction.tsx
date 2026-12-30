@@ -19,12 +19,23 @@ export const ClinicalLibraryQuickAction: React.FC<ClinicalLibraryQuickActionProp
   patients,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [restoreSignal, setRestoreSignal] = useState(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => {
     setIsOpen(false);
+    setIsMinimized(false);
     buttonRef.current?.focus();
   }, []);
+
+  const handleOpenOrRestore = useCallback(() => {
+    if (isOpen && isMinimized) {
+      setRestoreSignal(count => count + 1);
+      return;
+    }
+    setIsOpen(true);
+  }, [isMinimized, isOpen]);
 
   return (
     <>
@@ -34,17 +45,25 @@ export const ClinicalLibraryQuickAction: React.FC<ClinicalLibraryQuickActionProp
         data-testid="clinical-library-quick-action"
         aria-label="Documentos"
         aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(true)}
-        className={`${DATE_STRIP_TRAILING_ACTION_BASE_CLASS} text-slate-600 transition-colors hover:border-medical-300 hover:bg-medical-50 hover:text-medical-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600`}
-        title={CLINICAL_LIBRARY_QUICK_ACTION_TITLE}
+        aria-expanded={isOpen && !isMinimized}
+        onClick={handleOpenOrRestore}
+        className={`${DATE_STRIP_TRAILING_ACTION_BASE_CLASS} relative text-slate-600 transition-colors hover:border-medical-300 hover:bg-medical-50 hover:text-medical-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-medical-600`}
+        title={
+          isMinimized ? 'Volver al formulario minimizado' : CLINICAL_LIBRARY_QUICK_ACTION_TITLE
+        }
       >
         <FolderOpen size={15} aria-hidden="true" />
         <span className="hidden md:inline">Documentos</span>
+        {isMinimized && <span aria-hidden="true" className="size-1.5 rounded-full bg-teal-600" />}
       </button>
       {isOpen && (
         <Suspense fallback={null}>
-          <ClinicalLibraryDrawer onClose={close} patients={patients} />
+          <ClinicalLibraryDrawer
+            onClose={close}
+            patients={patients}
+            restoreSignal={restoreSignal}
+            onMinimizedChange={setIsMinimized}
+          />
         </Suspense>
       )}
     </>

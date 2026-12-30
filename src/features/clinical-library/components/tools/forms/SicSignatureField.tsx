@@ -7,6 +7,7 @@ import type {
   DocumentSignatureSelection,
 } from '@/hooks/useDocumentSignatureSelection';
 import type { NormalizedSignaturePlacement } from '@/utils/signaturePlacementUtils';
+import './clinicalForms.css';
 
 const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 const PdfSignaturePositionerModal = lazyWithRetry(
@@ -49,7 +50,11 @@ const AssetRow: React.FC<AssetRowProps> = ({
         <span>{checkboxLabel}</span>
       </label>
       {slot.url && (
-        <img src={slot.url} alt={previewAlt} className="clinical-form-signature-preview" />
+        <img
+          src={slot.url}
+          alt={previewAlt}
+          className="clinical-form-signature-preview max-h-11 max-w-[148px] object-contain"
+        />
       )}
       <label className="clinical-form-button clinical-form-signature-upload">
         <span>{slot.url ? replaceLabel : uploadLabel}</span>

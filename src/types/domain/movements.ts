@@ -148,6 +148,7 @@ export interface TransferData extends MovementTombstoneFields, MovementEpisodeFi
 
 export interface CMAData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
+  movementDate?: string; // Actual calendar date (YYYY-MM-DD), distinct from the owning census day
   bedName: string; // Generic location or identifier
   patientName: string;
   rut: string;

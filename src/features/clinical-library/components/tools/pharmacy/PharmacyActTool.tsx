@@ -44,6 +44,7 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
   role,
   onBack,
   onClose,
+  onMinimize,
   onDirtyChange,
 }) => {
   const [draft, setDraft] = useState(() => {
@@ -92,6 +93,7 @@ const PharmacyActEditor: React.FC<PharmacyActEditorProps> = ({
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       testId={`library-tool-pharmacy-${kind}`}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">

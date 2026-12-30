@@ -14,6 +14,7 @@ export interface MedifEditorProps {
   patients: ReadonlyArray<MedifEditorPatient>;
   onBack: () => void;
   onClose: () => void;
+  onMinimize?: () => void;
   onGeneratePdf: (
     values: MedifValues,
     preferences: MedifPreferences,

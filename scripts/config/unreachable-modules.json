@@ -33,6 +33,37 @@
     {
       "reason": "Contrato de paridad compartido con la extensión Eloísa (contratos/eloisa-patient-code-contract.js); el flujo manual en el modal de ingreso fue retirado.",
       "files": ["src/features/rayen-import/domain/eloisaPatientCode.ts"]
+    },
+    {
+      "reason": "Acceso de menú retirado del menú «⋯» del censo diario; el Explorador clínico continúa accesible desde los accesos de cada fila de paciente.",
+      "files": ["src/features/census/components/clinical-explorer/ClinicalExplorerMenuEntry.tsx"]
+    },
+    {
+      "reason": "Bandeja «Resultados nuevos» retirada del menú «⋯» del censo diario; se conserva con su cobertura de pruebas para eventual reincorporación.",
+      "files": [
+        "src/features/census/components/CensusLaboratoryMenuEntry.tsx",
+        "src/features/census/controllers/censusLaboratoryController.ts",
+        "src/features/laboratory/census-inbox.ts",
+        "src/features/laboratory/components/CensusLaboratoryInbox.tsx",
+        "src/features/laboratory/components/CensusLaboratoryPeriod.tsx",
+        "src/features/laboratory/controllers/censusLaboratoryPeriod.ts",
+        "src/features/laboratory/hooks/useCensusLaboratoryInbox.ts"
+      ]
+    },
+    {
+      "reason": "Centro «Conflictos HHR» retirado del menú «⋯» del censo diario; se conserva la infraestructura de recuperación de versiones y sus pruebas de emulador.",
+      "files": [
+        "src/features/clinical-conflicts/application/clinicalConflictCenterController.ts",
+        "src/features/clinical-conflicts/application/clinicalConflictPathClassifier.ts",
+        "src/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation.ts",
+        "src/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort.ts",
+        "src/features/clinical-conflicts/components/CensusConflictQuickAction.tsx",
+        "src/features/clinical-conflicts/components/ClinicalConflictCenterButton.tsx",
+        "src/features/clinical-conflicts/components/ClinicalConflictCenterControl.tsx",
+        "src/features/clinical-conflicts/hooks/useConflictVersionRecovery.ts",
+        "src/features/clinical-conflicts/public.ts",
+        "src/features/clinical-conflicts/services/dailyRecordVersionRestoreController.ts"
+      ]
     }
   ]
 }

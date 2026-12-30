@@ -50,12 +50,6 @@ const BookmarkBar = lazyWithRetry(() =>
   }))
 );
 
-const CensusConflictQuickAction = lazyWithRetry(() =>
-  import('@/features/clinical-conflicts/public').then(module => ({
-    default: module.CensusConflictQuickAction,
-  }))
-);
-
 const ReminderBadge = lazyWithRetry(() =>
   import('@/features/reminders/badge').then(module => ({
     default: module.ReminderBadge,
@@ -74,18 +68,6 @@ const loadReminderCenterProvider = async (): Promise<
   const module = await import('@/features/reminders/provider');
   return module.ReminderCenterProvider;
 };
-
-const CensusConflictQuickActionFallback = () => (
-  <button
-    type="button"
-    disabled
-    data-census-menu-action
-    data-testid="conflict-versions-loading"
-    className="flex items-center gap-2 rounded-md text-slate-400 opacity-60"
-  >
-    Conflictos HHR
-  </button>
-);
 
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
   <AppRouter ui={ui} shell={shell} />
@@ -162,15 +144,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
 
   const renderBookmarkBar = React.useCallback(() => <BookmarkBar />, []);
 
-  const renderConflictQuickAction = React.useCallback(
-    () => (
-      <React.Suspense fallback={<CensusConflictQuickActionFallback />}>
-        <CensusConflictQuickAction />
-      </React.Suspense>
-    ),
-    []
-  );
-
   const renderReminderBadge = React.useCallback(() => <ReminderBadge />, []);
 
   const repositories = useRepositories();
@@ -207,7 +180,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           overlayViews={overlayViews}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
-          renderConflictQuickAction={renderConflictQuickAction}
           renderReminderBadge={onlineStartup ? renderReminderBadge : undefined}
           loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}

@@ -39,6 +39,7 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
   uid,
   onBack,
   onClose,
+  onMinimize,
   onDirtyChange,
 }) => {
   const options = useClinicalFormPatients();
@@ -74,6 +75,7 @@ const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = 
       patients={patients}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       onDirtyChange={onDirtyChange}
       exportContext={JSON.stringify([signature.contextKey, placement])}
       exportDirty={signature.hasLocalOverride}

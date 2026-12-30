@@ -12,10 +12,10 @@ import {
   TRANSFERS_TABLE,
 } from '@/services/exporters/excel/sections/movementTables';
 import {
-  getActiveCma,
-  getActiveDischarges,
-  getActiveTransfers,
-} from '@/domain/movements/movementTombstonePolicy';
+  filterCmaForCensusExport,
+  filterDischargesForCensusExport,
+  filterTransfersForCensusExport,
+} from '@/domain/movements/movementExportDatePolicy';
 
 const CENSUS_DAY_SHEET_WIDTHS = [4, 10, 9, 24, 16, 8, 28, 16, 12, 12, 7, 7, 7, 7, 18];
 
@@ -49,7 +49,7 @@ export const createCensusWorkbookDaySheet = (
   currentRow = addMovementTable(
     sheet,
     DISCHARGES_TABLE,
-    getActiveDischarges(record.discharges),
+    filterDischargesForCensusExport(record.discharges, record.date),
     currentRow
   );
   currentRow++;
@@ -57,11 +57,11 @@ export const createCensusWorkbookDaySheet = (
   currentRow = addMovementTable(
     sheet,
     TRANSFERS_TABLE,
-    getActiveTransfers(record.transfers),
+    filterTransfersForCensusExport(record.transfers, record.date),
     currentRow
   );
   currentRow++;
 
-  addMovementTable(sheet, CMA_TABLE, getActiveCma(record.cma), currentRow);
+  addMovementTable(sheet, CMA_TABLE, filterCmaForCensusExport(record.cma, record.date), currentRow);
   applyCensusDaySheetColumnLayout(sheet);
 };

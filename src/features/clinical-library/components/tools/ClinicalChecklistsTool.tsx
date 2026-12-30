@@ -9,7 +9,12 @@ import { escapeHtml, printHtmlDocument } from '../../services/printHtmlDocument'
 import { ToolFrame, type ToolComponentProps } from './ToolFrame';
 import { ChecklistTemplateEditor } from './ChecklistTemplateEditor';
 
-export function ClinicalChecklistsTool({ onBack, onClose, onDirtyChange }: ToolComponentProps) {
+export function ClinicalChecklistsTool({
+  onBack,
+  onClose,
+  onMinimize,
+  onDirtyChange,
+}: ToolComponentProps) {
   const [code, setCode] = useState('');
   const [record, setRecord] = useState<ChecklistRecord | null>(null);
   const [manage, setManage] = useState(false);
@@ -95,6 +100,7 @@ export function ClinicalChecklistsTool({ onBack, onClose, onDirtyChange }: ToolC
       icon={<ClipboardCheck size={16} />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
     >
       <div className="space-y-4 text-sm">
         {editor ? (

@@ -3,7 +3,7 @@ import { DISCHARGE_TYPE_OTHER } from '@/constants/clinicalMovementConstants';
 import { useDischargeModalForm } from '@/features/census/components/movements/useDischargeModalForm';
 import { useDeliveryRoutePopoverState } from '@/features/census/components/patient-row/useDeliveryRoutePopoverState';
 import { useDeviceHistoryEditor } from '@/features/census/components/patient-row/useDeviceHistoryEditor';
-import { MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
+import { MOVEMENT_DATE_INVALID_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
 import { useConfirmedMovementAction } from '@/features/census/hooks/useConfirmedMovementAction';
 import { useModalFormFlow } from '@/features/census/hooks/useModalFormFlow';
@@ -453,7 +453,7 @@ describe('useDischargeModalForm', () => {
       });
     });
 
-    it('blocks submit when movement date/time is outside allowed shift window', () => {
+    it('allows editing discharge date to another calendar day and blocks invalid dates', () => {
       const onConfirm = vi.fn();
 
       const { result } = renderHook(() =>
@@ -465,7 +465,7 @@ describe('useDischargeModalForm', () => {
           initialType: 'Voluntaria',
           initialOtherDetails: '',
           initialTime: '10:00',
-          initialMovementDate: '2024-12-12',
+          initialMovementDate: '2024-12-10',
           dischargeTarget: 'both',
           hasClinicalCrib: true,
           resolveDefaultTime: () => '09:30',
@@ -477,8 +477,23 @@ describe('useDischargeModalForm', () => {
         result.current.submit();
       });
 
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          movementDate: '2024-12-10',
+          time: '10:00',
+        })
+      );
+
+      onConfirm.mockClear();
+      act(() => {
+        result.current.setDischargeDate('');
+      });
+      act(() => {
+        result.current.submit();
+      });
+
       expect(onConfirm).not.toHaveBeenCalled();
-      expect(result.current.errors.dateTime).toBe(MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR);
+      expect(result.current.errors.dateTime).toBe(MOVEMENT_DATE_INVALID_ERROR);
     });
 
     it('falls back to default time when initial discharge time is invalid', () => {

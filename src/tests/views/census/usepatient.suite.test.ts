@@ -8,7 +8,7 @@ import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { useTransferModalForm } from '@/features/census/components/movements/useTransferModalForm';
 import { usePatientRowCommandHandlers } from '@/features/census/components/patient-row/usePatientRowInputHandlers';
 import { usePatientRowUiState } from '@/features/census/components/patient-row/usePatientRowUiState';
-import { MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
+import { MOVEMENT_DATE_INVALID_ERROR } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { usePatientMovementUndoExecutor } from '@/features/census/hooks/usePatientMovementExecutors';
 import { useSingleFlightAsyncCommand } from '@/features/census/hooks/useSingleFlightAsyncCommand';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -532,7 +532,7 @@ describe('useTransferModalForm', () => {
       });
     });
 
-    it('blocks submit with canonical dateTime error when movement is out of shift range', () => {
+    it('allows editing transfer date to another calendar day and blocks invalid dates', () => {
       const onConfirm = vi.fn();
 
       const { result } = renderHook(() =>
@@ -541,7 +541,7 @@ describe('useTransferModalForm', () => {
           recordDate: '2024-12-11',
           includeMovementDate: true,
           initialTime: '10:00',
-          initialMovementDate: '2024-12-12',
+          initialMovementDate: '2024-12-10',
           evacuationMethod: EVACUATION_METHOD_COMMERCIAL,
           evacuationMethodOther: '',
           receivingCenter: DEFAULT_RECEIVING_CENTER,
@@ -557,8 +557,23 @@ describe('useTransferModalForm', () => {
         result.current.submit();
       });
 
+      expect(onConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          movementDate: '2024-12-10',
+          time: '10:00',
+        })
+      );
+
+      onConfirm.mockClear();
+      act(() => {
+        result.current.setTransferDate('2024-02-31');
+      });
+      act(() => {
+        result.current.submit();
+      });
+
       expect(onConfirm).not.toHaveBeenCalled();
-      expect(result.current.errors.dateTime).toBe(MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR);
+      expect(result.current.errors.dateTime).toBe(MOVEMENT_DATE_INVALID_ERROR);
     });
 
     it('falls back to default time when initial transfer time is invalid', () => {

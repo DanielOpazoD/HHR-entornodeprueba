@@ -36,7 +36,6 @@ interface AppContentProps {
   /** Acciones visibles al extremo derecho de la barra de fechas del censo (p. ej. «Documentos»). */
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
-  renderConflictQuickAction?: () => React.ReactNode;
   renderReminderBadge?: () => React.ReactNode;
   loadReminderCenterProvider?: () => Promise<React.ComponentType<{ children: React.ReactNode }>>;
   /** Warms a lazy module chunk on hover/focus before the user clicks its tab. */
@@ -102,7 +101,6 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   overlayViews,
   renderCensusTrailingActions,
   renderBookmarkBar,
-  renderConflictQuickAction,
   renderReminderBadge,
   loadReminderCenterProvider,
   onPrefetchModule,
@@ -157,7 +155,6 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
           renderModuleRouter={renderModuleRouter}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
-          renderConflictQuickAction={renderConflictQuickAction}
           renderReminderBadge={renderReminderBadge}
           onPrefetchModule={onPrefetchModule}
           onPrefetchDay={onPrefetchDay}

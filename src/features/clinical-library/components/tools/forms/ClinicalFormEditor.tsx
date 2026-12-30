@@ -40,6 +40,7 @@ export interface ClinicalFormEditorProps {
   patients: ReadonlyArray<ClinicalFormPatientOption>;
   onBack: () => void;
   onClose: () => void;
+  onMinimize?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   onGeneratePdf: ClinicalFormPdfGenerator;
   onGenerateDocx?: ClinicalFormDocxGenerator;
@@ -55,6 +56,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
   patients,
   onBack,
   onClose,
+  onMinimize,
   onDirtyChange,
   onGeneratePdf,
   onGenerateDocx,
@@ -160,6 +162,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       testId="library-tool-clinical-form"
     >
       <div className="clinical-form-editor">

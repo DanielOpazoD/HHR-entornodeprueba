@@ -5,12 +5,13 @@ interface DischargeTimeFieldProps {
   showDateInput?: boolean;
   dateValue: string;
   value: string;
-  minDate: string;
-  maxDate: string;
-  nextDay: string;
-  nextDayMaxTime: string;
+  minDate?: string;
+  maxDate?: string;
+  nextDay?: string;
+  nextDayMaxTime?: string;
   timeError?: string;
   dateTimeError?: string;
+  outsideExportDayHint?: string;
   onDateChange: (value: string) => void;
   onChange: (value: string) => void;
 }
@@ -25,6 +26,7 @@ export const DischargeTimeField: React.FC<DischargeTimeFieldProps> = ({
   nextDayMaxTime,
   timeError,
   dateTimeError,
+  outsideExportDayHint,
   onDateChange,
   onChange,
 }) => (
@@ -40,6 +42,7 @@ export const DischargeTimeField: React.FC<DischargeTimeFieldProps> = ({
     nextDayMaxTime={nextDayMaxTime}
     timeError={timeError}
     dateTimeError={dateTimeError}
+    outsideExportDayHint={outsideExportDayHint}
     onDateChange={onDateChange}
     onTimeChange={onChange}
   />
