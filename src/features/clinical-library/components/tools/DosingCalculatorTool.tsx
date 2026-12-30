@@ -36,7 +36,12 @@ const BASIS_LABELS: Readonly<Record<WeightBasis, string>> = {
 const kgLabel = (value: number | null): string =>
   value === null ? '—' : `${formatClinicalNumber(value, 1)} kg`;
 
-export const DosingCalculatorTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) => {
+export const DosingCalculatorTool: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  backLabel,
+  closeLabel,
+}) => {
   const [sex, setSex] = useState<BiologicalSex>('male');
   const [age, setAge] = useState('');
   const [weight, setWeight] = useState('');
@@ -102,6 +107,8 @@ export const DosingCalculatorTool: React.FC<ToolComponentProps> = ({ onBack, onC
       icon={<Calculator size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      backLabel={backLabel}
+      closeLabel={closeLabel}
       testId="library-tool-dosing"
     >
       <ToolSection title="Paciente">

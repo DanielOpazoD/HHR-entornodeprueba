@@ -60,7 +60,12 @@ const ScoreItemRow: React.FC<{
   );
 };
 
-export const ScoresTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) => {
+export const ScoresTool: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  backLabel,
+  closeLabel,
+}) => {
   const [activeId, setActiveId] = useState(SCORE_DEFINITIONS[0].id);
   const [answersById, setAnswersById] = useState<Record<string, ScoreAnswers>>({});
   const definition = findScoreDefinition(activeId) ?? SCORE_DEFINITIONS[0];
@@ -84,6 +89,8 @@ export const ScoresTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) =>
       icon={<ListChecks size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      backLabel={backLabel}
+      closeLabel={closeLabel}
       reference={definition.reference}
       testId="library-tool-scores"
     >

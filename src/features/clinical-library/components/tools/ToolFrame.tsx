@@ -19,6 +19,8 @@ export interface ToolComponentProps {
   patients: ReadonlyArray<LibraryPatientOption>;
   /** Notify the drawer before a tool with unsaved document data is dismissed. */
   onDirtyChange?: (dirty: boolean) => void;
+  backLabel?: string;
+  closeLabel?: string;
 }
 
 interface ToolFrameProps {
@@ -27,6 +29,8 @@ interface ToolFrameProps {
   onBack: () => void;
   onClose: () => void;
   onMinimize?: () => void;
+  backLabel?: string;
+  closeLabel?: string;
   reference?: ScoreReference | null;
   /** Acción principal de la herramienta (p. ej. imprimir), a la izquierda del botón cerrar. */
   action?: React.ReactNode;
@@ -43,6 +47,8 @@ export const ToolFrame: React.FC<ToolFrameProps> = ({
   onBack,
   onClose,
   onMinimize,
+  backLabel = 'Volver a la biblioteca',
+  closeLabel = 'Cerrar documentos',
   reference,
   action,
   testId,
@@ -55,8 +61,8 @@ export const ToolFrame: React.FC<ToolFrameProps> = ({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Volver a la biblioteca"
-          title="Volver a la biblioteca"
+          aria-label={backLabel}
+          title={backLabel}
           className={ICON_BUTTON_CLASS}
         >
           <ChevronLeft size={16} aria-hidden="true" />
@@ -83,7 +89,7 @@ export const ToolFrame: React.FC<ToolFrameProps> = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar documentos"
+          aria-label={closeLabel}
           title="Cerrar"
           className={ICON_BUTTON_CLASS}
         >

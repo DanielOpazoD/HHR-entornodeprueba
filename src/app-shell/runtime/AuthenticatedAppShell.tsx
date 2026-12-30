@@ -148,8 +148,10 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   const [libraryOpen, setLibraryOpen] = React.useState(false);
   const [libraryMinimized, setLibraryMinimized] = React.useState(false);
   const [libraryRestoreSignal, setLibraryRestoreSignal] = React.useState(0);
+  const [icuOpen, setIcuOpen] = React.useState(false);
 
   const handleOpenOrRestoreLibrary = React.useCallback(() => {
+    setIcuOpen(false);
     if (libraryOpen && libraryMinimized) {
       setLibraryRestoreSignal(count => count + 1);
       return;
@@ -157,11 +159,33 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     setLibraryOpen(true);
   }, [libraryMinimized, libraryOpen]);
 
+  const handleLibraryMinimizedChange = React.useCallback((minimized: boolean) => {
+    setLibraryMinimized(minimized);
+    if (!minimized) {
+      setIcuOpen(false);
+    }
+  }, []);
+
   const handleCloseLibrary = React.useCallback(() => {
     setLibraryOpen(false);
     setLibraryMinimized(false);
     const trigger = document.querySelector<HTMLButtonElement>(
       '[data-testid="clinical-library-quick-action"]'
+    );
+    trigger?.focus();
+  }, []);
+
+  const handleOpenIcu = React.useCallback(() => {
+    if (libraryOpen && !libraryMinimized) {
+      setLibraryOpen(false);
+    }
+    setIcuOpen(true);
+  }, [libraryMinimized, libraryOpen]);
+
+  const handleCloseIcu = React.useCallback(() => {
+    setIcuOpen(false);
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '[data-testid="navbar-brand-trigger"]'
     );
     trigger?.focus();
   }, []);
@@ -226,18 +250,25 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}
           onPrefetchDay={handlePrefetchDay}
+          onOpenIcu={handleOpenIcu}
           secondaryStartupReady={isSecondaryStartupReady}
           postRemoteStartupReady={onlineStartup && isPostRemoteStartupReady}
         />
         {libraryOpen && (
           <React.Suspense fallback={null}>
             <ClinicalLibraryDrawerHost
+              mode="documents"
               isOpen={libraryOpen}
               patients={libraryPatients}
               restoreSignal={libraryRestoreSignal}
               onClose={handleCloseLibrary}
-              onMinimizedChange={setLibraryMinimized}
+              onMinimizedChange={handleLibraryMinimizedChange}
             />
+          </React.Suspense>
+        )}
+        {icuOpen && (
+          <React.Suspense fallback={null}>
+            <ClinicalLibraryDrawerHost mode="icu" isOpen={icuOpen} onClose={handleCloseIcu} />
           </React.Suspense>
         )}
         <React.Suspense fallback={null}>

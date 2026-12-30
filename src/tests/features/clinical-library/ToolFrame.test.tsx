@@ -48,4 +48,25 @@ describe('ToolFrame panel chrome', () => {
       'noopener noreferrer'
     );
   });
+
+  it('supports custom back and close labels for Calculadoras y apoyo UCI', () => {
+    const onBack = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <ToolFrame
+        title="Scores clínicos"
+        icon={null}
+        onBack={onBack}
+        onClose={onClose}
+        backLabel="Volver a calculadoras"
+        closeLabel="Cerrar calculadoras y apoyo UCI"
+      >
+        <p>Contenido</p>
+      </ToolFrame>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a calculadoras' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar calculadoras y apoyo UCI' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

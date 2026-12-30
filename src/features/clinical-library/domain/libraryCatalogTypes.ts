@@ -12,6 +12,10 @@ import type { ClinicalFormId } from './forms/clinicalFormTypes';
 export const LIBRARY_CATEGORY_IDS = ['forms', 'protocols', 'infographics', 'tools'] as const;
 export type LibraryCategoryId = (typeof LIBRARY_CATEGORY_IDS)[number];
 export type LibraryDocumentCategoryId = Exclude<LibraryCategoryId, 'tools'>;
+export type LibraryMode = 'documents' | 'icu';
+
+export const ICU_TOOL_IDS = ['critical-medications', 'infusion', 'dosing', 'scores'] as const;
+export type IcuToolId = (typeof ICU_TOOL_IDS)[number];
 
 export interface LibraryCategory {
   id: LibraryCategoryId;

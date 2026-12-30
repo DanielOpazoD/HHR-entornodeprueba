@@ -51,6 +51,7 @@ export interface NavbarProps {
   isFirebaseConnected?: boolean;
   hideRuntimeIndicators?: boolean;
   onPrefetchModule?: (mod: ModuleType) => void;
+  onOpenIcu?: () => void;
   renderReminderBadge?: () => React.ReactNode;
 }
 
@@ -65,6 +66,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   isFirebaseConnected,
   hideRuntimeIndicators = false,
   onPrefetchModule,
+  onOpenIcu,
   renderReminderBadge,
 }) {
   const { currentUser, role, remoteSyncStatus } = useAuth();
@@ -160,6 +162,7 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
           setModule={setModule}
           visibleModules={visibleModules}
           onPrefetchModule={onPrefetchModule}
+          onOpenIcu={onOpenIcu}
         />
         <input
           id="navbar-import-json-input"

@@ -7,11 +7,18 @@
  */
 
 export { ClinicalLibraryDrawer } from './components/ClinicalLibraryDrawer';
-export { CLINICAL_LIBRARY_ENTRIES, LIBRARY_CATEGORIES } from './domain/libraryCatalog';
+export {
+  CLINICAL_LIBRARY_ENTRIES,
+  LIBRARY_CATEGORIES,
+  getLibraryEntriesForMode,
+  isIcuEntry,
+} from './domain/libraryCatalog';
 export type {
+  IcuToolId,
   LibraryCategoryId,
   LibraryDocumentEntry,
   LibraryEntry,
+  LibraryMode,
   LibraryPatientOption,
   LibraryToolEntry,
   LibraryToolId,

@@ -55,7 +55,12 @@ const customDilution = (
   return amount !== null && volumeMl !== null ? { amount, amountUnit, volumeMl } : null;
 };
 
-export const InfusionCalculatorTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) => {
+export const InfusionCalculatorTool: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  backLabel,
+  closeLabel,
+}) => {
   const [presetId, setPresetId] = useState<string>(INFUSION_PRESETS[0]?.id ?? CUSTOM_PRESET_ID);
   const [dilutionIndex, setDilutionIndex] = useState(0);
   const [customAmount, setCustomAmount] = useState('');
@@ -106,6 +111,8 @@ export const InfusionCalculatorTool: React.FC<ToolComponentProps> = ({ onBack, o
       icon={<Syringe size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      backLabel={backLabel}
+      closeLabel={closeLabel}
       testId="library-tool-infusion"
     >
       <ToolSection title="Fármaco y dilución">
