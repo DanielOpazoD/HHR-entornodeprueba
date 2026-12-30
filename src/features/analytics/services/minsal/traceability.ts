@@ -40,14 +40,17 @@ export function buildSpecialtyTraceability(
   records: MinsalDailyRecord[],
   specialty: string,
   type: SpecialtyTraceabilityType,
-  options: MinsalCalculationOptions = {}
+  options: MinsalCalculationOptions = {},
+  period?: { startDate: string; endDate: string }
 ): PatientTraceability[] {
-  let startDate = records[0]?.date;
+  let startDate = period?.startDate ?? records[0]?.date;
   if (!startDate) return [];
-  let endDate = startDate;
-  for (const { date } of records) {
-    if (date < startDate) startDate = date;
-    if (date > endDate) endDate = date;
+  let endDate = period?.endDate ?? startDate;
+  if (!period) {
+    for (const { date } of records) {
+      if (date < startDate) startDate = date;
+      if (date > endDate) endDate = date;
+    }
   }
   const stats = calculateMinsalStats(records, startDate, endDate, options);
   const normalizedSpecialty = normalizeSpecialty(specialty);

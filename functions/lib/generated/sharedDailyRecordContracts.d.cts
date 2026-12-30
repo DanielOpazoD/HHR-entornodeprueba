@@ -98,6 +98,10 @@ export function getActiveMovements<T extends { deletedAt?: unknown }>(movements?
 export function isClinicalCribDischarge(discharge: unknown): boolean;
 export function getStatisticalDischarges<T extends { deletedAt?: unknown }>(discharges?: T[]): T[];
 
+// movementExportDatePolicy
+export const MOVEMENT_DATE_CORRECTION_WINDOW_DAYS: number;
+export function shiftIsoCalendarDate(isoDate: string, deltaDays: number): string;
+
 // minsal
 export function calculateMinsalStats(...args: any[]): any;
 export function createEpisodeAdmissionTracker(...args: any[]): any;

@@ -11,9 +11,11 @@ import { isFachEvacuationMethod } from './normalization';
 import { summarizeBedOccupancy } from './snapshot';
 import { calculateDischargeStayDays } from '@/utils/clinicalDayUtils';
 import { createEpisodeAdmissionTracker } from './episodeTracker';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import {
   createMinsalEpisodeExitTracker,
   resolveBedDayAdmissionDate,
+  resolveExitDate,
 } from './minsalEpisodeTraceability';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
@@ -71,9 +73,14 @@ export function calculateMinsalStats(
 ): MinsalStatistics {
   const resolveReportingSpecialty = createReportingSpecialtyResolver(options);
   const hospitalCapacity = resolveEffectiveHospitalCapacity(options);
-  const orderedRecords = filterRecordsByDateRange(records, startDate, endDate).sort((a, b) =>
+  const dedupedRecordsByDate = new Map<string, MinsalDailyRecord>();
+  for (const record of records || []) {
+    dedupedRecordsByDate.set(record.date, record);
+  }
+  const allOrderedRecords = Array.from(dedupedRecordsByDate.values()).sort((a, b) =>
     a.date.localeCompare(b.date)
   );
+  const orderedRecords = filterRecordsByDateRange(allOrderedRecords, startDate, endDate);
   const episodeTracker = createEpisodeAdmissionTracker();
 
   const start = new Date(startDate);
@@ -102,6 +109,8 @@ export function calculateMinsalStats(
   };
   const cmaAccumulator = createCmaStatsAccumulator();
   const episodeExitTracker = createMinsalEpisodeExitTracker();
+  const seenExitKeys = new Set<string>();
+  const periodBounds = { startDate, endDate };
 
   let currentSnapshot = {
     ocupadas: 0,
@@ -112,54 +121,73 @@ export function calculateMinsalStats(
   let currentDate = '';
   let currentBySpecialty = new Map<string, number>();
 
-  for (const record of orderedRecords) {
+  for (const record of allOrderedRecords) {
+    const isRecordInRange = record.date >= startDate && record.date <= endDate;
     episodeExitTracker.beginDay(record.date);
-    Object.values(record.beds || {}).forEach(bed => {
-      episodeTracker.observeBed(bed, record.date);
-    });
+    if (isRecordInRange) {
+      Object.values(record.beds || {}).forEach(bed => {
+        episodeTracker.observeBed(bed, record.date);
+      });
+    }
     const activeDischarges = getStatisticalDischarges(record.discharges);
     const activeTransfers = getActiveTransfers(record.transfers);
 
     const sameDayExits = [...activeDischarges, ...activeTransfers];
-    const bySpecialty = new Map<string, number>();
-    const snapshot = summarizeBedOccupancy(record.beds, hospitalCapacity, p => {
-      const specialtyResolution = resolveReportingSpecialty({ specialty: p.specialty });
-      const specialty = specialtyResolution.reportingSpecialty;
-      bySpecialty.set(specialty, (bySpecialty.get(specialty) ?? 0) + 1);
-      const bedDayRow: PatientTraceability = {
-        name: p.patientName,
-        rut: p.rut,
-        ...(p.documentType ? { documentType: p.documentType } : {}),
-        diagnosis: resolveTraceabilityDiagnosis(p.pathology),
-        date: record.date,
-        bedName: p.bedName,
-        admissionDate: resolveBedDayAdmissionDate({
-          patient: p,
-          trackedAdmissionDate: episodeTracker.resolveAdmissionDate(p, p.admissionDate),
-          recordDate: record.date,
-          sameDayExits,
-        }),
-        ...specialtyResolution,
-      };
-      episodeExitTracker.observeOccupiedBedDay(bedDayRow, p, record.date);
-      bucketFor(specialty).diasOcupadosList.push(bedDayRow);
-    });
-    totalDiasCamaDisponibles += snapshot.disponibles;
-    totalDiasCamaOcupados += snapshot.ocupadas;
-    // The current panel uses the last occupied day, or the latest day if all are empty.
-    if (
-      (!currentSnapshot.ocupadas && snapshot.ocupadas) ||
-      (record.date > currentDate && (snapshot.ocupadas || !currentSnapshot.ocupadas))
-    ) {
-      currentSnapshot = snapshot;
-      currentDate = record.date;
-      currentBySpecialty = bySpecialty;
+    if (isRecordInRange) {
+      const bySpecialty = new Map<string, number>();
+      const snapshot = summarizeBedOccupancy(record.beds, hospitalCapacity, p => {
+        const specialtyResolution = resolveReportingSpecialty({ specialty: p.specialty });
+        const specialty = specialtyResolution.reportingSpecialty;
+        bySpecialty.set(specialty, (bySpecialty.get(specialty) ?? 0) + 1);
+        const bedDayRow: PatientTraceability = {
+          name: p.patientName,
+          rut: p.rut,
+          ...(p.documentType ? { documentType: p.documentType } : {}),
+          diagnosis: resolveTraceabilityDiagnosis(p.pathology),
+          date: record.date,
+          bedName: p.bedName,
+          admissionDate: resolveBedDayAdmissionDate({
+            patient: p,
+            trackedAdmissionDate: episodeTracker.resolveAdmissionDate(p, p.admissionDate),
+            recordDate: record.date,
+            sameDayExits,
+          }),
+          ...specialtyResolution,
+        };
+        episodeExitTracker.observeOccupiedBedDay(bedDayRow, p, record.date);
+        bucketFor(specialty).diasOcupadosList.push(bedDayRow);
+      });
+      totalDiasCamaDisponibles += snapshot.disponibles;
+      totalDiasCamaOcupados += snapshot.ocupadas;
+      // The current panel uses the last occupied day, or the latest day if all are empty.
+      if (
+        (!currentSnapshot.ocupadas && snapshot.ocupadas) ||
+        (record.date > currentDate && (snapshot.ocupadas || !currentSnapshot.ocupadas))
+      ) {
+        currentSnapshot = snapshot;
+        currentDate = record.date;
+        currentBySpecialty = bySpecialty;
+      }
     }
 
     const recordExit = (
       movement: DischargeData | TransferData,
       movementKind: 'discharge' | 'transfer'
     ) => {
+      const effectiveDate = resolveExitDate(movement, record.date);
+      // Always close open bed-day episodes so in-range bed-days retain their real dischargeDate.
+      episodeExitTracker.recordExit(movement, record.date);
+
+      if (effectiveDate < startDate || effectiveDate > endDate) {
+        return null;
+      }
+      const accreditedEpisodeId = resolveAccreditedClinicalEpisodeId(movement);
+      const dedupKey = accreditedEpisodeId ? `${movementKind}:${accreditedEpisodeId}` : null;
+      if (dedupKey && seenExitKeys.has(dedupKey)) {
+        return null;
+      }
+      if (dedupKey) seenExitKeys.add(dedupKey);
+
       const snapshot = normalizeMovementReportingSnapshot(movement);
       const resolution = resolveReportingSpecialty({
         specialty: snapshot.specialty,
@@ -169,7 +197,7 @@ export function calculateMinsalStats(
       });
       const bucket = bucketFor(resolution.reportingSpecialty);
       const admissionDate = episodeTracker.resolveAdmissionDate(snapshot, snapshot.admissionDate);
-      const stay = calculateDischargeStayDays(admissionDate, record.date);
+      const stay = calculateDischargeStayDays(admissionDate, effectiveDate);
       if (stay !== null) {
         bucket.stayDurations.push(stay);
         totalStayDurations.push(stay);
@@ -178,39 +206,43 @@ export function calculateMinsalStats(
         name: movement.patientName,
         rut: movement.rut,
         diagnosis: snapshot.diagnosis,
-        date: record.date,
+        date: effectiveDate,
         bedName: movement.bedName,
         admissionDate,
-        dischargeDate: record.date,
+        dischargeDate: effectiveDate,
         movementKind,
         movementId: movement.id,
         eventTime: movement.time,
         ...resolution,
       };
       bucket.egresosList.push(row);
-      episodeExitTracker.recordExit(movement, record.date);
       return { bucket, row };
     };
     for (const discharge of activeDischarges) {
-      const { bucket, row } = recordExit(discharge, 'discharge');
+      const recorded = recordExit(discharge, 'discharge');
+      if (!recorded) continue;
       if (discharge.status === 'Fallecido') {
         totalEgresosFallecidos++;
-        bucket.fallecidosList.push(row);
+        recorded.bucket.fallecidosList.push(recorded.row);
       } else totalEgresosVivos++;
     }
-    totalEgresosTraslados += activeTransfers.length;
     for (const transfer of activeTransfers) {
-      const { bucket, row } = recordExit(transfer, 'transfer');
-      bucket.trasladosList.push(row);
+      const recorded = recordExit(transfer, 'transfer');
+      if (!recorded) continue;
+      totalEgresosTraslados++;
+      recorded.bucket.trasladosList.push(recorded.row);
       if (transfer.evacuationMethod === EVACUATION_METHOD_AEROCARDAL)
-        bucket.aerocardalList.push(row);
-      if (isFachEvacuationMethod(transfer.evacuationMethod)) bucket.fachList.push(row);
+        recorded.bucket.aerocardalList.push(recorded.row);
+      if (isFachEvacuationMethod(transfer.evacuationMethod))
+        recorded.bucket.fachList.push(recorded.row);
     }
 
-    collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator);
+    collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator, periodBounds);
 
     episodeExitTracker.flushDayExits();
-    for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    if (isRecordInRange) {
+      for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    }
   }
 
   const egresosTotal = totalEgresosVivos + totalEgresosFallecidos + totalEgresosTraslados;

@@ -1,12 +1,16 @@
+import { useCallback } from 'react';
 import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useStabilityRules } from '@/hooks/useStabilityRules';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useCensusActionCommands } from '../context/censusActionContexts';
 import { useMovementSectionModel } from './useMovementSectionModel';
+import { useInvalidMovementEpisode } from './useInvalidMovementEpisode';
+import type { TransferData } from '@/types/domain/movements';
 import {
   buildMovementTypeConversionConfirmDialog,
   TRANSFER_DELETE_CONFIRM_DIALOG,
+  TRANSFER_INVALID_CONFIRM_DIALOG,
 } from '../controllers/censusMovementActionConfirmController';
 
 export const useTransfersSectionModel = () => {
@@ -34,6 +38,13 @@ export const useTransfersSectionModel = () => {
     deleteErrorTitle: 'No se pudo eliminar traslado',
     onDelete: deleteTransfer,
   });
+  const resolveTransferBedId = useCallback((transfer: TransferData) => transfer.bedId, []);
+  const { handleMarkMovementInvalid: handleMarkTransferInvalid } = useInvalidMovementEpisode({
+    recordDate,
+    confirmDialog: TRANSFER_INVALID_CONFIRM_DIALOG,
+    resolveBedId: resolveTransferBedId,
+    deleteMovement: deleteTransfer,
+  });
 
   const runConversion = async (
     target: 'alta domicilio' | 'CMA',
@@ -55,5 +66,6 @@ export const useTransfersSectionModel = () => {
     handleConvertTransferToHomeDischarge: (id: string) =>
       runConversion('alta domicilio', convertTransferToHomeDischarge, id),
     handleConvertTransferToCma: (id: string) => runConversion('CMA', convertTransferToCma, id),
+    handleMarkTransferInvalid,
   };
 };

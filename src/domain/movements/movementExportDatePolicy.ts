@@ -9,6 +9,14 @@ import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 const ISO_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_UTC_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Maximum calendar-day offset allowed when manually editing a movement's date on a census record,
+ * and the exact symmetric lookback/lookahead window used by both client and server MINSAL queries
+ * so corrected movements are never missed across period boundaries.
+ */
+export const MOVEMENT_DATE_CORRECTION_WINDOW_DAYS = 14;
 
 /** Validates a real YYYY-MM-DD calendar date (rejects empty strings and impossible days like Feb 31). */
 export const isValidIsoCalendarDate = (value?: string | null): boolean => {
@@ -25,6 +33,37 @@ export const isValidIsoCalendarDate = (value?: string | null): boolean => {
     probe.getUTCMonth() === month - 1 &&
     probe.getUTCDate() === day
   );
+};
+
+const parseIsoCalendarUtcMs = (value?: string | null): number | null => {
+  const trimmed = value?.trim();
+  if (!trimmed || !isValidIsoCalendarDate(trimmed)) return null;
+  const match = ISO_CALENDAR_DATE_RE.exec(trimmed);
+  if (!match) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+};
+
+/** Shifts a valid YYYY-MM-DD date by `deltaDays` in UTC without local-timezone DST drift. */
+export const shiftIsoCalendarDate = (isoDate: string, deltaDays: number): string => {
+  const utcMs = parseIsoCalendarUtcMs(isoDate);
+  if (utcMs === null) return isoDate;
+  const shifted = new Date(utcMs + deltaDays * MS_PER_UTC_DAY);
+  const year = String(shifted.getUTCFullYear()).padStart(4, '0');
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/** Checks whether `movementDate` stays within ±`MOVEMENT_DATE_CORRECTION_WINDOW_DAYS` of `recordDate`. */
+export const isWithinMovementDateCorrectionWindow = (
+  recordDate: string | null | undefined,
+  movementDate: string | null | undefined,
+  maxDays = MOVEMENT_DATE_CORRECTION_WINDOW_DAYS
+): boolean => {
+  const recordMs = parseIsoCalendarUtcMs(recordDate);
+  const movementMs = parseIsoCalendarUtcMs(movementDate);
+  if (recordMs === null || movementMs === null) return false;
+  return Math.abs(movementMs - recordMs) <= maxDays * MS_PER_UTC_DAY;
 };
 
 /**

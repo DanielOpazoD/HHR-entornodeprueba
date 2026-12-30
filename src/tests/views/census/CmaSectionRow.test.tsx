@@ -324,4 +324,60 @@ describe('CmaSectionRow', () => {
       'Docs Paciente CMA Snapshot 33.333.333-3 ep_cma_case 2026-04-30 R3'
     );
   });
+
+  it('flags CMA rows whose movementDate differs from the census date and offers Paciente no válido only for accredited episodes', () => {
+    const onMarkInvalid = vi.fn().mockResolvedValue(undefined);
+    const accreditedItem = DataFactory.createMockCMA({
+      id: 'cma-off-day',
+      movementDate: '2026-04-29',
+      clinicalEpisodeId: 'ep_cma_accredited',
+    });
+
+    const { rerender } = render(
+      <table>
+        <tbody>
+          <CmaSectionRow
+            item={accreditedItem}
+            recordDate="2026-04-30"
+            onUpdate={vi.fn()}
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onDelete={vi.fn()}
+            onConvertToDischarge={vi.fn()}
+            onMarkInvalid={onMarkInvalid}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByTestId('movement-outside-export-day')).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Paciente no válido' }));
+    expect(onMarkInvalid).toHaveBeenCalledWith(accreditedItem, 'ep_cma_accredited');
+
+    const legacyItem = DataFactory.createMockCMA({
+      id: 'cma-same-day',
+      movementDate: '2026-04-30',
+      clinicalEpisodeId: 'legacy_ep_shared',
+    });
+    rerender(
+      <table>
+        <tbody>
+          <CmaSectionRow
+            item={legacyItem}
+            recordDate="2026-04-30"
+            onUpdate={vi.fn()}
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onDelete={vi.fn()}
+            onConvertToDischarge={vi.fn()}
+            onMarkInvalid={onMarkInvalid}
+          />
+        </tbody>
+      </table>
+    );
+    expect(screen.queryByTestId('movement-outside-export-day')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    expect(screen.queryByRole('button', { name: 'Más opciones' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Paciente no válido' })).not.toBeInTheDocument();
+  });
 });

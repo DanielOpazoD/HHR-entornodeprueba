@@ -8,6 +8,10 @@ import { resolvePreviousMinsalPeriod } from '@/features/analytics/services/minsa
 import type { DateRangeConfig, DateRangePreset } from '@/features/analytics/types/minsalTypes';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import {
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+  shiftIsoCalendarDate,
+} from '@/domain/movements/movementExportDatePolicy';
+import {
   DAILY_RECORD_STORE_CHANGED_EVENT,
   type DailyRecordStoreChangedEventDetail,
   isDailyRecordStoreChangeRelevantToRange,
@@ -20,7 +24,12 @@ export interface UseMinsalRangeRecordsResult {
   endDate: string;
   previousPeriodStart: string;
   previousPeriodEnd: string;
+  fetchStart: string;
+  fetchEnd: string;
+  paddedStart: string;
+  paddedEnd: string;
   localRecordsQueryKey: ReturnType<typeof queryKeys.analytics.recordsRange>;
+  rangeRecords: DailyRecord[];
   currentRangeRecords: DailyRecord[];
   previousRangeRecords: DailyRecord[];
   isLoading: boolean;
@@ -46,10 +55,20 @@ export const useMinsalRangeRecords = (
     () => resolvePreviousMinsalPeriod(startDate, endDate),
     [startDate, endDate]
   );
+  const paddedStart = useMemo(
+    () => shiftIsoCalendarDate(startDate, -MOVEMENT_DATE_CORRECTION_WINDOW_DAYS),
+    [startDate]
+  );
+  const paddedEnd = useMemo(
+    () => shiftIsoCalendarDate(endDate, MOVEMENT_DATE_CORRECTION_WINDOW_DAYS),
+    [endDate]
+  );
+  const fetchStart = previousPeriodStart < paddedStart ? previousPeriodStart : paddedStart;
+  const fetchEnd = paddedEnd;
 
   const localRecordsQueryKey = useMemo(
-    () => queryKeys.analytics.recordsRange(previousPeriodStart, endDate),
-    [previousPeriodStart, endDate]
+    () => queryKeys.analytics.recordsRange(fetchStart, fetchEnd),
+    [fetchStart, fetchEnd]
   );
 
   useEffect(() => {
@@ -59,7 +78,7 @@ export const useMinsalRangeRecords = (
 
     const handleStoreChanged = (event: Event) => {
       const detail = (event as CustomEvent<DailyRecordStoreChangedEventDetail>).detail;
-      if (!isDailyRecordStoreChangeRelevantToRange(detail, previousPeriodStart, endDate)) {
+      if (!isDailyRecordStoreChangeRelevantToRange(detail, fetchStart, fetchEnd)) {
         return;
       }
 
@@ -77,14 +96,14 @@ export const useMinsalRangeRecords = (
 
     window.addEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, handleStoreChanged);
     return () => window.removeEventListener(DAILY_RECORD_STORE_CHANGED_EVENT, handleStoreChanged);
-  }, [queryClient, localRecordsQueryKey, previousPeriodStart, endDate]);
+  }, [queryClient, localRecordsQueryKey, fetchStart, fetchEnd]);
 
   const recordsQuery = useQuery({
     queryKey: localRecordsQueryKey,
     queryFn: () =>
       loadMinsalRangeRecords({
-        previousPeriodStart,
-        endDate,
+        previousPeriodStart: fetchStart,
+        endDate: fetchEnd,
         lastRemoteRangeSyncByKey: lastRemoteRangeSyncRef.current,
       }),
     staleTime: 2 * 60 * 1000,
@@ -125,8 +144,8 @@ export const useMinsalRangeRecords = (
   }, []);
 
   const requestServerRefresh = useCallback(() => {
-    lastRemoteRangeSyncRef.current.set(`${previousPeriodStart}:${endDate}`, 'manual');
-  }, [previousPeriodStart, endDate]);
+    lastRemoteRangeSyncRef.current.set(`${fetchStart}:${fetchEnd}`, 'manual');
+  }, [fetchStart, fetchEnd]);
 
   return {
     dateRange,
@@ -134,7 +153,12 @@ export const useMinsalRangeRecords = (
     endDate,
     previousPeriodStart,
     previousPeriodEnd,
+    fetchStart,
+    fetchEnd,
+    paddedStart,
+    paddedEnd,
     localRecordsQueryKey,
+    rangeRecords,
     currentRangeRecords,
     previousRangeRecords,
     isLoading: recordsQuery.isLoading,

@@ -1,10 +1,12 @@
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { createPortal } from 'react-dom';
-
+import { SPECIALTY_OPTIONS } from '@/constants/clinicalSpecialtyConstants';
+import {
+  resolveAccreditedClinicalEpisodeId,
+  type AccreditedEpisodeId,
+} from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import type { CMAData } from '@/types/domain/movements';
 import {
   formatMovementOutsideExportDayNotice,
@@ -20,16 +22,11 @@ import { CensusMovementDateActionsCells } from './CensusMovementDateActionsCells
 import { resolveStatisticalDischargeReportAction } from '@/features/census/controllers/movementProvenancePresentationController';
 import { CensusMovementEpicrisisButton } from './CensusMovementEpicrisisButton';
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
+import { DeferredMovementClinicalDocumentsModal } from './DeferredMovementClinicalDocumentsModal';
 import {
   resolveCmaHistoricalAdmissionDate,
   resolveMovementDocumentType,
 } from '@/types/domain/movements';
-
-const LazyClinicalDocumentsModal = lazyWithRetry(() =>
-  import('@/features/clinical-documents').then(module => ({
-    default: module.ClinicalDocumentsModal,
-  }))
-);
 
 interface CmaSectionRowProps {
   item: CMAData;
@@ -39,15 +36,26 @@ interface CmaSectionRowProps {
   onDelete: (item: CMAData) => void | Promise<void>;
   onConvertToDischarge: (item: CMAData) => void | Promise<void>;
   onConvertToTransfer?: (item: CMAData) => void | Promise<void>;
+  onMarkInvalid?: (item: CMAData, clinicalEpisodeId: AccreditedEpisodeId) => void | Promise<void>;
 }
 
 export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
-  ({ item, recordDate, onUpdate, onUndo, onDelete, onConvertToDischarge, onConvertToTransfer }) => {
+  ({
+    item,
+    recordDate,
+    onUpdate,
+    onUndo,
+    onDelete,
+    onConvertToDischarge,
+    onConvertToTransfer,
+    onMarkInvalid,
+  }) => {
     const [showClinicalDocuments, setShowClinicalDocuments] = useState(false);
     const [showHospitalizationReports, setShowHospitalizationReports] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [draftMovementDate, setDraftMovementDate] = useState(item.movementDate || recordDate);
     const [draftDischargeTime, setDraftDischargeTime] = useState(item.dischargeTime || '');
+    const [draftSpecialty, setDraftSpecialty] = useState(item.specialty || '');
     const [draftDiagnosis, setDraftDiagnosis] = useState(item.diagnosis || '');
     const [draftDateTimeError, setDraftDateTimeError] = useState<string | undefined>(undefined);
     const effectiveMovementDate = item.movementDate || recordDate;
@@ -56,13 +64,22 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       () => buildCmaClinicalDocumentsPatientSnapshot(item, effectiveMovementDate),
       [effectiveMovementDate, item]
     );
+    const specialtyOptions = useMemo(() => {
+      const normalized = draftSpecialty.trim();
+      if (!normalized || SPECIALTY_OPTIONS.some(option => option === normalized)) {
+        return SPECIALTY_OPTIONS;
+      }
+      return [normalized, ...SPECIALTY_OPTIONS];
+    }, [draftSpecialty]);
     const openEditDialog = () => {
       setDraftMovementDate(item.movementDate || recordDate);
       setDraftDischargeTime(item.dischargeTime || '');
+      setDraftSpecialty(item.specialty || '');
       setDraftDiagnosis(item.diagnosis || '');
       setDraftDateTimeError(undefined);
       setShowEditDialog(true);
     };
+    const invalidEpisodeId = resolveAccreditedClinicalEpisodeId(item);
     const actionViewModels: CensusMovementActionDescriptor[] = [
       {
         kind: 'undo',
@@ -93,6 +110,15 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
             },
           ]
         : []),
+      ...(onMarkInvalid && invalidEpisodeId
+        ? [
+            {
+              kind: 'invalid' as const,
+              title: 'Paciente no válido',
+              onClick: () => void onMarkInvalid(item, invalidEpisodeId),
+            },
+          ]
+        : []),
       {
         kind: 'delete',
         title: 'Eliminar registro',
@@ -104,6 +130,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       const normalizedDate = draftMovementDate.trim();
       const validationError = normalizedDate
         ? resolveEditedMovementDateTimeValidationError({
+            recordDate,
             movementDate: normalizedDate,
             movementTime: draftDischargeTime,
             allowEmptyTime: true,
@@ -116,6 +143,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       onUpdate(item.id, {
         movementDate: normalizedDate,
         dischargeTime: draftDischargeTime,
+        specialty: draftSpecialty,
         diagnosis: draftDiagnosis,
       });
       setShowEditDialog(false);
@@ -146,6 +174,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
             recordDate={recordDate}
             movementDate={item.movementDate}
             movementTime={item.dischargeTime}
+            movementKind="cma"
             movementProvenance={item.movementProvenance}
             statisticalDischargeReport={resolveStatisticalDischargeReportAction({
               provenance: item.movementProvenance,
@@ -174,19 +203,13 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           />
         )}
 
-        {showClinicalDocuments &&
-          createPortal(
-            <Suspense fallback={null}>
-              <LazyClinicalDocumentsModal
-                isOpen={showClinicalDocuments}
-                onClose={() => setShowClinicalDocuments(false)}
-                patient={clinicalDocumentsPatient}
-                currentDateString={effectiveMovementDate}
-                bedId={item.originalBedId || item.id}
-              />
-            </Suspense>,
-            document.body
-          )}
+        <DeferredMovementClinicalDocumentsModal
+          isOpen={showClinicalDocuments}
+          onClose={() => setShowClinicalDocuments(false)}
+          patient={clinicalDocumentsPatient}
+          currentDateString={effectiveMovementDate}
+          bedId={item.originalBedId || item.id}
+        />
 
         {showEditDialog && (
           <BaseModal
@@ -214,6 +237,21 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
                   setDraftDateTimeError(undefined);
                 }}
               />
+              <label className="block text-[11px] font-medium text-slate-600">
+                Especialidad
+                <select
+                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
+                  value={draftSpecialty}
+                  onChange={event => setDraftSpecialty(event.target.value)}
+                >
+                  <option value="">Sin especificar</option>
+                  {specialtyOptions.map(option => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="block text-[11px] font-medium text-slate-600">
                 Diagnóstico de egreso
                 <textarea

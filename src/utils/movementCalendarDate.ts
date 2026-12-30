@@ -11,7 +11,8 @@ export const calendarDateForMovement = (censusDate: string, time?: string): stri
 
 /**
  * Older imports persisted the census day as movementDate. Recover only that known source defect;
- * an official calendar day equal to the census day (08:00–09:00 before a weekend) is already right.
+ * an official calendar day equal to the census day (08:00–09:00 before a weekend) or a manual
+ * date correction is already right and must never be overwritten on load.
  */
 export const recoverImportedMovementCalendarDate = <T extends DischargeData | TransferData>(
   movement: T,
@@ -20,6 +21,7 @@ export const recoverImportedMovementCalendarDate = <T extends DischargeData | Tr
   if (
     movement.movementProvenance?.source !== 'gestion_camas' ||
     movement.movementDateSource === 'official' ||
+    movement.movementDateSource === 'manual' ||
     movement.movementDate !== censusDate
   )
     return movement;

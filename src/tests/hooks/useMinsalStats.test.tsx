@@ -226,7 +226,7 @@ describe('useMinsalStats', () => {
     expect(result.current.reclassifications).toEqual([persistedReclassifications[0]]);
     expect(mockFetchReclassifications).toHaveBeenCalledWith(
       '2026-01-29',
-      '2026-03-31',
+      '2026-04-14',
       'hanga_roa'
     );
     // Local records cover the range, so the server calculation would never be shown.
@@ -335,8 +335,8 @@ describe('useMinsalStats', () => {
 
     expect(result.current.stats?.pacientesActuales).toBe(14);
     expect(mockFetchRecordsRangeSorted).toHaveBeenCalledTimes(2);
-    expect(mockFetchRecordsRangeSorted).toHaveBeenNthCalledWith(1, '2026-01-29', '2026-03-31');
-    expect(mockFetchRecordsRangeSorted).toHaveBeenNthCalledWith(2, '2026-01-29', '2026-03-31');
+    expect(mockFetchRecordsRangeSorted).toHaveBeenNthCalledWith(1, '2026-01-29', '2026-04-14');
+    expect(mockFetchRecordsRangeSorted).toHaveBeenNthCalledWith(2, '2026-01-29', '2026-04-14');
     expect(mockCallable).not.toHaveBeenCalled();
   });
 
@@ -359,7 +359,7 @@ describe('useMinsalStats', () => {
     await act(async () => {
       window.dispatchEvent(
         new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
-          detail: { operation: 'save', dates: ['2026-04-01'] },
+          detail: { operation: 'save', dates: ['2026-04-20'] },
         })
       );
       await Promise.resolve();
@@ -371,6 +371,20 @@ describe('useMinsalStats', () => {
 
     expect(mockFetchRecordsRangeSorted).toHaveBeenCalledTimes(1);
     expect(mockCallable).not.toHaveBeenCalled();
+
+    // A record saved inside the post-period backdating window (Apr 1 for Mar 1-31) refreshes March.
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent(DAILY_RECORD_STORE_CHANGED_EVENT, {
+          detail: { operation: 'save', dates: ['2026-04-01'] },
+        })
+      );
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(mockFetchRecordsRangeSorted).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('remote range sync', () => {
@@ -411,8 +425,10 @@ describe('useMinsalStats', () => {
 
     it('refreshes CUDYR for a fully cached range only on request, once for a double click', async () => {
       const date = '2026-03-31';
-      const local = Array.from({ length: 62 }, (_, i) => ({
-        date: new Date(Date.UTC(2026, 2, 31 - i)).toISOString().slice(0, 10),
+      const paddedEndDate = '2026-04-14';
+      // 76 calendar days covering 2026-01-29 through 2026-04-14 (previous period + March + 14-day lookahead).
+      const local = Array.from({ length: 76 }, (_, i) => ({
+        date: new Date(Date.UTC(2026, 3, 14 - i)).toISOString().slice(0, 10),
       })) as DailyRecord[];
       const corrected = { date, cudyrUpdatedAt: '2026-04-02T20:00:00Z' };
       mockFetchRecordsRangeSorted.mockResolvedValue(local);
@@ -426,7 +442,7 @@ describe('useMinsalStats', () => {
         await Promise.all([result.current.refresh(), result.current.refresh()]);
       });
       expect(mockSyncRecordsRange).toHaveBeenCalledTimes(1);
-      expect(mockSyncRecordsRange).toHaveBeenCalledWith(expect.any(String), date, {
+      expect(mockSyncRecordsRange).toHaveBeenCalledWith(expect.any(String), paddedEndDate, {
         requireServer: true,
       });
       await waitFor(() => expect(result.current.allRecords[0]).toEqual(corrected));
@@ -732,9 +748,9 @@ describe('useMinsalStats', () => {
       mockSyncRecordsRange.mockResolvedValue([]);
       mockCalculateMinsalStats.mockReturnValue(null);
       mockFetchReclassifications.mockImplementation((start: string, end: string) => {
-        if (start === '2026-01-29' && end === '2026-03-31') {
+        if (start === '2026-01-29' && end === '2026-04-14') {
           const callsForRange = mockFetchReclassifications.mock.calls.filter(
-            ([callStart, callEnd]) => callStart === '2026-01-29' && callEnd === '2026-03-31'
+            ([callStart, callEnd]) => callStart === '2026-01-29' && callEnd === '2026-04-14'
           ).length;
           if (callsForRange <= 2) {
             return Promise.reject(new Error('reclassifications temporarily unavailable'));
@@ -863,7 +879,7 @@ describe('useMinsalStats', () => {
           })
       );
       mockFetchReclassifications.mockImplementation((start: string, end: string) => {
-        if (start === '2026-03-18' && end === '2026-03-31') {
+        if (start === '2026-03-11' && end === '2026-04-14') {
           range7Reads += 1;
           if (range7Reads === 1) {
             return new Promise(resolve => {

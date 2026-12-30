@@ -14,6 +14,7 @@ import { TransferTraceabilityModal } from './TransferTraceabilityModal';
 
 interface TransferAnalyticsSectionProps {
   records: DailyRecord[];
+  period?: { startDate: string; endDate: string };
 }
 
 interface TraceabilitySelection {
@@ -101,8 +102,11 @@ const ProviderBreakdown: React.FC<{
   </div>
 );
 
-export const TransferAnalyticsSection: React.FC<TransferAnalyticsSectionProps> = ({ records }) => {
-  const analysis = React.useMemo(() => buildTransferAnalytics(records), [records]);
+export const TransferAnalyticsSection: React.FC<TransferAnalyticsSectionProps> = ({
+  records,
+  period,
+}) => {
+  const analysis = React.useMemo(() => buildTransferAnalytics(records, period), [records, period]);
   const [traceability, setTraceability] = React.useState<TraceabilitySelection | null>(null);
 
   const openTraceability = React.useCallback(

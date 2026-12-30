@@ -63,6 +63,7 @@ export const DischargeRowView: React.FC<DischargeRowViewProps> = ({
           recordDate={recordDate}
           movementDate={viewModel.movementDate}
           movementTime={viewModel.movementTime}
+          movementKind="discharge"
           movementProvenance={viewModel.movementProvenance}
           statisticalDischargeReport={resolveStatisticalDischargeReportAction({
             provenance: viewModel.movementProvenance,

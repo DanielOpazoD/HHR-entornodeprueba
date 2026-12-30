@@ -1,15 +1,11 @@
+import { useCallback } from 'react';
 import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
-import { useAuth } from '@/context/AuthContext';
-import { useStabilityRules } from '@/hooks/useStabilityRules';
-import { canEditAppModule } from '@/shared/access/operationalAccessPolicy';
-import { isE2EEditableRecordOverrideEnabled } from '@/shared/runtime/e2eRuntime';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { useCensusActionCommands } from '../context/censusActionContexts';
 import { useMovementSectionModel } from './useMovementSectionModel';
+import { useInvalidMovementEpisode } from './useInvalidMovementEpisode';
 import type { DischargeData } from '@/types/domain/movements';
-import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
-import { PREVIOUS_DAY_UNCHECKED_MESSAGE } from '@/features/census/controllers/censusActionNotificationController';
 import {
   buildMovementTypeConversionConfirmDialog,
   DISCHARGE_DELETE_CONFIRM_DIALOG,
@@ -28,14 +24,8 @@ export const useDischargesSectionModel = () => {
     convertDischargeToTransfer,
   } = useCensusMovementActions();
   const { handleEditDischarge } = useCensusActionCommands();
-  const { role } = useAuth();
-  const { canPerformActions } = useStabilityRules(recordDate ? { date: recordDate } : null);
-  // Same permission as «Limpiar»: a census editor, on a day still open to actions. The mark has no
-  // date check of its own in the rules, so a locked or read-only day must never offer it.
-  const canMarkInvalid =
-    canPerformActions && (canEditAppModule(role, 'CENSUS') || isE2EEditableRecordOverrideEnabled());
   const { confirm } = useConfirmDialog();
-  const { error: notifyError, warning } = useNotification();
+  const { error: notifyError } = useNotification();
   const sectionModel = useMovementSectionModel({
     items: discharges,
     undoErrorTitle: 'No se pudo deshacer alta',
@@ -45,6 +35,13 @@ export const useDischargesSectionModel = () => {
     deleteDialog: DISCHARGE_DELETE_CONFIRM_DIALOG,
     deleteErrorTitle: 'No se pudo eliminar alta',
     onDelete: deleteDischarge,
+  });
+  const resolveDischargeBedId = useCallback((discharge: DischargeData) => discharge.bedId, []);
+  const { handleMarkMovementInvalid: handleMarkDischargeInvalid } = useInvalidMovementEpisode({
+    recordDate,
+    confirmDialog: DISCHARGE_INVALID_CONFIRM_DIALOG,
+    resolveBedId: resolveDischargeBedId,
+    deleteMovement: deleteDischarge,
   });
   const handleConvertDischargeToCma = async (id: string) => {
     let confirmed = false;
@@ -71,49 +68,6 @@ export const useDischargesSectionModel = () => {
     }
   };
 
-  // The row menu offers it only for an accredited episode and hands that episode over.
-  const handleMarkDischargeInvalid = async (
-    discharge: DischargeData,
-    clinicalEpisodeId: AccreditedEpisodeId
-  ) => {
-    if (!canMarkInvalid) return;
-    try {
-      if (!(await confirm(DISCHARGE_INVALID_CONFIRM_DIALOG))) return;
-    } catch {
-      notifyError('No se pudo marcar como no válido', 'No se pudo confirmar la acción.');
-      return;
-    }
-    // Mark first: once the alta is gone, only the mark keeps the sync from filing it again.
-    try {
-      const { markClinicalEpisodeInvalid } =
-        await import('@/services/census/invalidClinicalEpisodeService');
-      await markClinicalEpisodeInvalid({
-        clinicalEpisodeId,
-        censusDate: recordDate,
-        bedId: discharge.bedId,
-      });
-    } catch {
-      notifyError(
-        'No se pudo marcar como no válido',
-        'No se eliminó nada; revisa la conexión y reintenta.'
-      );
-      return;
-    }
-    deleteDischarge(discharge.id);
-    let previousDay: string | null;
-    try {
-      const { cleanAndDescribePreviousDay } =
-        await import('@/features/census/controllers/invalidEpisodePreviousDayCleanup');
-      previousDay = await cleanAndDescribePreviousDay({
-        censusDate: recordDate,
-        clinicalEpisodeId,
-      });
-    } catch {
-      previousDay = PREVIOUS_DAY_UNCHECKED_MESSAGE;
-    }
-    if (previousDay) warning('Revisar el día anterior', previousDay);
-  };
-
   return {
     recordDate,
     sectionModel,
@@ -121,6 +75,6 @@ export const useDischargesSectionModel = () => {
     updateDischarge,
     handleConvertDischargeToCma,
     handleConvertDischargeToTransfer,
-    handleMarkDischargeInvalid: canMarkInvalid ? handleMarkDischargeInvalid : undefined,
+    handleMarkDischargeInvalid,
   };
 };

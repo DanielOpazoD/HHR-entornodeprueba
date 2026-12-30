@@ -6,11 +6,15 @@ import {
   resolveMovementHistoricalAdmissionDate,
   type CMAData,
   type DischargeData,
+  type TransferData,
 } from '@/types/domain/movements';
 
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 
-const movementPatient = (item: DischargeData | CMAData, bedId: string): PatientData => ({
+const movementPatient = (
+  item: DischargeData | TransferData | CMAData,
+  bedId: string
+): PatientData => ({
   ...createEmptyPatient(bedId),
   bedName: item.bedName,
   patientName: item.patientName,
@@ -24,14 +28,17 @@ const movementPatient = (item: DischargeData | CMAData, bedId: string): PatientD
   clinicalEpisodeId: item.clinicalEpisodeId,
 });
 
-const originalPatient = ({ originalData, clinicalEpisodeId }: DischargeData | CMAData) =>
+const originalPatient = ({
+  originalData,
+  clinicalEpisodeId,
+}: DischargeData | TransferData | CMAData) =>
   originalData && {
     ...originalData,
     clinicalEpisodeId: clinicalEpisodeId || originalData.clinicalEpisodeId,
   };
 
-export const buildDischargeClinicalDocumentsPatientSnapshot = (
-  item: DischargeData,
+const buildExitClinicalDocumentsPatientSnapshot = (
+  item: DischargeData | TransferData,
   recordDate: string
 ): PatientData => {
   const original = originalPatient(item);
@@ -45,6 +52,16 @@ export const buildDischargeClinicalDocumentsPatientSnapshot = (
     firstSeenDate: item.admissionDate ? admissionDate : undefined,
   };
 };
+
+export const buildDischargeClinicalDocumentsPatientSnapshot = (
+  item: DischargeData,
+  recordDate: string
+): PatientData => buildExitClinicalDocumentsPatientSnapshot(item, recordDate);
+
+export const buildTransferClinicalDocumentsPatientSnapshot = (
+  item: TransferData,
+  recordDate: string
+): PatientData => buildExitClinicalDocumentsPatientSnapshot(item, recordDate);
 
 export const buildCmaClinicalDocumentsPatientSnapshot = (
   item: CMAData,

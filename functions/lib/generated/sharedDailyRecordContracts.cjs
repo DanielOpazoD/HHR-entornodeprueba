@@ -31,6 +31,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION: () => CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION,
   CLINICAL_DERIVED_MOVED_FIELDS: () => CLINICAL_DERIVED_MOVED_FIELDS,
   CLINICAL_DERIVED_TARGETS: () => CLINICAL_DERIVED_TARGETS,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS: () => MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
   PRESCRIPTION_ASSIGNMENT_SCOPES: () => PRESCRIPTION_ASSIGNMENT_SCOPES,
   PRESCRIPTION_RETENTION_DAYS: () => PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES: () => PRESCRIPTION_TYPES,
@@ -66,6 +67,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   sanitizeGmailHeaderValue: () => sanitizeGmailHeaderValue,
   seedClinicalCarryover: () => seedClinicalCarryover,
   sendGmailRestMessage: () => sendGmailRestMessage,
+  shiftIsoCalendarDate: () => shiftIsoCalendarDate,
   splitPatchPath: () => splitPatchPath
 });
 module.exports = __toCommonJS(sharedFunctionsContractsServerEntry_exports);
@@ -846,6 +848,38 @@ var collectClinicalEpisodeCoverage = (record) => {
   return snapshot;
 };
 
+// src/domain/movements/movementExportDatePolicy.ts
+var ISO_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var MS_PER_UTC_DAY = 24 * 60 * 60 * 1e3;
+var MOVEMENT_DATE_CORRECTION_WINDOW_DAYS = 14;
+var isValidIsoCalendarDate = (value) => {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  const match = ISO_CALENDAR_DATE_RE.exec(trimmed);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
+};
+var parseIsoCalendarUtcMs = (value) => {
+  const trimmed = value?.trim();
+  if (!trimmed || !isValidIsoCalendarDate(trimmed)) return null;
+  const match = ISO_CALENDAR_DATE_RE.exec(trimmed);
+  if (!match) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+};
+var shiftIsoCalendarDate = (isoDate, deltaDays) => {
+  const utcMs = parseIsoCalendarUtcMs(isoDate);
+  if (utcMs === null) return isoDate;
+  const shifted = new Date(utcMs + deltaDays * MS_PER_UTC_DAY);
+  const year = String(shifted.getUTCFullYear()).padStart(4, "0");
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 // src/constants/beds.ts
 var HOSPITAL_CAPACITY = 18;
 var INSTALLED_BEDS = [
@@ -973,110 +1007,6 @@ var isFachEvacuationMethod = (value) => {
   return normalized === "fach" || normalized === "avion fach";
 };
 
-// src/services/calculations/minsal/snapshot.ts
-function summarizeBedOccupancy(beds, capacity, onOccupied) {
-  let ocupadas = 0, bloqueadas = 0;
-  for (const bed of BEDS) {
-    const patient = beds?.[bed.id];
-    if (patient?.isBlocked) bloqueadas++;
-    else if (patient?.patientName?.trim() && patient.bedMode !== "Cuna") {
-      ocupadas++;
-      onOccupied?.(patient);
-    }
-  }
-  const disponibles = capacity - bloqueadas;
-  const tasaOcupacion = disponibles > 0 ? ocupadas / disponibles * 100 : 0;
-  return { ocupadas, disponibles, bloqueadas, tasaOcupacion: Math.round(tasaOcupacion * 10) / 10 };
-}
-
-// src/services/calculations/minsal/episodeTracker.ts
-var normalizeDateOnly2 = (value) => {
-  if (!value || typeof value !== "string") return void 0;
-  const datePart = (value.split("T")[0] || "").trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : void 0;
-};
-var normalizeRutKey = (rut) => (rut || "").replace(/[.\-\s]/g, "").trim().toUpperCase();
-var normalizeEpisodeId2 = (value) => typeof value === "string" ? value.trim() : "";
-var isObservedPatient = (value) => Boolean(value) && typeof value === "object";
-var resolveRutFromSubject = (subject) => isObservedPatient(subject) ? subject.rut : subject;
-var resolveFallbackAdmissionDate = (subject, fallbackAdmissionDate) => normalizeDateOnly2(fallbackAdmissionDate) || normalizeDateOnly2(isObservedPatient(subject) ? subject.admissionDate : void 0);
-var resolveEpisodeStateKey = (subject) => {
-  if (isObservedPatient(subject)) {
-    const episodeId = normalizeEpisodeId2(subject.clinicalEpisodeId);
-    if (episodeId) return `episode:${episodeId}`;
-  }
-  const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
-  return rutKey ? `rut:${rutKey}` : "";
-};
-var matchesRut = (state, rutKey) => state.rutKey === rutKey;
-var hasPatientIdentity = (patient) => Boolean(
-  patient && !patient.isBlocked && patient.patientName && patient.patientName.trim() && patient.rut && patient.rut.trim()
-);
-var resolveEpisodeAnchorDate = (recordDate, admissionDate) => normalizeDateOnly2(recordDate) || normalizeDateOnly2(admissionDate) || "";
-var createEpisodeAdmissionTracker = () => {
-  const statesByKey = /* @__PURE__ */ new Map();
-  const observePatient = (patient, recordDate) => {
-    if (!hasPatientIdentity(patient)) return;
-    const rutKey = normalizeRutKey(patient.rut);
-    const stateKey = resolveEpisodeStateKey(patient);
-    if (!rutKey || !stateKey) return;
-    const nextAdmissionDate = resolveEpisodeAnchorDate(recordDate, patient.admissionDate);
-    const currentState = statesByKey.get(stateKey);
-    if (!currentState || !currentState.open) {
-      statesByKey.set(stateKey, {
-        rutKey,
-        firstSeenDate: nextAdmissionDate,
-        admissionDate: nextAdmissionDate,
-        open: true
-      });
-    }
-  };
-  const observeBed = (bed, recordDate) => {
-    if (!bed) return;
-    observePatient(bed, recordDate);
-    observePatient(bed.clinicalCrib, recordDate);
-  };
-  const resolveAdmissionDate = (subject, fallbackAdmissionDate) => {
-    const stateKey = resolveEpisodeStateKey(subject);
-    if (stateKey) {
-      const admissionDate = statesByKey.get(stateKey)?.admissionDate;
-      if (admissionDate) return admissionDate;
-    }
-    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
-  };
-  const resolveEpisodeStartDate = (subject, fallbackAdmissionDate) => {
-    const stateKey = resolveEpisodeStateKey(subject);
-    if (stateKey) {
-      const admissionDate = statesByKey.get(stateKey)?.firstSeenDate;
-      if (admissionDate) return admissionDate;
-    }
-    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
-  };
-  const closeEpisode = (subject) => {
-    const stateKey = resolveEpisodeStateKey(subject);
-    if (stateKey) {
-      const existing = statesByKey.get(stateKey);
-      if (existing) {
-        existing.open = false;
-        return;
-      }
-    }
-    const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
-    if (!rutKey) return;
-    for (const state of statesByKey.values()) {
-      if (matchesRut(state, rutKey)) {
-        state.open = false;
-      }
-    }
-  };
-  return {
-    observeBed,
-    resolveAdmissionDate,
-    resolveEpisodeStartDate,
-    closeEpisode
-  };
-};
-
 // src/services/calculations/minsal/minsalEpisodeTraceability.ts
 var normalizeIsoDate = (value) => {
   if (!value || typeof value !== "string") return void 0;
@@ -1095,10 +1025,8 @@ var normalizeDocumentKey = (rut, documentType) => {
 var resolveMovementAccreditedEpisodeId = (movement) => resolveAccreditedClinicalEpisodeId(movement) ?? resolveAccreditedClinicalEpisodeId(movement?.originalData);
 var resolveExplicitMovementAdmissionDate = (movement) => normalizeIsoDate(movement?.admissionDate) ?? normalizeIsoDate(movement?.originalData?.admissionDate);
 var resolveExitDate = (movement, recordDate) => {
-  if (movement.movementDateSource === "official") {
-    const officialDate = normalizeIsoDate(movement.movementDate);
-    if (officialDate) return officialDate;
-  }
+  const explicitDate = normalizeIsoDate(movement?.movementDate);
+  if (explicitDate) return explicitDate;
   return recordDate;
 };
 var buildLegacyEpisodeKey = (documentKey3, admissionDate) => `${documentKey3}|${admissionDate}`;
@@ -1289,6 +1217,110 @@ var createMinsalEpisodeExitTracker = () => {
   };
 };
 
+// src/services/calculations/minsal/snapshot.ts
+function summarizeBedOccupancy(beds, capacity, onOccupied) {
+  let ocupadas = 0, bloqueadas = 0;
+  for (const bed of BEDS) {
+    const patient = beds?.[bed.id];
+    if (patient?.isBlocked) bloqueadas++;
+    else if (patient?.patientName?.trim() && patient.bedMode !== "Cuna") {
+      ocupadas++;
+      onOccupied?.(patient);
+    }
+  }
+  const disponibles = capacity - bloqueadas;
+  const tasaOcupacion = disponibles > 0 ? ocupadas / disponibles * 100 : 0;
+  return { ocupadas, disponibles, bloqueadas, tasaOcupacion: Math.round(tasaOcupacion * 10) / 10 };
+}
+
+// src/services/calculations/minsal/episodeTracker.ts
+var normalizeDateOnly2 = (value) => {
+  if (!value || typeof value !== "string") return void 0;
+  const datePart = (value.split("T")[0] || "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : void 0;
+};
+var normalizeRutKey = (rut) => (rut || "").replace(/[.\-\s]/g, "").trim().toUpperCase();
+var normalizeEpisodeId2 = (value) => typeof value === "string" ? value.trim() : "";
+var isObservedPatient = (value) => Boolean(value) && typeof value === "object";
+var resolveRutFromSubject = (subject) => isObservedPatient(subject) ? subject.rut : subject;
+var resolveFallbackAdmissionDate = (subject, fallbackAdmissionDate) => normalizeDateOnly2(fallbackAdmissionDate) || normalizeDateOnly2(isObservedPatient(subject) ? subject.admissionDate : void 0);
+var resolveEpisodeStateKey = (subject) => {
+  if (isObservedPatient(subject)) {
+    const episodeId = normalizeEpisodeId2(subject.clinicalEpisodeId);
+    if (episodeId) return `episode:${episodeId}`;
+  }
+  const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
+  return rutKey ? `rut:${rutKey}` : "";
+};
+var matchesRut = (state, rutKey) => state.rutKey === rutKey;
+var hasPatientIdentity = (patient) => Boolean(
+  patient && !patient.isBlocked && patient.patientName && patient.patientName.trim() && patient.rut && patient.rut.trim()
+);
+var resolveEpisodeAnchorDate = (recordDate, admissionDate) => normalizeDateOnly2(recordDate) || normalizeDateOnly2(admissionDate) || "";
+var createEpisodeAdmissionTracker = () => {
+  const statesByKey = /* @__PURE__ */ new Map();
+  const observePatient = (patient, recordDate) => {
+    if (!hasPatientIdentity(patient)) return;
+    const rutKey = normalizeRutKey(patient.rut);
+    const stateKey = resolveEpisodeStateKey(patient);
+    if (!rutKey || !stateKey) return;
+    const nextAdmissionDate = resolveEpisodeAnchorDate(recordDate, patient.admissionDate);
+    const currentState = statesByKey.get(stateKey);
+    if (!currentState || !currentState.open) {
+      statesByKey.set(stateKey, {
+        rutKey,
+        firstSeenDate: nextAdmissionDate,
+        admissionDate: nextAdmissionDate,
+        open: true
+      });
+    }
+  };
+  const observeBed = (bed, recordDate) => {
+    if (!bed) return;
+    observePatient(bed, recordDate);
+    observePatient(bed.clinicalCrib, recordDate);
+  };
+  const resolveAdmissionDate = (subject, fallbackAdmissionDate) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const admissionDate = statesByKey.get(stateKey)?.admissionDate;
+      if (admissionDate) return admissionDate;
+    }
+    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
+  };
+  const resolveEpisodeStartDate = (subject, fallbackAdmissionDate) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const admissionDate = statesByKey.get(stateKey)?.firstSeenDate;
+      if (admissionDate) return admissionDate;
+    }
+    return resolveFallbackAdmissionDate(subject, fallbackAdmissionDate);
+  };
+  const closeEpisode = (subject) => {
+    const stateKey = resolveEpisodeStateKey(subject);
+    if (stateKey) {
+      const existing = statesByKey.get(stateKey);
+      if (existing) {
+        existing.open = false;
+        return;
+      }
+    }
+    const rutKey = normalizeRutKey(resolveRutFromSubject(subject));
+    if (!rutKey) return;
+    for (const state of statesByKey.values()) {
+      if (matchesRut(state, rutKey)) {
+        state.open = false;
+      }
+    }
+  };
+  return {
+    observeBed,
+    resolveAdmissionDate,
+    resolveEpisodeStartDate,
+    closeEpisode
+  };
+};
+
 // src/services/calculations/minsal/movementCompatibility.ts
 var resolveTraceabilityDiagnosis = (value) => {
   if (typeof value !== "string") return void 0;
@@ -1344,10 +1376,19 @@ var createCmaBucket = () => ({
 });
 var createCmaStatsAccumulator = () => ({
   cmaData: /* @__PURE__ */ new Map(),
-  cmaPatientsList: []
+  cmaPatientsList: [],
+  seenIds: /* @__PURE__ */ new Set()
 });
-var collectCmaStats = (record, resolveReportingSpecialty, accumulator) => {
+var collectCmaStats = (record, resolveReportingSpecialty, accumulator, period) => {
   getActiveCma(record.cma).forEach((item) => {
+    const effectiveDate = resolveExitDate(item, record.date);
+    if (period && (effectiveDate < period.startDate || effectiveDate > period.endDate)) {
+      return;
+    }
+    const accreditedEpisodeId = resolveAccreditedClinicalEpisodeId(item);
+    const dedupKey = accreditedEpisodeId ? `cma:${accreditedEpisodeId}` : null;
+    if (dedupKey && accumulator.seenIds.has(dedupKey)) return;
+    if (dedupKey) accumulator.seenIds.add(dedupKey);
     const specialtyResolution = resolveReportingSpecialty({
       specialty: item.specialty,
       movementKind: "cma",
@@ -1361,9 +1402,9 @@ var collectCmaStats = (record, resolveReportingSpecialty, accumulator) => {
       name: item.patientName,
       rut: item.rut,
       diagnosis: item.diagnosis?.trim() || void 0,
-      date: record.date,
+      date: effectiveDate,
       bedName: item.bedName,
-      dischargeDate: record.date,
+      dischargeDate: effectiveDate,
       movementKind: "cma",
       movementId: item.id,
       interventionType: item.interventionType,
@@ -1426,9 +1467,14 @@ function filterRecordsByDateRange(records, startDate, endDate) {
 function calculateMinsalStats(records, startDate, endDate, options = {}) {
   const resolveReportingSpecialty = createReportingSpecialtyResolver(options);
   const hospitalCapacity = resolveEffectiveHospitalCapacity(options);
-  const orderedRecords = filterRecordsByDateRange(records, startDate, endDate).sort(
+  const dedupedRecordsByDate = /* @__PURE__ */ new Map();
+  for (const record of records || []) {
+    dedupedRecordsByDate.set(record.date, record);
+  }
+  const allOrderedRecords = Array.from(dedupedRecordsByDate.values()).sort(
     (a, b) => a.date.localeCompare(b.date)
   );
+  const orderedRecords = filterRecordsByDateRange(allOrderedRecords, startDate, endDate);
   const episodeTracker = createEpisodeAdmissionTracker();
   const start = new Date(startDate);
   const end = new Date(endDate);
@@ -1454,6 +1500,8 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   };
   const cmaAccumulator = createCmaStatsAccumulator();
   const episodeExitTracker = createMinsalEpisodeExitTracker();
+  const seenExitKeys = /* @__PURE__ */ new Set();
+  const periodBounds = { startDate, endDate };
   let currentSnapshot = {
     ocupadas: 0,
     bloqueadas: 0,
@@ -1462,55 +1510,71 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   };
   let currentDate = "";
   let currentBySpecialty = /* @__PURE__ */ new Map();
-  for (const record of orderedRecords) {
+  for (const record of allOrderedRecords) {
+    const isRecordInRange = record.date >= startDate && record.date <= endDate;
     episodeExitTracker.beginDay(record.date);
-    Object.values(record.beds || {}).forEach((bed) => {
-      episodeTracker.observeBed(bed, record.date);
-    });
+    if (isRecordInRange) {
+      Object.values(record.beds || {}).forEach((bed) => {
+        episodeTracker.observeBed(bed, record.date);
+      });
+    }
     const activeDischarges = getStatisticalDischarges(record.discharges);
     const activeTransfers = getActiveTransfers(record.transfers);
     const sameDayExits = [...activeDischarges, ...activeTransfers];
-    const bySpecialty = /* @__PURE__ */ new Map();
-    const snapshot = summarizeBedOccupancy(record.beds, hospitalCapacity, (p) => {
-      const specialtyResolution = resolveReportingSpecialty({ specialty: p.specialty });
-      const specialty = specialtyResolution.reportingSpecialty;
-      bySpecialty.set(specialty, (bySpecialty.get(specialty) ?? 0) + 1);
-      const bedDayRow = {
-        name: p.patientName,
-        rut: p.rut,
-        ...p.documentType ? { documentType: p.documentType } : {},
-        diagnosis: resolveTraceabilityDiagnosis(p.pathology),
-        date: record.date,
-        bedName: p.bedName,
-        admissionDate: resolveBedDayAdmissionDate({
-          patient: p,
-          trackedAdmissionDate: episodeTracker.resolveAdmissionDate(p, p.admissionDate),
-          recordDate: record.date,
-          sameDayExits
-        }),
-        ...specialtyResolution
-      };
-      episodeExitTracker.observeOccupiedBedDay(bedDayRow, p, record.date);
-      bucketFor(specialty).diasOcupadosList.push(bedDayRow);
-    });
-    totalDiasCamaDisponibles += snapshot.disponibles;
-    totalDiasCamaOcupados += snapshot.ocupadas;
-    if (!currentSnapshot.ocupadas && snapshot.ocupadas || record.date > currentDate && (snapshot.ocupadas || !currentSnapshot.ocupadas)) {
-      currentSnapshot = snapshot;
-      currentDate = record.date;
-      currentBySpecialty = bySpecialty;
+    if (isRecordInRange) {
+      const bySpecialty = /* @__PURE__ */ new Map();
+      const snapshot = summarizeBedOccupancy(record.beds, hospitalCapacity, (p) => {
+        const specialtyResolution = resolveReportingSpecialty({ specialty: p.specialty });
+        const specialty = specialtyResolution.reportingSpecialty;
+        bySpecialty.set(specialty, (bySpecialty.get(specialty) ?? 0) + 1);
+        const bedDayRow = {
+          name: p.patientName,
+          rut: p.rut,
+          ...p.documentType ? { documentType: p.documentType } : {},
+          diagnosis: resolveTraceabilityDiagnosis(p.pathology),
+          date: record.date,
+          bedName: p.bedName,
+          admissionDate: resolveBedDayAdmissionDate({
+            patient: p,
+            trackedAdmissionDate: episodeTracker.resolveAdmissionDate(p, p.admissionDate),
+            recordDate: record.date,
+            sameDayExits
+          }),
+          ...specialtyResolution
+        };
+        episodeExitTracker.observeOccupiedBedDay(bedDayRow, p, record.date);
+        bucketFor(specialty).diasOcupadosList.push(bedDayRow);
+      });
+      totalDiasCamaDisponibles += snapshot.disponibles;
+      totalDiasCamaOcupados += snapshot.ocupadas;
+      if (!currentSnapshot.ocupadas && snapshot.ocupadas || record.date > currentDate && (snapshot.ocupadas || !currentSnapshot.ocupadas)) {
+        currentSnapshot = snapshot;
+        currentDate = record.date;
+        currentBySpecialty = bySpecialty;
+      }
     }
     const recordExit = (movement, movementKind) => {
-      const snapshot2 = normalizeMovementReportingSnapshot(movement);
+      const effectiveDate = resolveExitDate(movement, record.date);
+      episodeExitTracker.recordExit(movement, record.date);
+      if (effectiveDate < startDate || effectiveDate > endDate) {
+        return null;
+      }
+      const accreditedEpisodeId = resolveAccreditedClinicalEpisodeId(movement);
+      const dedupKey = accreditedEpisodeId ? `${movementKind}:${accreditedEpisodeId}` : null;
+      if (dedupKey && seenExitKeys.has(dedupKey)) {
+        return null;
+      }
+      if (dedupKey) seenExitKeys.add(dedupKey);
+      const snapshot = normalizeMovementReportingSnapshot(movement);
       const resolution = resolveReportingSpecialty({
-        specialty: snapshot2.specialty,
+        specialty: snapshot.specialty,
         movementKind,
         movementId: movement.id,
         date: record.date
       });
       const bucket = bucketFor(resolution.reportingSpecialty);
-      const admissionDate = episodeTracker.resolveAdmissionDate(snapshot2, snapshot2.admissionDate);
-      const stay = calculateDischargeStayDays(admissionDate, record.date);
+      const admissionDate = episodeTracker.resolveAdmissionDate(snapshot, snapshot.admissionDate);
+      const stay = calculateDischargeStayDays(admissionDate, effectiveDate);
       if (stay !== null) {
         bucket.stayDurations.push(stay);
         totalStayDurations.push(stay);
@@ -1518,38 +1582,42 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
       const row = {
         name: movement.patientName,
         rut: movement.rut,
-        diagnosis: snapshot2.diagnosis,
-        date: record.date,
+        diagnosis: snapshot.diagnosis,
+        date: effectiveDate,
         bedName: movement.bedName,
         admissionDate,
-        dischargeDate: record.date,
+        dischargeDate: effectiveDate,
         movementKind,
         movementId: movement.id,
         eventTime: movement.time,
         ...resolution
       };
       bucket.egresosList.push(row);
-      episodeExitTracker.recordExit(movement, record.date);
       return { bucket, row };
     };
     for (const discharge of activeDischarges) {
-      const { bucket, row } = recordExit(discharge, "discharge");
+      const recorded = recordExit(discharge, "discharge");
+      if (!recorded) continue;
       if (discharge.status === "Fallecido") {
         totalEgresosFallecidos++;
-        bucket.fallecidosList.push(row);
+        recorded.bucket.fallecidosList.push(recorded.row);
       } else totalEgresosVivos++;
     }
-    totalEgresosTraslados += activeTransfers.length;
     for (const transfer of activeTransfers) {
-      const { bucket, row } = recordExit(transfer, "transfer");
-      bucket.trasladosList.push(row);
+      const recorded = recordExit(transfer, "transfer");
+      if (!recorded) continue;
+      totalEgresosTraslados++;
+      recorded.bucket.trasladosList.push(recorded.row);
       if (transfer.evacuationMethod === EVACUATION_METHOD_AEROCARDAL)
-        bucket.aerocardalList.push(row);
-      if (isFachEvacuationMethod(transfer.evacuationMethod)) bucket.fachList.push(row);
+        recorded.bucket.aerocardalList.push(recorded.row);
+      if (isFachEvacuationMethod(transfer.evacuationMethod))
+        recorded.bucket.fachList.push(recorded.row);
     }
-    collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator);
+    collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator, periodBounds);
     episodeExitTracker.flushDayExits();
-    for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    if (isRecordInRange) {
+      for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    }
   }
   const egresosTotal = totalEgresosVivos + totalEgresosFallecidos + totalEgresosTraslados;
   const tasaOcupacion = totalDiasCamaDisponibles > 0 ? totalDiasCamaOcupados / totalDiasCamaDisponibles * 100 : 0;
@@ -1771,6 +1839,7 @@ var mergeRayenSyncHistory = (current, incoming) => {
   CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION,
   CLINICAL_DERIVED_MOVED_FIELDS,
   CLINICAL_DERIVED_TARGETS,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
   PRESCRIPTION_ASSIGNMENT_SCOPES,
   PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES,
@@ -1806,5 +1875,6 @@ var mergeRayenSyncHistory = (current, incoming) => {
   sanitizeGmailHeaderValue,
   seedClinicalCarryover,
   sendGmailRestMessage,
+  shiftIsoCalendarDate,
   splitPatchPath
 });

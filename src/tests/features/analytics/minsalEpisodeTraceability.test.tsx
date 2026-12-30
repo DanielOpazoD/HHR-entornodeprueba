@@ -4,7 +4,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BEDS, HOSPITAL_CAPACITY } from '@/constants/beds';
 import { SpecialtyBreakdownTable } from '@/features/analytics/components/internal/SpecialtyBreakdownTable';
-import { calculateMinsalStats } from '@/features/analytics/services/minsalStatsCalculator';
+import {
+  calculateMinsalStats,
+  generateDailyTrend,
+} from '@/features/analytics/services/minsalStatsCalculator';
+import {
+  buildAnalyticsMovementReclassificationRows,
+  buildReclassificationRequest,
+} from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import type { DailyRecordMovementState } from '@/types/domain/dailyRecordSlices';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -722,5 +729,196 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
     expect(serverOfficial.porEspecialidad[0]?.diasOcupadosList?.[0]?.dischargeDate).toBe(
       '2026-01-03'
     );
+  });
+
+  it('counts a cross-month edited discharge and CMA once in the target month without altering bed-days or losing owning-day reclassifications', () => {
+    const records: DailyRecordMovementState[] = [
+      {
+        date: '2026-01-29',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+      {
+        date: '2026-01-30',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+      {
+        date: '2026-01-31',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [
+          {
+            id: 'd-cross-1',
+            clinicalEpisodeId: 'ep_cross_month_1',
+            bedId: bed1.id,
+            bedName: bed1.name,
+            bedType: 'MEDIA',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            diagnosis: 'Alta editada a febrero',
+            specialty: Specialty.MEDICINA,
+            admissionDate: '2026-01-29',
+            movementDate: '2026-02-01',
+            movementDateSource: 'manual',
+            time: '10:30',
+            status: 'Vivo',
+          },
+        ],
+        transfers: [],
+        cma: [
+          {
+            id: 'cma-cross-1',
+            clinicalEpisodeId: 'ep_cma_cross_1',
+            bedName: 'CMA R1',
+            patientName: 'Paciente CMA Febrero',
+            rut: '19.111.222-3',
+            age: '45',
+            diagnosis: 'Hernioplastia',
+            specialty: Specialty.CIRUGIA,
+            interventionType: 'Cirugía Mayor Ambulatoria',
+            movementDate: '2026-02-01',
+            movementDateSource: 'manual',
+            dischargeTime: '14:00',
+          },
+        ],
+      },
+      {
+        date: '2026-02-01',
+        beds: {},
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+    ];
+
+    const options = {
+      hospitalCapacity: HOSPITAL_CAPACITY,
+      specialtyReclassifications: [
+        {
+          date: '2026-01-31',
+          movementKind: 'discharge' as const,
+          movementId: 'd-cross-1',
+          specialty: Specialty.CIRUGIA,
+        },
+      ],
+    };
+
+    const janClient = calculateMinsalStats(records, '2026-01-01', '2026-01-31', options);
+    const janServer = calculateServerMinsalStats(records, '2026-01-01', '2026-01-31', options);
+    const febClient = calculateMinsalStats(records, '2026-02-01', '2026-02-28', options);
+    const febServer = calculateServerMinsalStats(records, '2026-02-01', '2026-02-28', options);
+    const fullClient = calculateMinsalStats(records, '2026-01-01', '2026-02-28', options);
+
+    for (const jan of [janClient, janServer]) {
+      expect(jan.diasCamaOcupados).toBe(3);
+      expect(jan.egresosTotal).toBe(0);
+      expect(jan.cma?.total).toBe(0);
+      expect(jan.porEspecialidad[0]?.diasOcupadosList?.[0]?.dischargeDate).toBe('2026-02-01');
+    }
+
+    for (const feb of [febClient, febServer]) {
+      expect(feb.diasCamaOcupados).toBe(0);
+      expect(feb.egresosTotal).toBe(1);
+      expect(feb.promedioDiasEstada).toBe(3);
+      expect(feb.porEspecialidad[0]?.specialty).toBe(Specialty.CIRUGIA);
+      expect(feb.porEspecialidad[0]?.egresosList?.[0]).toEqual(
+        expect.objectContaining({
+          date: '2026-02-01',
+          dischargeDate: '2026-02-01',
+          reportingSpecialty: Specialty.CIRUGIA,
+          reportingSpecialtySource: 'manual',
+        })
+      );
+      expect(feb.cma?.total).toBe(1);
+      expect(feb.cma?.pacientesList?.[0]).toEqual(
+        expect.objectContaining({ date: '2026-02-01', dischargeDate: '2026-02-01' })
+      );
+    }
+
+    expect(fullClient.diasCamaOcupados).toBe(3);
+    expect(fullClient.egresosTotal).toBe(1);
+    expect(fullClient.cma?.total).toBe(1);
+
+    // Client with deep history (Jan 29..Feb 1) vs Server with only Jan 31..Feb 1 must compute identical stay (3 days).
+    const serverSubsetRecords = records.filter(r => r.date >= '2026-01-31');
+    const febServerSubset = calculateServerMinsalStats(
+      serverSubsetRecords,
+      '2026-02-01',
+      '2026-02-28',
+      options
+    );
+    expect(febServerSubset.promedioDiasEstada).toBe(febClient.promedioDiasEstada);
+    expect(febServerSubset.promedioDiasEstada).toBe(3);
+    expect(febServerSubset.porEspecialidad[0]?.egresosList?.[0]?.admissionDate).toBe('2026-01-29');
+
+    // Trend includes an effective exit date even when Feb 1 has no census record (without inventing occupied bed-days).
+    const recordsWithoutFeb1 = records.filter(r => r.date !== '2026-02-01');
+    const febTrendWithoutRecord = generateDailyTrend(recordsWithoutFeb1, {
+      startDate: '2026-02-01',
+      endDate: '2026-02-28',
+    });
+    expect(febTrendWithoutRecord).toEqual([
+      {
+        date: '2026-02-01',
+        ocupadas: 0,
+        bloqueadas: 0,
+        disponibles: 0,
+        tasaOcupacion: 0,
+        egresos: 1,
+        fallecidos: 0,
+        hasCensusRecord: false,
+      },
+    ]);
+
+    // Specialty editor exposes boundary movements counted in February while preserving owning census date (Jan 31) for saves.
+    const febReclassRows = buildAnalyticsMovementReclassificationRows(
+      records,
+      options.specialtyReclassifications,
+      { startDate: '2026-02-01', endDate: '2026-02-28' }
+    );
+    expect(febReclassRows).toHaveLength(2);
+    const dischargeRow = febReclassRows.find(row => row.movementId === 'd-cross-1');
+    expect(dischargeRow).toEqual(
+      expect.objectContaining({
+        date: '2026-01-31',
+        effectiveDate: '2026-02-01',
+        reportingSpecialty: Specialty.CIRUGIA,
+        reportingSpecialtySource: 'manual',
+      })
+    );
+    expect(buildReclassificationRequest(dischargeRow!, Specialty.TRAUMATOLOGIA)).toEqual({
+      date: '2026-01-31',
+      movementKind: 'discharge',
+      movementId: 'd-cross-1',
+      reportingSpecialty: Specialty.TRAUMATOLOGIA,
+    });
   });
 });

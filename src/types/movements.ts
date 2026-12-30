@@ -56,7 +56,7 @@ export type UpdateDischargeAction = (
   diagnosis?: string
 ) => void | Promise<boolean>;
 
-export type DeleteDischargeAction = (id: string) => void;
+export type DeleteDischargeAction = (id: string) => void | Promise<boolean>;
 export type UndoDischargeAction = (id: string) => void | Promise<boolean>;
 export type ConvertDischargeToCmaAction = (id: string) => void;
 export type ConvertDischargeToTransferAction = (id: string) => void;
@@ -71,7 +71,7 @@ export type UpdateTransferAction = (
   updates: Partial<TransferData>,
   paperworkPrecondition?: { packId: string; revision?: string }
 ) => void | Promise<boolean>;
-export type DeleteTransferAction = (id: string) => void;
+export type DeleteTransferAction = (id: string) => void | Promise<boolean>;
 export type UndoTransferAction = (id: string) => void | Promise<boolean>;
 export type ConvertTransferToHomeDischargeAction = (id: string) => void;
 export type ConvertTransferToCmaAction = (id: string) => void;

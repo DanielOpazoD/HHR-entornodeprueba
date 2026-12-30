@@ -14,18 +14,29 @@ const createMinsalFunctions = ({
       parseMinsalRangeRequest,
     } = require('./minsalRequestPolicy');
     const { buildServerOwnedCalculationOptions } = require('./minsalReclassifications');
-    const { calculateMinsalStats } = require('../generated/sharedDailyRecordContracts.cjs');
+    const {
+      calculateMinsalStats,
+      MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+      shiftIsoCalendarDate,
+    } = require('../generated/sharedDailyRecordContracts.cjs');
 
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
     const { hospitalId, startDate, endDate } = parseMinsalRangeRequest(data);
 
     try {
-      const filteredRecords = await loadMinsalRecords(firestore, hospitalId, startDate, endDate);
+      const paddedStart = shiftIsoCalendarDate(startDate, -MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
+      const paddedEnd = shiftIsoCalendarDate(endDate, MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
+      const filteredRecords = await loadMinsalRecords(
+        firestore,
+        hospitalId,
+        paddedStart,
+        paddedEnd
+      );
       const options = await buildServerOwnedCalculationOptions({
         firestore,
         hospitalId,
-        startDate,
-        endDate,
+        startDate: paddedStart,
+        endDate: paddedEnd,
         clientOptions: data && typeof data.options === 'object' ? data.options : {},
       });
       return calculateMinsalStats(filteredRecords, startDate, endDate, {

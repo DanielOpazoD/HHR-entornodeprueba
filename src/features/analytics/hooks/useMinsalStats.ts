@@ -35,6 +35,7 @@ import { useMinsalSpecialtyReclassifications } from './useMinsalSpecialtyReclass
 interface UseMinsalStatsResult {
   stats: MinsalStatistics | null;
   allRecords: DailyRecord[];
+  rangeRecords?: DailyRecord[];
   dateRange: DateRangeConfig;
   setPreset: (preset: DateRangePreset) => void;
   setCustomRange: (startDate: string, endDate: string) => void;
@@ -45,6 +46,7 @@ interface UseMinsalStatsResult {
   refresh: () => Promise<void>;
   comparison: MinsalComparisonSummary | null;
   reclassifications: SpecialtyReclassification[];
+  rangeReclassifications?: SpecialtyReclassification[];
   reclassificationsError: string | null;
   remoteStatsWarning: string | null;
   isReclassificationsVerified: boolean;
@@ -77,7 +79,12 @@ export function useMinsalStats(
     endDate,
     previousPeriodStart,
     previousPeriodEnd,
+    fetchStart,
+    fetchEnd,
+    paddedStart,
+    paddedEnd,
     localRecordsQueryKey,
+    rangeRecords,
     currentRangeRecords,
     previousRangeRecords,
     isLoading: isRangeRecordsLoading,
@@ -96,6 +103,7 @@ export function useMinsalStats(
     saveReclassificationMutationKey,
     isLoading: isReclassificationsLoading,
     allPeriodReclassifications,
+    rangeReclassifications,
     reclassifications,
     reclassificationsError,
     isReclassificationsVerified,
@@ -107,7 +115,10 @@ export function useMinsalStats(
     hospitalId,
     startDate,
     endDate,
-    previousPeriodStart,
+    fetchStart,
+    fetchEnd,
+    paddedStart,
+    paddedEnd,
     manualRefreshKeysRef,
   });
 
@@ -158,13 +169,8 @@ export function useMinsalStats(
     () =>
       currentRangeRecords.length === 0
         ? null
-        : calculateMinsalStatsLocal(
-            currentRangeRecords,
-            startDate,
-            endDate,
-            effectiveCalculationOptions
-          ),
-    [currentRangeRecords, startDate, endDate, effectiveCalculationOptions]
+        : calculateMinsalStatsLocal(rangeRecords, startDate, endDate, effectiveCalculationOptions),
+    [currentRangeRecords.length, rangeRecords, startDate, endDate, effectiveCalculationOptions]
   );
 
   const previousLocalStats = useMemo(
@@ -172,12 +178,18 @@ export function useMinsalStats(
       previousRangeRecords.length === 0
         ? null
         : calculateMinsalStatsLocal(
-            previousRangeRecords,
+            rangeRecords,
             previousPeriodStart,
             previousPeriodEnd,
             effectiveCalculationOptions
           ),
-    [effectiveCalculationOptions, previousPeriodEnd, previousPeriodStart, previousRangeRecords]
+    [
+      effectiveCalculationOptions,
+      previousPeriodEnd,
+      previousPeriodStart,
+      previousRangeRecords.length,
+      rangeRecords,
+    ]
   );
 
   const localFallbackStats = remoteStatsQuery.isError ? localRangeStats : null;
@@ -312,6 +324,7 @@ export function useMinsalStats(
   return {
     stats,
     allRecords: currentRangeRecords,
+    rangeRecords,
     dateRange,
     setPreset,
     setCustomRange,
@@ -325,6 +338,7 @@ export function useMinsalStats(
     refresh,
     comparison,
     reclassifications,
+    rangeReclassifications,
     reclassificationsError,
     remoteStatsWarning,
     isReclassificationsVerified,

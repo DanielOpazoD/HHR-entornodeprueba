@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BEDS } from '@/constants/beds';
 import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import { buildCensusMasterWorkbook } from '@/services/exporters/censusMasterWorkbook';
+import { handoffMovements } from '@/domain/handoff/handoffReport';
 import {
   buildLogicalSnapshotSheets,
   buildSummaryRows,
@@ -12,7 +13,13 @@ import {
   filterTransfersForCensusExport,
   isCmaIncludedInCensusExportDay,
   isDischargeOrTransferIncludedInCensusExportDay,
+  isWithinMovementDateCorrectionWindow,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
 } from '@/domain/movements/movementExportDatePolicy';
+import {
+  MOVEMENT_DATE_WINDOW_ERROR,
+  resolveEditedMovementDateTimeValidationError,
+} from '@/features/census/controllers/clinicalShiftCalendarController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -216,6 +223,7 @@ describe('movementExportDatePolicy & Census Excel off-day exclusion', () => {
       }
     });
     expect(summaryHeaderRow).toBeGreaterThan(0);
+    expect(daySheet!.getRow(summaryHeaderRow).getCell(7).value).toBe('CMA');
     const valuesRow = daySheet!.getRow(summaryHeaderRow + 1);
     expect(valuesRow.getCell(5).value).toBe(1);
     expect(valuesRow.getCell(6).value).toBe(1);
@@ -260,5 +268,56 @@ describe('movementExportDatePolicy & Census Excel off-day exclusion', () => {
     expect((snapshot.cma ?? []).map(c => c.id)).toEqual(['cma-same-day', 'cma-undated']);
     expect(snapshot.beds[BEDS[2].id]).toBeUndefined();
     expect(snapshot.beds[BEDS[5].id]).toBeUndefined();
+  });
+
+  it('aligns handoffMovements (day, night, and medical full-day) with off-day date exclusion while preserving overnight exits', () => {
+    const record = buildDayRecord('2026-12-29');
+    record.discharges.push(
+      DataFactory.createMockDischarge({
+        id: 'dis-overnight-d1',
+        bedId: BEDS[6].id,
+        bedName: BEDS[6].name,
+        patientName: 'Alta Madrugada D+1',
+        movementDate: '2026-12-30',
+        time: '02:15',
+        status: 'Vivo',
+      })
+    );
+
+    const medical = handoffMovements(record);
+    expect(medical.discharges.map(d => d.id)).toEqual(['dis-same-day', 'dis-overnight-d1']);
+    expect(medical.transfers.map(t => t.id)).toEqual(['tr-same-day']);
+    expect(medical.cma.map(c => c.id)).toEqual(['cma-same-day', 'cma-undated']);
+
+    const dayShift = handoffMovements(record, 'day');
+    expect(dayShift.discharges.map(d => d.id)).toEqual(['dis-same-day']);
+    expect(dayShift.transfers.map(t => t.id)).toEqual(['tr-same-day']);
+    expect(dayShift.cma.map(c => c.id)).toEqual(['cma-same-day', 'cma-undated']);
+
+    const nightShift = handoffMovements(record, 'night');
+    expect(nightShift.discharges.map(d => d.id)).toEqual(['dis-overnight-d1']);
+    expect(nightShift.transfers).toEqual([]);
+    expect(nightShift.cma).toEqual([]);
+  });
+
+  it('enforces the symmetric ±14-day correction window for manually edited movement dates', () => {
+    expect(MOVEMENT_DATE_CORRECTION_WINDOW_DAYS).toBe(14);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-02-14')).toBe(true);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-01-17')).toBe(true);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-02-15')).toBe(false);
+    expect(
+      resolveEditedMovementDateTimeValidationError({
+        recordDate: '2026-01-31',
+        movementDate: '2026-02-02',
+        movementTime: '11:00',
+      })
+    ).toBeUndefined();
+    expect(
+      resolveEditedMovementDateTimeValidationError({
+        recordDate: '2026-01-31',
+        movementDate: '2026-02-20',
+        movementTime: '11:00',
+      })
+    ).toBe(MOVEMENT_DATE_WINDOW_ERROR);
   });
 });

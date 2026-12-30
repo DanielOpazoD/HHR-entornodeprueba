@@ -151,16 +151,18 @@ export const usePatientDischarges = (
   );
 
   const deleteDischarge: DeleteDischargeAction = useCallback(
-    id => {
-      void executeMovementMutation(recordToMutate =>
+    id =>
+      executeMovementMutation(recordToMutate =>
         resolveDeleteDischargeMovement({
           record: recordToMutate,
           id,
         })
-      ).catch(error => {
-        logDischargePersistenceFailure('delete', error);
-      });
-    },
+      )
+        .then(() => true)
+        .catch(error => {
+          logDischargePersistenceFailure('delete', error);
+          return false;
+        }),
     [executeMovementMutation]
   );
 

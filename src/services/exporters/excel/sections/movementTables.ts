@@ -71,7 +71,7 @@ export const CMA_TABLE: MovementTable<CMAData> = {
   emptyMessage: 'Sin cirugía mayor ambulatoria',
   columns: movementColumns<CMAData>(
     c => c.bedName,
-    () => 'MEDIA',
+    () => 'CMA',
     { header: 'Especialidad', value: c => c.specialty || '' }
   ),
 };

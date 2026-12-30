@@ -4,11 +4,16 @@ import {
   parseTimeMinutes,
   resolveClinicalDayBounds,
 } from '@/utils/clinicalDayUtils';
-import { isValidIsoCalendarDate } from '@/domain/movements/movementExportDatePolicy';
+import {
+  isValidIsoCalendarDate,
+  isWithinMovementDateCorrectionWindow,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+} from '@/domain/movements/movementExportDatePolicy';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 export const MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR = 'Fecha/hora fuera de rango para el turno.';
 export const MOVEMENT_DATE_INVALID_ERROR = 'Ingresa una fecha válida.';
+export const MOVEMENT_DATE_WINDOW_ERROR = `La fecha editada debe estar dentro de ±${MOVEMENT_DATE_CORRECTION_WINDOW_DAYS} días del censo.`;
 
 export interface MovementDateTimeBounds {
   minDate: string;
@@ -92,19 +97,29 @@ export const resolveMovementDateTimeValidationError = ({
 
 /**
  * Validates an edited movement's date and time without locking it to the shift window,
- * allowing clinicians to correct movements that occurred on another calendar day.
+ * allowing clinicians to correct movements within ±14 days of the owning census date
+ * (matching the symmetric MINSAL reporting lookup window).
  */
 export const resolveEditedMovementDateTimeValidationError = ({
+  recordDate,
   movementDate,
   movementTime,
   allowEmptyTime = false,
 }: {
+  recordDate?: string;
   movementDate: string;
   movementTime?: string;
   allowEmptyTime?: boolean;
 }): string | undefined => {
   if (!isValidIsoCalendarDate(movementDate)) {
     return MOVEMENT_DATE_INVALID_ERROR;
+  }
+  if (
+    recordDate &&
+    isValidIsoCalendarDate(recordDate) &&
+    !isWithinMovementDateCorrectionWindow(recordDate, movementDate)
+  ) {
+    return MOVEMENT_DATE_WINDOW_ERROR;
   }
   const trimmedTime = movementTime?.trim() ?? '';
   if (!trimmedTime) {

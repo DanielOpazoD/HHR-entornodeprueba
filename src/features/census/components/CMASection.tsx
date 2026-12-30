@@ -1,17 +1,20 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Scissors } from 'lucide-react';
 
 import { useDailyRecordMeta, useDailyRecordMovements } from '@/context/DailyRecordContext';
 import { useDailyRecordBedActions } from '@/context/useDailyRecordScopedActions';
 import { useCensusMovementActions } from '../context/CensusMovementActionsContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
+import type { CMAData } from '@/types/domain/movements';
 import {
   CMA_TABLE_HEADERS,
   resolveMovementSectionState,
 } from '@/features/census/controllers/censusMovementTableHeaders';
+import { CMA_INVALID_CONFIRM_DIALOG } from '@/features/census/controllers/censusMovementActionConfirmController';
 import { CensusMovementSection } from '@/features/census/components/CensusMovementSection';
 import { CmaSectionRow } from '@/features/census/components/CmaSectionRow';
 import { useCmaSectionActions } from '@/features/census/hooks/useCmaSectionActions';
+import { useInvalidMovementEpisode } from '@/features/census/hooks/useInvalidMovementEpisode';
 
 export const CMASection: React.FC = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
@@ -39,6 +42,16 @@ export const CMASection: React.FC = () => {
     convertCmaToHomeDischarge,
     convertCmaToTransfer,
   });
+  const resolveCmaBedId = useCallback(
+    (item: CMAData) => item.originalBedId?.trim() || item.bedName?.trim() || '',
+    []
+  );
+  const { handleMarkMovementInvalid: handleMarkCmaInvalid } = useInvalidMovementEpisode({
+    recordDate,
+    confirmDialog: CMA_INVALID_CONFIRM_DIALOG,
+    resolveBedId: resolveCmaBedId,
+    deleteMovement: deleteCMA,
+  });
 
   return (
     <CensusMovementSection
@@ -60,6 +73,7 @@ export const CMASection: React.FC = () => {
           onDelete={handleDelete}
           onConvertToDischarge={handleConvertToDischarge}
           onConvertToTransfer={handleConvertToTransfer}
+          onMarkInvalid={handleMarkCmaInvalid}
         />
       )}
     ></CensusMovementSection>

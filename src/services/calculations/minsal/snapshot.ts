@@ -7,6 +7,7 @@ import {
   getStatisticalDischarges,
   getActiveTransfers,
 } from '@/domain/movements/movementTombstonePolicy';
+import { resolveExitDate } from './minsalEpisodeTraceability';
 
 export function summarizeBedOccupancy(
   beds: Record<string, PatientData> | undefined,
@@ -34,8 +35,12 @@ export function calculateDailySnapshot(
   record: MinsalDailyRecord,
   hospitalCapacity: number = HOSPITAL_CAPACITY
 ): DailyStatsSnapshot {
-  const discharges = getStatisticalDischarges(record.discharges);
-  const transfers = getActiveTransfers(record.transfers);
+  const discharges = getStatisticalDischarges(record.discharges).filter(
+    discharge => resolveExitDate(discharge, record.date) === record.date
+  );
+  const transfers = getActiveTransfers(record.transfers).filter(
+    transfer => resolveExitDate(transfer, record.date) === record.date
+  );
   const fallecidos = discharges.filter(d => d.status === 'Fallecido').length;
   const egresos = discharges.length + transfers.length;
 

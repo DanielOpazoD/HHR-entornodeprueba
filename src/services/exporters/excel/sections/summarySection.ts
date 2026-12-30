@@ -40,7 +40,7 @@ export function addSummarySection(
   labelRow.getCell(4).value = 'Cunas RN';
   labelRow.getCell(5).value = 'Altas';
   labelRow.getCell(6).value = 'Traslados';
-  labelRow.getCell(7).value = 'Hosp. Diurna';
+  labelRow.getCell(7).value = 'CMA';
   labelRow.getCell(8).value = 'Fallecidos';
   labelRow.eachCell(cell => {
     cell.font = { bold: true, size: 9 };
