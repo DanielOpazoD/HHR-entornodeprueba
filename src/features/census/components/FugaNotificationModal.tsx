@@ -6,6 +6,7 @@ import { useUI } from '@/context/UIContext';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { MailWarning, Minus } from 'lucide-react';
 import type { DischargeData } from '@/types/domain/movements';
+import type { FugaSessionInvalidationReason } from '@/features/census/components/fugaNotificationHostStore';
 import { useFugaNotificationModalModel } from '@/features/census/hooks/useFugaNotificationModalModel';
 
 interface FugaNotificationModalProps {
@@ -13,7 +14,10 @@ interface FugaNotificationModalProps {
   onClose: () => void;
   dischargeItem: DischargeData;
   recordDate: string;
+  nursesSignatureOverride?: string;
+  invalidationReason?: FugaSessionInvalidationReason;
   restoreSignal?: number;
+  minimizeSignal?: number;
 }
 
 export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
@@ -21,7 +25,10 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
   onClose,
   dischargeItem,
   recordDate,
+  nursesSignatureOverride,
+  invalidationReason = null,
   restoreSignal,
+  minimizeSignal,
 }) => {
   const { confirm } = useUI();
   const [minimized, setMinimized] = useState(false);
@@ -29,6 +36,9 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
 
   if (useChangedOnRender([isOpen, dischargeItem.id, restoreSignal], 'updatesOnly')) {
     setMinimized(false);
+  }
+  if (useChangedOnRender([minimizeSignal], 'updatesOnly') && minimizeSignal && isOpen) {
+    setMinimized(true);
   }
 
   useEffect(() => {
@@ -62,6 +72,8 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
     onClose,
     dischargeItem,
     recordDate,
+    nursesSignatureOverride,
+    invalidationReason,
   });
 
   const isMinimized = isOpen && minimized;
@@ -193,6 +205,18 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
             </label>
           ) : null}
 
+          {invalidationReason && (
+            <div
+              role="alert"
+              data-testid="fuga-invalidated-warning"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+            >
+              {invalidationReason === 'deleted'
+                ? 'Este egreso fue eliminado del censo. El envío quedó bloqueado; puedes copiar tu borrador y cerrar este formulario.'
+                : 'Este egreso ya no está registrado como Fuga en el censo. El envío quedó bloqueado.'}
+            </div>
+          )}
+
           {hasStaleSourceUpdate && (
             <div
               role="status"
@@ -252,7 +276,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
             <button
               type="button"
               onClick={handleSend}
-              disabled={isSending}
+              disabled={isSending || Boolean(invalidationReason)}
               className="px-3 py-1.5 text-xs rounded-lg bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50"
             >
               {isSending ? 'Enviando…' : 'Enviar notificación'}

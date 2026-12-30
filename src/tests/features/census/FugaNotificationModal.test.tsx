@@ -328,47 +328,123 @@ describe('FugaNotificationModal', () => {
     expect(screen.queryByTestId('fuga-source-updated-warning')).not.toBeInTheDocument();
   });
 
-  it('keeps a minimized Fuga draft alive in FugaNotificationModalHost across census day switches', async () => {
+  it('keeps a minimized Fuga draft alive in FugaNotificationModalHost across census day switches, preserves corrections and owning-day nurses, supports multiple patients, and blocks invalidated discharges', async () => {
+    const patientA = {
+      ...baseDischarge,
+      id: 'fuga-a',
+      patientName: 'Paciente A',
+      specialty: 'Psiquiatría',
+    };
+    const patientB = {
+      ...baseDischarge,
+      id: 'fuga-b',
+      patientName: 'Paciente B',
+      specialty: 'Psiquiatría',
+    };
+
     useDailyRecordRecordMock.mockReturnValue({
       date: '2026-03-31',
-      discharges: [baseDischarge],
+      nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
+      discharges: [patientA, patientB],
     });
     const { rerender } = render(<FugaNotificationModalHost />);
 
-    let opened = false;
+    let openedA = false;
     act(() => {
-      opened = openFugaNotificationModal(baseDischarge, '2026-03-31');
+      openedA = openFugaNotificationModal(patientA, '2026-03-31');
     });
-    expect(opened).toBe(true);
-    const noteField = await screen.findByPlaceholderText(/agregar antecedentes clínicos/i);
-    fireEvent.change(noteField, { target: { value: 'Borrador entre días' } });
+    expect(openedA).toBe(true);
+    const noteFieldA = await screen.findByPlaceholderText(/agregar antecedentes clínicos/i);
+    fireEvent.change(noteFieldA, { target: { value: 'Borrador Paciente A' } });
+
+    // Apply a same-day time correction to Patient A, then navigate to another day with different nurses.
+    useDailyRecordRecordMock.mockReturnValue({
+      date: '2026-03-31',
+      nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
+      discharges: [{ ...patientA, time: '19:45' }, patientB],
+    });
+    rerender(<FugaNotificationModalHost />);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('textbox', { name: /mensaje automático/i }) as HTMLTextAreaElement).value
+      ).toContain('19:45')
+    );
 
     fireEvent.click(screen.getByTestId('fuga-notification-minimize'));
     expect(screen.getByTestId('fuga-notification-minimized-dock')).toBeVisible();
 
-    // Switch active census day to another date without that discharge row.
+    // Open Patient B without erasing Patient A's minimized draft.
+    act(() => {
+      openFugaNotificationModal(patientB, '2026-03-31');
+    });
+    expect(screen.getByText('Paciente B')).toBeVisible();
+    // Minimize Patient B too; both docks coexist.
+    const minimizeButtons = screen.getAllByTestId('fuga-notification-minimize');
+    fireEvent.click(minimizeButtons[minimizeButtons.length - 1]);
+    expect(screen.getAllByTestId('fuga-notification-minimized-dock')).toHaveLength(2);
+
+    // Switch to another day with completely different night nurses.
     useDailyRecordRecordMock.mockReturnValue({
       date: '2026-03-30',
+      nursesNightShift: ['Enf Otro Día'],
       discharges: [],
     });
     rerender(<FugaNotificationModalHost />);
 
-    const dock = screen.getByTestId('fuga-notification-minimized-dock');
-    expect(dock).toBeVisible();
-    fireEvent.click(within(dock).getByRole('button', { name: /Restaurar Notificar fuga/i }));
-    expect(screen.getByPlaceholderText(/agregar antecedentes clínicos/i)).toHaveValue(
-      'Borrador entre días'
+    // Restore Patient A while viewing day 30: corrected time 19:45 did NOT revert and note is intact.
+    const dockA = screen
+      .getAllByTestId('fuga-notification-minimized-dock')
+      .find(el => el.textContent?.includes('Paciente A'))!;
+    fireEvent.click(within(dockA).getByRole('button', { name: /Restaurar Notificar fuga/i }));
+    const visibleModalA = screen
+      .getAllByTestId('fuga-notification-modal')
+      .find(el => el.textContent?.includes('Paciente A'))!;
+    expect(
+      within(visibleModalA).getByPlaceholderText(/agregar antecedentes clínicos/i)
+    ).toHaveValue('Borrador Paciente A');
+    expect(
+      (
+        within(visibleModalA).getByRole('textbox', {
+          name: /mensaje automático/i,
+        }) as HTMLTextAreaElement
+      ).value
+    ).toContain('19:45');
+
+    // Sending Patient A from day 30 still signs with day 31's owning nurses (NOT day 30's).
+    fireEvent.click(within(visibleModalA).getByRole('button', { name: /enviar notificación/i }));
+    await waitFor(() =>
+      expect(sendFugaNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          patientName: 'Paciente A',
+          time: '19:45',
+          nursesSignature: 'Enf Día 31 A / Enf Día 31 B',
+        })
+      )
     );
 
-    // Return to original day with corrected time and verify live update reaches the hosted modal.
+    // Return to day 31 where Patient B's discharge was reclassified from Fuga to Domicilio: sending is blocked.
     useDailyRecordRecordMock.mockReturnValue({
       date: '2026-03-31',
-      discharges: [{ ...baseDischarge, time: '19:45' }],
+      nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
+      discharges: [{ ...patientB, dischargeType: 'Domicilio (Habitual)' }],
     });
     rerender(<FugaNotificationModalHost />);
-    const autoField = screen.getByRole('textbox', {
-      name: /mensaje automático \(editable\)/i,
-    }) as HTMLTextAreaElement;
-    expect(autoField.value).toContain('19:45');
+    const dockB = screen.getByTestId('fuga-notification-minimized-dock');
+    fireEvent.click(within(dockB).getByRole('button', { name: /Restaurar Notificar fuga/i }));
+
+    expect(screen.getByTestId('fuga-invalidated-warning')).toHaveTextContent(
+      /ya no está registrado como Fuga/i
+    );
+    expect(screen.getByRole('button', { name: /enviar notificación/i })).toBeDisabled();
+
+    // Deleting the discharge altogether also blocks sending with the deletion warning.
+    useDailyRecordRecordMock.mockReturnValue({
+      date: '2026-03-31',
+      nursesNightShift: ['Enf Día 31 A', 'Enf Día 31 B'],
+      discharges: [],
+    });
+    rerender(<FugaNotificationModalHost />);
+    expect(screen.getByTestId('fuga-invalidated-warning')).toHaveTextContent(/fue eliminado/i);
+    expect(screen.getByRole('button', { name: /enviar notificación/i })).toBeDisabled();
   });
 });

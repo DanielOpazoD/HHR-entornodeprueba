@@ -1,11 +1,13 @@
-import React, { Suspense, useEffect, useMemo, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useSyncExternalStore } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
+import { resolveShiftNurseSignature } from '@/services/staff/dailyRecordStaffing';
 import {
-  closeFugaNotificationModal,
-  getFugaNotificationRequest,
+  closeFugaNotificationSession,
+  getFugaNotificationSessions,
   registerFugaNotificationHost,
   subscribeFugaNotificationHost,
+  syncFugaNotificationSessionsFromRecord,
 } from './fugaNotificationHostStore';
 
 const LazyFugaNotificationModal = lazyWithRetry(() =>
@@ -14,43 +16,54 @@ const LazyFugaNotificationModal = lazyWithRetry(() =>
   }))
 );
 
+const EMPTY_SESSIONS: ReturnType<typeof getFugaNotificationSessions> = [];
+
 /**
- * Shell-level host for FugaNotificationModal so minimized drafts survive
- * switching census days or navigating to another module, while still receiving
- * live same-day discharge corrections when the owning census day is active.
+ * Shell-level host for FugaNotificationModal so multiple minimized drafts survive
+ * switching census days or modules, retain live same-day corrections and owning-day
+ * nurse signatures, and block sending if the discharge is deleted or no longer Fuga.
  */
 export const FugaNotificationModalHost: React.FC = () => {
   useEffect(() => registerFugaNotificationHost(), []);
 
-  const request = useSyncExternalStore(
+  const sessions = useSyncExternalStore(
     subscribeFugaNotificationHost,
-    getFugaNotificationRequest,
-    () => null
+    getFugaNotificationSessions,
+    () => EMPTY_SESSIONS
   );
   const currentRecord = useDailyRecordRecord();
+  const sessionCount = sessions.length;
 
-  const liveDischargeItem = useMemo(() => {
-    if (!request) return null;
-    if (currentRecord && currentRecord.date === request.recordDate) {
-      const updated = currentRecord.discharges?.find(
-        item => item.id === request.dischargeItem.id && !item.deletedAt
-      );
-      if (updated) return updated;
-    }
-    return request.dischargeItem;
-  }, [currentRecord, request]);
+  useEffect(() => {
+    if (sessionCount === 0 || !currentRecord) return;
+    syncFugaNotificationSessionsFromRecord(currentRecord);
+  }, [currentRecord, sessionCount]);
 
-  if (!request || !liveDischargeItem) return null;
+  if (sessions.length === 0) return null;
 
   return (
-    <Suspense fallback={null}>
-      <LazyFugaNotificationModal
-        isOpen
-        onClose={closeFugaNotificationModal}
-        dischargeItem={liveDischargeItem}
-        recordDate={request.recordDate}
-        restoreSignal={request.openSignal}
-      />
-    </Suspense>
+    <>
+      {sessions.map(session => {
+        const effectiveSignature =
+          session.nursesSignature ||
+          (currentRecord && currentRecord.date === session.recordDate
+            ? resolveShiftNurseSignature(currentRecord, 'night')
+            : '');
+        return (
+          <Suspense key={session.key} fallback={null}>
+            <LazyFugaNotificationModal
+              isOpen
+              onClose={() => closeFugaNotificationSession(session.key)}
+              dischargeItem={session.dischargeItem}
+              recordDate={session.recordDate}
+              nursesSignatureOverride={effectiveSignature}
+              invalidationReason={session.invalidationReason}
+              restoreSignal={session.openSignal}
+              minimizeSignal={session.minimizeSignal}
+            />
+          </Suspense>
+        );
+      })}
+    </>
   );
 };

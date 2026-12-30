@@ -12,6 +12,7 @@ import {
 } from '@/features/census/domain/fugaNotificationPolicy';
 import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { DischargeData } from '@/types/domain/movements';
+import type { FugaSessionInvalidationReason } from '@/features/census/components/fugaNotificationHostStore';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { canManageFugaNotification } from '@/shared/access/operationalAccessPolicy';
 
@@ -20,6 +21,8 @@ interface UseFugaNotificationModalModelParams {
   onClose: () => void;
   dischargeItem: DischargeData;
   recordDate: string;
+  nursesSignatureOverride?: string;
+  invalidationReason?: FugaSessionInvalidationReason;
 }
 
 export const useFugaNotificationModalModel = ({
@@ -27,13 +30,18 @@ export const useFugaNotificationModalModel = ({
   onClose,
   dischargeItem,
   recordDate,
+  nursesSignatureOverride,
+  invalidationReason = null,
 }: UseFugaNotificationModalModelParams) => {
   const { role } = useAuth();
   const staffRecord = useDailyRecordStaff();
   const { confirm } = useUI();
   const nursesSignature = useMemo(
-    () => resolveShiftNurseSignature(staffRecord || undefined, 'night'),
-    [staffRecord]
+    () =>
+      nursesSignatureOverride !== undefined
+        ? nursesSignatureOverride
+        : resolveShiftNurseSignature(staffRecord || undefined, 'night'),
+    [nursesSignatureOverride, staffRecord]
   );
   const specialty = String(dischargeItem.specialty || '');
   const isAdminUser = canManageFugaNotification(role);
@@ -129,6 +137,15 @@ export const useFugaNotificationModalModel = ({
   const handleSend = async () => {
     if (sendInFlightRef.current || isSending) return;
     setError(null);
+
+    if (invalidationReason) {
+      setError(
+        invalidationReason === 'deleted'
+          ? 'Este egreso fue eliminado del censo. No se puede enviar la notificación de fuga.'
+          : 'Este egreso ya no está clasificado como Fuga. No se puede enviar la notificación.'
+      );
+      return;
+    }
 
     if (!validation.isValid) {
       setError(validation.error || 'No se pudo validar la notificación.');
