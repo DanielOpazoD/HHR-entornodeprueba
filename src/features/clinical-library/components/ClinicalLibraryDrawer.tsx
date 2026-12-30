@@ -14,7 +14,6 @@ import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { CLINICAL_LIBRARY_ENTRIES, LIBRARY_CATEGORIES } from '../domain/libraryCatalog';
-import { getClinicalForm } from '../domain/forms/clinicalFormCatalog';
 import type {
   LibraryDocumentEntry,
   LibraryPatientOption,
@@ -188,10 +187,10 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   }, [requestExit]);
 
   const minimizedTitle = useMemo(() => {
-    if (activeFormId) return getClinicalForm(activeFormId).title;
-    if (!activeToolId) return 'Formulario clínico';
+    const lookupId = activeFormId ?? activeToolId;
+    if (!lookupId) return 'Formulario clínico';
     const match = CLINICAL_LIBRARY_ENTRIES.find(entry =>
-      entry.kind === 'tool' ? entry.id === activeToolId : entry.editorId === activeToolId
+      entry.kind === 'tool' ? entry.id === lookupId : entry.editorId === lookupId
     );
     return match?.title ?? 'Formulario clínico';
   }, [activeFormId, activeToolId]);

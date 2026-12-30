@@ -296,7 +296,16 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
     url: '/docs/biblioteca/medif-latam.pdf',
     pages: 3,
     sizeKb: 408,
-    keywords: ['MEDIF', 'LATAM', 'vuelo', 'traslado aéreo', 'avión', 'aerolínea'],
+    keywords: [
+      'MEDIF',
+      'LATAM',
+      'vuelo',
+      'traslado aéreo',
+      'avión',
+      'aerolínea',
+      'completar',
+      'preferencias',
+    ],
     source: 'LATAM Airlines',
   },
   {
@@ -361,14 +370,6 @@ const TOOLS: ReadonlyArray<LibraryToolEntry> = [
     title: 'Pautas clínicas',
     description: 'Verificar e imprimir una pauta o escala Braden aplicada en Eloísa.',
     keywords: ['IAAS', 'supervisión', 'evolución', 'código', 'Braden', 'LPP'],
-  },
-  {
-    kind: 'tool',
-    id: 'medif',
-    category: 'tools',
-    title: 'Completar MEDIF · LATAM',
-    description: 'Viaje aéreo desde hospitalizados o ingreso manual; campos y PDF imprimible.',
-    keywords: ['vuelo', 'avión', 'traslado', 'formulario', 'preferencias'],
   },
   {
     kind: 'tool',
