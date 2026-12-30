@@ -3,7 +3,9 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { sessionEpochGuard } from '@/services/session/sessionStorageTransition';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import { markChunkLoadUpdateSuspected } from '@/shared/runtime/appBuildUpdateSignal';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
+import { isChunkLoadError } from '@/utils/chunkLoadError';
 
 const shouldCheckArchiveStatus = (currentDateString: string, currentModule: string): boolean =>
   Boolean(currentDateString) && (currentModule === 'CENSUS' || currentModule === 'NURSING_HANDOFF');
@@ -91,9 +93,13 @@ export const useBackupArchiveStatus = ({
         } else if (notice?.channel === 'error') {
           error(notice.title || 'Respaldo', notice.message);
         }
-      } catch {
-        if (!stale())
-          error('Verificación de respaldo fallida', 'No se pudo consultar el respaldo remoto.');
+      } catch (caughtError) {
+        if (stale()) return;
+        if (isChunkLoadError(caughtError)) {
+          markChunkLoadUpdateSuspected();
+          return;
+        }
+        error('Verificación de respaldo fallida', 'No se pudo consultar el respaldo remoto.');
       }
     };
 

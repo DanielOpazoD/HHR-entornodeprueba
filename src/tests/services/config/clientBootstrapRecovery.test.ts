@@ -20,9 +20,15 @@ vi.mock('@/shared/runtime/browserWindowRuntimeCore', async () => {
 });
 
 import {
+  applyAvailableAppUpdate,
   getClientBootstrapRecoveryConstants,
   prepareClientBootstrap,
 } from '@/services/config/clientBootstrapRecovery';
+import {
+  clearAvailableBuildUpdate,
+  getAvailableBuildUpdate,
+  markChunkLoadUpdateSuspected,
+} from '@/shared/runtime/appBuildUpdateSignal';
 
 type ServiceWorkerRegistrationStub = {
   unregister: ReturnType<typeof vi.fn>;
@@ -47,9 +53,14 @@ describe('prepareClientBootstrap', () => {
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
+    clearAvailableBuildUpdate();
     mockGetLocalStorageItem.mockReset();
     mockSetLocalStorageItem.mockReset();
     mockReload.mockReset();
+    Object.defineProperty(globalThis.navigator, 'onLine', {
+      configurable: true,
+      value: true,
+    });
 
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -509,5 +520,194 @@ describe('prepareClientBootstrap', () => {
     });
     expect(followUp).toEqual({ status: 'reload', reason: 'version-change' });
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('publishes an available build update signal whenever a newer deploy is deferred', async () => {
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const result = await prepareClientBootstrap({ canReloadForNewVersion: () => false });
+
+    expect(result).toEqual({ status: 'continue', reason: null });
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(getAvailableBuildUpdate()).toEqual({
+      localVersion: 'deploy-001',
+      serverVersion: 'deploy-002',
+      buildDate: '2026-04-03T00:00:00.000Z',
+      reason: 'new-version',
+    });
+  });
+
+  it('adopts localStorage without reloading when the loaded HTML already matches serverVersion', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'hhr-build-version';
+    meta.content = 'deploy-002';
+    document.head.append(meta);
+    try {
+      mockGetLocalStorageItem.mockReturnValue('deploy-001');
+      markChunkLoadUpdateSuspected();
+
+      const result = await prepareClientBootstrap();
+
+      expect(result).toEqual({ status: 'continue', reason: null });
+      expect(mockReload).not.toHaveBeenCalled();
+      expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+      expect(getAvailableBuildUpdate()).toBeNull();
+    } finally {
+      meta.remove();
+    }
+  });
+
+  it('clears stale workbox precache and unregisters SW when update() leaves old index.html cached', async () => {
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      workboxRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi
+          .fn()
+          .mockResolvedValue(['workbox-precache-v2-app', 'pages-v2.4.0', 'fonts-v2.4.0']),
+        open: vi.fn().mockResolvedValue({
+          match: vi.fn().mockResolvedValue({
+            text: vi
+              .fn()
+              .mockResolvedValue(
+                '<html><head><meta name="hhr-build-version" content="deploy-001"></head></html>'
+              ),
+          }),
+        }),
+        delete: mockCachesDelete,
+      },
+    });
+
+    const result = await prepareClientBootstrap();
+
+    expect(result).toEqual({ status: 'reload', reason: 'version-change' });
+    expect(workboxRegistration.unregister).toHaveBeenCalledTimes(1);
+    expect(mockCachesDelete).toHaveBeenCalledWith('workbox-precache-v2-app');
+    expect(mockCachesDelete).toHaveBeenCalledWith('pages-v2.4.0');
+    expect(mockCachesDelete).not.toHaveBeenCalledWith('fonts-v2.4.0');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps precache intact when workbox already holds the new index.html build version', async () => {
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      workboxRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi.fn().mockResolvedValue(['workbox-precache-v2-app']),
+        open: vi.fn().mockResolvedValue({
+          match: vi.fn().mockResolvedValue({
+            text: vi
+              .fn()
+              .mockResolvedValue(
+                '<html><head><meta name="hhr-build-version" content="deploy-002"></head></html>'
+              ),
+          }),
+        }),
+        delete: mockCachesDelete,
+      },
+    });
+
+    const result = await prepareClientBootstrap();
+
+    expect(result).toEqual({ status: 'reload', reason: 'version-change' });
+    expect(workboxRegistration.unregister).not.toHaveBeenCalled();
+    expect(mockCachesDelete).not.toHaveBeenCalled();
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends SKIP_WAITING to a waiting worker in installed state before reloading', async () => {
+    const waitingWorker = Object.assign(new EventTarget(), {
+      state: 'installed',
+      scriptURL: 'https://app.example.com/service-worker.js',
+      postMessage: vi.fn(),
+    });
+    const registration = createRegistration(waitingWorker.scriptURL);
+    registration.waiting = waitingWorker;
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      registration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const pending = prepareClientBootstrap();
+    await vi.waitFor(() => {
+      expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    });
+    expect(mockReload).not.toHaveBeenCalled();
+
+    waitingWorker.state = 'activated';
+    waitingWorker.dispatchEvent(new Event('statechange'));
+
+    await expect(pending).resolves.toEqual({ status: 'reload', reason: 'version-change' });
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the update alert visible without masking localStorage if a prior reload still rendered old HTML', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'hhr-build-version';
+    meta.content = 'deploy-001';
+    document.head.append(meta);
+    try {
+      const { bootstrapRecoveryKey } = getClientBootstrapRecoveryConstants();
+      sessionStorage.setItem(bootstrapRecoveryKey, 'version-change');
+      mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+      const result = await prepareClientBootstrap();
+
+      expect(result).toEqual({ status: 'continue', reason: null });
+      expect(mockReload).not.toHaveBeenCalled();
+      expect(mockSetLocalStorageItem).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(bootstrapRecoveryKey)).toBeNull();
+      expect(getAvailableBuildUpdate()).toMatchObject({
+        localVersion: 'deploy-001',
+        serverVersion: 'deploy-002',
+      });
+    } finally {
+      meta.remove();
+    }
+  });
+
+  it('applyAvailableAppUpdate forces stale SW teardown when delta update fails and reloads once', async () => {
+    const failingRegistration = createRegistration('https://app.example.com/service-worker.js');
+    failingRegistration.update.mockRejectedValueOnce(new Error('sw update failed'));
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      failingRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi.fn().mockResolvedValue(['workbox-precache-v2-app', 'fonts-v2.4.0']),
+        delete: mockCachesDelete,
+      },
+    });
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const applied = await applyAvailableAppUpdate();
+
+    expect(applied).toBe(true);
+    expect(failingRegistration.unregister).toHaveBeenCalledTimes(1);
+    expect(mockCachesDelete).toHaveBeenCalledWith('workbox-precache-v2-app');
+    expect(mockCachesDelete).not.toHaveBeenCalledWith('fonts-v2.4.0');
+    expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('applyAvailableAppUpdate returns false without reloading while offline', async () => {
+    Object.defineProperty(globalThis.navigator, 'onLine', {
+      configurable: true,
+      value: false,
+    });
+
+    await expect(applyAvailableAppUpdate()).resolves.toBe(false);
+    expect(mockReload).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,8 @@ import {
   defaultDailyRecordReadPort,
   type DailyRecordReadPort,
 } from '@/application/ports/dailyRecordPort';
+import { markChunkLoadUpdateSuspected } from '@/shared/runtime/appBuildUpdateSignal';
+import { isChunkLoadError } from '@/utils/chunkLoadError';
 
 export interface InitializeDailyRecordInput {
   date: string;
@@ -68,11 +70,27 @@ export const executeInitializeDailyRecord = async (
   try {
     const initialization = normalizeInitializationResult(
       (await repository.initializeDay(input.date, input.copyFromDate)) as
-        | DailyRecordInitializationResult
-        | DailyRecord
+        DailyRecordInitializationResult | DailyRecord
     );
     return mapInitializationOutcome(initialization);
   } catch (error) {
+    if (isChunkLoadError(error)) {
+      markChunkLoadUpdateSuspected();
+      return createApplicationFailed<InitializeDailyRecordOutput>(
+        {
+          record: null,
+          initialization: null,
+        },
+        [
+          {
+            kind: 'unknown',
+            message: error instanceof Error ? error.message : 'No se pudo inicializar el día.',
+            userSafeMessage:
+              'Hay una nueva versión disponible. Actualiza la aplicación e intenta nuevamente.',
+          },
+        ]
+      );
+    }
     return createApplicationFailed<InitializeDailyRecordOutput>(
       {
         record: null,

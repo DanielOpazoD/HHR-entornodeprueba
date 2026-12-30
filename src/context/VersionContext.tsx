@@ -7,10 +7,17 @@ import React, {
   ReactNode,
   useEffect,
   useRef,
+  useSyncExternalStore,
 } from 'react';
 import { CURRENT_SCHEMA_VERSION } from '@/constants/version';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import {
+  getAvailableBuildUpdate,
+  subscribeAvailableBuildUpdate,
+  type AvailableBuildUpdate,
+} from '@/shared/runtime/appBuildUpdateSignal';
+import { applyAvailableAppUpdate } from '@/services/config/clientBootstrapRecovery';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import {
   assessRemoteRuntimeContract,
@@ -32,10 +39,17 @@ interface VersionContextType {
   remoteVersion: number | null;
   updateReason: VersionUpdateReason;
   runtimeContract: RemoteRuntimeContract | null;
+  availableBuildUpdate: AvailableBuildUpdate | null;
+  isApplyingBuildUpdate: boolean;
   checkVersion: (remoteVersion: number) => void;
   checkRuntimeContract: () => Promise<void>;
+  dismissBuildUpdate: () => void;
+  applyBuildUpdate: () => Promise<void>;
   forceUpdate: () => void;
 }
+
+const buildUpdateDismissKey = (update: AvailableBuildUpdate | null): string | null =>
+  update ? `${update.serverVersion ?? 'unknown'}:${update.reason}` : null;
 
 const VersionContext = createContext<VersionContextType | undefined>(undefined);
 const versionLogger = createScopedLogger('VersionContext');
@@ -48,6 +62,13 @@ export const VersionProvider: React.FC<{
   const [remoteVersion, setRemoteVersion] = useState<number | null>(null);
   const [runtimeContract, setRuntimeContract] = useState<RemoteRuntimeContract | null>(null);
   const [updateReason, setUpdateReason] = useState<VersionUpdateReason>('current');
+  const rawBuildUpdate = useSyncExternalStore(
+    subscribeAvailableBuildUpdate,
+    getAvailableBuildUpdate,
+    () => null
+  );
+  const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
+  const [isApplyingBuildUpdate, setIsApplyingBuildUpdate] = useState(false);
   const mounted = useRef(true);
   const schemaAhead = useRef(false);
   const checkInFlight = useRef<Promise<void> | null>(null);
@@ -130,8 +151,40 @@ export const VersionProvider: React.FC<{
       }));
   }, []);
 
+  const currentUpdateKey = buildUpdateDismissKey(rawBuildUpdate);
+  const availableBuildUpdate =
+    rawBuildUpdate && currentUpdateKey !== dismissedUpdateKey ? rawBuildUpdate : null;
+
+  const dismissBuildUpdate = useCallback(() => {
+    const key = buildUpdateDismissKey(getAvailableBuildUpdate());
+    if (key) {
+      setDismissedUpdateKey(key);
+    }
+  }, []);
+
+  const applyBuildUpdate = useCallback(async () => {
+    setIsApplyingBuildUpdate(true);
+    try {
+      const reloaded = await applyAvailableAppUpdate();
+      if (!reloaded && mounted.current) {
+        setIsApplyingBuildUpdate(false);
+      }
+    } catch (error) {
+      versionLogger.warn('Manual app update failed; falling back to reload', error);
+      defaultBrowserWindowRuntime.reload();
+    }
+  }, []);
+
   const forceUpdate = useCallback(() => {
-    defaultBrowserWindowRuntime.reload();
+    void applyAvailableAppUpdate()
+      .then(reloaded => {
+        if (!reloaded) {
+          defaultBrowserWindowRuntime.reload();
+        }
+      })
+      .catch(() => {
+        defaultBrowserWindowRuntime.reload();
+      });
   }, []);
 
   useEffect(() => {
@@ -186,8 +239,12 @@ export const VersionProvider: React.FC<{
       remoteVersion,
       updateReason,
       runtimeContract,
+      availableBuildUpdate,
+      isApplyingBuildUpdate,
       checkVersion,
       checkRuntimeContract,
+      dismissBuildUpdate,
+      applyBuildUpdate,
       forceUpdate,
     }),
     [
@@ -195,8 +252,12 @@ export const VersionProvider: React.FC<{
       remoteVersion,
       updateReason,
       runtimeContract,
+      availableBuildUpdate,
+      isApplyingBuildUpdate,
       checkVersion,
       checkRuntimeContract,
+      dismissBuildUpdate,
+      applyBuildUpdate,
       forceUpdate,
     ]
   );

@@ -147,5 +147,8 @@ describe('netlify security headers', () => {
     expect(extractHeaderBlock(netlifyToml, '/runtime-contract.json')).toContain(
       'Cache-Control = "no-cache, no-store, must-revalidate"'
     );
+    expect(extractHeaderBlock(netlifyToml, '/release-assets.json')).toContain(
+      'Cache-Control = "no-cache, no-store, must-revalidate"'
+    );
   });
 });

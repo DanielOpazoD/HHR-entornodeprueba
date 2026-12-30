@@ -1,4 +1,5 @@
 import { ErrorLog, ErrorSeverity } from '@/services/logging/errorLogTypes';
+import { isChunkLoadError } from '@/utils/chunkLoadError';
 
 export interface RetryConfig {
   maxRetries: number;
@@ -124,6 +125,10 @@ export const getUserFriendlyErrorMessage = (error: unknown): string => {
 
   if (err?.code === 'unavailable') {
     return 'Servicio temporalmente no disponible. Por favor, intente más tarde.';
+  }
+
+  if (isChunkLoadError(error)) {
+    return 'Hay una nueva versión disponible. Actualiza la aplicación e intenta nuevamente.';
   }
 
   if (err?.message?.includes('network') || err?.message?.includes('fetch')) {

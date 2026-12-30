@@ -2,6 +2,10 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBackupArchiveStatus } from '@/hooks/useBackupArchiveStatus';
+import {
+  clearAvailableBuildUpdate,
+  getAvailableBuildUpdate,
+} from '@/shared/runtime/appBuildUpdateSignal';
 
 const controls = vi.hoisted(() => {
   const deferred = () => {
@@ -51,6 +55,7 @@ const startLookup = () => {
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  clearAvailableBuildUpdate();
   controls.storageReady = controls.deferred();
   controls.storageStarted = controls.deferred();
   controls.presenterReady = controls.deferred();
@@ -249,5 +254,20 @@ describe('useBackupArchiveStatus lifecycle', () => {
     expect(controls.record).toHaveBeenCalledOnce();
     expect(warning).toHaveBeenCalledWith('Respaldo', 'Aviso actual');
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('signals a build update instead of showing a backup error toast when a stale chunk fails to load', async () => {
+    controls.storageReady.resolve();
+    controls.lookup.mockRejectedValue(
+      new TypeError(
+        'Failed to fetch dynamically imported module: https://hhr-hospitalizados.app/assets/backupExportStorageUseCases-abc.js'
+      )
+    );
+    renderHook(() => useBackupArchiveStatus(props));
+    startLookup();
+    await act(async () => vi.dynamicImportSettled());
+
+    expect(error).not.toHaveBeenCalled();
+    expect(getAvailableBuildUpdate()).toMatchObject({ reason: 'chunk-load-error' });
   });
 });

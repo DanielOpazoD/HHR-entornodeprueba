@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { MAX_RETIRED, planReleaseAssets } from '../link-previous-release-assets.mjs';
+import {
+  MAX_RETIRED,
+  mergeReleaseAssetRedirects,
+  planReleaseAssets,
+} from '../link-previous-release-assets.mjs';
 
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -78,5 +82,47 @@ describe('each release keeps recent release files reachable in one hop', () => {
       readFileSync('netlify.toml', 'utf8'),
       /command = "npm ci && npm run build && node scripts\/link-previous-release-assets\.mjs"/
     );
+  });
+
+  it('supports CLI deploys with unknown next deployId using fallbackLiveDeployId', () => {
+    const { manifest, rules } = planReleaseAssets({
+      live: {
+        deployId: null,
+        assets: ['clinicalDayCarryover-old.js', 'Shared-Same.js'],
+        retired: [{ file: 'older-chunk.js', deployId: A, retiredAt: hoursAgo(2) }],
+      },
+      ownFiles: ['clinicalDayCarryover-new.js', 'Shared-Same.js'],
+      currentDeployId: null,
+      siteName: 'testinghhr',
+      now,
+      fallbackLiveDeployId: B,
+    });
+
+    assert.equal(manifest.deployId, null);
+    assert.deepEqual(rules, [rule('clinicalDayCarryover-old.js', B), rule('older-chunk.js', A)]);
+  });
+
+  it('writes an unforced exact-case splat fallback when bootstrapping without a live manifest', () => {
+    const { manifest, rules } = planReleaseAssets({
+      live: null,
+      ownFiles: ['App-new.js'],
+      currentDeployId: null,
+      siteName: 'testinghhr',
+      now,
+      fallbackLiveDeployId: B,
+    });
+
+    assert.deepEqual(manifest.assets, ['App-new.js']);
+    assert.deepEqual(rules, [`/assets/*  https://${B}--testinghhr.netlify.app/assets/:splat  200`]);
+  });
+
+  it('merges release-asset redirects idempotently without duplicating rules or removing custom ones', () => {
+    const custom = '/custom  /target  301\n';
+    const first = mergeReleaseAssetRedirects(custom, [rule('App-old.js', B)]);
+    const second = mergeReleaseAssetRedirects(first, [rule('App-newer.js', C)]);
+    assert.match(second, /^\/custom  \/target  301/m);
+    assert.doesNotMatch(second, /App-old\.js/);
+    assert.match(second, /App-newer\.js/);
+    assert.equal(second.match(/# BEGIN hhr-release-assets/g)?.length, 1);
   });
 });

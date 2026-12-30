@@ -14,6 +14,7 @@ import {
   type ElementType,
 } from 'react';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
+import { markChunkLoadUpdateSuspected } from '@/shared/runtime/appBuildUpdateSignal';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import { emitOperationalTelemetry } from '@/shared/observability/operationalTelemetrySink';
 
@@ -82,6 +83,7 @@ export function lazyWithRetry<T extends Exclude<ElementType, string>>(
           runtimeState: 'recoverable',
           issues: ['Chunk unavailable; automatic reload suppressed to preserve unsaved work.'],
         });
+        markChunkLoadUpdateSuspected();
         return { default: ChunkLoadFailure };
       }
       throw error;

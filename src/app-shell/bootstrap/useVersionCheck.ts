@@ -2,6 +2,10 @@ import { useEffect } from 'react';
 import { reconcileBootstrapRuntime } from '@/app-shell/bootstrap/bootstrapAppRuntime';
 import { ACTIVITY_EVENTS } from '@/constants/security';
 import { versionCheckLogger } from '@/hooks/hookLoggers';
+import {
+  getAvailableBuildUpdate,
+  markChunkLoadUpdateSuspected,
+} from '@/shared/runtime/appBuildUpdateSignal';
 
 // Paste, autofill and speech input can change a field without a key or pointer event.
 const VERSION_ACTIVITY_EVENTS = [...ACTIVITY_EVENTS, 'input'];
@@ -10,11 +14,9 @@ const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const VERSION_CHECK_DEDUP_WINDOW_MS = 30_000;
 
 /**
- * A new version reloads the page. On 2026-11-06 the open census reloaded within 5 minutes of 16 of
- * 18 publications, whatever the person was doing: a synchronization, a half-typed entry, a dialog.
- * The running version keeps working (retired assets stay served for 7 days, #1232), so the check
- * waits until nobody has used this tab for a while. Coming back to the tab is not use: a person
- * who was away gets the new version before starting anything.
+ * Automatic reload waits until the tab has been idle with no unsaved edits, while detection still
+ * probes `/version.json` on focus, reconnect and periodic intervals so active users immediately
+ * see the non-blocking update banner and can click «Actualizar» whenever convenient.
  */
 export const VERSION_RELOAD_IDLE_MS = 10 * 60 * 1000;
 
@@ -26,24 +28,46 @@ export const useVersionCheck = (): void => {
       lastActivityAt = Date.now();
     };
 
-    const canReload = () =>
-      mounted &&
-      navigator.onLine &&
-      document.visibilityState !== 'hidden' &&
+    const canCheckVersion = () =>
+      mounted && navigator.onLine && document.visibilityState !== 'hidden';
+
+    const canAutoReload = () =>
+      canCheckVersion() &&
       Date.now() - lastActivityAt >= VERSION_RELOAD_IDLE_MS &&
       !document.querySelector('[data-unsaved-changes="true"]');
-    const checkVersion = async () => {
-      if (!canReload()) return;
+
+    const runCheck = async ({ skipWhenUpdateAlreadySignaled = false } = {}) => {
+      if (!canCheckVersion()) return;
+      // Avoid redundant focus/visibility probes once the banner is already visible for an active user.
+      if (skipWhenUpdateAlreadySignaled && !canAutoReload() && getAvailableBuildUpdate() !== null) {
+        return;
+      }
       try {
-        // Asked again once version.json answers: the person may have come back meanwhile.
+        // Asked again once version.json answers: the person may have resumed editing meanwhile.
         await reconcileBootstrapRuntime({
-          canReloadForNewVersion: canReload,
+          canReloadForNewVersion: canAutoReload,
           // Focus and visibility often fire together. Only confirmed matches are reused.
           minRevalidateIntervalMs: VERSION_CHECK_DEDUP_WINDOW_MS,
         });
       } catch (error) {
         versionCheckLogger.warn('Check failed (offline?)', error);
       }
+    };
+
+    const checkVersion = () => {
+      void runCheck();
+    };
+    const checkVersionOnPassiveResume = () => {
+      void runCheck({ skipWhenUpdateAlreadySignaled: true });
+    };
+    const handlePreloadError = () => {
+      if (!mounted || !navigator.onLine) return;
+      markChunkLoadUpdateSuspected();
+      void reconcileBootstrapRuntime({
+        canReloadForNewVersion: () => false,
+      }).catch(error => {
+        versionCheckLogger.warn('Post-preload version check failed', error);
+      });
     };
 
     const timeoutId = window.setTimeout(checkVersion, VERSION_CHECK_DELAY_MS);
@@ -54,9 +78,10 @@ export const useVersionCheck = (): void => {
     VERSION_ACTIVITY_EVENTS.forEach(event =>
       window.addEventListener(event, onActivity, activityOptions)
     );
-    window.addEventListener('focus', checkVersion);
+    window.addEventListener('focus', checkVersionOnPassiveResume);
     window.addEventListener('online', checkVersion);
-    document.addEventListener('visibilitychange', checkVersion);
+    window.addEventListener('vite:preloadError', handlePreloadError);
+    document.addEventListener('visibilitychange', checkVersionOnPassiveResume);
 
     return () => {
       mounted = false;
@@ -65,9 +90,10 @@ export const useVersionCheck = (): void => {
       VERSION_ACTIVITY_EVENTS.forEach(event =>
         window.removeEventListener(event, onActivity, activityOptions)
       );
-      window.removeEventListener('focus', checkVersion);
+      window.removeEventListener('focus', checkVersionOnPassiveResume);
       window.removeEventListener('online', checkVersion);
-      document.removeEventListener('visibilitychange', checkVersion);
+      window.removeEventListener('vite:preloadError', handlePreloadError);
+      document.removeEventListener('visibilitychange', checkVersionOnPassiveResume);
     };
   }, []);
 };

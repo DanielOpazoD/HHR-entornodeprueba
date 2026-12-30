@@ -1,4 +1,9 @@
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import {
+  clearAvailableBuildUpdate,
+  getAvailableBuildUpdate,
+  publishAvailableBuildUpdate,
+} from '@/shared/runtime/appBuildUpdateSignal';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 import {
   POST_DEPLOY_RECENT_RECORD_REFRESH_KEY,
@@ -109,12 +114,68 @@ const unregisterServiceWorkers = async (
   return targets.length;
 };
 
-// update() can finish before Workbox has precached the new HTML. Reloading
-// during installation would let the previous worker serve the old shell again.
-const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<boolean> => {
-  await registration.update();
-  const worker = registration.installing ?? registration.waiting ?? registration.active;
-  if (!worker?.state || worker.state === 'activated') return true;
+const STALE_APP_SHELL_CACHE_PREFIXES = ['workbox-precache', 'pages-'] as const;
+
+const extractBuildVersionFromHtml = (html: string): string | null => {
+  const match =
+    html.match(/<meta\s+[^>]*name=["']hhr-build-version["'][^>]*content=["']([^"']+)["']/i) ??
+    html.match(/<meta\s+[^>]*content=["']([^"']+)["'][^>]*name=["']hhr-build-version["']/i);
+  return match?.[1]?.trim() || null;
+};
+
+const isPrecachedAppShellStale = async (expectedVersion?: string): Promise<boolean> => {
+  if (
+    !expectedVersion ||
+    typeof caches === 'undefined' ||
+    typeof caches.keys !== 'function' ||
+    typeof caches.open !== 'function'
+  ) {
+    return false;
+  }
+
+  try {
+    const cacheNames = await caches.keys();
+    const precacheNames = cacheNames.filter(name => name.startsWith('workbox-precache'));
+    for (const cacheName of precacheNames) {
+      const cache = await caches.open(cacheName);
+      const cached = await cache.match('/index.html', { ignoreSearch: true });
+      if (!cached) continue;
+      const cachedVersion = extractBuildVersionFromHtml(await cached.text());
+      if (cachedVersion && cachedVersion !== expectedVersion) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
+const clearAppShellCaches = async (): Promise<void> => {
+  if (typeof caches === 'undefined' || typeof caches.keys !== 'function') {
+    return;
+  }
+
+  const cacheNames = await caches.keys();
+  await Promise.all(
+    cacheNames
+      .filter(name => STALE_APP_SHELL_CACHE_PREFIXES.some(prefix => name.startsWith(prefix)))
+      .map(cacheName => caches.delete(cacheName))
+  );
+};
+
+const waitForServiceWorkerActivation = (worker: ServiceWorker): Promise<boolean> => {
+  if (!worker.state || worker.state === 'activated') return Promise.resolve(true);
+  if (worker.state === 'redundant') return Promise.resolve(false);
+  if (worker.state === 'installed' && typeof worker.postMessage === 'function') {
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  }
+  if (
+    typeof worker.addEventListener !== 'function' ||
+    typeof worker.removeEventListener !== 'function'
+  ) {
+    return Promise.resolve(false);
+  }
   return new Promise(resolve => {
     const finish = () => {
       clearTimeout(timeout);
@@ -122,6 +183,9 @@ const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<
       resolve(worker.state === 'activated');
     };
     const check = () => {
+      if (worker.state === 'installed' && typeof worker.postMessage === 'function') {
+        worker.postMessage({ type: 'SKIP_WAITING' });
+      }
       if (worker.state === 'activated' || worker.state === 'redundant') finish();
     };
     const timeout = setTimeout(finish, 30_000);
@@ -130,13 +194,66 @@ const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<
   });
 };
 
-const updateRegisteredServiceWorkers = async (): Promise<boolean> => {
+// update() can finish before Workbox has precached the new HTML. Reloading
+// during installation would let the previous worker serve the old shell again.
+// Never treat the pre-existing `registration.active` worker as the newly updated one.
+const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<boolean> => {
+  const previousActive = registration.active ?? null;
+  let discoveredWorker: ServiceWorker | null = null;
+  const canListen =
+    typeof registration.addEventListener === 'function' &&
+    typeof registration.removeEventListener === 'function';
+  const onUpdateFound = () => {
+    discoveredWorker = registration.installing ?? null;
+  };
+  if (canListen) {
+    registration.addEventListener('updatefound', onUpdateFound);
+  }
+  try {
+    await registration.update();
+  } finally {
+    if (canListen) {
+      registration.removeEventListener('updatefound', onUpdateFound);
+    }
+  }
+  const candidate = registration.installing ?? registration.waiting ?? discoveredWorker;
+  const nextWorker =
+    candidate && candidate !== previousActive
+      ? candidate
+      : registration.active && registration.active !== previousActive
+        ? registration.active
+        : null;
+  if (!nextWorker) return true;
+  return waitForServiceWorkerActivation(nextWorker);
+};
+
+const updateRegisteredServiceWorkers = async (
+  expectedVersion?: string,
+  { forceTeardownOnFailure = false }: { forceTeardownOnFailure?: boolean } = {}
+): Promise<boolean> => {
   try {
     const registrations = await getServiceWorkerRegistrations();
     const ready = await Promise.all(registrations.map(updateAppShell));
-    return ready.every(Boolean);
+    const allReady = ready.every(Boolean);
+    if (allReady && !(await isPrecachedAppShellStale(expectedVersion))) {
+      return true;
+    }
+    if (allReady || forceTeardownOnFailure) {
+      bootstrapRecoveryLogger.warn(
+        'Precached app shell remained stale after service worker update; clearing stale shell'
+      );
+      await clearAppShellCaches();
+      await unregisterServiceWorkers(() => true);
+      return true;
+    }
+    return false;
   } catch (error) {
     bootstrapRecoveryLogger.warn('Service worker delta update check skipped', error);
+    if (forceTeardownOnFailure) {
+      await clearAppShellCaches().catch(() => undefined);
+      await unregisterServiceWorkers(() => true).catch(() => undefined);
+      return true;
+    }
     return false;
   }
 };
@@ -217,13 +334,16 @@ const performRecoveryReload = async (
   {
     canReload = () => true,
     beforeReload,
-  }: { canReload?: () => boolean; beforeReload?: () => void } = {}
+    expectedVersion,
+  }: { canReload?: () => boolean; beforeReload?: () => void; expectedVersion?: string } = {}
 ): Promise<ClientBootstrapRecoveryResult> => {
   // Normal deploy rollouts keep Workbox precache intact so high-RTT clients (Rapa Nui)
   // download only changed chunks instead of re-fetching ~3 MB on every release.
-  // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery.
+  // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery or a proven stale shell.
   if (reason === 'version-change') {
-    if (!(await updateRegisteredServiceWorkers())) return { status: 'continue', reason: null };
+    if (!(await updateRegisteredServiceWorkers(expectedVersion))) {
+      return { status: 'continue', reason: null };
+    }
   } else {
     await clearBrowserCaches();
     await unregisterServiceWorkers(() => true);
@@ -295,10 +415,32 @@ const runVersionRecoveryCheck = async ({
     };
   }
 
+  // When this document already carries the server's build version, adopt it without reloading
+  // even if localStorage still holds an older version from a previous visit.
+  if (html && html === serverVersion.version) {
+    if (stored !== serverVersion.version) {
+      defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, serverVersion.version);
+      if (stored) {
+        writePostDeployRecentRecordRefreshMarker({
+          fromVersion: stored,
+          toVersion: serverVersion.version,
+        });
+      }
+    }
+    clearAvailableBuildUpdate();
+    lastConfirmedVersionCheckAt = Date.now();
+    clearRecoveryAttempt();
+    return {
+      status: 'continue',
+      reason: null,
+    };
+  }
+
   // Another tab may have adopted this release while this tab still runs the old HTML.
   const localVersion = html && html !== serverVersion.version ? html : stored;
   if (!localVersion) {
     defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, serverVersion.version);
+    clearAvailableBuildUpdate();
     lastConfirmedVersionCheckAt = Date.now();
     clearRecoveryAttempt();
     return {
@@ -309,6 +451,12 @@ const runVersionRecoveryCheck = async ({
 
   if (localVersion !== serverVersion.version) {
     lastConfirmedVersionCheckAt = 0;
+    publishAvailableBuildUpdate({
+      localVersion,
+      serverVersion: serverVersion.version,
+      buildDate: serverVersion.buildDate,
+      reason: 'new-version',
+    });
     if (!canReloadForNewVersion()) {
       return {
         status: 'continue',
@@ -331,11 +479,22 @@ const runVersionRecoveryCheck = async ({
       return performRecoveryReload('version-change', {
         canReload: canReloadForNewVersion,
         beforeReload: adoptServerVersion,
+        expectedVersion: serverVersion.version,
       });
+    }
+    // An earlier automatic reload still served the old HTML; never hide the mismatch by
+    // overwriting localStorage. Keep the non-blocking update alert visible instead.
+    if (html && html !== serverVersion.version) {
+      clearRecoveryAttempt();
+      return {
+        status: 'continue',
+        reason: null,
+      };
     }
     adoptServerVersion();
   }
 
+  clearAvailableBuildUpdate();
   lastConfirmedVersionCheckAt = Date.now();
   clearRecoveryAttempt();
   return {
@@ -485,6 +644,43 @@ export const prepareClientBootstrap = (
   };
   void recovery.then(release, release);
   return recovery;
+};
+
+export const applyAvailableAppUpdate = async (): Promise<boolean> => {
+  if (!canUseBrowser() || navigator.onLine === false) {
+    return false;
+  }
+
+  const currentSignal = getAvailableBuildUpdate();
+  const fetchedVersion = isLocalHost() ? null : await fetchVersionInfo();
+  const targetVersion = fetchedVersion?.version ?? currentSignal?.serverVersion ?? undefined;
+  const localVersion =
+    readHtmlVersion() ??
+    currentSignal?.localVersion ??
+    defaultBrowserWindowRuntime.getLocalStorageItem(VERSION_KEY);
+
+  if (!isLocalHost()) {
+    if (targetVersion) {
+      await updateRegisteredServiceWorkers(targetVersion, { forceTeardownOnFailure: true });
+    } else {
+      await clearAppShellCaches().catch(() => undefined);
+      await unregisterServiceWorkers(() => true).catch(() => undefined);
+    }
+  }
+
+  clearBootstrapRuntimeCache();
+  clearRecoveryAttempt();
+  if (targetVersion) {
+    defaultBrowserWindowRuntime.setLocalStorageItem(VERSION_KEY, targetVersion);
+    if (localVersion && localVersion !== targetVersion) {
+      writePostDeployRecentRecordRefreshMarker({
+        fromVersion: localVersion,
+        toVersion: targetVersion,
+      });
+    }
+  }
+  defaultBrowserWindowRuntime.reload();
+  return true;
 };
 
 export const getClientBootstrapRecoveryConstants = () => ({

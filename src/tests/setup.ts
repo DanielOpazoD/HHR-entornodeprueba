@@ -374,8 +374,12 @@ const mockVersionContextValue = {
   remoteVersion: 1,
   updateReason: 'current',
   runtimeContract: null,
+  availableBuildUpdate: null,
+  isApplyingBuildUpdate: false,
   checkVersion: vi.fn(),
   checkRuntimeContract: vi.fn(),
+  dismissBuildUpdate: vi.fn(),
+  applyBuildUpdate: vi.fn().mockResolvedValue(undefined),
   forceUpdate: vi.fn(),
 };
 

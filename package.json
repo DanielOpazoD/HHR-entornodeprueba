@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "release:link-assets": "node scripts/link-previous-release-assets.mjs --cli",
     "preview": "vite preview",
     "test": "npm run test:ci:unit && npm run test:clinical-sync-simulator && npm run test:rules:ci && npm run test:storage-rules:ci && npm run test:emulator:sync:ci",
     "test:changed": "node scripts/test-changed.mjs",

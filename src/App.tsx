@@ -17,6 +17,7 @@ import {
   useLoadedAuthenticatedAppShell,
 } from '@/app-shell/bootstrap/authenticatedRoutePreloadController';
 import { VersionProvider } from '@/context/VersionContext';
+import { AppUpdateBanner } from '@/components/shared/AppUpdateBanner';
 import { VersionMismatchOverlay } from '@/components/shared/VersionMismatchOverlay';
 import {
   InitialLoadingScreen,
@@ -45,6 +46,7 @@ import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActiva
 const VersionedAppShell = ({ children }: { children: React.ReactNode }) => (
   <VersionProvider deferInitialCheck>
     <VersionMismatchOverlay />
+    <AppUpdateBanner />
     {children}
   </VersionProvider>
 );
