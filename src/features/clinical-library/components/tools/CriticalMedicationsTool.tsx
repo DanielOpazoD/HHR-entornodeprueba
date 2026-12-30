@@ -79,7 +79,12 @@ const MedicationRow: React.FC<{ medication: CriticalMedication; variant: Ampoule
 const normalizeMedicationSearch = (value: string): string =>
   foldSearchText(value).replace(/\s+/g, ' ');
 
-export const CriticalMedicationsTool: React.FC<ToolComponentProps> = ({ onBack, onClose }) => {
+export const CriticalMedicationsTool: React.FC<ToolComponentProps> = ({
+  onBack,
+  onClose,
+  backLabel,
+  closeLabel,
+}) => {
   const [variant, setVariant] = useState<AmpouleVariant>('amp5');
   const [query, setQuery] = useState('');
   const needle = normalizeMedicationSearch(query);
@@ -94,6 +99,8 @@ export const CriticalMedicationsTool: React.FC<ToolComponentProps> = ({ onBack, 
       icon={<Pill size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      backLabel={backLabel}
+      closeLabel={closeLabel}
       testId="library-tool-critical-medications"
       action={
         <button

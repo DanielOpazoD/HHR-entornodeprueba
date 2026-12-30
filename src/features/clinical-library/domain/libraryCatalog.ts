@@ -1,9 +1,11 @@
-import type {
-  LibraryCategory,
-  LibraryCategoryId,
-  LibraryDocumentEntry,
-  LibraryEntry,
-  LibraryToolEntry,
+import {
+  ICU_TOOL_IDS,
+  type LibraryCategory,
+  type LibraryCategoryId,
+  type LibraryDocumentEntry,
+  type LibraryEntry,
+  type LibraryMode,
+  type LibraryToolEntry,
 } from './libraryCatalogTypes';
 
 export const LIBRARY_CATEGORIES: readonly [LibraryCategory, ...LibraryCategory[]] = [
@@ -460,3 +462,13 @@ const TOOLS: ReadonlyArray<LibraryToolEntry> = [
 ];
 
 export const CLINICAL_LIBRARY_ENTRIES: ReadonlyArray<LibraryEntry> = [...DOCUMENTS, ...TOOLS];
+
+const ICU_TOOL_ID_SET: ReadonlySet<string> = new Set(ICU_TOOL_IDS);
+
+export const isIcuEntry = (entry: LibraryEntry): boolean =>
+  entry.kind === 'tool' && ICU_TOOL_ID_SET.has(entry.id);
+
+export const getLibraryEntriesForMode = (mode: LibraryMode): ReadonlyArray<LibraryEntry> =>
+  CLINICAL_LIBRARY_ENTRIES.filter(entry =>
+    mode === 'icu' ? isIcuEntry(entry) : !isIcuEntry(entry)
+  );

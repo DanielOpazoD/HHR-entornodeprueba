@@ -2,7 +2,7 @@ import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { DATE_STRIP_TRAILING_ACTION_BASE_CLASS } from '@/shared/ui/dateStripQuickActionStyles';
-import type { LibraryPatientOption } from '../domain/libraryCatalogTypes';
+import type { LibraryMode, LibraryPatientOption } from '../domain/libraryCatalogTypes';
 
 const ClinicalLibraryDrawer = lazyWithRetry(() =>
   import('../public').then(module => ({ default: module.ClinicalLibraryDrawer }))
@@ -11,6 +11,7 @@ const ClinicalLibraryDrawer = lazyWithRetry(() =>
 export const CLINICAL_LIBRARY_QUICK_ACTION_TITLE = 'Documentos y herramientas clínicas';
 
 interface ClinicalLibraryDrawerHostProps {
+  mode?: LibraryMode;
   isOpen: boolean;
   patients?: ReadonlyArray<LibraryPatientOption>;
   restoreSignal?: number;
@@ -23,6 +24,7 @@ interface ClinicalLibraryDrawerHostProps {
  * Census, CUDYR, and Handoff modules without discarding unsaved drafts.
  */
 export const ClinicalLibraryDrawerHost: React.FC<ClinicalLibraryDrawerHostProps> = ({
+  mode = 'documents',
   isOpen,
   patients,
   restoreSignal = 0,
@@ -33,8 +35,9 @@ export const ClinicalLibraryDrawerHost: React.FC<ClinicalLibraryDrawerHostProps>
   return (
     <Suspense fallback={null}>
       <ClinicalLibraryDrawer
+        mode={mode}
         onClose={onClose}
-        patients={patients}
+        patients={mode === 'icu' ? undefined : patients}
         restoreSignal={restoreSignal}
         onMinimizedChange={onMinimizedChange}
       />

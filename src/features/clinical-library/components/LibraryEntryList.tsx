@@ -42,6 +42,8 @@ interface LibraryEntryListProps {
   entries: ReadonlyArray<LibraryEntry>;
   category: LibraryCategoryFilter;
   query: string;
+  flat?: boolean;
+  emptyMessage?: string;
   onOpenTool: (id: LibraryToolId) => void;
   onPrintDocument: (entry: LibraryDocumentEntry) => void;
   onFillDocument?: (entry: LibraryDocumentEntry) => void;
@@ -51,11 +53,38 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
   entries,
   category,
   query,
+  flat = false,
+  emptyMessage = 'No hay documentos disponibles.',
   onOpenTool,
   onPrintDocument,
   onFillDocument,
 }) => {
   const trimmedQuery = query.trim();
+  if (flat) {
+    if (entries.length === 0) {
+      return (
+        <p className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-[13px] leading-relaxed text-slate-500">
+          {emptyMessage}
+        </p>
+      );
+    }
+    return (
+      <ul className="space-y-0.5">
+        {entries.map(entry =>
+          entry.kind === 'tool' ? (
+            <LibraryToolRow key={entry.id} entry={entry} onOpen={onOpenTool} />
+          ) : (
+            <LibraryDocumentCard
+              key={entry.id}
+              entry={entry}
+              onPrint={onPrintDocument}
+              onFill={onFillDocument}
+            />
+          )
+        )}
+      </ul>
+    );
+  }
   const groups = groupLibraryEntriesByCategory(
     entries,
     category === 'all' ? LIBRARY_CATEGORY_IDS : [category]
@@ -66,7 +95,7 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
   if (visibleGroups.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-[13px] leading-relaxed text-slate-500">
-        {trimmedQuery ? `Sin resultados para «${trimmedQuery}»` : 'No hay documentos disponibles.'}
+        {trimmedQuery ? `Sin resultados para «${trimmedQuery}»` : emptyMessage}
       </p>
     );
   }

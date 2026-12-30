@@ -137,4 +137,32 @@ describe('NavbarMenu', () => {
 
     expect(defaultProps.setModule).toHaveBeenCalledWith('CONFIGURATION');
   });
+
+  it('exposes Calculadoras y apoyo UCI for viewer users when onOpenIcu is provided', () => {
+    mockRole = 'viewer';
+    const onOpenIcu = vi.fn();
+    render(<NavbarMenu {...defaultProps} visibleModules={['CENSUS']} onOpenIcu={onOpenIcu} />);
+    openMenu();
+
+    const icuButton = screen.getByRole('button', { name: 'Calculadoras y apoyo UCI' });
+    expect(icuButton).toBeInTheDocument();
+    expect(document.querySelector('.h-px')).toBeNull();
+    fireEvent.click(icuButton);
+
+    expect(onOpenIcu).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('button', { name: 'Calculadoras y apoyo UCI' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('places a divider between admin modules and Calculadoras y apoyo UCI', () => {
+    mockRole = 'admin';
+    const onOpenIcu = vi.fn();
+    render(<NavbarMenu {...defaultProps} onOpenIcu={onOpenIcu} />);
+    openMenu();
+
+    expect(document.querySelector('.h-px')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Calculadoras y apoyo UCI' }));
+    expect(onOpenIcu).toHaveBeenCalledTimes(1);
+  });
 });

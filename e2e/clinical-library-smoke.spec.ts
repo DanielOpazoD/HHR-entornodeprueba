@@ -192,31 +192,8 @@ test.describe('Clinical library (preview build)', () => {
     expect(pdfResponse.status()).toBe(200);
     expect(pdfResponse.headers()['content-type']).toContain('pdf');
 
-    await drawer.getByTestId('library-tool-infusion').click();
-    await expect(drawer.getByTestId('library-tool-infusion')).toBeVisible();
-    await expect(drawer.locator('label').filter({ hasText: /^Peso$/ })).toHaveCSS(
-      'font-size',
-      '12px'
-    );
-    await drawer.getByLabel('Peso').fill('70');
-    await drawer.getByLabel('Dosis indicada').fill('0,1');
-    await expect(drawer.getByTestId('infusion-result')).toContainText('26,3');
-    await expect(drawer.getByTestId('infusion-range')).toHaveAttribute('data-assessment', 'within');
-    await capture(page, '04-infusion-noradrenalina');
-
-    await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
-    await drawer.getByTestId('library-tool-dosing').click();
-    await drawer.getByLabel('Edad').fill('60');
-    await drawer.getByLabel('Peso real').fill('70');
-    await drawer.getByLabel('Talla').fill('170');
-    await drawer.getByLabel('Creatinina').fill('1');
-    await drawer.getByLabel('Dosis por kilo').fill('1,5');
-    await expect(drawer.getByTestId('dosing-clearance')).toContainText('78');
-    await expect(drawer.getByTestId('dosing-total')).toContainText('105');
-    await capture(page, '05-dosing');
-
-    // Carátula de traslado prellenada con el paciente del censo; la impresión se captura sin abrir pestañas.
-    await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+    // Carátula de traslado permanece en Documentos y se prellena con el paciente del censo.
+    await expect(drawer.getByTestId('library-tool-infusion')).toHaveCount(0);
     await drawer.getByTestId('library-tool-transfer-cover').click();
     await page.evaluate(() => {
       const runtimeWindow = window as Window & { __hhrPrintedHtml?: string };
@@ -251,28 +228,80 @@ test.describe('Clinical library (preview build)', () => {
     expect(printedHtml).toContain('Fecha de ingreso a Hospital Hanga Roa');
     expect(printedHtml).toContain('29-03-2026');
 
+    // Minimizar la carátula y abrir UCI debe dejar clickeable el dock flotante sobre el panel UCI.
+    await drawer.getByTestId('clinical-library-minimize').click();
+    const dock = page.getByTestId('clinical-library-minimized-dock');
+    await expect(dock).toBeVisible();
+    const brandTrigger = page.getByTestId('navbar-brand-trigger');
+    await brandTrigger.click();
+    await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
+    const icuDrawer = page.getByTestId('clinical-icu-drawer');
+    await expect(icuDrawer).toBeVisible();
+    await dock.getByRole('button', { name: /Restaurar/i }).click();
+    await expect(icuDrawer).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByLabel('Nombre y apellidos')).toHaveValue(SEEDED_PATIENT_NAME);
+
     await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
     await drawer.getByRole('button', { name: 'Salir y descartar' }).click();
-    await drawer.getByTestId('library-tool-critical-medications').click();
-    await expect(drawer.getByTestId('critical-medication-dopamina')).toContainText('250 mg/5 mL');
-    await capture(page, '09-critical-medications');
-
-    await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
-    await drawer.getByTestId('library-tool-scores').click();
-    await drawer.getByRole('button', { name: 'Glasgow' }).click();
-    await drawer.getByLabel(/^Espontánea/).check();
-    await drawer.getByLabel(/^Orientado/).check();
-    await drawer.getByLabel(/^Obedece órdenes/).check();
-    await expect(drawer.getByTestId('score-result')).toHaveAttribute('data-band', 'Leve');
-    await capture(page, '06-scores-glasgow');
-
-    // Dentro de una herramienta, Escape vuelve a la lista; en la lista, cierra el panel.
-    await page.keyboard.press('Escape');
-    await expect(drawer.getByRole('searchbox')).toBeVisible();
-    await expect(drawer.getByTestId('library-tool-scores')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
+
+    // Calculadoras y apoyo UCI se abren de forma independiente desde el menú del logo Hospital Hanga Roa.
+    await brandTrigger.click();
+    await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
+    await expect(icuDrawer).toBeVisible();
+    await expect(icuDrawer.getByRole('searchbox')).toHaveCount(0);
+
+    await icuDrawer.getByTestId('library-tool-infusion').click();
+    await expect(icuDrawer.getByTestId('library-tool-infusion')).toBeVisible();
+    await expect(icuDrawer.locator('label').filter({ hasText: /^Peso$/ })).toHaveCSS(
+      'font-size',
+      '12px'
+    );
+    await icuDrawer.getByLabel('Peso').fill('70');
+    await icuDrawer.getByLabel('Dosis indicada').fill('0,1');
+    await expect(icuDrawer.getByTestId('infusion-result')).toContainText('26,3');
+    await expect(icuDrawer.getByTestId('infusion-range')).toHaveAttribute(
+      'data-assessment',
+      'within'
+    );
+    await capture(page, '04-infusion-noradrenalina');
+
+    await icuDrawer.getByRole('button', { name: 'Volver a calculadoras' }).click();
+    await icuDrawer.getByTestId('library-tool-dosing').click();
+    await icuDrawer.getByLabel('Edad').fill('60');
+    await icuDrawer.getByLabel('Peso real').fill('70');
+    await icuDrawer.getByLabel('Talla').fill('170');
+    await icuDrawer.getByLabel('Creatinina').fill('1');
+    await icuDrawer.getByLabel('Dosis por kilo').fill('1,5');
+    await expect(icuDrawer.getByTestId('dosing-clearance')).toContainText('78');
+    await expect(icuDrawer.getByTestId('dosing-total')).toContainText('105');
+    await capture(page, '05-dosing');
+
+    await icuDrawer.getByRole('button', { name: 'Volver a calculadoras' }).click();
+    await icuDrawer.getByTestId('library-tool-critical-medications').click();
+    await expect(icuDrawer.getByTestId('critical-medication-dopamina')).toContainText(
+      '250 mg/5 mL'
+    );
+    await capture(page, '09-critical-medications');
+
+    await icuDrawer.getByRole('button', { name: 'Volver a calculadoras' }).click();
+    await icuDrawer.getByTestId('library-tool-scores').click();
+    await icuDrawer.getByRole('button', { name: 'Glasgow' }).click();
+    await icuDrawer.getByLabel(/^Espontánea/).check();
+    await icuDrawer.getByLabel(/^Orientado/).check();
+    await icuDrawer.getByLabel(/^Obedece órdenes/).check();
+    await expect(icuDrawer.getByTestId('score-result')).toHaveAttribute('data-band', 'Leve');
+    await capture(page, '06-scores-glasgow');
+
+    // Dentro de una calculadora UCI, Escape vuelve a la lista; en la lista, cierra el panel y devuelve el foco.
+    await page.keyboard.press('Escape');
+    await expect(icuDrawer.getByTestId('library-tool-scores')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(icuDrawer).toHaveCount(0);
+    await expect(brandTrigger).toBeFocused();
 
     // Pantalla angosta: el botón conserva su nombre y el panel ocupa el ancho útil.
     await page.setViewportSize({ width: 375, height: 812 });

@@ -41,6 +41,8 @@ interface AppContentProps {
   onPrefetchModule?: (module: ModuleType) => void;
   /** Warms a hovered/focused calendar day from local IndexedDB before click. */
   onPrefetchDay?: (date: string) => void;
+  /** Opens the separated Calculadoras y apoyo UCI drawer from the brand menu. */
+  onOpenIcu?: () => void;
   /** Allows secondary shell overlays to yield to initial census paint. */
   secondaryStartupReady?: boolean;
   /** Allows remote-backed secondary subsystems (reminders, backup archive probe) to yield to opening census remote confirmation. */
@@ -104,6 +106,7 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   loadReminderCenterProvider,
   onPrefetchModule,
   onPrefetchDay,
+  onOpenIcu,
   secondaryStartupReady = true,
   postRemoteStartupReady = secondaryStartupReady,
 }) {
@@ -157,6 +160,7 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
           renderReminderBadge={renderReminderBadge}
           onPrefetchModule={onPrefetchModule}
           onPrefetchDay={onPrefetchDay}
+          onOpenIcu={onOpenIcu}
         />
         {secondaryStartupReady ? (
           <ErrorBoundary fallback={null}>

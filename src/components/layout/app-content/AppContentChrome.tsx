@@ -51,6 +51,7 @@ export interface AppContentChromeProps {
   renderReminderBadge?: () => React.ReactNode;
   onPrefetchModule?: (module: ModuleType) => void;
   onPrefetchDay?: (date: string) => void;
+  onOpenIcu?: () => void;
 }
 
 export const AppContentChrome: React.FC<AppContentChromeProps> = ({
@@ -63,6 +64,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   renderReminderBadge,
   onPrefetchModule,
   onPrefetchDay,
+  onOpenIcu,
 }) => {
   usePatientSearchShortcut(ui.patientSearchModal.toggle);
   const { auth } = runtime;
@@ -83,6 +85,7 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
       <Navbar
         {...navbarProps}
         onPrefetchModule={onPrefetchModule}
+        onOpenIcu={onOpenIcu}
         renderReminderBadge={renderReminderBadge}
       />
 

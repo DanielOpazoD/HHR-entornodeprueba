@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { ChevronDown, FileImage, FileUp, QrCode } from 'lucide-react';
+import { Activity, ChevronDown, FileImage, FileUp, QrCode } from 'lucide-react';
 import clsx from 'clsx';
 import { ModuleType, NavItemConfig } from '@/constants/navigationConfig';
 import { useSystemItems } from '@/hooks/useNavbarNavigation';
@@ -22,6 +22,7 @@ interface NavbarMenuProps {
   setModule: (mod: ModuleType) => void;
   visibleModules: readonly ModuleType[];
   onPrefetchModule?: (mod: ModuleType) => void;
+  onOpenIcu?: () => void;
 }
 
 export const NavbarMenu: React.FC<NavbarMenuProps> = ({
@@ -29,6 +30,7 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
   setModule,
   visibleModules,
   onPrefetchModule,
+  onOpenIcu,
 }) => {
   const { isOpen, menuRef, triggerRef, panelId, toggle, close, onKeyDown, onBlur } =
     useNavbarDisclosure(currentModule);
@@ -38,7 +40,8 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
 
   const systemItems = useSystemItems(visibleModules);
   const hasPrescriptionLinks = canSeePrescriptionsVisor || canSeePrescriptionsConfig;
-  const hasMenuItems = systemItems.length > 0 || hasPrescriptionLinks;
+  const hasClinicalShortcuts = Boolean(onOpenIcu) || hasPrescriptionLinks;
+  const hasMenuItems = systemItems.length > 0 || hasClinicalShortcuts;
 
   const handleItemClick = (item: NavItemConfig) => {
     if (item.actionType === 'MODULE_CHANGE' && item.module) {
@@ -56,6 +59,7 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
       <button
         ref={triggerRef}
         type="button"
+        data-testid="navbar-brand-trigger"
         onClick={hasMenuItems ? toggle : undefined}
         aria-controls={isOpen && hasMenuItems ? panelId : undefined}
         aria-expanded={hasMenuItems ? isOpen : undefined}
@@ -102,9 +106,19 @@ export const NavbarMenu: React.FC<NavbarMenuProps> = ({
                 }
               />
             ))}
-            {hasPrescriptionLinks && (
+            {hasClinicalShortcuts && (
               <>
                 {systemItems.length > 0 && <div className="mx-2.5 my-1 h-px bg-slate-200" />}
+                {onOpenIcu && (
+                  <NavbarMenuItem
+                    icon={Activity}
+                    label="Calculadoras y apoyo UCI"
+                    onClick={() => {
+                      close();
+                      onOpenIcu();
+                    }}
+                  />
+                )}
                 {canSeePrescriptionsVisor && (
                   <NavbarMenuItem
                     icon={FileUp}

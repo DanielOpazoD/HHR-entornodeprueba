@@ -190,6 +190,82 @@ describe('Clinical form minimize dock and signature preview sizing', () => {
     expect(nameInput).toHaveValue('BORRADOR PERSISTENTE');
   });
 
+  it('preserves a minimized MEDIF draft when opening and closing Calculadoras y apoyo UCI', async () => {
+    const DualDrawerHarness = () => {
+      const [docsOpen, setDocsOpen] = useState(false);
+      const [docsMinimized, setDocsMinimized] = useState(false);
+      const [docsRestoreSignal, setDocsRestoreSignal] = useState(0);
+      const [icuOpen, setIcuOpen] = useState(false);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setIcuOpen(false);
+              if (docsOpen && docsMinimized) setDocsRestoreSignal(n => n + 1);
+              else setDocsOpen(true);
+            }}
+          >
+            Abrir Documentos
+          </button>
+          <button type="button" onClick={() => setIcuOpen(true)}>
+            Abrir UCI
+          </button>
+          <ClinicalLibraryDrawerHost
+            mode="documents"
+            isOpen={docsOpen}
+            restoreSignal={docsRestoreSignal}
+            onClose={() => {
+              setDocsOpen(false);
+              setDocsMinimized(false);
+            }}
+            onMinimizedChange={minimized => {
+              setDocsMinimized(minimized);
+              if (!minimized) setIcuOpen(false);
+            }}
+          />
+          <ClinicalLibraryDrawerHost
+            mode="icu"
+            isOpen={icuOpen}
+            onClose={() => setIcuOpen(false)}
+          />
+        </>
+      );
+    };
+
+    render(<DualDrawerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Documentos' }));
+    fireEvent.click(
+      within(await screen.findByTestId('library-document-medif-latam')).getByRole('button', {
+        name: /Completar/i,
+      })
+    );
+    const medifEditor = await screen.findByTestId('library-tool-medif', {}, { timeout: 5000 });
+    const nameInput = within(medifEditor).getByLabelText('Nombre completo');
+    fireEvent.change(nameInput, { target: { value: 'BORRADOR CON UCI' } });
+    fireEvent.click(within(medifEditor).getByTestId('clinical-library-minimize'));
+
+    // Open UCI while MEDIF stays minimized in the dock.
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir UCI' }));
+    const icuDrawer = await screen.findByTestId('clinical-icu-drawer');
+    expect(icuDrawer).toBeVisible();
+    const dock = screen.getByTestId('clinical-library-minimized-dock');
+    expect(dock).toBeVisible();
+    const tray = document.getElementById('hhr-minimized-forms-tray');
+    expect(tray).not.toBeNull();
+    expect(Number(tray!.style.zIndex)).toBeGreaterThan(Number(icuDrawer.style.zIndex));
+
+    // Restoring MEDIF from the dock closes UCI automatically and preserves the draft.
+    fireEvent.click(
+      within(dock).getByRole('button', {
+        name: /Restaurar/i,
+      })
+    );
+    expect(screen.queryByTestId('clinical-icu-drawer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('clinical-library-drawer')).not.toHaveAttribute('hidden');
+    expect(nameInput).toHaveValue('BORRADOR CON UCI');
+  });
+
   it('constrains signature and stamp preview images to compact thumbnail bounds', () => {
     const signature: DocumentSignatureSelection = {
       uid: 'user-1',
