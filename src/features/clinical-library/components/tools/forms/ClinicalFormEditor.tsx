@@ -38,6 +38,7 @@ export interface ClinicalFormEditorProps {
   formId: ClinicalFormId;
   onFormChange: (id: ClinicalFormId) => void;
   patients: ReadonlyArray<ClinicalFormPatientOption>;
+  hiddenEntryIds?: ReadonlyArray<string>;
   onBack: () => void;
   onClose: () => void;
   onMinimize?: () => void;
@@ -50,10 +51,13 @@ export interface ClinicalFormEditorProps {
   exportDirty?: boolean;
 }
 
+const NO_HIDDEN_ENTRIES: ReadonlyArray<string> = [];
+
 export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
   formId,
   onFormChange,
   patients,
+  hiddenEntryIds = NO_HIDDEN_ENTRIES,
   onBack,
   onClose,
   onMinimize,
@@ -66,7 +70,19 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
   exportDirty = false,
 }) => {
   const form = getClinicalForm(formId);
-  const draft = useClinicalFormDraft(formId, patients, onFormChange);
+  const hiddenEntryIdSet = useMemo(() => new Set(hiddenEntryIds), [hiddenEntryIds]);
+  const visiblePatientForms = useMemo(
+    () =>
+      PATIENT_CLINICAL_FORMS.filter(item => item.id === formId || !hiddenEntryIdSet.has(item.id)),
+    [formId, hiddenEntryIdSet]
+  );
+  const draft = useClinicalFormDraft(
+    formId,
+    patients,
+    onFormChange,
+    undefined,
+    id => !hiddenEntryIdSet.has(id)
+  );
   const patientId = String(draft.values.paciente_rut || '');
   const annexContext = JSON.stringify([
     draft.source?.key,
@@ -183,7 +199,7 @@ export const ClinicalFormEditor: React.FC<ClinicalFormEditorProps> = ({
                     setQuery('');
                   }}
                 >
-                  {PATIENT_CLINICAL_FORMS.map(item => (
+                  {visiblePatientForms.map(item => (
                     <option key={item.id} value={item.id}>
                       {item.title}
                     </option>

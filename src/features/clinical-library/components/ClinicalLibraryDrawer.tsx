@@ -18,6 +18,11 @@ import {
   LIBRARY_CATEGORIES,
   getLibraryEntriesForMode,
 } from '../domain/libraryCatalog';
+import {
+  filterVisibleLibraryEntries,
+  isLibraryEntryVisible,
+  type ClinicalLibraryVisibilitySnapshot,
+} from '../domain/libraryVisibility';
 import type {
   LibraryDocumentEntry,
   LibraryMode,
@@ -25,6 +30,7 @@ import type {
   LibraryToolId,
 } from '../domain/libraryCatalogTypes';
 import { filterLibraryEntries, type LibraryCategoryFilter } from '../domain/librarySearch';
+import { useLibraryVisibility } from '../hooks/useLibraryVisibility';
 import { printLibraryDocument } from '../services/libraryDocumentActions';
 import { LibraryEntryList } from './LibraryEntryList';
 import {
@@ -101,33 +107,100 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const [category, setCategory] = useState<LibraryCategoryFilter>('all');
   const [activeToolId, setActiveToolId] = useState<LibraryToolId | null>(initialToolId);
   const [activeFormId, setActiveFormId] = useState<ClinicalFormId | null>(null);
+  const [evictionNotice, setEvictionNotice] = useState<string | null>(null);
+  const medifDirtyRef = useRef(medifDirty);
+  const activeToolIdRef = useRef(activeToolId);
+  const activeFormIdRef = useRef(activeFormId);
+  const activeToolBlockedRef = useRef(false);
+  const activeFormBlockedRef = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const titleId = useId();
-  const isGlycemiaTool = activeToolId === 'registro-glicemia';
-  const isPharmacyTool = activeToolId === 'pharmacy-return' || activeToolId === 'pharmacy-disposal';
+
+  const handleRemoteVisibility = useCallback((nextSnapshot: ClinicalLibraryVisibilitySnapshot) => {
+    if (medifDirtyRef.current) return;
+    const currentTool = activeToolIdRef.current;
+    const currentForm = activeFormIdRef.current;
+    if (
+      activeToolBlockedRef.current ||
+      (currentTool && !isLibraryEntryVisible(currentTool, nextSnapshot))
+    ) {
+      setActiveToolId(null);
+      if (currentTool && !isLibraryEntryVisible(currentTool, nextSnapshot)) {
+        setEvictionNotice('El elemento abierto fue ocultado por administración.');
+      }
+    }
+    if (
+      activeFormBlockedRef.current ||
+      (currentForm && !isLibraryEntryVisible(currentForm, nextSnapshot))
+    ) {
+      setActiveFormId(null);
+      if (currentForm && !isLibraryEntryVisible(currentForm, nextSnapshot)) {
+        setEvictionNotice('El formulario abierto fue ocultado por administración.');
+      }
+    }
+  }, []);
+
   const isMinimized =
     !isIcuMode &&
     minimizedAtSignal !== null &&
     minimizedAtSignal === restoreSignal &&
     Boolean(activeToolId || activeFormId);
 
-  const modeEntries = useMemo(() => getLibraryEntriesForMode(mode), [mode]);
-  const filtered = useMemo(
-    () => (isIcuMode ? modeEntries : filterLibraryEntries(modeEntries, { query, category })),
-    [isIcuMode, modeEntries, query, category]
+  const libraryVisibility = useLibraryVisibility({
+    enabled: !isMinimized,
+    onRemoteSnapshot: handleRemoteVisibility,
+  });
+
+  const activeToolBlocked = Boolean(
+    activeToolId && !medifDirty && !isLibraryEntryVisible(activeToolId, libraryVisibility.snapshot)
   );
+  const activeFormBlocked = Boolean(
+    activeFormId && !medifDirty && !isLibraryEntryVisible(activeFormId, libraryVisibility.snapshot)
+  );
+
+  useEffect(() => {
+    medifDirtyRef.current = medifDirty;
+    activeToolIdRef.current = activeToolId;
+    activeFormIdRef.current = activeFormId;
+    activeToolBlockedRef.current = activeToolBlocked;
+    activeFormBlockedRef.current = activeFormBlocked;
+  }, [activeFormBlocked, activeFormId, activeToolBlocked, activeToolId, medifDirty]);
+  const effectiveActiveToolId = activeToolBlocked ? null : activeToolId;
+  const effectiveActiveFormId = activeFormBlocked ? null : activeFormId;
+  const isGlycemiaTool = effectiveActiveToolId === 'registro-glicemia';
+  const isPharmacyTool =
+    effectiveActiveToolId === 'pharmacy-return' || effectiveActiveToolId === 'pharmacy-disposal';
+
+  const modeEntries = useMemo(() => getLibraryEntriesForMode(mode), [mode]);
+  const visibleModeEntries = useMemo(
+    () => filterVisibleLibraryEntries(modeEntries, libraryVisibility.snapshot),
+    [libraryVisibility.snapshot, modeEntries]
+  );
+  const filtered = useMemo(
+    () =>
+      isIcuMode
+        ? visibleModeEntries
+        : filterLibraryEntries(visibleModeEntries, { query, category }),
+    [isIcuMode, visibleModeEntries, query, category]
+  );
+  const bannerNotice =
+    evictionNotice ??
+    (activeToolBlocked || activeFormBlocked
+      ? 'El elemento solicitado está oculto por administración.'
+      : null) ??
+    libraryVisibility.notice;
 
   // Escape y clic fuera retroceden un paso. Formularios con datos confirman antes de descartar.
   const requestExit = useCallback(
     (target: 'back' | 'close') => {
       if (
-        (activeToolId === 'medif' ||
-          activeToolId === 'clinical-checklists' ||
-          activeToolId === 'transfer-cover' ||
+        (effectiveActiveToolId === 'medif' ||
+          effectiveActiveToolId === 'clinical-checklists' ||
+          effectiveActiveToolId === 'transfer-cover' ||
           isPharmacyTool ||
           isGlycemiaTool ||
-          activeFormId) &&
+          effectiveActiveFormId) &&
         medifDirty
       ) {
         previousFocus.current = document.activeElement as HTMLElement | null;
@@ -139,12 +212,19 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         setActiveFormId(null);
       } else onClose();
     },
-    [activeToolId, isPharmacyTool, isGlycemiaTool, activeFormId, medifDirty, onClose]
+    [
+      effectiveActiveToolId,
+      isPharmacyTool,
+      isGlycemiaTool,
+      effectiveActiveFormId,
+      medifDirty,
+      onClose,
+    ]
   );
 
   const dismiss = useCallback(() => {
-    requestExit(activeToolId || activeFormId ? 'back' : 'close');
-  }, [activeToolId, activeFormId, requestExit]);
+    requestExit(effectiveActiveToolId || effectiveActiveFormId ? 'back' : 'close');
+  }, [effectiveActiveToolId, effectiveActiveFormId, requestExit]);
 
   const cancelExit = (): void => {
     setPendingExit(null);
@@ -202,13 +282,13 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   }, [requestExit]);
 
   const minimizedTitle = useMemo(() => {
-    const lookupId = activeFormId ?? activeToolId;
+    const lookupId = effectiveActiveFormId ?? effectiveActiveToolId;
     if (!lookupId) return 'Formulario clínico';
     const match = CLINICAL_LIBRARY_ENTRIES.find(entry =>
       entry.kind === 'tool' ? entry.id === lookupId : entry.editorId === lookupId
     );
     return match?.title ?? 'Formulario clínico';
-  }, [activeFormId, activeToolId]);
+  }, [effectiveActiveFormId, effectiveActiveToolId]);
 
   useEffect(() => {
     openerFocusRef.current = document.activeElement as HTMLElement | null;
@@ -229,15 +309,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
 
   useEffect(() => {
     if (isMinimized) return;
-    (activeToolId || activeFormId || isIcuMode ? drawerRef.current : searchRef.current)?.focus();
-  }, [activeToolId, activeFormId, isIcuMode, isMinimized]);
+    (effectiveActiveToolId || effectiveActiveFormId || isIcuMode
+      ? drawerRef.current
+      : searchRef.current
+    )?.focus();
+  }, [effectiveActiveToolId, effectiveActiveFormId, isIcuMode, isMinimized]);
 
-  const activeTool = activeToolId ? TOOL_REGISTRY[activeToolId] : null;
+  const activeTool = effectiveActiveToolId ? TOOL_REGISTRY[effectiveActiveToolId] : null;
   const ExitConfirmation = isPharmacyTool
     ? PharmacyExitConfirmation
     : isGlycemiaTool
       ? GlycemiaExitConfirmation
-      : activeFormId
+      : effectiveActiveFormId
         ? ClinicalFormExitConfirmation
         : LibraryExitConfirmation;
   const chips: ReadonlyArray<{ id: LibraryCategoryFilter; label: string }> = [
@@ -279,7 +362,10 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         className={clsx(
           'fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none',
           isMinimized && 'hidden',
-          activeToolId === 'medif' || isPharmacyTool || isGlycemiaTool || activeFormId
+          effectiveActiveToolId === 'medif' ||
+            isPharmacyTool ||
+            isGlycemiaTool ||
+            effectiveActiveFormId
             ? 'w-[1180px]'
             : 'w-[500px]'
         )}
@@ -302,22 +388,22 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           >
             <ExitConfirmation
               title={
-                activeToolId === 'clinical-checklists'
+                effectiveActiveToolId === 'clinical-checklists'
                   ? '¿Salir de la plantilla?'
-                  : activeToolId === 'transfer-cover'
+                  : effectiveActiveToolId === 'transfer-cover'
                     ? '¿Salir de la carátula de traslado?'
                     : isPharmacyTool
                       ? '¿Salir del acta de farmacia?'
                       : isGlycemiaTool
                         ? '¿Salir de la planilla de glicemia?'
-                        : activeFormId
+                        : effectiveActiveFormId
                           ? '¿Salir del formulario?'
                           : undefined
               }
               message={
-                activeToolId === 'clinical-checklists'
+                effectiveActiveToolId === 'clinical-checklists'
                   ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
-                  : activeToolId === 'transfer-cover'
+                  : effectiveActiveToolId === 'transfer-cover'
                     ? 'Los datos ingresados en esta carátula se descartarán. Puedes imprimirla antes de salir.'
                     : isPharmacyTool
                       ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
@@ -338,7 +424,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
             />
           </React.Suspense>
         )}
-        {!activeTool && !activeFormId && (
+        {!activeTool && !effectiveActiveFormId && (
           <header className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-3">
             <div className="flex items-center gap-2">
               <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-medical-50 text-medical-700">
@@ -430,9 +516,9 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           inert={Boolean(pendingExit)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
         >
-          {activeFormId ? (
+          {effectiveActiveFormId ? (
             <ErrorBoundary
-              resetKeys={[activeFormId]}
+              resetKeys={[effectiveActiveFormId]}
               fallbackRender={({ resetErrorBoundary }) => (
                 <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <p className="text-sm font-medium text-slate-700">
@@ -468,8 +554,12 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 }
               >
                 <ClinicalFormTool
-                  formId={activeFormId}
-                  onFormChange={setActiveFormId}
+                  formId={effectiveActiveFormId}
+                  hiddenEntryIds={libraryVisibility.snapshot.hiddenEntryIds}
+                  onFormChange={nextFormId => {
+                    if (!isLibraryEntryVisible(nextFormId, libraryVisibility.snapshot)) return;
+                    setActiveFormId(nextFormId);
+                  }}
                   onBack={() => requestExit('back')}
                   onClose={() => requestExit('close')}
                   onMinimize={minimizeActiveView}
@@ -479,7 +569,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
             </ErrorBoundary>
           ) : activeTool ? (
             <ErrorBoundary
-              resetKeys={[activeToolId]}
+              resetKeys={[effectiveActiveToolId]}
               fallbackRender={({ resetErrorBoundary }) => (
                 <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <p className="text-sm font-medium text-slate-700">
@@ -521,35 +611,56 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                   backLabel={toolBackLabel}
                   closeLabel={closeAriaLabel}
                   patients={isIcuMode ? NO_PATIENTS : patients}
+                  hiddenScoreIds={libraryVisibility.snapshot.hiddenScoreIds}
                   onDirtyChange={setMedifDirty}
                 />
               </React.Suspense>
             </ErrorBoundary>
           ) : (
-            <LibraryEntryList
-              entries={filtered}
-              category={category}
-              query={isIcuMode ? '' : query}
-              flat={isIcuMode}
-              emptyMessage={
-                isIcuMode
-                  ? 'No hay calculadoras o herramientas visibles.'
-                  : 'No hay documentos disponibles.'
-              }
-              onOpenTool={setActiveToolId}
-              onPrintDocument={documentActions.print}
-              onFillDocument={entry => {
-                setMedifDirty(false);
-                if (entry.editorId === 'medif') setActiveToolId('medif');
-                else if (
-                  entry.editorId === 'pharmacy-return' ||
-                  entry.editorId === 'pharmacy-disposal' ||
-                  entry.editorId === 'registro-glicemia'
-                )
-                  setActiveToolId(entry.editorId);
-                else if (entry.editorId) setActiveFormId(entry.editorId);
-              }}
-            />
+            <>
+              {bannerNotice && (
+                <p
+                  role="status"
+                  data-testid="clinical-library-visibility-notice"
+                  className="mb-2.5 rounded-md border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-xs leading-snug text-amber-900"
+                >
+                  {bannerNotice}
+                </p>
+              )}
+              <LibraryEntryList
+                entries={filtered}
+                category={category}
+                query={isIcuMode ? '' : query}
+                flat={isIcuMode}
+                emptyMessage={
+                  isIcuMode
+                    ? 'No hay calculadoras o herramientas visibles.'
+                    : 'No hay documentos disponibles.'
+                }
+                onOpenTool={toolId => {
+                  if (!isLibraryEntryVisible(toolId, libraryVisibility.snapshot)) return;
+                  setEvictionNotice(null);
+                  setActiveToolId(toolId);
+                }}
+                onPrintDocument={entry => {
+                  if (!isLibraryEntryVisible(entry.id, libraryVisibility.snapshot)) return;
+                  documentActions.print(entry);
+                }}
+                onFillDocument={entry => {
+                  if (!isLibraryEntryVisible(entry.id, libraryVisibility.snapshot)) return;
+                  setEvictionNotice(null);
+                  setMedifDirty(false);
+                  if (entry.editorId === 'medif') setActiveToolId('medif');
+                  else if (
+                    entry.editorId === 'pharmacy-return' ||
+                    entry.editorId === 'pharmacy-disposal' ||
+                    entry.editorId === 'registro-glicemia'
+                  )
+                    setActiveToolId(entry.editorId);
+                  else if (entry.editorId) setActiveFormId(entry.editorId);
+                }}
+              />
+            </>
           )}
         </div>
       </aside>

@@ -24,6 +24,7 @@ export { LibraryExitConfirmation } from '../LibraryExitConfirmation';
 type Props = Pick<ToolComponentProps, 'onBack' | 'onClose' | 'onMinimize' | 'onDirtyChange'> & {
   formId: ClinicalFormId;
   onFormChange: (id: ClinicalFormId) => void;
+  hiddenEntryIds?: ReadonlyArray<string>;
 };
 
 const NO_PATIENTS: ReadonlyArray<ClinicalFormPatientOption> = [];
@@ -93,6 +94,7 @@ const ClinicalFormSession: React.FC<
   uid,
   formId,
   onFormChange,
+  hiddenEntryIds,
   onBack,
   onClose,
   onMinimize,
@@ -123,6 +125,7 @@ const ClinicalFormSession: React.FC<
       formId={formId}
       onFormChange={onFormChange}
       patients={patients}
+      hiddenEntryIds={hiddenEntryIds}
       onBack={onBack}
       onClose={onClose}
       onMinimize={onMinimize}
