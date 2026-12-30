@@ -255,14 +255,14 @@ const verifyCensusExcelDownload = async (page: Page, testInfo: TestInfo) => {
 };
 
 const verifyUtilityMenuVisualSmoke = async (page: Page, testInfo: TestInfo) => {
-  const utilityMenuButton = page.getByTestId('navbar-utility-menu-button');
-  await expect(utilityMenuButton).toBeVisible({ timeout: 10_000 });
-  await utilityMenuButton.click();
+  const optionsTrigger = page.getByRole('button', { name: 'Más opciones del censo' });
+  await expect(optionsTrigger).toBeVisible({ timeout: 10_000 });
+  await optionsTrigger.click();
 
-  const utilityMenu = page.getByTestId('navbar-utility-menu');
-  await expect(utilityMenu).toBeVisible({ timeout: 10_000 });
-  await expect(utilityMenu.getByText('Estadísticas')).toBeVisible();
-  await expect(utilityMenu.getByText('Documentos para auditoría')).toBeVisible();
+  const optionsPanel = page.getByRole('group', { name: 'Opciones del censo' });
+  await expect(optionsPanel).toBeVisible({ timeout: 10_000 });
+  await expect(optionsPanel.getByText('Documentos para auditoría')).toBeVisible();
+  await expect(optionsPanel.getByText('Calculadoras y apoyo UCI')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await attachViewportEvidence(page, testInfo, 'clinical-release-utility-menu');
 };

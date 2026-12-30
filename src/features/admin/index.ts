@@ -10,8 +10,8 @@
  */
 
 // ── View components ─────────────────────────────────────────────────────────
+export { AdminWorkspaceLayout } from './components/AdminWorkspaceLayout';
 export { AuditView } from './components/AuditView';
-export { CommunicationsView } from './components/CommunicationsView';
 export { ConfigurationView } from './components/ConfigurationView';
 export { DataView } from './components/DataView';
 export { FunctionsTelemetryView } from './components/FunctionsTelemetryView';

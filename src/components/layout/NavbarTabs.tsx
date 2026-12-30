@@ -1,27 +1,32 @@
 /**
- * NavbarTabs - Main navigation tabs component
- * Clinical modules shown as tabs, utility modules in dropdown.
+ * NavbarTabs - Main navigation tabs component.
+ * Renders clinical tabs (Censo Diario, Entrega Turno Enfermería) and, for admin only, the single
+ * entry into the unified «Administración» workspace.
  */
 
 import React from 'react';
-import { ChevronDown, LayoutGrid, LucideIcon } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
-import { ModuleType, NavItemConfig } from '@/constants/navigationConfig';
+import { isAdminWorkspaceModule, ModuleType, NavItemConfig } from '@/constants/navigationConfig';
 import { useNavbarNavigation } from '@/hooks/useNavbarNavigation';
-import { NavbarDropdown, NavbarMenuItem } from './navbar/NavbarDropdown';
-import { useNavbarDisclosure } from './navbar/useNavbarDisclosure';
 
 const resolveIsNavbarItemActive = (
   currentModule: ModuleType,
-  itemModule: ModuleType | undefined,
-  censusViewMode: 'REGISTER' | 'ANALYTICS',
-  itemCensusMode: 'REGISTER' | 'ANALYTICS' | undefined
-): boolean =>
-  Boolean(
+  item: NavItemConfig,
+  censusViewMode: 'REGISTER' | 'ANALYTICS'
+): boolean => {
+  if (item.isAdminWorkspace) {
+    return isAdminWorkspaceModule(currentModule);
+  }
+  const itemModule = item.module;
+  return Boolean(
     itemModule &&
-    (currentModule === itemModule || (itemModule === 'CENSUS' && currentModule === 'CUDYR')) &&
-    (!itemCensusMode || censusViewMode === itemCensusMode)
+    (currentModule === itemModule ||
+      (itemModule === 'CENSUS' &&
+        (currentModule === 'CUDYR' || currentModule === 'AUDIT_DOCUMENTS'))) &&
+    (!item.censusMode || censusViewMode === item.censusMode)
   );
+};
 
 const controlInteractionClass =
   'transition-colors focus-visible:outline focus-visible:outline-2 motion-reduce:transition-none';
@@ -82,125 +87,39 @@ export const NavbarTabs: React.FC<NavbarTabsProps> = ({
   setCensusViewMode,
   onPrefetchModule,
 }) => {
-  const {
-    isOpen: isUtilityMenuOpen,
-    menuRef,
-    triggerRef: utilityTriggerRef,
-    panelId: utilityPanelId,
-    toggle,
-    close,
-    closeAndRestoreFocus,
-    onKeyDown,
-    onBlur,
-  } = useNavbarDisclosure(`${currentModule}:${censusViewMode}:${visibleModules.join(',')}`);
-
-  const { clinicalTabs, utilityItems, isUtilityActive } = useNavbarNavigation(
-    currentModule,
-    visibleModules,
-    censusViewMode
-  );
+  const { clinicalTabs } = useNavbarNavigation(currentModule, visibleModules, censusViewMode);
 
   const handleItemClick = (item: NavItemConfig) => {
-    if (item.actionType === 'MODULE_CHANGE') {
-      if (item.module) {
-        onModuleChange(item.module);
-        if (item.censusMode) setCensusViewMode(item.censusMode);
-      }
+    if (item.actionType === 'MODULE_CHANGE' && item.module) {
+      onModuleChange(item.module);
+      if (item.censusMode) setCensusViewMode(item.censusMode);
     }
-    close();
   };
 
   return (
     <div className="hhr-navbar-tabs flex min-w-0 items-center gap-1">
-      {/* Clinical Modules - Prominent tabs */}
       <div className="flex min-w-0 items-center gap-1 overflow-x-auto p-1">
         {clinicalTabs.map(item => (
           <NavTab
             key={item.id}
             label={item.label}
             icon={item.icon}
-            isActive={resolveIsNavbarItemActive(
-              currentModule,
-              item.module,
-              censusViewMode,
-              item.censusMode
-            )}
+            isActive={resolveIsNavbarItemActive(currentModule, item, censusViewMode)}
             onClick={() => handleItemClick(item)}
             onPrefetch={
               item.module && onPrefetchModule
-                ? () => onPrefetchModule(item.module as ModuleType)
+                ? () => {
+                    onPrefetchModule(item.module as ModuleType);
+                    if (item.isAdminWorkspace) {
+                      onPrefetchModule('CONFIGURATION');
+                    }
+                  }
                 : undefined
             }
             testId={`nav-tab-${item.id}`}
           />
         ))}
       </div>
-
-      {/* Utility Modules Dropdown - Subtle icon */}
-      {utilityItems.length > 0 && (
-        <div
-          className="ml-1 shrink-0 sm:relative"
-          ref={menuRef}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-        >
-          <button
-            type="button"
-            ref={utilityTriggerRef}
-            aria-expanded={isUtilityMenuOpen}
-            aria-controls={isUtilityMenuOpen ? utilityPanelId : undefined}
-            onClick={toggle}
-            aria-label="Más módulos"
-            data-testid="navbar-utility-menu-button"
-            className={clsx(
-              controlInteractionClass,
-              'hhr-nav-tab flex items-center justify-center gap-1.5 min-w-8 h-8 px-2 rounded-lg duration-200 focus-visible:outline-offset-2 focus-visible:outline-white',
-              isUtilityActive
-                ? 'bg-white/[0.16] text-white ring-1 ring-white/20 shadow-sm shadow-black/10'
-                : 'text-white/85 hover:bg-white/[0.08] hover:text-white'
-            )}
-            title="Más módulos"
-          >
-            <LayoutGrid size={16} aria-hidden="true" />
-            <span className="hidden md:inline font-medium">Más</span>
-            <ChevronDown size={14} aria-hidden="true" className="hidden md:block" />
-          </button>
-
-          {/* Dropdown Menu */}
-          {isUtilityMenuOpen && (
-            <NavbarDropdown
-              id={utilityPanelId}
-              aria-label="Módulos adicionales"
-              tabIndex={-1}
-              data-testid="navbar-utility-menu"
-              className="inset-x-3 sm:inset-x-auto sm:right-0 sm:w-56"
-            >
-              {utilityItems.map(item => (
-                <NavbarMenuItem
-                  key={item.id}
-                  label={item.label}
-                  icon={item.icon}
-                  isActive={resolveIsNavbarItemActive(
-                    currentModule,
-                    item.module,
-                    censusViewMode,
-                    item.censusMode
-                  )}
-                  onClick={() => {
-                    handleItemClick(item);
-                    closeAndRestoreFocus();
-                  }}
-                  onPrefetch={
-                    item.module && onPrefetchModule
-                      ? () => onPrefetchModule(item.module as ModuleType)
-                      : undefined
-                  }
-                />
-              ))}
-            </NavbarDropdown>
-          )}
-        </div>
-      )}
     </div>
   );
 };

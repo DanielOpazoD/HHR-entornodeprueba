@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ArrowLeft, FileDown, Grid3x3, Inbox, List, Loader2 } from 'lucide-react';
+import { ArrowLeft, FileDown, Grid3x3, Inbox, List, Loader2, QrCode } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { executeDeletePrescription } from '@/features/prescriptions/use-cases/deletePrescriptionUseCase';
 import { PrescriptionRepository } from '@/features/prescriptions/services/PrescriptionRepository';
@@ -25,8 +25,10 @@ import {
   persistMonthlyPdfOptions,
 } from '@/features/prescriptions/components/prescriptionVisorPdfOptions';
 import {
+  canConfigurePrescriptions,
   canDeletePrescriptions,
   canEditPrescriptions,
+  isAdminAppRole,
 } from '@/shared/access/operationalAccessPolicy';
 
 type VisorMode = 'list' | 'bed-grid';
@@ -234,6 +236,20 @@ export const PrescriptionVisorView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto sm:justify-end">
+            {canConfigurePrescriptions(auth.role) && (
+              <a
+                href="/admin/recetas-config"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                title={
+                  isAdminAppRole(auth.role)
+                    ? 'Configurar QR físico y PIN de carga'
+                    : 'Ver o descargar QR físico de carga'
+                }
+              >
+                <QrCode size={14} aria-hidden="true" />
+                {isAdminAppRole(auth.role) ? 'QR y PIN' : 'QR de carga'}
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setShowPdfOptions(prev => !prev)}

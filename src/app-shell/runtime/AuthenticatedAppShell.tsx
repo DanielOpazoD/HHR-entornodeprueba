@@ -184,9 +184,9 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
 
   const handleCloseIcu = React.useCallback(() => {
     setIcuOpen(false);
-    const trigger = document.querySelector<HTMLButtonElement>(
-      '[data-testid="navbar-brand-trigger"]'
-    );
+    const trigger =
+      document.querySelector<HTMLButtonElement>('[data-testid="census-options-trigger"]') ??
+      document.querySelector<HTMLButtonElement>('[data-testid="navbar-brand-trigger"]');
     trigger?.focus();
   }, []);
 

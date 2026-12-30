@@ -73,14 +73,12 @@ export const buildNavbarProps = ({
     UseUIStateReturn,
     'currentModule' | 'setCurrentModule' | 'censusViewMode' | 'setCensusViewMode'
   >;
-  runtime: Pick<AppContentRuntime, 'auth' | 'fileOps'>;
+  runtime: Pick<AppContentRuntime, 'auth'>;
 }): NavbarProps => ({
   currentModule: ui.currentModule,
   setModule: ui.setCurrentModule,
   censusViewMode: ui.censusViewMode,
   setCensusViewMode: ui.setCensusViewMode,
-  onExportCSV: runtime.fileOps.handleExportCSV,
-  onImportJSON: runtime.fileOps.handleImportJSON,
   userEmail: runtime.auth.currentUser?.email,
   onLogout: runtime.auth.signOut,
   isFirebaseConnected: runtime.auth.isFirebaseConnected,

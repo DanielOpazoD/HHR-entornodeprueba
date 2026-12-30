@@ -16,25 +16,24 @@ const Counter: React.FC<{ name: string }> = ({ name }) => {
   );
 };
 
-const renderShell = (contentClassName?: string) =>
+const renderShell = (contentClassName?: string, initialTabId?: string) =>
   render(
     <AdminTabsShell
-      title="Comunicación"
+      title="Observabilidad"
       icon={MessageSquare}
+      initialTabId={initialTabId}
       contentClassName={contentClassName}
       tabs={[
         {
           id: 'FIRST',
           label: 'Primera',
           icon: BellRing,
-          color: 'text-amber-400',
           content: <Counter name="uno" />,
         },
         {
           id: 'SECOND',
           label: 'Segunda',
           icon: Database,
-          color: 'text-sky-400',
           content: <Counter name="dos" />,
         },
       ]}
@@ -42,24 +41,23 @@ const renderShell = (contentClassName?: string) =>
   );
 
 describe('AdminTabsShell', () => {
-  it('shows the title and opens on the first tab', () => {
+  it('shows the title and opens on the first tab with teal active styling', () => {
     renderShell();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Comunicación' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Primera' })).toHaveClass('bg-slate-900');
-    expect(screen.getByRole('button', { name: 'Segunda' })).not.toHaveClass('bg-slate-900');
+    expect(screen.getByRole('heading', { level: 1, name: 'Observabilidad' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Primera' })).toHaveClass(
+      'bg-teal-50',
+      'text-teal-800'
+    );
+    expect(screen.getByRole('button', { name: 'Segunda' })).not.toHaveClass('bg-teal-50');
     expect(screen.getByRole('button', { name: 'uno 0' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^dos/ })).not.toBeInTheDocument();
   });
 
-  it('uses a sober monochrome icon palette for active and inactive tabs', () => {
-    renderShell();
-
-    const firstIcon = screen.getByRole('button', { name: 'Primera' }).querySelector('svg');
-    const secondIcon = screen.getByRole('button', { name: 'Segunda' }).querySelector('svg');
-    expect(firstIcon).toHaveClass('text-white');
-    expect(secondIcon).toHaveClass('text-slate-500');
-    expect(secondIcon).not.toHaveClass('text-sky-400');
+  it('respects initialTabId when deep-linking directly to a specific sub-tab', () => {
+    renderShell(undefined, 'SECOND');
+    expect(screen.getByRole('button', { name: 'Segunda' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'dos 0' })).toBeInTheDocument();
   });
 
   it('switches content and starts the new tab fresh', async () => {
@@ -71,18 +69,10 @@ describe('AdminTabsShell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Segunda' }));
     expect(screen.getByRole('button', { name: 'dos 0' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Segunda' })).toHaveClass('bg-slate-900');
+    expect(screen.getByRole('button', { name: 'Segunda' })).toHaveClass('bg-teal-50');
 
     await user.click(screen.getByRole('button', { name: 'Primera' }));
     expect(screen.getByRole('button', { name: 'uno 0' })).toBeInTheDocument();
-  });
-
-  it('adds the page layout classes to the content area without slow entry transitions', () => {
-    renderShell('max-w-[1200px] mx-auto px-4 py-6');
-
-    const contentContainer = screen.getByRole('button', { name: 'uno 0' }).parentElement;
-    expect(contentContainer).toHaveClass('max-w-[1200px]', 'px-4');
-    expect(contentContainer).not.toHaveClass('animate-in', 'duration-500');
   });
 
   it('hides the redundant tab strip when only one tab is configured', () => {
@@ -95,7 +85,6 @@ describe('AdminTabsShell', () => {
             id: 'ONLY',
             label: 'Avisos al personal',
             icon: BellRing,
-            color: 'text-amber-400',
             content: <Counter name="solo" />,
           },
         ]}

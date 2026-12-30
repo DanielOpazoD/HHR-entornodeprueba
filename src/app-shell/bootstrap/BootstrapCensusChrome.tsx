@@ -82,7 +82,6 @@ const runBootstrapManualLogout = async (): Promise<void> => {
 };
 
 const noopSetNumber: React.Dispatch<React.SetStateAction<number>> = () => {};
-const noopImportJson: React.ChangeEventHandler<HTMLInputElement> = () => {};
 const BOOTSTRAP_CENSUS_VIEW_MODE = 'REGISTER' as const;
 const BOOTSTRAP_CENSUS_OPERATIONAL_STATE = resolveCensusOperationalState({
   branch: 'register',
@@ -270,8 +269,6 @@ export const BootstrapRouteChrome: React.FC<{
             setModule={noop}
             censusViewMode={BOOTSTRAP_CENSUS_VIEW_MODE}
             setCensusViewMode={noop}
-            onExportCSV={noop}
-            onImportJSON={noopImportJson}
             userEmail={userEmail}
             onLogout={() => {
               void handleManualLogout();

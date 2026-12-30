@@ -74,6 +74,7 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
         ref={triggerRef}
         disabled={disabled}
         type="button"
+        data-testid="census-options-trigger"
         onClick={toggle}
         aria-expanded={isOpen}
         aria-controls={panelId}
