@@ -66,63 +66,64 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
   const monthOptions = MONTH_NAMES.slice(0, maxAvailableMonth);
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-      {/* Preset Buttons */}
-      <div className="flex flex-wrap gap-2 mb-4">
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex flex-wrap gap-1.5">
         {PRESET_OPTIONS.filter(p => p !== 'custom').map(preset => (
           <button
             key={preset}
+            type="button"
             onClick={() => handlePresetClick(preset)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               currentPreset === preset && !showCustom
-                ? 'bg-sky-600 text-white shadow-md'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-teal-700 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
             }`}
           >
             {DATE_RANGE_LABELS[preset]}
           </button>
         ))}
         <button
+          type="button"
           onClick={() => handlePresetClick('custom')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-1 ${
+          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
             showCustom
-              ? 'bg-sky-600 text-white shadow-md'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              ? 'bg-teal-700 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
           }`}
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar className="h-3.5 w-3.5" />
           Personalizado
           <ChevronDown
-            className={`w-4 h-4 transition-transform ${showCustom ? 'rotate-180' : ''}`}
+            className={`h-3.5 w-3.5 transition-transform ${showCustom ? 'rotate-180' : ''}`}
           />
         </button>
       </div>
 
-      {/* Custom Date Range Inputs */}
       {showCustom && (
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-200">
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600">Desde:</label>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3">
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-slate-600">Desde:</label>
             <input
               type="date"
               value={localStart}
               onChange={e => setLocalStart(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600">Hasta:</label>
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-slate-600">Hasta:</label>
             <input
               type="date"
               value={localEnd}
               onChange={e => setLocalEnd(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
             />
           </div>
           <button
+            type="button"
             onClick={handleApplyCustom}
             disabled={!localStart || !localEnd}
-            className="px-4 py-2 bg-sky-600 text-white rounded-lg text-sm font-medium hover:bg-sky-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+            className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             Aplicar
           </button>
@@ -130,13 +131,13 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
       )}
 
       {!showCustom && currentPreset === 'currentMonth' && (
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-200">
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-slate-600">Mes ({currentYear}):</label>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3">
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-slate-600">Mes ({currentYear}):</label>
             <select
               value={selectedCurrentYearMonth}
               onChange={event => onCurrentYearMonthChange(parseInt(event.target.value, 10))}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-white"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
             >
               {monthOptions.map((monthName, index) => {
                 const monthValue = index + 1;

@@ -140,17 +140,19 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetchReclassifications.mockReset();
+    mockCallable.mockReset();
     mockFetchRecordsRangeSorted.mockResolvedValue([syntheticRecord]);
     mockSyncRecordsRange.mockResolvedValue([]);
   });
 
-  it('keeps the CUDYR tab visible and blocks export after a failed refresh until retry', async () => {
+  it('keeps the critical-care tab visible and blocks export after a failed refresh until retry', async () => {
     mockFetchReclassifications.mockResolvedValue([]);
     renderAnalyticsView();
-    const tab = await screen.findByRole('tab', { name: 'CUDYR / UPC' });
+    const tab = await screen.findByRole('tab', { name: 'Cuidados críticos' });
     fireEvent.click(tab);
     mockSyncRecordsRange.mockRejectedValue(new Error('unavailable'));
-    fireEvent.click(screen.getByRole('button', { name: /Actualizar datos de CUDYR/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Actualizar datos de cuidados críticos/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/últimos datos disponibles/);
     expect(tab).toHaveAttribute('aria-selected', 'true');
     const excel = screen.getByRole('button', { name: /Exportar Excel/ });
@@ -214,13 +216,11 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
     fireEvent.click(exportButton);
     expect(mockDownloadBlob).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
     expect(screen.queryByText('Sin reclasificaciones vigentes.')).not.toBeInTheDocument();
     expect(
       screen.getByText(/No se pudieron verificar las reclasificaciones vigentes/i)
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
     expect(
       screen.getByText(/No se pudieron leer las reclasificaciones actuales/i)
     ).toBeInTheDocument();
@@ -292,7 +292,7 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
       await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
       expect(screen.getByRole('button', { name: /Exportar Excel/i })).toBeDisabled();
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Trazabilidad' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
       expect(screen.queryByText('Sin reclasificaciones vigentes.')).not.toBeInTheDocument();
       expect(
         screen.getByText(/No se pudieron verificar las reclasificaciones vigentes/i)
@@ -463,14 +463,14 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
 
       const exportButton = await screen.findByRole('button', { name: /Exportar Excel/i });
       expect(exportButton).toBeEnabled();
-      expect(screen.getByText('55.6%')).toBeInTheDocument();
+      expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
 
       fireEvent.click(screen.getByTitle('Actualizar datos'));
 
       await waitFor(() =>
         expect(screen.getByRole('button', { name: /Exportar Excel/i })).toBeDisabled()
       );
-      expect(screen.getByText('55.6%')).toBeInTheDocument();
+      expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole('alert')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     } finally {
@@ -524,12 +524,12 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
 
     const exportButton = await screen.findByRole('button', { name: /Exportar Excel/i });
     expect(exportButton).toBeEnabled();
-    expect(screen.getByText('55.6%')).toBeInTheDocument();
+    expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByTitle('Actualizar datos'));
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expect(screen.getByText('55.6%')).toBeInTheDocument();
+    expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /Exportar Excel/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
@@ -592,14 +592,14 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
 
       const exportButton = await screen.findByRole('button', { name: /Exportar Excel/i });
       expect(exportButton).toBeEnabled();
-      expect(screen.getByText('55.6%')).toBeInTheDocument();
+      expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
 
       onlineManager.setOnline(false);
       fireEvent.click(screen.getByTitle('Actualizar datos'));
 
       await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
       expect(screen.getByRole('button', { name: /Exportar Excel/i })).toBeDisabled();
-      expect(screen.getByText('55.6%')).toBeInTheDocument();
+      expect(screen.getAllByText('55.6%').length).toBeGreaterThanOrEqual(1);
       expect(
         screen.queryByText(/Comienza a registrar datos en el censo diario/i)
       ).not.toBeInTheDocument();
@@ -608,7 +608,7 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
     }
   });
 
-  it('corrects a missing specialty from traceability and clears the issue after verification', async () => {
+  it('corrects a missing specialty from contextual traceability and clears the issue after verification', async () => {
     const source = {
       ...syntheticRecord,
       discharges: syntheticRecord.discharges.map(d => ({ ...d, specialty: '' })),
@@ -619,9 +619,12 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
       mockFetchReclassifications.mockResolvedValue([syntheticReclassification]);
     });
     renderAnalyticsView();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Trazabilidad' }));
-    const select = await screen.findByRole('combobox', { name: /Reclasificar Paciente Sintético/ });
-    fireEvent.change(select, { target: { value: 'Cirugía' } });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Especialidades' }));
+    const selects = await screen.findAllByRole('combobox', {
+      name: /Reclasificar Paciente Sintético/,
+    });
+    // Trigger the contextual traceability selector (last occurrence)
+    fireEvent.change(selects[selects.length - 1], { target: { value: 'Cirugía' } });
     await waitFor(() =>
       expect(mockSaveReclassification).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -635,7 +638,7 @@ describe('AnalyticsView MINSAL specialty reclassification export verification', 
     await waitFor(() =>
       expect(screen.queryByText('Paciente sin especialidad')).not.toBeInTheDocument()
     );
-    expect(await screen.findByText('Cirugía')).toBeInTheDocument();
+    expect((await screen.findAllByText('Cirugía')).length).toBeGreaterThanOrEqual(1);
     expect(source.discharges[0].specialty).toBe('');
     const button = screen.getByRole('button', { name: /Exportar Excel/ });
     await waitFor(() => expect(button).toBeEnabled());
