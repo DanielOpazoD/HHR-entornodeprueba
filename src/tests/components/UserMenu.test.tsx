@@ -7,6 +7,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { UserMenu } from '@/components/layout/UserMenu';
+import {
+  getMinimizedFormCount,
+  hasMinimizedForms,
+  MinimizedFormDock,
+} from '@/components/shared/MinimizedFormDock';
+import { UIProvider } from '@/context/UIContext';
 
 vi.mock('@/services/user-profile/userSignatureService', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/user-profile/userSignatureService')>()),
@@ -322,5 +328,57 @@ describe('UserMenu', () => {
     fireEvent.click(screen.getByTestId('authenticated-user-menu-button'));
 
     expect(await screen.findByTestId('user-profile-menu-panel')).toHaveClass('top-full');
+  });
+
+  it('warns before manual logout when minimized clinical forms exist and focuses cancel safely', async () => {
+    const onLogout = vi.fn();
+    const { rerender } = render(
+      <UIProvider>
+        <UserMenu {...defaultProps} onLogout={onLogout} />
+        <MinimizedFormDock title="MEDIF" dirty onRestore={vi.fn()} onClose={vi.fn()} />
+        <MinimizedFormDock title="Notificar fuga" onRestore={vi.fn()} onClose={vi.fn()} />
+      </UIProvider>
+    );
+
+    expect(hasMinimizedForms()).toBe(true);
+    expect(getMinimizedFormCount()).toBe(2);
+
+    fireEvent.click(screen.getByTestId('authenticated-user-menu-button'));
+    await screen.findByTestId('user-profile-menu-panel');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Hay 2 formularios minimizados');
+    const cancelBtn = within(dialog).getByRole('button', { name: 'Volver al censo' });
+    expect(cancelBtn).toHaveFocus();
+
+    // Cancelling keeps the session active.
+    fireEvent.click(cancelBtn);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onLogout).not.toHaveBeenCalled();
+
+    // Confirming proceeds with logout.
+    fireEvent.click(screen.getByTestId('authenticated-user-menu-button'));
+    await screen.findByTestId('user-profile-menu-panel');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Cerrar sesión' }));
+    await waitFor(() => expect(onLogout).toHaveBeenCalledOnce());
+
+    // Once all minimized docks close, logout runs immediately without prompting.
+    onLogout.mockClear();
+    rerender(
+      <UIProvider>
+        <UserMenu {...defaultProps} onLogout={onLogout} />
+      </UIProvider>
+    );
+    expect(hasMinimizedForms()).toBe(false);
+    expect(getMinimizedFormCount()).toBe(0);
+
+    fireEvent.click(screen.getByTestId('authenticated-user-menu-button'));
+    await screen.findByTestId('user-profile-menu-panel');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(onLogout).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

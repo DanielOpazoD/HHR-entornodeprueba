@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FugaNotificationModal } from '@/features/census/components/FugaNotificationModal';
+import { hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { DischargeData } from '@/types/domain/movements';
 
 const sendFugaNotificationMock = vi.fn();
@@ -179,5 +180,89 @@ describe('FugaNotificationModal', () => {
         })
       );
     });
+  });
+
+  it('minimizes without losing edited draft across Firestore dischargeItem object refreshes', async () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <FugaNotificationModal
+        isOpen
+        onClose={onClose}
+        dischargeItem={baseDischarge}
+        recordDate="2026-03-31"
+      />
+    );
+
+    const recipientsField = screen.getByPlaceholderText(/ejemplo1@hospital.cl/i);
+    const automaticMessageField = screen.getByRole('textbox', {
+      name: /mensaje automático \(editable\)/i,
+    });
+    const noteField = screen.getByPlaceholderText(/agregar antecedentes clínicos/i);
+
+    fireEvent.change(recipientsField, { target: { value: 'jefe@hospital.cl' } });
+    fireEvent.change(automaticMessageField, { target: { value: 'Borrador fuga editado' } });
+    fireEvent.change(noteField, { target: { value: 'Nota en borrador' } });
+
+    fireEvent.click(screen.getByTestId('fuga-notification-minimize'));
+    const dock = screen.getByTestId('fuga-notification-minimized-dock');
+    expect(dock).toBeVisible();
+    expect(hasMinimizedForms()).toBe(true);
+
+    // Simulate a live Firestore census refresh producing a brand-new dischargeItem object reference.
+    rerender(
+      <FugaNotificationModal
+        isOpen
+        onClose={onClose}
+        dischargeItem={{ ...baseDischarge }}
+        recordDate="2026-03-31"
+      />
+    );
+
+    fireEvent.click(within(dock).getByRole('button', { name: /Restaurar Notificar fuga/i }));
+    expect(screen.queryByTestId('fuga-notification-minimized-dock')).not.toBeInTheDocument();
+    expect(hasMinimizedForms()).toBe(false);
+    expect(recipientsField).toHaveValue('jefe@hospital.cl');
+    expect(automaticMessageField).toHaveValue('Borrador fuga editado');
+    expect(noteField).toHaveValue('Nota en borrador');
+
+    // Dirty close from dock asks confirmation and keeps draft open when cancelled.
+    fireEvent.click(screen.getByTestId('fuga-notification-minimize'));
+    confirmMock.mockResolvedValueOnce(false);
+    const dockAgain = screen.getByTestId('fuga-notification-minimized-dock');
+    fireEvent.click(within(dockAgain).getByRole('button', { name: /Cerrar Notificar fuga/i }));
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledTimes(1));
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Confirming closes cleanly.
+    confirmMock.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('blocks duplicate send invocations when clicked twice while confirmation is open', async () => {
+    let resolveConfirm!: (value: boolean) => void;
+    confirmMock.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(resolve => {
+          resolveConfirm = resolve;
+        })
+    );
+    render(
+      <FugaNotificationModal
+        isOpen
+        onClose={vi.fn()}
+        dischargeItem={{ ...baseDischarge, specialty: 'Psiquiatría' }}
+        recordDate="2026-03-31"
+      />
+    );
+
+    const sendButton = screen.getByRole('button', { name: /enviar notificación/i });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
+
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    resolveConfirm(true);
+    await waitFor(() => expect(sendFugaNotificationMock).toHaveBeenCalledTimes(1));
   });
 });

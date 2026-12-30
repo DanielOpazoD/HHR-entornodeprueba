@@ -5,7 +5,13 @@ import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const MINIMIZED_TRAY_ID = 'hhr-minimized-forms-tray';
-let trayUsers = 0;
+const activeMinimizedDocks = new Set<symbol>();
+
+/** Returns how many clinical forms are currently minimized in the floating dock tray. */
+export const getMinimizedFormCount = (): number => activeMinimizedDocks.size;
+
+/** Whether at least one clinical form is currently minimized on screen. */
+export const hasMinimizedForms = (): boolean => activeMinimizedDocks.size > 0;
 
 const getOrCreateMinimizedTray = (): HTMLElement | null => {
   if (typeof document === 'undefined' || !document.body) return null;
@@ -50,10 +56,11 @@ export const MinimizedFormDock: React.FC<MinimizedFormDockProps> = ({
     if (!tray.isConnected && document.body) {
       document.body.appendChild(tray);
     }
-    trayUsers += 1;
+    const dockToken = Symbol('minimized-form-dock');
+    activeMinimizedDocks.add(dockToken);
     return () => {
-      trayUsers = Math.max(0, trayUsers - 1);
-      if (trayUsers === 0) {
+      activeMinimizedDocks.delete(dockToken);
+      if (activeMinimizedDocks.size === 0) {
         tray.remove();
       }
     };

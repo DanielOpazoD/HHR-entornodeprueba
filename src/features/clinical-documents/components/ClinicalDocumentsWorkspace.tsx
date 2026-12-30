@@ -71,6 +71,7 @@ interface ClinicalDocumentsWorkspaceProps {
   currentDateString: string;
   bedId: string;
   isActive?: boolean;
+  isMinimized?: boolean;
   initialDocumentId?: string | null;
   headerActionsContainerId?: string;
   onUnsavedStateChange?: (hasUnsavedOrError: boolean) => void;
@@ -81,6 +82,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
   currentDateString,
   bedId,
   isActive = true,
+  isMinimized = false,
   initialDocumentId,
   headerActionsContainerId,
   onUnsavedStateChange,
@@ -190,7 +192,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
       selectedDocument={sheetModel.selectedDocument}
       canEdit={sheetModel.canEdit}
       formattingDisabled={sheetState.formattingDisabled || !sheetModel.canEdit}
-      isFormattingOpen={sheetState.isFormattingOpen}
+      isFormattingOpen={sheetState.isFormattingOpen && !isMinimized}
       canUndo={sheetState.activeEditorHistoryState.canUndo}
       canRedo={sheetState.activeEditorHistoryState.canRedo}
       onPrint={sheetModel.chrome.onPrint}
@@ -350,7 +352,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
               }}
               indications={{
                 ...sheetModel.indicationsCatalog,
-                isPanelOpen: sheetState.isIndicationsPanelOpen,
+                isPanelOpen: sheetState.isIndicationsPanelOpen && !isMinimized,
                 onTogglePanel: () => sheetState.setIsIndicationsPanelOpen(prev => !prev),
               }}
               attachments={sheetModel.attachments}
@@ -361,7 +363,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         </div>
       </section>
 
-      {visibleExternalDialog?.kind === 'lab' && patient.rut && (
+      {!isMinimized && visibleExternalDialog?.kind === 'lab' && patient.rut && (
         <ClinicalDocumentLabInsertDialog
           key={visibleExternalDialog.contextKey}
           patientRut={patient.rut}
@@ -369,7 +371,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
           onClose={() => setExternalDialog(null)}
         />
       )}
-      {visibleExternalDialog?.kind === 'mmrad' && patient.rut && (
+      {!isMinimized && visibleExternalDialog?.kind === 'mmrad' && patient.rut && (
         <ClinicalDocumentMMRADCopyDialog
           key={visibleExternalDialog.contextKey}
           patientRut={patient.rut}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '@/context/AuthContext';
 import { useDailyRecordStaff } from '@/context/DailyRecordContext';
@@ -41,28 +41,36 @@ export const useFugaNotificationModalModel = ({
   const [testMode, setTestMode] = useState(false);
   const [testRecipient, setTestRecipient] = useState('');
   const [note, setNote] = useState('');
+  const [initialAutomaticMessage, setInitialAutomaticMessage] = useState('');
   const [automaticMessage, setAutomaticMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sendInFlightRef = useRef(false);
 
-  if (useChangedOnRender([dischargeItem, isOpen, recordDate, specialty]) && isOpen) {
-    setAutomaticMessage(
-      buildDefaultFugaAutomaticMessage({
-        patientName: dischargeItem.patientName,
-        rut: dischargeItem.rut,
-        diagnosis: dischargeItem.diagnosis,
-        bedName: dischargeItem.bedName,
-        specialty,
-        recordDateLabel: formatDateDDMMYYYY(dischargeItem.movementDate || recordDate),
-        time: dischargeItem.time,
-      })
-    );
+  // Key draft initialization on stable open/episode identity so background Firestore updates
+  // never wipe user edits while the modal is open or minimized.
+  if (useChangedOnRender([isOpen, dischargeItem.id]) && isOpen) {
+    const defaultMessage = buildDefaultFugaAutomaticMessage({
+      patientName: dischargeItem.patientName,
+      rut: dischargeItem.rut,
+      diagnosis: dischargeItem.diagnosis,
+      bedName: dischargeItem.bedName,
+      specialty,
+      recordDateLabel: formatDateDDMMYYYY(dischargeItem.movementDate || recordDate),
+      time: dischargeItem.time,
+    });
+    setInitialAutomaticMessage(defaultMessage);
+    setAutomaticMessage(defaultMessage);
     setManualRecipients('');
     setTestMode(false);
     setTestRecipient('');
     setNote('');
     setError(null);
   }
+
+  const isDirty =
+    automaticMessage !== initialAutomaticMessage ||
+    Boolean(manualRecipients.trim() || note.trim() || testMode || testRecipient.trim());
 
   const resolvedRecipients = useMemo(
     () =>
@@ -86,6 +94,7 @@ export const useFugaNotificationModalModel = ({
   );
 
   const handleSend = async () => {
+    if (sendInFlightRef.current || isSending) return;
     setError(null);
 
     if (!validation.isValid) {
@@ -93,21 +102,22 @@ export const useFugaNotificationModalModel = ({
       return;
     }
 
-    const isConfirmed = await confirm({
-      title: 'Confirmar envío de fuga',
-      message: `Se enviará la notificación a: ${resolvedRecipients.displayLabel}${resolvedRecipients.mode === 'test' ? ' (modo prueba)' : ''}.`,
-      confirmText: 'Enviar',
-      cancelText: 'Cancelar',
-      variant: 'info',
-    });
-
-    if (!isConfirmed) {
-      return;
-    }
-
-    setIsSending(true);
-
+    sendInFlightRef.current = true;
     try {
+      const isConfirmed = await confirm({
+        title: 'Confirmar envío de fuga',
+        message: `Se enviará la notificación a: ${resolvedRecipients.displayLabel}${resolvedRecipients.mode === 'test' ? ' (modo prueba)' : ''}.`,
+        confirmText: 'Enviar',
+        cancelText: 'Cancelar',
+        variant: 'info',
+      });
+
+      if (!isConfirmed) {
+        return;
+      }
+
+      setIsSending(true);
+
       await sendFugaNotification({
         patientName: dischargeItem.patientName,
         rut: dischargeItem.rut,
@@ -136,6 +146,7 @@ export const useFugaNotificationModalModel = ({
         requestError instanceof Error ? requestError.message : 'No se pudo enviar el correo.'
       );
     } finally {
+      sendInFlightRef.current = false;
       setIsSending(false);
     }
   };
@@ -148,6 +159,7 @@ export const useFugaNotificationModalModel = ({
     testRecipient,
     note,
     automaticMessage,
+    isDirty,
     isSending,
     error,
     resolvedRecipients,
