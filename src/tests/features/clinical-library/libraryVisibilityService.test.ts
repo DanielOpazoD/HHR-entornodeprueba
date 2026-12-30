@@ -181,6 +181,23 @@ describe('libraryVisibilityService', () => {
       snapshot: initialCached,
     });
 
+    // 1b. Stale Firestore cache entry (older revision than localStorage confirmed cache) must be ignored.
+    snapshotCallback!({
+      exists: () => true,
+      data: () => ({
+        schemaVersion: 1,
+        revision: 1,
+        hiddenEntryIds: [],
+        hiddenScoreIds: [],
+      }),
+      metadata: { fromCache: true, hasPendingWrites: false },
+    });
+    expect(onNext).not.toHaveBeenCalled();
+    expect(readCachedClinicalLibraryVisibility('hanga_roa')).toEqual({
+      hasValue: true,
+      snapshot: initialCached,
+    });
+
     // 2. Malformed remote document triggers MalformedClinicalLibraryVisibilityError and preserves cache.
     snapshotCallback!({
       exists: () => true,

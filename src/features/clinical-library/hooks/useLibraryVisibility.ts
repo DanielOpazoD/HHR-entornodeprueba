@@ -6,7 +6,7 @@
  * parpadeos sin conexión y limpia cualquier estado al cambiar usuario u hospital.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { getActiveHospitalId } from '@/constants/firestorePaths';
 import { useAuth, type AuthContextType } from '@/context/AuthContext';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
@@ -37,11 +37,27 @@ export interface UseLibraryVisibilityResult {
   snapshot: ClinicalLibraryVisibilitySnapshot;
   status: LibraryVisibilityStatus;
   hasConfirmedCache: boolean;
+  isOnline: boolean;
   isMalformed: boolean;
   notice: string | null;
   canManage: boolean;
   save: (next: ClinicalLibraryVisibility) => Promise<ClinicalLibraryVisibilitySnapshot>;
 }
+
+const subscribeOnlineStatus = (listener: () => void): (() => void) => {
+  if (typeof window === 'undefined') return () => undefined;
+  window.addEventListener('online', listener);
+  window.addEventListener('offline', listener);
+  return () => {
+    window.removeEventListener('online', listener);
+    window.removeEventListener('offline', listener);
+  };
+};
+
+const getOnlineSnapshot = (): boolean =>
+  typeof navigator === 'undefined' ? true : navigator.onLine;
+
+const getServerOnlineSnapshot = (): boolean => true;
 
 interface InternalVisibilityState {
   scopeKey: string;
@@ -99,6 +115,11 @@ export const useLibraryVisibility = ({
 }: UseLibraryVisibilityOptions): UseLibraryVisibilityResult => {
   const auth = useOptionalAuth();
   const sessionEpoch = useSessionEpoch();
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot
+  );
 
   const actor: ClinicalLibraryVisibilityActor = useMemo(
     () => ({
@@ -114,6 +135,7 @@ export const useLibraryVisibility = ({
   const scopeKey = `${hospitalId}:${actor.uid ?? 'anon'}:${sessionEpoch}`;
 
   const onRemoteSnapshotRef = useRef(onRemoteSnapshot);
+  const latestStateRef = useRef<InternalVisibilityState | null>(null);
   useEffect(() => {
     onRemoteSnapshotRef.current = onRemoteSnapshot;
   }, [onRemoteSnapshot]);
@@ -126,19 +148,36 @@ export const useLibraryVisibility = ({
     state.scopeKey === scopeKey ? state : buildInitialState(scopeKey, canSync, hospitalId);
 
   useEffect(() => {
+    latestStateRef.current = effectiveState;
+  }, [effectiveState]);
+
+  useEffect(() => {
     if (!enabled || !canSync) return undefined;
 
     return subscribeClinicalLibraryVisibility(
       hospitalId,
       actor,
       (snapshot, meta) => {
-        setState({
+        const current =
+          latestStateRef.current?.scopeKey === scopeKey
+            ? latestStateRef.current
+            : buildInitialState(scopeKey, canSync, hospitalId);
+        if (
+          meta.fromCache &&
+          current.hasConfirmedCache &&
+          snapshot.revision < current.snapshot.revision
+        ) {
+          return;
+        }
+        const nextState: InternalVisibilityState = {
           scopeKey,
           snapshot,
           status: meta.fromCache ? 'cached' : 'ready',
           hasConfirmedCache: true,
           malformedError: false,
-        });
+        };
+        latestStateRef.current = nextState;
+        setState(nextState);
         onRemoteSnapshotRef.current?.(snapshot);
       },
       cause => {
@@ -179,20 +218,28 @@ export const useLibraryVisibility = ({
   );
 
   const notice = useMemo(() => {
-    if (effectiveState.status !== 'degraded') return null;
     if (effectiveState.malformedError) {
       return 'La configuración de visibilidad tiene un formato inválido; se mantiene la última versión válida.';
     }
-    if (effectiveState.hasConfirmedCache) {
-      return 'Sin conexión · aplicando la última visibilidad guardada.';
+    if (!isOnline || effectiveState.status === 'degraded') {
+      if (effectiveState.hasConfirmedCache) {
+        return 'Sin conexión · aplicando la última visibilidad guardada.';
+      }
+      return 'Sin conexión · no se pudo verificar si hay elementos ocultos por administración.';
     }
-    return 'Sin conexión · no se pudo verificar si hay elementos ocultos por administración.';
-  }, [effectiveState.hasConfirmedCache, effectiveState.malformedError, effectiveState.status]);
+    return null;
+  }, [
+    effectiveState.hasConfirmedCache,
+    effectiveState.malformedError,
+    effectiveState.status,
+    isOnline,
+  ]);
 
   return {
     snapshot: effectiveState.snapshot,
     status: effectiveState.status,
     hasConfirmedCache: effectiveState.hasConfirmedCache,
+    isOnline,
     isMalformed: effectiveState.malformedError,
     notice,
     canManage,

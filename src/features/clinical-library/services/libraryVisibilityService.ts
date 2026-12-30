@@ -213,7 +213,15 @@ export const subscribeClinicalLibraryVisibility = (
           if (snapshot.metadata.fromCache) {
             if (snapshot.exists()) {
               try {
-                onNext(decodeClinicalLibraryVisibility(snapshot.data()), { fromCache: true });
+                const decoded = decodeClinicalLibraryVisibility(snapshot.data());
+                const confirmedCache = readCachedClinicalLibraryVisibility(hospitalId);
+                if (
+                  confirmedCache.hasValue &&
+                  decoded.revision < confirmedCache.snapshot.revision
+                ) {
+                  return;
+                }
+                onNext(decoded, { fromCache: true });
               } catch (cause) {
                 reportError(cause);
               }

@@ -91,6 +91,10 @@ describe('Clinical library global visibility integration', () => {
   beforeEach(() => {
     serviceMocks.reset();
     serviceMocks.readCache.mockReturnValue({ hasValue: false });
+    Object.defineProperty(window.navigator, 'onLine', {
+      configurable: true,
+      value: true,
+    });
   });
 
   it('hides documents and ICU tools globally, auto-hides scores when all 9 are hidden, and unsubscribes on close', () => {
@@ -205,6 +209,39 @@ describe('Clinical library global visibility integration', () => {
     );
   });
 
+  it('shows the offline saved-visibility warning when browser is offline with a cached snapshot and clears it once online & confirmed', () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    serviceMocks.readCache.mockReturnValue({
+      hasValue: true,
+      snapshot: {
+        revision: 2,
+        hiddenEntryIds: ['medif-latam'],
+        hiddenScoreIds: [],
+      },
+    });
+
+    renderWithAuth(<ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />);
+
+    // Even when Firestore emits a valid cached snapshot without error, offline users see the warning.
+    act(() => {
+      serviceMocks.emit({ revision: 2, hiddenEntryIds: ['medif-latam'], hiddenScoreIds: [] }, true);
+    });
+    expect(screen.getByTestId('clinical-library-visibility-notice')).toHaveTextContent(
+      /última visibilidad guardada/i
+    );
+
+    // Coming back online and receiving a server-confirmed snapshot clears the notice.
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+      serviceMocks.emit(
+        { revision: 2, hiddenEntryIds: ['medif-latam'], hiddenScoreIds: [] },
+        false
+      );
+    });
+    expect(screen.queryByTestId('clinical-library-visibility-notice')).not.toBeInTheDocument();
+  });
+
   it('handles hidden scores in ScoresTool: skips hidden default, clears hidden active score and handles 0 visible', () => {
     const { rerender } = render(
       <ScoresTool
@@ -292,5 +329,56 @@ describe('Clinical library global visibility integration', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onFormChange).not.toHaveBeenCalled();
     expect(patientInput).toHaveValue('DATOS ACTUALES');
+  });
+
+  it('aborts pending draft replacement without overwriting data if the target form is hidden while the confirm dialog is open', async () => {
+    const onFormChange = vi.fn();
+    const { rerender } = render(
+      <ClinicalFormEditor
+        formId="solicitud-imagenologia"
+        onFormChange={onFormChange}
+        patients={[]}
+        hiddenEntryIds={[]}
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+        onGeneratePdf={vi.fn().mockResolvedValue(new Uint8Array())}
+      />
+    );
+
+    const patientInput = screen.getByLabelText(/Nombre/i);
+    fireEvent.change(patientInput, { target: { value: 'DATOS EN EDICION' } });
+
+    const draftJson = exportClinicalFormDraft('encuesta-contraste', {
+      paciente_nombre_completo: 'BORRADOR RECIEN OCULTADO',
+    });
+    const file = new File([draftJson], 'contraste.json', { type: 'application/json' });
+    Object.defineProperty(file, 'text', { value: async () => draftJson });
+    fireEvent.change(screen.getByLabelText('Archivo de borrador del formulario'), {
+      target: { files: [file] },
+    });
+
+    // Replacement dialog opens while encuesta-contraste is still visible.
+    const dialog = await screen.findByRole('alertdialog');
+
+    // Admin hides encuesta-contraste before the clinician confirms replacement.
+    rerender(
+      <ClinicalFormEditor
+        formId="solicitud-imagenologia"
+        onFormChange={onFormChange}
+        patients={[]}
+        hiddenEntryIds={['encuesta-contraste']}
+        onBack={vi.fn()}
+        onClose={vi.fn()}
+        onGeneratePdf={vi.fn().mockResolvedValue(new Uint8Array())}
+      />
+    );
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Reemplazar/i }));
+
+    // Current values must remain untouched and form switch must not occur.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/oculto por administración/i)).toBeInTheDocument();
+    expect(onFormChange).not.toHaveBeenCalled();
+    expect(patientInput).toHaveValue('DATOS EN EDICION');
   });
 });
