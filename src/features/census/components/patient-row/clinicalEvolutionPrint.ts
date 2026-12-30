@@ -32,6 +32,7 @@ const STYLE = `
   h1 { font-size: 15pt; margin: 2pt 0 0; }
   dl { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 3pt 10pt; margin: 0 0 10pt; font-size: 10pt; }
   dt { color: #475569; }
+  dt.full { grid-column: 1; }
   dd { margin: 0; font-weight: 600; }
   dd.full { grid-column: 2 / -1; }
   .meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; border-top: .75pt solid #cbd5e1; border-bottom: .75pt solid #cbd5e1; padding: 6pt 0; margin: 10pt 0 12pt; font-size: 10pt; }
@@ -90,9 +91,9 @@ export const buildMedicalEvolutionPrintHtml = ({
       ? ` <span class="role">· ${escapeHtml(entry.role.trim())}</span>`
       : '';
   const field = (label: string, value: string, fullWidth = false): string =>
-    `<dt>${escapeHtml(label)}</dt><dd${fullWidth ? ' class="full"' : ''}>${escapeHtml(
-      value || '—'
-    )}</dd>`;
+    `<dt${fullWidth ? ' class="full"' : ''}>${escapeHtml(label)}</dt><dd${
+      fullWidth ? ' class="full"' : ''
+    }>${escapeHtml(value || '—')}</dd>`;
 
   const paragraphs = entry.text
     .split(/\r?\n\s*\r?\n/)

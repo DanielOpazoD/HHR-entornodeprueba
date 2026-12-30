@@ -29,18 +29,21 @@ export const useMedicalEvolutionPrint = ({
   patient,
   onError,
 }: UseMedicalEvolutionPrintOptions): UseMedicalEvolutionPrintResult => {
-  const isSessionShown = sessionEpochGuard(useSessionEpoch());
+  const generation = useSessionEpoch();
+  const isSessionShown = sessionEpochGuard(generation);
   const mounted = useRef(false);
   const operation = useRef<AbortController | null>(null);
   const onErrorRef = useRef(onError);
   const [status, setStatus] = useState<{
+    generation: number;
     episodeId: string;
     printingEntryId: string | null;
     printError: string | null;
-  }>({ episodeId, printingEntryId: null, printError: null });
+  }>({ generation, episodeId, printingEntryId: null, printError: null });
 
-  const printingEntryId = status.episodeId === episodeId ? status.printingEntryId : null;
-  const printError = status.episodeId === episodeId ? status.printError : null;
+  const isSameScope = status.generation === generation && status.episodeId === episodeId;
+  const printingEntryId = isSameScope ? status.printingEntryId : null;
+  const printError = isSameScope ? status.printError : null;
 
   useLayoutEffect(() => {
     onErrorRef.current = onError;
@@ -54,21 +57,21 @@ export const useMedicalEvolutionPrint = ({
     };
     const unsubscribe = onSessionChange(() => {
       cancel();
-      setStatus({ episodeId, printingEntryId: null, printError: null });
+      setStatus({ generation, episodeId, printingEntryId: null, printError: null });
     });
     return () => {
       mounted.current = false;
       cancel();
       unsubscribe();
     };
-  }, [episodeId]);
+  }, [episodeId, generation]);
 
   const printEvolution = useCallback(
     async (entry: ClinicalPanelEntry): Promise<void> => {
       if (!patient || operation.current || !isSessionShown()) return;
       const controller = new AbortController();
       operation.current = controller;
-      setStatus({ episodeId, printingEntryId: entry.id, printError: null });
+      setStatus({ generation, episodeId, printingEntryId: entry.id, printError: null });
       try {
         await printHtmlDocument(
           buildMedicalEvolutionPrintHtml({
@@ -84,7 +87,7 @@ export const useMedicalEvolutionPrint = ({
           (error instanceof DOMException && error.name === 'AbortError');
         if (!aborted && mounted.current && isSessionShown()) {
           const message = 'No se pudo preparar la impresión de la evolución médica.';
-          setStatus({ episodeId, printingEntryId: null, printError: message });
+          setStatus({ generation, episodeId, printingEntryId: null, printError: message });
           onErrorRef.current?.(message);
         }
       } finally {
@@ -92,7 +95,9 @@ export const useMedicalEvolutionPrint = ({
           operation.current = null;
           if (mounted.current) {
             setStatus(current =>
-              current.episodeId === episodeId && current.printingEntryId === entry.id
+              current.generation === generation &&
+              current.episodeId === episodeId &&
+              current.printingEntryId === entry.id
                 ? { ...current, printingEntryId: null }
                 : current
             );
@@ -100,7 +105,7 @@ export const useMedicalEvolutionPrint = ({
         }
       }
     },
-    [episodeId, isSessionShown, patient]
+    [episodeId, generation, isSessionShown, patient]
   );
 
   return { printingEntryId, printError, printEvolution };

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -678,5 +679,145 @@ describe('ClinicalPanelDrawer', () => {
       'No se pudo imprimir la evolución',
       'No se pudo preparar la impresión de la evolución médica.'
     );
+  });
+
+  it('cancels a pending evolution print on unmount and ignores late rejection', async () => {
+    let rejectPrint!: (reason?: unknown) => void;
+    mocks.printHtml.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectPrint = reject;
+        })
+    );
+
+    const view = renderDrawer('H1C2');
+    await screen.findByText('Evolución médica estable.');
+    fireEvent.click(screen.getByRole('button', { name: /Imprimir evolución médica de Médico/ }));
+
+    const signal = mocks.printHtml.mock.calls[0][1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+
+    view.unmount();
+    expect(signal.aborted).toBe(true);
+
+    await act(async () => {
+      rejectPrint(new Error('print_unavailable'));
+    });
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending evolution print when switching episodes without disturbing the next print', async () => {
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    mocks.printHtml
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            finishFirst = resolve;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            finishSecond = resolve;
+          })
+      );
+
+    const { rerender } = render(
+      <ClinicalPanelDrawer
+        bedId="H1C2"
+        patientName="Paciente uno"
+        clinicalEpisodeId="141121"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    await screen.findByText('Evolución médica estable.');
+    fireEvent.click(screen.getByRole('button', { name: /Imprimir evolución médica de Médico/ }));
+    const firstSignal = mocks.printHtml.mock.calls[0][1] as AbortSignal;
+    expect(firstSignal.aborted).toBe(false);
+
+    rerender(
+      <ClinicalPanelDrawer
+        bedId="H1C3"
+        patientName="Paciente dos"
+        clinicalEpisodeId="141122"
+        onOpenHospitalizationReports={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(firstSignal.aborted).toBe(true);
+    await screen.findByText('Evolución médica estable.');
+
+    const nextButton = screen.getByRole('button', { name: /Imprimir evolución médica de Médico/ });
+    expect(nextButton).toBeEnabled();
+    fireEvent.click(nextButton);
+    expect(nextButton).toBeDisabled();
+    expect(mocks.printHtml).toHaveBeenCalledTimes(2);
+
+    // Late completion of the aborted first print must not clear the second print's pending state.
+    await act(async () => {
+      finishFirst();
+    });
+    expect(nextButton).toBeDisabled();
+
+    await act(async () => {
+      finishSecond();
+    });
+    await waitFor(() => expect(nextButton).toBeEnabled());
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending evolution print on session change and isolates late settlement', async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    let finishSecond!: () => void;
+    mocks.printHtml
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>(resolve => {
+            finishSecond = resolve;
+          })
+      );
+
+    renderDrawer('H1C2');
+    await screen.findByText('Evolución médica estable.');
+    const printButton = screen.getByRole('button', {
+      name: /Imprimir evolución médica de Médico/,
+    });
+    fireEvent.click(printButton);
+    const firstSignal = mocks.printHtml.mock.calls[0][1] as AbortSignal;
+    expect(firstSignal.aborted).toBe(false);
+    expect(printButton).toBeDisabled();
+
+    act(() => setSessionGeneration('synthetic-next-session'));
+    expect(firstSignal.aborted).toBe(true);
+    await screen.findByText('Evolución médica estable.');
+
+    const nextPrintButton = screen.getByRole('button', {
+      name: /Imprimir evolución médica de Médico/,
+    });
+    expect(nextPrintButton).toBeEnabled();
+
+    fireEvent.click(nextPrintButton);
+    expect(nextPrintButton).toBeDisabled();
+    expect(mocks.printHtml).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      rejectFirst(new Error('print_unavailable'));
+    });
+    expect(nextPrintButton).toBeDisabled();
+    expect(mocks.error).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finishSecond();
+    });
+    await waitFor(() => expect(nextPrintButton).toBeEnabled());
+    expect(mocks.error).not.toHaveBeenCalled();
   });
 });

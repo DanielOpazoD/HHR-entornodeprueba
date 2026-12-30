@@ -54,8 +54,9 @@ describe('buildMedicalEvolutionPrintHtml', () => {
     expect(html).toContain('<dt>Edad</dt><dd>44a</dd>');
     expect(html).toContain('<dt>Cama</dt><dd>R1</dd>');
     expect(html).toContain('<dt>Ingreso</dt><dd>01-09-2026</dd>');
+    expect(html).toContain('dt.full { grid-column: 1; }');
     expect(html).toContain(
-      '<dt>Diagnóstico</dt><dd class="full">Neumonía adquirida en la comunidad</dd>'
+      '<dt class="full">Diagnóstico</dt><dd class="full">Neumonía adquirida en la comunidad</dd>'
     );
     expect(html).toContain('Dra. Ana Prueba');
     expect(html).toContain('· Médico');
