@@ -181,6 +181,7 @@
    siendo de cada entrada. */
 [data-census-options-panel] [data-census-menu-action] {
   display: flex;
+  align-items: center;
   width: 100%;
   height: auto;
   min-height: 2rem;
@@ -190,6 +191,7 @@
   padding: 0.5rem;
   font-size: 0.75rem;
   line-height: 1rem;
+  text-decoration: none;
 }
 
 [data-census-options-panel] [data-census-menu-action] > span {

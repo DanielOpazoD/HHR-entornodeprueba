@@ -260,5 +260,27 @@ describe('CensusOptionsMenu', () => {
       fireEvent.mouseDown(document.body);
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
+
+    it('focuses and closes link actions identically to button actions', () => {
+      render(
+        <CensusOptionsMenu>
+          <a
+            href="/documentos/pendientes"
+            data-census-menu-action
+            onClick={event => event.preventDefault()}
+          >
+            Pendientes Eloísa
+          </a>
+        </CensusOptionsMenu>
+      );
+      const trigger = screen.getByRole('button', { name: 'Más opciones del censo' });
+      fireEvent.click(trigger);
+      const panel = screen.getByRole('group', { name: 'Opciones del censo' });
+      expect(panel).toHaveClass('overflow-y-auto');
+      const link = screen.getByRole('link', { name: 'Pendientes Eloísa' });
+      expect(link).toHaveFocus();
+      fireEvent.click(link);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
   });
 });

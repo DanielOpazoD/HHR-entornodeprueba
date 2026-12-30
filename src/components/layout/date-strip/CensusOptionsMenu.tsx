@@ -2,8 +2,11 @@ import React, { useEffect, useId, useRef } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { useDropdownMenu } from '@/hooks/useDropdownMenu';
 
+const ACTION_SELECTOR =
+  'button[data-census-menu-action]:not(:disabled), a[data-census-menu-action]';
+
 const firstEnabledAction = (panel: HTMLElement | null) =>
-  panel?.querySelector<HTMLButtonElement>('button[data-census-menu-action]:not(:disabled)') ?? null;
+  panel?.querySelector<HTMLElement>(ACTION_SELECTOR) ?? null;
 
 export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?: boolean }> = ({
   children,
@@ -22,10 +25,8 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
   useEffect(() => {
     const root = menuRef.current;
     const onAction = (event: MouseEvent) => {
-      const button = (event.target as Element).closest<HTMLButtonElement>(
-        'button[data-census-menu-action]'
-      );
-      if (button && !button.disabled && root?.contains(button)) {
+      const action = (event.target as Element).closest<HTMLElement>(ACTION_SELECTOR);
+      if (action && root?.contains(action)) {
         triggerRef.current?.focus();
         close();
       }
@@ -91,7 +92,7 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
         role="group"
         aria-label="Opciones del censo"
         data-census-options-panel=""
-        className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+        className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100dvh-var(--hhr-chrome-height)-0.75rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
       >
         {children}
       </div>

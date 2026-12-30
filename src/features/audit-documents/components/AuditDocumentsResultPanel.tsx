@@ -62,13 +62,13 @@ export const AuditDocumentsResultPanel: React.FC<{ result: AuditDocumentsResult 
     ? ` Revisa ${attention} RUT con documentos faltantes; el detalle también va en «00 Resumen.csv».`
     : '';
   return (
-    <section className="mt-6 rounded-[1.75rem] border border-slate-100 bg-white p-5 shadow-sm">
+    <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
       {result.ok ? (
         <div
-          className={`rounded-xl p-3 text-sm font-semibold ${
+          className={`rounded-lg px-3 py-2.5 text-xs font-medium ${
             attention
-              ? 'border border-amber-200 bg-amber-50 text-amber-800'
-              : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border border-amber-200 bg-amber-50 text-amber-900'
+              : 'border border-teal-200 bg-teal-50/70 text-teal-900'
           }`}
         >
           {archive ? (
@@ -80,9 +80,9 @@ export const AuditDocumentsResultPanel: React.FC<{ result: AuditDocumentsResult 
               <button
                 type="button"
                 onClick={() => void save()}
-                className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-xs font-black uppercase tracking-[0.2em] text-white transition hover:bg-black"
+                className="mt-2.5 inline-flex min-h-9 items-center gap-2 rounded-md bg-teal-700 px-3.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
               >
-                <FileDown size={14} />
+                <FileDown size={14} aria-hidden="true" />
                 Descargar ZIP
               </button>
               {saveError && (
@@ -101,39 +101,47 @@ export const AuditDocumentsResultPanel: React.FC<{ result: AuditDocumentsResult 
       ) : (
         <p
           role={result.cancelled ? 'status' : 'alert'}
-          className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-800"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800"
         >
           {result.error || 'No se pudo completar la descarga.'}
         </p>
       )}
 
       {summary.length > 0 && (
-        <table className="mt-4 w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="py-2 pr-3">RUT</th>
-              <th className="py-2 pr-3">Paciente</th>
-              <th className="py-2 pr-3">Hospitalizaciones</th>
-              <th className="py-2 pr-3">Documentos</th>
-              <th className="py-2">Estado</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {summary.map(patient => (
-              <tr key={patient.run}>
-                <td className="py-2 pr-3 font-mono">{displayRut(patient.run)}</td>
-                <td className="py-2 pr-3">{patient.name || '—'}</td>
-                <td className="py-2 pr-3">{patient.error ? '—' : patient.hospitalizations}</td>
-                <td className="py-2 pr-3">{patient.error ? '—' : patient.downloaded}</td>
-                <td
-                  className={`py-2 ${needsAttention(patient) ? 'font-semibold text-rose-700' : 'text-slate-600'}`}
-                >
-                  {patientStatus(patient)}
-                </td>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th className="py-2 pr-3">RUT</th>
+                <th className="py-2 pr-3">Paciente</th>
+                <th className="py-2 pr-3">Hospitalizaciones</th>
+                <th className="py-2 pr-3">Documentos</th>
+                <th className="py-2">Estado</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {summary.map(patient => (
+                <tr key={patient.run}>
+                  <td className="py-2 pr-3 font-mono tabular-nums text-slate-700">
+                    {displayRut(patient.run)}
+                  </td>
+                  <td className="py-2 pr-3 text-slate-800">{patient.name || '—'}</td>
+                  <td className="py-2 pr-3 tabular-nums text-slate-700">
+                    {patient.error ? '—' : patient.hospitalizations}
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums text-slate-700">
+                    {patient.error ? '—' : patient.downloaded}
+                  </td>
+                  <td
+                    className={`py-2 ${needsAttention(patient) ? 'font-medium text-rose-700' : 'text-slate-600'}`}
+                  >
+                    {patientStatus(patient)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

@@ -91,7 +91,8 @@ describe('AppContentChrome', () => {
     expect(within(menu).queryByRole('button', { name: /Buscar/ })).not.toBeInTheDocument();
   });
 
-  it('groups the options menu into clinical views and day tools without removed entries', () => {
+  it('groups the options menu into clinical views, clinical tools and day tools without removed entries', () => {
+    const onOpenIcu = vi.fn();
     const ToolsEntry = () => {
       const target = useCensusToolbarMenuTarget();
       return target
@@ -105,7 +106,12 @@ describe('AppContentChrome', () => {
         : null;
     };
     render(
-      <AppContentChrome ui={ui} runtime={runtime} renderModuleRouter={() => <ToolsEntry />} />
+      <AppContentChrome
+        ui={ui}
+        runtime={runtime}
+        onOpenIcu={onOpenIcu}
+        renderModuleRouter={() => <ToolsEntry />}
+      />
     );
     const trailing = (mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode })
       .trailingActions;
@@ -116,12 +122,79 @@ describe('AppContentChrome', () => {
       within(within(menu).getByRole('group', { name: section }))
         .getAllByRole('button')
         .map(button => button.textContent);
-    expect(names('Vistas clínicas')).toEqual(['CUDYR · control diario']);
+    expect(names('Vistas clínicas')).toEqual([
+      'CUDYR · control diario',
+      'Documentos para auditoría',
+    ]);
+    const clinicalTools = within(menu).getByRole('group', { name: 'Herramientas clínicas' });
+    expect(
+      within(clinicalTools).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
+    ).toBeInTheDocument();
+    expect(within(clinicalTools).getByRole('link', { name: 'Pendientes Eloísa' })).toHaveAttribute(
+      'href',
+      '/documentos/pendientes'
+    );
+    expect(within(clinicalTools).getByRole('link', { name: 'Recetas' })).toHaveAttribute(
+      'href',
+      '/recetas/visor'
+    );
     expect(names('Herramientas del día')).toEqual([
       'Crear entrega de turno médica',
       'Limpiar datos del día',
     ]);
     expect(within(menu).getByRole('button', { name: 'CUDYR · control diario' })).toHaveFocus();
+
+    fireEvent.click(
+      within(clinicalTools).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
+    );
+    expect(onOpenIcu).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes clinical tools in the options menu for hospital nurses while hiding them from viewers', () => {
+    const onOpenIcu = vi.fn();
+    const nurseRuntime = createShellRuntimeMock({
+      auth: { ...runtime.auth, role: 'nurse_hospital' },
+    });
+    const nurseView = render(
+      <AppContentChrome ui={ui} runtime={nurseRuntime} onOpenIcu={onOpenIcu} />
+    );
+    const nurseTrailing = (
+      mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode }
+    ).trailingActions;
+    const nurseMenuView = render(<>{nurseTrailing}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
+    const nurseMenu = screen.getByRole('group', { name: 'Opciones del censo' });
+    expect(
+      within(nurseMenu).getByRole('button', { name: 'Documentos para auditoría' })
+    ).toBeInTheDocument();
+    expect(
+      within(nurseMenu).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
+    ).toBeInTheDocument();
+    expect(within(nurseMenu).getByRole('link', { name: 'Pendientes Eloísa' })).toBeInTheDocument();
+    expect(within(nurseMenu).getByRole('link', { name: 'Recetas' })).toBeInTheDocument();
+    nurseMenuView.unmount();
+    nurseView.unmount();
+
+    const viewerRuntime = createShellRuntimeMock({
+      auth: { ...runtime.auth, role: 'viewer' },
+    });
+    render(<AppContentChrome ui={ui} runtime={viewerRuntime} onOpenIcu={onOpenIcu} />);
+    const viewerTrailing = (
+      mockDateStrip.mock.lastCall?.[0] as { trailingActions?: React.ReactNode }
+    ).trailingActions;
+    render(<>{viewerTrailing}</>);
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones del censo' }));
+    const viewerMenu = screen.getByRole('group', { name: 'Opciones del censo' });
+    expect(
+      within(viewerMenu).queryByRole('button', { name: 'Documentos para auditoría' })
+    ).not.toBeInTheDocument();
+    expect(
+      within(viewerMenu).queryByRole('link', { name: 'Pendientes Eloísa' })
+    ).not.toBeInTheDocument();
+    expect(within(viewerMenu).queryByRole('link', { name: 'Recetas' })).not.toBeInTheDocument();
+    expect(
+      within(viewerMenu).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
+    ).toBeInTheDocument();
   });
 
   it('renders chrome in normal mode', () => {
