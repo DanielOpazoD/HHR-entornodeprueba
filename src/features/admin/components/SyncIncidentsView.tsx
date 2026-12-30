@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Download, RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Download, RefreshCw, Search, ShieldAlert } from 'lucide-react';
+import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { listSyncIncidentsPage } from '@/services/admin/syncIncidentService';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { getTodayISO } from '@/utils/dateCoreUtils';
@@ -14,6 +15,12 @@ import {
   type SyncIncidentOutcome,
   type SyncIncidentRecord,
 } from '@/types/domain/syncIncident';
+
+const InvalidClinicalEpisodesPanel = lazyWithRetry(() =>
+  import('./InvalidClinicalEpisodesPanel').then(module => ({
+    default: module.InvalidClinicalEpisodesPanel,
+  }))
+);
 
 const outcomeBadgeClass: Record<SyncIncidentOutcome, string> = {
   blocked: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -54,6 +61,7 @@ export const SyncIncidentsView: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [showInvalidEpisodes, setShowInvalidEpisodes] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,20 +177,29 @@ export const SyncIncidentsView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-5 space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-            <ShieldAlert size={15} className="text-teal-700" />
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <ShieldAlert size={15} className="text-teal-700" aria-hidden="true" />
             Registro documental de incidentes de sincronización
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Colección inmutable por incidente (sin límite de 8 corridas ni recorte de 12 casos).
+          <p className="mt-0.5 text-xs text-slate-500">
+            Historial inmutable de incidentes Eloísa–HHR y marcas de episodios excluidos.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+          <button
+            type="button"
+            aria-expanded={showInvalidEpisodes}
+            onClick={() => setShowInvalidEpisodes(value => !value)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <AlertTriangle size={13} className="text-amber-600" aria-hidden="true" />
+            {showInvalidEpisodes ? 'Ocultar no válidos' : 'Pacientes no válidos'}
+          </button>
+          <label className="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-slate-600">
             <input
               type="checkbox"
               checked={includeIdentifyingData}
@@ -195,7 +212,7 @@ export const SyncIncidentsView: React.FC = () => {
             type="button"
             onClick={() => void handleExport()}
             disabled={!canExport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
           >
             <Download size={13} />
             {exporting ? 'Exportando…' : 'Exportar Excel'}
@@ -204,13 +221,21 @@ export const SyncIncidentsView: React.FC = () => {
             type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : undefined} />
             Actualizar
           </button>
         </div>
       </div>
+
+      {showInvalidEpisodes && (
+        <Suspense
+          fallback={<p className="text-xs text-slate-500">Cargando pacientes no válidos…</p>}
+        >
+          <InvalidClinicalEpisodesPanel />
+        </Suspense>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-white border border-slate-200 rounded-xl p-3">
         <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">

@@ -39,20 +39,24 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
   onSelectMonth,
   onExport,
 }) => (
-  <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md">
-    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100">
-      <Download className="text-emerald-600" size={20} />
+  <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
+    <div className="mb-3 flex items-start gap-2.5">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-teal-700">
+        <Download size={16} aria-hidden="true" />
+      </div>
+      <div>
+        <h2 className="text-sm font-semibold text-slate-900">Exportar respaldo por período</h2>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Descarga los registros de un mes o del año en curso en JSON.
+        </p>
+      </div>
     </div>
-    <h2 className="mb-1 text-base font-bold text-slate-800">Exportar Respaldo Mensual</h2>
-    <p className="mb-4 text-[11px] leading-relaxed text-slate-500">
-      Selecciona el periodo y descarga todos los registros en un archivo JSON seguro.
-    </p>
 
-    <div className="mb-6 grid grid-cols-2 gap-3">
-      <div className="space-y-1.5">
+    <div className="mb-4 grid grid-cols-2 gap-2.5">
+      <div className="space-y-1">
         <label
           htmlFor="data-maintenance-export-year"
-          className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400"
+          className="text-[11px] font-medium text-slate-600"
         >
           Año
         </label>
@@ -62,7 +66,7 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
             name="dataMaintenanceExportYear"
             value={selectedYear}
             onChange={event => onSelectYear(parseInt(event.target.value, 10))}
-            className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            className="h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-800 outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
           >
             {years.map(year => (
               <option key={year} value={year}>
@@ -71,15 +75,15 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
             ))}
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-            size={14}
+            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            size={13}
           />
         </div>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label
           htmlFor="data-maintenance-export-month"
-          className="ml-1 text-[10px] font-black uppercase tracking-wider text-slate-400"
+          className="text-[11px] font-medium text-slate-600"
         >
           Mes
         </label>
@@ -89,7 +93,7 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
             name="dataMaintenanceExportMonth"
             value={selectedMonth}
             onChange={event => onSelectMonth(parseInt(event.target.value, 10))}
-            className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 outline-none transition-all focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            className="h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-800 outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
           >
             {months.map(month => (
               <option key={month.value} value={month.value}>
@@ -98,76 +102,78 @@ export const DataMaintenanceExportCard: React.FC<DataMaintenanceExportCardProps>
             ))}
           </select>
           <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-            size={14}
+            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            size={13}
           />
         </div>
       </div>
     </div>
 
-    <div className="mt-auto space-y-4">
+    <div className="mt-auto space-y-2.5">
       {exportError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-rose-100 bg-rose-50 p-3 text-xs font-bold text-rose-700"
+          className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
         >
-          <AlertCircle size={14} />
+          <AlertCircle size={14} className="shrink-0" />
           {exportError}
         </div>
       )}
       {exportWarning && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-amber-100 bg-amber-50 p-3 text-xs font-bold text-amber-800"
+          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"
         >
           <AlertTriangle size={14} className="shrink-0" />
           {exportWarning}
         </div>
       )}
       {exportSuccess && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
-          <ShieldCheck size={14} />
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+          <ShieldCheck size={14} className="shrink-0" />
           Respaldo generado correctamente
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
+          type="button"
           onClick={() => onExport('month')}
           disabled={isExporting}
           className={clsx(
-            'flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 font-bold shadow-lg transition-all',
+            'inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors',
             isExporting
               ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-              : 'bg-emerald-600 text-white shadow-emerald-100 hover:scale-[1.02] hover:bg-emerald-700 active:scale-95'
+              : 'bg-teal-700 text-white hover:bg-teal-800'
           )}
         >
           {isExporting && exportingScope === 'month' ? (
-            <Database className="animate-spin" size={20} />
+            <Database className="animate-spin" size={14} />
           ) : (
-            <FileJson size={20} />
+            <FileJson size={14} />
           )}
-          {isExporting && exportingScope === 'month' ? 'Procesando...' : 'Descargar mes en JSON'}
+          {isExporting && exportingScope === 'month' ? 'Procesando…' : 'Descargar mes en JSON'}
         </button>
         <button
+          type="button"
           onClick={() => onExport('year')}
           disabled={isExporting}
           className={clsx(
-            'flex w-full items-center justify-center gap-2 rounded-2xl border px-6 py-3.5 font-bold transition-all',
+            'inline-flex items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors',
             isExporting
               ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
-              : 'border-emerald-200 bg-white text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
           )}
         >
           {isExporting && exportingScope === 'year' ? (
-            <Database className="animate-spin" size={18} />
+            <Database className="animate-spin" size={14} />
           ) : (
-            <Download size={18} />
+            <Download size={14} />
           )}
           {isExporting && exportingScope === 'year'
-            ? 'Procesando...'
+            ? 'Procesando…'
             : 'Descargar año hasta la fecha'}
         </button>
       </div>
     </div>
-  </div>
+  </section>
 );

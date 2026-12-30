@@ -61,6 +61,21 @@ describe('DataMaintenancePanel export feedback', () => {
     );
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  it('labels local JSON backup actions accurately across all local dates', () => {
+    const onDailyExport = vi.fn();
+    const onDailyImport = vi.fn();
+    render(<DataMaintenancePanel onDailyExport={onDailyExport} onDailyImport={onDailyImport} />);
+
+    expect(screen.queryByText('Exportar Día')).not.toBeInTheDocument();
+    expect(screen.queryByText('Importar día')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar registros locales' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Importar respaldo local' }));
+
+    expect(onDailyExport).toHaveBeenCalledTimes(1);
+    expect(onDailyImport).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('DataMaintenancePanel default period', () => {

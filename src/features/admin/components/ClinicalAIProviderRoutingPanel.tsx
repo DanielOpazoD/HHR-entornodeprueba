@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, PlayCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { Bot, PlayCircle, RefreshCw, Save } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotification } from '@/context/UIContext';
 import { useClinicalAIProviderRouting } from '@/features/admin/hooks/useClinicalAIProviderRouting';
@@ -157,15 +157,16 @@ export const ClinicalAIProviderRoutingPanel: React.FC = () => {
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-900 text-white">
-            <Bot size={18} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+            <Bot size={17} />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Configuración IA por acción</h2>
+            <h2 className="text-sm font-semibold text-slate-900">Configuración IA por acción</h2>
             <p className="text-xs text-slate-500">
-              Selección ADMIN. Las llaves permanecen en Netlify y nunca se guardan en el navegador.
+              Proveedor y modelo utilizados por cada función clínica. Solo se listan proveedores con
+              credenciales configuradas en el servidor.
             </p>
           </div>
         </div>
@@ -174,40 +175,31 @@ export const ClinicalAIProviderRoutingPanel: React.FC = () => {
             type="button"
             onClick={loadStatuses}
             disabled={loadingStatus}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
-            <RefreshCw size={14} className={loadingStatus ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={loadingStatus ? 'animate-spin' : ''} />
             Proveedores
           </button>
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || loading || loadingStatus || Boolean(statusError)}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
           >
-            <Save size={14} />
+            <Save size={13} />
             Guardar
           </button>
         </div>
       </div>
 
       {(error || statusError) && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
           {error || statusError}
         </div>
       )}
 
-      <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-        <div className="flex items-center gap-2 font-semibold">
-          <ShieldCheck size={14} />
-          Los proveedores clínicos se ejecutan en Firebase Functions (`clinicalAiSantiago`) con
-          secretos en GCP Secret Manager; sólo los proveedores con clave vinculada en el entorno
-          quedan disponibles.
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="hidden grid-cols-[minmax(220px,1.4fr)_minmax(170px,0.8fr)_minmax(150px,0.8fr)_150px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase text-slate-500 lg:grid">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="hidden grid-cols-[minmax(220px,1.4fr)_minmax(170px,0.8fr)_minmax(150px,0.8fr)_150px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 lg:grid">
           <span>Acción</span>
           <span>Proveedor</span>
           <span>Modelo</span>
@@ -234,16 +226,16 @@ export const ClinicalAIProviderRoutingPanel: React.FC = () => {
             >
               <div>
                 <div className="text-sm font-semibold text-slate-900">{action.label}</div>
-                <div className="mt-1 text-xs leading-5 text-slate-500">{action.description}</div>
+                <div className="mt-0.5 text-xs leading-5 text-slate-500">{action.description}</div>
               </div>
 
               <select
                 value={selectedProvider ?? DEFAULT_PROVIDER_VALUE}
                 disabled={loading || loadingStatus || Boolean(statusError)}
                 onChange={event => handleProviderChange(action.id, event.target.value)}
-                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50"
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 disabled:bg-slate-50"
               >
-                <option value={DEFAULT_PROVIDER_VALUE}>Predeterminado Netlify</option>
+                <option value={DEFAULT_PROVIDER_VALUE}>Predeterminado del servidor</option>
                 {providerOptions.map(provider => (
                   <option
                     key={provider}
@@ -263,20 +255,20 @@ export const ClinicalAIProviderRoutingPanel: React.FC = () => {
                 onChange={event => handleModelChange(action.id, event.target.value)}
                 placeholder={
                   selectedProvider
-                    ? statusByProvider.get(selectedProvider)?.model || 'Modelo Netlify'
-                    : 'Modelo Netlify'
+                    ? statusByProvider.get(selectedProvider)?.model || 'Modelo predeterminado'
+                    : 'Modelo predeterminado'
                 }
-                className="h-10 rounded-lg border border-slate-200 px-3 text-sm disabled:bg-slate-50"
+                className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs disabled:bg-slate-50"
               />
 
-              <div className="flex min-h-10 flex-wrap items-center gap-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <div className="flex min-h-9 flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
                   <input
                     type="checkbox"
                     checked={rule?.enabled ?? true}
                     disabled={loading || !selectedProviderIsConfigured}
                     onChange={event => handleEnabledChange(action.id, event.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300"
+                    className="h-4 w-4 rounded border-slate-300 accent-teal-700"
                   />
                   Activa
                 </label>

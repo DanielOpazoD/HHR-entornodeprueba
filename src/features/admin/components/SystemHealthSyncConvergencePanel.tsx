@@ -34,27 +34,25 @@ export const SystemHealthSyncConvergencePanel = ({
   const detailsId = 'system-health-sync-convergence-details';
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <span
             className={clsx(
-              'inline-flex h-8 w-8 items-center justify-center rounded-md border',
+              'inline-flex h-8 w-8 items-center justify-center rounded-lg border',
               statusClassName[model.status]
             )}
           >
             <StatusIcon status={model.status} />
           </span>
           <div>
-            <h3 className="text-sm font-black text-slate-900">Convergencia clínica</h3>
-            <p className="text-[11px] font-medium text-slate-500">
-              Autoridad, replay y selección de verdad
-            </p>
+            <h3 className="text-sm font-semibold text-slate-900">Convergencia clínica</h3>
+            <p className="text-xs text-slate-500">Autoridad, replay y selección de verdad</p>
           </div>
         </div>
         <span
           className={clsx(
-            'rounded-md border px-2.5 py-1 text-[11px] font-black uppercase',
+            'rounded-md border px-2.5 py-0.5 text-[11px] font-semibold',
             statusClassName[model.status]
           )}
         >
@@ -64,41 +62,39 @@ export const SystemHealthSyncConvergencePanel = ({
 
       <div className="grid gap-3 px-4 py-3 md:grid-cols-4">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Pendientes
+          <p className="text-[11px] font-medium text-slate-500">Pendientes</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
+            {model.pendingOperations}
           </p>
-          <p className="mt-1 text-lg font-black text-slate-900">{model.pendingOperations}</p>
         </div>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Bloqueadas
+          <p className="text-[11px] font-medium text-slate-500">Bloqueadas</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
+            {model.blockedOperations}
           </p>
-          <p className="mt-1 text-lg font-black text-slate-900">{model.blockedOperations}</p>
         </div>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Recuperables
+          <p className="text-[11px] font-medium text-slate-500">Recuperables</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">
+            {model.recoverableDivergences}
           </p>
-          <p className="mt-1 text-lg font-black text-slate-900">{model.recoverableDivergences}</p>
         </div>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Última OK
-          </p>
-          <p className="mt-1 text-xs font-bold text-slate-700">
+          <p className="text-[11px] font-medium text-slate-500">Última OK</p>
+          <p className="mt-1 text-xs font-medium tabular-nums text-slate-700">
             {formatDateTime(model.lastConvergenceOkAt)}
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
-        <p className="max-w-3xl text-xs font-medium text-slate-600">{model.summary}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5">
+        <p className="max-w-3xl text-xs text-slate-600">{model.summary}</p>
         <button
           type="button"
           aria-expanded={showTechnicalDetails}
           aria-controls={detailsId}
           onClick={() => setShowTechnicalDetails(current => !current)}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
         >
           Detalle técnico
           <ChevronDown
@@ -110,13 +106,13 @@ export const SystemHealthSyncConvergencePanel = ({
 
       <div className="grid gap-4 border-t border-slate-100 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Acciones sugeridas
           </p>
-          <ul className="mt-2 space-y-1.5 text-xs font-medium text-slate-700">
+          <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
             {model.operatorActions.map(action => (
               <li key={action} className="flex gap-2">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
                 <span>{action}</span>
               </li>
             ))}
@@ -124,11 +120,11 @@ export const SystemHealthSyncConvergencePanel = ({
         </div>
 
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Señales clínicas
           </p>
           {model.clinicalSignals.length === 0 ? (
-            <p className="mt-2 text-xs font-medium text-slate-500">
+            <p className="mt-2 text-xs text-slate-500">
               Sin señales clínicas activas en los filtros actuales.
             </p>
           ) : (
@@ -136,8 +132,8 @@ export const SystemHealthSyncConvergencePanel = ({
               {model.clinicalSignals.map(signal => (
                 <div key={signal.label} className="py-2 first:pt-0 last:pb-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-black text-slate-700">{signal.label}</span>
-                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-black text-slate-500">
+                    <span className="font-semibold text-slate-800">{signal.label}</span>
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">
                       {signal.count}
                     </span>
                   </div>

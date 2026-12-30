@@ -106,13 +106,38 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [edit]
   );
 
+  const setNursingScalesVisible = useCallback(
+    async (visible: boolean): Promise<void> => {
+      const previousConfig = config;
+      const nextConfig: TableConfig = { ...config, nursingScalesVisible: visible };
+      localUpdateRef.current = true;
+      setView({ config: nextConfig, pending: false });
+      try {
+        await saveTableConfig(nextConfig);
+      } catch (error) {
+        localUpdateRef.current = false;
+        setView(current =>
+          current.config === nextConfig ? { config: previousConfig, pending: false } : current
+        );
+        tableConfigLogger.error('Failed to persist nursing scales visibility', error);
+        throw error;
+      }
+    },
+    [config]
+  );
+
+  // Column reset only affects layout dimensions; global clinical toggles (e.g. nursing scales) stay intact.
   const resetToDefaults = useCallback(() => {
-    const newConfig = getDefaultConfig();
+    const defaults = getDefaultConfig();
+    const newConfig: TableConfig =
+      config.nursingScalesVisible !== undefined
+        ? { ...defaults, nursingScalesVisible: config.nursingScalesVisible }
+        : defaults;
     setView({ config: newConfig, pending: false });
     saveTableConfig(newConfig).catch(error => {
       tableConfigLogger.error('Failed to reset table config to defaults', error);
     });
-  }, []);
+  }, [config.nursingScalesVisible]);
 
   const exportConfig = useCallback(() => {
     void import('@/services/storage/tableConfigTransfer')
@@ -122,17 +147,25 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
   }, [config]);
 
-  const handleImportConfig = useCallback(async (file: File) => {
-    try {
-      const { importTableConfig } = await import('@/services/storage/tableConfigTransfer');
-      const importedConfig = await importTableConfig(file);
-      setView({ config: importedConfig, pending: false });
-      await saveTableConfig(importedConfig);
-    } catch (error) {
-      tableConfigLogger.error('Failed to import config', error);
-      throw error;
-    }
-  }, []);
+  const handleImportConfig = useCallback(
+    async (file: File) => {
+      try {
+        const { importTableConfig } = await import('@/services/storage/tableConfigTransfer');
+        const importedConfig = await importTableConfig(file);
+        const mergedConfig: TableConfig =
+          importedConfig.nursingScalesVisible === undefined &&
+          config.nursingScalesVisible !== undefined
+            ? { ...importedConfig, nursingScalesVisible: config.nursingScalesVisible }
+            : importedConfig;
+        setView({ config: mergedConfig, pending: false });
+        await saveTableConfig(mergedConfig);
+      } catch (error) {
+        tableConfigLogger.error('Failed to import config', error);
+        throw error;
+      }
+    },
+    [config.nursingScalesVisible]
+  );
 
   const defaultConfig = useMemo(() => getDefaultConfig(), []);
   const visibleConfig =
@@ -150,6 +183,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
+      setNursingScalesVisible,
       resetToDefaults,
       exportConfig,
       importConfig: handleImportConfig,
@@ -161,6 +195,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setEditMode,
       updateColumnWidth,
       updatePageMargin,
+      setNursingScalesVisible,
       resetToDefaults,
       exportConfig,
       handleImportConfig,

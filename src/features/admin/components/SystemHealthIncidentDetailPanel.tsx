@@ -55,12 +55,14 @@ export const SystemHealthIncidentDetailPanel = ({
   }
 
   return (
-    <aside className="rounded-lg border border-slate-200 bg-white shadow-sm">
+    <aside className="rounded-xl border border-slate-200 bg-white">
       <div className="border-b border-slate-200 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-600">Detalle operativo</p>
-            <h3 className="mt-1 truncate text-sm font-black text-slate-900">{user.displayName}</h3>
+            <p className="text-xs font-medium text-slate-500">Detalle operativo</p>
+            <h3 className="mt-0.5 truncate text-sm font-semibold text-slate-900">
+              {user.displayName}
+            </h3>
             <p className="truncate text-xs text-slate-500">{user.email}</p>
           </div>
           {canManageSystemHealthOperations ? (
@@ -93,11 +95,11 @@ export const SystemHealthIncidentDetailPanel = ({
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-1 tabular-nums">
             <Clock size={12} /> Última salud: {formatDateTime(user.lastSeen)}
           </span>
           <span className="flex items-center gap-1">
-            <UserRound size={12} /> {user.isOnline ? 'Online' : 'Offline'}
+            <UserRound size={12} /> {user.isOnline ? 'En línea' : 'Sin conexión'}
           </span>
         </div>
       </div>
@@ -129,7 +131,7 @@ export const SystemHealthIncidentDetailPanel = ({
                       {incident.categoryLabel}
                     </span>
                   </div>
-                  <h4 className="mt-2 break-words text-sm font-black">{incident.title}</h4>
+                  <h4 className="mt-2 break-words text-sm font-semibold">{incident.title}</h4>
                 </div>
                 <span className="shrink-0 text-xs font-semibold">
                   {formatDateTime(incident.timestamp)}

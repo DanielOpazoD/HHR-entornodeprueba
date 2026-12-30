@@ -62,9 +62,18 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       : remoteSyncStatus === 'bootstrapping'
         ? 'Conectando'
         : isFirebaseConnected
-          ? 'Online'
-          : 'Offline';
-  const isRemoteReady = remoteSyncStatus ? remoteSyncStatus === 'ready' : isFirebaseConnected;
+          ? 'En línea'
+          : 'Sin conexión';
+  const connectionTone: 'ready' | 'pending' | 'offline' =
+    remoteSyncStatus === 'local_only' || remoteSyncStatus === 'bootstrapping'
+      ? 'pending'
+      : remoteSyncStatus
+        ? remoteSyncStatus === 'ready'
+          ? 'ready'
+          : 'offline'
+        : isFirebaseConnected
+          ? 'ready'
+          : 'offline';
   const userLabel = isIndividualAccount ? displayName || 'Enfermería' : userEmail;
   const userInitial = identityPending ? '' : userLabel.charAt(0);
   const requestLogout = async () => {
@@ -168,7 +177,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
               userInitial={userInitial}
               roleLabel={roleLabel}
               connectionLabel={connectionLabel}
-              isRemoteReady={isRemoteReady}
+              connectionTone={connectionTone}
               avatarUrl={avatarUrl}
               onOpenAccount={hasAccountSettings ? () => setAccountOpen(true) : undefined}
               onLogout={() => void requestLogout()}

@@ -48,58 +48,70 @@ export const InvalidClinicalEpisodesPanel: React.FC = () => {
   };
 
   return (
-    <section className="mt-3 rounded border bg-white p-3 text-sm">
-      <h2 className="font-bold">Pacientes marcados como no válidos</h2>
-      <p className="mb-2 text-slate-600">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 text-xs">
+      <h2 className="text-sm font-semibold text-slate-900">Pacientes marcados como no válidos</h2>
+      <p className="mb-3 mt-0.5 text-xs text-slate-500">
         Al quitar una marca, la próxima sincronización con Eloísa vuelve a traer al paciente si el
         episodio sigue abierto, o registra su egreso si ya se cerró.
       </p>
-      {state.kind === 'loading' && <p role="status">Cargando…</p>}
+      {state.kind === 'loading' && (
+        <p role="status" className="text-slate-500">
+          Cargando…
+        </p>
+      )}
       {state.kind === 'failed' && (
-        <p role="alert">
+        <p role="alert" className="text-rose-700">
           No se pudo leer la lista.{' '}
-          <button type="button" className="underline" onClick={() => void load()}>
+          <button type="button" className="font-semibold underline" onClick={() => void load()}>
             Reintentar
           </button>
         </p>
       )}
-      {state.kind === 'ready' && state.marks.length === 0 && <p>No hay pacientes marcados.</p>}
-      {state.kind === 'ready' && state.marks.length > 0 && (
-        <table className="w-full text-left">
-          <thead>
-            <tr>
-              <th>Episodio</th>
-              <th>Día del censo</th>
-              <th>Cama</th>
-              <th>Marcado</th>
-              <th>
-                <span className="sr-only">Acciones</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.marks.map(mark => (
-              <tr key={mark.clinicalEpisodeId}>
-                <td className="tabular-nums">{mark.clinicalEpisodeId}</td>
-                <td className="tabular-nums">{mark.censusDate}</td>
-                <td>{mark.bedId}</td>
-                <td className="tabular-nums">{stamp(mark.markedAt)}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="rounded border px-2 py-1"
-                    disabled={removing !== null}
-                    onClick={() => void remove(mark.clinicalEpisodeId)}
-                  >
-                    {removing === mark.clinicalEpisodeId ? 'Quitando…' : 'Quitar marca'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {state.kind === 'ready' && state.marks.length === 0 && (
+        <p className="text-slate-500">No hay pacientes marcados.</p>
       )}
-      {removeFailed && <p role="alert">No se pudo quitar la marca. Revisa la conexión.</p>}
+      {state.kind === 'ready' && state.marks.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <table className="w-full divide-y divide-slate-200 text-left">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Episodio</th>
+                <th className="px-3 py-2 font-semibold">Día del censo</th>
+                <th className="px-3 py-2 font-semibold">Cama</th>
+                <th className="px-3 py-2 font-semibold">Marcado</th>
+                <th className="px-3 py-2">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {state.marks.map(mark => (
+                <tr key={mark.clinicalEpisodeId} className="hover:bg-slate-50/70">
+                  <td className="px-3 py-2 font-mono tabular-nums">{mark.clinicalEpisodeId}</td>
+                  <td className="px-3 py-2 tabular-nums">{mark.censusDate}</td>
+                  <td className="px-3 py-2 font-medium">{mark.bedId}</td>
+                  <td className="px-3 py-2 tabular-nums text-slate-500">{stamp(mark.markedAt)}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                      disabled={removing !== null}
+                      onClick={() => void remove(mark.clinicalEpisodeId)}
+                    >
+                      {removing === mark.clinicalEpisodeId ? 'Quitando…' : 'Quitar marca'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {removeFailed && (
+        <p role="alert" className="mt-2 text-rose-700">
+          No se pudo quitar la marca. Revisa la conexión.
+        </p>
+      )}
     </section>
   );
 };

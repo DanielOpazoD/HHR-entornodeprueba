@@ -68,8 +68,8 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <DataMaintenanceExportCard
           isExporting={exportingScope !== null}
           exportError={exportError}
@@ -87,60 +87,55 @@ export const DataMaintenancePanel: React.FC<DataMaintenancePanelProps> = ({
 
         <DataMaintenanceImportCard onOpenImport={() => setShowImportModal(true)} />
 
-        {/* Daily Backup - New Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-all flex flex-col md:col-span-2">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center shrink-0">
-                <FileJson className="text-blue-600" size={20} />
+        {/* Local browser cache JSON export/import (covers all locally stored dates, not just today) */}
+        <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 md:col-span-2">
+          <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                <FileJson size={16} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-800 leading-none mb-1.5">
-                  Respaldo de Seguridad Instantáneo
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Respaldo local completo (JSON)
                 </h2>
-                <p className="text-[11px] text-slate-500 max-w-md">
-                  Respalda o restaura el censo completo del día actual de forma rápida.
+                <p className="mt-0.5 max-w-xl text-xs text-slate-500">
+                  Exporta o importa todos los registros diarios almacenados localmente en este
+                  equipo (puede incluir múltiples fechas).
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={onDailyExport}
-                className="px-6 py-3 rounded-xl bg-blue-600 text-white font-bold text-sm flex items-center gap-2 hover:bg-blue-700 transition-all shadow-md shadow-blue-100"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800"
               >
-                <Download size={16} />
-                Exportar Día
+                <Download size={14} aria-hidden="true" />
+                Exportar registros locales
               </button>
               <button
+                type="button"
                 onClick={onDailyImport}
-                className="px-6 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm flex items-center gap-2 hover:bg-slate-200 transition-all border border-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
               >
-                <Upload size={16} />
-                Importar día
+                <Upload size={14} aria-hidden="true" />
+                Importar respaldo local
               </button>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Warning Section */}
-      <div className="bg-amber-50 border-2 border-amber-100 rounded-3xl p-6 flex items-start gap-4">
-        <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-          <Info className="text-amber-600" size={20} />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-amber-900 mb-1">Información Importante</h3>
-          <p className="text-xs text-amber-800 leading-relaxed">
-            Estos archivos JSON contienen información clínica sensible. Deben ser almacenados en
-            ubicaciones seguras y protegidas. Al importar, el sistema sincronizará automáticamente
-            los datos con la base de datos central de Firebase, lo que actualizará la información
-            para todos los usuarios.
-          </p>
-        </div>
+      <div className="flex items-start gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+        <Info className="mt-0.5 shrink-0 text-amber-600" size={15} aria-hidden="true" />
+        <p className="leading-relaxed">
+          Estos archivos JSON contienen información clínica sensible. Guárdalos en ubicaciones
+          protegidas; al importar, los registros se sincronizan con la base central de Firebase para
+          todos los usuarios.
+        </p>
       </div>
 
-      {/* Modals */}
       {showImportModal && (
         <DataImportModal
           isOpen={showImportModal}

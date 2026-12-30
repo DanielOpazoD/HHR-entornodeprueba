@@ -30,22 +30,20 @@ export const FunctionsTelemetryView: React.FC = () => {
   }
 
   return (
-    <div className="p-6 max-w-[1400px] mx-auto">
-      <header className="mb-6 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600">
-          <Activity size={20} />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">Telemetría de Servicios</h1>
-          <p className="text-xs text-slate-500">
-            Observabilidad de funciones del servidor (autoridad del censo y enriquecimiento
-            clínico). Solo lectura (append-only).
-          </p>
-        </div>
-      </header>
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 text-xs text-slate-500">
+        <Activity size={14} className="text-teal-700" aria-hidden="true" />
+        <span>
+          Telemetría de servicios del servidor (autoridad del censo y enriquecimiento clínico). Solo
+          lectura.
+        </span>
+      </div>
 
       {error && (
-        <div className="mb-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-4 py-3 text-sm">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+        >
           {error}
         </div>
       )}

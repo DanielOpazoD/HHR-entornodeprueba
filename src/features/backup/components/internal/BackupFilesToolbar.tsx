@@ -58,96 +58,104 @@ export const BackupFilesToolbar: React.FC<BackupFilesToolbarProps> = ({
   onRefresh,
 }) => (
   <>
-    <div className="flex gap-1 bg-white p-2 rounded-2xl shadow-sm border border-slate-100">
+    <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1.5">
       {BACKUP_TABS.map(({ type, label, icon: Icon }) => (
         <button
           key={type}
+          type="button"
           onClick={() => onChangeBackupType(type)}
           className={clsx(
-            'flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all duration-200',
+            'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors',
             selectedBackupType === type
-              ? 'bg-medical-600 text-white shadow-lg shadow-medical-100'
-              : 'text-slate-500 hover:bg-slate-50'
+              ? 'bg-teal-50 font-semibold text-teal-800'
+              : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           )}
         >
-          <Icon size={18} />
+          <Icon
+            size={14}
+            className={selectedBackupType === type ? 'text-teal-700' : 'text-slate-400'}
+          />
           {label}
         </button>
       ))}
     </div>
 
-    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-3xl shadow-sm border border-slate-100">
+    <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 md:flex-row md:items-center">
       <Breadcrumbs path={path} onNavigate={onBreadcrumbNavigate} />
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex shrink-0 items-center gap-2">
         <button
+          type="button"
           onClick={onMagicBackfill}
           disabled={!canRunMagicBackfill || isMagicBackfilling}
           className={clsx(
-            'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all',
+            'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
             canRunMagicBackfill && !isMagicBackfilling
-              ? 'text-violet-700 border-violet-200 bg-violet-50 hover:bg-violet-100'
-              : 'text-slate-400 border-slate-200 bg-slate-50 cursor-not-allowed'
+              ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
+              : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
           )}
           title="Respaldo masivo de fechas faltantes del mes"
         >
           {isMagicBackfilling ? (
-            <Loader2 size={14} className="animate-spin" />
+            <Loader2 size={13} className="animate-spin" />
           ) : (
-            <Wand2 size={14} />
+            <Wand2 size={13} />
           )}
           <span className="hidden lg:inline">{magicLabel}</span>
           <span className="lg:hidden">Mágico</span>
         </button>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             placeholder="Buscar en esta carpeta..."
-            className="pl-9 pr-4 py-2 bg-slate-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-medical-500 w-full md:w-48 lg:w-64 font-medium"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-8 pr-3 text-xs font-medium outline-none transition-colors focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-500/20 md:w-48 lg:w-60"
             value={searchQuery}
             onChange={event => setSearchQuery(event.target.value)}
           />
         </div>
 
-        <div className="flex bg-slate-50 p-1 rounded-xl">
+        <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
           <button
+            type="button"
             onClick={() => setViewMode('grid')}
             className={clsx(
-              'p-1.5 rounded-lg transition-all',
+              'rounded-md p-1.5 transition-colors',
               viewMode === 'grid'
-                ? 'bg-white shadow-sm text-medical-600'
+                ? 'bg-white text-teal-700 shadow-sm'
                 : 'text-slate-400 hover:text-slate-600'
             )}
             aria-label="Vista cuadrícula"
           >
-            <LayoutGrid size={18} />
+            <LayoutGrid size={15} />
           </button>
           <button
+            type="button"
             onClick={() => setViewMode('list')}
             className={clsx(
-              'p-1.5 rounded-lg transition-all',
+              'rounded-md p-1.5 transition-colors',
               viewMode === 'list'
-                ? 'bg-white shadow-sm text-medical-600'
+                ? 'bg-white text-teal-700 shadow-sm'
                 : 'text-slate-400 hover:text-slate-600'
             )}
             aria-label="Vista lista"
           >
-            <List size={18} />
+            <List size={15} />
           </button>
         </div>
 
         <button
+          type="button"
           onClick={onRefresh}
           className={clsx(
-            'p-2 rounded-xl border border-slate-100 transition-all active:scale-95',
-            isRefetching ? 'text-medical-600 bg-medical-50' : 'text-slate-500 hover:bg-slate-50'
+            'rounded-lg border border-slate-200 p-1.5 transition-colors',
+            isRefetching ? 'bg-teal-50 text-teal-700' : 'text-slate-500 hover:bg-slate-50'
           )}
           title="Refrescar"
           disabled={isLoading}
         >
-          <RefreshCw size={18} className={isRefetching ? 'animate-spin' : ''} />
+          <RefreshCw size={15} className={isRefetching ? 'animate-spin' : ''} />
         </button>
       </div>
     </div>

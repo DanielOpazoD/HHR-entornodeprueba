@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { DataMaintenancePanel } from './internal/DataMaintenancePanel';
-import { AlertTriangle, Database, History } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useCensusContext } from '@/context/CensusContext';
 import { canUseAdminMaintenanceActions } from '@/shared/access/operationalAccessPolicy';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
@@ -9,71 +9,47 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 const DailyRecordRestorePanel = lazyWithRetry(() =>
   import('./DailyRecordRestorePanel').then(module => ({ default: module.DailyRecordRestorePanel }))
 );
-const InvalidClinicalEpisodesPanel = lazyWithRetry(() =>
-  import('./InvalidClinicalEpisodesPanel').then(module => ({
-    default: module.InvalidClinicalEpisodesPanel,
-  }))
-);
 
 export const DataMaintenanceView: React.FC = () => {
   const { currentUser } = useAuth();
   const canUseAdminMaintenance = canUseAdminMaintenanceActions(currentUser?.role);
   const [showRestore, setShowRestore] = useState(false);
-  const [showInvalidEpisodes, setShowInvalidEpisodes] = useState(false);
   const { fileOps } = useCensusContext();
 
   return (
-    <div className="max-w-[1200px] mx-auto p-4 animate-fade-in font-sans pb-16">
-      <div className="bg-emerald-900 rounded-2xl p-5 mb-6 text-white relative overflow-hidden shadow-xl">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full -mr-32 -mt-32 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner">
-            <Database size={24} className="text-emerald-400" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black tracking-tight leading-none mb-1">
-              Mantenimiento y Respaldos
-            </h1>
-            <p className="text-[11px] text-emerald-200/60 font-medium">
-              Gestión de integridad y seguridad de datos
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <div className="space-y-4 font-sans pb-8">
       {canUseAdminMaintenance && (
-        <div className="mb-6 space-y-4">
-          <div className="flex flex-wrap gap-3">
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-teal-700">
+                <History size={16} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">Recuperar un día</h2>
+                <p className="text-xs text-slate-500">
+                  Compara versiones previas de un censo diario y restaura con copia de seguridad.
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50"
+              aria-expanded={showRestore}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
               onClick={() => setShowRestore(value => !value)}
             >
-              <History size={16} className="text-emerald-700" aria-hidden="true" />
+              <History size={14} className="text-teal-700" aria-hidden="true" />
               {showRestore ? 'Cerrar restauración' : 'Abrir restauración de un día'}
-            </button>
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50"
-              onClick={() => setShowInvalidEpisodes(value => !value)}
-            >
-              <AlertTriangle size={16} className="text-amber-600" aria-hidden="true" />
-              {showInvalidEpisodes ? 'Cerrar pacientes no válidos' : 'Ver pacientes no válidos'}
             </button>
           </div>
           {showRestore && (
-            <Suspense fallback={<p className="text-sm text-slate-500">Cargando restauración…</p>}>
-              <DailyRecordRestorePanel />
-            </Suspense>
+            <div className="mt-4 border-t border-slate-100 pt-4">
+              <Suspense fallback={<p className="text-xs text-slate-500">Cargando restauración…</p>}>
+                <DailyRecordRestorePanel />
+              </Suspense>
+            </div>
           )}
-          {showInvalidEpisodes && (
-            <Suspense
-              fallback={<p className="text-sm text-slate-500">Cargando pacientes no válidos…</p>}
-            >
-              <InvalidClinicalEpisodesPanel />
-            </Suspense>
-          )}
-        </div>
+        </section>
       )}
       <DataMaintenancePanel
         onDailyExport={fileOps.handleExportJSON}

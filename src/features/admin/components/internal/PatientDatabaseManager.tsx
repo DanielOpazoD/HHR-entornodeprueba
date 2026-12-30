@@ -97,25 +97,31 @@ const PatientDatabaseSession = () => {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
-      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-center">
+    <div className="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 sm:flex-row sm:items-center">
+        <div className="flex gap-1 self-start sm:self-center">
           {tabs.map(({ id, label, Icon }) => {
             const isConflictTab = id === 'CONFLICTS';
             const count = isConflictTab ? conflicts : 0;
             return (
               <button
                 key={id}
+                type="button"
                 disabled={isConflictTab && (!analysis || isMigrating)}
                 onClick={() => setActiveTab(id)}
                 className={clsx(
-                  'px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 disabled:opacity-50',
+                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors disabled:opacity-50',
                   activeTab === id
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-700'
+                    ? 'bg-teal-50 font-semibold text-teal-800'
+                    : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 )}
               >
-                <Icon size={14} className={count ? 'text-amber-500' : ''} />
+                <Icon
+                  size={13}
+                  className={
+                    count ? 'text-amber-600' : activeTab === id ? 'text-teal-700' : 'text-slate-400'
+                  }
+                />
                 {label}
                 {count ? ` (${count})` : ''}
               </button>
@@ -124,7 +130,7 @@ const PatientDatabaseSession = () => {
         </div>
       </div>
 
-      <div className="p-6">
+      <div className="p-4">
         {activeTab === 'EXPLORER' && (
           <PatientExplorer
             patients={masterIndex}

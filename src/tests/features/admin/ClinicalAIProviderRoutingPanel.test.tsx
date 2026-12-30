@@ -62,7 +62,7 @@ describe('ClinicalAIProviderRoutingPanel', () => {
     });
   });
 
-  it('lists only configured Netlify providers for action routing', async () => {
+  it('lists only configured server providers without contradictory infrastructure copy', async () => {
     render(<ClinicalAIProviderRoutingPanel />);
 
     await waitFor(() => {
@@ -70,7 +70,10 @@ describe('ClinicalAIProviderRoutingPanel', () => {
     });
 
     expect(screen.getAllByRole('option', { name: 'Gemini' })).toHaveLength(2);
+    expect(screen.getAllByRole('option', { name: 'Predeterminado del servidor' })).toHaveLength(2);
     expect(screen.queryByRole('option', { name: 'OpenAI' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Netlify/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/GCP Secret Manager/i)).not.toBeInTheDocument();
   });
 
   it('updates the selected provider for an action and saves the routing', async () => {

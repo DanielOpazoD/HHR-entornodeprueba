@@ -19,6 +19,7 @@ export interface TableConfigContextType {
   setEditMode: (enabled: boolean) => void;
   updateColumnWidth: (column: keyof TableColumnConfig, width: number) => void;
   updatePageMargin: (margin: number) => void;
+  setNursingScalesVisible?: (visible: boolean) => Promise<void>;
   resetToDefaults: () => void;
   exportConfig: () => void;
   importConfig: (file: File) => Promise<void>;

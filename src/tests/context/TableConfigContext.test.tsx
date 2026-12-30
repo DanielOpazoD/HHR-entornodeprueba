@@ -161,4 +161,88 @@ describe('TableConfigProvider', () => {
       save.mockRestore();
     }
   });
+
+  it('preserves nursingScalesVisible on resetToDefaults and when importing a layout without that field', async () => {
+    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    const initialHidden: ReturnType<typeof getDefaultConfig> = {
+      ...getDefaultConfig(),
+      columns: { ...DEFAULT_COLUMN_WIDTHS, name: 180 },
+      pageMargin: 24,
+      nursingScalesVisible: false,
+    };
+    const load = vi.spyOn(tableConfigService, 'loadTableConfig').mockResolvedValue(initialHidden);
+    const save = vi.spyOn(tableConfigService, 'saveTableConfig').mockResolvedValue(undefined);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+
+      act(() => result.current.resetToDefaults());
+      expect(result.current.config.columns.name).toBe(DEFAULT_COLUMN_WIDTHS.name);
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+      expect(save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ nursingScalesVisible: false })
+      );
+
+      const layoutFile = new File(
+        [
+          JSON.stringify({
+            columns: { ...DEFAULT_COLUMN_WIDTHS, name: 165 },
+            pageMargin: 16,
+            version: 7,
+          }),
+        ],
+        'layout.json',
+        { type: 'application/json' }
+      );
+      await act(async () => {
+        await result.current.importConfig(layoutFile);
+      });
+      expect(result.current.config.pageMargin).toBe(16);
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+    } finally {
+      unmount();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
+
+  it('updates nursingScalesVisible immediately without edit mode and rolls back on save error', async () => {
+    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    const load = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValue(getDefaultConfig());
+    const save = vi
+      .spyOn(tableConfigService, 'saveTableConfig')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('offline'));
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.isEditMode).toBe(false);
+
+      await act(async () => {
+        await result.current.setNursingScalesVisible?.(false);
+      });
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ nursingScalesVisible: false }));
+
+      await expect(
+        act(async () => {
+          await result.current.setNursingScalesVisible?.(true);
+        })
+      ).rejects.toThrow('offline');
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+    } finally {
+      unmount();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
 });
