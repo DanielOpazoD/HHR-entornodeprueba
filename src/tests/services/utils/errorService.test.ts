@@ -46,6 +46,16 @@ describe('errorService', () => {
       expect(getUserFriendlyErrorMessage({ message: 'network error' })).toContain('conexión');
     });
 
+    it('translates stale chunk load errors into an update instruction', () => {
+      expect(
+        getUserFriendlyErrorMessage(
+          new TypeError(
+            'Failed to fetch dynamically imported module: https://hhr-hospitalizados.app/assets/clinicalDayCarryover-DBfXkKMx.js'
+          )
+        )
+      ).toContain('nueva versión disponible');
+    });
+
     it('returns default for unknown errors', () => {
       expect(getUserFriendlyErrorMessage({})).toContain('error');
     });

@@ -19,10 +19,16 @@ vi.mock('@/app-shell/bootstrap/bootstrapAppRuntime', () => ({
 }));
 
 import { VERSION_RELOAD_IDLE_MS, useVersionCheck } from '@/app-shell/bootstrap/useVersionCheck';
+import {
+  clearAvailableBuildUpdate,
+  getAvailableBuildUpdate,
+  publishAvailableBuildUpdate,
+} from '@/shared/runtime/appBuildUpdateSignal';
 
 describe('useVersionCheck', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearAvailableBuildUpdate();
     vi.useFakeTimers();
     mockReconcileBootstrapRuntime.mockResolvedValue({ status: 'continue', reason: null });
   });
@@ -92,13 +98,20 @@ describe('useVersionCheck', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(VERSION_RELOAD_IDLE_MS);
       });
-      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledOnce();
+      // Periodic detection still runs so the non-blocking banner can appear, while auto-reload remains blocked.
+      expect(mockReconcileBootstrapRuntime.mock.calls.at(-1)?.[0].canReloadForNewVersion()).toBe(
+        false
+      );
       editor.remove();
+      const callsBeforeFocus = mockReconcileBootstrapRuntime.mock.calls.length;
       window.dispatchEvent(new Event('focus'));
-      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(callsBeforeFocus + 1);
+      expect(mockReconcileBootstrapRuntime.mock.calls.at(-1)?.[0].canReloadForNewVersion()).toBe(
+        true
+      );
       view.unmount();
       window.dispatchEvent(new Event('online'));
-      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+      expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(callsBeforeFocus + 1);
     } finally {
       editor.remove();
       online.mockRestore();
@@ -176,6 +189,7 @@ describe('useVersionCheck', () => {
 describe('useVersionCheck while the census is in use', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearAvailableBuildUpdate();
     vi.useFakeTimers();
     mockReconcileBootstrapRuntime.mockResolvedValue({ status: 'continue', reason: null });
   });
@@ -190,24 +204,32 @@ describe('useVersionCheck while the census is in use', () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
 
-  it('waits until nobody has used the tab for a while before checking for a new version', async () => {
+  it('keeps probing for the update banner while active, but blocks auto-reload until idle', async () => {
+    const canReloadSnapshots: boolean[] = [];
+    mockReconcileBootstrapRuntime.mockImplementation(
+      async (options?: { canReloadForNewVersion?: () => boolean }) => {
+        canReloadSnapshots.push(Boolean(options?.canReloadForNewVersion?.()));
+        return { status: 'continue', reason: null };
+      }
+    );
+
     renderHook(() => useVersionCheck());
     await advance(1000);
-    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+    expect(canReloadSnapshots).toEqual([true]);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown'));
     });
     await advance(5 * 60 * 1000);
     await advance(5 * 60 * 1000);
-    // Ten minutes after mount the last key is still 9:59 old.
-    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+    // At 5m and 10m after mount the last key is 4:59 and 9:59 old respectively.
+    expect(canReloadSnapshots).toEqual([true, false, false]);
 
     await advance(5 * 60 * 1000);
-    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+    expect(canReloadSnapshots).toEqual([true, false, false, true]);
   });
 
-  it('counts scrolling inside a panel as use, though it does not bubble', async () => {
+  it('counts scrolling inside a panel as use, preventing auto-reload though it does not bubble', async () => {
     renderHook(() => useVersionCheck());
     await advance(1000);
     const panel = document.createElement('div');
@@ -218,13 +240,20 @@ describe('useVersionCheck while the census is in use', () => {
     });
     await advance(5 * 60 * 1000);
 
-    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+    expect(mockReconcileBootstrapRuntime.mock.calls[1]![0].canReloadForNewVersion()).toBe(false);
     panel.remove();
   });
 
-  it('does not check on focus right after the person used the tab', async () => {
+  it('skips redundant focus checks once an update banner is already signaled for an active user', async () => {
     renderHook(() => useVersionCheck());
     await advance(1000);
+    publishAvailableBuildUpdate({
+      localVersion: 'deploy-001',
+      serverVersion: 'deploy-002',
+      buildDate: '2026-12-30T00:00:00.000Z',
+      reason: 'new-version',
+    });
 
     act(() => {
       window.dispatchEvent(new MouseEvent('mousedown'));
@@ -248,6 +277,9 @@ describe('useVersionCheck while the census is in use', () => {
     });
 
     expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(before + 1);
+    expect(mockReconcileBootstrapRuntime.mock.calls.at(-1)?.[0].canReloadForNewVersion()).toBe(
+      true
+    );
   });
 
   it.each(['mousedown', 'input'])(
@@ -267,4 +299,18 @@ describe('useVersionCheck while the census is in use', () => {
       expect(options.canReloadForNewVersion()).toBe(false);
     }
   );
+
+  it('surfaces chunk-load update signal and probes version.json on vite:preloadError', async () => {
+    renderHook(() => useVersionCheck());
+    await advance(1000);
+    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event('vite:preloadError'));
+    });
+
+    expect(getAvailableBuildUpdate()).toMatchObject({ reason: 'chunk-load-error' });
+    expect(mockReconcileBootstrapRuntime).toHaveBeenCalledTimes(2);
+    expect(mockReconcileBootstrapRuntime.mock.calls[1]![0].canReloadForNewVersion()).toBe(false);
+  });
 });

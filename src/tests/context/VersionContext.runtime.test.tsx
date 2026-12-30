@@ -10,12 +10,24 @@ import {
 import type { RemoteRuntimeContract } from '@/services/config/runtimeContractClient';
 
 vi.unmock('@/context/VersionContext');
-const fetchContract = vi.hoisted(() => vi.fn());
+const { fetchContract, mockApplyAvailableAppUpdate } = vi.hoisted(() => ({
+  fetchContract: vi.fn(),
+  mockApplyAvailableAppUpdate: vi.fn(),
+}));
 vi.mock('@/services/config/runtimeContractClient', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/config/runtimeContractClient')>()),
   fetchRemoteRuntimeContract: fetchContract,
 }));
+vi.mock('@/services/config/clientBootstrapRecovery', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/config/clientBootstrapRecovery')>()),
+  applyAvailableAppUpdate: mockApplyAvailableAppUpdate,
+}));
 import { VersionProvider, useVersion } from '@/context/VersionContext';
+import {
+  clearAvailableBuildUpdate,
+  markChunkLoadUpdateSuspected,
+  publishAvailableBuildUpdate,
+} from '@/shared/runtime/appBuildUpdateSignal';
 
 const compatible: RemoteRuntimeContract = {
   backendRuntimeContractVersion: BACKEND_RUNTIME_CONTRACT_VERSION,
@@ -35,7 +47,9 @@ const deferredContract = () => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  clearAvailableBuildUpdate();
   fetchContract.mockReset().mockResolvedValue(compatible);
+  mockApplyAvailableAppUpdate.mockReset().mockResolvedValue(true);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 });
 afterEach(() => {
@@ -186,5 +200,48 @@ describe('runtime contract provider lifecycle', () => {
 
     view.unmount();
     expect(passedSignal?.aborted).toBe(true);
+  });
+
+  it('exposes non-blocking build updates, supports dismissal per version, and re-surfaces on newer version or chunk failure', async () => {
+    const view = renderHook(() => useVersion(), { wrapper: VersionProvider });
+    await act(async () => undefined);
+    expect(view.result.current.availableBuildUpdate).toBeNull();
+    expect(view.result.current.isOutdated).toBe(false);
+
+    act(() => {
+      publishAvailableBuildUpdate({
+        localVersion: 'deploy-001',
+        serverVersion: 'deploy-002',
+        buildDate: '2026-12-30T00:00:00.000Z',
+        reason: 'new-version',
+      });
+    });
+    expect(view.result.current.availableBuildUpdate).toMatchObject({
+      serverVersion: 'deploy-002',
+      reason: 'new-version',
+    });
+    expect(view.result.current.isOutdated).toBe(false);
+
+    act(() => view.result.current.dismissBuildUpdate());
+    expect(view.result.current.availableBuildUpdate).toBeNull();
+
+    // A chunk load failure escalates the reason and re-surfaces the alert even if dismissed earlier.
+    act(() => markChunkLoadUpdateSuspected());
+    expect(view.result.current.availableBuildUpdate).toMatchObject({
+      serverVersion: 'deploy-002',
+      reason: 'chunk-load-error',
+    });
+
+    await act(async () => {
+      await view.result.current.applyBuildUpdate();
+    });
+    expect(mockApplyAvailableAppUpdate).toHaveBeenCalledTimes(1);
+    expect(view.result.current.isApplyingBuildUpdate).toBe(true);
+
+    // If a beforeunload prompt lets the user stay on the page, the busy state recovers cleanly.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(view.result.current.isApplyingBuildUpdate).toBe(false);
   });
 });
