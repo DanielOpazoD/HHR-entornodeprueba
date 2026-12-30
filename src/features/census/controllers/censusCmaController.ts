@@ -10,10 +10,7 @@ import {
   ok,
 } from '@/features/census/controllers/controllerResult';
 
-export const CMA_INTERVENTION_TYPES = [
-  'Cirugía Mayor Ambulatoria',
-  'Procedimiento Médico Ambulatorio',
-] as const;
+export const CMA_INTERVENTION_TYPES = ['Cirugía Mayor Ambulatoria'] as const;
 
 export interface CmaUndoRuntimeActions {
   confirm: (options: ControllerConfirmDescriptor) => Promise<boolean>;

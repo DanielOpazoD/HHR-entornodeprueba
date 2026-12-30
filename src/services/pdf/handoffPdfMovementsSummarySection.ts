@@ -52,12 +52,12 @@ export const buildMovementsSummaryTables = (
       ]),
     },
     {
-      title: 'HOSPITALIZACIÓN DIURNA (CMA):',
+      title: 'CIRUGÍA MAYOR AMBULATORIA (CMA):',
       emptyLabel:
-        selectedShift === 'night' ? ' Solo en turno de día' : ' Sin hospitalizaciones diurnas',
-      emptyOffsetX: 55,
-      headers: [['Paciente', 'RUT', 'Intervención', 'Tipo']],
-      rows: cma.map(item => [item.patientName, item.rut, item.diagnosis, item.interventionType]),
+        selectedShift === 'night' ? ' Solo en turno de día' : ' Sin cirugía mayor ambulatoria',
+      emptyOffsetX: 60,
+      headers: [['Paciente', 'RUT', 'Diagnóstico']],
+      rows: cma.map(item => [item.patientName, item.rut, item.diagnosis]),
     },
   ];
 };

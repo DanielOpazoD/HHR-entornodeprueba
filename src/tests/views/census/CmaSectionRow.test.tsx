@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CmaSectionRow } from '@/features/census/components/CmaSectionRow';
 import { DataFactory } from '@/tests/factories/DataFactory';
+
+const downloadReport = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true, opened: true }));
+vi.mock('@/context/UIContext', () => ({
+  useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
+}));
+vi.mock('@/features/rayen-import/census-status', () => ({
+  loadRayenHospitalizationBridge: vi.fn(async () => ({
+    requestRayenStatisticalDischargeReport: downloadReport,
+  })),
+}));
 
 vi.mock('@/features/census/components/PatientHospitalizationReportsDialog', () => ({
   PatientHospitalizationReportsDialog: ({
@@ -36,6 +46,10 @@ vi.mock('@/features/clinical-documents', () => ({
 }));
 
 describe('CmaSectionRow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('shows admission date beneath the identity and opens epicrisis from the CMA row', async () => {
     const item = DataFactory.createMockCMA({
       patientName: 'Paciente CMA',
@@ -62,13 +76,13 @@ describe('CmaSectionRow', () => {
     expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent('141338');
   });
 
-  it('renders item values and emits update callbacks', () => {
+  it('renders harmonized date/time cells without inline intervention-type select', () => {
     const item = DataFactory.createMockCMA({
       id: 'cma-1',
+      bedName: 'CMA R2',
       patientName: 'Paciente Test',
       dischargeTime: '11:00',
     });
-    const onUpdate = vi.fn();
 
     render(
       <table>
@@ -76,7 +90,7 @@ describe('CmaSectionRow', () => {
           <CmaSectionRow
             item={item}
             recordDate="2026-04-30"
-            onUpdate={onUpdate}
+            onUpdate={vi.fn()}
             onUndo={vi.fn().mockResolvedValue(undefined)}
             onDelete={vi.fn()}
             onConvertToDischarge={vi.fn()}
@@ -85,13 +99,84 @@ describe('CmaSectionRow', () => {
       </table>
     );
 
+    expect(screen.getByText('CMA R2')).toBeInTheDocument();
     expect(screen.getByText('Paciente Test')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByDisplayValue('11:00'), {
-      target: { value: '12:15' },
-    });
-    expect(onUpdate).toHaveBeenCalledWith('cma-1', { dischargeTime: '12:15' });
+    expect(screen.getByText('11:00')).toBeInTheDocument();
+    expect(screen.getByText('30-04-2026')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      'gestion_camas',
+      {
+        source: 'gestion_camas' as const,
+        lineageId: 'synthetic-cma',
+        syncRunId: 'synthetic-run',
+        classifiedAt: '2026-04-30T12:00:00.000Z',
+      },
+      '900001',
+      true,
+    ],
+    [
+      'reclassified from gestion_camas',
+      {
+        source: 'reclassified' as const,
+        lineageId: 'synthetic-cma',
+        syncRunId: 'synthetic-run',
+        previousMovementId: 'd-1',
+        previousClassification: 'discharge' as const,
+        classifiedAt: '2026-04-30T12:00:00.000Z',
+      },
+      '900002',
+      true,
+    ],
+    [
+      'manual',
+      {
+        source: 'manual' as const,
+        lineageId: 'synthetic-cma',
+        classifiedAt: '2026-04-30T12:00:00.000Z',
+      },
+      '900003',
+      false,
+    ],
+  ])(
+    'offers the Egreso PDF download button for %s CMA rows when backed by Gestión de Camas',
+    async (_label, movementProvenance, clinicalEpisodeId, shouldShowButton) => {
+      const item = DataFactory.createMockCMA({
+        id: 'cma-egreso',
+        patientName: 'Paciente CMA',
+        clinicalEpisodeId,
+        movementProvenance,
+      });
+
+      render(
+        <table>
+          <tbody>
+            <CmaSectionRow
+              item={item}
+              recordDate="2026-04-30"
+              onUpdate={vi.fn()}
+              onUndo={vi.fn().mockResolvedValue(undefined)}
+              onDelete={vi.fn()}
+              onConvertToDischarge={vi.fn()}
+            />
+          </tbody>
+        </table>
+      );
+
+      const button = screen.queryByRole('button', { name: /Descargar PDF del egreso/i });
+      if (shouldShowButton) {
+        expect(button).toBeInTheDocument();
+        expect(button).toHaveTextContent('Egreso');
+        fireEvent.click(button!);
+        await waitFor(() => expect(downloadReport).toHaveBeenCalledWith(clinicalEpisodeId));
+      } else {
+        expect(button).not.toBeInTheDocument();
+      }
+    }
+  );
 
   it('uses fallback undo title when record has no original bed', () => {
     const item = DataFactory.createMockCMA({

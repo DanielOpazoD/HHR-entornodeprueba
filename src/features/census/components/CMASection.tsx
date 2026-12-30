@@ -44,13 +44,12 @@ export const CMASection: React.FC = () => {
     <CensusMovementSection
       model={sectionState}
       title="Hospitalización Diurna"
-      subtitle="CMA / PMA"
+      subtitle="Cirugía Mayor Ambulatoria (CMA)"
       emptyMessage="Sin registros para el día seleccionado."
       icon={<Scissors size={18} />}
       iconClassName="bg-medical-50 text-medical-600"
       headers={CMA_TABLE_HEADERS}
-      tableClassName="w-full text-xs text-left"
-      bodyClassName="divide-y divide-slate-100"
+      tableClassName="min-w-[60rem] table-fixed print:min-w-0 print:table-auto"
       getItemKey={item => item.id}
       renderRow={item => (
         <CmaSectionRow

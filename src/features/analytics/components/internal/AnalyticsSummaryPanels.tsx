@@ -25,7 +25,7 @@ export const AnalyticsComparisonPanel: React.FC<{
               ['Ocupación', comparison.tasaOcupacion],
               ['Egresos', comparison.egresosTotal],
               ['Estada', comparison.promedioDiasEstada],
-              ['CMA/PMA', comparison.cmaTotal],
+              ['CMA', comparison.cmaTotal],
               ['Mortalidad', comparison.mortalidadHospitalaria],
             ] as Array<[string, MinsalComparisonMetric]>
           ).map(([label, metric]) => (

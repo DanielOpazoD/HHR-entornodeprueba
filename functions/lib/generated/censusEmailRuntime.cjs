@@ -1060,13 +1060,12 @@ var TRANSFERS_TABLE = {
   )
 };
 var CMA_TABLE = {
-  title: "HOSPITALIZACI\xD3N DIURNA (CMA)",
-  emptyMessage: "Sin hospitalizaci\xF3n diurna",
+  title: "HOSPITALIZACI\xD3N DIURNA \u2014 CIRUG\xCDA MAYOR AMBULATORIA (CMA)",
+  emptyMessage: "Sin cirug\xEDa mayor ambulatoria",
   columns: movementColumns(
     (c) => c.bedName,
     () => "MEDIA",
-    { header: "Especialidad", value: (c) => c.specialty || "" },
-    { header: "Tipo", value: (c) => c.interventionType || "" }
+    { header: "Especialidad", value: (c) => c.specialty || "" }
   )
 };
 function addMovementTable(sheet, table, movements, startRow) {

@@ -10,11 +10,6 @@ interface CmaStatsSectionProps {
 
 const formatNumber = (value: number | undefined): number => value ?? 0;
 
-const filterByIntervention = (
-  rows: PatientTraceability[],
-  interventionType: 'Cirugía Mayor Ambulatoria' | 'Procedimiento Médico Ambulatorio'
-): PatientTraceability[] => rows.filter(row => row.interventionType === interventionType);
-
 export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCensusDate }) => {
   const specialtyRows = cma?.porEspecialidad ?? [];
   const [modalConfig, setModalConfig] = React.useState<{
@@ -35,7 +30,7 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
         <div>
           <h3 className="font-bold text-slate-700 flex items-center gap-2">
             <Activity className="w-5 h-5 text-teal-600" />
-            CMA / Hospitalización diurna
+            Hospitalización diurna · Cirugía Mayor Ambulatoria (CMA)
           </h3>
         </div>
         <div className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 bg-teal-50 border border-teal-100 px-3 py-1.5 rounded-lg">
@@ -44,47 +39,15 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-        <button
-          type="button"
-          className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left transition-colors hover:border-slate-300 hover:bg-white"
-          aria-label="Ver detalle total CMA/PMA"
-          onClick={() => openTraceability('Detalle: CMA/PMA', allPatients)}
-        >
-          <div className="text-2xl font-bold text-slate-800">{formatNumber(cma?.total)}</div>
-          <div className="text-sm text-slate-600">Eventos CMA/PMA</div>
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         <button
           type="button"
           className="rounded-lg border border-teal-100 bg-teal-50 px-4 py-3 text-left transition-colors hover:border-teal-200 hover:bg-white"
           aria-label="Ver detalle CMA"
-          onClick={() =>
-            openTraceability(
-              'Detalle: CMA',
-              filterByIntervention(allPatients, 'Cirugía Mayor Ambulatoria')
-            )
-          }
+          onClick={() => openTraceability('Detalle: Cirugía Mayor Ambulatoria (CMA)', allPatients)}
         >
-          <div className="text-2xl font-bold text-teal-700">
-            {formatNumber(cma?.cirugiaMayorAmbulatoria)}
-          </div>
-          <div className="text-sm text-teal-800">Cirugía Mayor Ambulatoria</div>
-        </button>
-        <button
-          type="button"
-          className="rounded-lg border border-cyan-100 bg-cyan-50 px-4 py-3 text-left transition-colors hover:border-cyan-200 hover:bg-white"
-          aria-label="Ver detalle PMA"
-          onClick={() =>
-            openTraceability(
-              'Detalle: PMA',
-              filterByIntervention(allPatients, 'Procedimiento Médico Ambulatorio')
-            )
-          }
-        >
-          <div className="text-2xl font-bold text-cyan-700">
-            {formatNumber(cma?.procedimientoMedicoAmbulatorio)}
-          </div>
-          <div className="text-sm text-cyan-800">Procedimiento Médico Ambulatorio</div>
+          <div className="text-2xl font-bold text-teal-700">{formatNumber(cma?.total)}</div>
+          <div className="text-sm text-teal-800">Cirugía Mayor Ambulatoria (CMA)</div>
         </button>
       </div>
 
@@ -96,10 +59,8 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
                 <th className="text-left px-4 py-2 font-semibold text-slate-700 rounded-tl-lg">
                   Especialidad
                 </th>
-                <th className="text-center px-4 py-2 font-semibold text-slate-700">Total</th>
-                <th className="text-center px-4 py-2 font-semibold text-slate-700">CMA</th>
                 <th className="text-center px-4 py-2 font-semibold text-slate-700 rounded-tr-lg">
-                  PMA
+                  CMA
                 </th>
               </tr>
             </thead>
@@ -112,7 +73,7 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
                       className="font-semibold text-slate-800 hover:text-sky-700 hover:underline"
                       onClick={() =>
                         openTraceability(
-                          `Detalle: CMA/PMA - ${row.specialty || 'Sin Especialidad'}`,
+                          `Detalle: CMA - ${row.specialty || 'Sin Especialidad'}`,
                           row.pacientesList ?? []
                         )
                       }
@@ -120,13 +81,7 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
                       {row.specialty || 'Sin Especialidad'}
                     </button>
                   </td>
-                  <td className="px-4 py-2 text-center text-slate-700">{row.total}</td>
-                  <td className="px-4 py-2 text-center text-teal-700">
-                    {row.cirugiaMayorAmbulatoria}
-                  </td>
-                  <td className="px-4 py-2 text-center text-cyan-700">
-                    {row.procedimientoMedicoAmbulatorio}
-                  </td>
+                  <td className="px-4 py-2 text-center text-teal-700">{row.total}</td>
                 </tr>
               ))}
             </tbody>
@@ -134,7 +89,7 @@ export const CmaStatsSection: React.FC<CmaStatsSectionProps> = ({ cma, onOpenCen
         </div>
       ) : (
         <div className="text-center py-4 text-sm text-slate-400">
-          Sin eventos CMA/PMA en el período seleccionado.
+          Sin eventos CMA en el período seleccionado.
         </div>
       )}
 

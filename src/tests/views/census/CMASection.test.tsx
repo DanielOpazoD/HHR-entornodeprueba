@@ -69,22 +69,16 @@ describe('CMASection', () => {
     expect(screen.getByText('Sin registros para el día seleccionado.')).toBeInTheDocument();
   });
 
-  it('updates intervention type and discharge time fields', () => {
+  it('renders CMA-only subtitle without PMA or intervention-type classification', () => {
     renderSection({ cma: [cmaItem] });
 
-    fireEvent.change(screen.getByDisplayValue('Cirugía Mayor Ambulatoria'), {
-      target: { value: 'Procedimiento Médico Ambulatorio' },
-    });
-    expect(updateCMA).toHaveBeenCalledWith('cma-1', {
-      interventionType: 'Procedimiento Médico Ambulatorio',
-    });
-
-    fireEvent.change(screen.getByDisplayValue('12:00'), {
-      target: { value: '13:10' },
-    });
-    expect(updateCMA).toHaveBeenCalledWith('cma-1', {
-      dischargeTime: '13:10',
-    });
+    expect(screen.getByText('Hospitalización Diurna')).toBeInTheDocument();
+    expect(screen.getByText('Cirugía Mayor Ambulatoria (CMA)')).toBeInTheDocument();
+    expect(screen.queryByText(/PMA/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tipo Intervención/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.getByText('12:00')).toBeInTheDocument();
+    expect(screen.getByText('11-12-2024')).toBeInTheDocument();
   });
 
   it('saves CMA edit dialog changes including movementDate in one atomic update', async () => {
@@ -93,7 +87,6 @@ describe('CMASection', () => {
         {
           ...cmaItem,
           diagnosis: 'Diagnóstico original',
-          interventionType: 'Cirugía Mayor Ambulatoria',
           dischargeTime: '12:00',
         },
       ],
@@ -101,6 +94,7 @@ describe('CMASection', () => {
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /editar datos cma/i }));
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Fecha'), {
       target: { value: '2024-12-10' },
     });
@@ -113,7 +107,6 @@ describe('CMASection', () => {
     await waitFor(() => {
       expect(updateCMA).toHaveBeenCalledTimes(1);
       expect(updateCMA).toHaveBeenCalledWith('cma-1', {
-        interventionType: 'Cirugía Mayor Ambulatoria',
         movementDate: '2024-12-10',
         dischargeTime: '12:00',
         diagnosis: 'Diagnóstico actualizado CMA',

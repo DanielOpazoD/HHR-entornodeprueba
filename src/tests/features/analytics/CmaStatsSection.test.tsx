@@ -46,15 +46,16 @@ const cma: CmaStatistics = {
 };
 
 describe('CmaStatsSection', () => {
-  it('opens a clinical drilldown with patient, CMA type, time and reporting specialty', () => {
+  it('opens a clinical drilldown with patient, time and reporting specialty without PMA labels', () => {
     render(<CmaStatsSection cma={cma} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle total CMA/PMA' }));
+    expect(screen.queryByText(/PMA/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Procedimiento Médico Ambulatorio/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle CMA' }));
 
-    expect(screen.getByText('Detalle: CMA/PMA')).toBeInTheDocument();
+    expect(screen.getByText('Detalle: Cirugía Mayor Ambulatoria (CMA)')).toBeInTheDocument();
     expect(screen.getByText('Paciente CMA')).toBeInTheDocument();
     expect(screen.getByText('Colelitiasis')).toBeInTheDocument();
-    expect(screen.getAllByText('Cirugía Mayor Ambulatoria').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('12:30')).toBeInTheDocument();
     expect(screen.getByText('Dermatología')).toBeInTheDocument();
     expect(screen.getAllByText('Cirugía').length).toBeGreaterThanOrEqual(1);
