@@ -188,7 +188,7 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
               className="shrink-0 text-teal-600 print:w-4 print:h-4 print:text-orange-500"
               aria-hidden="true"
             />
-            Hospitalización Diurna / CMA
+            CMA
           </h2>
           {cma.items.length === 0 ? (
             <p className="handoff-movement-empty">{cma.emptyMessage}</p>
@@ -196,7 +196,7 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
             <div
               className="max-w-full overflow-x-auto print:overflow-visible"
               role="region"
-              aria-label="Hospitalización diurna / CMA"
+              aria-label="CMA"
               tabIndex={0}
             >
               <table className="handoff-movement-table">

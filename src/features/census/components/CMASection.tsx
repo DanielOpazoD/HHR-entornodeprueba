@@ -56,8 +56,8 @@ export const CMASection: React.FC = () => {
   return (
     <CensusMovementSection
       model={sectionState}
-      title="Hospitalización Diurna"
-      subtitle="Cirugía Mayor Ambulatoria (CMA)"
+      title="CMA"
+      subtitle="Cirugía Mayor Ambulatoria"
       emptyMessage="Sin registros para el día seleccionado."
       icon={<Scissors size={18} />}
       iconClassName="bg-medical-50 text-medical-600"

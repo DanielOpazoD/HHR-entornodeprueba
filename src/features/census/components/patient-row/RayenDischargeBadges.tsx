@@ -17,8 +17,11 @@ export interface RayenDischargeVerification {
   registeredAt?: string;
 }
 
-const badgeClassName =
-  'inline-flex min-h-6 min-w-6 items-center justify-center rounded px-1 py-px leading-none ring-1 ring-white shadow-sm';
+const badgeButtonClassName =
+  'group inline-flex size-6 items-center justify-center rounded-sm bg-transparent leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 disabled:opacity-60';
+
+const badgeGlyphClassName =
+  'inline-flex size-4 items-center justify-center rounded-[3px] transition-colors';
 
 interface DischargeBadgeProps {
   verification?: RayenDischargeVerification;
@@ -57,20 +60,22 @@ const DischargeReportButtons: React.FC<DischargeBadgeProps> = props => {
       state: verification?.medicalEpicrisis,
       description: medicalDescription,
       label: 'Descargar epicrisis médica',
-      color: 'bg-emerald-100 text-emerald-700',
+      textColor: 'text-emerald-700',
+      glyphTint: 'bg-emerald-50/75 group-hover:bg-emerald-100',
     },
     {
       type: 'nursing-epicrisis' as const,
       state: verification?.nursingEpicrisis,
       description: NURSING_DISCHARGE_DESCRIPTION,
       label: 'Descargar epicrisis de enfermería',
-      color: 'bg-sky-100 text-sky-700',
+      textColor: 'text-sky-700',
+      glyphTint: 'bg-sky-50/75 group-hover:bg-sky-100',
     },
   ];
 
   return (
     <span
-      className="inline-flex items-center gap-1"
+      className="-my-0.5 inline-flex items-center gap-0"
       data-testid="rayen-discharge-badges"
       aria-busy={downloadingKey !== null}
     >
@@ -82,15 +87,17 @@ const DischargeReportButtons: React.FC<DischargeBadgeProps> = props => {
             type="button"
             onClick={() => void download(props, episode, badge.type)}
             disabled={downloadingKey !== null || !/^\d+$/.test(episode.encId)}
-            className={`${badgeClassName} ${badge.color} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60`}
+            className={`${badgeButtonClassName} ${badge.textColor}`}
             title={`${badge.label} · ${badge.description}`}
             aria-label={`${badge.label} · ${badge.description}`}
           >
-            {downloadingKey === `${episode.encId}:${badge.type}` ? (
-              <Loader2 size={10} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <ClipboardCheck size={10} strokeWidth={2.5} aria-hidden="true" />
-            )}
+            <span className={`${badgeGlyphClassName} ${badge.glyphTint}`}>
+              {downloadingKey === `${episode.encId}:${badge.type}` ? (
+                <Loader2 size={10} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <ClipboardCheck size={10} strokeWidth={2.2} aria-hidden="true" />
+              )}
+            </span>
           </button>
         ))}
     </span>

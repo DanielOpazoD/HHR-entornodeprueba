@@ -69,11 +69,12 @@ describe('CMASection', () => {
     expect(screen.getByText('Sin registros para el día seleccionado.')).toBeInTheDocument();
   });
 
-  it('renders CMA-only subtitle without PMA or intervention-type classification', () => {
+  it('renders CMA title and subtitle without PMA or intervention-type classification', () => {
     renderSection({ cma: [cmaItem] });
 
-    expect(screen.getByText('Hospitalización Diurna')).toBeInTheDocument();
-    expect(screen.getByText('Cirugía Mayor Ambulatoria (CMA)')).toBeInTheDocument();
+    expect(screen.getByText('CMA')).toBeInTheDocument();
+    expect(screen.getByText('Cirugía Mayor Ambulatoria')).toBeInTheDocument();
+    expect(screen.queryByText(/Hospitalización Diurna/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/PMA/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tipo Intervención/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();

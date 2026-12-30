@@ -20,7 +20,7 @@ vi.mock('@/features/census/components/TransfersSection', () => ({
 }));
 
 vi.mock('@/features/census/components/CMASection', () => ({
-  CMASection: () => <section data-testid="movement-section">Hospitalización Diurna</section>,
+  CMASection: () => <section data-testid="movement-section">CMA</section>,
 }));
 
 const renderSections = ({
@@ -61,7 +61,7 @@ describe('CensusRegisterSections', () => {
       cma: [DataFactory.createMockCMA({ id: 'c1' })],
     });
 
-    expect(movementSectionTexts()).toEqual(['Altas', 'Hospitalización Diurna', 'Traslados']);
+    expect(movementSectionTexts()).toEqual(['Altas', 'CMA', 'Traslados']);
   });
 
   it('moves any empty section after sections with records', () => {
@@ -71,13 +71,13 @@ describe('CensusRegisterSections', () => {
       cma: [DataFactory.createMockCMA({ id: 'c1' })],
     });
 
-    expect(movementSectionTexts()).toEqual(['Traslados', 'Hospitalización Diurna', 'Altas']);
+    expect(movementSectionTexts()).toEqual(['Traslados', 'CMA', 'Altas']);
   });
 
   it('keeps the default section order when every movement section is empty', () => {
     renderSections();
 
-    expect(movementSectionTexts()).toEqual(['Altas', 'Traslados', 'Hospitalización Diurna']);
+    expect(movementSectionTexts()).toEqual(['Altas', 'Traslados', 'CMA']);
   });
 
   it('does not render movement sections for specialist access', () => {

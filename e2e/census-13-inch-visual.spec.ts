@@ -352,7 +352,7 @@ test('keeps the census and movement sections complete in the printable view', as
   for (const [heading, emptyMessage] of [
     ['Altas', 'Sin registros para el día seleccionado.'],
     ['Traslados', 'Sin registros para el día seleccionado.'],
-    ['Hospitalización Diurna', 'Sin registros para el día seleccionado.'],
+    ['CMA', 'Sin registros para el día seleccionado.'],
   ]) {
     const headingPage = pages.findIndex(content => content.includes(heading));
     expect(headingPage).toBeGreaterThanOrEqual(0);

@@ -116,7 +116,7 @@ export const resolveRowActionCommand = ({
         cmaData: CensusManager.formatCMAData(patient, bedId),
         confirm: {
           title: 'Egreso CMA',
-          message: `¿Registrar a ${patient.patientName} como egreso de Hospitalización Diurna (CMA)?`,
+          message: `¿Registrar a ${patient.patientName} como egreso de CMA?`,
           variant: 'warning',
         },
       });

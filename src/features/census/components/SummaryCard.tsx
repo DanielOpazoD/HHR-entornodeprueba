@@ -172,7 +172,7 @@ export const CombinedSummaryCard: React.FC<SummaryCardProps> = ({
         <div className={metrics}>
           <Stat label="Altas" value={movements.totalDischarges} title="Altas del día" />
           <Stat label="Traslados" value={movements.totalTransfers} title="Traslados del día" />
-          <Stat label="H. Diurna" value={movements.cmaCount} title="Hospitalización diurna / CMA" />
+          <Stat label="CMA" value={movements.cmaCount} title="Cirugía Mayor Ambulatoria (CMA)" />
           <Stat
             label="Ingresos"
             value={movements.newAdmissions}

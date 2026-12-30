@@ -20,7 +20,7 @@ export const SUMMARY_HEADERS = [
   '% Ocup.',
   'Altas',
   'Traslados',
-  'H. Diurna',
+  'CMA',
   'Fallec.',
   ...SPECIALTY_COLUMNS.map(item => item.header),
 ];
