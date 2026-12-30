@@ -70,11 +70,7 @@ describe('MovementsSummary', () => {
     );
     expect(container.querySelector('.handoff-movements')).toHaveAttribute('data-all-empty', 'true');
     const headings = screen.getAllByRole('heading', { level: 2 });
-    expect(headings.map(heading => heading.textContent)).toEqual([
-      'Altas',
-      'Traslados',
-      'Hospitalización Diurna / CMA',
-    ]);
+    expect(headings.map(heading => heading.textContent)).toEqual(['Altas', 'Traslados', 'CMA']);
 
     rerender(<MovementsSummary record={record} selectedShift="day" />);
 
@@ -83,7 +79,7 @@ describe('MovementsSummary', () => {
       'false'
     );
     expect(screen.getAllByRole('heading', { level: 2 })).toEqual(headings);
-    for (const name of ['Altas del turno', 'Traslados del turno', 'Hospitalización diurna / CMA']) {
+    for (const name of ['Altas del turno', 'Traslados del turno', 'CMA']) {
       const section = screen.getByRole('region', { name });
       expect(section).toHaveAttribute('tabindex', '0');
       expect(within(section).getByText(diagnosis.trim())).toBeInTheDocument();

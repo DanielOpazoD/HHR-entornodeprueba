@@ -259,6 +259,8 @@ describe('PatientBedConfig', () => {
     );
     expect(nursing).toHaveClass('text-sky-700');
     expect(medical).toHaveClass('text-emerald-700');
+    expect(medical).not.toHaveClass('ring-1', 'shadow-sm');
+    expect(nursing).not.toHaveClass('ring-1', 'shadow-sm');
   });
 
   it('omits the markers while Eloísa has not registered any discharge', () => {
