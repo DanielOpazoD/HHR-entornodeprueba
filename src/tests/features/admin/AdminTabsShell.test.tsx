@@ -16,29 +16,31 @@ const Counter: React.FC<{ name: string }> = ({ name }) => {
   );
 };
 
+const buildShellElement = (contentClassName?: string, initialTabId?: string) => (
+  <AdminTabsShell
+    title="Observabilidad"
+    icon={MessageSquare}
+    initialTabId={initialTabId}
+    contentClassName={contentClassName}
+    tabs={[
+      {
+        id: 'FIRST',
+        label: 'Primera',
+        icon: BellRing,
+        content: <Counter name="uno" />,
+      },
+      {
+        id: 'SECOND',
+        label: 'Segunda',
+        icon: Database,
+        content: <Counter name="dos" />,
+      },
+    ]}
+  />
+);
+
 const renderShell = (contentClassName?: string, initialTabId?: string) =>
-  render(
-    <AdminTabsShell
-      title="Observabilidad"
-      icon={MessageSquare}
-      initialTabId={initialTabId}
-      contentClassName={contentClassName}
-      tabs={[
-        {
-          id: 'FIRST',
-          label: 'Primera',
-          icon: BellRing,
-          content: <Counter name="uno" />,
-        },
-        {
-          id: 'SECOND',
-          label: 'Segunda',
-          icon: Database,
-          content: <Counter name="dos" />,
-        },
-      ]}
-    />
-  );
+  render(buildShellElement(contentClassName, initialTabId));
 
 describe('AdminTabsShell', () => {
   it('shows the title and opens on the first tab with teal active styling', () => {
@@ -54,10 +56,30 @@ describe('AdminTabsShell', () => {
     expect(screen.queryByRole('button', { name: /^dos/ })).not.toBeInTheDocument();
   });
 
-  it('respects initialTabId when deep-linking directly to a specific sub-tab', () => {
-    renderShell(undefined, 'SECOND');
+  it('respects initialTabId on mount and resets when initialTabId changes or clears', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderShell(undefined, 'SECOND');
+
     expect(screen.getByRole('button', { name: 'Segunda' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'dos 0' })).toBeInTheDocument();
+
+    // User switches manually to the first tab
+    await user.click(screen.getByRole('button', { name: 'Primera' }));
+    expect(screen.getByRole('button', { name: 'Primera' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'uno 0' })).toBeInTheDocument();
+
+    // Updating initialTabId to a new value triggers the reset branch
+    rerender(buildShellElement(undefined, 'FIRST'));
+    expect(screen.getByRole('button', { name: 'Primera' })).toHaveAttribute('aria-pressed', 'true');
+
+    rerender(buildShellElement(undefined, 'SECOND'));
+    expect(screen.getByRole('button', { name: 'Segunda' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'dos 0' })).toBeInTheDocument();
+
+    // Clearing initialTabId falls back to the default first tab
+    rerender(buildShellElement(undefined, undefined));
+    expect(screen.getByRole('button', { name: 'Primera' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'uno 0' })).toBeInTheDocument();
   });
 
   it('switches content and starts the new tab fresh', async () => {
