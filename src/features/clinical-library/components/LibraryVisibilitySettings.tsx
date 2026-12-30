@@ -188,10 +188,12 @@ export const LibraryVisibilitySettings: React.FC<LibraryVisibilitySettingsProps>
     } catch (error) {
       if (error instanceof ClinicalLibraryVisibilityConflictError) {
         setHasConflict(true);
+        setErrorMessage(null);
+      } else {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'No se pudo guardar la visibilidad del hospital.'
+        );
       }
-      setErrorMessage(
-        error instanceof Error ? error.message : 'No se pudo guardar la visibilidad del hospital.'
-      );
     } finally {
       setSaving(false);
     }
@@ -312,9 +314,10 @@ export const LibraryVisibilitySettings: React.FC<LibraryVisibilitySettingsProps>
           </div>
         </div>
       )}
-      {errorMessage && !hasConflict && (
+      {errorMessage && (
         <p
           role="alert"
+          data-testid="visibility-settings-error"
           className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs text-rose-800"
         >
           {errorMessage}

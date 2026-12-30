@@ -144,7 +144,9 @@ describe('Admin visibility settings UI and personal favorites', () => {
     fireEvent.click(within(panel).getByLabelText('CAM-ICU'));
 
     expect(within(panel).getByText('3 elementos ocultos')).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    });
 
     await vi.waitFor(() => {
       expect(serviceMocks.save).toHaveBeenCalledWith(
@@ -160,9 +162,10 @@ describe('Admin visibility settings UI and personal favorites', () => {
     });
   });
 
-  it('preserves admin checkbox selections on concurrent revision conflict and allows reloading or overwriting', async () => {
+  it('preserves admin checkbox selections on concurrent revision conflict, surfaces retry errors, and allows overwriting', async () => {
     serviceMocks.save
       .mockRejectedValueOnce(new ClinicalLibraryVisibilityConflictError())
+      .mockRejectedValueOnce(new Error('Permiso denegado al guardar'))
       .mockResolvedValueOnce({
         revision: 3,
         hiddenEntryIds: ['medif-latam'],
@@ -177,28 +180,45 @@ describe('Admin visibility settings UI and personal favorites', () => {
     fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
     const panel = screen.getByTestId('clinical-library-visibility-settings');
 
-    // Admin A unchecks MEDIF.
+    // Admin A unchecks MEDIF and attempts to save, triggering a conflict before remote snapshot arrives.
     fireEvent.click(within(panel).getByLabelText(/MEDIF/));
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    });
+    expect(screen.getByTestId('visibility-settings-conflict')).toBeInTheDocument();
 
-    // Meanwhile Admin B publishes revision 2 hiding SAS.
+    // Remote snapshot with revision 2 arrives while Admin A's MEDIF uncheck stays preserved.
     act(() => {
       serviceMocks.emit({ revision: 2, hiddenEntryIds: [], hiddenScoreIds: ['sas'] });
     });
-
-    // Conflict alert appears, Admin A's MEDIF uncheck is preserved, footer Guardar is disabled.
-    expect(screen.getByTestId('visibility-settings-conflict')).toBeInTheDocument();
     expect(within(panel).getByLabelText(/MEDIF/)).not.toBeChecked();
     expect(within(panel).getByRole('button', { name: 'Guardar' })).toBeDisabled();
 
-    // Choosing "Guardar mi selección igualmente" uses the latest revision (2).
-    fireEvent.click(within(panel).getByRole('button', { name: 'Guardar mi selección igualmente' }));
+    // First overwrite retry fails with a non-conflict error: that error MUST remain visible!
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Guardar mi selección igualmente' })
+      );
+    });
+    expect(screen.getByTestId('visibility-settings-error')).toHaveTextContent(
+      'Permiso denegado al guardar'
+    );
+    expect(within(panel).getByLabelText(/MEDIF/)).not.toBeChecked();
+
+    // Second overwrite retry succeeds using revision 2 and returns to the main list.
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Guardar mi selección igualmente' })
+      );
+    });
     await vi.waitFor(() => {
-      expect(serviceMocks.save).toHaveBeenCalledWith(
+      expect(serviceMocks.save).toHaveBeenLastCalledWith(
         expect.any(String),
         expect.objectContaining({ role: 'admin' }),
         { hiddenEntryIds: ['medif-latam'], hiddenScoreIds: [] },
         2
       );
+      expect(screen.queryByTestId('clinical-library-visibility-settings')).not.toBeInTheDocument();
     });
   });
 
