@@ -228,6 +228,20 @@ test.describe('Clinical library (preview build)', () => {
     expect(printedHtml).toContain('Fecha de ingreso a Hospital Hanga Roa');
     expect(printedHtml).toContain('29-03-2026');
 
+    // Minimizar la carátula y abrir UCI debe dejar clickeable el dock flotante sobre el panel UCI.
+    await drawer.getByTestId('clinical-library-minimize').click();
+    const dock = page.getByTestId('clinical-library-minimized-dock');
+    await expect(dock).toBeVisible();
+    const brandTrigger = page.getByTestId('navbar-brand-trigger');
+    await brandTrigger.click();
+    await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
+    const icuDrawer = page.getByTestId('clinical-icu-drawer');
+    await expect(icuDrawer).toBeVisible();
+    await dock.getByRole('button', { name: /Restaurar/i }).click();
+    await expect(icuDrawer).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByLabel('Nombre y apellidos')).toHaveValue(SEEDED_PATIENT_NAME);
+
     await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
     await drawer.getByRole('button', { name: 'Salir y descartar' }).click();
     await page.keyboard.press('Escape');
@@ -235,10 +249,8 @@ test.describe('Clinical library (preview build)', () => {
     await expect(trigger).toBeFocused();
 
     // Calculadoras y apoyo UCI se abren de forma independiente desde el menú del logo Hospital Hanga Roa.
-    const brandTrigger = page.getByTestId('navbar-brand-trigger');
     await brandTrigger.click();
     await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
-    const icuDrawer = page.getByTestId('clinical-icu-drawer');
     await expect(icuDrawer).toBeVisible();
     await expect(icuDrawer.getByRole('searchbox')).toHaveCount(0);
 

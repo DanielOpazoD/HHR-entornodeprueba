@@ -21,7 +21,7 @@ const getOrCreateMinimizedTray = (): HTMLElement | null => {
     tray.id = MINIMIZED_TRAY_ID;
     tray.className =
       'pointer-events-none fixed bottom-4 right-4 flex flex-col-reverse items-end gap-2 print:hidden';
-    tray.style.zIndex = String(LAYER_Z_INDEX.drawer);
+    tray.style.zIndex = String(LAYER_Z_INDEX.minimizedDock);
     document.body.appendChild(tray);
   }
   return tray;

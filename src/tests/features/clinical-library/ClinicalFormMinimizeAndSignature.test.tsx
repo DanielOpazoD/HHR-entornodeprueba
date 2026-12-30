@@ -247,12 +247,17 @@ describe('Clinical form minimize dock and signature preview sizing', () => {
 
     // Open UCI while MEDIF stays minimized in the dock.
     fireEvent.click(screen.getByRole('button', { name: 'Abrir UCI' }));
-    expect(await screen.findByTestId('clinical-icu-drawer')).toBeVisible();
-    expect(screen.getByTestId('clinical-library-minimized-dock')).toBeVisible();
+    const icuDrawer = await screen.findByTestId('clinical-icu-drawer');
+    expect(icuDrawer).toBeVisible();
+    const dock = screen.getByTestId('clinical-library-minimized-dock');
+    expect(dock).toBeVisible();
+    const tray = document.getElementById('hhr-minimized-forms-tray');
+    expect(tray).not.toBeNull();
+    expect(Number(tray!.style.zIndex)).toBeGreaterThan(Number(icuDrawer.style.zIndex));
 
     // Restoring MEDIF from the dock closes UCI automatically and preserves the draft.
     fireEvent.click(
-      within(screen.getByTestId('clinical-library-minimized-dock')).getByRole('button', {
+      within(dock).getByRole('button', {
         name: /Restaurar/i,
       })
     );
