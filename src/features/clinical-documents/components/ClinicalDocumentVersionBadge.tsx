@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { History } from 'lucide-react';
 
 import { ClinicalDocumentVersionHistory } from '@/features/clinical-documents/components/ClinicalDocumentVersionHistory';
+import { useIsClinicalDocumentsMinimized } from '@/features/clinical-documents/components/ClinicalDocumentsMinimizedContext';
 import type {
   ClinicalDocumentVersionMeta,
   ClinicalDocumentVersionSectionSnapshot,
@@ -23,6 +24,7 @@ export const ClinicalDocumentVersionBadge: React.FC<ClinicalDocumentVersionBadge
   onRestoreSection,
 }) => {
   const [showHistory, setShowHistory] = useState(false);
+  const isMinimized = useIsClinicalDocumentsMinimized();
 
   return (
     <>
@@ -37,7 +39,7 @@ export const ClinicalDocumentVersionBadge: React.FC<ClinicalDocumentVersionBadge
       >
         <History size={11} aria-hidden="true" />v{currentVersion}
       </button>
-      {showHistory && (
+      {!isMinimized && showHistory && (
         <ClinicalDocumentVersionHistory
           versions={versionHistory}
           currentVersion={currentVersion}

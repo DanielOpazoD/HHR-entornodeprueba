@@ -3,11 +3,13 @@
  * Extracted from Navbar.tsx for better maintainability.
  */
 
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useRef, useState } from 'react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 // «Mi cuenta» is its own chunk: the menu (and logout) never waits for photo, signature or password code.
 const MyAccountModal = lazyWithRetry(() => import('./MyAccountModal'));
 import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
+import { getMinimizedFormCount } from '@/components/shared/MinimizedFormDock';
+import { useOptionalUI } from '@/context/UIContext';
 // UserMenuPanel intentionally stays on raw lazy() behind GlobalErrorBoundary fallbackComponent={logoutFallback}
 // so nurses on shared workstations can always sign out even if the menu chunk fails.
 const UserMenuPanel = lazy(() => import('./UserMenuPanel'));
@@ -47,8 +49,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   signatureUid,
   onLogout,
 }) => {
+  const ui = useOptionalUI();
   const [accountOpen, setAccountOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const logoutInFlightRef = useRef(false);
   const hasAccountSettings = Boolean(avatarActions || signatureUid || isIndividualAccount);
   const { isOpen, menuRef, toggle, close } = useDropdownMenu();
   const roleLabel = getRoleDisplayLabel(role);
@@ -64,13 +68,35 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const userLabel = isIndividualAccount ? displayName || 'Enfermería' : userEmail;
   const userInitial = identityPending ? '' : userLabel.charAt(0);
   const requestLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
+    if (loggingOut || logoutInFlightRef.current) return;
+    logoutInFlightRef.current = true;
     try {
+      const minimizedCount = getMinimizedFormCount();
+      if (minimizedCount > 0 && ui?.confirm) {
+        close();
+        const confirmed = await ui.confirm({
+          title:
+            minimizedCount === 1
+              ? 'Hay 1 formulario minimizado'
+              : `Hay ${minimizedCount} formularios minimizados`,
+          message:
+            minimizedCount === 1
+              ? 'Tienes un formulario minimizado en pantalla. Si cierras sesión ahora podrías perder los cambios pendientes.'
+              : `Tienes ${minimizedCount} formularios minimizados en pantalla. Si cierras sesión ahora podrías perder los cambios pendientes.`,
+          confirmText: 'Cerrar sesión',
+          cancelText: 'Volver al censo',
+          variant: 'danger',
+        });
+        if (!confirmed) {
+          return;
+        }
+      }
+      setLoggingOut(true);
       const pending = onLogout();
       if (pending) await pending;
       close();
     } finally {
+      logoutInFlightRef.current = false;
       setLoggingOut(false);
     }
   };
