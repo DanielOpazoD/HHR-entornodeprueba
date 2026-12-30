@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AuthContextType } from '@/context/AuthContext';
+import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
+import {
+  CLINICAL_LIBRARY_ENTRY_IDS,
+  CLINICAL_SCORE_IDS,
+  type ClinicalLibraryVisibilitySnapshot,
+} from '@/features/clinical-library/domain/libraryVisibility';
+import { resetLibraryFavoritesRegistryForTests } from '@/features/clinical-library/hooks/useLibraryFavorites';
+import { ClinicalLibraryVisibilityConflictError } from '@/features/clinical-library/services/libraryVisibilityService';
+
+const authMock = vi.hoisted(() => ({
+  value: {
+    currentUser: { uid: 'uid-admin', email: 'admin@example.test', displayName: 'admin' },
+    role: 'admin' as AuthContextType['role'],
+    isAuthenticated: true,
+    isLoading: false,
+    signOut: vi.fn(),
+  } as unknown as AuthContextType,
+}));
+
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => authMock.value,
+}));
+
+const serviceMocks = vi.hoisted(() => {
+  let subscriberNext:
+    ((snapshot: ClinicalLibraryVisibilitySnapshot, meta: { fromCache: boolean }) => void) | null =
+    null;
+  const subscribe = vi.fn(
+    (
+      _hospitalId: string,
+      _actor: unknown,
+      onNext: (snapshot: ClinicalLibraryVisibilitySnapshot, meta: { fromCache: boolean }) => void
+    ) => {
+      subscriberNext = onNext;
+      return vi.fn();
+    }
+  );
+  const save = vi.fn();
+  return {
+    subscribe,
+    save,
+    readCache: vi.fn<
+      () => { hasValue: false } | { hasValue: true; snapshot: ClinicalLibraryVisibilitySnapshot }
+    >(() => ({ hasValue: false })),
+    emit: (snapshot: ClinicalLibraryVisibilitySnapshot, fromCache = false) => {
+      subscriberNext?.(snapshot, { fromCache });
+    },
+    reset: () => {
+      subscriberNext = null;
+      subscribe.mockClear();
+      save.mockReset();
+    },
+  };
+});
+
+vi.mock('@/features/clinical-library/services/libraryVisibilityService', async importOriginal => {
+  const actual =
+    await importOriginal<
+      typeof import('@/features/clinical-library/services/libraryVisibilityService')
+    >();
+  return {
+    ...actual,
+    subscribeClinicalLibraryVisibility: serviceMocks.subscribe,
+    readCachedClinicalLibraryVisibility: serviceMocks.readCache,
+    saveClinicalLibraryVisibility: serviceMocks.save,
+  };
+});
+
+const setAuthRole = (role: AuthContextType['role'], uid = `uid-${role}`): void => {
+  authMock.value = {
+    currentUser: { uid, email: `${role}@example.test`, displayName: String(role) },
+    role,
+    isAuthenticated: true,
+    isLoading: false,
+    signOut: vi.fn(),
+  } as unknown as AuthContextType;
+};
+
+const renderWithRole = (ui: React.ReactElement, role: AuthContextType['role'], uid?: string) => {
+  setAuthRole(role, uid);
+  return render(ui);
+};
+
+describe('Admin visibility settings UI and personal favorites', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetLibraryFavoritesRegistryForTests();
+    serviceMocks.reset();
+    serviceMocks.readCache.mockReturnValue({ hasValue: false });
+    Object.defineProperty(window.navigator, 'onLine', {
+      configurable: true,
+      value: true,
+    });
+  });
+
+  it('shows the visibility settings button ONLY for admin (both Documentos and UCI)', () => {
+    for (const nonAdmin of ['nurse_hospital', 'doctor_urgency', 'viewer'] as const) {
+      const view = renderWithRole(
+        <ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />,
+        nonAdmin
+      );
+      expect(
+        screen.queryByTestId('clinical-library-visibility-settings-trigger')
+      ).not.toBeInTheDocument();
+      view.unmount();
+    }
+
+    const docsView = renderWithRole(
+      <ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />,
+      'admin'
+    );
+    expect(screen.getByTestId('clinical-library-visibility-settings-trigger')).toBeInTheDocument();
+    docsView.unmount();
+
+    renderWithRole(<ClinicalLibraryDrawer mode="icu" onClose={vi.fn()} />, 'admin');
+    expect(screen.getByTestId('clinical-library-visibility-settings-trigger')).toBeInTheDocument();
+  });
+
+  it('lists all 24 catalog entries and 9 scores, and commits one transactional save with baseRevision', async () => {
+    serviceMocks.save.mockResolvedValue({
+      revision: 2,
+      hiddenEntryIds: ['medif-latam', 'infusion'],
+      hiddenScoreIds: ['cam-icu'],
+    });
+
+    renderWithRole(<ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />, 'admin');
+    act(() => {
+      serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] });
+    });
+
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    const panel = screen.getByTestId('clinical-library-visibility-settings');
+    const checkboxes = within(panel).getAllByRole('checkbox');
+    expect(checkboxes).toHaveLength(CLINICAL_LIBRARY_ENTRY_IDS.length + CLINICAL_SCORE_IDS.length);
+    expect(checkboxes).toHaveLength(33);
+
+    // Uncheck a document, an ICU tool and a score.
+    fireEvent.click(within(panel).getByLabelText(/MEDIF/));
+    fireEvent.click(within(panel).getByLabelText(/Dilución y velocidad de infusión/));
+    fireEvent.click(within(panel).getByLabelText('CAM-ICU'));
+
+    expect(within(panel).getByText('3 elementos ocultos')).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    });
+
+    await vi.waitFor(() => {
+      expect(serviceMocks.save).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ role: 'admin' }),
+        {
+          hiddenEntryIds: ['medif-latam', 'infusion'],
+          hiddenScoreIds: ['cam-icu'],
+        },
+        1
+      );
+      expect(screen.queryByTestId('clinical-library-visibility-settings')).not.toBeInTheDocument();
+    });
+  });
+
+  it('preserves admin checkbox selections on concurrent revision conflict, surfaces retry errors, and allows overwriting', async () => {
+    serviceMocks.save
+      .mockRejectedValueOnce(new ClinicalLibraryVisibilityConflictError())
+      .mockRejectedValueOnce(new Error('Permiso denegado al guardar'))
+      .mockResolvedValueOnce({
+        revision: 3,
+        hiddenEntryIds: ['medif-latam'],
+        hiddenScoreIds: [],
+      });
+
+    renderWithRole(<ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />, 'admin');
+    act(() => {
+      serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] });
+    });
+
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    const panel = screen.getByTestId('clinical-library-visibility-settings');
+
+    // Admin A unchecks MEDIF and attempts to save, triggering a conflict before remote snapshot arrives.
+    fireEvent.click(within(panel).getByLabelText(/MEDIF/));
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Guardar' }));
+    });
+    expect(screen.getByTestId('visibility-settings-conflict')).toBeInTheDocument();
+
+    // Remote snapshot with revision 2 arrives while Admin A's MEDIF uncheck stays preserved.
+    act(() => {
+      serviceMocks.emit({ revision: 2, hiddenEntryIds: [], hiddenScoreIds: ['sas'] });
+    });
+    expect(within(panel).getByLabelText(/MEDIF/)).not.toBeChecked();
+    expect(within(panel).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+
+    // First overwrite retry fails with a non-conflict error: that error MUST remain visible!
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Guardar mi selección igualmente' })
+      );
+    });
+    expect(screen.getByTestId('visibility-settings-error')).toHaveTextContent(
+      'Permiso denegado al guardar'
+    );
+    expect(within(panel).getByLabelText(/MEDIF/)).not.toBeChecked();
+
+    // Second overwrite retry succeeds using revision 2 and returns to the main list.
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Guardar mi selección igualmente' })
+      );
+    });
+    await vi.waitFor(() => {
+      expect(serviceMocks.save).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ role: 'admin' }),
+        { hiddenEntryIds: ['medif-latam'], hiddenScoreIds: [] },
+        2
+      );
+      expect(screen.queryByTestId('clinical-library-visibility-settings')).not.toBeInTheDocument();
+    });
+  });
+
+  it('disables editing when offline and keeps personal favorites isolated per UID and compatible with admin hiding', () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    const offlineView = renderWithRole(
+      <ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />,
+      'admin',
+      'admin-offline'
+    );
+    fireEvent.click(screen.getByTestId('clinical-library-visibility-settings-trigger'));
+    const panel = screen.getByTestId('clinical-library-visibility-settings');
+    expect(within(panel).getByText(/solo puede modificarse con internet/i)).toBeInTheDocument();
+    expect(within(panel).getByLabelText(/MEDIF/)).toBeDisabled();
+    expect(within(panel).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    offlineView.unmount();
+
+    // Online user A stars MEDIF.
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+    const userA = renderWithRole(
+      <ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />,
+      'nurse_hospital',
+      'user-a'
+    );
+    act(() => {
+      serviceMocks.emit({ revision: 1, hiddenEntryIds: [], hiddenScoreIds: [] });
+    });
+    fireEvent.click(screen.getByTestId('library-favorite-medif-latam'));
+    expect(screen.getByRole('heading', { name: 'Favoritos' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('library-document-medif-latam')).toHaveLength(1);
+
+    // Admin hides MEDIF: disappears even from Favoritos.
+    act(() => {
+      serviceMocks.emit({ revision: 2, hiddenEntryIds: ['medif-latam'], hiddenScoreIds: [] });
+    });
+    expect(screen.queryByTestId('library-document-medif-latam')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Favoritos' })).not.toBeInTheDocument();
+
+    // Admin re-enables MEDIF: user A's personal star preference returns automatically.
+    act(() => {
+      serviceMocks.emit({ revision: 3, hiddenEntryIds: [], hiddenScoreIds: [] });
+    });
+    expect(screen.getByRole('heading', { name: 'Favoritos' })).toBeInTheDocument();
+    expect(screen.getByTestId('library-favorite-medif-latam')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    userA.unmount();
+
+    // User B does NOT inherit User A's personal favorites.
+    renderWithRole(
+      <ClinicalLibraryDrawer mode="documents" onClose={vi.fn()} />,
+      'nurse_hospital',
+      'user-b'
+    );
+    expect(screen.queryByRole('heading', { name: 'Favoritos' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('library-favorite-medif-latam')).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
+});

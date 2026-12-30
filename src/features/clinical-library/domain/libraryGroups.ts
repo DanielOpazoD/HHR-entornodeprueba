@@ -1,0 +1,177 @@
+/**
+ * Organización clínica por tipo para el panel «Documentos» (20 entradas: 18 formularios + 2 herramientas).
+ *
+ * Mantiene una sola fila por entrada (sin duplicados) y oculta grupos vacíos
+ * cuando la búsqueda o la visibilidad institucional los dejan sin elementos.
+ */
+
+import type { LibraryEntry } from './libraryCatalogTypes';
+import { matchesLibraryQuery } from './librarySearch';
+
+export const LIBRARY_DOCUMENT_GROUP_IDS = [
+  'exams',
+  'transfers',
+  'monitoring',
+  'surveillance',
+  'pharmacy-admin',
+] as const;
+
+export type LibraryDocumentGroupId = (typeof LIBRARY_DOCUMENT_GROUP_IDS)[number];
+export type LibraryDocumentFilterId = 'all' | 'favorites' | LibraryDocumentGroupId;
+
+export interface LibraryDocumentGroupMeta {
+  id: LibraryDocumentGroupId;
+  chipLabel: string;
+  heading: string;
+  entryIds: readonly string[];
+}
+
+export const LIBRARY_DOCUMENT_GROUPS: readonly LibraryDocumentGroupMeta[] = [
+  {
+    id: 'exams',
+    chipLabel: 'Exámenes y UMT',
+    heading: 'Exámenes, procedimientos y UMT',
+    entryIds: [
+      'solicitud-imagenologia',
+      'encuesta-contraste',
+      'solicitud-laboratorio-policlinico',
+      'solicitud-transfusion-hemocomponentes',
+      'consentimiento-informado',
+    ],
+  },
+  {
+    id: 'transfers',
+    chipLabel: 'Traslados',
+    heading: 'Derivaciones y traslados',
+    entryIds: [
+      'solicitud-interconsulta-hhr',
+      'medif-latam',
+      'informe-traslado-hospital-salvador',
+      'transfer-cover',
+    ],
+  },
+  {
+    id: 'monitoring',
+    chipLabel: 'Cuidados',
+    heading: 'Cuidados, pautas y monitoreo',
+    entryIds: [
+      'registro-glicemia',
+      'pauta-braden-lpp',
+      'planilla-monitorizacion-ventilatoria',
+      'clinical-checklists',
+    ],
+  },
+  {
+    id: 'surveillance',
+    chipLabel: 'Serología',
+    heading: 'Serología y vigilancia epidemiológica',
+    entryIds: [
+      'notificacion-ira-grave',
+      'solicitud-tuberculosis',
+      'solicitud-vdrl-mha-tp',
+      'solicitud-serologia-hepatitis-chagas',
+    ],
+  },
+  {
+    id: 'pharmacy-admin',
+    chipLabel: 'Farmacia',
+    heading: 'Farmacia y uso interno',
+    entryIds: [
+      'acta-devolucion-farmacos',
+      'acta-entrega-eliminados',
+      'denuncia-accidente-trabajo-diat',
+    ],
+  },
+];
+
+const GROUP_BY_ENTRY_ID: ReadonlyMap<string, LibraryDocumentGroupId> = new Map(
+  LIBRARY_DOCUMENT_GROUPS.flatMap(group =>
+    group.entryIds.map(entryId => [entryId, group.id] as const)
+  )
+);
+
+const ORDER_BY_ENTRY_ID: ReadonlyMap<string, number> = new Map(
+  LIBRARY_DOCUMENT_GROUPS.flatMap(group => group.entryIds).map((entryId, index) => [entryId, index])
+);
+
+export const getLibraryDocumentGroupId = (entryId: string): LibraryDocumentGroupId =>
+  GROUP_BY_ENTRY_ID.get(entryId) ?? 'exams';
+
+export const compareLibraryDocumentOrder = (left: LibraryEntry, right: LibraryEntry): number => {
+  const leftOrder = ORDER_BY_ENTRY_ID.get(left.id) ?? Number.MAX_SAFE_INTEGER;
+  const rightOrder = ORDER_BY_ENTRY_ID.get(right.id) ?? Number.MAX_SAFE_INTEGER;
+  return leftOrder - rightOrder;
+};
+
+export interface LibraryDisplaySection {
+  id: string;
+  heading: string;
+  entries: LibraryEntry[];
+}
+
+export const getAvailableDocumentGroupChips = (
+  visibleEntries: ReadonlyArray<LibraryEntry>
+): LibraryDocumentGroupMeta[] => {
+  const presentGroups = new Set(visibleEntries.map(entry => getLibraryDocumentGroupId(entry.id)));
+  return LIBRARY_DOCUMENT_GROUPS.filter(group => presentGroups.has(group.id));
+};
+
+/**
+ * Construye las secciones visibles del panel Documentos respetando el orden:
+ * visibilidad (ya aplicada en `visibleEntries`) → filtro/favoritos → búsqueda → agrupación.
+ * En «Todo» sin búsqueda, los favoritos aparecen fijados arriba sin duplicarse en su grupo.
+ */
+export const buildDocumentDisplaySections = (
+  visibleEntries: ReadonlyArray<LibraryEntry>,
+  {
+    filter,
+    query,
+    favoriteIds,
+  }: {
+    filter: LibraryDocumentFilterId;
+    query: string;
+    favoriteIds: ReadonlySet<string>;
+  }
+): LibraryDisplaySection[] => {
+  const trimmedQuery = query.trim();
+  const matchingEntries = visibleEntries
+    .filter(entry => matchesLibraryQuery(entry, trimmedQuery))
+    .sort(compareLibraryDocumentOrder);
+
+  if (filter === 'favorites') {
+    const favorites = matchingEntries.filter(entry => favoriteIds.has(entry.id));
+    return favorites.length > 0
+      ? [{ id: 'favorites', heading: 'Favoritos', entries: favorites }]
+      : [];
+  }
+
+  if (filter !== 'all') {
+    const groupMeta = LIBRARY_DOCUMENT_GROUPS.find(group => group.id === filter);
+    if (!groupMeta) return [];
+    const entries = matchingEntries.filter(entry => getLibraryDocumentGroupId(entry.id) === filter);
+    return entries.length > 0 ? [{ id: groupMeta.id, heading: groupMeta.heading, entries }] : [];
+  }
+
+  const sections: LibraryDisplaySection[] = [];
+  const pinFavorites = !trimmedQuery;
+  const pinnedIds = new Set<string>();
+
+  if (pinFavorites) {
+    const favorites = matchingEntries.filter(entry => favoriteIds.has(entry.id));
+    if (favorites.length > 0) {
+      for (const entry of favorites) pinnedIds.add(entry.id);
+      sections.push({ id: 'favorites', heading: 'Favoritos', entries: favorites });
+    }
+  }
+
+  for (const group of LIBRARY_DOCUMENT_GROUPS) {
+    const entries = matchingEntries.filter(
+      entry => getLibraryDocumentGroupId(entry.id) === group.id && !pinnedIds.has(entry.id)
+    );
+    if (entries.length > 0) {
+      sections.push({ id: group.id, heading: group.heading, entries });
+    }
+  }
+
+  return sections;
+};

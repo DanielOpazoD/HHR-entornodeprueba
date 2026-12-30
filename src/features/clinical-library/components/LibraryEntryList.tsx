@@ -1,27 +1,28 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
-import { findLibraryCategory } from '../domain/libraryCatalog';
-import {
-  LIBRARY_CATEGORY_IDS,
-  type LibraryDocumentEntry,
-  type LibraryEntry,
-  type LibraryToolEntry,
-  type LibraryToolId,
+import { ChevronRight, Star } from 'lucide-react';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
+import type {
+  LibraryDocumentEntry,
+  LibraryEntry,
+  LibraryToolEntry,
+  LibraryToolId,
 } from '../domain/libraryCatalogTypes';
-import { groupLibraryEntriesByCategory, type LibraryCategoryFilter } from '../domain/librarySearch';
+import type { LibraryDisplaySection } from '../domain/libraryGroups';
 import { LibraryDocumentCard } from './LibraryDocumentCard';
 import { TOOL_REGISTRY } from './toolRegistry';
 
 const LibraryToolRow: React.FC<{
   entry: LibraryToolEntry;
   onOpen: (id: LibraryToolId) => void;
-}> = ({ entry, onOpen }) => (
-  <li>
+  isFavorite?: boolean;
+  onToggleFavorite?: (entryId: string) => void;
+}> = ({ entry, onOpen, isFavorite = false, onToggleFavorite }) => (
+  <li className="flex min-h-11 items-center gap-1 rounded-md transition-colors hover:bg-slate-50 focus-within:bg-slate-50">
     <button
       type="button"
       data-testid={`library-tool-${entry.id}`}
       onClick={() => onOpen(entry.id)}
-      className="group flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
+      className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
     >
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-medical-50 text-medical-700 [&>svg]:size-4">
         {TOOL_REGISTRY[entry.id].icon}
@@ -35,15 +36,38 @@ const LibraryToolRow: React.FC<{
         aria-hidden="true"
       />
     </button>
+    {onToggleFavorite && (
+      <button
+        type="button"
+        onClick={() => onToggleFavorite(entry.id)}
+        aria-pressed={isFavorite}
+        aria-label={
+          isFavorite ? `Quitar de favoritos: ${entry.title}` : `Agregar a favoritos: ${entry.title}`
+        }
+        title={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+        data-testid={`library-favorite-${entry.id}`}
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          isFavorite
+            ? 'mr-1 shrink-0 text-amber-500 hover:text-amber-600'
+            : 'mr-1 shrink-0 text-slate-300 hover:text-amber-500'
+        )}
+      >
+        <Star size={15} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+      </button>
+    )}
   </li>
 );
 
 interface LibraryEntryListProps {
   entries: ReadonlyArray<LibraryEntry>;
-  category: LibraryCategoryFilter;
+  sections?: ReadonlyArray<LibraryDisplaySection>;
   query: string;
   flat?: boolean;
   emptyMessage?: string;
+  favoriteIds?: ReadonlySet<string>;
+  onToggleFavorite?: (entryId: string) => void;
   onOpenTool: (id: LibraryToolId) => void;
   onPrintDocument: (entry: LibraryDocumentEntry) => void;
   onFillDocument?: (entry: LibraryDocumentEntry) => void;
@@ -51,15 +75,37 @@ interface LibraryEntryListProps {
 
 export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
   entries,
-  category,
+  sections,
   query,
   flat = false,
   emptyMessage = 'No hay documentos disponibles.',
+  favoriteIds,
+  onToggleFavorite,
   onOpenTool,
   onPrintDocument,
   onFillDocument,
 }) => {
   const trimmedQuery = query.trim();
+  const renderEntry = (entry: LibraryEntry) =>
+    entry.kind === 'tool' ? (
+      <LibraryToolRow
+        key={entry.id}
+        entry={entry}
+        onOpen={onOpenTool}
+        isFavorite={favoriteIds?.has(entry.id) ?? false}
+        onToggleFavorite={onToggleFavorite}
+      />
+    ) : (
+      <LibraryDocumentCard
+        key={entry.id}
+        entry={entry}
+        onPrint={onPrintDocument}
+        onFill={onFillDocument}
+        isFavorite={favoriteIds?.has(entry.id) ?? false}
+        onToggleFavorite={onToggleFavorite}
+      />
+    );
+
   if (flat) {
     if (entries.length === 0) {
       return (
@@ -68,31 +114,11 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
         </p>
       );
     }
-    return (
-      <ul className="space-y-0.5">
-        {entries.map(entry =>
-          entry.kind === 'tool' ? (
-            <LibraryToolRow key={entry.id} entry={entry} onOpen={onOpenTool} />
-          ) : (
-            <LibraryDocumentCard
-              key={entry.id}
-              entry={entry}
-              onPrint={onPrintDocument}
-              onFill={onFillDocument}
-            />
-          )
-        )}
-      </ul>
-    );
+    return <ul className="space-y-0.5">{entries.map(renderEntry)}</ul>;
   }
-  const groups = groupLibraryEntriesByCategory(
-    entries,
-    category === 'all' ? LIBRARY_CATEGORY_IDS : [category]
-  );
-  const visibleGroups =
-    category === 'all' || trimmedQuery ? groups.filter(group => group.entries.length > 0) : groups;
 
-  if (visibleGroups.length === 0) {
+  const visibleSections = (sections ?? []).filter(section => section.entries.length > 0);
+  if (visibleSections.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-[13px] leading-relaxed text-slate-500">
         {trimmedQuery ? `Sin resultados para «${trimmedQuery}»` : emptyMessage}
@@ -102,37 +128,17 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
 
   return (
     <div className="space-y-5">
-      {visibleGroups.map(group => {
-        const meta = findLibraryCategory(group.category);
-        const headingId = `library-group-${group.category}`;
+      {visibleSections.map(section => {
+        const headingId = `library-group-${section.id}`;
         return (
-          <section key={group.category} aria-labelledby={headingId}>
+          <section key={section.id} aria-labelledby={headingId}>
             <h3
               id={headingId}
               className="mb-1.5 border-b border-slate-200 px-2 pb-2 text-xs font-semibold text-slate-500"
             >
-              {meta.label}
+              {section.heading}
             </h3>
-            {group.entries.length === 0 ? (
-              <p className="px-2 py-3 text-[13px] leading-relaxed text-slate-500">
-                {meta.emptyTitle}
-              </p>
-            ) : (
-              <ul className="space-y-0.5">
-                {group.entries.map(entry =>
-                  entry.kind === 'tool' ? (
-                    <LibraryToolRow key={entry.id} entry={entry} onOpen={onOpenTool} />
-                  ) : (
-                    <LibraryDocumentCard
-                      key={entry.id}
-                      entry={entry}
-                      onPrint={onPrintDocument}
-                      onFill={onFillDocument}
-                    />
-                  )
-                )}
-              </ul>
-            )}
+            <ul className="space-y-0.5">{section.entries.map(renderEntry)}</ul>
           </section>
         );
       })}

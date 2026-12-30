@@ -9,15 +9,16 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { Activity, FolderOpen, Search, X } from 'lucide-react';
+import { Activity, FolderOpen, Search, Settings, Star, X } from 'lucide-react';
 import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import { CLINICAL_LIBRARY_ENTRIES, getLibraryEntriesForMode } from '../domain/libraryCatalog';
 import {
-  CLINICAL_LIBRARY_ENTRIES,
-  LIBRARY_CATEGORIES,
-  getLibraryEntriesForMode,
-} from '../domain/libraryCatalog';
+  buildDocumentDisplaySections,
+  getAvailableDocumentGroupChips,
+  type LibraryDocumentFilterId,
+} from '../domain/libraryGroups';
 import {
   filterVisibleLibraryEntries,
   isLibraryEntryVisible,
@@ -29,10 +30,11 @@ import type {
   LibraryPatientOption,
   LibraryToolId,
 } from '../domain/libraryCatalogTypes';
-import { filterLibraryEntries, type LibraryCategoryFilter } from '../domain/librarySearch';
+import { useLibraryFavorites } from '../hooks/useLibraryFavorites';
 import { useLibraryVisibility } from '../hooks/useLibraryVisibility';
 import { printLibraryDocument } from '../services/libraryDocumentActions';
 import { LibraryEntryList } from './LibraryEntryList';
+import { LibraryVisibilitySettings } from './LibraryVisibilitySettings';
 import {
   loadGlycemiaLogTool,
   loadMedifTool,
@@ -104,7 +106,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const previousFocus = useRef<HTMLElement | null>(null);
   const openerFocusRef = useRef<HTMLElement | null>(null);
   const onMinimizedChangeRef = useRef(onMinimizedChange);
-  const [category, setCategory] = useState<LibraryCategoryFilter>('all');
+  const [documentFilter, setDocumentFilter] = useState<LibraryDocumentFilterId>('all');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeToolId, setActiveToolId] = useState<LibraryToolId | null>(initialToolId);
   const [activeFormId, setActiveFormId] = useState<ClinicalFormId | null>(null);
   const [evictionNotice, setEvictionNotice] = useState<string | null>(null);
@@ -151,6 +154,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
     enabled: !isMinimized,
     onRemoteSnapshot: handleRemoteVisibility,
   });
+  const favorites = useLibraryFavorites();
+  const isShowingSettings = settingsOpen && libraryVisibility.canManage;
 
   const activeToolBlocked = Boolean(
     activeToolId && !medifDirty && !isLibraryEntryVisible(activeToolId, libraryVisibility.snapshot)
@@ -177,12 +182,33 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
     () => filterVisibleLibraryEntries(modeEntries, libraryVisibility.snapshot),
     [libraryVisibility.snapshot, modeEntries]
   );
-  const filtered = useMemo(
+  const availableGroupChips = useMemo(
+    () => (isIcuMode ? [] : getAvailableDocumentGroupChips(visibleModeEntries)),
+    [isIcuMode, visibleModeEntries]
+  );
+  const effectiveDocumentFilter: LibraryDocumentFilterId =
+    documentFilter === 'all' ||
+    documentFilter === 'favorites' ||
+    availableGroupChips.some(group => group.id === documentFilter)
+      ? documentFilter
+      : 'all';
+  const visibleFavoriteCount = useMemo(
     () =>
       isIcuMode
-        ? visibleModeEntries
-        : filterLibraryEntries(visibleModeEntries, { query, category }),
-    [isIcuMode, visibleModeEntries, query, category]
+        ? 0
+        : visibleModeEntries.filter(entry => favorites.favoriteIds.has(entry.id)).length,
+    [favorites.favoriteIds, isIcuMode, visibleModeEntries]
+  );
+  const documentSections = useMemo(
+    () =>
+      isIcuMode
+        ? []
+        : buildDocumentDisplaySections(visibleModeEntries, {
+            filter: effectiveDocumentFilter,
+            query,
+            favoriteIds: favorites.favoriteIds,
+          }),
+    [effectiveDocumentFilter, favorites.favoriteIds, isIcuMode, query, visibleModeEntries]
   );
   const bannerNotice =
     evictionNotice ??
@@ -194,6 +220,11 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   // Escape y clic fuera retroceden un paso. Formularios con datos confirman antes de descartar.
   const requestExit = useCallback(
     (target: 'back' | 'close') => {
+      if (isShowingSettings) {
+        if (target === 'back') setSettingsOpen(false);
+        else onClose();
+        return;
+      }
       if (
         (effectiveActiveToolId === 'medif' ||
           effectiveActiveToolId === 'clinical-checklists' ||
@@ -217,14 +248,17 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
       isPharmacyTool,
       isGlycemiaTool,
       effectiveActiveFormId,
+      isShowingSettings,
       medifDirty,
       onClose,
     ]
   );
 
   const dismiss = useCallback(() => {
-    requestExit(effectiveActiveToolId || effectiveActiveFormId ? 'back' : 'close');
-  }, [effectiveActiveToolId, effectiveActiveFormId, requestExit]);
+    requestExit(
+      effectiveActiveToolId || effectiveActiveFormId || isShowingSettings ? 'back' : 'close'
+    );
+  }, [effectiveActiveToolId, effectiveActiveFormId, isShowingSettings, requestExit]);
 
   const cancelExit = (): void => {
     setPendingExit(null);
@@ -309,11 +343,11 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
 
   useEffect(() => {
     if (isMinimized) return;
-    (effectiveActiveToolId || effectiveActiveFormId || isIcuMode
+    (effectiveActiveToolId || effectiveActiveFormId || isShowingSettings || isIcuMode
       ? drawerRef.current
       : searchRef.current
     )?.focus();
-  }, [effectiveActiveToolId, effectiveActiveFormId, isIcuMode, isMinimized]);
+  }, [effectiveActiveToolId, effectiveActiveFormId, isIcuMode, isMinimized, isShowingSettings]);
 
   const activeTool = effectiveActiveToolId ? TOOL_REGISTRY[effectiveActiveToolId] : null;
   const ExitConfirmation = isPharmacyTool
@@ -323,9 +357,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
       : effectiveActiveFormId
         ? ClinicalFormExitConfirmation
         : LibraryExitConfirmation;
-  const chips: ReadonlyArray<{ id: LibraryCategoryFilter; label: string }> = [
+  const chips: ReadonlyArray<{
+    id: LibraryDocumentFilterId;
+    label: string;
+    isFavorites?: boolean;
+  }> = [
     { id: 'all', label: 'Todo' },
-    ...LIBRARY_CATEGORIES.map(item => ({ id: item.id, label: item.label })),
+    {
+      id: 'favorites',
+      label: visibleFavoriteCount > 0 ? `Favoritos (${visibleFavoriteCount})` : 'Favoritos',
+      isFavorites: true,
+    },
+    ...availableGroupChips.map(group => ({ id: group.id, label: group.chipLabel })),
   ];
 
   const dialogTitle = isIcuMode ? 'Calculadoras y apoyo UCI' : 'Documentos y herramientas';
@@ -424,7 +467,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
             />
           </React.Suspense>
         )}
-        {!activeTool && !effectiveActiveFormId && (
+        {!activeTool && !effectiveActiveFormId && !isShowingSettings && (
           <header className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-3">
             <div className="flex items-center gap-2">
               <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-medical-50 text-medical-700">
@@ -437,6 +480,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
               <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-slate-800">
                 {isIcuMode ? 'Calculadoras y apoyo UCI' : 'Documentos'}
               </p>
+              {libraryVisibility.canManage && (
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Configurar visibilidad del hospital"
+                  title="Visibilidad del hospital"
+                  data-testid="clinical-library-visibility-settings-trigger"
+                  className={buttonClassName('ghost', 'icon', 'shrink-0')}
+                >
+                  <Settings size={16} aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -492,15 +547,26 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                     <button
                       key={chip.id}
                       type="button"
-                      aria-pressed={category === chip.id}
-                      onClick={() => setCategory(chip.id)}
+                      aria-pressed={effectiveDocumentFilter === chip.id}
+                      onClick={() => setDocumentFilter(chip.id)}
                       className={clsx(
                         buttonClassName('ghost', 'sm', 'shrink-0'),
-                        category === chip.id
+                        effectiveDocumentFilter === chip.id
                           ? 'border-medical-200 bg-medical-50 text-medical-800'
                           : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                       )}
                     >
+                      {chip.isFavorites && (
+                        <Star
+                          size={12}
+                          aria-hidden="true"
+                          className={
+                            effectiveDocumentFilter === 'favorites' || visibleFavoriteCount > 0
+                              ? 'fill-amber-400 text-amber-500'
+                              : undefined
+                          }
+                        />
+                      )}
                       {chip.label}
                     </button>
                   ))}
@@ -516,7 +582,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           inert={Boolean(pendingExit)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
         >
-          {effectiveActiveFormId ? (
+          {isShowingSettings ? (
+            <LibraryVisibilitySettings
+              key={libraryVisibility.status === 'loading' ? 'loading' : 'ready'}
+              snapshot={libraryVisibility.snapshot}
+              isOnline={libraryVisibility.isOnline}
+              isMalformed={libraryVisibility.isMalformed}
+              isLoading={libraryVisibility.status === 'loading'}
+              onBack={() => setSettingsOpen(false)}
+              onClose={onClose}
+              onSave={libraryVisibility.save}
+            />
+          ) : effectiveActiveFormId ? (
             <ErrorBoundary
               resetKeys={[effectiveActiveFormId]}
               fallbackRender={({ resetErrorBoundary }) => (
@@ -628,14 +705,18 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 </p>
               )}
               <LibraryEntryList
-                entries={filtered}
-                category={category}
+                entries={visibleModeEntries}
+                sections={documentSections}
                 query={isIcuMode ? '' : query}
                 flat={isIcuMode}
+                favoriteIds={isIcuMode ? undefined : favorites.favoriteIds}
+                onToggleFavorite={isIcuMode ? undefined : favorites.toggleFavorite}
                 emptyMessage={
                   isIcuMode
                     ? 'No hay calculadoras o herramientas visibles.'
-                    : 'No hay documentos disponibles.'
+                    : effectiveDocumentFilter === 'favorites'
+                      ? 'Marca con ★ los documentos que más usas para tenerlos a mano.'
+                      : 'No hay documentos disponibles.'
                 }
                 onOpenTool={toolId => {
                   if (!isLibraryEntryVisible(toolId, libraryVisibility.snapshot)) return;

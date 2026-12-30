@@ -41,7 +41,10 @@ export interface UseLibraryVisibilityResult {
   isMalformed: boolean;
   notice: string | null;
   canManage: boolean;
-  save: (next: ClinicalLibraryVisibility) => Promise<ClinicalLibraryVisibilitySnapshot>;
+  save: (
+    next: ClinicalLibraryVisibility,
+    expectedRevision?: number
+  ) => Promise<ClinicalLibraryVisibilitySnapshot>;
 }
 
 const subscribeOnlineStatus = (listener: () => void): (() => void) => {
@@ -198,20 +201,20 @@ export const useLibraryVisibility = ({
   }, [actor, canSync, enabled, hospitalId, scopeKey]);
 
   const save = useCallback(
-    async (next: ClinicalLibraryVisibility): Promise<ClinicalLibraryVisibilitySnapshot> => {
-      const saved = await saveClinicalLibraryVisibility(
-        hospitalId,
-        actor,
-        next,
-        effectiveState.snapshot.revision
-      );
-      setState({
+    async (
+      next: ClinicalLibraryVisibility,
+      expectedRevision: number = effectiveState.snapshot.revision
+    ): Promise<ClinicalLibraryVisibilitySnapshot> => {
+      const saved = await saveClinicalLibraryVisibility(hospitalId, actor, next, expectedRevision);
+      const nextState: InternalVisibilityState = {
         scopeKey,
         snapshot: saved,
         status: 'ready',
         hasConfirmedCache: true,
         malformedError: false,
-      });
+      };
+      latestStateRef.current = nextState;
+      setState(nextState);
       return saved;
     },
     [actor, effectiveState.snapshot.revision, hospitalId, scopeKey]

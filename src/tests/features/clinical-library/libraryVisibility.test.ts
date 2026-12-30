@@ -8,6 +8,7 @@ import {
   CLINICAL_LIBRARY_ENTRY_IDS,
   CLINICAL_LIBRARY_VISIBILITY_SCHEMA_VERSION,
   CLINICAL_SCORE_IDS,
+  CLINICAL_SCORE_LABELS,
   EMPTY_CLINICAL_LIBRARY_VISIBILITY,
   MalformedClinicalLibraryVisibilityError,
   decodeClinicalLibraryVisibility,
@@ -27,6 +28,11 @@ describe('clinical library visibility contract', () => {
     expect(CLINICAL_LIBRARY_ENTRY_IDS).toHaveLength(24);
     expect(CLINICAL_SCORE_IDS).toEqual(SCORE_DEFINITIONS.map(score => score.id));
     expect(CLINICAL_SCORE_IDS).toHaveLength(9);
+    for (const score of SCORE_DEFINITIONS) {
+      expect(CLINICAL_SCORE_LABELS[score.id as keyof typeof CLINICAL_SCORE_LABELS]).toBe(
+        score.shortName
+      );
+    }
   });
 
   it('resolves document editor aliases to their canonical catalog entry IDs', () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { Download, FilePenLine, FileText, Image, Printer } from 'lucide-react';
+import { Download, FilePenLine, FileText, Image, Printer, Star } from 'lucide-react';
 import type { LibraryDocumentEntry, LibraryDocumentFormat } from '../domain/libraryCatalogTypes';
 import { toLibraryDocumentHref } from '../services/libraryDocumentActions';
 import { documentFormatLabel } from '../controllers/libraryPresentation';
@@ -17,6 +17,8 @@ interface LibraryDocumentCardProps {
   entry: LibraryDocumentEntry;
   onPrint: (entry: LibraryDocumentEntry) => void;
   onFill?: (entry: LibraryDocumentEntry) => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: (entryId: string) => void;
 }
 
 /** Fila plana: título completo, formato junto a él y una acción explícita. */
@@ -24,10 +26,12 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
   entry,
   onPrint,
   onFill,
+  isFavorite = false,
+  onToggleFavorite,
 }) => (
   <li
     data-testid={`library-document-${entry.id}`}
-    className="flex min-h-11 items-center gap-2.5 rounded-md px-2 py-2 transition-colors hover:bg-slate-50 focus-within:bg-slate-50"
+    className="flex min-h-11 items-center gap-2 rounded-md px-2 py-2 transition-colors hover:bg-slate-50 focus-within:bg-slate-50"
   >
     <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500">
       {FORMAT_ICONS[entry.format]}
@@ -90,6 +94,27 @@ export const LibraryDocumentCard: React.FC<LibraryDocumentCardProps> = ({
           {!entry.editorId && <span>Imprimir</span>}
         </button>
       </>
+    )}
+    {onToggleFavorite && (
+      <button
+        type="button"
+        onClick={() => onToggleFavorite(entry.id)}
+        aria-pressed={isFavorite}
+        aria-label={
+          isFavorite ? `Quitar de favoritos: ${entry.title}` : `Agregar a favoritos: ${entry.title}`
+        }
+        title={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+        data-testid={`library-favorite-${entry.id}`}
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          isFavorite
+            ? 'shrink-0 text-amber-500 hover:text-amber-600'
+            : 'shrink-0 text-slate-300 hover:text-amber-500'
+        )}
+      >
+        <Star size={15} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+      </button>
     )}
   </li>
 );
