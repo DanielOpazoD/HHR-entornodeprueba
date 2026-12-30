@@ -125,6 +125,7 @@ export const useDischargeModalForm = ({
 
       if (includeMovementDate) {
         const dateTimeError = resolveEditedMovementDateTimeValidationError({
+          recordDate,
           movementDate: state.dischargeDate,
           movementTime: state.dischargeTime,
         });

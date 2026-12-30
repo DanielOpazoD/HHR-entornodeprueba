@@ -124,7 +124,7 @@ export function calculateMinsalStats(
   for (const record of allOrderedRecords) {
     const isRecordInRange = record.date >= startDate && record.date <= endDate;
     episodeExitTracker.beginDay(record.date);
-    if (record.date <= endDate) {
+    if (isRecordInRange) {
       Object.values(record.beds || {}).forEach(bed => {
         episodeTracker.observeBed(bed, record.date);
       });
@@ -240,7 +240,9 @@ export function calculateMinsalStats(
     collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator, periodBounds);
 
     episodeExitTracker.flushDayExits();
-    for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    if (isRecordInRange) {
+      for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    }
   }
 
   const egresosTotal = totalEgresosVivos + totalEgresosFallecidos + totalEgresosTraslados;

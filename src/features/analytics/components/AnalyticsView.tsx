@@ -89,6 +89,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     refresh,
     comparison,
     reclassifications,
+    rangeReclassifications,
     reclassificationsError = null,
     remoteStatsWarning = null,
     isReclassificationsVerified = !reclassificationsError,
@@ -98,6 +99,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   } = useMinsalStats('lastMonth', calculationOptions);
 
   const effectiveRangeRecords = rangeRecords ?? allRecords;
+  const effectiveReclassifications = rangeReclassifications ?? reclassifications;
   const activePeriod = React.useMemo(
     () => (stats ? { startDate: stats.periodStart, endDate: stats.periodEnd } : undefined),
     [stats]
@@ -113,16 +115,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   const reclassificationRows = React.useMemo(
     () =>
       activeTab === 'specialties'
-        ? buildAnalyticsMovementReclassificationRows(allRecords, reclassifications)
+        ? buildAnalyticsMovementReclassificationRows(
+            effectiveRangeRecords,
+            effectiveReclassifications,
+            activePeriod
+          )
         : [],
-    [activeTab, allRecords, reclassifications]
+    [activePeriod, activeTab, effectiveRangeRecords, effectiveReclassifications]
   );
   const specialtyTraceabilityOptions = React.useMemo(
     () => ({
       specialtyGroupingMode,
-      specialtyReclassifications: reclassifications,
+      specialtyReclassifications: effectiveReclassifications,
     }),
-    [reclassifications, specialtyGroupingMode]
+    [effectiveReclassifications, specialtyGroupingMode]
   );
 
   const dataQualityIssues = React.useMemo(
@@ -480,7 +486,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
             ) : null}
             <SpecialtyBreakdownTable
               data={stats.porEspecialidad || []}
-              records={allRecords}
+              records={effectiveRangeRecords}
               summary={stats}
               calculationOptions={specialtyTraceabilityOptions}
               onOpenCensusDate={onOpenCensusDate}

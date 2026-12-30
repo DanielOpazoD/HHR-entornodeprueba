@@ -47,6 +47,11 @@ export {
   getStatisticalDischarges,
 } from '../domain/movements/movementTombstonePolicy';
 
+export {
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+  shiftIsoCalendarDate,
+} from '../domain/movements/movementExportDatePolicy';
+
 export { calculateMinsalStats } from './calculations/minsal/calculator';
 export { createEpisodeAdmissionTracker } from './calculations/minsal/episodeTracker';
 export { normalizeMovementReportingSnapshot } from './calculations/minsal/movementCompatibility';

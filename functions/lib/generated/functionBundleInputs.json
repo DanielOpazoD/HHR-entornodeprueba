@@ -110,6 +110,7 @@
     "src/constants/clinicalMovementConstants.ts",
     "src/domain/clinical-episode/clinicalEpisode.ts",
     "src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts",
+    "src/domain/movements/movementExportDatePolicy.ts",
     "src/domain/movements/movementTombstonePolicy.ts",
     "src/domain/prescriptions/prescriptionConstants.ts",
     "src/services/calculations/minsal/calculator.ts",
@@ -140,7 +141,9 @@
     "src/utils/clinicalDayUtils.ts",
     "src/utils/clinicalStayDayUtils.ts",
     "src/utils/clinicalTimeZone.ts",
+    "src/utils/dateDisplayUtils.ts",
     "src/utils/deepClone.ts",
+    "src/utils/movementCalendarDate.ts",
     "src/utils/recordGuards.ts",
     "src/utils/rutUtils.ts",
     "src/utils/stringUtils.ts"

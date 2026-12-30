@@ -98,7 +98,13 @@ export const SpecialtyBreakdownTable: React.FC<SpecialtyBreakdownTableProps> = (
     setModalConfig({
       patients:
         specialtyPatients(row, type) ??
-        buildSpecialtyTraceability(records, specialty, type, calculationOptions),
+        buildSpecialtyTraceability(
+          records,
+          specialty,
+          type,
+          calculationOptions,
+          summary ? { startDate: summary.periodStart, endDate: summary.periodEnd } : undefined
+        ),
       title: `Detalle: ${TRACEABILITY_TITLE_BY_TYPE[type]} - ${specialty}`,
       type,
     });

@@ -13,7 +13,13 @@ import {
   filterTransfersForCensusExport,
   isCmaIncludedInCensusExportDay,
   isDischargeOrTransferIncludedInCensusExportDay,
+  isWithinMovementDateCorrectionWindow,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
 } from '@/domain/movements/movementExportDatePolicy';
+import {
+  MOVEMENT_DATE_WINDOW_ERROR,
+  resolveEditedMovementDateTimeValidationError,
+} from '@/features/census/controllers/clinicalShiftCalendarController';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
@@ -292,5 +298,26 @@ describe('movementExportDatePolicy & Census Excel off-day exclusion', () => {
     expect(nightShift.discharges.map(d => d.id)).toEqual(['dis-overnight-d1']);
     expect(nightShift.transfers).toEqual([]);
     expect(nightShift.cma).toEqual([]);
+  });
+
+  it('enforces the symmetric ±14-day correction window for manually edited movement dates', () => {
+    expect(MOVEMENT_DATE_CORRECTION_WINDOW_DAYS).toBe(14);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-02-14')).toBe(true);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-01-17')).toBe(true);
+    expect(isWithinMovementDateCorrectionWindow('2026-01-31', '2026-02-15')).toBe(false);
+    expect(
+      resolveEditedMovementDateTimeValidationError({
+        recordDate: '2026-01-31',
+        movementDate: '2026-02-02',
+        movementTime: '11:00',
+      })
+    ).toBeUndefined();
+    expect(
+      resolveEditedMovementDateTimeValidationError({
+        recordDate: '2026-01-31',
+        movementDate: '2026-02-20',
+        movementTime: '11:00',
+      })
+    ).toBe(MOVEMENT_DATE_WINDOW_ERROR);
   });
 });

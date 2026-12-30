@@ -64,18 +64,37 @@ export function generateDailyTrend(
         record => record.date >= period.startDate && record.date <= period.endDate
       )
     : uniqueRecords;
+  const scopedRecordByDate = new Map(scopedRecords.map(record => [record.date, record]));
+  const trendDates = new Set<string>(scopedRecordByDate.keys());
+  for (const date of exitsByDate.keys()) {
+    if (!period || (date >= period.startDate && date <= period.endDate)) {
+      trendDates.add(date);
+    }
+  }
 
-  return scopedRecords
-    .map(record => {
-      const base = calculateDailySnapshot(record);
-      const totals = exitsByDate.get(record.date);
+  return Array.from(trendDates)
+    .sort((a, b) => a.localeCompare(b))
+    .map(date => {
+      const record = scopedRecordByDate.get(date);
+      const totals = exitsByDate.get(date);
+      if (record) {
+        const base = calculateDailySnapshot(record);
+        return {
+          ...base,
+          egresos: totals?.egresos ?? 0,
+          fallecidos: totals?.fallecidos ?? 0,
+        };
+      }
       return {
-        ...base,
+        date,
+        ocupadas: 0,
+        bloqueadas: 0,
+        disponibles: 0,
+        tasaOcupacion: 0,
         egresos: totals?.egresos ?? 0,
         fallecidos: totals?.fallecidos ?? 0,
       };
-    })
-    .sort((a, b) => a.date.localeCompare(b.date));
+    });
 }
 
 export type { SpecialtyTraceabilityType } from '@/features/analytics/types/minsalTypes';

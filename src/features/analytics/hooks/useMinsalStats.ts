@@ -46,6 +46,7 @@ interface UseMinsalStatsResult {
   refresh: () => Promise<void>;
   comparison: MinsalComparisonSummary | null;
   reclassifications: SpecialtyReclassification[];
+  rangeReclassifications?: SpecialtyReclassification[];
   reclassificationsError: string | null;
   remoteStatsWarning: string | null;
   isReclassificationsVerified: boolean;
@@ -78,6 +79,10 @@ export function useMinsalStats(
     endDate,
     previousPeriodStart,
     previousPeriodEnd,
+    fetchStart,
+    fetchEnd,
+    paddedStart,
+    paddedEnd,
     localRecordsQueryKey,
     rangeRecords,
     currentRangeRecords,
@@ -98,6 +103,7 @@ export function useMinsalStats(
     saveReclassificationMutationKey,
     isLoading: isReclassificationsLoading,
     allPeriodReclassifications,
+    rangeReclassifications,
     reclassifications,
     reclassificationsError,
     isReclassificationsVerified,
@@ -109,7 +115,10 @@ export function useMinsalStats(
     hospitalId,
     startDate,
     endDate,
-    previousPeriodStart,
+    fetchStart,
+    fetchEnd,
+    paddedStart,
+    paddedEnd,
     manualRefreshKeysRef,
   });
 
@@ -329,6 +338,7 @@ export function useMinsalStats(
     refresh,
     comparison,
     reclassifications,
+    rangeReclassifications,
     reclassificationsError,
     remoteStatsWarning,
     isReclassificationsVerified,

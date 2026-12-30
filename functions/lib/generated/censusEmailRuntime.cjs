@@ -771,6 +771,7 @@ var recoverImportedMovementCalendarDate = (movement, censusDate) => {
 };
 
 // src/domain/movements/movementExportDatePolicy.ts
+var MS_PER_UTC_DAY = 24 * 60 * 60 * 1e3;
 var isDischargeOrTransferIncludedInCensusExportDay = (movement, recordDate) => {
   const explicitDate = movement?.movementDate?.trim();
   const censusDate = recordDate?.trim();

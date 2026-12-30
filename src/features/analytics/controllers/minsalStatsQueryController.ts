@@ -16,6 +16,10 @@ import type {
 } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCallableRouter';
+import {
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+  shiftIsoCalendarDate,
+} from '@/domain/movements/movementExportDatePolicy';
 
 export const loadMinsalRangeRecords = async (params: {
   previousPeriodStart: string;
@@ -69,6 +73,8 @@ export const fetchRemoteMinsalStatsSnapshot = async (params: {
     queryClient.getQueryState<SpecialtyReclassification[]>(reclassificationsQueryKey);
   const isPendingSave =
     queryClient.isMutating({ mutationKey: saveReclassificationMutationKey }) > 0;
+  const paddedStart = shiftIsoCalendarDate(startDate, -MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
+  const paddedEnd = shiftIsoCalendarDate(endDate, MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
   const reclassificationsStamp =
     !isPendingSave &&
     reclassState &&
@@ -79,7 +85,7 @@ export const fetchRemoteMinsalStatsSnapshot = async (params: {
       ? buildVerifiedReclassificationsStamp(
           reclassState.dataUpdateCount,
           reclassState.dataUpdatedAt,
-          filterReclassificationsForRange(reclassState.data ?? [], startDate, endDate)
+          filterReclassificationsForRange(reclassState.data ?? [], paddedStart, paddedEnd)
         )
       : null;
   const stats = await invokeSantiagoCallable<

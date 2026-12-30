@@ -4,7 +4,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BEDS, HOSPITAL_CAPACITY } from '@/constants/beds';
 import { SpecialtyBreakdownTable } from '@/features/analytics/components/internal/SpecialtyBreakdownTable';
-import { calculateMinsalStats } from '@/features/analytics/services/minsalStatsCalculator';
+import {
+  calculateMinsalStats,
+  generateDailyTrend,
+} from '@/features/analytics/services/minsalStatsCalculator';
+import {
+  buildAnalyticsMovementReclassificationRows,
+  buildReclassificationRequest,
+} from '@/features/analytics/controllers/analyticsSpecialtyReclassificationController';
 import type { DailyRecordMovementState } from '@/types/domain/dailyRecordSlices';
 import type { PatientData } from '@/types/domain/patient';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
@@ -859,5 +866,58 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
     expect(fullClient.diasCamaOcupados).toBe(3);
     expect(fullClient.egresosTotal).toBe(1);
     expect(fullClient.cma?.total).toBe(1);
+
+    // Client with deep history (Jan 29..Feb 1) vs Server with only Jan 31..Feb 1 must compute identical stay (3 days).
+    const serverSubsetRecords = records.filter(r => r.date >= '2026-01-31');
+    const febServerSubset = calculateServerMinsalStats(
+      serverSubsetRecords,
+      '2026-02-01',
+      '2026-02-28',
+      options
+    );
+    expect(febServerSubset.promedioDiasEstada).toBe(febClient.promedioDiasEstada);
+    expect(febServerSubset.promedioDiasEstada).toBe(3);
+    expect(febServerSubset.porEspecialidad[0]?.egresosList?.[0]?.admissionDate).toBe('2026-01-29');
+
+    // Trend includes an effective exit date even when Feb 1 has no census record (without inventing occupied bed-days).
+    const recordsWithoutFeb1 = records.filter(r => r.date !== '2026-02-01');
+    const febTrendWithoutRecord = generateDailyTrend(recordsWithoutFeb1, {
+      startDate: '2026-02-01',
+      endDate: '2026-02-28',
+    });
+    expect(febTrendWithoutRecord).toEqual([
+      {
+        date: '2026-02-01',
+        ocupadas: 0,
+        bloqueadas: 0,
+        disponibles: 0,
+        tasaOcupacion: 0,
+        egresos: 1,
+        fallecidos: 0,
+      },
+    ]);
+
+    // Specialty editor exposes boundary movements counted in February while preserving owning census date (Jan 31) for saves.
+    const febReclassRows = buildAnalyticsMovementReclassificationRows(
+      records,
+      options.specialtyReclassifications,
+      { startDate: '2026-02-01', endDate: '2026-02-28' }
+    );
+    expect(febReclassRows).toHaveLength(2);
+    const dischargeRow = febReclassRows.find(row => row.movementId === 'd-cross-1');
+    expect(dischargeRow).toEqual(
+      expect.objectContaining({
+        date: '2026-01-31',
+        effectiveDate: '2026-02-01',
+        reportingSpecialty: Specialty.CIRUGIA,
+        reportingSpecialtySource: 'manual',
+      })
+    );
+    expect(buildReclassificationRequest(dischargeRow!, Specialty.TRAUMATOLOGIA)).toEqual({
+      date: '2026-01-31',
+      movementKind: 'discharge',
+      movementId: 'd-cross-1',
+      reportingSpecialty: Specialty.TRAUMATOLOGIA,
+    });
   });
 });

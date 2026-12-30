@@ -18,7 +18,10 @@ interface UseMinsalSpecialtyReclassificationsParams {
   hospitalId: string;
   startDate: string;
   endDate: string;
-  previousPeriodStart: string;
+  fetchStart: string;
+  fetchEnd: string;
+  paddedStart: string;
+  paddedEnd: string;
   manualRefreshKeysRef: MutableRefObject<Set<string>>;
 }
 
@@ -29,6 +32,7 @@ export interface UseMinsalSpecialtyReclassificationsResult {
   >;
   isLoading: boolean;
   allPeriodReclassifications: SpecialtyReclassification[];
+  rangeReclassifications: SpecialtyReclassification[];
   reclassifications: SpecialtyReclassification[];
   reclassificationsError: string | null;
   isReclassificationsVerified: boolean;
@@ -44,20 +48,22 @@ export const useMinsalSpecialtyReclassifications = ({
   hospitalId,
   startDate,
   endDate,
-  previousPeriodStart,
+  fetchStart,
+  fetchEnd,
+  paddedStart,
+  paddedEnd,
   manualRefreshKeysRef,
 }: UseMinsalSpecialtyReclassificationsParams): UseMinsalSpecialtyReclassificationsResult => {
   const queryClient = useQueryClient();
 
   const reclassificationsQueryKey = useMemo(
-    () => queryKeys.analytics.specialtyReclassifications(hospitalId, previousPeriodStart, endDate),
-    [hospitalId, previousPeriodStart, endDate]
+    () => queryKeys.analytics.specialtyReclassifications(hospitalId, fetchStart, fetchEnd),
+    [hospitalId, fetchStart, fetchEnd]
   );
 
   const reclassificationsQuery = useQuery({
     queryKey: reclassificationsQueryKey,
-    queryFn: () =>
-      fetchAnalyticsSpecialtyReclassifications(previousPeriodStart, endDate, hospitalId),
+    queryFn: () => fetchAnalyticsSpecialtyReclassifications(fetchStart, fetchEnd, hospitalId),
     staleTime: 2 * 60 * 1000,
     gcTime: 20 * 60 * 1000,
     retry: 1,
@@ -111,6 +117,10 @@ export const useMinsalSpecialtyReclassifications = ({
     () => reclassificationsQuery.data ?? [],
     [reclassificationsQuery.data]
   );
+  const rangeReclassifications = useMemo(
+    () => filterReclassificationsForRange(allPeriodReclassifications, paddedStart, paddedEnd),
+    [allPeriodReclassifications, paddedEnd, paddedStart]
+  );
   const reclassifications = useMemo(
     () => filterReclassificationsForRange(allPeriodReclassifications, startDate, endDate),
     [allPeriodReclassifications, endDate, startDate]
@@ -138,12 +148,12 @@ export const useMinsalSpecialtyReclassifications = ({
         ? buildVerifiedReclassificationsStamp(
             reclassificationsUpdateCount,
             reclassificationsQuery.dataUpdatedAt,
-            reclassifications
+            rangeReclassifications
           )
         : null,
     [
       isReclassificationsVerified,
-      reclassifications,
+      rangeReclassifications,
       reclassificationsQuery.dataUpdatedAt,
       reclassificationsUpdateCount,
     ]
@@ -159,6 +169,7 @@ export const useMinsalSpecialtyReclassifications = ({
     saveReclassificationMutationKey,
     isLoading: reclassificationsQuery.isLoading,
     allPeriodReclassifications,
+    rangeReclassifications,
     reclassifications,
     reclassificationsError,
     isReclassificationsVerified,

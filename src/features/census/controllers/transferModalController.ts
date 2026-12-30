@@ -61,6 +61,7 @@ export const buildTransferValidationErrors = ({
 
   if (recordDate && movementDate) {
     const dateTimeError = resolveEditedMovementDateTimeValidationError({
+      recordDate,
       movementDate,
       movementTime: transferTime,
     });

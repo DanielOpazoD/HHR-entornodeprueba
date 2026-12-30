@@ -31,6 +31,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION: () => CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION,
   CLINICAL_DERIVED_MOVED_FIELDS: () => CLINICAL_DERIVED_MOVED_FIELDS,
   CLINICAL_DERIVED_TARGETS: () => CLINICAL_DERIVED_TARGETS,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS: () => MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
   PRESCRIPTION_ASSIGNMENT_SCOPES: () => PRESCRIPTION_ASSIGNMENT_SCOPES,
   PRESCRIPTION_RETENTION_DAYS: () => PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES: () => PRESCRIPTION_TYPES,
@@ -66,6 +67,7 @@ __export(sharedFunctionsContractsServerEntry_exports, {
   sanitizeGmailHeaderValue: () => sanitizeGmailHeaderValue,
   seedClinicalCarryover: () => seedClinicalCarryover,
   sendGmailRestMessage: () => sendGmailRestMessage,
+  shiftIsoCalendarDate: () => shiftIsoCalendarDate,
   splitPatchPath: () => splitPatchPath
 });
 module.exports = __toCommonJS(sharedFunctionsContractsServerEntry_exports);
@@ -846,6 +848,38 @@ var collectClinicalEpisodeCoverage = (record) => {
   return snapshot;
 };
 
+// src/domain/movements/movementExportDatePolicy.ts
+var ISO_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var MS_PER_UTC_DAY = 24 * 60 * 60 * 1e3;
+var MOVEMENT_DATE_CORRECTION_WINDOW_DAYS = 14;
+var isValidIsoCalendarDate = (value) => {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  const match = ISO_CALENDAR_DATE_RE.exec(trimmed);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
+};
+var parseIsoCalendarUtcMs = (value) => {
+  const trimmed = value?.trim();
+  if (!trimmed || !isValidIsoCalendarDate(trimmed)) return null;
+  const match = ISO_CALENDAR_DATE_RE.exec(trimmed);
+  if (!match) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+};
+var shiftIsoCalendarDate = (isoDate, deltaDays) => {
+  const utcMs = parseIsoCalendarUtcMs(isoDate);
+  if (utcMs === null) return isoDate;
+  const shifted = new Date(utcMs + deltaDays * MS_PER_UTC_DAY);
+  const year = String(shifted.getUTCFullYear()).padStart(4, "0");
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 // src/constants/beds.ts
 var HOSPITAL_CAPACITY = 18;
 var INSTALLED_BEDS = [
@@ -1479,7 +1513,7 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
   for (const record of allOrderedRecords) {
     const isRecordInRange = record.date >= startDate && record.date <= endDate;
     episodeExitTracker.beginDay(record.date);
-    if (record.date <= endDate) {
+    if (isRecordInRange) {
       Object.values(record.beds || {}).forEach((bed) => {
         episodeTracker.observeBed(bed, record.date);
       });
@@ -1581,7 +1615,9 @@ function calculateMinsalStats(records, startDate, endDate, options = {}) {
     }
     collectCmaStats(record, resolveReportingSpecialty, cmaAccumulator, periodBounds);
     episodeExitTracker.flushDayExits();
-    for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    if (isRecordInRange) {
+      for (const episode of sameDayExits) if (episode.rut) episodeTracker.closeEpisode(episode);
+    }
   }
   const egresosTotal = totalEgresosVivos + totalEgresosFallecidos + totalEgresosTraslados;
   const tasaOcupacion = totalDiasCamaDisponibles > 0 ? totalDiasCamaOcupados / totalDiasCamaDisponibles * 100 : 0;
@@ -1803,6 +1839,7 @@ var mergeRayenSyncHistory = (current, incoming) => {
   CLINICAL_DERIVED_MIN_CLIENT_RUNTIME_CONTRACT_VERSION,
   CLINICAL_DERIVED_MOVED_FIELDS,
   CLINICAL_DERIVED_TARGETS,
+  MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
   PRESCRIPTION_ASSIGNMENT_SCOPES,
   PRESCRIPTION_RETENTION_DAYS,
   PRESCRIPTION_TYPES,
@@ -1838,5 +1875,6 @@ var mergeRayenSyncHistory = (current, incoming) => {
   sanitizeGmailHeaderValue,
   seedClinicalCarryover,
   sendGmailRestMessage,
+  shiftIsoCalendarDate,
   splitPatchPath
 });

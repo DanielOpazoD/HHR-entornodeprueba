@@ -130,6 +130,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
       const normalizedDate = draftMovementDate.trim();
       const validationError = normalizedDate
         ? resolveEditedMovementDateTimeValidationError({
+            recordDate,
             movementDate: normalizedDate,
             movementTime: draftDischargeTime,
             allowEmptyTime: true,

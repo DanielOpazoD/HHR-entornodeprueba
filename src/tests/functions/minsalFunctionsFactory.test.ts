@@ -529,4 +529,103 @@ describe('functions minsalFunctions', () => {
     expect(consoleErrorSpy).toHaveBeenCalled();
     consoleErrorSpy.mockRestore();
   });
+
+  it('captures multi-day boundary date corrections and backdated movements symmetrically on the server callable', async () => {
+    const fake = createHospitalFirestore({
+      dailyRecords: {
+        '2026-01-30': {
+          date: '2026-01-30',
+          beds: {
+            R1: {
+              patientName: 'Paciente Limite',
+              rut: '11.222.333-4',
+              clinicalEpisodeId: 'ep_boundary_server',
+              pathology: 'Diagnóstico',
+              specialty: 'Medicina Interna',
+              admissionDate: '2026-01-29',
+              isBlocked: false,
+            },
+          },
+          discharges: [
+            {
+              id: 'd-jan30-to-feb1',
+              clinicalEpisodeId: 'ep_boundary_server',
+              patientName: 'Paciente Limite',
+              rut: '11.222.333-4',
+              diagnosis: 'Diagnóstico',
+              status: 'Vivo',
+              specialty: 'Medicina Interna',
+              admissionDate: '2026-01-29',
+              movementDate: '2026-02-01',
+              movementDateSource: 'manual',
+              time: '10:00',
+            },
+          ],
+          transfers: [],
+          cma: [],
+        },
+        '2026-02-02': {
+          date: '2026-02-02',
+          beds: {},
+          discharges: [],
+          transfers: [
+            {
+              id: 't-feb2-to-jan31',
+              clinicalEpisodeId: 'ep_backdated_server',
+              patientName: 'Paciente Retroactivo',
+              rut: '22.333.444-5',
+              diagnosis: 'Traslado',
+              specialty: 'Cirugía',
+              admissionDate: '2026-01-28',
+              movementDate: '2026-01-31',
+              movementDateSource: 'manual',
+              evacuationMethod: 'Avión comercial',
+              time: '14:00',
+            },
+          ],
+          cma: [],
+        },
+      },
+      reclassifications: {
+        '2026-01-30_discharge_d-jan30-to-feb1': {
+          date: '2026-01-30',
+          movementKind: 'discharge',
+          movementId: 'd-jan30-to-feb1',
+          originalSpecialty: 'Medicina Interna',
+          reportingSpecialty: 'Cirugía',
+          active: true,
+        },
+      },
+    });
+
+    const functionsApi = createMinsalFunctions({
+      firestore: fake.firestore,
+      hospitalCapacity: 12,
+      hasCallableClinicalAccess: vi.fn().mockResolvedValue(true),
+    });
+
+    const febResult = await functionsApi.calculateMinsalStatsSantiago.run({
+      data: {
+        hospitalId: 'hanga_roa',
+        startDate: '2026-02-01',
+        endDate: '2026-02-28',
+      },
+      auth: { token: { email: 'user@example.com' } },
+    });
+    expect(febResult.egresosTotal).toBe(1);
+    expect(febResult.promedioDiasEstada).toBe(3);
+    expect(febResult.porEspecialidad[0]?.specialty).toBe('Cirugía');
+
+    const janResult = await functionsApi.calculateMinsalStatsSantiago.run({
+      data: {
+        hospitalId: 'hanga_roa',
+        startDate: '2026-01-01',
+        endDate: '2026-01-31',
+      },
+      auth: { token: { email: 'user@example.com' } },
+    });
+    expect(janResult.egresosTotal).toBe(1);
+    expect(janResult.egresosTraslados).toBe(1);
+    expect(janResult.promedioDiasEstada).toBe(3);
+  });
 });

@@ -101,8 +101,15 @@ export const SpecialtyReportingControls: React.FC<SpecialtyReportingControlsProp
               <tbody className="divide-y divide-slate-100">
                 {rows.map(row => (
                   <tr key={row.key} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 whitespace-nowrap text-slate-600">
-                      {formatDateDDMMYYYY(row.date)}
+                    <td
+                      className="px-3 py-2 whitespace-nowrap text-slate-600"
+                      title={
+                        row.effectiveDate && row.effectiveDate !== row.date
+                          ? `Registrado en censo ${formatDateDDMMYYYY(row.date)}`
+                          : undefined
+                      }
+                    >
+                      {formatDateDDMMYYYY(row.effectiveDate || row.date)}
                     </td>
                     <td className="px-3 py-2 text-slate-600">
                       {MOVEMENT_LABELS[row.movementKind]}

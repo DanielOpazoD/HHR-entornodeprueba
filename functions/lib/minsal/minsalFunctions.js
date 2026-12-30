@@ -1,12 +1,6 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
 
-const shiftIsoDate = (isoDate, deltaDays) => {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const shifted = new Date(Date.UTC(year, month - 1, day + deltaDays));
-  return shifted.toISOString().slice(0, 10);
-};
-
 const createMinsalFunctions = ({
   firestore,
   hospitalCapacity,
@@ -20,14 +14,18 @@ const createMinsalFunctions = ({
       parseMinsalRangeRequest,
     } = require('./minsalRequestPolicy');
     const { buildServerOwnedCalculationOptions } = require('./minsalReclassifications');
-    const { calculateMinsalStats } = require('../generated/sharedDailyRecordContracts.cjs');
+    const {
+      calculateMinsalStats,
+      MOVEMENT_DATE_CORRECTION_WINDOW_DAYS,
+      shiftIsoCalendarDate,
+    } = require('../generated/sharedDailyRecordContracts.cjs');
 
     await assertAuthenticatedClinicalRequest(context, hasCallableClinicalAccess);
     const { hospitalId, startDate, endDate } = parseMinsalRangeRequest(data);
 
     try {
-      const paddedStart = shiftIsoDate(startDate, -1);
-      const paddedEnd = shiftIsoDate(endDate, 1);
+      const paddedStart = shiftIsoCalendarDate(startDate, -MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
+      const paddedEnd = shiftIsoCalendarDate(endDate, MOVEMENT_DATE_CORRECTION_WINDOW_DAYS);
       const filteredRecords = await loadMinsalRecords(
         firestore,
         hospitalId,
