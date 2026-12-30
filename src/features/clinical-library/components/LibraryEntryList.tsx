@@ -13,28 +13,35 @@ import { TOOL_REGISTRY } from './toolRegistry';
 
 const LibraryToolRow: React.FC<{
   entry: LibraryToolEntry;
+  flat: boolean;
   onOpen: (id: LibraryToolId) => void;
   isFavorite?: boolean;
   onToggleFavorite?: (entryId: string) => void;
-}> = ({ entry, onOpen, isFavorite = false, onToggleFavorite }) => (
-  <li className="flex min-h-11 items-center gap-1 rounded-md transition-colors hover:bg-slate-50 focus-within:bg-slate-50">
+}> = ({ entry, flat, onOpen, isFavorite = false, onToggleFavorite }) => (
+  <li className="group flex min-h-9 items-center gap-0.5 rounded-md px-1 py-0.5 transition-colors hover:bg-medical-50/50 focus-within:bg-medical-50/40">
     <button
       type="button"
       data-testid={`library-tool-${entry.id}`}
       onClick={() => onOpen(entry.id)}
-      className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500"
+      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-500 ${
+        flat ? 'min-h-11 py-1.5' : 'min-h-9 py-1'
+      }`}
     >
-      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-medical-50 text-medical-700 [&>svg]:size-4">
-        {TOOL_REGISTRY[entry.id].icon}
-      </span>
-      <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800 group-hover:text-medical-800">
+      {flat && (
+        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-medical-50 text-medical-700 [&>svg]:size-4">
+          {TOOL_REGISTRY[entry.id].icon}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-slate-800 group-hover:text-medical-900">
         {entry.title}
       </span>
-      <ChevronRight
-        size={16}
-        className="shrink-0 text-slate-300 transition-colors group-hover:text-medical-600"
-        aria-hidden="true"
-      />
+      {flat && (
+        <ChevronRight
+          size={15}
+          className="shrink-0 text-slate-300 transition-colors group-hover:text-medical-600"
+          aria-hidden="true"
+        />
+      )}
     </button>
     {onToggleFavorite && (
       <button
@@ -50,11 +57,26 @@ const LibraryToolRow: React.FC<{
           'ghost',
           'icon',
           isFavorite
-            ? 'mr-1 shrink-0 text-amber-500 hover:text-amber-600'
-            : 'mr-1 shrink-0 text-slate-300 hover:text-amber-500'
+            ? 'size-8 shrink-0 text-amber-500 hover:text-amber-600'
+            : 'size-8 shrink-0 text-slate-300 hover:text-amber-500'
         )}
       >
-        <Star size={15} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+        <Star size={14} aria-hidden="true" className={isFavorite ? 'fill-amber-400' : undefined} />
+      </button>
+    )}
+    {!flat && (
+      <button
+        type="button"
+        onClick={() => onOpen(entry.id)}
+        aria-label={`Abrir ${entry.title}`}
+        title={`Abrir ${entry.title}`}
+        className={buttonClassName(
+          'ghost',
+          'icon',
+          'size-8 shrink-0 text-slate-300 group-hover:text-medical-600 hover:text-medical-700'
+        )}
+      >
+        <ChevronRight size={15} aria-hidden="true" />
       </button>
     )}
   </li>
@@ -91,6 +113,7 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
       <LibraryToolRow
         key={entry.id}
         entry={entry}
+        flat={flat}
         onOpen={onOpenTool}
         isFavorite={favoriteIds?.has(entry.id) ?? false}
         onToggleFavorite={onToggleFavorite}
@@ -127,14 +150,14 @@ export const LibraryEntryList: React.FC<LibraryEntryListProps> = ({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       {visibleSections.map(section => {
         const headingId = `library-group-${section.id}`;
         return (
           <section key={section.id} aria-labelledby={headingId}>
             <h3
               id={headingId}
-              className="mb-1.5 border-b border-slate-200 px-2 pb-2 text-xs font-semibold text-slate-500"
+              className="mb-1 border-b border-slate-200/80 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
             >
               {section.heading}
             </h3>

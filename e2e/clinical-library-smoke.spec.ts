@@ -157,11 +157,14 @@ test.describe('Clinical library (preview build)', () => {
     await expect(page.getByRole('dialog', { name: 'Documentos y herramientas' })).toBeVisible();
     await expect(page.getByRole('searchbox')).toBeFocused();
     await expect(drawer.getByTestId('library-document-consentimiento-informado')).toBeVisible();
+    await expect(drawer.getByTestId('library-tool-clinical-checklists')).toHaveCount(0);
     await expect(drawer.getByText('Aún no hay protocolos publicados')).toHaveCount(0);
-    await expect(drawer.getByTestId('library-document-consentimiento-informado')).toContainText(
-      'PDF · 1 pág.'
-    );
     await expect(drawer.getByRole('button', { name: 'Protocolos' })).toHaveCount(0);
+    // Las categorías se ajustan en varias líneas sin barra de desplazamiento horizontal.
+    const categoryGroup = drawer.getByRole('group', { name: 'Categorías' });
+    expect(
+      await categoryGroup.evaluate(element => element.scrollWidth <= element.clientWidth)
+    ).toBe(true);
     await drawer.getByTestId('library-favorite-consentimiento-informado').click();
     await drawer.getByRole('button', { name: /^Favoritos/ }).click();
     await expect(drawer.getByTestId('library-document-consentimiento-informado')).toBeVisible();
@@ -339,10 +342,8 @@ test('fills the glycemia log from the census and generates a printable one-page 
   await drawer.getByRole('button', { name: 'Cuidados' }).click();
   await drawer.getByRole('searchbox').fill('glicemia');
   const card = drawer.getByTestId('library-document-registro-glicemia');
-  await expect(card.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(
-    'href',
-    '/docs/biblioteca/registro-glicemia.pdf'
-  );
+  await expect(card.getByRole('link', { name: /^Descargar/ })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /^Imprimir/ })).toBeVisible();
   const blank = await page.request.get('/docs/biblioteca/registro-glicemia.pdf');
   expect(blank.ok()).toBe(true);
   expect((await PDFDocument.load(await blank.body())).getPageCount()).toBe(1);

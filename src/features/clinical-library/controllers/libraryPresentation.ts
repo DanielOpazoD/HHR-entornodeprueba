@@ -1,20 +1,10 @@
 import type { ScoreTone } from '../domain/scoreEngine';
-import type { LibraryDocumentFormat } from '../domain/libraryCatalogTypes';
 
 export const TONE_BADGE_CLASSES: Readonly<Record<ScoreTone, string>> = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   info: 'border-medical-200 bg-medical-50 text-medical-800',
   warning: 'border-amber-200 bg-amber-50 text-amber-800',
   danger: 'border-red-200 bg-red-50 text-red-800',
-};
-
-/** «3 pág.» dice más que el tamaño a quien va a imprimir; Word no declara páginas. */
-export const documentPagesLabel = (pages?: number): string => (pages ? `${pages} pág.` : 'Word');
-
-export const documentFormatLabel = (format: LibraryDocumentFormat, pages?: number): string => {
-  if (format === 'docx') return 'Word';
-  if (format === 'image') return 'Imagen';
-  return pages ? `PDF · ${documentPagesLabel(pages)}` : 'PDF';
 };
 
 /** Decimales proporcionales a la magnitud: 0,012 · 1,75 · 26,3 · 105. */

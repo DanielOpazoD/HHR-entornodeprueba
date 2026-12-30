@@ -57,10 +57,7 @@ describe('ClinicalLibraryDrawer', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'braden' } });
     const bradenCard = within(screen.getByTestId('library-document-pauta-braden-lpp'));
     expect(bradenCard.getByRole('button', { name: /^Completar/ })).toBeInTheDocument();
-    expect(bradenCard.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(
-      'href',
-      '/docs/biblioteca/pauta-braden-adulto-pediatrico-nt234.pdf'
-    );
+    expect(bradenCard.queryByRole('link', { name: /^Descargar/ })).not.toBeInTheDocument();
     expect(bradenCard.getByRole('button', { name: /^Imprimir/ })).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
@@ -90,11 +87,13 @@ describe('ClinicalLibraryDrawer', () => {
     expect(screen.getByText(/Marca con ★ los documentos/i)).toBeInTheDocument();
   });
 
-  it('prints PDFs through the injected handler and downloads Word templates', () => {
+  it('opens documents directly from the row and exposes only the single printer action for PDFs and Word templates', () => {
     const { documentActions } = renderDrawer();
     const consent = within(screen.getByTestId('library-document-consentimiento-informado'));
-    expect(consent.getByText('PDF · 1 pág.')).toBeInTheDocument();
-    expect(consent.getByRole('button', { name: /^Completar/ })).toHaveTextContent('Completar');
+    expect(consent.queryByText('PDF · 1 pág.')).not.toBeInTheDocument();
+    expect(consent.getByRole('button', { name: /^Completar/ })).toHaveTextContent(
+      'Consentimiento informado general'
+    );
     fireEvent.click(consent.getByRole('button', { name: /^Imprimir/ }));
     expect(documentActions.print).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'consentimiento-informado' })
@@ -117,7 +116,7 @@ describe('ClinicalLibraryDrawer', () => {
     renderDrawer();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'DIAT' } });
     const card = within(screen.getByTestId('library-document-denuncia-accidente-trabajo-diat'));
-    expect(card.getByText('PDF · 2 pág.')).toBeInTheDocument();
+    expect(card.queryByRole('link', { name: /^Descargar/ })).not.toBeInTheDocument();
     fireEvent.click(card.getByRole('button', { name: /^Completar/ }));
     expect(await screen.findByRole('heading', { name: /DIAT/ })).toBeInTheDocument();
     expect(screen.getByText(/Uso interno del personal/)).toBeInTheDocument();
@@ -141,6 +140,10 @@ describe('ClinicalLibraryDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volver a la biblioteca' }));
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.getByTestId('library-document-consentimiento-informado')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Carátula de sobre de traslado' }));
+    expect(await screen.findByTestId('library-tool-transfer-cover')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('can start directly inside a tool', async () => {

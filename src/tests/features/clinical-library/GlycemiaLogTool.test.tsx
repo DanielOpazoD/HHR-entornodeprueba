@@ -42,10 +42,8 @@ const openLog = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cuidados' }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'glicemia' } });
   const card = within(screen.getByTestId('library-document-registro-glicemia'));
-  expect(card.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(
-    'href',
-    '/docs/biblioteca/registro-glicemia.pdf'
-  );
+  expect(card.queryByRole('link', { name: /^Descargar/ })).not.toBeInTheDocument();
+  expect(card.getByRole('button', { name: /^Imprimir/ })).toBeInTheDocument();
   fireEvent.click(card.getByRole('button', { name: /^Completar/ }));
   return within(await screen.findByTestId('library-tool-registro-glicemia'));
 };

@@ -10,11 +10,12 @@ import {
 describe('clinical library document groups', () => {
   const documentEntries = getLibraryEntriesForMode('documents');
 
-  it('covers all 20 Documentos entries exactly once with zero duplicates or unknowns', () => {
+  it('covers all 19 Documentos entries exactly once with zero duplicates or unknowns', () => {
     const groupedIds = LIBRARY_DOCUMENT_GROUPS.flatMap(group => group.entryIds);
-    expect(groupedIds).toHaveLength(20);
-    expect(new Set(groupedIds).size).toBe(20);
+    expect(groupedIds).toHaveLength(19);
+    expect(new Set(groupedIds).size).toBe(19);
     expect(new Set(groupedIds)).toEqual(new Set(documentEntries.map(entry => entry.id)));
+    expect(groupedIds).not.toContain('clinical-checklists');
     for (const entry of documentEntries) {
       expect(
         LIBRARY_DOCUMENT_GROUPS.some(group => group.id === getLibraryDocumentGroupId(entry.id))
@@ -36,8 +37,8 @@ describe('clinical library document groups', () => {
     ]);
 
     const allRenderedIds = sections.flatMap(section => section.entries.map(entry => entry.id));
-    expect(allRenderedIds).toHaveLength(20);
-    expect(new Set(allRenderedIds).size).toBe(20);
+    expect(allRenderedIds).toHaveLength(19);
+    expect(new Set(allRenderedIds).size).toBe(19);
   });
 
   it('keeps starred entries visible when filtering directly by their clinical group', () => {

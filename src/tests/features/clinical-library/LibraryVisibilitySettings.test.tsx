@@ -120,7 +120,7 @@ describe('Admin visibility settings UI and personal favorites', () => {
     expect(screen.getByTestId('clinical-library-visibility-settings-trigger')).toBeInTheDocument();
   });
 
-  it('lists all 24 catalog entries and 9 scores, and commits one transactional save with baseRevision', async () => {
+  it('lists all 23 catalog entries and 9 scores, and commits one transactional save with baseRevision', async () => {
     serviceMocks.save.mockResolvedValue({
       revision: 2,
       hiddenEntryIds: ['medif-latam', 'infusion'],
@@ -136,7 +136,7 @@ describe('Admin visibility settings UI and personal favorites', () => {
     const panel = screen.getByTestId('clinical-library-visibility-settings');
     const checkboxes = within(panel).getAllByRole('checkbox');
     expect(checkboxes).toHaveLength(CLINICAL_LIBRARY_ENTRY_IDS.length + CLINICAL_SCORE_IDS.length);
-    expect(checkboxes).toHaveLength(33);
+    expect(checkboxes).toHaveLength(32);
 
     // Uncheck a document, an ICU tool and a score.
     fireEvent.click(within(panel).getByLabelText(/MEDIF/));
