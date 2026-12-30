@@ -10,7 +10,11 @@ import {
   isWithinDayShift,
   resolveClinicalDayBounds,
 } from '@/utils/clinicalDayUtils';
-import { getActiveCma, isMovementDeleted } from '@/domain/movements/movementTombstonePolicy';
+import {
+  filterCmaForCensusExport,
+  filterDischargesForCensusExport,
+  filterTransfersForCensusExport,
+} from '@/domain/movements/movementExportDatePolicy';
 
 interface BedDescriptor {
   id: string;
@@ -63,7 +67,6 @@ export function handoffMovements(
 ) {
   const bounds = shift && record.date ? resolveClinicalDayBounds(record.date) : undefined;
   const inShift = (movement: DischargeData | TransferData) => {
-    if (isMovementDeleted(movement)) return false;
     if (!shift) return true;
     // En vísperas de fin de semana la misma hora puede corresponder a dos fechas.
     const nextMorning = bounds && movement.movementDate === bounds.nextDay;
@@ -71,8 +74,8 @@ export function handoffMovements(
     return day === (shift === 'day');
   };
   return {
-    discharges: record.discharges?.filter(inShift) ?? [],
-    transfers: record.transfers?.filter(inShift) ?? [],
-    cma: shift === 'night' ? [] : getActiveCma(record.cma),
+    discharges: filterDischargesForCensusExport(record.discharges, record.date).filter(inShift),
+    transfers: filterTransfersForCensusExport(record.transfers, record.date).filter(inShift),
+    cma: shift === 'night' ? [] : filterCmaForCensusExport(record.cma, record.date),
   };
 }

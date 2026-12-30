@@ -32,12 +32,30 @@ interface UpdateTransferMovementInput {
   updatedAt?: string;
 }
 
+const resolveUpdatedMovementDateSource = (
+  previousDate: string | undefined,
+  previousSource: 'official' | 'manual' | undefined,
+  nextDate: string | undefined
+): 'official' | 'manual' | undefined => {
+  if (nextDate === undefined) return previousSource;
+  return nextDate.trim() !== (previousDate || '').trim() ? 'manual' : previousSource;
+};
+
 const updateTransferDestination = (
   transfer: TransferData,
   updates: Partial<TransferData>,
   updatedAt?: string
 ): TransferData => {
-  const next = { ...transfer, ...updates };
+  const movementDateSource = resolveUpdatedMovementDateSource(
+    transfer.movementDate,
+    transfer.movementDateSource,
+    updates.movementDate
+  );
+  const next = {
+    ...transfer,
+    ...updates,
+    ...(movementDateSource !== undefined ? { movementDateSource } : {}),
+  };
   if (updates.receivingCenter === undefined && updates.receivingCenterOther === undefined) {
     return next;
   }
@@ -86,6 +104,19 @@ export const resolveUpdateDischargeMovement = ({
                 ? discharge.dischargeTypeOther
                 : undefined,
           movementDate: movementDate ?? discharge.movementDate,
+          ...(resolveUpdatedMovementDateSource(
+            discharge.movementDate,
+            discharge.movementDateSource,
+            movementDate
+          ) !== undefined
+            ? {
+                movementDateSource: resolveUpdatedMovementDateSource(
+                  discharge.movementDate,
+                  discharge.movementDateSource,
+                  movementDate
+                ),
+              }
+            : {}),
           time: time ?? discharge.time,
           ieehData: ieehData ?? discharge.ieehData,
           diagnosis: diagnosis ?? discharge.diagnosis,

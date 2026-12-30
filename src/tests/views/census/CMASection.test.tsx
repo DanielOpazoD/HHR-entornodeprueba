@@ -94,11 +94,14 @@ describe('CMASection', () => {
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /editar datos cma/i }));
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Tipo/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Fecha'), {
       target: { value: '2024-12-10' },
     });
     expect(screen.getByText(/no aparecerá en el Excel del día/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Especialidad/i), {
+      target: { value: 'Traumatología' },
+    });
     fireEvent.change(screen.getByLabelText(/Diagnóstico de egreso/i), {
       target: { value: 'Diagnóstico actualizado CMA' },
     });
@@ -109,6 +112,7 @@ describe('CMASection', () => {
       expect(updateCMA).toHaveBeenCalledWith('cma-1', {
         movementDate: '2024-12-10',
         dischargeTime: '12:00',
+        specialty: 'Traumatología',
         diagnosis: 'Diagnóstico actualizado CMA',
       });
     });

@@ -176,16 +176,18 @@ export const usePatientTransfers = (
   );
 
   const deleteTransfer: DeleteTransferAction = useCallback(
-    id => {
-      void executeMovementMutation(recordToMutate =>
+    id =>
+      executeMovementMutation(recordToMutate =>
         resolveDeleteTransferMovement({
           record: recordToMutate,
           id,
         })
-      ).catch(error => {
-        logTransferPersistenceFailure('delete', error);
-      });
-    },
+      )
+        .then(() => true)
+        .catch(error => {
+          logTransferPersistenceFailure('delete', error);
+          return false;
+        }),
     [executeMovementMutation]
   );
 

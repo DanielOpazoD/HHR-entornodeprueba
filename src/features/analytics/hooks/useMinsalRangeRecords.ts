@@ -21,6 +21,7 @@ export interface UseMinsalRangeRecordsResult {
   previousPeriodStart: string;
   previousPeriodEnd: string;
   localRecordsQueryKey: ReturnType<typeof queryKeys.analytics.recordsRange>;
+  rangeRecords: DailyRecord[];
   currentRangeRecords: DailyRecord[];
   previousRangeRecords: DailyRecord[];
   isLoading: boolean;
@@ -135,6 +136,7 @@ export const useMinsalRangeRecords = (
     previousPeriodStart,
     previousPeriodEnd,
     localRecordsQueryKey,
+    rangeRecords,
     currentRangeRecords,
     previousRangeRecords,
     isLoading: recordsQuery.isLoading,

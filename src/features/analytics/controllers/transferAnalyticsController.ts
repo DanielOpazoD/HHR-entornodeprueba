@@ -1,16 +1,13 @@
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { getActiveTransfers } from '@/domain/movements/movementTombstonePolicy';
+import { resolveExitDate } from '@/services/calculations/minsal/minsalEpisodeTraceability';
 import type { DailyRecordMovementState as DailyRecord } from '@/types/domain/dailyRecordSlices';
 import { roundAnalyticsPercent as roundPercent } from '@/features/analytics/controllers/analyticsPercentageController';
 import type { TransferData } from '@/types/domain/movements';
 import { foldSearchText } from '@/utils/stringUtils';
 
 export type TransferAnalyticsCategory =
-  | 'latam'
-  | 'aerocardal'
-  | 'fach'
-  | 'armada'
-  | 'other_air_ambulance'
-  | 'other';
+  'latam' | 'aerocardal' | 'fach' | 'armada' | 'other_air_ambulance' | 'other';
 
 export interface TransferProviderSummary {
   key: Exclude<TransferAnalyticsCategory, 'latam' | 'other'>;
@@ -92,15 +89,19 @@ const PROVIDER_LABELS: Record<TransferProviderSummary['key'], string> = {
   other_air_ambulance: 'Otras empresas',
 };
 
-export const buildTransferAnalytics = (records: DailyRecord[]): TransferAnalytics => {
+export const buildTransferAnalytics = (
+  records: DailyRecord[],
+  period?: { startDate: string; endDate: string }
+): TransferAnalytics => {
   const providerCounts: Record<TransferProviderSummary['key'], number> = {
     aerocardal: 0,
     fach: 0,
     armada: 0,
     other_air_ambulance: 0,
   };
-  const daily: TransferDailySummary[] = [];
+  const dailyByDate = new Map<string, TransferDailySummary>();
   const details: TransferAnalyticsDetail[] = [];
+  const seenIds = new Set<string>();
   let totalTransfers = 0;
   let latam = 0;
   let airAmbulance = 0;
@@ -110,22 +111,32 @@ export const buildTransferAnalytics = (records: DailyRecord[]): TransferAnalytic
     .slice()
     .sort((left, right) => left.date.localeCompare(right.date))
     .forEach(record => {
-      const day: TransferDailySummary = {
-        date: record.date,
-        total: 0,
-        latam: 0,
-        aerocardal: 0,
-        armedForces: 0,
-        other: 0,
-      };
-
       getActiveTransfers(record.transfers).forEach(transfer => {
+        const effectiveDate = resolveExitDate(transfer, record.date);
+        if (period && (effectiveDate < period.startDate || effectiveDate > period.endDate)) {
+          return;
+        }
+        const ep = resolveAccreditedClinicalEpisodeId(transfer);
+        const dedupKey = ep ? `transfer:${ep}` : null;
+        if (dedupKey && seenIds.has(dedupKey)) return;
+        if (dedupKey) seenIds.add(dedupKey);
+
+        const day = dailyByDate.get(effectiveDate) ?? {
+          date: effectiveDate,
+          total: 0,
+          latam: 0,
+          aerocardal: 0,
+          armedForces: 0,
+          other: 0,
+        };
+        dailyByDate.set(effectiveDate, day);
+
         const category = resolveTransferAnalyticsCategory(transfer);
         totalTransfers += 1;
         day.total += 1;
         details.push({
           id: transfer.id,
-          date: record.date,
+          date: effectiveDate,
           time: transfer.time || '',
           patientName: transfer.patientName || '',
           rut: transfer.rut || '',
@@ -155,9 +166,10 @@ export const buildTransferAnalytics = (records: DailyRecord[]): TransferAnalytic
           else day.other += 1;
         }
       });
-
-      if (day.total > 0) daily.push(day);
     });
+
+  const daily = Array.from(dailyByDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  details.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 
   return {
     totalTransfers,

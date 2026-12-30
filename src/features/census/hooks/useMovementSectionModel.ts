@@ -12,7 +12,7 @@ interface UseMovementSectionModelParams<TItem> {
   onUndo: (id: string) => void | boolean | Promise<void | boolean>;
   deleteDialog: ControllerConfirmDescriptor;
   deleteErrorTitle: string;
-  onDelete: (id: string) => void | Promise<void>;
+  onDelete: (id: string) => void | boolean | Promise<void | boolean>;
 }
 
 interface UseMovementSectionModelResult<TItem> extends CensusMovementSectionModel<TItem> {

@@ -71,8 +71,8 @@ export type MovementProvenance =
 export interface DischargeData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
   movementDate?: string; // Actual calendar date (YYYY-MM-DD), distinct from the owning census day
-  /** `official`: movementDate is Gestión de Camas' own Rapa Nui day; reads never reconstruct it. */
-  movementDateSource?: 'official';
+  /** `official`: Gestión de Camas' own Rapa Nui day; `manual`: edited in HHR. Reads never overwrite either. */
+  movementDateSource?: 'official' | 'manual';
   admissionDate?: string; // Explicit episode admission date for reporting
   bedName: string;
   bedId: string; // Needed for undo
@@ -120,8 +120,8 @@ export interface TransferPaperworkDraft {
 export interface TransferData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
   movementDate?: string; // Actual calendar date (YYYY-MM-DD), distinct from the owning census day
-  /** `official`: movementDate is Gestión de Camas' own Rapa Nui day; reads never reconstruct it. */
-  movementDateSource?: 'official';
+  /** `official`: Gestión de Camas' own Rapa Nui day; `manual`: edited in HHR. Reads never overwrite either. */
+  movementDateSource?: 'official' | 'manual';
   admissionDate?: string; // Explicit episode admission date for reporting
   bedName: string;
   bedId: string; // Needed for undo
@@ -149,6 +149,7 @@ export interface TransferData extends MovementTombstoneFields, MovementEpisodeFi
 export interface CMAData extends MovementTombstoneFields, MovementEpisodeFields {
   id: string;
   movementDate?: string; // Actual calendar date (YYYY-MM-DD), distinct from the owning census day
+  movementDateSource?: 'official' | 'manual';
   bedName: string; // Generic location or identifier
   patientName: string;
   rut: string;

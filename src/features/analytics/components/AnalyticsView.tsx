@@ -78,6 +78,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
   const {
     stats,
     allRecords,
+    rangeRecords,
     dateRange,
     setPreset,
     setCustomRange,
@@ -96,9 +97,18 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     isSavingReclassification,
   } = useMinsalStats('lastMonth', calculationOptions);
 
+  const effectiveRangeRecords = rangeRecords ?? allRecords;
+  const activePeriod = React.useMemo(
+    () => (stats ? { startDate: stats.periodStart, endDate: stats.periodEnd } : undefined),
+    [stats]
+  );
+
   const trendData = React.useMemo(
-    () => (activeTab === 'hospitalization' ? generateDailyTrend(allRecords) : undefined),
-    [activeTab, allRecords]
+    () =>
+      activeTab === 'hospitalization'
+        ? generateDailyTrend(effectiveRangeRecords, activePeriod)
+        : undefined,
+    [activePeriod, activeTab, effectiveRangeRecords]
   );
   const reclassificationRows = React.useMemo(
     () =>
@@ -149,7 +159,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
     try {
       const { exportMinsalToExcel } =
         await import('@/features/analytics/services/minsalExcelExporter');
-      const result = await exportMinsalToExcel(stats, trendData ?? generateDailyTrend(allRecords));
+      const result = await exportMinsalToExcel(
+        stats,
+        trendData ?? generateDailyTrend(effectiveRangeRecords, activePeriod)
+      );
       if (result.outcome === 'failed') {
         analyticsViewLogger.error(`MINSAL Excel rejected by validation: ${result.reason}`);
         notifyError('No se pudo generar el Excel MINSAL', result.userSafeMessage);
@@ -427,7 +440,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ onOpenCensusDate }
 
       {activeTab === 'upc-clinical' && <UpcClinicalAnalyticsSection records={allRecords} />}
 
-      {activeTab === 'transfers' && <TransferAnalyticsSection records={allRecords} />}
+      {activeTab === 'transfers' && (
+        <TransferAnalyticsSection records={effectiveRangeRecords} period={activePeriod} />
+      )}
 
       {activeTab === 'cma' && (
         <CmaStatsSection cma={stats.cma} onOpenCensusDate={onOpenCensusDate} />

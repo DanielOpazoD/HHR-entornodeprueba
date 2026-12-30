@@ -35,6 +35,7 @@ import { useMinsalSpecialtyReclassifications } from './useMinsalSpecialtyReclass
 interface UseMinsalStatsResult {
   stats: MinsalStatistics | null;
   allRecords: DailyRecord[];
+  rangeRecords?: DailyRecord[];
   dateRange: DateRangeConfig;
   setPreset: (preset: DateRangePreset) => void;
   setCustomRange: (startDate: string, endDate: string) => void;
@@ -78,6 +79,7 @@ export function useMinsalStats(
     previousPeriodStart,
     previousPeriodEnd,
     localRecordsQueryKey,
+    rangeRecords,
     currentRangeRecords,
     previousRangeRecords,
     isLoading: isRangeRecordsLoading,
@@ -158,13 +160,8 @@ export function useMinsalStats(
     () =>
       currentRangeRecords.length === 0
         ? null
-        : calculateMinsalStatsLocal(
-            currentRangeRecords,
-            startDate,
-            endDate,
-            effectiveCalculationOptions
-          ),
-    [currentRangeRecords, startDate, endDate, effectiveCalculationOptions]
+        : calculateMinsalStatsLocal(rangeRecords, startDate, endDate, effectiveCalculationOptions),
+    [currentRangeRecords.length, rangeRecords, startDate, endDate, effectiveCalculationOptions]
   );
 
   const previousLocalStats = useMemo(
@@ -172,12 +169,18 @@ export function useMinsalStats(
       previousRangeRecords.length === 0
         ? null
         : calculateMinsalStatsLocal(
-            previousRangeRecords,
+            rangeRecords,
             previousPeriodStart,
             previousPeriodEnd,
             effectiveCalculationOptions
           ),
-    [effectiveCalculationOptions, previousPeriodEnd, previousPeriodStart, previousRangeRecords]
+    [
+      effectiveCalculationOptions,
+      previousPeriodEnd,
+      previousPeriodStart,
+      previousRangeRecords.length,
+      rangeRecords,
+    ]
   );
 
   const localFallbackStats = remoteStatsQuery.isError ? localRangeStats : null;
@@ -312,6 +315,7 @@ export function useMinsalStats(
   return {
     stats,
     allRecords: currentRangeRecords,
+    rangeRecords,
     dateRange,
     setPreset,
     setCustomRange,

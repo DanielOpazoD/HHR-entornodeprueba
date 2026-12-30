@@ -15,6 +15,7 @@ export const TransfersSection: React.FC = () => {
     handleEditTransfer,
     handleConvertTransferToHomeDischarge,
     handleConvertTransferToCma,
+    handleMarkTransferInvalid,
   } = useTransfersSectionModel();
 
   return (
@@ -37,6 +38,7 @@ export const TransfersSection: React.FC = () => {
           onDelete={sectionModel.handleDelete}
           onConvertToHomeDischarge={handleConvertTransferToHomeDischarge}
           onConvertToCma={handleConvertTransferToCma}
+          onMarkInvalid={handleMarkTransferInvalid}
         />
       )}
     />

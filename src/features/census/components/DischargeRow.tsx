@@ -1,6 +1,4 @@
-import React, { Suspense, useMemo, useState } from 'react';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import { createPortal } from 'react-dom';
+import React, { useMemo, useState } from 'react';
 
 import type { DischargeData } from '@/types/domain/movements';
 import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
@@ -12,6 +10,7 @@ import {
 import type { DischargeRowViewModel } from '@/features/census/types/censusMovementRowViewModelTypes';
 import { DischargeRowView } from '@/features/census/components/DischargeRowView';
 import { buildDischargeClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
+import { DeferredMovementClinicalDocumentsModal } from '@/features/census/components/DeferredMovementClinicalDocumentsModal';
 import { DeferredHospitalizationReportsDialog } from '@/features/census/components/DeferredHospitalizationReportsDialog';
 import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
 import {
@@ -66,12 +65,6 @@ export const resolveDischargeRowViewModel = (
   actions: buildDischargeRowActions(item, handlers),
 });
 
-const LazyClinicalDocumentsModal = lazyWithRetry(() =>
-  import('@/features/clinical-documents').then(module => ({
-    default: module.ClinicalDocumentsModal,
-  }))
-);
-
 interface DischargeRowProps {
   item: DischargeData;
   recordDate: string;
@@ -118,19 +111,13 @@ export const DischargeRow: React.FC<DischargeRowProps> = React.memo(
           dischargeItem={item}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
         />
-        {showClinicalDocuments &&
-          createPortal(
-            <Suspense fallback={null}>
-              <LazyClinicalDocumentsModal
-                isOpen={showClinicalDocuments}
-                onClose={() => setShowClinicalDocuments(false)}
-                patient={clinicalDocumentsPatient}
-                currentDateString={item.movementDate || recordDate}
-                bedId={clinicalDocumentsPatient.bedId || item.bedId}
-              />
-            </Suspense>,
-            document.body
-          )}
+        <DeferredMovementClinicalDocumentsModal
+          isOpen={showClinicalDocuments}
+          onClose={() => setShowClinicalDocuments(false)}
+          patient={clinicalDocumentsPatient}
+          currentDateString={item.movementDate || recordDate}
+          bedId={clinicalDocumentsPatient.bedId || item.bedId}
+        />
         <DeferredHospitalizationReportsDialog
           isOpen={showHospitalizationReports}
           onClose={() => setShowHospitalizationReports(false)}

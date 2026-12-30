@@ -1,7 +1,8 @@
 import type { UpdateTransferAction } from '@/types/movements';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import type { TransferData } from '@/types/domain/movements';
+import type { AccreditedEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import {
   buildTransferRowActions,
   getTransferCenterLabel,
@@ -9,6 +10,8 @@ import {
 } from '@/features/census/controllers/censusTransfersTableController';
 import type { TransferRowViewModel } from '@/features/census/types/censusMovementRowViewModelTypes';
 import { TransferRowView } from '@/features/census/components/TransferRowView';
+import { buildTransferClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
+import { DeferredMovementClinicalDocumentsModal } from '@/features/census/components/DeferredMovementClinicalDocumentsModal';
 import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
 import { resolveIncompleteTransferFields } from '@/shared/census/censusEmailPreflightPolicy';
@@ -19,10 +22,15 @@ import {
 
 interface TransferRowActionHandlers {
   undoTransfer: (id: string) => void | Promise<void>;
+  viewClinicalDocuments?: (transfer: TransferData) => void | Promise<void>;
   editTransfer: (transfer: TransferData) => void | Promise<void>;
   deleteTransfer: (id: string) => void | Promise<void>;
   convertTransferToHomeDischarge?: (id: string) => void | Promise<void>;
   convertTransferToCma?: (id: string) => void | Promise<void>;
+  markTransferInvalid?: (
+    transfer: TransferData,
+    clinicalEpisodeId: AccreditedEpisodeId
+  ) => void | Promise<void>;
 }
 
 export const resolveTransferRowViewModel = (
@@ -57,6 +65,7 @@ interface TransferRowProps {
   onDelete: (id: string) => Promise<void>;
   onConvertToHomeDischarge?: (id: string) => Promise<void>;
   onConvertToCma?: (id: string) => Promise<void>;
+  onMarkInvalid?: (item: TransferData, clinicalEpisodeId: AccreditedEpisodeId) => Promise<void>;
 }
 
 export const TransferRow: React.FC<TransferRowProps> = React.memo(
@@ -69,14 +78,22 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
     onDelete,
     onConvertToHomeDischarge,
     onConvertToCma,
+    onMarkInvalid,
   }) => {
+    const [showClinicalDocuments, setShowClinicalDocuments] = useState(false);
     const [showHospitalizationReports, setShowHospitalizationReports] = useState(false);
+    const clinicalDocumentsPatient = useMemo(
+      () => buildTransferClinicalDocumentsPatientSnapshot(item, recordDate),
+      [item, recordDate]
+    );
     const viewModel = resolveTransferRowViewModel(item, {
       undoTransfer: onUndo,
+      viewClinicalDocuments: () => setShowClinicalDocuments(true),
       editTransfer: onEdit,
       deleteTransfer: onDelete,
       convertTransferToHomeDischarge: onConvertToHomeDischarge,
       convertTransferToCma: onConvertToCma,
+      markTransferInvalid: onMarkInvalid,
     });
 
     return (
@@ -98,6 +115,13 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
           }
           recordDate={recordDate}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
+        />
+        <DeferredMovementClinicalDocumentsModal
+          isOpen={showClinicalDocuments}
+          onClose={() => setShowClinicalDocuments(false)}
+          patient={clinicalDocumentsPatient}
+          currentDateString={item.movementDate || recordDate}
+          bedId={clinicalDocumentsPatient.bedId || item.bedId}
         />
         {showHospitalizationReports && (
           <DeferredHospitalizationReportsDialog

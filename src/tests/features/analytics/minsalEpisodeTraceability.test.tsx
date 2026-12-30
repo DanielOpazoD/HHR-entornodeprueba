@@ -723,4 +723,141 @@ describe('MINSAL episode traceability (bed-days attribution and modal grouping)'
       '2026-01-03'
     );
   });
+
+  it('counts a cross-month edited discharge and CMA once in the target month without altering bed-days or losing owning-day reclassifications', () => {
+    const records: DailyRecordMovementState[] = [
+      {
+        date: '2026-01-29',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+      {
+        date: '2026-01-30',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+      {
+        date: '2026-01-31',
+        beds: {
+          [bed1.id]: makePatient({
+            clinicalEpisodeId: 'ep_cross_month_1',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            admissionDate: '2026-01-29',
+            specialty: Specialty.MEDICINA,
+          }),
+        },
+        discharges: [
+          {
+            id: 'd-cross-1',
+            clinicalEpisodeId: 'ep_cross_month_1',
+            bedId: bed1.id,
+            bedName: bed1.name,
+            bedType: 'MEDIA',
+            patientName: 'Paciente Cambio Mes',
+            rut: '18.111.222-3',
+            diagnosis: 'Alta editada a febrero',
+            specialty: Specialty.MEDICINA,
+            admissionDate: '2026-01-29',
+            movementDate: '2026-02-01',
+            movementDateSource: 'manual',
+            time: '10:30',
+            status: 'Vivo',
+          },
+        ],
+        transfers: [],
+        cma: [
+          {
+            id: 'cma-cross-1',
+            clinicalEpisodeId: 'ep_cma_cross_1',
+            bedName: 'CMA R1',
+            patientName: 'Paciente CMA Febrero',
+            rut: '19.111.222-3',
+            age: '45',
+            diagnosis: 'Hernioplastia',
+            specialty: Specialty.CIRUGIA,
+            interventionType: 'Cirugía Mayor Ambulatoria',
+            movementDate: '2026-02-01',
+            movementDateSource: 'manual',
+            dischargeTime: '14:00',
+          },
+        ],
+      },
+      {
+        date: '2026-02-01',
+        beds: {},
+        discharges: [],
+        transfers: [],
+        cma: [],
+      },
+    ];
+
+    const options = {
+      hospitalCapacity: HOSPITAL_CAPACITY,
+      specialtyReclassifications: [
+        {
+          date: '2026-01-31',
+          movementKind: 'discharge' as const,
+          movementId: 'd-cross-1',
+          specialty: Specialty.CIRUGIA,
+        },
+      ],
+    };
+
+    const janClient = calculateMinsalStats(records, '2026-01-01', '2026-01-31', options);
+    const janServer = calculateServerMinsalStats(records, '2026-01-01', '2026-01-31', options);
+    const febClient = calculateMinsalStats(records, '2026-02-01', '2026-02-28', options);
+    const febServer = calculateServerMinsalStats(records, '2026-02-01', '2026-02-28', options);
+    const fullClient = calculateMinsalStats(records, '2026-01-01', '2026-02-28', options);
+
+    for (const jan of [janClient, janServer]) {
+      expect(jan.diasCamaOcupados).toBe(3);
+      expect(jan.egresosTotal).toBe(0);
+      expect(jan.cma?.total).toBe(0);
+      expect(jan.porEspecialidad[0]?.diasOcupadosList?.[0]?.dischargeDate).toBe('2026-02-01');
+    }
+
+    for (const feb of [febClient, febServer]) {
+      expect(feb.diasCamaOcupados).toBe(0);
+      expect(feb.egresosTotal).toBe(1);
+      expect(feb.promedioDiasEstada).toBe(3);
+      expect(feb.porEspecialidad[0]?.specialty).toBe(Specialty.CIRUGIA);
+      expect(feb.porEspecialidad[0]?.egresosList?.[0]).toEqual(
+        expect.objectContaining({
+          date: '2026-02-01',
+          dischargeDate: '2026-02-01',
+          reportingSpecialty: Specialty.CIRUGIA,
+          reportingSpecialtySource: 'manual',
+        })
+      );
+      expect(feb.cma?.total).toBe(1);
+      expect(feb.cma?.pacientesList?.[0]).toEqual(
+        expect.objectContaining({ date: '2026-02-01', dischargeDate: '2026-02-01' })
+      );
+    }
+
+    expect(fullClient.diasCamaOcupados).toBe(3);
+    expect(fullClient.egresosTotal).toBe(1);
+    expect(fullClient.cma?.total).toBe(1);
+  });
 });

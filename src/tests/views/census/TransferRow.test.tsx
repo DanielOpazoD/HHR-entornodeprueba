@@ -15,6 +15,26 @@ vi.mock('@/features/census/components/PatientHospitalizationReportsDialog', () =
     isOpen ? <div data-testid="hospitalization-reports-dialog">{currentEpisodeId}</div> : null,
 }));
 
+vi.mock('@/features/clinical-documents', () => ({
+  ClinicalDocumentsModal: ({
+    isOpen,
+    patient,
+    currentDateString,
+    bedId,
+  }: {
+    isOpen: boolean;
+    patient: { patientName?: string; rut?: string; clinicalEpisodeId?: string };
+    currentDateString: string;
+    bedId: string;
+  }) =>
+    isOpen ? (
+      <div data-testid="clinical-documents-modal">
+        Docs {patient.patientName} {patient.rut} {patient.clinicalEpisodeId} {currentDateString}{' '}
+        {bedId}
+      </div>
+    ) : null,
+}));
+
 const downloadReport = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true, opened: true }));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -227,5 +247,71 @@ describe('TransferRow', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Ver epicrisis de Paciente Traslado' }));
     expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent('141337');
+  });
+
+  it('opens clinical documents, exposes Paciente no válido for accredited episodes, and flags off-day transfers', async () => {
+    const onMarkInvalid = vi.fn().mockResolvedValue(undefined);
+    const item = DataFactory.createMockTransfer({
+      id: 't-parity',
+      bedId: 'R4',
+      patientName: 'Paciente Traslado Paridad',
+      rut: '22.222.222-2',
+      movementDate: '2026-07-18',
+      time: '15:00',
+      clinicalEpisodeId: 'ep_transfer_accredited',
+      originalData: DataFactory.createMockPatient('R4', {
+        patientName: 'Paciente Traslado Snapshot',
+        rut: '22.222.222-2',
+      }),
+    });
+
+    const { rerender } = render(
+      <table>
+        <tbody>
+          <TransferRow
+            item={item}
+            recordDate="2026-07-19"
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onEdit={vi.fn()}
+            onDelete={vi.fn().mockResolvedValue(undefined)}
+            onConvertToHomeDischarge={vi.fn().mockResolvedValue(undefined)}
+            onMarkInvalid={onMarkInvalid}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(screen.getByTestId('movement-outside-export-day')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Documentos clínicos' }));
+    expect(await screen.findByTestId('clinical-documents-modal')).toHaveTextContent(
+      'Docs Paciente Traslado Snapshot 22.222.222-2 ep_transfer_accredited 2026-07-18 R4'
+    );
+
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Paciente no válido' }));
+    expect(onMarkInvalid).toHaveBeenCalledWith(item, 'ep_transfer_accredited');
+
+    rerender(
+      <table>
+        <tbody>
+          <TransferRow
+            item={{ ...item, id: 't-legacy', clinicalEpisodeId: 'legacy_ep_unaccredited' }}
+            recordDate="2026-07-19"
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onEdit={vi.fn()}
+            onDelete={vi.fn().mockResolvedValue(undefined)}
+            onConvertToHomeDischarge={vi.fn().mockResolvedValue(undefined)}
+            onMarkInvalid={onMarkInvalid}
+          />
+        </tbody>
+      </table>
+    );
+
+    fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
+    expect(screen.queryByRole('button', { name: 'Más opciones' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Paciente no válido' })).not.toBeInTheDocument();
   });
 });

@@ -139,17 +139,20 @@ export const useCMA = (
   );
 
   const deleteCMA = useCallback(
-    (id: string) => {
+    (id: string): Promise<boolean> => {
       const currentRecord = recordRef.current;
-      if (!currentRecord) return;
+      if (!currentRecord) return Promise.resolve(false);
       const currentList = currentRecord.cma || [];
-      void Promise.resolve(
+      return Promise.resolve(
         patchRecord({
           cma: tombstoneMovementById(currentList, id),
         })
-      ).catch(error => {
-        logCmaPersistenceFailure('delete', error);
-      });
+      )
+        .then(() => true)
+        .catch(error => {
+          logCmaPersistenceFailure('delete', error);
+          return false;
+        });
     },
     [recordRef, patchRecord]
   );
@@ -164,9 +167,15 @@ export const useCMA = (
 
       const currentList = currentRecord.cma || [];
       const previous = currentList.find(item => item.id === id);
+      const movementDateChanged =
+        normalizedUpdates.movementDate !== undefined &&
+        normalizedUpdates.movementDate.trim() !== (previous?.movementDate || '').trim();
+      const updatesWithSource: Partial<CMAData> = movementDateChanged
+        ? { ...normalizedUpdates, movementDateSource: 'manual' }
+        : normalizedUpdates;
       void Promise.resolve(
         patchRecord({
-          cma: currentList.map(item => (item.id === id ? { ...item, ...normalizedUpdates } : item)),
+          cma: currentList.map(item => (item.id === id ? { ...item, ...updatesWithSource } : item)),
         })
       )
         .then(() => {

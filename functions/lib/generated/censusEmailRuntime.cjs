@@ -764,7 +764,7 @@ var calendarDateForMovement = (censusDate, time3) => {
   return minutes < nightEndMinutes ? nextDay : censusDate;
 };
 var recoverImportedMovementCalendarDate = (movement, censusDate) => {
-  if (movement.movementProvenance?.source !== "gestion_camas" || movement.movementDateSource === "official" || movement.movementDate !== censusDate)
+  if (movement.movementProvenance?.source !== "gestion_camas" || movement.movementDateSource === "official" || movement.movementDateSource === "manual" || movement.movementDate !== censusDate)
     return movement;
   const calendarDate = calendarDateForMovement(censusDate, movement.time);
   return calendarDate === censusDate ? movement : { ...movement, movementDate: calendarDate };
@@ -818,7 +818,7 @@ function addSummarySection(sheet, record2, stats, startRow) {
   labelRow.getCell(4).value = "Cunas RN";
   labelRow.getCell(5).value = "Altas";
   labelRow.getCell(6).value = "Traslados";
-  labelRow.getCell(7).value = "Hosp. Diurna";
+  labelRow.getCell(7).value = "CMA";
   labelRow.getCell(8).value = "Fallecidos";
   labelRow.eachCell((cell) => {
     cell.font = { bold: true, size: 9 };
@@ -1064,7 +1064,7 @@ var CMA_TABLE = {
   emptyMessage: "Sin cirug\xEDa mayor ambulatoria",
   columns: movementColumns(
     (c) => c.bedName,
-    () => "MEDIA",
+    () => "CMA",
     { header: "Especialidad", value: (c) => c.specialty || "" }
   )
 };
@@ -5646,7 +5646,7 @@ var DischargeDataSchema = looseObject({
   ...MovementEpisodeFieldsSchema,
   id: StringSchema,
   movementDate: NullableOptionalStringSchema,
-  movementDateSource: nullableOptional(literal("official")),
+  movementDateSource: nullableOptional(_enum(["official", "manual"])),
   admissionDate: NullableOptionalStringSchema,
   bedName: DefaultEmptyStringSchema,
   bedId: DefaultEmptyStringSchema,
@@ -5672,7 +5672,7 @@ var TransferDataSchema = looseObject({
   ...MovementEpisodeFieldsSchema,
   id: StringSchema,
   movementDate: NullableOptionalStringSchema,
-  movementDateSource: nullableOptional(literal("official")),
+  movementDateSource: nullableOptional(_enum(["official", "manual"])),
   admissionDate: NullableOptionalStringSchema,
   bedName: DefaultEmptyStringSchema,
   bedId: DefaultEmptyStringSchema,
@@ -5699,6 +5699,7 @@ var CMADataSchema = looseObject({
   ...MovementEpisodeFieldsSchema,
   id: StringSchema,
   movementDate: NullableOptionalStringSchema,
+  movementDateSource: nullableOptional(_enum(["official", "manual"])),
   bedName: DefaultEmptyStringSchema,
   patientName: DefaultEmptyStringSchema,
   rut: DefaultEmptyStringSchema,

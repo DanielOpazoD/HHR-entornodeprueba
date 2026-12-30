@@ -1,7 +1,9 @@
 import type { Specialty } from '@/types/domain/patientClassification';
 import type { CmaStatistics, PatientTraceability } from '@/types/domain/minsal';
 import type { DailyRecordMovementState as MinsalDailyRecord } from '@/types/domain/dailyRecordSlices';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { getActiveCma } from '@/domain/movements/movementTombstonePolicy';
+import { resolveExitDate } from './minsalEpisodeTraceability';
 import { type createReportingSpecialtyResolver } from './specialtyReporting';
 
 type CmaBucket = {
@@ -14,6 +16,7 @@ type CmaBucket = {
 export type CmaStatsAccumulator = {
   cmaData: Map<string, CmaBucket>;
   cmaPatientsList: PatientTraceability[];
+  seenIds: Set<string>;
 };
 
 const createCmaBucket = (): CmaBucket => ({
@@ -26,14 +29,25 @@ const createCmaBucket = (): CmaBucket => ({
 export const createCmaStatsAccumulator = (): CmaStatsAccumulator => ({
   cmaData: new Map<string, CmaBucket>(),
   cmaPatientsList: [],
+  seenIds: new Set<string>(),
 });
 
 export const collectCmaStats = (
   record: MinsalDailyRecord,
   resolveReportingSpecialty: ReturnType<typeof createReportingSpecialtyResolver>,
-  accumulator: CmaStatsAccumulator
+  accumulator: CmaStatsAccumulator,
+  period?: { startDate: string; endDate: string }
 ): void => {
   getActiveCma(record.cma).forEach(item => {
+    const effectiveDate = resolveExitDate(item, record.date);
+    if (period && (effectiveDate < period.startDate || effectiveDate > period.endDate)) {
+      return;
+    }
+    const accreditedEpisodeId = resolveAccreditedClinicalEpisodeId(item);
+    const dedupKey = accreditedEpisodeId ? `cma:${accreditedEpisodeId}` : null;
+    if (dedupKey && accumulator.seenIds.has(dedupKey)) return;
+    if (dedupKey) accumulator.seenIds.add(dedupKey);
+
     const specialtyResolution = resolveReportingSpecialty({
       specialty: item.specialty,
       movementKind: 'cma',
@@ -47,9 +61,9 @@ export const collectCmaStats = (
       name: item.patientName,
       rut: item.rut,
       diagnosis: item.diagnosis?.trim() || undefined,
-      date: record.date,
+      date: effectiveDate,
       bedName: item.bedName,
-      dischargeDate: record.date,
+      dischargeDate: effectiveDate,
       movementKind: 'cma',
       movementId: item.id,
       interventionType: item.interventionType,

@@ -69,11 +69,18 @@ const resolveExplicitMovementAdmissionDate = (
   normalizeIsoDate(movement?.admissionDate) ??
   normalizeIsoDate(movement?.originalData?.admissionDate);
 
-const resolveExitDate = (movement: MinsalExitMovementSubject, recordDate: string): string => {
-  if (movement.movementDateSource === 'official') {
-    const officialDate = normalizeIsoDate(movement.movementDate);
-    if (officialDate) return officialDate;
-  }
+/**
+ * Resolves the effective calendar exit date for MINSAL reporting and traceability.
+ * Honors any valid explicit `movementDate` (both official Gestión de Camas dates and manual edits),
+ * falling back to the owning census `recordDate` for undated legacy movements.
+ */
+export const resolveExitDate = (
+  movement:
+    Pick<MinsalExitMovementSubject, 'movementDate' | 'movementDateSource'> | null | undefined,
+  recordDate: string
+): string => {
+  const explicitDate = normalizeIsoDate(movement?.movementDate);
+  if (explicitDate) return explicitDate;
   return recordDate;
 };
 

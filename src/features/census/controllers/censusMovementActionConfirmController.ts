@@ -69,6 +69,24 @@ export const DISCHARGE_INVALID_CONFIRM_DIALOG: MovementConfirmDialog = {
   variant: 'danger',
 };
 
+export const TRANSFER_INVALID_CONFIRM_DIALOG: MovementConfirmDialog = {
+  title: 'Paciente no válido',
+  message:
+    'Úsalo solo para un ingreso creado por error, por ejemplo un doble ingreso. Se elimina este traslado, no cuenta en las estadísticas y la sincronización con Eloísa no lo volverá a registrar. Un reingreso real tiene otro episodio y no se ve afectado.',
+  confirmText: 'Sí, eliminar',
+  cancelText: 'Cancelar',
+  variant: 'danger',
+};
+
+export const CMA_INVALID_CONFIRM_DIALOG: MovementConfirmDialog = {
+  title: 'Paciente no válido',
+  message:
+    'Úsalo solo para un ingreso creado por error, por ejemplo un doble ingreso. Se elimina este registro CMA, no cuenta en las estadísticas y la sincronización con Eloísa no lo volverá a registrar. Un reingreso real tiene otro episodio y no se ve afectado.',
+  confirmText: 'Sí, eliminar',
+  cancelText: 'Cancelar',
+  variant: 'danger',
+};
+
 export const TRANSFER_UNDO_CONFIRM_DIALOG: MovementConfirmDialog = {
   title: 'Deshacer traslado',
   message: 'Esta acción restaurará al paciente a su cama. ¿Deseas continuar?',

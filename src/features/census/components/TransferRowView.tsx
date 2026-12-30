@@ -85,6 +85,7 @@ export const TransferRowView: React.FC<TransferRowViewProps> = ({
         recordDate={recordDate}
         movementDate={viewModel.movementDate}
         movementTime={viewModel.movementTime}
+        movementKind="transfer"
         movementProvenance={viewModel.movementProvenance}
         statisticalDischargeReport={resolveStatisticalDischargeReportAction({
           provenance: viewModel.movementProvenance,
