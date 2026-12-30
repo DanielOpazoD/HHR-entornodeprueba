@@ -123,6 +123,7 @@ export const CMADataSchema: z.ZodMiniType<CMAData, unknown> = z.looseObject({
   ...MovementTombstoneFieldsSchema,
   ...MovementEpisodeFieldsSchema,
   id: StringSchema,
+  movementDate: NullableOptionalStringSchema,
   bedName: DefaultEmptyStringSchema,
   patientName: DefaultEmptyStringSchema,
   rut: DefaultEmptyStringSchema,

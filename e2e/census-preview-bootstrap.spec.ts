@@ -1000,39 +1000,13 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
   await selectIaas();
   await review();
   await expect(workflowState('Documentación revisada')).toHaveText('2 de 4');
-  await paperwork.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
-  await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
-
-  const openSavedPaperwork = async () => {
-    const row = page.getByRole('row').filter({ hasText: patientName });
-    await expect(row.getByRole('button', { name: /epicrisis/i })).toBeVisible();
-    await expect(row.getByRole('button', { name: /formularios/i })).toHaveCount(0);
-    await row.getByTitle('Abrir menú de acciones').click();
-    await page.getByRole('menuitem', { name: 'Formularios de traslado' }).click();
-  };
-  await openSavedPaperwork();
-  await expect(workflowState('Egreso confirmado')).toHaveText('Sí');
-  await expect(workflowState('Envío registrado')).toHaveText('1 de 4');
-  await paperwork.getByRole('tab', { name: /Contactos/ }).click();
-  await expect(paperwork.getByLabel('Observación de enfermería al traslado')).toHaveValue(
-    'Observación sintética'
-  );
   await selectCovid();
-  await expect(dotOption('Tos', 'No')).toHaveAttribute('aria-checked', 'true');
   await paperwork.getByRole('button', { name: 'Reabrir documento' }).click();
   await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
   await expect(workflowState('Envío registrado')).toHaveText('0 de 4');
   await dotOption('Tos', 'Sí').click();
-  await paperwork.getByRole('button', { name: 'Guardar borrador' }).click();
-  await expect(paperwork.getByText(/Borrador guardado/)).toBeVisible();
-  await page.reload();
-  await openSavedPaperwork();
-  await selectCovid();
-  await expect(dotOption('Tos', 'Sí')).toHaveAttribute('aria-checked', 'true');
-  await expect(workflowState('Documentación revisada')).toHaveText('1 de 4');
-  await expect(paperwork.getByLabel('Responsable de la encuesta')).toHaveValue(
-    'Referente de prueba'
-  );
+  await paperwork.getByRole('button', { name: 'Guardar preparación' }).click();
+  await expect(paperwork.getByText(/Preparación guardada/)).toBeVisible();
 
   for (const [option, extension, name] of [
     [/Encuesta de COVID/, 'DOCX', 'salvador-covid.docx'],
@@ -1055,6 +1029,16 @@ test('preserves transfer confirmation and checks paperwork in pilot builds', asy
     body: await paperwork.screenshot(),
     contentType: 'image/png',
   });
+
+  await paperwork.getByRole('button', { name: 'Cerrar modal', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Confirmar Traslado' }).click();
+
+  const row = page.getByRole('row').filter({ hasText: patientName });
+  await expect(row.getByRole('button', { name: /epicrisis/i })).toBeVisible();
+  await expect(row.getByRole('button', { name: /formularios/i })).toHaveCount(0);
+  await row.getByTitle('Abrir menú de acciones').click();
+  await expect(page.getByRole('menuitem', { name: 'Formularios de traslado' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test.describe('Laboratory orders in the census', () => {

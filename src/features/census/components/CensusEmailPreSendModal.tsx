@@ -245,6 +245,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
         const cmaPayload = CensusManager.formatCMAData(patient, item.bedId);
         const saved = await addCMA({
           ...cmaPayload,
+          movementDate: draft.dischargeDate,
           dischargeTime: time,
         });
         if (!saved) {
@@ -253,7 +254,7 @@ export const CensusEmailPreSendModal: React.FC<CensusEmailPreSendModalProps> = (
         }
         setRecentActions(prev => [
           ...prev,
-          `Egreso CMA registrado para ${item.patientName} (${formatDateDDMMYYYY(date)} ${time}).`,
+          `Egreso CMA registrado para ${item.patientName} (${formatDateDDMMYYYY(draft.dischargeDate)} ${time}).`,
         ]);
       } else {
         const saved = await addDischarge(item.bedId, {

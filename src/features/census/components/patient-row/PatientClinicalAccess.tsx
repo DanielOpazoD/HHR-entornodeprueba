@@ -130,7 +130,7 @@ export const PatientClinicalAccess: React.FC<PatientClinicalAccessProps> = ({
             <span
               data-testid={`clinical-access-doc-badge-${triggerKey}`}
               aria-hidden="true"
-              className="pointer-events-none absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-700 px-1 text-[10px] font-semibold leading-none tabular-nums text-white ring-1 ring-white"
+              className="pointer-events-none absolute right-0 top-0.5 inline-flex h-[13px] min-w-[13px] items-center justify-center rounded-full bg-teal-50/95 px-0.5 text-[8.5px] font-semibold leading-none tabular-nums text-teal-800/90 ring-1 ring-teal-300/75"
             >
               {clinicalDocumentCount > 9 ? '9+' : clinicalDocumentCount}
             </span>

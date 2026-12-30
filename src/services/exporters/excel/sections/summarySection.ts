@@ -2,10 +2,10 @@ import type { Worksheet } from 'exceljs';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import { CensusStatistics } from '../../../calculations/statsCalculator';
 import {
-  getActiveCma,
-  getStatisticalDischarges,
-  getActiveTransfers,
-} from '@/domain/movements/movementTombstonePolicy';
+  filterCmaForCensusExport,
+  filterStatisticalDischargesForCensusExport,
+  filterTransfersForCensusExport,
+} from '@/domain/movements/movementExportDatePolicy';
 
 export function addSummarySection(
   sheet: Worksheet,
@@ -14,9 +14,9 @@ export function addSummarySection(
   startRow: number
 ): number {
   // Calculate movement counts
-  const discharges = getStatisticalDischarges(record.discharges);
-  const transfers = getActiveTransfers(record.transfers);
-  const cma = getActiveCma(record.cma);
+  const discharges = filterStatisticalDischargesForCensusExport(record.discharges, record.date);
+  const transfers = filterTransfersForCensusExport(record.transfers, record.date);
+  const cma = filterCmaForCensusExport(record.cma, record.date);
   const deceased = discharges.filter(d => d.status === 'Fallecido').length;
   const altas = discharges.filter(d => d.status === 'Vivo').length;
 

@@ -87,7 +87,7 @@ describe('CMASection', () => {
     });
   });
 
-  it('saves CMA edit dialog changes in one atomic update', async () => {
+  it('saves CMA edit dialog changes including movementDate in one atomic update', async () => {
     renderSection({
       cma: [
         {
@@ -101,6 +101,10 @@ describe('CMASection', () => {
 
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
     fireEvent.click(screen.getByRole('menuitem', { name: /editar datos cma/i }));
+    fireEvent.change(screen.getByLabelText('Fecha'), {
+      target: { value: '2024-12-10' },
+    });
+    expect(screen.getByText(/no aparecerá en el Excel del día/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Diagnóstico de egreso/i), {
       target: { value: 'Diagnóstico actualizado CMA' },
     });
@@ -110,6 +114,7 @@ describe('CMASection', () => {
       expect(updateCMA).toHaveBeenCalledTimes(1);
       expect(updateCMA).toHaveBeenCalledWith('cma-1', {
         interventionType: 'Cirugía Mayor Ambulatoria',
+        movementDate: '2024-12-10',
         dischargeTime: '12:00',
         diagnosis: 'Diagnóstico actualizado CMA',
       });

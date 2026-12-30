@@ -6,10 +6,10 @@ import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 
 import {
-  getActiveCma,
-  getStatisticalDischarges,
-  getActiveTransfers,
-} from '@/domain/movements/movementTombstonePolicy';
+  filterCmaForCensusExport,
+  filterStatisticalDischargesForCensusExport,
+  filterTransfersForCensusExport,
+} from '@/domain/movements/movementExportDatePolicy';
 
 import type {
   CensusHiddenSheetMonthContext,
@@ -157,9 +157,12 @@ export const buildSummaryRows = (sheets: CensusLogicalSnapshotSheet[]): SummaryD
     });
 
     const denominator = stats.occupiedBeds + stats.availableCapacity;
-    const discharges = getStatisticalDischarges(sheet.record.discharges);
-    const transfers = getActiveTransfers(sheet.record.transfers);
-    const cma = getActiveCma(sheet.record.cma);
+    const discharges = filterStatisticalDischargesForCensusExport(
+      sheet.record.discharges,
+      sheet.record.date
+    );
+    const transfers = filterTransfersForCensusExport(sheet.record.transfers, sheet.record.date);
+    const cma = filterCmaForCensusExport(sheet.record.cma, sheet.record.date);
 
     return {
       displaySheetName: sheet.displaySheetName,

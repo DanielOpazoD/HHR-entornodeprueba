@@ -1,7 +1,9 @@
 import { useContext, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Files } from 'lucide-react';
+import { Files, Minus } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { AuthContext } from '@/context/AuthContext';
 import {
   getTransferPaperworkDocumentStatus,
@@ -113,6 +115,7 @@ export function TransferPaperworkDialog({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const pending = useRef(false);
   const alert = useRef<HTMLParagraphElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -160,6 +163,7 @@ export function TransferPaperworkDialog({
   }
   function close() {
     if (pending.current) return;
+    setMinimized(false);
     if (dirty) setConfirmClose(true);
     else onClose();
   }
@@ -310,136 +314,161 @@ export function TransferPaperworkDialog({
   }
 
   return (
-    <BaseModal
-      isOpen
-      onClose={close}
-      closeOnBackdrop={false}
-      title="Formularios de traslado"
-      icon={<Files size={18} aria-hidden="true" />}
-      size="5xl"
-      headerIconColor="text-blue-700"
-      backdropZIndex={LAYER_Z_INDEX.modal}
-      dataTestId="transfer-paperwork-dialog"
-      className="transfer-paperwork-dialog"
-      bodyClassName="transfer-paperwork-body"
-    >
-      <form
-        ref={form}
-        method="post"
-        noValidate
-        aria-label="Preparación de formularios"
-        onSubmit={event => {
-          event.preventDefault();
-          save();
-        }}
-      >
-        <TransferPaperworkContextHeader
-          patientName={patientName}
-          identityMeta={identityMeta}
-          hospitalLabel={hospitalLabel}
-          assessments={assessments}
-          ready={ready}
-          items={items}
-          egressConfirmed={egressConfirmed}
-        />
-        {ready ? (
-          <div
-            className={`transfer-paperwork-workspace ${active ? 'transfer-paperwork-workspace--split' : ''}`}
+    <>
+      <BaseModal
+        isOpen
+        minimized={minimized}
+        onClose={close}
+        closeOnBackdrop={false}
+        title="Formularios de traslado"
+        icon={<Files size={18} aria-hidden="true" />}
+        size="5xl"
+        headerIconColor="text-blue-700"
+        headerActions={
+          <button
+            type="button"
+            onClick={() => setMinimized(true)}
+            data-testid="transfer-paperwork-minimize"
+            aria-label="Minimizar formulario"
+            title="Minimizar para seguir trabajando"
+            className={buttonClassName('ghost', 'icon', 'shrink-0')}
           >
-            {active && (
-              <TransferPaperworkChecklist
-                prefix={prefix}
-                items={items}
-                selected={active.document.id}
-                disabled={!!busy}
-                onSelect={id => {
-                  setSelectedDoc(id);
-                  setPageId('');
-                  clearFeedback();
-                }}
-              />
-            )}
-            <fieldset
-              disabled={!!busy}
-              className="min-w-0 space-y-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
+            <Minus size={16} aria-hidden="true" />
+          </button>
+        }
+        backdropZIndex={LAYER_Z_INDEX.modal}
+        dataTestId="transfer-paperwork-dialog"
+        className="transfer-paperwork-dialog"
+        bodyClassName="transfer-paperwork-body"
+      >
+        <form
+          ref={form}
+          method="post"
+          noValidate
+          aria-label="Preparación de formularios"
+          onSubmit={event => {
+            event.preventDefault();
+            save();
+          }}
+        >
+          <TransferPaperworkContextHeader
+            patientName={patientName}
+            identityMeta={identityMeta}
+            hospitalLabel={hospitalLabel}
+            assessments={assessments}
+            ready={ready}
+            items={items}
+            egressConfirmed={egressConfirmed}
+          />
+          {ready ? (
+            <div
+              className={`transfer-paperwork-workspace ${active ? 'transfer-paperwork-workspace--split' : ''}`}
             >
-              {active ? (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">{active.document.label}</h3>
-                  {active.document.note && (
-                    <p className="text-[11px] leading-snug text-slate-500">
-                      {active.document.note}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-slate-700">
-                  Este centro aún no tiene plantillas de traslado configuradas.
-                </p>
-              )}
-              {active && page && (
-                <PaperworkPageNavigation
-                  pages={pages}
-                  current={page}
-                  onSelect={item => setPageId(item.id)}
-                  getPageStatus={getPageStatus}
+              {active && (
+                <TransferPaperworkChecklist
+                  prefix={prefix}
+                  items={items}
+                  selected={active.document.id}
+                  disabled={!!busy}
+                  onSelect={id => {
+                    setSelectedDoc(id);
+                    setPageId('');
+                    clearFeedback();
+                  }}
                 />
               )}
-              {page && (
-                <div className="space-y-3">
-                  {page.sections.map(section => (
-                    <TransferPaperworkSectionBlock
-                      key={section.id}
-                      section={section}
-                      showHeading={page.sections.length > 1 || pages.length === 1}
-                      renderField={field => renderField(field)}
-                    />
-                  ))}
-                </div>
-              )}
-              {isLastPage && (
-                <div className="border-t border-slate-100 pt-2">
-                  {renderField(episodeNote, true)}
-                </div>
-              )}
-              {active && (
-                <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-                  <TransferPaperworkConfiguredValues
-                    document={active.document}
-                    configuration={active.configuration}
+              <fieldset
+                disabled={!!busy}
+                className="min-w-0 space-y-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
+              >
+                {active ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">{active.document.label}</h3>
+                    {active.document.note && (
+                      <p className="text-[11px] leading-snug text-slate-500">
+                        {active.document.note}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-700">
+                    Este centro aún no tiene plantillas de traslado configuradas.
+                  </p>
+                )}
+                {active && page && (
+                  <PaperworkPageNavigation
+                    pages={pages}
+                    current={page}
+                    onSelect={item => setPageId(item.id)}
+                    getPageStatus={getPageStatus}
                   />
-                  <TransferPaperworkHistory status={active.status} />
-                </div>
-              )}
-            </fieldset>
-          </div>
-        ) : (
-          <p
-            role={policyStatus === 'error' ? 'alert' : 'status'}
-            className="p-4 text-sm text-slate-700"
-          >
-            {policyStatus === 'error'
-              ? 'No se pudo verificar la configuración de los formularios. Vuelve a abrir el traslado para reintentar.'
-              : 'Cargando configuración de los formularios…'}
-          </p>
-        )}
-        <TransferPaperworkFooter
-          alertRef={alert}
-          error={error}
-          message={message}
+                )}
+                {page && (
+                  <div className="space-y-3">
+                    {page.sections.map(section => (
+                      <TransferPaperworkSectionBlock
+                        key={section.id}
+                        section={section}
+                        showHeading={page.sections.length > 1 || pages.length === 1}
+                        renderField={field => renderField(field)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {isLastPage && (
+                  <div className="border-t border-slate-100 pt-2">
+                    {renderField(episodeNote, true)}
+                  </div>
+                )}
+                {active && (
+                  <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+                    <TransferPaperworkConfiguredValues
+                      document={active.document}
+                      configuration={active.configuration}
+                    />
+                    <TransferPaperworkHistory status={active.status} />
+                  </div>
+                )}
+              </fieldset>
+            </div>
+          ) : (
+            <p
+              role={policyStatus === 'error' ? 'alert' : 'status'}
+              className="p-4 text-sm text-slate-700"
+            >
+              {policyStatus === 'error'
+                ? 'No se pudo verificar la configuración de los formularios. Vuelve a abrir el traslado para reintentar.'
+                : 'Cargando configuración de los formularios…'}
+            </p>
+          )}
+          <TransferPaperworkFooter
+            alertRef={alert}
+            error={error}
+            message={message}
+            dirty={dirty}
+            confirmClose={confirmClose}
+            onKeepEditing={() => setConfirmClose(false)}
+            onDiscardClose={onClose}
+            busy={busy}
+            ready={ready}
+            active={active}
+            onDownload={download}
+            onStatusChange={onAction ? record : undefined}
+            hasSave={Boolean(onSave)}
+            saveLabel={saveLabel}
+          />
+        </form>
+      </BaseModal>
+      {minimized && (
+        <MinimizedFormDock
+          title={active?.document.label || 'Formularios de traslado'}
+          subtitle={patientName}
           dirty={dirty}
-          confirmClose={confirmClose}
-          onKeepEditing={() => setConfirmClose(false)}
-          onDiscardClose={onClose}
-          busy={busy}
-          ready={ready}
-          active={active}
-          onDownload={download}
-          onStatusChange={onAction ? record : undefined}
-          hasSave={Boolean(onSave)}
-          saveLabel={saveLabel}
+          onRestore={() => setMinimized(false)}
+          onClose={close}
+          testId="transfer-paperwork-minimized-dock"
         />
-      </form>
-    </BaseModal>
+      )}
+    </>
   );
 }

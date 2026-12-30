@@ -1,5 +1,4 @@
 import { useCensusSyncProtection } from '@/hooks/useCensusSyncProtection';
-import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import React, { Suspense, type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { BedDefinition } from '@/types/domain/beds';
@@ -47,8 +46,6 @@ import {
   CensusExamRequestCandidatesContext,
 } from './exam-orders/examOrderContext';
 
-import { CensusLaboratoryMenuEntry } from './CensusLaboratoryMenuEntry';
-import { ClinicalExplorerMenuEntry } from './clinical-explorer/ClinicalExplorerMenuEntry';
 import { CensusExamOrderLauncher } from './exam-orders/CensusExamOrderLauncher';
 
 // Shown while the explorer's online-only module loads. A plain element, not a Suspense fallback:
@@ -141,7 +138,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   onRayenBootstrapHandled,
 }) => {
   const shouldRenderSections = !isSpecialistCensusAccessProfile(accessProfile);
-  const onlineStartup = useOnlineStartupReady();
   const isAuxiliaryReady = useDeferredCensusEnhancement(true);
   const [attentionFilter, setAttentionFilter] = useState<CensusAttentionFilter>('all');
   const clearAttentionFilter = useCallback(() => setAttentionFilter('all'), []);
@@ -188,16 +184,6 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
     <CensusMovementActionsProvider>
       <CensusActionsProvider>
         <CensusPrintHeader currentDateString={currentDateString} />
-        {onlineStartup && shouldComputeAuxiliaryData ? (
-          <ClinicalExplorerMenuEntry censusDate={currentDateString} patients={explorerPatients} />
-        ) : null}
-        {onlineStartup && shouldComputeAuxiliaryData ? (
-          <CensusLaboratoryMenuEntry
-            unifiedRows={unifiedRows}
-            beds={beds}
-            censusDate={currentDateString}
-          />
-        ) : null}
 
         {/* The census stays mounted behind the explorer so returning keeps its state and edits. */}
         <ClinicalExplorerLaunchContext.Provider value={launchExplorer}>

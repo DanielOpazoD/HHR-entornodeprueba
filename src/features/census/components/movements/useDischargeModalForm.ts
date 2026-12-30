@@ -3,8 +3,8 @@ import type { DischargeStatus } from '@/constants/clinicalMovementConstants';
 import type { DischargeType } from '@/types/domain/movements';
 import type { DischargeModalConfirmPayload, DischargeTarget } from '@/types/movements';
 import {
+  resolveEditedMovementDateTimeValidationError,
   resolveMovementDateTimeBounds,
-  resolveMovementDateTimeValidationError,
 } from '@/features/census/controllers/clinicalShiftCalendarController';
 import {
   buildDischargeConfirmPayload,
@@ -124,8 +124,7 @@ export const useDischargeModalForm = ({
       );
 
       if (includeMovementDate) {
-        const dateTimeError = resolveMovementDateTimeValidationError({
-          recordDate,
+        const dateTimeError = resolveEditedMovementDateTimeValidationError({
           movementDate: state.dischargeDate,
           movementTime: state.dischargeTime,
         });

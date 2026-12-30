@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Baby, ChevronRight, ClipboardList, Share2 } from 'lucide-react';
+import { isDischargeOrTransferIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { TransferEvacuationSection } from '@/features/census/components/movements/transfer/TransferEvacuationSection';
@@ -204,7 +206,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         {patient && (
           <p className="break-words text-sm font-semibold text-slate-900">{patient.patientName}</p>
         )}
-        <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
           <TransferReceivingSection
             receivingCenter={receivingCenter}
             receivingCenterOther={receivingCenterOther}
@@ -219,12 +221,23 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             showDateInput={isEditing}
             dateValue={transferDate}
             timeValue={transferTime}
-            minDate={movementBounds.minDate}
-            maxDate={movementBounds.maxDate}
-            nextDay={movementBounds.nextDay}
-            nextDayMaxTime={movementBounds.nextDayMaxTime}
+            minDate={isEditing ? undefined : movementBounds.minDate}
+            maxDate={isEditing ? undefined : movementBounds.maxDate}
+            nextDay={isEditing ? undefined : movementBounds.nextDay}
+            nextDayMaxTime={isEditing ? undefined : movementBounds.nextDayMaxTime}
             timeError={errors.time}
             dateTimeError={errors.dateTime}
+            outsideExportDayHint={
+              isEditing &&
+              recordDate &&
+              transferDate &&
+              !isDischargeOrTransferIncludedInCensusExportDay(
+                { movementDate: transferDate, time: transferTime },
+                recordDate
+              )
+                ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este traslado no aparecerá en el Excel del día.`
+                : undefined
+            }
             onDateChange={setTransferDate}
             onTimeChange={setTransferTime}
           />

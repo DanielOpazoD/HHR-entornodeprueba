@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { ChevronLeft, X } from 'lucide-react';
+import { ChevronLeft, Minus, X } from 'lucide-react';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import {
   PANEL_HEADER_CLASS,
@@ -13,6 +13,8 @@ import type { ScoreReference } from '../../domain/scoreEngine';
 export interface ToolComponentProps {
   onBack: () => void;
   onClose: () => void;
+  /** Minimize the drawer onto a floating dock pill so the clinician can keep working. */
+  onMinimize?: () => void;
   /** Pacientes del censo del día, para prellenar documentos. */
   patients: ReadonlyArray<LibraryPatientOption>;
   /** Notify the drawer before a tool with unsaved document data is dismissed. */
@@ -24,6 +26,7 @@ interface ToolFrameProps {
   icon: React.ReactNode;
   onBack: () => void;
   onClose: () => void;
+  onMinimize?: () => void;
   reference?: ScoreReference | null;
   /** Acción principal de la herramienta (p. ej. imprimir), a la izquierda del botón cerrar. */
   action?: React.ReactNode;
@@ -39,6 +42,7 @@ export const ToolFrame: React.FC<ToolFrameProps> = ({
   icon,
   onBack,
   onClose,
+  onMinimize,
   reference,
   action,
   testId,
@@ -64,6 +68,18 @@ export const ToolFrame: React.FC<ToolFrameProps> = ({
           {title}
         </h3>
         {action}
+        {onMinimize && (
+          <button
+            type="button"
+            onClick={onMinimize}
+            data-testid="clinical-library-minimize"
+            aria-label="Minimizar formulario"
+            title="Minimizar para seguir trabajando"
+            className={ICON_BUTTON_CLASS}
+          >
+            <Minus size={16} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

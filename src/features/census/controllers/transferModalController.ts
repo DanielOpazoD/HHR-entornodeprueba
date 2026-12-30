@@ -5,7 +5,7 @@ import {
 } from '@/constants/clinicalMovementConstants';
 import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
 import { validateTransferExecutionInput } from '@/features/census/domain/censusActionValidation';
-import { resolveMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
+import { resolveEditedMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
 
 export interface TransferModalFieldErrors {
   time?: string;
@@ -60,8 +60,7 @@ export const buildTransferValidationErrors = ({
   });
 
   if (recordDate && movementDate) {
-    const dateTimeError = resolveMovementDateTimeValidationError({
-      recordDate,
+    const dateTimeError = resolveEditedMovementDateTimeValidationError({
       movementDate,
       movementTime: transferTime,
     });

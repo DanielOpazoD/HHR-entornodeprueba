@@ -1,14 +1,18 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
+import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { Time24Input } from '@/components/ui/Time24Input';
 import { createPortal } from 'react-dom';
 
 import type { CMAData } from '@/types/domain/movements';
+import { isCmaIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
 import { CensusMovementActionsMenu } from '@/features/census/components/CensusMovementActionsMenu';
 import { CMA_INTERVENTION_TYPES } from '@/features/census/controllers/censusCmaController';
+import { resolveEditedMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
 import { buildCmaClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
+import { MovementDateTimeField } from '@/features/census/components/movements/shared/MovementDateTimeField';
 import { resolveCmaUndoButtonTitle } from '@/features/census/controllers/censusMovementTableHeaders';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
@@ -44,16 +48,21 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
     const [showHospitalizationReports, setShowHospitalizationReports] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [draftInterventionType, setDraftInterventionType] = useState(item.interventionType);
+    const [draftMovementDate, setDraftMovementDate] = useState(item.movementDate || recordDate);
     const [draftDischargeTime, setDraftDischargeTime] = useState(item.dischargeTime || '');
     const [draftDiagnosis, setDraftDiagnosis] = useState(item.diagnosis || '');
+    const [draftDateTimeError, setDraftDateTimeError] = useState<string | undefined>(undefined);
+    const effectiveMovementDate = item.movementDate || recordDate;
     const clinicalDocumentsPatient = useMemo(
-      () => buildCmaClinicalDocumentsPatientSnapshot(item, recordDate),
-      [item, recordDate]
+      () => buildCmaClinicalDocumentsPatientSnapshot(item, effectiveMovementDate),
+      [effectiveMovementDate, item]
     );
     const openEditDialog = () => {
       setDraftInterventionType(item.interventionType);
+      setDraftMovementDate(item.movementDate || recordDate);
       setDraftDischargeTime(item.dischargeTime || '');
       setDraftDiagnosis(item.diagnosis || '');
+      setDraftDateTimeError(undefined);
       setShowEditDialog(true);
     };
     const actionViewModels: CensusMovementActionDescriptor[] = [
@@ -94,13 +103,32 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
     ];
 
     const saveEditDialog = () => {
+      const normalizedDate = draftMovementDate.trim();
+      const validationError = normalizedDate
+        ? resolveEditedMovementDateTimeValidationError({
+            movementDate: normalizedDate,
+            movementTime: draftDischargeTime,
+            allowEmptyTime: true,
+          })
+        : 'Ingresa una fecha válida.';
+      if (validationError) {
+        setDraftDateTimeError(validationError);
+        return;
+      }
       onUpdate(item.id, {
         interventionType: draftInterventionType,
+        movementDate: normalizedDate,
         dischargeTime: draftDischargeTime,
         diagnosis: draftDiagnosis,
       });
       setShowEditDialog(false);
     };
+    const cmaOutsideExportDayHint =
+      recordDate &&
+      draftMovementDate &&
+      !isCmaIncludedInCensusExportDay({ movementDate: draftMovementDate }, recordDate)
+        ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este registro no aparecerá en el Excel del día.`
+        : undefined;
 
     return (
       <>
@@ -145,7 +173,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
                   onValueChange={dischargeTime => onUpdate(item.id, { dischargeTime })}
                 />
                 <span className="text-[10px] tabular-nums text-slate-400">
-                  {formatDateDDMMYYYY(recordDate)}
+                  {formatDateDDMMYYYY(effectiveMovementDate)}
                 </span>
               </div>
               <MovementProvenanceBadge provenance={item.movementProvenance} />
@@ -171,7 +199,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
             patientDocumentType={resolveMovementDocumentType(item)}
             currentEpisodeId={item.clinicalEpisodeId}
             admissionDate={resolveCmaHistoricalAdmissionDate(item)}
-            censusDate={recordDate}
+            censusDate={effectiveMovementDate}
           />
         )}
 
@@ -182,7 +210,7 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
                 isOpen={showClinicalDocuments}
                 onClose={() => setShowClinicalDocuments(false)}
                 patient={clinicalDocumentsPatient}
-                currentDateString={recordDate}
+                currentDateString={effectiveMovementDate}
                 bedId={item.originalBedId || item.id}
               />
             </Suspense>,
@@ -193,15 +221,17 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
           <BaseModal
             isOpen
             onClose={() => setShowEditDialog(false)}
+            onConfirm={saveEditDialog}
             title={`Editar datos CMA — ${item.patientName}`}
             icon={<Scissors size={16} />}
-            size="sm"
+            headerIconColor="text-teal-700"
+            size="md"
           >
-            <div className="space-y-3">
-              <label className="block text-xs font-medium text-slate-600">
+            <div className="space-y-3.5">
+              <label className="block text-[11px] font-medium text-slate-600">
                 Tipo
                 <select
-                  className="mt-1 w-full rounded border border-slate-200 bg-white p-2 text-sm"
+                  className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
                   value={draftInterventionType}
                   onChange={event =>
                     setDraftInterventionType(event.target.value as CMAData['interventionType'])
@@ -214,36 +244,39 @@ export const CmaSectionRow: React.FC<CmaSectionRowProps> = React.memo(
                   ))}
                 </select>
               </label>
-              <label className="block text-xs font-medium text-slate-600">
-                Hora egreso
-                <Time24Input
-                  className="mt-1 w-full rounded border border-slate-200 p-2 text-sm tabular-nums"
-                  value={draftDischargeTime}
-                  onValueChange={setDraftDischargeTime}
-                />
-              </label>
-              <label className="block text-xs font-medium text-slate-600">
+              <MovementDateTimeField
+                label="Fecha y Hora de Egreso"
+                dateValue={draftMovementDate}
+                timeValue={draftDischargeTime}
+                dateTimeError={draftDateTimeError}
+                outsideExportDayHint={cmaOutsideExportDayHint}
+                onDateChange={nextDate => {
+                  setDraftMovementDate(nextDate);
+                  setDraftDateTimeError(undefined);
+                }}
+                onTimeChange={nextTime => {
+                  setDraftDischargeTime(nextTime);
+                  setDraftDateTimeError(undefined);
+                }}
+              />
+              <label className="block text-[11px] font-medium text-slate-600">
                 Diagnóstico de egreso
                 <textarea
-                  className="mt-1 min-h-20 w-full rounded border border-slate-200 p-2 text-sm text-slate-700"
+                  className="mt-1 min-h-20 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-sm text-slate-700 transition-colors hover:border-slate-300"
                   value={draftDiagnosis}
                   onChange={event => setDraftDiagnosis(event.target.value)}
                 />
               </label>
             </div>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
               <button
                 type="button"
-                className="rounded border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className={buttonClassName('ghost')}
                 onClick={() => setShowEditDialog(false)}
               >
                 Cancelar
               </button>
-              <button
-                type="button"
-                className="rounded bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-                onClick={saveEditDialog}
-              >
+              <button type="button" className={buttonClassName('primary')} onClick={saveEditDialog}>
                 Guardar
               </button>
             </div>

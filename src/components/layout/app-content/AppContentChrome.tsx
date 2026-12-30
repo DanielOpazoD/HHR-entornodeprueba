@@ -3,7 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Navbar } from '@/components/layout/Navbar';
 import { DateStrip } from '@/components/layout/DateStrip';
 import { CensusStaleDayBanner } from '@/components/layout/app-content/CensusStaleDayBanner';
-import { Lock, BarChart3 } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import {
   CensusToolbarMenuTargetContext,
   CensusToolbarMenuViewsTargetContext,
@@ -13,11 +13,7 @@ import {
   CensusOptionsMenu,
   CensusOptionsMenuSection,
 } from '@/components/layout/date-strip/CensusOptionsMenu';
-import { isSpecialistCensusAccessProfile } from '@/shared/access/censusAccessProfile';
-import {
-  canAccessAppModuleRoute,
-  canManageClinicalConflictCenter,
-} from '@/shared/access/operationalAccessPolicy';
+import { canAccessAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
 import {
   shouldRenderBookmarkBar,
   shouldRenderDateStrip,
@@ -70,7 +66,6 @@ export interface AppContentChromeProps {
   renderModuleRouter?: (ui: UseUIStateReturn, shell: AppRouterShellState) => React.ReactNode;
   renderCensusTrailingActions?: (patients: CensusQuickActionPatient[]) => React.ReactNode;
   renderBookmarkBar?: () => React.ReactNode;
-  renderConflictQuickAction?: () => React.ReactNode;
   renderReminderBadge?: () => React.ReactNode;
   onPrefetchModule?: (module: ModuleType) => void;
   onPrefetchDay?: (date: string) => void;
@@ -83,7 +78,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
   renderModuleRouter,
   renderCensusTrailingActions,
   renderBookmarkBar,
-  renderConflictQuickAction,
   renderReminderBadge,
   onPrefetchModule,
   onPrefetchDay,
@@ -145,23 +139,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
                       <div ref={setViewsTarget} />
                     </CensusOptionsMenuSection>
                     <CensusOptionsMenuSection title="Herramientas del día">
-                      {!isSpecialistCensusAccessProfile(
-                        dateStripProps.accessProfile ?? 'default'
-                      ) && (
-                        <button
-                          type="button"
-                          data-census-menu-action
-                          onClick={() => ui.bedManagerModal.open()}
-                          title="Bloqueo de camas"
-                          className="flex items-center gap-2 rounded-md text-slate-600"
-                        >
-                          <Lock size={14} />
-                          Camas
-                        </button>
-                      )}
-                      {canManageClinicalConflictCenter(auth.role) && renderConflictQuickAction && (
-                        <ErrorBoundary fallback={null}>{renderConflictQuickAction()}</ErrorBoundary>
-                      )}
                       <div ref={setToolsTarget} />
                     </CensusOptionsMenuSection>
                   </CensusOptionsMenu>

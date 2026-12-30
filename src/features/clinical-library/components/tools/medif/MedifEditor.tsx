@@ -52,6 +52,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
   patients,
   onBack,
   onClose,
+  onMinimize,
   onGeneratePdf,
   onPrintPdf,
   onDirtyChange,
@@ -238,6 +239,7 @@ export const MedifEditor: React.FC<MedifEditorProps> = ({
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       testId="library-tool-medif"
     >
       <div className="medif-toolbar">

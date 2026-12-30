@@ -200,7 +200,7 @@ describe('TransferRow', () => {
     expect(item).toEqual(original);
   });
 
-  it('keeps epicrisis visible and paperwork in the actions menu when enabled', async () => {
+  it('keeps epicrisis visible and omits transfer paperwork from executed transfer actions', async () => {
     vi.stubEnv('VITE_TRANSFER_PAPERWORK_PILOT', 'true');
     const item = DataFactory.createMockTransfer({
       patientName: 'Paciente Traslado',
@@ -221,7 +221,9 @@ describe('TransferRow', () => {
     );
     expect(screen.queryByRole('button', { name: /formularios/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByTitle('Abrir menú de acciones'));
-    expect(screen.getByRole('menuitem', { name: 'Formularios de traslado' })).toBeVisible();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Formularios de traslado' })
+    ).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Ver epicrisis de Paciente Traslado' }));
     expect(await screen.findByTestId('hospitalization-reports-dialog')).toHaveTextContent('141337');

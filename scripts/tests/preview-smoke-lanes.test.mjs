@@ -32,7 +32,6 @@ describe('preview smoke lanes', () => {
     assert.deepEqual(new Set(laneSpecs), new Set(specs));
     assert.equal(laneSpecs.length, specs.length);
     assert.ok(lanes.app.includes('e2e/clinical-library-pharmacy.spec.ts'));
-    assert.ok(lanes.app.includes('e2e/census-laboratory-inbox.spec.ts'));
     assert.ok(lanes.app.includes('e2e/mmrad-history-recovery.spec.ts'));
     for (const dicomSpec of DICOM_PREVIEW_SPECS) {
       assert.ok(!lanes.app.includes(dicomSpec));

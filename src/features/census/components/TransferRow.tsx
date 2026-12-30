@@ -11,22 +11,13 @@ import type { TransferRowViewModel } from '@/features/census/types/censusMovemen
 import { TransferRowView } from '@/features/census/components/TransferRowView';
 import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
-import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
-import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { resolveIncompleteTransferFields } from '@/shared/census/censusEmailPreflightPolicy';
 import {
   resolveMovementDocumentType,
   resolveMovementHistoricalAdmissionDate,
 } from '@/types/domain/movements';
 
-const LazyTransferRowPaperworkModal = React.lazy(() =>
-  import('./movements/transfer/TransferRowPaperworkModal').then(module => ({
-    default: module.TransferRowPaperworkModal,
-  }))
-);
-
 interface TransferRowActionHandlers {
-  openPaperwork?: () => void;
   undoTransfer: (id: string) => void | Promise<void>;
   editTransfer: (transfer: TransferData) => void | Promise<void>;
   deleteTransfer: (id: string) => void | Promise<void>;
@@ -80,29 +71,13 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
     onConvertToCma,
   }) => {
     const [showHospitalizationReports, setShowHospitalizationReports] = useState(false);
-    const [paperworkSession, setPaperworkSession] = useState<{
-      center: string;
-      revision?: string;
-    }>();
-    const center = getTransferCenterLabel(item);
-    const paperworkEnabled = isTransferPaperworkEnabled();
     const viewModel = resolveTransferRowViewModel(item, {
-      openPaperwork: paperworkEnabled
-        ? () => {
-            const pack = resolveTransferPaperworkPackSummary(center);
-            setPaperworkSession({
-              center,
-              revision: pack ? item.paperwork?.[pack.id]?.updatedAt : undefined,
-            });
-          }
-        : undefined,
       undoTransfer: onUndo,
       editTransfer: onEdit,
       deleteTransfer: onDelete,
       convertTransferToHomeDischarge: onConvertToHomeDischarge,
       convertTransferToCma: onConvertToCma,
     });
-    const showPaperwork = paperworkSession?.center === center;
 
     return (
       <>
@@ -124,19 +99,6 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
           recordDate={recordDate}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
         />
-        {showPaperwork && (
-          <React.Suspense fallback={null}>
-            <LazyTransferRowPaperworkModal
-              item={item}
-              recordDate={recordDate}
-              center={center}
-              sessionRevision={paperworkSession.revision}
-              onUpdate={onUpdate}
-              onRevisionSaved={revision => setPaperworkSession({ center, revision })}
-              onClose={() => setPaperworkSession(undefined)}
-            />
-          </React.Suspense>
-        )}
         {showHospitalizationReports && (
           <DeferredHospitalizationReportsDialog
             isOpen={showHospitalizationReports}

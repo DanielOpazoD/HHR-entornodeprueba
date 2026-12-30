@@ -1,6 +1,10 @@
 import { reserveUniqueCensusSheetName } from './excel/censusWorkbookSheetDescriptorController';
 import type { CensusExportRecord } from '@/shared/contracts/censusExportRecord';
 import type { CensusWorkbookSheetDescriptor } from '@/services/exporters/censusMasterWorkbook';
+import {
+  isCmaIncludedInCensusExportDay,
+  isDischargeOrTransferIncludedInCensusExportDay,
+} from '@/domain/movements/movementExportDatePolicy';
 import { deepClone } from '@/utils/deepClone';
 import { calendarStampInClinicalTimeZone } from '@/utils/clinicalTimeZone';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
@@ -118,18 +122,22 @@ const buildRecordSnapshotAtCutoff = (
   });
 
   const movementsAfterCutoff = [
-    ...(snapshot.discharges || []).map(discharge => ({
-      bedId: discharge.bedId,
-      movementDate: discharge.movementDate,
-      movementTime: discharge.time,
-      originalData: discharge.originalData,
-    })),
-    ...(snapshot.transfers || []).map(transfer => ({
-      bedId: transfer.bedId,
-      movementDate: transfer.movementDate,
-      movementTime: transfer.time,
-      originalData: transfer.originalData,
-    })),
+    ...(snapshot.discharges || [])
+      .filter(discharge => isDischargeOrTransferIncludedInCensusExportDay(discharge, record.date))
+      .map(discharge => ({
+        bedId: discharge.bedId,
+        movementDate: discharge.movementDate,
+        movementTime: discharge.time,
+        originalData: discharge.originalData,
+      })),
+    ...(snapshot.transfers || [])
+      .filter(transfer => isDischargeOrTransferIncludedInCensusExportDay(transfer, record.date))
+      .map(transfer => ({
+        bedId: transfer.bedId,
+        movementDate: transfer.movementDate,
+        movementTime: transfer.time,
+        originalData: transfer.originalData,
+      })),
   ]
     .map(movement => ({
       ...movement,
@@ -156,11 +164,20 @@ const buildRecordSnapshotAtCutoff = (
     >;
   });
 
-  snapshot.discharges = (snapshot.discharges || []).filter(discharge =>
-    isMovementIncludedInCutoff(discharge.movementDate, discharge.time, record.date, cutoff)
+  snapshot.discharges = (snapshot.discharges || []).filter(
+    discharge =>
+      isDischargeOrTransferIncludedInCensusExportDay(discharge, record.date) &&
+      isMovementIncludedInCutoff(discharge.movementDate, discharge.time, record.date, cutoff)
   );
-  snapshot.transfers = (snapshot.transfers || []).filter(transfer =>
-    isMovementIncludedInCutoff(transfer.movementDate, transfer.time, record.date, cutoff)
+  snapshot.transfers = (snapshot.transfers || []).filter(
+    transfer =>
+      isDischargeOrTransferIncludedInCensusExportDay(transfer, record.date) &&
+      isMovementIncludedInCutoff(transfer.movementDate, transfer.time, record.date, cutoff)
+  );
+  snapshot.cma = (snapshot.cma || []).filter(
+    item =>
+      isCmaIncludedInCensusExportDay(item, record.date) &&
+      isMovementIncludedInCutoff(item.movementDate, item.dischargeTime, record.date, cutoff)
   );
 
   return snapshot;

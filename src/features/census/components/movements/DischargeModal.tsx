@@ -1,5 +1,7 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
+import { isDischargeOrTransferIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
@@ -75,6 +77,16 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
 
   const showMotherStatus = shouldShowMotherStatus(localTarget);
   const showBabyStatus = shouldShowBabyStatus(localTarget, hasClinicalCrib);
+  const outsideExportDayHint =
+    isEditing &&
+    recordDate &&
+    dischargeDate &&
+    !isDischargeOrTransferIncludedInCensusExportDay(
+      { movementDate: dischargeDate, time: dischargeTime },
+      recordDate
+    )
+      ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este egreso no aparecerá en el Excel del día.`
+      : undefined;
 
   return (
     <BaseModal
@@ -114,12 +126,13 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
               showDateInput={isEditing}
               dateValue={dischargeDate}
               value={dischargeTime}
-              minDate={movementBounds.minDate}
-              maxDate={movementBounds.maxDate}
-              nextDay={movementBounds.nextDay}
-              nextDayMaxTime={movementBounds.nextDayMaxTime}
+              minDate={isEditing ? undefined : movementBounds.minDate}
+              maxDate={isEditing ? undefined : movementBounds.maxDate}
+              nextDay={isEditing ? undefined : movementBounds.nextDay}
+              nextDayMaxTime={isEditing ? undefined : movementBounds.nextDayMaxTime}
               timeError={errors.time}
               dateTimeError={errors.dateTime}
+              outsideExportDayHint={outsideExportDayHint}
               onDateChange={setDischargeDate}
               onChange={setDischargeTime}
             />
@@ -151,12 +164,13 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
                 showDateInput={isEditing}
                 dateValue={dischargeDate}
                 value={dischargeTime}
-                minDate={movementBounds.minDate}
-                maxDate={movementBounds.maxDate}
-                nextDay={movementBounds.nextDay}
-                nextDayMaxTime={movementBounds.nextDayMaxTime}
+                minDate={isEditing ? undefined : movementBounds.minDate}
+                maxDate={isEditing ? undefined : movementBounds.maxDate}
+                nextDay={isEditing ? undefined : movementBounds.nextDay}
+                nextDayMaxTime={isEditing ? undefined : movementBounds.nextDayMaxTime}
                 timeError={errors.time}
                 dateTimeError={errors.dateTime}
+                outsideExportDayHint={outsideExportDayHint}
                 onDateChange={setDischargeDate}
                 onChange={setDischargeTime}
               />

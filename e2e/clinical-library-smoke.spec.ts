@@ -252,6 +252,7 @@ test.describe('Clinical library (preview build)', () => {
     expect(printedHtml).toContain('29-03-2026');
 
     await drawer.getByRole('button', { name: 'Volver a la biblioteca' }).click();
+    await drawer.getByRole('button', { name: 'Salir y descartar' }).click();
     await drawer.getByTestId('library-tool-critical-medications').click();
     await expect(drawer.getByTestId('critical-medication-dopamina')).toContainText('250 mg/5 mL');
     await capture(page, '09-critical-medications');

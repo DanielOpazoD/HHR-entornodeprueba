@@ -59,7 +59,13 @@ const applyClinicalLog = (previous: EditorState, nextLog: GlycemiaLog): EditorSt
   return { log: nextLog, clinicalIdentity };
 };
 
-const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, onDirtyChange }) => {
+const GlycemiaLogEditor: React.FC<EditorProps> = ({
+  patients,
+  onBack,
+  onClose,
+  onMinimize,
+  onDirtyChange,
+}) => {
   const [{ log, clinicalIdentity }, setEditorState] = useState(createInitialEditorState);
   const [selectedKey, setSelectedKey] = useState('');
   const [pendingKey, setPendingKey] = useState<string | null>(null);
@@ -226,6 +232,7 @@ const GlycemiaLogEditor: React.FC<EditorProps> = ({ patients, onBack, onClose, o
       icon={<FileText size={16} aria-hidden="true" />}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       testId="library-tool-registro-glicemia"
       action={
         <button

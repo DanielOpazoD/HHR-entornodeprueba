@@ -756,11 +756,50 @@ var getStatisticalDischarges = (movements) => getActiveDischarges(movements).fil
 var getActiveTransfers = getActiveMovements;
 var getActiveCma = getActiveMovements;
 
+// src/utils/movementCalendarDate.ts
+var calendarDateForMovement = (censusDate, time3) => {
+  const minutes = parseTimeMinutes(time3);
+  if (!censusDate || minutes === null) return censusDate;
+  const { nextDay, nightEndMinutes } = resolveClinicalDayBounds(censusDate);
+  return minutes < nightEndMinutes ? nextDay : censusDate;
+};
+var recoverImportedMovementCalendarDate = (movement, censusDate) => {
+  if (movement.movementProvenance?.source !== "gestion_camas" || movement.movementDateSource === "official" || movement.movementDate !== censusDate)
+    return movement;
+  const calendarDate = calendarDateForMovement(censusDate, movement.time);
+  return calendarDate === censusDate ? movement : { ...movement, movementDate: calendarDate };
+};
+
+// src/domain/movements/movementExportDatePolicy.ts
+var isDischargeOrTransferIncludedInCensusExportDay = (movement, recordDate) => {
+  const explicitDate = movement?.movementDate?.trim();
+  const censusDate = recordDate?.trim();
+  if (!explicitDate || !censusDate) return true;
+  if (explicitDate === censusDate) return true;
+  return explicitDate === calendarDateForMovement(censusDate, movement?.time);
+};
+var isCmaIncludedInCensusExportDay = (movement, recordDate) => {
+  const explicitDate = movement?.movementDate?.trim();
+  const censusDate = recordDate?.trim();
+  if (!explicitDate || !censusDate) return true;
+  return explicitDate === censusDate;
+};
+var filterDischargesForCensusExport = (movements, recordDate) => getActiveDischarges(movements).filter(
+  (movement) => isDischargeOrTransferIncludedInCensusExportDay(movement, recordDate)
+);
+var filterStatisticalDischargesForCensusExport = (movements, recordDate) => getStatisticalDischarges(movements).filter(
+  (movement) => isDischargeOrTransferIncludedInCensusExportDay(movement, recordDate)
+);
+var filterTransfersForCensusExport = (movements, recordDate) => getActiveTransfers(movements).filter(
+  (movement) => isDischargeOrTransferIncludedInCensusExportDay(movement, recordDate)
+);
+var filterCmaForCensusExport = (movements, recordDate) => getActiveCma(movements).filter((movement) => isCmaIncludedInCensusExportDay(movement, recordDate));
+
 // src/services/exporters/excel/sections/summarySection.ts
 function addSummarySection(sheet, record2, stats, startRow) {
-  const discharges = getStatisticalDischarges(record2.discharges);
-  const transfers = getActiveTransfers(record2.transfers);
-  const cma = getActiveCma(record2.cma);
+  const discharges = filterStatisticalDischargesForCensusExport(record2.discharges, record2.date);
+  const transfers = filterTransfersForCensusExport(record2.transfers, record2.date);
+  const cma = filterCmaForCensusExport(record2.cma, record2.date);
   const deceased = discharges.filter((d) => d.status === "Fallecido").length;
   const altas = discharges.filter((d) => d.status === "Vivo").length;
   const headerRow = sheet.getRow(startRow);
@@ -1092,18 +1131,18 @@ var createCensusWorkbookDaySheet = (workbook, record2, sheetName, snapshotLabel)
   currentRow = addMovementTable(
     sheet,
     DISCHARGES_TABLE,
-    getActiveDischarges(record2.discharges),
+    filterDischargesForCensusExport(record2.discharges, record2.date),
     currentRow
   );
   currentRow++;
   currentRow = addMovementTable(
     sheet,
     TRANSFERS_TABLE,
-    getActiveTransfers(record2.transfers),
+    filterTransfersForCensusExport(record2.transfers, record2.date),
     currentRow
   );
   currentRow++;
-  addMovementTable(sheet, CMA_TABLE, getActiveCma(record2.cma), currentRow);
+  addMovementTable(sheet, CMA_TABLE, filterCmaForCensusExport(record2.cma, record2.date), currentRow);
   applyCensusDaySheetColumnLayout(sheet);
 };
 
@@ -1277,9 +1316,12 @@ var buildSummaryRows = (sheets) => sheets.map((sheet) => {
     }
   });
   const denominator = stats.occupiedBeds + stats.availableCapacity;
-  const discharges = getStatisticalDischarges(sheet.record.discharges);
-  const transfers = getActiveTransfers(sheet.record.transfers);
-  const cma = getActiveCma(sheet.record.cma);
+  const discharges = filterStatisticalDischargesForCensusExport(
+    sheet.record.discharges,
+    sheet.record.date
+  );
+  const transfers = filterTransfersForCensusExport(sheet.record.transfers, sheet.record.date);
+  const cma = filterCmaForCensusExport(sheet.record.cma, sheet.record.date);
   return {
     displaySheetName: sheet.displaySheetName,
     occupiedBeds: stats.occupiedBeds,
@@ -2120,13 +2162,13 @@ var buildRecordSnapshotAtCutoff = (record2, cutoff) => {
     }
   });
   const movementsAfterCutoff = [
-    ...(snapshot.discharges || []).map((discharge) => ({
+    ...(snapshot.discharges || []).filter((discharge) => isDischargeOrTransferIncludedInCensusExportDay(discharge, record2.date)).map((discharge) => ({
       bedId: discharge.bedId,
       movementDate: discharge.movementDate,
       movementTime: discharge.time,
       originalData: discharge.originalData
     })),
-    ...(snapshot.transfers || []).map((transfer) => ({
+    ...(snapshot.transfers || []).filter((transfer) => isDischargeOrTransferIncludedInCensusExportDay(transfer, record2.date)).map((transfer) => ({
       bedId: transfer.bedId,
       movementDate: transfer.movementDate,
       movementTime: transfer.time,
@@ -2151,10 +2193,13 @@ var buildRecordSnapshotAtCutoff = (record2, cutoff) => {
     snapshot.beds[movement.bedId] = deepClone(movement.originalData);
   });
   snapshot.discharges = (snapshot.discharges || []).filter(
-    (discharge) => isMovementIncludedInCutoff(discharge.movementDate, discharge.time, record2.date, cutoff)
+    (discharge) => isDischargeOrTransferIncludedInCensusExportDay(discharge, record2.date) && isMovementIncludedInCutoff(discharge.movementDate, discharge.time, record2.date, cutoff)
   );
   snapshot.transfers = (snapshot.transfers || []).filter(
-    (transfer) => isMovementIncludedInCutoff(transfer.movementDate, transfer.time, record2.date, cutoff)
+    (transfer) => isDischargeOrTransferIncludedInCensusExportDay(transfer, record2.date) && isMovementIncludedInCutoff(transfer.movementDate, transfer.time, record2.date, cutoff)
+  );
+  snapshot.cma = (snapshot.cma || []).filter(
+    (item) => isCmaIncludedInCensusExportDay(item, record2.date) && isMovementIncludedInCutoff(item.movementDate, item.dischargeTime, record2.date, cutoff)
   );
   return snapshot;
 };
@@ -5654,6 +5699,7 @@ var CMADataSchema = looseObject({
   ...MovementTombstoneFieldsSchema,
   ...MovementEpisodeFieldsSchema,
   id: StringSchema,
+  movementDate: NullableOptionalStringSchema,
   bedName: DefaultEmptyStringSchema,
   patientName: DefaultEmptyStringSchema,
   rut: DefaultEmptyStringSchema,
@@ -6609,20 +6655,6 @@ var normalizeDailyRecordInvariants = (record2) => {
     },
     patches
   };
-};
-
-// src/utils/movementCalendarDate.ts
-var calendarDateForMovement = (censusDate, time3) => {
-  const minutes = parseTimeMinutes(time3);
-  if (!censusDate || minutes === null) return censusDate;
-  const { nextDay, nightEndMinutes } = resolveClinicalDayBounds(censusDate);
-  return minutes < nightEndMinutes ? nextDay : censusDate;
-};
-var recoverImportedMovementCalendarDate = (movement, censusDate) => {
-  if (movement.movementProvenance?.source !== "gestion_camas" || movement.movementDateSource === "official" || movement.movementDate !== censusDate)
-    return movement;
-  const calendarDate = calendarDateForMovement(censusDate, movement.time);
-  return calendarDate === censusDate ? movement : { ...movement, movementDate: calendarDate };
 };
 
 // src/services/repositories/dataMigration.ts

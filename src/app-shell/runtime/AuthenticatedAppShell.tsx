@@ -25,16 +25,22 @@ import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystemHealthReporter';
 import { useClinicalChecklistBridge } from './useClinicalChecklistBridge';
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
-import type { CensusQuickActionPatient } from '@/shared/contracts/censusQuickActionPatient';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
 import { isE2ERuntimeEnabled } from '@/shared/runtime/e2eRuntime';
 import { ClinicalLibraryToolbarFallback } from '@/components/layout/date-strip/CensusToolbarLoadingActions';
+import { buildCensusQuickActionPatientsFromBeds } from '@/components/layout/app-content/appContentChromeController';
 
 const ClinicalLibraryQuickAction = lazyWithRetry(() =>
   import('@/features/clinical-library/quick-action').then(module => ({
     default: module.ClinicalLibraryQuickAction,
+  }))
+);
+
+const ClinicalLibraryDrawerHost = lazyWithRetry(() =>
+  import('@/features/clinical-library/quick-action').then(module => ({
+    default: module.ClinicalLibraryDrawerHost,
   }))
 );
 
@@ -47,12 +53,6 @@ const LazyHandoffExtensionConnection = lazyWithRetry(() =>
 const BookmarkBar = lazyWithRetry(() =>
   import('@/features/bookmarks/public').then(module => ({
     default: module.BookmarkBar,
-  }))
-);
-
-const CensusConflictQuickAction = lazyWithRetry(() =>
-  import('@/features/clinical-conflicts/public').then(module => ({
-    default: module.CensusConflictQuickAction,
   }))
 );
 
@@ -74,18 +74,6 @@ const loadReminderCenterProvider = async (): Promise<
   const module = await import('@/features/reminders/provider');
   return module.ReminderCenterProvider;
 };
-
-const CensusConflictQuickActionFallback = () => (
-  <button
-    type="button"
-    disabled
-    data-census-menu-action
-    data-testid="conflict-versions-loading"
-    className="flex items-center gap-2 rounded-md text-slate-400 opacity-60"
-  >
-    Conflictos HHR
-  </button>
-);
 
 const renderAuthenticatedModuleRouter = (ui: UseUIStateReturn, shell: AppRouterShellState) => (
   <AppRouter ui={ui} shell={shell} />
@@ -151,25 +139,46 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
     markPerf('auth-shell:mounted');
   }, []);
 
+  const [libraryOpen, setLibraryOpen] = React.useState(false);
+  const [libraryMinimized, setLibraryMinimized] = React.useState(false);
+  const [libraryRestoreSignal, setLibraryRestoreSignal] = React.useState(0);
+
+  const handleOpenOrRestoreLibrary = React.useCallback(() => {
+    if (libraryOpen && libraryMinimized) {
+      setLibraryRestoreSignal(count => count + 1);
+      return;
+    }
+    setLibraryOpen(true);
+  }, [libraryMinimized, libraryOpen]);
+
+  const handleCloseLibrary = React.useCallback(() => {
+    setLibraryOpen(false);
+    setLibraryMinimized(false);
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '[data-testid="clinical-library-quick-action"]'
+    );
+    trigger?.focus();
+  }, []);
+
+  const libraryPatients = React.useMemo(
+    () => (libraryOpen ? buildCensusQuickActionPatientsFromBeds(record?.beds) : []),
+    [libraryOpen, record?.beds]
+  );
+
   const renderCensusTrailingActions = React.useCallback(
-    (patients: CensusQuickActionPatient[]) => (
+    () => (
       <React.Suspense fallback={<ClinicalLibraryToolbarFallback />}>
-        <ClinicalLibraryQuickAction patients={patients} />
+        <ClinicalLibraryQuickAction
+          isOpen={libraryOpen}
+          isMinimized={libraryMinimized}
+          onOpenOrRestore={handleOpenOrRestoreLibrary}
+        />
       </React.Suspense>
     ),
-    []
+    [handleOpenOrRestoreLibrary, libraryMinimized, libraryOpen]
   );
 
   const renderBookmarkBar = React.useCallback(() => <BookmarkBar />, []);
-
-  const renderConflictQuickAction = React.useCallback(
-    () => (
-      <React.Suspense fallback={<CensusConflictQuickActionFallback />}>
-        <CensusConflictQuickAction />
-      </React.Suspense>
-    ),
-    []
-  );
 
   const renderReminderBadge = React.useCallback(() => <ReminderBadge />, []);
 
@@ -207,7 +216,6 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           overlayViews={overlayViews}
           renderCensusTrailingActions={renderCensusTrailingActions}
           renderBookmarkBar={renderBookmarkBar}
-          renderConflictQuickAction={renderConflictQuickAction}
           renderReminderBadge={onlineStartup ? renderReminderBadge : undefined}
           loadReminderCenterProvider={loadReminderCenterProvider}
           onPrefetchModule={preloadModuleRoute}
@@ -215,6 +223,17 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
           secondaryStartupReady={isSecondaryStartupReady}
           postRemoteStartupReady={onlineStartup && isPostRemoteStartupReady}
         />
+        {libraryOpen && (
+          <React.Suspense fallback={null}>
+            <ClinicalLibraryDrawerHost
+              isOpen={libraryOpen}
+              patients={libraryPatients}
+              restoreSignal={libraryRestoreSignal}
+              onClose={handleCloseLibrary}
+              onMinimizedChange={setLibraryMinimized}
+            />
+          </React.Suspense>
+        )}
       </CensusProvider>
     </AppProviders>
   );

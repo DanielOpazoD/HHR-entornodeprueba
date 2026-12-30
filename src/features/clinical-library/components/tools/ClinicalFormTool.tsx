@@ -21,7 +21,7 @@ import type { ToolComponentProps } from './ToolFrame';
 
 export { LibraryExitConfirmation } from '../LibraryExitConfirmation';
 
-type Props = Pick<ToolComponentProps, 'onBack' | 'onClose' | 'onDirtyChange'> & {
+type Props = Pick<ToolComponentProps, 'onBack' | 'onClose' | 'onMinimize' | 'onDirtyChange'> & {
   formId: ClinicalFormId;
   onFormChange: (id: ClinicalFormId) => void;
 };
@@ -89,7 +89,17 @@ const ClinicalFormSession: React.FC<
     patients: ReadonlyArray<ClinicalFormPatientOption>;
     allowDocx: boolean;
   }
-> = ({ uid, formId, onFormChange, onBack, onClose, onDirtyChange, patients, allowDocx }) => {
+> = ({
+  uid,
+  formId,
+  onFormChange,
+  onBack,
+  onClose,
+  onMinimize,
+  onDirtyChange,
+  patients,
+  allowDocx,
+}) => {
   const definition = getClinicalForm(formId);
   const positionTarget = useMemo(() => buildPositionTarget(definition), [definition]);
   const supportsSignature = Boolean(positionTarget);
@@ -115,6 +125,7 @@ const ClinicalFormSession: React.FC<
       patients={patients}
       onBack={onBack}
       onClose={onClose}
+      onMinimize={onMinimize}
       onDirtyChange={onDirtyChange}
       exportContext={
         supportsSignature ? JSON.stringify([signature.contextKey, currentPlacement]) : ''

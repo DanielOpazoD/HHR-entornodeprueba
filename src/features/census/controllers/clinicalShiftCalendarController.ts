@@ -4,9 +4,11 @@ import {
   parseTimeMinutes,
   resolveClinicalDayBounds,
 } from '@/utils/clinicalDayUtils';
+import { isValidIsoCalendarDate } from '@/domain/movements/movementExportDatePolicy';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 export const MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR = 'Fecha/hora fuera de rango para el turno.';
+export const MOVEMENT_DATE_INVALID_ERROR = 'Ingresa una fecha válida.';
 
 export interface MovementDateTimeBounds {
   minDate: string;
@@ -86,4 +88,27 @@ export const resolveMovementDateTimeValidationError = ({
   return movementTime && isMovementDateTimeAllowed(recordDate, movementDate, movementTime)
     ? undefined
     : MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR;
+};
+
+/**
+ * Validates an edited movement's date and time without locking it to the shift window,
+ * allowing clinicians to correct movements that occurred on another calendar day.
+ */
+export const resolveEditedMovementDateTimeValidationError = ({
+  movementDate,
+  movementTime,
+  allowEmptyTime = false,
+}: {
+  movementDate: string;
+  movementTime?: string;
+  allowEmptyTime?: boolean;
+}): string | undefined => {
+  if (!isValidIsoCalendarDate(movementDate)) {
+    return MOVEMENT_DATE_INVALID_ERROR;
+  }
+  const trimmedTime = movementTime?.trim() ?? '';
+  if (!trimmedTime) {
+    return allowEmptyTime ? undefined : MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR;
+  }
+  return parseTimeMinutes(trimmedTime) === null ? MOVEMENT_DATE_TIME_OUT_OF_RANGE_ERROR : undefined;
 };

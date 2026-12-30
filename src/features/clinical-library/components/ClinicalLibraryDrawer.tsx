@@ -10,9 +10,11 @@ import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import { FolderOpen, Search, X } from 'lucide-react';
+import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { CLINICAL_LIBRARY_ENTRIES, LIBRARY_CATEGORIES } from '../domain/libraryCatalog';
+import { getClinicalForm } from '../domain/forms/clinicalFormCatalog';
 import type {
   LibraryDocumentEntry,
   LibraryPatientOption,
@@ -67,6 +69,9 @@ interface ClinicalLibraryDrawerProps {
   patients?: ReadonlyArray<LibraryPatientOption>;
   initialToolId?: LibraryToolId | null;
   documentActions?: LibraryDocumentActions;
+  /** Incrementing token from the toolbar button restores a minimized drawer. */
+  restoreSignal?: number;
+  onMinimizedChange?: (minimized: boolean) => void;
 }
 
 const NO_PATIENTS: ReadonlyArray<LibraryPatientOption> = [];
@@ -76,10 +81,13 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   patients = NO_PATIENTS,
   initialToolId = null,
   documentActions = DEFAULT_DOCUMENT_ACTIONS,
+  restoreSignal = 0,
+  onMinimizedChange,
 }) => {
   const [query, setQuery] = useState('');
   const [medifDirty, setMedifDirty] = useState(false);
   const [pendingExit, setPendingExit] = useState<'back' | 'close' | null>(null);
+  const [minimizedAtSignal, setMinimizedAtSignal] = useState<number | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const openerFocusRef = useRef<HTMLElement | null>(null);
   const [category, setCategory] = useState<LibraryCategoryFilter>('all');
@@ -90,18 +98,23 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   const titleId = useId();
   const isGlycemiaTool = activeToolId === 'registro-glicemia';
   const isPharmacyTool = activeToolId === 'pharmacy-return' || activeToolId === 'pharmacy-disposal';
+  const isMinimized =
+    minimizedAtSignal !== null &&
+    minimizedAtSignal === restoreSignal &&
+    Boolean(activeToolId || activeFormId);
 
   const filtered = useMemo(
     () => filterLibraryEntries(CLINICAL_LIBRARY_ENTRIES, { query, category }),
     [query, category]
   );
 
-  // Escape y clic fuera retroceden un paso. MEDIF confirma antes de descartar datos.
+  // Escape y clic fuera retroceden un paso. Formularios con datos confirman antes de descartar.
   const requestExit = useCallback(
     (target: 'back' | 'close') => {
       if (
         (activeToolId === 'medif' ||
           activeToolId === 'clinical-checklists' ||
+          activeToolId === 'transfer-cover' ||
           isPharmacyTool ||
           isGlycemiaTool ||
           activeFormId) &&
@@ -154,12 +167,40 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
     }
   };
 
-  useScrollLock(true);
+  useScrollLock(!isMinimized);
+
+  useEffect(() => {
+    onMinimizedChange?.(isMinimized);
+  }, [isMinimized, onMinimizedChange]);
+
+  const minimizeActiveView = useCallback(() => {
+    setMinimizedAtSignal(restoreSignal);
+  }, [restoreSignal]);
+
+  const restoreMinimizedView = useCallback(() => {
+    setMinimizedAtSignal(null);
+    requestAnimationFrame(() => drawerRef.current?.focus());
+  }, []);
+
+  const closeMinimizedView = useCallback(() => {
+    setMinimizedAtSignal(null);
+    requestExit('close');
+  }, [requestExit]);
+
+  const minimizedTitle = useMemo(() => {
+    if (activeFormId) return getClinicalForm(activeFormId).title;
+    if (!activeToolId) return 'Formulario clínico';
+    const match = CLINICAL_LIBRARY_ENTRIES.find(entry =>
+      entry.kind === 'tool' ? entry.id === activeToolId : entry.editorId === activeToolId
+    );
+    return match?.title ?? 'Formulario clínico';
+  }, [activeFormId, activeToolId]);
 
   useEffect(() => {
     openerFocusRef.current = document.activeElement as HTMLElement | null;
     const drawerNode = drawerRef.current;
     return () => {
+      onMinimizedChange?.(false);
       const opener = openerFocusRef.current;
       const active = document.activeElement;
       const focusWasMovedExternally =
@@ -170,11 +211,12 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
         opener.focus();
       }
     };
-  }, []);
+  }, [onMinimizedChange]);
 
   useEffect(() => {
+    if (isMinimized) return;
     (activeToolId || activeFormId ? drawerRef.current : searchRef.current)?.focus();
-  }, [activeToolId, activeFormId]);
+  }, [activeToolId, activeFormId, isMinimized]);
 
   const activeTool = activeToolId ? TOOL_REGISTRY[activeToolId] : null;
   const ExitConfirmation = isPharmacyTool
@@ -191,29 +233,34 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
 
   return createPortal(
     <>
-      <button
-        type="button"
-        aria-hidden
-        tabIndex={-1}
-        data-testid="clinical-library-overlay"
-        style={{ zIndex: LAYER_Z_INDEX.drawerBackdrop }}
-        className="fixed inset-0 cursor-default bg-slate-900/30"
-        onClick={() => {
-          if (!pendingExit) dismiss();
-        }}
-      />
+      {!isMinimized && (
+        <button
+          type="button"
+          aria-hidden
+          tabIndex={-1}
+          data-testid="clinical-library-overlay"
+          style={{ zIndex: LAYER_Z_INDEX.drawerBackdrop }}
+          className="fixed inset-0 cursor-default bg-slate-900/30"
+          onClick={() => {
+            if (!pendingExit) dismiss();
+          }}
+        />
+      )}
       <aside
         ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        hidden={isMinimized}
+        inert={isMinimized || undefined}
         data-testid="clinical-library-drawer"
         data-module="clinical-library"
         style={{ zIndex: LAYER_Z_INDEX.drawer }}
         onKeyDown={onDrawerKeyDown}
         className={clsx(
           'fixed right-0 top-0 flex h-full max-w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl focus:outline-none',
+          isMinimized && 'hidden',
           activeToolId === 'medif' || isPharmacyTool || isGlycemiaTool || activeFormId
             ? 'w-[1180px]'
             : 'w-[500px]'
@@ -239,22 +286,26 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
               title={
                 activeToolId === 'clinical-checklists'
                   ? '¿Salir de la plantilla?'
-                  : isPharmacyTool
-                    ? '¿Salir del acta de farmacia?'
-                    : isGlycemiaTool
-                      ? '¿Salir de la planilla de glicemia?'
-                      : activeFormId
-                        ? '¿Salir del formulario?'
-                        : undefined
+                  : activeToolId === 'transfer-cover'
+                    ? '¿Salir de la carátula de traslado?'
+                    : isPharmacyTool
+                      ? '¿Salir del acta de farmacia?'
+                      : isGlycemiaTool
+                        ? '¿Salir de la planilla de glicemia?'
+                        : activeFormId
+                          ? '¿Salir del formulario?'
+                          : undefined
               }
               message={
                 activeToolId === 'clinical-checklists'
                   ? 'Se descartarán los cambios de la plantilla que aún no has guardado.'
-                  : isPharmacyTool
-                    ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
-                    : isGlycemiaTool
-                      ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
-                      : undefined
+                  : activeToolId === 'transfer-cover'
+                    ? 'Los datos ingresados en esta carátula se descartarán. Puedes imprimirla antes de salir.'
+                    : isPharmacyTool
+                      ? 'Los datos de esta acta se descartarán. Puedes seguir editando y descargar el PDF antes de salir.'
+                      : isGlycemiaTool
+                        ? 'Los datos de esta planilla se descartarán. Puedes imprimirla o guardarla como PDF antes de salir.'
+                        : undefined
               }
               onCancel={cancelExit}
               onConfirm={() => {
@@ -395,6 +446,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                   onFormChange={setActiveFormId}
                   onBack={() => requestExit('back')}
                   onClose={() => requestExit('close')}
+                  onMinimize={minimizeActiveView}
                   onDirtyChange={setMedifDirty}
                 />
               </React.Suspense>
@@ -439,6 +491,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                 <activeTool.Component
                   onBack={() => requestExit('back')}
                   onClose={() => requestExit('close')}
+                  onMinimize={minimizeActiveView}
                   patients={patients}
                   onDirtyChange={setMedifDirty}
                 />
@@ -466,6 +519,15 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
           )}
         </div>
       </aside>
+      {isMinimized && (
+        <MinimizedFormDock
+          title={minimizedTitle}
+          dirty={medifDirty}
+          onRestore={restoreMinimizedView}
+          onClose={closeMinimizedView}
+          testId="clinical-library-minimized-dock"
+        />
+      )}
     </>,
     document.body
   );
