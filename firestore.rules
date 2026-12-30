@@ -384,6 +384,77 @@ service cloud.firestore {
         policy.destinations is map &&
         policy.destinations.keys().hasOnly(transferPaperworkDestinationIds());
     }
+    function clinicalLibraryEntryIds() {
+      return [
+        'denuncia-accidente-trabajo-diat',
+        'solicitud-interconsulta-hhr',
+        'acta-devolucion-farmacos',
+        'acta-entrega-eliminados',
+        'solicitud-laboratorio-policlinico',
+        'solicitud-imagenologia',
+        'encuesta-contraste',
+        'consentimiento-informado',
+        'solicitud-transfusion-hemocomponentes',
+        'notificacion-ira-grave',
+        'solicitud-tuberculosis',
+        'solicitud-vdrl-mha-tp',
+        'solicitud-serologia-hepatitis-chagas',
+        'pauta-braden-lpp',
+        'medif-latam',
+        'registro-glicemia',
+        'planilla-monitorizacion-ventilatoria',
+        'informe-traslado-hospital-salvador',
+        'clinical-checklists',
+        'transfer-cover',
+        'critical-medications',
+        'infusion',
+        'dosing',
+        'scores'
+      ];
+    }
+    function clinicalLibraryScoreIds() {
+      return [
+        'news2',
+        'qsofa',
+        'glasgow',
+        'sas',
+        'cam-icu',
+        'curb65',
+        'wells-pe',
+        'padua',
+        'cha2ds2vasc'
+      ];
+    }
+    function validClinicalLibraryIdList(ids, allowed) {
+      return ids is list &&
+        ids.size() <= allowed.size() &&
+        ids.hasOnly(allowed) &&
+        ids.toSet().size() == ids.size();
+    }
+    function validClinicalLibraryVisibility(expectedRevision) {
+      let data = request.resource.data;
+      let fields = [
+        'schemaVersion',
+        'revision',
+        'hiddenEntryIds',
+        'hiddenScoreIds',
+        'updatedAt',
+        'updatedByUid'
+      ];
+      return data.keys().hasAll(fields) &&
+        data.keys().hasOnly(fields) &&
+        data.schemaVersion is int &&
+        data.schemaVersion == 1 &&
+        data.revision is int &&
+        data.revision >= 1 &&
+        data.revision == expectedRevision &&
+        validClinicalLibraryIdList(data.hiddenEntryIds, clinicalLibraryEntryIds()) &&
+        validClinicalLibraryIdList(data.hiddenScoreIds, clinicalLibraryScoreIds()) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        data.updatedByUid is string &&
+        data.updatedByUid == request.auth.uid;
+    }
     function isWithinEditingWindow(recordTS) {
       let now = request.time.toMillis();
       return recordTS is int && (
@@ -557,6 +628,8 @@ service cloud.firestore {
           ? canCreateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(1)
+          : settingId == 'clinicalLibraryVisibility'
+          ? isAdmin() && validClinicalLibraryVisibility(1)
           : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
@@ -565,10 +638,12 @@ service cloud.firestore {
           ? canUpdateRayenImportPolicy()
           : settingId == 'transferPaperworkPolicy'
           ? isAdmin() && validTransferPaperworkPolicy(resource.data.revision + 1)
+          : settingId == 'clinicalLibraryVisibility'
+          ? isAdmin() && resource.data.revision is int && validClinicalLibraryVisibility(resource.data.revision + 1)
           : settingId in ['nurses', 'tens', 'eloisa_staff_catalog', 'professionals_catalog', 'tableConfig', 'clinicalDocumentIndications']
           ? canEdit()
           : isAdmin();
-        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy']
+        allow delete: if settingId in ['specialtyAssignment', 'rayenImportPolicy', 'transferPaperworkPolicy', 'clinicalLibraryVisibility']
           ? false
           : isAdmin();
       }

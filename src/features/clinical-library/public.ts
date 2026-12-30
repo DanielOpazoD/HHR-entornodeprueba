@@ -13,6 +13,29 @@ export {
   getLibraryEntriesForMode,
   isIcuEntry,
 } from './domain/libraryCatalog';
+export {
+  CLINICAL_LIBRARY_ENTRY_IDS,
+  CLINICAL_LIBRARY_VISIBILITY_SCHEMA_VERSION,
+  CLINICAL_SCORE_IDS,
+  EMPTY_CLINICAL_LIBRARY_VISIBILITY,
+  MalformedClinicalLibraryVisibilityError,
+  decodeClinicalLibraryVisibility,
+  encodeClinicalLibraryVisibility,
+  filterVisibleClinicalScores,
+  filterVisibleLibraryEntries,
+  hasAnyVisibleClinicalScore,
+  isClinicalScoreVisible,
+  isLibraryEntryVisible,
+  normalizeHiddenEntryIds,
+  normalizeHiddenScoreIds,
+  resolveLibraryEntryIdForEditorOrTool,
+} from './domain/libraryVisibility';
+export type {
+  ClinicalLibraryVisibility,
+  ClinicalLibraryVisibilitySnapshot,
+  ClinicalScoreId,
+  EncodedClinicalLibraryVisibility,
+} from './domain/libraryVisibility';
 export type {
   IcuToolId,
   LibraryCategoryId,
