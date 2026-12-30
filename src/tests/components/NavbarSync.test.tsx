@@ -25,8 +25,6 @@ const props = {
   setModule: vi.fn(),
   censusViewMode: 'REGISTER',
   setCensusViewMode: vi.fn(),
-  onExportCSV: vi.fn(),
-  onImportJSON: vi.fn(),
 } as const;
 
 afterEach(() => {

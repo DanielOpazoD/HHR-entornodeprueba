@@ -1,11 +1,10 @@
 import React, { Suspense, useRef } from 'react';
-import { Bot, Files, Settings2, ShieldCheck, SlidersHorizontal, Stethoscope } from 'lucide-react';
+import { Bot, Files, QrCode, Settings2, SlidersHorizontal, Stethoscope } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { AccessRestricted } from './internal/AccessRestricted';
 import { AdminTabsShell } from './internal/AdminTabsShell';
-import RoleManagementView from './RoleManagementView';
 import { ClinicalAIProviderRoutingPanel } from './ClinicalAIProviderRoutingPanel';
 import { SettingsTableTab } from '@/features/admin/components/SettingsModalTabs';
 import { TreatingPhysiciansSettings } from './TreatingPhysiciansSettings';
@@ -14,9 +13,19 @@ import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
 
-// Configuration view — admin-only page grouping appearance/census settings and
-// system administration as tabs on a single page.
-export const ConfigurationView: React.FC = () => {
+interface ConfigurationViewProps {
+  /** Optional embedded content for Recetas (QR/PIN), injected from app-shell to preserve feature boundaries. */
+  prescriptionsConfigContent?: React.ReactNode;
+}
+
+/**
+ * Configuración clínica y del sistema: apariencia del censo, médicos tratantes, formularios de
+ * traslado, configuración de recetas (QR/PIN) y proveedores IA.
+ * Usuarios y permisos tiene ahora su propia sección principal en la barra lateral.
+ */
+export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
+  prescriptionsConfigContent,
+}) => {
   const { role } = useAuth();
   const { confirm } = useConfirmDialog();
   const { notify } = useNotification();
@@ -75,9 +84,8 @@ export const ConfigurationView: React.FC = () => {
 
   return (
     <AdminTabsShell
-      title="Configuración"
+      title="Censo y clínica"
       icon={Settings2}
-      contentClassName="max-w-[1200px] mx-auto px-4 py-6"
       tabs={[
         {
           id: 'APPEARANCE',
@@ -86,7 +94,6 @@ export const ConfigurationView: React.FC = () => {
           content: (
             <div className="space-y-4">
               <CensusNursingScalesSetting />
-              <VitalSignsVisualRangesSettings />
               <SettingsTableTab
                 pageMargin={config.pageMargin}
                 exportConfig={exportConfig}
@@ -98,14 +105,9 @@ export const ConfigurationView: React.FC = () => {
                 setEditMode={setEditMode}
                 updatePageMargin={updatePageMargin}
               />
+              <VitalSignsVisualRangesSettings />
             </div>
           ),
-        },
-        {
-          id: 'ROLES',
-          label: 'Usuarios y permisos',
-          icon: ShieldCheck,
-          content: <RoleManagementView />,
         },
         {
           id: 'PHYSICIANS',
@@ -120,8 +122,30 @@ export const ConfigurationView: React.FC = () => {
                 label: 'Formularios de traslado',
                 icon: Files,
                 content: (
-                  <Suspense fallback={<p className="p-6 text-sm">Cargando formularios…</p>}>
+                  <Suspense
+                    fallback={<p className="p-4 text-xs text-slate-500">Cargando formularios…</p>}
+                  >
                     <TransferPaperworkSettingsPanel />
+                  </Suspense>
+                ),
+              },
+            ]
+          : []),
+        ...(prescriptionsConfigContent
+          ? [
+              {
+                id: 'PRESCRIPTIONS_CONFIG',
+                label: 'Recetas (QR/PIN)',
+                icon: QrCode,
+                content: (
+                  <Suspense
+                    fallback={
+                      <p className="p-4 text-xs text-slate-500">
+                        Cargando configuración de recetas…
+                      </p>
+                    }
+                  >
+                    {prescriptionsConfigContent}
                   </Suspense>
                 ),
               },

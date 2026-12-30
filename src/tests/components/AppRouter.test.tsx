@@ -70,19 +70,21 @@ vi.mock('@/app-shell/routing/LazyViews', () => ({
 
     return <div data-testid="handoff-nursing" data-read-only={String(readOnly)} />;
   },
-  AuditView: () => <div data-testid="audit-view" />,
-  CommunicationsView: () => <div data-testid="communications-view" />,
-  ConfigurationView: () => <div data-testid="configuration-view" />,
-  DataView: () => <div data-testid="data-view" />,
-  FunctionsTelemetryView: () => <div data-testid="functions-telemetry-view" />,
-  SystemDiagnosticsView: () => <div data-testid="system-diagnostics-view" />,
-  BackupFilesView: ({ backupType }: { backupType: string }) => (
-    <div data-testid="backup-files-view" data-backup-type={backupType} />
+  AdminWorkspaceLayout: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="admin-workspace-layout">{children}</div>
   ),
-  PatientMasterView: () => <div data-testid="patient-master-view" />,
-  DataMaintenanceView: () => <div data-testid="data-maintenance-view" />,
+  AuditView: () => <div data-testid="audit-view" />,
+  ConfigurationView: () => <div data-testid="configuration-view" />,
+  DataView: ({ initialTabId }: { initialTabId?: string }) => (
+    <div data-testid="data-view" data-initial-tab={initialTabId ?? ''} />
+  ),
+  SystemDiagnosticsView: ({ initialTabId }: { initialTabId?: string }) => (
+    <div data-testid="system-diagnostics-view" data-initial-tab={initialTabId ?? ''} />
+  ),
   RoleManagementView: () => <div data-testid="role-management-view" />,
   ReminderAdminView: () => <div data-testid="reminder-admin-view" />,
+  AuditDocumentsView: () => <div data-testid="audit-documents-view" />,
+  AdmissionAuditView: () => <div data-testid="admission-audit-view" />,
 }));
 
 vi.mock('@/shared/access/operationalAccessPolicy', () => ({
@@ -198,6 +200,7 @@ describe('AppRouter', () => {
       />
     );
 
+    expect(screen.getByTestId('admin-workspace-layout')).toBeInTheDocument();
     expect(screen.getByTestId('section-Diagnóstico del Sistema')).toBeInTheDocument();
     expect(screen.getByTestId('system-diagnostics-view')).toBeInTheDocument();
   });

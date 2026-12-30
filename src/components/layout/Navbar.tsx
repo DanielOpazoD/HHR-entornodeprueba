@@ -3,7 +3,7 @@
  * Refactored to use smaller, specialized sub-components.
  */
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { BellRing, CircleHelp } from 'lucide-react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { reloadMoaHelp } from './navbar/moaHelpRecovery';
@@ -44,14 +44,11 @@ export interface NavbarProps {
   setModule: (mod: ModuleType) => void;
   censusViewMode: ViewMode;
   setCensusViewMode: (mode: ViewMode) => void;
-  onExportCSV: () => void;
-  onImportJSON: (e: React.ChangeEvent<HTMLInputElement>) => void;
   userEmail?: string | null;
   onLogout?: () => void;
   isFirebaseConnected?: boolean;
   hideRuntimeIndicators?: boolean;
   onPrefetchModule?: (mod: ModuleType) => void;
-  onOpenIcu?: () => void;
   renderReminderBadge?: () => React.ReactNode;
 }
 
@@ -60,13 +57,11 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   setModule,
   censusViewMode,
   setCensusViewMode,
-  onImportJSON,
   userEmail,
   onLogout,
   isFirebaseConnected,
   hideRuntimeIndicators = false,
   onPrefetchModule,
-  onOpenIcu,
   renderReminderBadge,
 }) {
   const { currentUser, role, remoteSyncStatus } = useAuth();
@@ -78,7 +73,6 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
   });
   const { success, error: notifyError } = useNotification();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const avatarUrl = userAvatar.profile?.photoURL || null;
   // «Mi cuenta» acts on this one profile, so the photo is never read twice.
   const notifyAvatarChange = async (
@@ -156,24 +150,8 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
       style={{ transform: 'translateZ(0)' }}
     >
       <div className="hhr-navbar-inner w-full mx-auto px-3 sm:px-5 flex flex-nowrap min-w-0 gap-2 sm:gap-4 justify-between items-center">
-        {/* Brand with Dropdown Menu */}
-        <NavbarMenu
-          currentModule={currentModule}
-          setModule={setModule}
-          visibleModules={visibleModules}
-          onPrefetchModule={onPrefetchModule}
-          onOpenIcu={onOpenIcu}
-        />
-        <input
-          id="navbar-import-json-input"
-          name="importJsonFile"
-          aria-label="Importar respaldo JSON o CSV"
-          type="file"
-          ref={fileInputRef}
-          className="hidden"
-          accept=".json,.csv"
-          onChange={onImportJSON}
-        />
+        {/* Brand Home Button */}
+        <NavbarMenu currentModule={currentModule} setModule={handleModuleChange} />
 
         {/* Main Navigation Tabs */}
         <NavbarTabs

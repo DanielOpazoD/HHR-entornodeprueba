@@ -326,16 +326,11 @@ test.describe('Production Preview Bootstrap', () => {
         expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(geometry.bottom);
       }
 
-      // Full hit targets and panels must remain usable, not just their icons.
-      const utility = topBar.getByRole('button', { name: 'Más módulos' });
-      await expect(utility).toBeInViewport({ ratio: 1 });
-      await utility.click();
-      const utilityPanel = page.getByRole('group', { name: 'Módulos adicionales' });
-      await expect(utilityPanel).toBeInViewport({ ratio: 1 });
-      await utilityPanel.getByRole('button', { name: 'Estadísticas' }).focus();
-      await page.keyboard.press('Escape');
-      await expect(utilityPanel).toBeHidden();
-      await expect(utility).toBeFocused();
+      // Full hit targets must remain usable: the unified Administración tab fits cleanly in the top bar.
+      const adminTab = topBar.getByRole('button', { name: 'Administración', exact: true });
+      await expect(adminTab).toBeInViewport({ ratio: 1 });
+      const adminBounds = await adminTab.boundingBox();
+      expect(adminBounds!.y + adminBounds!.height).toBeLessThanOrEqual(geometry.bottom);
 
       if (width >= 768) {
         const save = page.getByTitle('Descargar Excel');
@@ -363,9 +358,7 @@ test.describe('Production Preview Bootstrap', () => {
 
       const moaToggle = topBar.locator('[data-moa-toggle]');
       await expect(moaToggle).toBeInViewport({ ratio: 1 });
-      await utility.click();
       await moaToggle.click();
-      await expect(utilityPanel).toBeHidden();
       await expect(page.getByRole('region', { name: 'Moa', exact: true })).toBeVisible();
       await expect(moaToggle).toBeFocused();
       await page.keyboard.press('Enter');

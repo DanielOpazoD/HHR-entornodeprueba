@@ -10,8 +10,10 @@ import { GlobalErrorBoundary } from '@/components/shared/GlobalErrorBoundary';
 import { SectionErrorBoundary } from '@/components/shared/SectionErrorBoundary';
 import { ViewLoader } from '@/components/ui/ViewLoader';
 import { CensusLoadingState } from '@/components/ui/CensusLoadingState';
+import { AdminWorkspaceLayout } from '@/app-shell/routing/LazyViews';
+import { preloadModuleRoute } from '@/app-shell/routing/moduleRoutePreloader';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
-import type { ModuleType } from '@/constants/navigationConfig';
+import { isAdminWorkspaceModule, type ModuleType } from '@/constants/navigationConfig';
 import {
   type AppRouterShellState,
   resolveAppRouterContext,
@@ -29,7 +31,8 @@ interface AppRouterProps {
 
 /**
  * Routes to the appropriate view based on currentModule.
- * Wraps all views with ErrorBoundary and Suspense for lazy loading.
+ * Wraps administrative & management modules inside the unified AdminWorkspaceLayout while
+ * keeping clinical modules (Censo, CUDYR, Entrega Enfermería, Documentos para auditoría) standalone.
  */
 export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
   const { selectedDay, selectedMonth, currentDateString, role, onOpenCensusDate } = shell;
@@ -48,28 +51,48 @@ export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
   const coreRoute = resolveCoreModuleRoute(currentModule);
   const simpleRoute = resolveSimpleModuleRoute({ currentModule, role, visibleModules });
 
+  const content = (
+    <>
+      {coreRoute && (
+        <SectionErrorBoundary sectionName={coreRoute.sectionName}>
+          {coreRoute.render({
+            ui,
+            selectedDay,
+            selectedMonth,
+            currentDateString,
+            onOpenCensusDate,
+            resolveReadOnly,
+            censusAccessProfile,
+            canOpenMedicalHandoff: visibleModules.includes('MEDICAL_HANDOFF'),
+          })}
+        </SectionErrorBoundary>
+      )}
+      {simpleRoute ? (
+        <SectionErrorBoundary sectionName={simpleRoute.sectionName}>
+          {simpleRoute.render()}
+        </SectionErrorBoundary>
+      ) : null}
+    </>
+  );
+
+  const hasRenderableRoute = Boolean(coreRoute || simpleRoute);
+  const renderInAdminWorkspace = hasRenderableRoute && isAdminWorkspaceModule(currentModule);
+
   return (
     <GlobalErrorBoundary>
       <Suspense fallback={currentModule === 'CENSUS' ? <CensusLoadingState /> : <ViewLoader />}>
-        {coreRoute && (
-          <SectionErrorBoundary sectionName={coreRoute.sectionName}>
-            {coreRoute.render({
-              ui,
-              selectedDay,
-              selectedMonth,
-              currentDateString,
-              onOpenCensusDate,
-              resolveReadOnly,
-              censusAccessProfile,
-              canOpenMedicalHandoff: visibleModules.includes('MEDICAL_HANDOFF'),
-            })}
-          </SectionErrorBoundary>
+        {renderInAdminWorkspace ? (
+          <AdminWorkspaceLayout
+            currentModule={currentModule}
+            visibleModules={visibleModules}
+            onSelectModule={ui.setCurrentModule}
+            onPrefetchModule={preloadModuleRoute}
+          >
+            <Suspense fallback={<ViewLoader />}>{content}</Suspense>
+          </AdminWorkspaceLayout>
+        ) : (
+          content
         )}
-        {simpleRoute ? (
-          <SectionErrorBoundary sectionName={simpleRoute.sectionName}>
-            {simpleRoute.render()}
-          </SectionErrorBoundary>
-        ) : null}
       </Suspense>
     </GlobalErrorBoundary>
   );

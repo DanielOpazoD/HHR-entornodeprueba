@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * NavbarTabs Component Tests
- * Tests for the extracted navigation tabs component.
+ * Tests for clinical tabs + single admin workspace entry (no utility dropdown).
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -9,9 +9,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { NavbarTabs } from '@/components/layout/NavbarTabs';
 import { ModuleType } from '@/constants/navigationConfig';
 
+let mockRole = 'admin';
+
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({
-    role: 'admin',
+    role: mockRole,
     currentUser: { email: 'admin@test.com' },
     signOut: vi.fn(),
     isFirebaseConnected: true,
@@ -28,7 +30,9 @@ describe('NavbarTabs', () => {
       'CUDYR',
       'NURSING_HANDOFF',
       'MEDICAL_HANDOFF',
-      'BACKUP_FILES',
+      'AUDIT',
+      'CONFIGURATION',
+      'AUDIT_DOCUMENTS',
     ] as const,
     censusViewMode: 'REGISTER' as const,
     setCensusViewMode: vi.fn(),
@@ -36,64 +40,67 @@ describe('NavbarTabs', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRole = 'admin';
   });
 
-  it('renders visible main tabs', () => {
+  it('renders clinical tabs and the single Administración entry for admin without a Más dropdown', () => {
     render(<NavbarTabs {...defaultProps} />);
 
     expect(screen.getByText('Censo Diario')).toBeInTheDocument();
     expect(screen.getByText('Entrega Turno Enfermería')).toBeInTheDocument();
-    expect(screen.queryByText('Entrega Turno Médicos')).not.toBeInTheDocument();
+    expect(screen.getByText('Administración')).toBeInTheDocument();
+    expect(screen.queryByTitle('Más módulos')).not.toBeInTheDocument();
   });
 
-  it('shows utility modules in dropdown', () => {
-    render(<NavbarTabs {...defaultProps} />);
-
-    // Open dropdown
-    const menuBtn = screen.getByTitle('Más módulos');
-    fireEvent.click(menuBtn);
-
-    expect(screen.getByText('Estadísticas')).toBeInTheDocument();
-  });
-
-  it('renders utility dropdown outside the scrollable tabs container so it is not clipped', () => {
-    render(<NavbarTabs {...defaultProps} />);
-
-    fireEvent.click(screen.getByTitle('Más módulos'));
-
-    expect(screen.getByText('Estadísticas').closest('.overflow-x-auto')).toBeNull();
-    expect(screen.queryByText('Archivos')).not.toBeInTheDocument();
-  });
-
-  it('does not render hidden tabs', () => {
-    render(<NavbarTabs {...defaultProps} visibleModules={['CENSUS']} />);
+  it('hides Administración for non-admin clinical roles', () => {
+    mockRole = 'nurse_hospital';
+    render(
+      <NavbarTabs
+        {...defaultProps}
+        visibleModules={['CENSUS', 'CUDYR', 'NURSING_HANDOFF', 'AUDIT_DOCUMENTS']}
+      />
+    );
 
     expect(screen.getByText('Censo Diario')).toBeInTheDocument();
-    expect(screen.queryByText('CUDYR')).not.toBeInTheDocument();
+    expect(screen.getByText('Entrega Turno Enfermería')).toBeInTheDocument();
+    expect(screen.queryByText('Administración')).not.toBeInTheDocument();
   });
 
-  it('calls onModuleChange when tab is clicked', () => {
-    render(<NavbarTabs {...defaultProps} />);
+  it('opens the unified administrative workspace on click and highlights across all admin modules', () => {
+    const { rerender } = render(<NavbarTabs {...defaultProps} />);
 
-    fireEvent.click(screen.getByTitle('Más módulos'));
-    fireEvent.click(screen.getByText('Estadísticas'));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Administración' }));
     expect(defaultProps.onModuleChange).toHaveBeenCalledWith('ANALYTICS');
-    expect(defaultProps.setCensusViewMode).not.toHaveBeenCalled();
+
+    for (const mod of ['ANALYTICS', 'AUDIT', 'CONFIGURATION', 'DATA', 'DIAGNOSTICS'] as const) {
+      rerender(<NavbarTabs {...defaultProps} currentModule={mod} />);
+      expect(screen.getByRole('button', { name: 'Administración' }).className).toContain(
+        'bg-white/[0.16]'
+      );
+      expect(screen.getByRole('button', { name: 'Censo Diario' }).className).not.toContain(
+        'bg-white/[0.16]'
+      );
+    }
   });
 
-  it('changes to a clinical handoff module when clicking a clinical tab', () => {
-    render(<NavbarTabs {...defaultProps} />);
+  it('maps CUDYR and AUDIT_DOCUMENTS to Censo Diario as active tab', () => {
+    const { rerender } = render(<NavbarTabs {...defaultProps} currentModule="CUDYR" />);
+    expect(screen.getByRole('button', { name: 'Censo Diario' }).className).toContain(
+      'bg-white/[0.16]'
+    );
+    expect(screen.getByRole('button', { name: 'Administración' }).className).not.toContain(
+      'bg-white/[0.16]'
+    );
 
-    fireEvent.click(screen.getByText('Entrega Turno Enfermería'));
-
-    expect(defaultProps.onModuleChange).toHaveBeenCalledWith('NURSING_HANDOFF');
-    expect(defaultProps.setCensusViewMode).not.toHaveBeenCalled();
+    rerender(<NavbarTabs {...defaultProps} currentModule="AUDIT_DOCUMENTS" />);
+    expect(screen.getByRole('button', { name: 'Censo Diario' }).className).toContain(
+      'bg-white/[0.16]'
+    );
   });
 
   it('reapplies register mode when clicking the main census tab', () => {
     render(
-      <NavbarTabs {...defaultProps} currentModule="MEDICAL_HANDOFF" censusViewMode="REGISTER" />
+      <NavbarTabs {...defaultProps} currentModule="NURSING_HANDOFF" censusViewMode="REGISTER" />
     );
 
     fireEvent.click(screen.getByText('Censo Diario'));
@@ -102,69 +109,15 @@ describe('NavbarTabs', () => {
     expect(defaultProps.setCensusViewMode).toHaveBeenCalledWith('REGISTER');
   });
 
-  it('applies active style to current module and handles CUDYR alias', () => {
-    const { rerender } = render(<NavbarTabs {...defaultProps} currentModule="CENSUS" />);
-    const censusButton = screen.getByText('Censo Diario').closest('button');
-    expect(censusButton?.className).toContain('bg-white/[0.16]');
-
-    // CUDYR belongs to Census and must not simultaneously highlight the "Más" utility menu.
-    rerender(<NavbarTabs {...defaultProps} currentModule="CUDYR" />);
-    const nursingButton = screen.getByText('Entrega Turno Enfermería').closest('button');
-    expect(nursingButton?.className).not.toContain('bg-white/[0.16]');
-    expect(screen.getByText('Censo Diario').closest('button')?.className).toContain(
-      'bg-white/[0.16]'
-    );
-    expect(screen.getByTestId('navbar-utility-menu-button').className).not.toContain(
-      'bg-white/[0.16]'
-    );
-  });
-
-  it('navigates to the standalone analytics module from any current module', () => {
-    render(<NavbarTabs {...defaultProps} currentModule="NURSING_HANDOFF" />);
-
-    fireEvent.click(screen.getByTitle('Más módulos'));
-    fireEvent.click(screen.getByText('Estadísticas'));
-
-    expect(defaultProps.onModuleChange).toHaveBeenCalledWith('ANALYTICS');
-    expect(defaultProps.setCensusViewMode).not.toHaveBeenCalled();
-  });
-
-  it('closes utility menu on outside click', () => {
-    render(<NavbarTabs {...defaultProps} />);
-
-    const menuBtn = screen.getByTitle('Más módulos');
-    fireEvent.click(menuBtn);
-    expect(screen.getByText('Estadísticas')).toBeVisible();
-
-    // Click outside
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByText('Estadísticas')).not.toBeInTheDocument();
-  });
-
-  it('shows active utility menu state', () => {
-    const { rerender } = render(
-      <NavbarTabs
-        {...defaultProps}
-        visibleModules={[...defaultProps.visibleModules, 'AUDIT_DOCUMENTS']}
-        currentModule="AUDIT_DOCUMENTS"
-      />
-    );
-    const menuBtn = screen.getByTitle('Más módulos');
-    expect(menuBtn.className).toContain('bg-white/[0.16]');
-
-    rerender(<NavbarTabs {...defaultProps} currentModule="ANALYTICS" />);
-    expect(menuBtn.className).toContain('bg-white/[0.16]');
-  });
-
-  it('triggers onPrefetchModule on pointerEnter and focus for clinical tabs and utility items', () => {
+  it('prefetches module routes on pointerEnter and focus', () => {
     const onPrefetchModule = vi.fn();
     render(<NavbarTabs {...defaultProps} onPrefetchModule={onPrefetchModule} />);
 
     fireEvent.pointerEnter(screen.getByText('Entrega Turno Enfermería'));
     expect(onPrefetchModule).toHaveBeenCalledWith('NURSING_HANDOFF');
 
-    fireEvent.click(screen.getByTitle('Más módulos'));
-    fireEvent.focus(screen.getByText('Estadísticas'));
+    fireEvent.focus(screen.getByText('Administración'));
     expect(onPrefetchModule).toHaveBeenCalledWith('ANALYTICS');
+    expect(onPrefetchModule).toHaveBeenCalledWith('CONFIGURATION');
   });
 });

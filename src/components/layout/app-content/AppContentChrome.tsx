@@ -88,7 +88,6 @@ export const AppContentChrome: React.FC<AppContentChromeProps> = ({
       <Navbar
         {...navbarProps}
         onPrefetchModule={onPrefetchModule}
-        onOpenIcu={onOpenIcu}
         renderReminderBadge={renderReminderBadge}
       />
 

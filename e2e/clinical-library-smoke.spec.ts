@@ -234,12 +234,12 @@ test.describe('Clinical library (preview build)', () => {
     expect(printedHtml).toContain('Fecha de ingreso a Hospital Hanga Roa');
     expect(printedHtml).toContain('29-03-2026');
 
-    // Minimizar la carátula y abrir UCI debe dejar clickeable el dock flotante sobre el panel UCI.
+    // Minimizar la carátula y abrir UCI desde «⋯» debe dejar clickeable el dock flotante sobre el panel UCI.
     await drawer.getByTestId('clinical-library-minimize').click();
     const dock = page.getByTestId('clinical-library-minimized-dock');
     await expect(dock).toBeVisible();
-    const brandTrigger = page.getByTestId('navbar-brand-trigger');
-    await brandTrigger.click();
+    const optionsTrigger = page.getByRole('button', { name: 'Más opciones del censo' });
+    await optionsTrigger.click();
     await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
     const icuDrawer = page.getByTestId('clinical-icu-drawer');
     await expect(icuDrawer).toBeVisible();
@@ -254,8 +254,8 @@ test.describe('Clinical library (preview build)', () => {
     await expect(drawer).toHaveCount(0);
     await expect(trigger).toBeFocused();
 
-    // Calculadoras y apoyo UCI se abren de forma independiente desde el menú del logo Hospital Hanga Roa.
-    await brandTrigger.click();
+    // Calculadoras y apoyo UCI se abren de forma independiente desde el menú «⋯» del censo.
+    await optionsTrigger.click();
     await page.getByRole('button', { name: 'Calculadoras y apoyo UCI' }).click();
     await expect(icuDrawer).toBeVisible();
     await expect(icuDrawer.getByRole('searchbox')).toHaveCount(0);
@@ -307,7 +307,7 @@ test.describe('Clinical library (preview build)', () => {
     await expect(icuDrawer.getByTestId('library-tool-scores')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(icuDrawer).toHaveCount(0);
-    await expect(brandTrigger).toBeFocused();
+    await expect(optionsTrigger).toBeFocused();
 
     // Pantalla angosta: el botón conserva su nombre y el panel ocupa el ancho útil.
     await page.setViewportSize({ width: 375, height: 812 });

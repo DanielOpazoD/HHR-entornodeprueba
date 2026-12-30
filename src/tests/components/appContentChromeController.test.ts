@@ -298,8 +298,6 @@ describe('appContentChromeController', () => {
       setModule: ui.setCurrentModule,
       censusViewMode: 'REGISTER',
       setCensusViewMode: ui.setCensusViewMode,
-      onExportCSV: runtime.fileOps.handleExportCSV,
-      onImportJSON: runtime.fileOps.handleImportJSON,
       userEmail: 'admin@hospital.cl',
       onLogout: runtime.auth.signOut,
       isFirebaseConnected: true,

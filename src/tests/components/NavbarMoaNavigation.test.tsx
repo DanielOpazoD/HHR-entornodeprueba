@@ -10,7 +10,7 @@ vi.mock('@/context/AuthContext', () => ({
 const props = {
   currentModule: 'CENSUS' as const,
   onModuleChange: vi.fn(),
-  visibleModules: ['CENSUS', 'ANALYTICS', 'NURSING_HANDOFF', 'BACKUP_FILES'] as const,
+  visibleModules: ['CENSUS', 'ANALYTICS', 'NURSING_HANDOFF', 'CONFIGURATION'] as const,
   censusViewMode: 'REGISTER' as const,
   setCensusViewMode: vi.fn(),
 };
@@ -30,65 +30,25 @@ describe('Navbar B1 disclosure and selection', () => {
     expect(nursing).not.toHaveAttribute('aria-current');
   });
 
-  it('links the expanded utility trigger to its panel', () => {
-    render(<NavbarTabs {...props} />);
-    const trigger = screen.getByRole('button', { name: 'Más módulos' });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(trigger).toHaveAttribute('aria-controls', screen.getByTestId('navbar-utility-menu').id);
-  });
-
-  it('restores focus on Escape from a utility item', () => {
-    render(<NavbarTabs {...props} />);
-    const trigger = screen.getByRole('button', { name: 'Más módulos' });
-    fireEvent.click(trigger);
-    const item = screen.getByRole('button', { name: 'Estadísticas' });
-    item.focus();
-    fireEvent.keyDown(item, { key: 'Escape' });
-    expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  });
-
-  it('does not expose utilities outside the supplied authorized modules', () => {
-    render(<NavbarTabs {...props} visibleModules={['CENSUS']} />);
-    expect(screen.getByRole('button', { name: 'Censo Diario' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Más módulos' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Entrega Turno Enfermería' })).toBeNull();
-  });
-
-  it('keeps navigation actions distinct from help or new persistence actions', () => {
-    render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Estadísticas' }));
-    expect(props.onModuleChange).toHaveBeenCalledTimes(1);
-    expect(props.onModuleChange).toHaveBeenCalledWith('ANALYTICS');
-    expect(props.setCensusViewMode).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Más módulos' })).toHaveFocus();
-  });
-
-  it('closes an old disclosure when the external module changes', () => {
-    const { rerender } = render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
-    rerender(<NavbarTabs {...props} currentModule="ANALYTICS" />);
-    expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-  });
-
-  it('does not reopen a stale menu after authorized modules disappear and return', () => {
-    const { rerender } = render(<NavbarTabs {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Más módulos' }));
-    rerender(<NavbarTabs {...props} visibleModules={['CENSUS']} />);
-    expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    rerender(<NavbarTabs {...props} />);
-    expect(screen.queryByTestId('navbar-utility-menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Más módulos' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
+  it('announces Administración as active for any unified admin workspace module', () => {
+    render(<NavbarTabs {...props} currentModule="CONFIGURATION" />);
+    expect(screen.getByRole('button', { name: 'Administración' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('button', { name: 'Censo Diario' })).not.toHaveAttribute(
+      'aria-current'
     );
   });
 
-  it('does not steal focus from a directly selected clinical tab', () => {
+  it('does not expose unauthorized tabs outside supplied modules', () => {
+    render(<NavbarTabs {...props} visibleModules={['CENSUS']} />);
+    expect(screen.getByRole('button', { name: 'Censo Diario' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Entrega Turno Enfermería' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Administración' })).toBeNull();
+  });
+
+  it('does not steal focus from a directly selected tab', () => {
     render(<NavbarTabs {...props} />);
     const nursing = screen.getByRole('button', { name: 'Entrega Turno Enfermería' });
     nursing.focus();

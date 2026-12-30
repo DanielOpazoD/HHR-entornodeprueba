@@ -1,13 +1,4 @@
-import {
-  LayoutList,
-  MessageSquare,
-  FileDown,
-  BarChart3,
-  Settings,
-  Activity,
-  Database,
-  LucideIcon,
-} from 'lucide-react';
+import { LayoutList, MessageSquare, SlidersHorizontal, LucideIcon } from 'lucide-react';
 
 export type ModuleType =
   | 'CENSUS'
@@ -39,11 +30,35 @@ export interface NavItemConfig {
   actionType: NavActionType;
   isUtility?: boolean;
   isSystem?: boolean;
+  isAdminWorkspace?: boolean;
   requiredModule?: ModuleType; // Checked against visibleModules from permissions.ts
   adminOnly?: boolean;
   excludeFromRoles?: string[];
   censusMode?: 'REGISTER' | 'ANALYTICS';
 }
+
+/**
+ * Modules belonging to the unified administrative & management workspace («Gestión y Administración»).
+ * Clinical modules (CENSUS, CUDYR, NURSING_HANDOFF, AUDIT_DOCUMENTS) stay outside it.
+ */
+export const ADMIN_WORKSPACE_MODULES: ReadonlySet<ModuleType> = new Set([
+  'ANALYTICS',
+  'ADMISSION_AUDIT',
+  'REMINDERS',
+  'COMMUNICATIONS',
+  'AUDIT',
+  'DIAGNOSTICS',
+  'FUNCTIONS_TELEMETRY',
+  'CONFIGURATION',
+  'ROLE_MANAGEMENT',
+  'DATA',
+  'DATA_MAINTENANCE',
+  'BACKUP_FILES',
+  'PATIENT_MASTER_INDEX',
+]);
+
+export const isAdminWorkspaceModule = (module: ModuleType): boolean =>
+  ADMIN_WORKSPACE_MODULES.has(module);
 
 export const NAVIGATION_CONFIG: NavItemConfig[] = [
   // --- Main Clinical Tabs (NavbarTabs) ---
@@ -56,7 +71,6 @@ export const NAVIGATION_CONFIG: NavItemConfig[] = [
     censusMode: 'REGISTER',
     requiredModule: 'CENSUS',
   },
-
   {
     id: 'nursing-handoff',
     label: 'Entrega Turno Enfermería',
@@ -65,72 +79,14 @@ export const NAVIGATION_CONFIG: NavItemConfig[] = [
     actionType: 'MODULE_CHANGE',
     requiredModule: 'NURSING_HANDOFF',
   },
-  // --- Utility Dropdown Items (NavbarTabs Dropdown) ---
+  // --- Single Admin & Management Workspace Entry (admin only) ---
   {
-    id: 'analytics',
-    label: 'Estadísticas',
-    icon: BarChart3,
+    id: 'admin-workspace',
+    label: 'Administración',
+    icon: SlidersHorizontal,
     module: 'ANALYTICS',
     actionType: 'MODULE_CHANGE',
-    isUtility: true,
-    adminOnly: true,
-    requiredModule: 'ANALYTICS',
-  },
-  {
-    id: 'admission-audit',
-    label: 'Ingresos médicos',
-    icon: FileDown,
-    module: 'ADMISSION_AUDIT',
-    actionType: 'MODULE_CHANGE',
-    isUtility: true,
-    adminOnly: true,
-    requiredModule: 'ADMISSION_AUDIT',
-  },
-  {
-    id: 'audit-documents',
-    label: 'Documentos para auditoría',
-    icon: FileDown,
-    module: 'AUDIT_DOCUMENTS',
-    actionType: 'MODULE_CHANGE',
-    isUtility: true,
-    requiredModule: 'AUDIT_DOCUMENTS',
-  },
-
-  // --- System / Brand Menu Items (NavbarMenu) ---
-  {
-    id: 'data',
-    label: 'Datos',
-    icon: Database,
-    module: 'DATA',
-    actionType: 'MODULE_CHANGE',
-    isSystem: true,
-    adminOnly: true,
-  },
-  {
-    id: 'configuration',
-    label: 'Configuración',
-    icon: Settings,
-    module: 'CONFIGURATION',
-    actionType: 'MODULE_CHANGE',
-    isSystem: true,
-    adminOnly: true,
-  },
-  {
-    id: 'diagnostics',
-    label: 'Observabilidad',
-    icon: Activity,
-    module: 'DIAGNOSTICS',
-    actionType: 'MODULE_CHANGE',
-    isSystem: true,
-    adminOnly: true,
-  },
-  {
-    id: 'communications',
-    label: 'Comunicación',
-    icon: MessageSquare,
-    module: 'COMMUNICATIONS',
-    actionType: 'MODULE_CHANGE',
-    isSystem: true,
+    isAdminWorkspace: true,
     adminOnly: true,
   },
 ];

@@ -7,16 +7,12 @@ import {
   AdmissionAuditView,
   AuditDocumentsView,
   AuditView,
-  BackupFilesView,
   CensusView,
-  CommunicationsView,
   ConfigurationView,
   CudyrView,
-  DataMaintenanceView,
   DataView,
-  FunctionsTelemetryView,
   HandoffView,
-  PatientMasterView,
+  PrescriptionAdminView,
   ReminderAdminView,
   RoleManagementView,
   SystemDiagnosticsView,
@@ -76,12 +72,14 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
   {
     module: 'FUNCTIONS_TELEMETRY',
     sectionName: 'Telemetría de Servicios',
-    render: () => <FunctionsTelemetryView />,
+    render: () => <SystemDiagnosticsView initialTabId="SERVICES" />,
   },
   {
     module: 'CONFIGURATION',
     sectionName: 'Configuración',
-    render: () => <ConfigurationView />,
+    render: () => (
+      <ConfigurationView prescriptionsConfigContent={<PrescriptionAdminView embedded />} />
+    ),
   },
   {
     module: 'DATA',
@@ -90,8 +88,8 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
   },
   {
     module: 'COMMUNICATIONS',
-    sectionName: 'Comunicación',
-    render: () => <CommunicationsView />,
+    sectionName: 'Avisos al Personal',
+    render: () => <ReminderAdminView />,
   },
   {
     module: 'DIAGNOSTICS',
@@ -101,17 +99,17 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
   {
     module: 'BACKUP_FILES',
     sectionName: 'Respaldos',
-    render: () => <BackupFilesView backupType="handoff" />,
+    render: () => <DataView initialTabId="BACKUPS" />,
   },
   {
     module: 'PATIENT_MASTER_INDEX',
     sectionName: 'Base de Pacientes',
-    render: () => <PatientMasterView />,
+    render: () => <DataView initialTabId="PATIENTS" />,
   },
   {
     module: 'DATA_MAINTENANCE',
     sectionName: 'Mantenimiento de Datos',
-    render: () => <DataMaintenanceView />,
+    render: () => <DataView initialTabId="MAINTENANCE" />,
   },
   {
     module: 'ROLE_MANAGEMENT',

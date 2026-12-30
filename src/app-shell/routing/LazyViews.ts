@@ -49,6 +49,12 @@ export const HandoffView = lazyWithRetry(() =>
 );
 
 // Admin modules
+export const AdminWorkspaceLayout = lazyWithRetry(() =>
+  import('@/features/admin').then(module => ({
+    default: module.AdminWorkspaceLayout,
+  }))
+);
+
 export const AuditView = lazyWithRetry(() =>
   import('@/features/admin').then(module => ({
     default: module.AuditView,
@@ -70,12 +76,6 @@ export const ConfigurationView = lazyWithRetry(() =>
 export const DataView = lazyWithRetry(() =>
   import('@/features/admin').then(module => ({
     default: module.DataView,
-  }))
-);
-
-export const CommunicationsView = lazyWithRetry(() =>
-  import('@/features/admin').then(module => ({
-    default: module.CommunicationsView,
   }))
 );
 
