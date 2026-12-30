@@ -11,18 +11,25 @@ import { useNotification } from '@/context/UIContext';
 export const CensusNursingScalesSetting: React.FC = () => {
   const { config, setNursingScalesVisible } = useTableConfig();
   const { notify } = useNotification();
+  const [saving, setSaving] = React.useState(false);
   const visible = config.nursingScalesVisible !== false;
-  const setVisible = (nursingScalesVisible: boolean) => {
-    const persist = setNursingScalesVisible
-      ? setNursingScalesVisible(nursingScalesVisible)
-      : saveTableConfig({ ...config, nursingScalesVisible });
-    return persist.catch(() =>
+  const setVisible = async (nursingScalesVisible: boolean) => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const persist = setNursingScalesVisible
+        ? setNursingScalesVisible(nursingScalesVisible)
+        : saveTableConfig({ ...config, nursingScalesVisible });
+      await persist;
+    } catch {
       notify({
         type: 'error',
         title: 'No se guardó el cambio',
         message: 'Revisa la conexión y vuelve a intentarlo.',
-      })
-    );
+      });
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
@@ -42,8 +49,9 @@ export const CensusNursingScalesSetting: React.FC = () => {
       </div>
       <button
         type="button"
+        disabled={saving}
         onClick={() => void setVisible(!visible)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-60 ${
           visible ? 'bg-teal-700' : 'bg-slate-300'
         }`}
         aria-pressed={visible}

@@ -245,4 +245,104 @@ describe('TableConfigProvider', () => {
       save.mockRestore();
     }
   });
+
+  it('applies reloaded remote settings after saving scales outside edit mode and reconnecting', async () => {
+    let remoteSyncStatus: 'ready' | 'local_only' = 'ready';
+    mockUseAuth.mockImplementation(() => ({ remoteSyncStatus }));
+    const initial = { ...getDefaultConfig(), nursingScalesVisible: true };
+    const reconnected = {
+      ...getDefaultConfig(),
+      columns: { ...DEFAULT_COLUMN_WIDTHS, name: 175 },
+      nursingScalesVisible: true,
+    };
+    const load = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(reconnected);
+    const save = vi.spyOn(tableConfigService, 'saveTableConfig').mockResolvedValue(undefined);
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, rerender, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.setNursingScalesVisible?.(false);
+      });
+      expect(result.current.config.nursingScalesVisible).toBe(false);
+
+      // Connection drops and returns while edit mode remains off.
+      remoteSyncStatus = 'local_only';
+      rerender();
+      remoteSyncStatus = 'ready';
+      rerender();
+
+      await waitFor(() => expect(result.current.config.columns.name).toBe(175));
+      expect(result.current.config.nursingScalesVisible).toBe(true);
+    } finally {
+      unmount();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
+
+  it('rolls back to the last confirmed nursingScalesVisible when two rapid overlapping saves both fail', async () => {
+    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    const load = vi
+      .spyOn(tableConfigService, 'loadTableConfig')
+      .mockResolvedValue({ ...getDefaultConfig(), nursingScalesVisible: true });
+    let rejectFirst!: (reason: Error) => void;
+    let rejectSecond!: (reason: Error) => void;
+    const save = vi
+      .spyOn(tableConfigService, 'saveTableConfig')
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectFirst = reject;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectSecond = reject;
+          })
+      );
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TableConfigProvider>{children}</TableConfigProvider>
+    );
+    const { result, unmount } = renderHook(() => useTableConfig(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.config.nursingScalesVisible).toBe(true);
+
+      let firstPromise!: Promise<void>;
+      let secondPromise!: Promise<void>;
+      act(() => {
+        firstPromise = result.current.setNursingScalesVisible!(false);
+      });
+      act(() => {
+        secondPromise = result.current.setNursingScalesVisible!(true);
+      });
+
+      const firstAssertion = expect(firstPromise).rejects.toThrow('first-failed');
+      const secondAssertion = expect(secondPromise).rejects.toThrow('second-failed');
+
+      await act(async () => {
+        rejectFirst(new Error('first-failed'));
+        await firstAssertion;
+      });
+      await act(async () => {
+        rejectSecond(new Error('second-failed'));
+        await secondAssertion;
+      });
+
+      // Must roll back to the confirmed `true`, never the first failed click's unsaved `false`.
+      expect(result.current.config.nursingScalesVisible).toBe(true);
+    } finally {
+      unmount();
+      load.mockRestore();
+      save.mockRestore();
+    }
+  });
 });

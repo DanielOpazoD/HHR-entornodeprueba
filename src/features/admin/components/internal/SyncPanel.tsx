@@ -80,7 +80,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               onClick={onRunAnalysis}
               className="w-full text-xs font-medium text-slate-500 underline transition-colors hover:text-teal-700"
             >
-              Repetir análisis
+              Repetir Análisis
             </button>
           </div>
         )}
@@ -111,7 +111,7 @@ export const SyncPanel: React.FC<SyncPanelProps> = ({
               <RefreshCw className="animate-spin" size={14} /> Sincronizando…
             </>
           ) : (
-            <>Sincronizar maestro {analysis ? `(${ready})` : ''}</>
+            <>Sincronizar Maestro {analysis ? `(${ready})` : ''}</>
           )}
         </button>
 

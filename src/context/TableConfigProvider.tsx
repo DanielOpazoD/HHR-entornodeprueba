@@ -35,9 +35,15 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const remoteEnabled = remoteSyncStatus === 'ready' && !remoteTableConfigDisabled;
   const localUpdateRef = useRef(false);
+  const isSubscribedRef = useRef(false);
+  const confirmedNursingScalesRef = useRef<boolean | undefined>(config.nursingScalesVisible);
+  const scalesRequestIdRef = useRef(0);
+
   const receiveConfig = useCallback((next: TableConfig) => {
-    if (!localUpdateRef.current)
+    if (!localUpdateRef.current) {
+      confirmedNursingScalesRef.current = next.nursingScalesVisible;
       setView(current => (current.pending ? current : { config: next, pending: false }));
+    }
     localUpdateRef.current = false;
     setHasRemoteConfigSnapshot(true);
   }, []);
@@ -63,19 +69,31 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   useEffect(() => {
     if (!remoteEnabled || !isEditMode) return;
-    return subscribeToTableConfig(receiveConfig);
+    isSubscribedRef.current = true;
+    const unsubscribe = subscribeToTableConfig(receiveConfig);
+    return () => {
+      isSubscribedRef.current = false;
+      localUpdateRef.current = false;
+      unsubscribe();
+    };
   }, [remoteEnabled, isEditMode, receiveConfig]);
 
   // Only debounce committed edits. Reset, import and unmount cancel an older resize.
   useEffect(() => {
     if (!pending) return;
     const timer = setTimeout(() => {
-      localUpdateRef.current = true;
+      if (isSubscribedRef.current) {
+        localUpdateRef.current = true;
+      }
       setView(current => (current.config === config ? { config, pending: false } : current));
-      saveTableConfig(config).catch(error => {
-        localUpdateRef.current = false;
-        tableConfigLogger.error('Failed to persist table config from debounce', error);
-      });
+      saveTableConfig(config)
+        .then(() => {
+          confirmedNursingScalesRef.current = config.nursingScalesVisible;
+        })
+        .catch(error => {
+          localUpdateRef.current = false;
+          tableConfigLogger.error('Failed to persist table config from debounce', error);
+        });
     }, 500);
     return () => clearTimeout(timer);
   }, [config, pending]);
@@ -108,17 +126,26 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const setNursingScalesVisible = useCallback(
     async (visible: boolean): Promise<void> => {
-      const previousConfig = config;
+      const requestId = ++scalesRequestIdRef.current;
       const nextConfig: TableConfig = { ...config, nursingScalesVisible: visible };
-      localUpdateRef.current = true;
+      if (isSubscribedRef.current) {
+        localUpdateRef.current = true;
+      }
       setView({ config: nextConfig, pending: false });
       try {
         await saveTableConfig(nextConfig);
+        if (requestId === scalesRequestIdRef.current) {
+          confirmedNursingScalesRef.current = visible;
+        }
       } catch (error) {
         localUpdateRef.current = false;
-        setView(current =>
-          current.config === nextConfig ? { config: previousConfig, pending: false } : current
-        );
+        if (requestId === scalesRequestIdRef.current) {
+          const confirmedVisible = confirmedNursingScalesRef.current;
+          setView(current => ({
+            config: { ...current.config, nursingScalesVisible: confirmedVisible },
+            pending: false,
+          }));
+        }
         tableConfigLogger.error('Failed to persist nursing scales visibility', error);
         throw error;
       }
@@ -134,9 +161,13 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ? { ...defaults, nursingScalesVisible: config.nursingScalesVisible }
         : defaults;
     setView({ config: newConfig, pending: false });
-    saveTableConfig(newConfig).catch(error => {
-      tableConfigLogger.error('Failed to reset table config to defaults', error);
-    });
+    saveTableConfig(newConfig)
+      .then(() => {
+        confirmedNursingScalesRef.current = newConfig.nursingScalesVisible;
+      })
+      .catch(error => {
+        tableConfigLogger.error('Failed to reset table config to defaults', error);
+      });
   }, [config.nursingScalesVisible]);
 
   const exportConfig = useCallback(() => {
@@ -159,6 +190,7 @@ export const TableConfigProvider: React.FC<{ children: React.ReactNode }> = ({ c
             : importedConfig;
         setView({ config: mergedConfig, pending: false });
         await saveTableConfig(mergedConfig);
+        confirmedNursingScalesRef.current = mergedConfig.nursingScalesVisible;
       } catch (error) {
         tableConfigLogger.error('Failed to import config', error);
         throw error;
