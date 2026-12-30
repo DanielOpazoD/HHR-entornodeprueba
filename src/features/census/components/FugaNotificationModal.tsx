@@ -92,7 +92,9 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
   const handleRequestClose = useCallback(() => {
     if (isSending || confirmingCloseRef.current) return;
     if (!isDirty) {
-      setMinimized(false);
+      if (!isControlled) {
+        setUncontrolledMinimized(false);
+      }
       onClose();
       return;
     }
@@ -115,7 +117,7 @@ export const FugaNotificationModal: React.FC<FugaNotificationModalProps> = ({
       .finally(() => {
         confirmingCloseRef.current = false;
       });
-  }, [confirm, isDirty, isSending, onClose, setMinimized]);
+  }, [confirm, isControlled, isDirty, isSending, onClose, setMinimized]);
 
   return (
     <>
