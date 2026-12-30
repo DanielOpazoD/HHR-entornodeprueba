@@ -229,7 +229,10 @@ const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<
 
 const updateRegisteredServiceWorkers = async (
   expectedVersion?: string,
-  { forceTeardownOnFailure = false }: { forceTeardownOnFailure?: boolean } = {}
+  {
+    forceTeardownOnFailure = false,
+    canTeardown = () => true,
+  }: { forceTeardownOnFailure?: boolean; canTeardown?: () => boolean } = {}
 ): Promise<boolean> => {
   try {
     const registrations = await getServiceWorkerRegistrations();
@@ -239,6 +242,9 @@ const updateRegisteredServiceWorkers = async (
       return true;
     }
     if (allReady || forceTeardownOnFailure) {
+      if (!canTeardown()) {
+        return false;
+      }
       bootstrapRecoveryLogger.warn(
         'Precached app shell remained stale after service worker update; clearing stale shell'
       );
@@ -249,7 +255,7 @@ const updateRegisteredServiceWorkers = async (
     return false;
   } catch (error) {
     bootstrapRecoveryLogger.warn('Service worker delta update check skipped', error);
-    if (forceTeardownOnFailure) {
+    if (forceTeardownOnFailure && canTeardown()) {
       await clearAppShellCaches().catch(() => undefined);
       await unregisterServiceWorkers(() => true).catch(() => undefined);
       return true;
@@ -341,7 +347,7 @@ const performRecoveryReload = async (
   // download only changed chunks instead of re-fetching ~3 MB on every release.
   // Destructive cache + SW teardown stays reserved for legacy /sw.js recovery or a proven stale shell.
   if (reason === 'version-change') {
-    if (!(await updateRegisteredServiceWorkers(expectedVersion))) {
+    if (!(await updateRegisteredServiceWorkers(expectedVersion, { canTeardown: canReload }))) {
       return { status: 'continue', reason: null };
     }
   } else {

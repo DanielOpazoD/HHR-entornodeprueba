@@ -16,8 +16,8 @@
  * for seven days, up to MAX_RETIRED entries (Netlify advises fewer than 10,000 rules).
  *
  * Runs automatically in Netlify CI builds (`NETLIFY=true`) and also supports manual CLI deploys via
- * `--cli` (resolving site metadata and `published_deploy.id` via Netlify CLI, with a one-deploy
- * unforced `:splat` fallback when bootstrapping from a live deploy that lacks release-assets.json).
+ * `--cli` (resolving site metadata and `published_deploy.id` via Netlify CLI or REST API, with a
+ * one-deploy unforced `:splat` fallback when bootstrapping from a deploy without release-assets.json).
  */
 
 import { execFileSync } from 'node:child_process';
@@ -136,6 +136,35 @@ export const mergeReleaseAssetRedirects = (existingContent, rules) => {
   return stripped ? `${stripped}\n\n${block}\n` : `${block}\n`;
 };
 
+/** Writes or removes `_redirects` so removed managed rules never linger on disk. */
+export const syncReleaseAssetRedirectsFile = (redirectsPath, rules) => {
+  const existing = fs.existsSync(redirectsPath) ? fs.readFileSync(redirectsPath, 'utf8') : '';
+  const merged = mergeReleaseAssetRedirects(existing, rules);
+  if (merged) {
+    fs.writeFileSync(redirectsPath, merged);
+  } else if (fs.existsSync(redirectsPath)) {
+    fs.rmSync(redirectsPath);
+  }
+};
+
+/** Resolves `published_deploy.id` from Netlify REST API when a live manifest lacks `deployId`. */
+export const resolveLiveDeployIdFromApi = async ({ siteId, authToken, fetchImpl = fetch }) => {
+  if (!siteId || !authToken) return null;
+  const response = await fetchImpl(
+    `https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`,
+    {
+      headers: { Authorization: `Bearer ${authToken}` },
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Netlify site API answered HTTP ${response.status}`);
+  }
+  const site = await response.json();
+  const id = String(site?.published_deploy?.id ?? '');
+  return DEPLOY_ID.test(id) ? id : null;
+};
+
 const readLiveManifest = async siteUrl => {
   const response = await fetch(`${siteUrl.replace(/\/+$/, '')}/${MANIFEST}`, {
     cache: 'no-store',
@@ -151,6 +180,7 @@ const readLiveManifest = async siteUrl => {
 
 const readLinkedSiteId = () => {
   if (process.env.NETLIFY_SITE_ID) return process.env.NETLIFY_SITE_ID.trim();
+  if (process.env.SITE_ID) return process.env.SITE_ID.trim();
   const statePath = path.resolve('.netlify/state.json');
   if (!fs.existsSync(statePath)) return '';
   try {
@@ -182,7 +212,7 @@ const resolveCliContext = () => {
     liveDeployId = liveDeployId || site?.published_deploy?.id || '';
   }
 
-  return { siteUrl, siteName, liveDeployId };
+  return { siteId, siteUrl, siteName, liveDeployId };
 };
 
 const main = async () => {
@@ -190,6 +220,7 @@ const main = async () => {
     process.argv.includes('--cli') || process.env.LINK_RELEASE_ASSETS_FROM_LIVE === '1';
   const { NETLIFY, URL: envSiteUrl, DEPLOY_ID: envDeployId, SITE_NAME: envSiteName } = process.env;
 
+  let siteId = readLinkedSiteId();
   let siteUrl = envSiteUrl || '';
   let siteName = envSiteName || '';
   let currentDeployId = envDeployId || '';
@@ -197,6 +228,7 @@ const main = async () => {
 
   if (cliMode) {
     const cli = resolveCliContext();
+    siteId = cli.siteId;
     siteUrl = cli.siteUrl;
     siteName = cli.siteName;
     liveDeployId = cli.liveDeployId;
@@ -218,6 +250,31 @@ const main = async () => {
     console.warn(`[release-assets] Live list not read (${error.message}); starting a new one.`);
   }
 
+  // When the live release came from a manual CLI deploy (`deployId: null`) or lacks a manifest,
+  // resolve `published_deploy.id` via Netlify REST API in CI builds if credentials are configured.
+  if (!DEPLOY_ID.test(String(live?.deployId ?? '')) && !DEPLOY_ID.test(liveDeployId)) {
+    const authToken = process.env.NETLIFY_AUTH_TOKEN || '';
+    if (siteId && authToken) {
+      try {
+        liveDeployId = (await resolveLiveDeployIdFromApi({ siteId, authToken })) || '';
+      } catch (error) {
+        console.warn(`[release-assets] Live deploy ID not resolved via API (${error.message}).`);
+      }
+    }
+  }
+
+  if (
+    live &&
+    !DEPLOY_ID.test(String(live.deployId ?? '')) &&
+    !DEPLOY_ID.test(liveDeployId) &&
+    Array.isArray(live.assets) &&
+    live.assets.length > 0
+  ) {
+    console.warn(
+      '[release-assets] Live manifest has no deployId and no LIVE_DEPLOY_ID/NETLIFY_AUTH_TOKEN; previous CLI deploy assets cannot be linked in this CI build.'
+    );
+  }
+
   const { manifest, rules } = planReleaseAssets({
     live,
     ownFiles: fs.readdirSync('dist/assets'),
@@ -228,14 +285,7 @@ const main = async () => {
   });
 
   fs.writeFileSync(`dist/${MANIFEST}`, `${JSON.stringify(manifest)}\n`);
-  const redirectsPath = 'dist/_redirects';
-  const existingRedirects = fs.existsSync(redirectsPath)
-    ? fs.readFileSync(redirectsPath, 'utf8')
-    : '';
-  const mergedRedirects = mergeReleaseAssetRedirects(existingRedirects, rules);
-  if (mergedRedirects) {
-    fs.writeFileSync(redirectsPath, mergedRedirects);
-  }
+  syncReleaseAssetRedirectsFile('dist/_redirects', rules);
   console.log(
     `[release-assets] ${manifest.assets.length} own files; ${rules.length} rewrite rule(s) written.`
   );

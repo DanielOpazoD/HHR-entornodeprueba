@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   MAX_RETIRED,
   mergeReleaseAssetRedirects,
   planReleaseAssets,
+  resolveLiveDeployIdFromApi,
+  syncReleaseAssetRedirectsFile,
 } from '../link-previous-release-assets.mjs';
 
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -124,5 +128,36 @@ describe('each release keeps recent release files reachable in one hop', () => {
     assert.doesNotMatch(second, /App-old\.js/);
     assert.match(second, /App-newer\.js/);
     assert.equal(second.match(/# BEGIN hhr-release-assets/g)?.length, 1);
+  });
+
+  it('removes a redirects file on disk when removing managed rules leaves nothing behind', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hhr-redirects-'));
+    const redirectsPath = join(dir, '_redirects');
+    try {
+      syncReleaseAssetRedirectsFile(redirectsPath, [rule('App-old.js', B)]);
+      assert.equal(existsSync(redirectsPath), true);
+      syncReleaseAssetRedirectsFile(redirectsPath, []);
+      assert.equal(existsSync(redirectsPath), false);
+
+      writeFileSync(redirectsPath, '/custom  /target  301\n');
+      syncReleaseAssetRedirectsFile(redirectsPath, [rule('App-old.js', B)]);
+      syncReleaseAssetRedirectsFile(redirectsPath, []);
+      assert.equal(readFileSync(redirectsPath, 'utf8'), '/custom  /target  301\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves published_deploy.id from Netlify REST API for CI builds after CLI releases', async () => {
+    const id = await resolveLiveDeployIdFromApi({
+      siteId: 'site-123',
+      authToken: 'token-abc',
+      fetchImpl: async (url, init) => {
+        assert.equal(url, 'https://api.netlify.com/api/v1/sites/site-123');
+        assert.equal(init.headers.Authorization, 'Bearer token-abc');
+        return new Response(JSON.stringify({ published_deploy: { id: B } }), { status: 200 });
+      },
+    });
+    assert.equal(id, B);
   });
 });

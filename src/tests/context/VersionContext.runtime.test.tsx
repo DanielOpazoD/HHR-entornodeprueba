@@ -236,5 +236,12 @@ describe('runtime contract provider lifecycle', () => {
       await view.result.current.applyBuildUpdate();
     });
     expect(mockApplyAvailableAppUpdate).toHaveBeenCalledTimes(1);
+    expect(view.result.current.isApplyingBuildUpdate).toBe(true);
+
+    // If a beforeunload prompt lets the user stay on the page, the busy state recovers cleanly.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(view.result.current.isApplyingBuildUpdate).toBe(false);
   });
 });

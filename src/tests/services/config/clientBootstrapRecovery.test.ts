@@ -701,6 +701,48 @@ describe('prepareClientBootstrap', () => {
     expect(mockReload).toHaveBeenCalledTimes(1);
   });
 
+  it('does not delete stale precaches or unregister SW if the user resumes editing before reload', async () => {
+    const updatePending = Promise.withResolvers<void>();
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    workboxRegistration.update.mockReturnValueOnce(updatePending.promise);
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      workboxRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi.fn().mockResolvedValue(['workbox-precache-v2-app', 'pages-v2.4.0']),
+        open: vi.fn().mockResolvedValue({
+          match: vi.fn().mockResolvedValue({
+            text: vi
+              .fn()
+              .mockResolvedValue(
+                '<html><head><meta name="hhr-build-version" content="deploy-001"></head></html>'
+              ),
+          }),
+        }),
+        delete: mockCachesDelete,
+      },
+    });
+
+    let idle = true;
+    const pending = prepareClientBootstrap({ canReloadForNewVersion: () => idle });
+    await vi.waitFor(() => {
+      expect(workboxRegistration.update).toHaveBeenCalledTimes(1);
+    });
+
+    // User resumes typing before the worker check finishes; destructive cleanup must be skipped.
+    idle = false;
+    updatePending.resolve();
+
+    await expect(pending).resolves.toEqual({ status: 'continue', reason: null });
+    expect(workboxRegistration.unregister).not.toHaveBeenCalled();
+    expect(mockCachesDelete).not.toHaveBeenCalled();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
   it('applyAvailableAppUpdate returns false without reloading while offline', async () => {
     Object.defineProperty(globalThis.navigator, 'onLine', {
       configurable: true,

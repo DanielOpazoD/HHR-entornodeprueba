@@ -32,6 +32,7 @@ type VersionUpdateReason =
 // every 5 min on idle, while mount/focus/visibility/online still revalidate the contract.
 const RUNTIME_CONTRACT_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 const RUNTIME_CONTRACT_PASSIVE_RECHECK_COOLDOWN_MS = 60 * 1000;
+const APPLY_UPDATE_RESET_MS = 1_500;
 
 interface VersionContextType {
   isOutdated: boolean;
@@ -70,6 +71,8 @@ export const VersionProvider: React.FC<{
   const [dismissedUpdateKey, setDismissedUpdateKey] = useState<string | null>(null);
   const [isApplyingBuildUpdate, setIsApplyingBuildUpdate] = useState(false);
   const mounted = useRef(true);
+  const applyingBuildUpdateRef = useRef(false);
+  const applyResetTimerRef = useRef<number | null>(null);
   const schemaAhead = useRef(false);
   const checkInFlight = useRef<Promise<void> | null>(null);
   const checkController = useRef<AbortController | null>(null);
@@ -163,15 +166,37 @@ export const VersionProvider: React.FC<{
   }, []);
 
   const applyBuildUpdate = useCallback(async () => {
+    if (applyingBuildUpdateRef.current) return;
+    applyingBuildUpdateRef.current = true;
     setIsApplyingBuildUpdate(true);
+    if (applyResetTimerRef.current !== null) {
+      window.clearTimeout(applyResetTimerRef.current);
+      applyResetTimerRef.current = null;
+    }
     try {
       const reloaded = await applyAvailableAppUpdate();
-      if (!reloaded && mounted.current) {
+      if (!mounted.current) return;
+      if (!reloaded) {
+        applyingBuildUpdateRef.current = false;
         setIsApplyingBuildUpdate(false);
+        return;
       }
+      // If a beforeunload confirmation lets the user cancel navigation and stay on the page,
+      // recover the button and dismiss action instead of leaving the banner stuck busy.
+      applyResetTimerRef.current = window.setTimeout(() => {
+        applyResetTimerRef.current = null;
+        applyingBuildUpdateRef.current = false;
+        if (mounted.current) {
+          setIsApplyingBuildUpdate(false);
+        }
+      }, APPLY_UPDATE_RESET_MS);
     } catch (error) {
       versionLogger.warn('Manual app update failed; falling back to reload', error);
       defaultBrowserWindowRuntime.reload();
+      if (mounted.current) {
+        applyingBuildUpdateRef.current = false;
+        setIsApplyingBuildUpdate(false);
+      }
     }
   }, []);
 
@@ -223,6 +248,11 @@ export const VersionProvider: React.FC<{
 
     return () => {
       mounted.current = false;
+      applyingBuildUpdateRef.current = false;
+      if (applyResetTimerRef.current !== null) {
+        window.clearTimeout(applyResetTimerRef.current);
+        applyResetTimerRef.current = null;
+      }
       cancelInitialCheck();
       checkController.current?.abort();
       checkController.current = null;
