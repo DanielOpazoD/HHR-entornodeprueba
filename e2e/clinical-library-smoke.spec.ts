@@ -161,8 +161,11 @@ test.describe('Clinical library (preview build)', () => {
     await expect(drawer.getByTestId('library-document-consentimiento-informado')).toContainText(
       'PDF · 1 pág.'
     );
-    await drawer.getByRole('button', { name: 'Protocolos' }).click();
-    await expect(drawer.getByText('Aún no hay protocolos publicados')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Protocolos' })).toHaveCount(0);
+    await drawer.getByTestId('library-favorite-consentimiento-informado').click();
+    await drawer.getByRole('button', { name: /^Favoritos/ }).click();
+    await expect(drawer.getByTestId('library-document-consentimiento-informado')).toBeVisible();
+    await drawer.getByTestId('library-favorite-consentimiento-informado').click();
     await drawer.getByRole('button', { name: 'Todo' }).click();
     const searchField = page.getByRole('searchbox');
     await expect(searchField).toHaveClass(/hhr-field/);
@@ -333,7 +336,7 @@ test('fills the glycemia log from the census and generates a printable one-page 
   ).toHaveValue(SEEDED_PATIENT_NAME, { timeout: 20_000 });
   await page.getByTestId('clinical-library-quick-action').click({ timeout: 15_000 });
   const drawer = page.getByTestId('clinical-library-drawer');
-  await drawer.getByRole('button', { name: 'Formularios' }).click();
+  await drawer.getByRole('button', { name: 'Cuidados' }).click();
   await drawer.getByRole('searchbox').fill('glicemia');
   const card = drawer.getByTestId('library-document-registro-glicemia');
   await expect(card.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(

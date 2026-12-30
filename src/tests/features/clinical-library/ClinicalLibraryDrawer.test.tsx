@@ -16,7 +16,7 @@ const renderDrawer = (
 };
 
 describe('ClinicalLibraryDrawer', () => {
-  it('opens with the search focused and omits empty sections from Todo', () => {
+  it('opens with the search focused, organizes by clinical type and hides empty Protocolos/Infografías chips', () => {
     renderDrawer();
     const dialog = screen.getByRole('dialog', { name: 'Documentos y herramientas' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
@@ -25,9 +25,13 @@ describe('ClinicalLibraryDrawer', () => {
     ).toHaveFocus();
 
     expect(screen.getByRole('button', { name: /^Todo/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { name: 'Formularios' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Protocolos' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Protocolos' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Favoritos/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Exámenes, procedimientos y UMT' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Derivaciones y traslados' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Protocolos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Infografías' })).not.toBeInTheDocument();
     expect(screen.queryByText('Aún no hay protocolos publicados')).not.toBeInTheDocument();
     expect(screen.queryByText('Aún no hay infografías publicadas')).not.toBeInTheDocument();
     expect(screen.getByTestId('library-tool-transfer-cover')).toBeInTheDocument();
@@ -67,23 +71,23 @@ describe('ClinicalLibraryDrawer', () => {
     expect(screen.getByRole('searchbox')).toHaveFocus();
   });
 
-  it('narrows the list with the category chips', () => {
+  it('narrows the list with the clinical type chips and personal favorites', () => {
+    localStorage.clear();
     renderDrawer();
-    fireEvent.click(screen.getByRole('button', { name: /^Herramientas/ }));
-    expect(screen.getByRole('button', { name: /^Herramientas/ })).toHaveAttribute(
+    fireEvent.click(screen.getByRole('button', { name: /^Traslados/ }));
+    expect(screen.getByRole('button', { name: /^Traslados/ })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
     expect(screen.getByTestId('library-tool-transfer-cover')).toBeInTheDocument();
-    expect(screen.getByTestId('library-tool-clinical-checklists')).toBeInTheDocument();
-    expect(screen.queryByTestId('library-tool-scores')).not.toBeInTheDocument();
+    expect(screen.getByTestId('library-document-medif-latam')).toBeInTheDocument();
+    expect(screen.queryByTestId('library-tool-clinical-checklists')).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('library-document-consentimiento-informado')
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Formularios' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Protocolos/ }));
-    expect(screen.getByText('Aún no hay protocolos publicados')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Favoritos/ }));
+    expect(screen.getByText(/Marca con ★ los documentos/i)).toBeInTheDocument();
   });
 
   it('prints PDFs through the injected handler and downloads Word templates', () => {
@@ -96,7 +100,8 @@ describe('ClinicalLibraryDrawer', () => {
       expect.objectContaining({ id: 'consentimiento-informado' })
     );
     expect(consent.queryByRole('link')).not.toBeInTheDocument();
-    expect(consent.getAllByRole('button')).toHaveLength(2);
+    expect(consent.getAllByRole('button')).toHaveLength(3);
+    expect(consent.getByTestId('library-favorite-consentimiento-informado')).toBeInTheDocument();
 
     const vmi = within(screen.getByTestId('library-document-planilla-monitorizacion-ventilatoria'));
     expect(vmi.getByText('Word')).toBeInTheDocument();

@@ -59,7 +59,7 @@ const openAct = async (page: Page, kind: 'return' | 'disposal'): Promise<Locator
   await page.goto(`/?date=${PREVIEW_DATE}`);
   await page.getByTestId('clinical-library-quick-action').click({ timeout: 20_000 });
   const drawer = page.getByTestId('clinical-library-drawer');
-  await drawer.getByRole('button', { name: 'Formularios', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Farmacia', exact: true }).click();
   await drawer
     .getByRole('button', {
       name:

@@ -39,7 +39,7 @@ const synthetic = (bedId: string, patch: Partial<PatientData> = {}): PatientData
 const openLog = async () => {
   const onClose = vi.fn();
   render(<ClinicalLibraryDrawer onClose={onClose} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Formularios' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cuidados' }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'glicemia' } });
   const card = within(screen.getByTestId('library-document-registro-glicemia'));
   expect(card.getByRole('link', { name: /^Descargar/ })).toHaveAttribute(

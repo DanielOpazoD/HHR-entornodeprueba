@@ -27,6 +27,19 @@ export const CLINICAL_SCORE_IDS = [
 
 export type ClinicalScoreId = (typeof CLINICAL_SCORE_IDS)[number];
 
+/** Etiquetas cortas canónicas de scores; el test las contrasta con SCORE_DEFINITIONS sin importarlo aquí. */
+export const CLINICAL_SCORE_LABELS: Readonly<Record<ClinicalScoreId, string>> = {
+  news2: 'NEWS2',
+  qsofa: 'qSOFA',
+  glasgow: 'Glasgow',
+  sas: 'SAS',
+  'cam-icu': 'CAM-ICU',
+  curb65: 'CURB-65',
+  'wells-pe': 'Wells TEP',
+  padua: 'Padua',
+  cha2ds2vasc: 'CHA₂DS₂-VASc',
+};
+
 export interface ClinicalLibraryVisibility {
   hiddenEntryIds: readonly string[];
   hiddenScoreIds: readonly ClinicalScoreId[];
