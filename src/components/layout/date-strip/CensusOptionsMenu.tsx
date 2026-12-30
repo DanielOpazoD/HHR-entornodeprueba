@@ -92,7 +92,7 @@ export const CensusOptionsMenu: React.FC<{ children?: React.ReactNode; disabled?
         role="group"
         aria-label="Opciones del censo"
         data-census-options-panel=""
-        className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
+        className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100dvh-var(--hhr-chrome-height)-0.75rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
       >
         {children}
       </div>
