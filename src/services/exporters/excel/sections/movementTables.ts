@@ -67,13 +67,12 @@ export const TRANSFERS_TABLE: MovementTable<TransferData> = {
 };
 
 export const CMA_TABLE: MovementTable<CMAData> = {
-  title: 'HOSPITALIZACIÓN DIURNA (CMA)',
-  emptyMessage: 'Sin hospitalización diurna',
+  title: 'HOSPITALIZACIÓN DIURNA — CIRUGÍA MAYOR AMBULATORIA (CMA)',
+  emptyMessage: 'Sin cirugía mayor ambulatoria',
   columns: movementColumns<CMAData>(
     c => c.bedName,
     () => 'MEDIA',
-    { header: 'Especialidad', value: c => c.specialty || '' },
-    { header: 'Tipo', value: c => c.interventionType || '' }
+    { header: 'Especialidad', value: c => c.specialty || '' }
   ),
 };
 

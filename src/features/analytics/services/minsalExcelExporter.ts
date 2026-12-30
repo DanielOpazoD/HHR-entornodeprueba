@@ -158,33 +158,18 @@ export async function exportMinsalToExcel(
     { width: 15 },
   ];
 
-  // ===== Sheet 3: CMA / Hospitalización Diurna =====
+  // ===== Sheet 3: Hospitalización Diurna — Cirugía Mayor Ambulatoria (CMA) =====
   const cmaSheet = workbook.addWorksheet('CMA');
-  const cmaHeaders = [
-    'Especialidad',
-    'Total CMA/PMA',
-    'Cirugía Mayor Ambulatoria',
-    'Procedimiento Médico Ambulatorio',
-  ];
+  const cmaHeaders = ['Especialidad', 'Cirugía Mayor Ambulatoria (CMA)'];
   addHeader(cmaSheet, cmaHeaders, 'FF0F766E');
 
   stats.cma?.porEspecialidad.forEach(row => {
-    cmaSheet.addRow([
-      row.specialty,
-      row.total,
-      row.cirugiaMayorAmbulatoria,
-      row.procedimientoMedicoAmbulatorio,
-    ]);
+    cmaSheet.addRow([row.specialty, row.total]);
   });
 
-  cmaSheet.addRow([
-    'Total',
-    stats.cma?.total ?? 0,
-    stats.cma?.cirugiaMayorAmbulatoria ?? 0,
-    stats.cma?.procedimientoMedicoAmbulatorio ?? 0,
-  ]);
+  cmaSheet.addRow(['Total', stats.cma?.total ?? 0]);
 
-  cmaSheet.columns = [{ width: 22 }, { width: 16 }, { width: 28 }, { width: 34 }];
+  cmaSheet.columns = [{ width: 22 }, { width: 32 }];
 
   // ===== Sheet 4: Serie Temporal =====
   const trendSheet = workbook.addWorksheet('Serie Temporal');

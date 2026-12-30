@@ -27,10 +27,7 @@ import { describe, expect, it, vi } from 'vitest';
 describe('censusCmaController', () => {
   describe('censusCmaController', () => {
     it('exposes stable intervention options', () => {
-      expect(CMA_INTERVENTION_TYPES).toEqual([
-        'Cirugía Mayor Ambulatoria',
-        'Procedimiento Médico Ambulatorio',
-      ]);
+      expect(CMA_INTERVENTION_TYPES).toEqual(['Cirugía Mayor Ambulatoria']);
     });
 
     it('returns informational outcome when original data is missing', async () => {
@@ -301,7 +298,6 @@ describe('censusCmaTableController', () => {
     it('defines expected cma table headers', () => {
       expect(CMA_TABLE_HEADERS.map(header => header.label)).toEqual([
         'Cama',
-        'Tipo Intervención',
         'Paciente',
         'Diagnóstico',
         'Fecha',

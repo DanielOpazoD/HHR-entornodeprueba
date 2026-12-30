@@ -6,6 +6,7 @@ import {
   UNREPORTED_MOVEMENT_VALUE,
 } from '@/features/census/components/CensusMovementPrimaryCells';
 import { CensusMovementDateActionsCells } from '@/features/census/components/CensusMovementDateActionsCells';
+import { resolveStatisticalDischargeReportAction } from '@/features/census/controllers/movementProvenancePresentationController';
 import type { DischargeRowViewModel } from '@/features/census/types/censusMovementRowViewModelTypes';
 import type { DischargeData } from '@/types/domain/movements';
 import { MailWarning } from 'lucide-react';
@@ -63,15 +64,11 @@ export const DischargeRowView: React.FC<DischargeRowViewProps> = ({
           movementDate={viewModel.movementDate}
           movementTime={viewModel.movementTime}
           movementProvenance={viewModel.movementProvenance}
-          statisticalDischargeReport={
-            viewModel.movementProvenance?.source === 'gestion_camas' &&
-            /^\d+$/.test(dischargeItem?.clinicalEpisodeId || '')
-              ? {
-                  clinicalEpisodeId: dischargeItem?.clinicalEpisodeId || '',
-                  patientName: viewModel.patientName,
-                }
-              : undefined
-          }
+          statisticalDischargeReport={resolveStatisticalDischargeReportAction({
+            provenance: viewModel.movementProvenance,
+            clinicalEpisodeId: dischargeItem?.clinicalEpisodeId,
+            patientName: viewModel.patientName,
+          })}
           actions={viewModel.actions}
         >
           {onOpenEpicrisis && (

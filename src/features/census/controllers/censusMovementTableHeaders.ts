@@ -13,7 +13,7 @@ export interface CensusMovementSectionModel<TItem> {
 export const buildCensusMovementTableHeaders = (
   detailLabels: readonly [string, string]
 ): readonly CensusMovementTableHeader[] => [
-  { label: 'Cama', className: 'w-16' },
+  { label: 'Cama', className: 'w-20' },
   { label: 'Paciente', className: 'w-[24%]' },
   { label: 'Diagnóstico' },
   ...detailLabels.map(label => ({ label, className: 'w-[12%]' })),
@@ -22,12 +22,11 @@ export const buildCensusMovementTableHeaders = (
 ];
 
 export const CMA_TABLE_HEADERS: readonly CensusMovementTableHeader[] = [
-  { label: 'Cama', className: 'w-16' },
-  { label: 'Tipo Intervención', className: 'w-48' },
-  { label: 'Paciente', className: 'min-w-48' },
-  { label: 'Diagnóstico', className: 'min-w-[180px]' },
-  { label: 'Fecha', className: 'w-36 text-center' },
-  { label: 'Acciones', className: 'w-32 text-right print:hidden' },
+  { label: 'Cama', className: 'w-20' },
+  { label: 'Paciente', className: 'w-[24%]' },
+  { label: 'Diagnóstico' },
+  { label: 'Fecha', className: 'w-32 text-center' },
+  { label: 'Acciones', className: 'w-44 text-right print:hidden' },
 ] as const;
 
 export const resolveCmaUndoButtonTitle = (item: Pick<CMAData, 'originalBedId'>): string =>

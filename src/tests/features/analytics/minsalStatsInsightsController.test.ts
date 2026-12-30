@@ -151,11 +151,11 @@ describe('minsalStatsInsightsController', () => {
     expect(issues.map(issue => issue.title)).toEqual(
       expect.arrayContaining([
         'Paciente sin especialidad',
-        'CMA/PMA sin tipo de intervención',
         'Estadía imposible',
         'Posible duplicado',
       ])
     );
+    expect(issues.map(issue => issue.title)).not.toContain('CMA/PMA sin tipo de intervención');
     expect(issues.every(issue => issue.date === '2026-03-10' || issue.date === undefined)).toBe(
       true
     );

@@ -27,6 +27,33 @@ const classificationLabel = (value?: MovementProvenance['previousClassification'
   return 'clasificación anterior';
 };
 
+export interface StatisticalDischargeReportAction {
+  clinicalEpisodeId: string;
+  patientName: string;
+}
+
+export const resolveStatisticalDischargeReportAction = ({
+  provenance,
+  clinicalEpisodeId,
+  patientName,
+}: {
+  provenance?: MovementProvenance;
+  clinicalEpisodeId?: string;
+  patientName: string;
+}): StatisticalDischargeReportAction | undefined => {
+  const hasGestionCamasOrigin =
+    provenance?.source === 'gestion_camas' ||
+    (provenance?.source === 'reclassified' && Boolean(provenance.syncRunId?.trim()));
+  const normalizedEpisodeId = clinicalEpisodeId?.trim() || '';
+  if (!hasGestionCamasOrigin || !/^\d+$/.test(normalizedEpisodeId)) {
+    return undefined;
+  }
+  return {
+    clinicalEpisodeId: normalizedEpisodeId,
+    patientName,
+  };
+};
+
 export const resolveMovementProvenancePresentation = (
   provenance?: MovementProvenance
 ): MovementProvenancePresentation => {

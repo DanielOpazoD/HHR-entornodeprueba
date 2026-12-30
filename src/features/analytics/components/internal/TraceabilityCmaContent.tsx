@@ -10,7 +10,6 @@ export const TraceabilityCmaHeader: React.FC = () => (
     <th className="px-4 py-3 font-medium text-slate-600 border-b">Paciente</th>
     <th className="px-4 py-3 font-medium text-slate-600 border-b">RUT</th>
     <th className="px-4 py-3 font-medium text-slate-600 border-b">Diagnóstico</th>
-    <th className="px-4 py-3 font-medium text-slate-600 border-b">Tipo</th>
     <th className="px-4 py-3 font-medium text-slate-600 border-b">Hora</th>
     <th className="px-4 py-3 font-medium text-slate-600 border-b">Especialidad original</th>
     <th className="pl-4 pr-8 py-3 font-medium text-slate-600 border-b">Especialidad estadística</th>
@@ -37,9 +36,6 @@ export const TraceabilityCmaRows: React.FC<{ patients: PatientTraceability[] }> 
           ) : (
             <span className="text-slate-400 italic">--</span>
           )}
-        </td>
-        <td className="px-4 py-2.5 text-slate-600 align-top">
-          {p.interventionType || <span className="text-slate-400 italic">--</span>}
         </td>
         <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap align-top">
           {p.eventTime || <span className="text-slate-400 italic">--</span>}

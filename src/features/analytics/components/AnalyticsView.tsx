@@ -56,7 +56,7 @@ const ANALYTICS_TABS: Array<{ id: AnalyticsTab; label: string }> = [
   { id: 'cudyr-upc', label: 'CUDYR / UPC' },
   { id: 'upc-clinical', label: 'UPC clínico' },
   { id: 'transfers', label: 'Traslados' },
-  { id: 'cma', label: 'CMA/PMA' },
+  { id: 'cma', label: 'CMA' },
   { id: 'specialties', label: 'Especialidades' },
   { id: 'traceability', label: 'Trazabilidad' },
 ];

@@ -138,13 +138,8 @@ describe('minsalExcelExporter', () => {
     const cmaHeaderValues = (cmaSheet?.getRow(1).values ?? []) as unknown[];
     const cmaFirstRowValues = (cmaSheet?.getRow(2).values ?? []) as unknown[];
     const cmaTotalRowValues = (cmaSheet?.getRow(4).values ?? []) as unknown[];
-    expect(cmaHeaderValues.slice(1)).toEqual([
-      'Especialidad',
-      'Total CMA/PMA',
-      'Cirugía Mayor Ambulatoria',
-      'Procedimiento Médico Ambulatorio',
-    ]);
-    expect(cmaFirstRowValues.slice(1)).toEqual(['Traumatología', 2, 2, 0]);
-    expect(cmaTotalRowValues.slice(1)).toEqual(['Total', 3, 2, 1]);
+    expect(cmaHeaderValues.slice(1)).toEqual(['Especialidad', 'Cirugía Mayor Ambulatoria (CMA)']);
+    expect(cmaFirstRowValues.slice(1)).toEqual(['Traumatología', 2]);
+    expect(cmaTotalRowValues.slice(1)).toEqual(['Total', 3]);
   });
 });

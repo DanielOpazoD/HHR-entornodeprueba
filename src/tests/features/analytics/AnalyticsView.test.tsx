@@ -204,12 +204,13 @@ describe('AnalyticsView', () => {
     try {
       render(<AnalyticsView />);
 
-      fireEvent.click(screen.getByRole('tab', { name: 'CMA/PMA' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'CMA' }));
 
-      expect(screen.getByText('CMA / Hospitalización diurna')).toBeInTheDocument();
-      expect(screen.getByText('Eventos CMA/PMA')).toBeInTheDocument();
-      expect(screen.getByText('Cirugía Mayor Ambulatoria')).toBeInTheDocument();
-      expect(screen.getByText('Procedimiento Médico Ambulatorio')).toBeInTheDocument();
+      expect(
+        screen.getByText('Hospitalización diurna · Cirugía Mayor Ambulatoria (CMA)')
+      ).toBeInTheDocument();
+      expect(screen.getByText('Cirugía Mayor Ambulatoria (CMA)')).toBeInTheDocument();
+      expect(screen.queryByText('Procedimiento Médico Ambulatorio')).not.toBeInTheDocument();
       expect(screen.getByText('Traumatología')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('tab', { name: 'Especialidades' }));
@@ -233,7 +234,7 @@ describe('AnalyticsView', () => {
       expect(screen.getByRole('tab', { name: 'CUDYR / UPC' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'UPC clínico' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Traslados' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'CMA/PMA' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'CMA' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Especialidades' })).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Trazabilidad' })).toBeInTheDocument();
 

@@ -208,11 +208,8 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
                     <th scope="col" className="w-[22%] p-2 border-r border-slate-200 print:w-56">
                       Paciente / Rut
                     </th>
-                    <th scope="col" className="w-[25%] p-2 border-r border-slate-200 print:w-72">
+                    <th scope="col" className="w-[70%] p-2">
                       Diagnóstico
-                    </th>
-                    <th scope="col" className="w-[45%] p-2">
-                      Tipo
                     </th>
                   </tr>
                 </thead>
@@ -229,8 +226,7 @@ export const MovementsSummary: React.FC<MovementsSummaryProps> = React.memo(
                           {c.rut}
                         </div>
                       </td>
-                      <td className="p-2 border-r border-slate-200">{c.diagnosis}</td>
-                      <td className="p-2">{c.interventionType}</td>
+                      <td className="p-2">{c.diagnosis}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { resolveMovementDateTimeDisplayValue } from '@/features/census/controllers/censusMovementDatePresentationController';
+import type { StatisticalDischargeReportAction } from '@/features/census/controllers/movementProvenancePresentationController';
 import type { CensusMovementActionDescriptor } from '@/features/census/types/censusMovementActionTypes';
 import type { MovementProvenance } from '@/types/domain/movements';
 import { MovementProvenanceBadge } from '@/features/census/components/MovementProvenanceBadge';
@@ -48,11 +49,6 @@ export const CensusMovementActionsCell: React.FC<CensusMovementActionsCellProps>
     </div>
   </td>
 );
-
-interface StatisticalDischargeReportAction {
-  clinicalEpisodeId: string;
-  patientName: string;
-}
 
 interface CensusMovementDateActionsCellsProps {
   context: CensusMovementMenuContext;

@@ -175,12 +175,7 @@ export const buildAnalyticsDataQualityIssues = (
       }
     }
     for (const item of getActiveCma(record.cma)) {
-      const add = review('cma', item.id, item, resolveMovementDocumentType(item));
-      if (!item.interventionType?.trim())
-        add(
-          'CMA/PMA sin tipo de intervención',
-          'Revisa si corresponde a una cirugía o a un procedimiento ambulatorio.'
-        );
+      review('cma', item.id, item, resolveMovementDocumentType(item));
     }
   }
   return issues;

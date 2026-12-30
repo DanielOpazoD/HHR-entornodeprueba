@@ -52,7 +52,7 @@ describe('CensusMovementSectionLayout', () => {
       render(
         <CensusMovementSectionLayout
           title="Traslados"
-          subtitle="CMA / PMA"
+          subtitle="Cirugía Mayor Ambulatoria (CMA)"
           emptyMessage="No hay traslados"
           icon={<CheckCircle size={18} />}
           iconClassName="bg-blue-50 text-blue-600"
@@ -65,7 +65,7 @@ describe('CensusMovementSectionLayout', () => {
         </CensusMovementSectionLayout>
       );
 
-      expect(screen.getByText('CMA / PMA')).toBeInTheDocument();
+      expect(screen.getByText('Cirugía Mayor Ambulatoria (CMA)')).toBeInTheDocument();
       expect(screen.getByText('Paciente')).toBeInTheDocument();
       expect(screen.getByText('Jane Doe')).toBeInTheDocument();
       expect(screen.getByLabelText('1 registro en esta sección')).toBeVisible();
