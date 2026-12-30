@@ -215,7 +215,6 @@ describe('censusViewController', () => {
     });
 
     it('builds register content props without dropping fields', () => {
-      const onCloseBedManagerModal = vi.fn();
       const result = buildRegisterContentProps({
         currentDateString: '2026-03-14',
         readOnly: true,
@@ -223,8 +222,6 @@ describe('censusViewController', () => {
         visibleBeds: [],
         marginStyle: { padding: '0 12px' },
         stats: null,
-        showBedManagerModal: true,
-        onCloseBedManagerModal,
       });
 
       expect(result).toEqual({
@@ -234,8 +231,6 @@ describe('censusViewController', () => {
         visibleBeds: [],
         marginStyle: { padding: '0 12px' },
         stats: null,
-        showBedManagerModal: true,
-        onCloseBedManagerModal,
       });
     });
 
@@ -247,8 +242,6 @@ describe('censusViewController', () => {
         visibleBeds: [],
         marginStyle: {},
         stats: null,
-        showBedManagerModal: false,
-        onCloseBedManagerModal: vi.fn(),
       });
       const emptyDayPromptProps = buildEmptyDayPromptProps({
         selectedDay: 14,

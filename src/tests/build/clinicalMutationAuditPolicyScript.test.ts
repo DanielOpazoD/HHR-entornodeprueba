@@ -17,10 +17,6 @@ type AuditPosture =
  */
 const CLINICAL_MUTATION_AUDIT_POLICY = {
   // Fail-closed: mutation aborts if its audit cannot be written; proved by linked test.
-  CONFLICT_VERSION_RESTORED: {
-    posture: 'failClosed',
-    test: 'src/tests/services/repositories/dailyRecordVersionRestoreController.test.ts',
-  },
   PRESCRIPTION_MANUAL_DELETED: {
     posture: 'failClosed',
     test: 'src/tests/application/prescriptions/prescriptionUseCases.test.ts',
@@ -34,6 +30,10 @@ const CLINICAL_MUTATION_AUDIT_POLICY = {
     test: 'src/tests/application/daily-record/deleteDailyRecordCommand.test.ts',
   },
   // Server-side enforced in Cloud Functions.
+  CONFLICT_VERSION_RESTORED: {
+    posture: 'serverSideEnforced',
+    emitter: 'functions/lib/daily-record/dailyRecordRestoreFunctions.js',
+  },
   STATISTICAL_SPECIALTY_RECLASSIFIED: {
     posture: 'serverSideEnforced',
     emitter: 'functions/lib/minsal/minsalReclassifications.js',

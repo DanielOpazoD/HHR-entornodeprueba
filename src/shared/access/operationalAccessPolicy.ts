@@ -200,9 +200,6 @@ export const canAccessAuditViewForRole = (role: SupportedRole): boolean =>
 export const canAccessAuditSensitivePanelsForRole = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role));
 
-export const canManageClinicalConflictCenter = (role: SupportedRole): boolean =>
-  isAdmin(knownRole(role));
-
 export const canExportAuditDataForRole = (role: SupportedRole): boolean =>
   canDoAction(knownRole(role), ACTIONS.EXPORT_EXCEL) ||
   canDoAction(knownRole(role), ACTIONS.EXPORT_PDF);

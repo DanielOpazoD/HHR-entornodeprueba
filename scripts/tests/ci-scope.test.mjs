@@ -177,7 +177,6 @@ test('skips census startup performance gate for changes isolated to lazy census 
     'src/features/census/components/imaging-request/ImagingRequestDialog.tsx',
     'src/features/census/components/global-search/GlobalPatientSearchModal.tsx',
     'src/features/census/components/demographics/DemographicsModal.tsx',
-    'src/features/census/components/bed-manager/BedManagerModal.tsx',
   ]) {
     const prScope = classifyCiScope({ eventName: 'pull_request', changedFiles: [file] });
     assert.equal(prScope.runPerf, false, `expected PR runPerf=false for ${file}`);

@@ -192,11 +192,12 @@ describe('AppContentChrome', () => {
     );
     const trailing = readTrailing();
     expect(trailing).toBeTruthy();
-    const trailingView = render(<>{trailing}</>);
     expect(renderCensusTrailingActions).toHaveBeenCalledTimes(1);
-    expect(renderCensusTrailingActions).toHaveBeenCalledWith(expect.any(Array));
+    const trailingView = render(<>{trailing}</>);
+    expect(screen.getByText('Documentos')).toBeInTheDocument();
     trailingView.unmount();
 
+    renderCensusTrailingActions.mockClear();
     rerender(
       <AppContentChrome
         ui={createShellUiMock({ currentModule: 'NURSING_HANDOFF' })}
@@ -205,7 +206,7 @@ describe('AppContentChrome', () => {
         renderCensusTrailingActions={renderCensusTrailingActions}
       />
     );
-    expect(renderCensusTrailingActions).toHaveBeenCalledTimes(1);
+    expect(renderCensusTrailingActions).not.toHaveBeenCalled();
     expect(readTrailing()).toBeUndefined();
   });
 

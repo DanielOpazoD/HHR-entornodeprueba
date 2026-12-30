@@ -44,7 +44,6 @@ export interface NavbarProps {
   setModule: (mod: ModuleType) => void;
   censusViewMode: ViewMode;
   setCensusViewMode: (mode: ViewMode) => void;
-  onOpenBedManager: () => void;
   onExportCSV: () => void;
   onImportJSON: (e: React.ChangeEvent<HTMLInputElement>) => void;
   userEmail?: string | null;

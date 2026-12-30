@@ -1,7 +1,9 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
-import { isDischargeOrTransferIncludedInCensusExportDay } from '@/domain/movements/movementExportDatePolicy';
-import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
+import {
+  formatMovementOutsideExportDayNotice,
+  isDischargeOrTransferIncludedInCensusExportDay,
+} from '@/domain/movements/movementExportDatePolicy';
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
@@ -85,7 +87,7 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
       { movementDate: dischargeDate, time: dischargeTime },
       recordDate
     )
-      ? `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este egreso no aparecerá en el Excel del día.`
+      ? formatMovementOutsideExportDayNotice(recordDate, 'egreso')
       : undefined;
 
   return (

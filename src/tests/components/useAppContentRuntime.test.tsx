@@ -75,13 +75,6 @@ describe('useAppContentRuntime', () => {
     setCurrentModule: vi.fn(),
     censusViewMode: 'REGISTER',
     setCensusViewMode: vi.fn(),
-    bedManagerModal: {
-      isOpen: false,
-      data: undefined,
-      toggle: vi.fn(),
-      open: vi.fn(),
-      close: vi.fn(),
-    },
     settingsModal: {
       isOpen: false,
       data: undefined,

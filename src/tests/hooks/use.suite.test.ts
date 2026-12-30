@@ -412,14 +412,14 @@ describe('useAppState', () => {
     });
 
     describe('Modal States', () => {
-      it('should have bedManagerModal functional', () => {
+      it('should have patientSearchModal functional', () => {
         const { result } = renderHook(() => useAppState());
-        expect(result.current.bedManagerModal.isOpen).toBe(false);
+        expect(result.current.patientSearchModal.isOpen).toBe(false);
 
         act(() => {
-          result.current.bedManagerModal.open();
+          result.current.patientSearchModal.open();
         });
-        expect(result.current.bedManagerModal.isOpen).toBe(true);
+        expect(result.current.patientSearchModal.isOpen).toBe(true);
       });
     });
 

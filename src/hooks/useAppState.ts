@@ -39,7 +39,6 @@ export interface UseAppStateReturn {
   setCensusViewMode: (m: 'REGISTER' | 'ANALYTICS') => void;
 
   // Modal states (using useModal)
-  bedManagerModal: UseModalReturn;
   patientSearchModal: UseModalReturn;
 
   // Shift state (shared between views and global actions)
@@ -76,7 +75,6 @@ export function useAppState(options: UseAppStateOptions = {}): UseAppStateReturn
   const [censusViewMode, setCensusViewMode] = useState<'REGISTER' | 'ANALYTICS'>('REGISTER');
 
   // Modal states using the new useModal hook
-  const bedManagerModal = useModal();
   const patientSearchModal = useModal();
 
   // Bookmarks bar toggle
@@ -106,7 +104,6 @@ export function useAppState(options: UseAppStateOptions = {}): UseAppStateReturn
       setCensusViewMode,
 
       // Modals
-      bedManagerModal,
       patientSearchModal,
 
       // Shift
@@ -123,7 +120,6 @@ export function useAppState(options: UseAppStateOptions = {}): UseAppStateReturn
     [
       currentModule,
       censusViewMode,
-      bedManagerModal,
       patientSearchModal,
       selectedShift,
       showPrintButton,

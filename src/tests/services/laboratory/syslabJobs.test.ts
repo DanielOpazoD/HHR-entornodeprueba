@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  createCensusLaboratoryJob,
-  readCensusLaboratoryState,
   readRemoteSyslabDetailsJob,
   requestSyslabJob,
 } from '@/features/laboratory/services/syslabJobs';
@@ -32,34 +30,6 @@ describe('remote Syslab durable details', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     setSessionGeneration(null);
-  });
-
-  it('sends the same custom dates to creation and inbox reads while preserving the census date and excluding display data', async () => {
-    const fetch = vi.fn(async () => json({}));
-    vi.stubGlobal('fetch', fetch);
-    const input = {
-      censusDate: '2026-11-01',
-      dateRange: { from: '2026-10-01', to: '2026-11-07' },
-      patients: [
-        {
-          rutBody: '11111111',
-          episodeId: 'synthetic',
-          admissionDate: '2026-10-28',
-          patientName: 'SYNTHETIC',
-          bedLabel: 'TEST',
-        },
-      ],
-    };
-    await createCensusLaboratoryJob(input);
-    await readCensusLaboratoryState(input);
-    for (const call of fetch.mock.calls) {
-      const body = JSON.parse((call as unknown as [string, RequestInit])[1].body as string);
-      expect(body.dateRange).toEqual(input.dateRange);
-      expect(body.censusDate).toBe(input.censusDate);
-      expect(body.patients).toEqual([
-        { rutBody: '11111111', episodeId: 'synthetic', admissionDate: '2026-10-28' },
-      ]);
-    }
   });
 
   it('creates one job for 32 reports and assembles paginated results before publishing', async () => {
@@ -280,17 +250,15 @@ describe('remote Syslab durable details', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it('cancels the inbox retry timer when switching pages', async () => {
+  it('cancels the rate-limit retry timer when switching pages', async () => {
     const fetch = vi.fn(
       async () => new Response('', { status: 429, headers: { 'Retry-After': '60' } })
     );
     vi.stubGlobal('fetch', fetch);
     const page = new AbortController();
-    const pending = readCensusLaboratoryState(
-      { patients: [], censusDate: '2026-11-01' },
-      undefined,
-      page.signal
-    );
+    const pending = requestSyslabJob('job-status', undefined, jobId, undefined, {
+      signal: page.signal,
+    });
     const rejection = expect(pending).rejects.toThrow('cancelada');
     await vi.advanceTimersByTimeAsync(0);
     page.abort();
@@ -313,11 +281,9 @@ describe('remote Syslab durable details', () => {
     vi.stubGlobal('fetch', fetch);
 
     const page = new AbortController();
-    const pending = readCensusLaboratoryState(
-      { patients: [], censusDate: '2026-11-01' },
-      undefined,
-      page.signal
-    );
+    const pending = requestSyslabJob('job-status', undefined, jobId, undefined, {
+      signal: page.signal,
+    });
     const rejection = expect(pending).rejects.toThrow('cancelada');
     await vi.advanceTimersByTimeAsync(0);
     expect(capturedSignal?.aborted).toBe(false);

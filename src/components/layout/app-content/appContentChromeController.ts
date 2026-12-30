@@ -71,11 +71,7 @@ export const buildNavbarProps = ({
 }: {
   ui: Pick<
     UseUIStateReturn,
-    | 'currentModule'
-    | 'setCurrentModule'
-    | 'censusViewMode'
-    | 'setCensusViewMode'
-    | 'bedManagerModal'
+    'currentModule' | 'setCurrentModule' | 'censusViewMode' | 'setCensusViewMode'
   >;
   runtime: Pick<AppContentRuntime, 'auth' | 'fileOps'>;
 }): NavbarProps => ({
@@ -83,7 +79,6 @@ export const buildNavbarProps = ({
   setModule: ui.setCurrentModule,
   censusViewMode: ui.censusViewMode,
   setCensusViewMode: ui.setCensusViewMode,
-  onOpenBedManager: ui.bedManagerModal.open,
   onExportCSV: runtime.fileOps.handleExportCSV,
   onImportJSON: runtime.fileOps.handleImportJSON,
   userEmail: runtime.auth.currentUser?.email,
@@ -92,11 +87,9 @@ export const buildNavbarProps = ({
 });
 
 export const buildAppRouterShellState = ({
-  ui,
   runtime,
   onOpenCensusDate,
 }: {
-  ui: Pick<UseUIStateReturn, 'bedManagerModal'>;
   runtime: Pick<AppContentRuntime, 'auth' | 'dateNav'>;
   onOpenCensusDate?: (date: string) => void;
 }): AppRouterShellState => ({
@@ -104,8 +97,6 @@ export const buildAppRouterShellState = ({
   selectedMonth: runtime.dateNav.selectedMonth,
   currentDateString: runtime.dateNav.currentDateString,
   role: runtime.auth.role,
-  showBedManagerModal: ui.bedManagerModal.isOpen,
-  onCloseBedManagerModal: ui.bedManagerModal.close,
   onOpenCensusDate,
 });
 

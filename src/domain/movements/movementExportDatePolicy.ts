@@ -5,6 +5,7 @@ import {
   getActiveTransfers,
   getStatisticalDischarges,
 } from '@/domain/movements/movementTombstonePolicy';
+import { formatDateDDMMYYYY } from '@/utils/dateDisplayUtils';
 import { calendarDateForMovement } from '@/utils/movementCalendarDate';
 
 const ISO_CALENDAR_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -90,3 +91,9 @@ export const filterCmaForCensusExport = (
   recordDate: string | null | undefined
 ): CMAData[] =>
   getActiveCma(movements).filter(movement => isCmaIncludedInCensusExportDay(movement, recordDate));
+
+export const formatMovementOutsideExportDayNotice = (
+  recordDate: string,
+  subjectLabel: 'egreso' | 'traslado' | 'registro' = 'registro'
+): string =>
+  `Fecha distinta al censo (${formatDateDDMMYYYY(recordDate)}): este ${subjectLabel} no aparecerá en el Excel del día.`;

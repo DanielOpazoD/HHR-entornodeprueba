@@ -1,14 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hospitalDB, ensureDbReady } from '@/services/storage/indexeddb/indexedDbCore';
@@ -22,8 +14,6 @@ import { defaultAuditPort } from '@/application/ports/auditPort';
 import { saveAuditLog } from '@/services/storage/indexeddb/indexedDbAuditLogService';
 import { executeFetchAuditLogs } from '@/application/audit/fetchAuditLogsUseCase';
 import { AuditView } from '@/features/admin/components/AuditView';
-import { useConflictVersionRecovery } from '@/features/clinical-conflicts/hooks/useConflictVersionRecovery';
-import { defaultDailyRecordConflictRecoveryPort } from '@/features/clinical-conflicts/application/dailyRecordConflictRecoveryPort';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
 
 vi.unmock('@/services/admin/auditService');
@@ -127,37 +117,5 @@ describe('audit local read failures', () => {
     await screen.findByRole('alert');
     expect(screen.getByText('Paciente Sintético')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Exportar/i })).toBeDisabled();
-  });
-  it('keeps snapshots and reports unavailable auxiliary audit evidence', async () => {
-    failRead();
-    const snapshot = {
-      id: 'synthetic-snapshot',
-      origin: 'remote_premerge' as const,
-      record: {
-        date,
-        beds: {},
-        discharges: [],
-        transfers: [],
-        cma: [],
-        activeExtraBeds: [],
-        lastUpdated: entry.timestamp,
-      },
-    };
-    const { result } = renderHook(() =>
-      useConflictVersionRecovery({
-        date,
-        port: {
-          ...defaultDailyRecordConflictRecoveryPort,
-          listConflictVersionSnapshots: async () => [snapshot],
-        },
-      })
-    );
-    act(() => result.current.open());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.snapshots).toEqual([snapshot]);
-    expect(result.current.snapshotRecovery).toMatchObject({
-      status: 'failed',
-      unavailableReason: 'unknown',
-    });
   });
 });

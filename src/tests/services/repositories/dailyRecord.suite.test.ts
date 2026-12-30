@@ -1,6 +1,5 @@
 import { createEmptyPatient } from '@/domain/patient/patientFactory';
 import { resolveAddDischargeMovement } from '@/features/census/controllers/patientMovementCreationController';
-import { resolveConflictSnapshotRecoveryState } from '@/features/clinical-conflicts/application/conflictSnapshotRecoveryPresentation';
 import { buildMovePatientPatches } from '@/hooks/controllers/bedManagementPatchController';
 import { PatientMasterRepository } from '@/services/repositories/PatientMasterRepository';
 import { buildConflictAuditSummary } from '@/services/repositories/conflictResolutionAuditSummary';
@@ -402,22 +401,10 @@ describe('dailyRecordCensusIncidentRegression', () => {
           },
         ]
       );
-      const recoveryState = resolveConflictSnapshotRecoveryState({
-        date: '2026-07-01',
-        snapshotCount: 0,
-        snapshotRecovery: {
-          status: 'saved',
-          snapshotIds: ['cid__remote_premerge', 'cid__incoming_premerge'],
-          origins: ['remote_premerge', 'incoming_premerge'],
-          ttlMs: 172800000,
-        },
-      });
-
       expect(auditSummary.sampleDecisions[0]).toMatchObject({
         path: 'discharges',
         winner: 'merged',
       });
-      expect(recoveryState.kind).toBe('saved_but_unavailable');
     });
   });
 });

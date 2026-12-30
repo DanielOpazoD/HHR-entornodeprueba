@@ -32,15 +32,7 @@ interface AppRouterProps {
  * Wraps all views with ErrorBoundary and Suspense for lazy loading.
  */
 export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
-  const {
-    selectedDay,
-    selectedMonth,
-    currentDateString,
-    role,
-    showBedManagerModal,
-    onCloseBedManagerModal,
-    onOpenCensusDate,
-  } = shell;
+  const { selectedDay, selectedMonth, currentDateString, role, onOpenCensusDate } = shell;
   const currentModule = ui.currentModule;
   const { censusAccessProfile, visibleModules, e2eEditableOverride } =
     resolveAppRouterContext(role);
@@ -66,8 +58,6 @@ export const AppRouter: React.FC<AppRouterProps> = ({ ui, shell }) => {
               selectedDay,
               selectedMonth,
               currentDateString,
-              showBedManagerModal,
-              onCloseBedManagerModal,
               onOpenCensusDate,
               resolveReadOnly,
               censusAccessProfile,

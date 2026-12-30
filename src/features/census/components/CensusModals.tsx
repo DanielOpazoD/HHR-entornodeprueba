@@ -1,6 +1,5 @@
 import React from 'react';
 import { StaffManagerModal } from '@/features/census/components/staff-catalog/StaffManagerModal';
-import { BedManagerModal } from '@/features/census/components/bed-manager/BedManagerModal';
 import {
   useCensusModalsModel,
   type CensusActionModalPropsModel,
@@ -23,15 +22,7 @@ const CensusActionModals: React.FC<CensusActionModalsProps> = ({ actionModalProp
   </>
 );
 
-interface CensusModalsProps {
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
-}
-
-export const CensusModals: React.FC<CensusModalsProps> = ({
-  showBedManagerModal,
-  onCloseBedManagerModal,
-}) => {
+export const CensusModals: React.FC = () => {
   const {
     staffContext: {
       nursesList,
@@ -68,9 +59,6 @@ export const CensusModals: React.FC<CensusModalsProps> = ({
         />
       )}
 
-      {showBedManagerModal && (
-        <BedManagerModal isOpen={showBedManagerModal} onClose={onCloseBedManagerModal} />
-      )}
       <CensusActionModals actionModalProps={actionModalProps} />
     </>
   );

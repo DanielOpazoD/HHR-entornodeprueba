@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ClinicalLibraryDrawer } from '@/features/clinical-library/components/ClinicalLibraryDrawer';
+import {
+  ClinicalLibraryDrawerHost,
+  ClinicalLibraryQuickAction,
+} from '@/features/clinical-library/components/ClinicalLibraryQuickAction';
 import { MinimizedFormDock } from '@/components/shared/MinimizedFormDock';
 import { ClinicalFormSignatureField } from '@/features/clinical-library/components/tools/forms/SicSignatureField';
 import type { DocumentSignatureSelection } from '@/hooks/useDocumentSignatureSelection';
@@ -121,6 +126,64 @@ describe('Clinical form minimize dock and signature preview sizing', () => {
 
     unmount();
     expect(document.getElementById('hhr-minimized-forms-tray')).toBeNull();
+  });
+
+  it('keeps a minimized draft alive across module switches when the census toolbar unmounts', async () => {
+    const ShellHarness = () => {
+      const [module, setModule] = useState<'CENSUS' | 'CUDYR'>('CENSUS');
+      const [open, setOpen] = useState(false);
+      const [minimized, setMinimized] = useState(false);
+      const [restoreSignal, setRestoreSignal] = useState(0);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setModule(m => (m === 'CENSUS' ? 'CUDYR' : 'CENSUS'))}
+          >
+            Cambiar módulo ({module})
+          </button>
+          {module === 'CENSUS' && (
+            <ClinicalLibraryQuickAction
+              isOpen={open}
+              isMinimized={minimized}
+              onOpenOrRestore={() => {
+                if (open && minimized) setRestoreSignal(n => n + 1);
+                else setOpen(true);
+              }}
+            />
+          )}
+          <ClinicalLibraryDrawerHost
+            isOpen={open}
+            restoreSignal={restoreSignal}
+            onClose={() => {
+              setOpen(false);
+              setMinimized(false);
+            }}
+            onMinimizedChange={setMinimized}
+          />
+        </>
+      );
+    };
+
+    render(<ShellHarness />);
+    fireEvent.click(screen.getByTestId('clinical-library-quick-action'));
+    fireEvent.click(await screen.findByTestId('library-tool-medif'));
+
+    const editor = await screen.findByTestId('library-tool-medif', {}, { timeout: 5000 });
+    const nameInput = within(editor).getByLabelText('Nombre completo');
+    fireEvent.change(nameInput, { target: { value: 'BORRADOR PERSISTENTE' } });
+    fireEvent.click(within(editor).getByTestId('clinical-library-minimize'));
+
+    // Switch from CENSUS to CUDYR: toolbar button unmounts, minimized dock survives.
+    fireEvent.click(screen.getByRole('button', { name: /Cambiar módulo/i }));
+    expect(screen.queryByTestId('clinical-library-quick-action')).not.toBeInTheDocument();
+    const dock = screen.getByTestId('clinical-library-minimized-dock');
+    expect(dock).toBeVisible();
+
+    // Restore directly from CUDYR and verify draft text is untouched.
+    fireEvent.click(within(dock).getByRole('button', { name: /Restaurar/i }));
+    expect(screen.getByTestId('clinical-library-drawer')).not.toHaveAttribute('hidden');
+    expect(nameInput).toHaveValue('BORRADOR PERSISTENTE');
   });
 
   it('constrains signature and stamp preview images to compact thumbnail bounds', () => {

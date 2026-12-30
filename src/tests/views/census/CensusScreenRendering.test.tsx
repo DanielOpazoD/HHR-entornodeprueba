@@ -23,7 +23,6 @@ vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
 vi.mock('@/services/config/postDeployRecentRecordRefresh', () => ({
   readPostDeployRecentRecordRefreshMarker: () => null,
 }));
-const close = () => undefined;
 const record = DataFactory.createMockDailyRecord('2026-10-15');
 describe('census screen subscription boundary', () => {
   it('ignores record revisions but observes bootstrap changes with fresh parent JSX', () => {
@@ -33,8 +32,6 @@ describe('census screen subscription boundary', () => {
         selectedDay: 15,
         selectedMonth: 9,
         currentDateString: record.date,
-        showBedManagerModal: false,
-        onCloseBedManagerModal: close,
         readOnly: false,
         accessProfile: 'default',
       });

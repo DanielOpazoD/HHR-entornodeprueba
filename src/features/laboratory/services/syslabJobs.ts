@@ -1,27 +1,12 @@
 import { resolveCurrentUserAuthHeaders } from '@/services/auth/authRequestHeaders';
 import { resolveSantiagoHttpEndpoint } from '@/services/firebase-runtime/santiagoHttpEndpoint';
 import { onSessionChange, sessionEpochGuard } from '@/services/session/sessionStorageTransition';
-import type {
-  LabResultRow,
-  SyslabDetailsResponse,
-  SyslabExamItem,
-} from '@/types/domain/labExamTypes';
+import type { LabResultRow, SyslabDetailsResponse } from '@/types/domain/labExamTypes';
 import type { SyslabDetailsOptions } from './syslabDetailsBatch';
 
-import type { CensusLabPatient, CensusLabDateRange } from '@/shared/contracts/censusLaboratory';
-export type { CensusLabPatient, CensusLabDateRange } from '@/shared/contracts/censusLaboratory';
-
-export interface CensusLabInput {
-  patients: CensusLabPatient[];
-  censusDate: string;
-  dateRange?: CensusLabDateRange;
-  force?: boolean;
-  offset?: number;
-  onlyUnread?: boolean;
-}
 export interface LaboratoryJob {
   id: string;
-  kind: 'details' | 'census';
+  kind: 'details';
   status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled';
   createdAt: string;
   finishedAt?: string;
@@ -38,21 +23,6 @@ export interface LaboratoryJob {
   reportProgress?: { subjectKey: string; completed: number; total: number };
   data?: SyslabDetailsResponse['data'];
   omittedUrls?: string[];
-}
-export interface CensusLabEntry {
-  id: string;
-  subjectKey: string;
-  exam: SyslabExamItem;
-  findings: LabResultRow[];
-  revision: string;
-  detectedAt: string;
-  reviewedAt: string | null;
-}
-export interface CensusLabState {
-  entries: CensusLabEntry[];
-  unread: number;
-  jobs: LaboratoryJob[];
-  nextOffset: number | null;
 }
 
 const waitWhileSessionCurrent = (
@@ -133,8 +103,7 @@ export const requestSyslabJob = async <T>(
       redirect: 'error',
     });
     assertCurrent();
-    const progressRead =
-      action === 'job-status' || action === 'job-result' || action === 'census-state';
+    const progressRead = action === 'job-status' || action === 'job-result';
     if (response.status === 429 && progressRead && rateLimitAttempt < 3) {
       clearTimeout(timeout);
       unsubscribeSession();
@@ -165,46 +134,6 @@ export const requestSyslabJob = async <T>(
     unsubscribeSession();
   }
 };
-
-const censusPayload = (input: CensusLabInput) => ({
-  ...input,
-  patients: input.patients.map(({ rutBody, episodeId, admissionDate }) => ({
-    rutBody,
-    episodeId,
-    admissionDate,
-  })),
-});
-
-export const readCensusLaboratoryState = (
-  input: CensusLabInput,
-  isCurrent?: () => boolean,
-  signal?: AbortSignal
-) =>
-  requestSyslabJob<CensusLabState>('census-state', censusPayload(input), undefined, isCurrent, {
-    signal,
-  });
-
-export const createCensusLaboratoryJob = (input: CensusLabInput, isCurrent?: () => boolean) =>
-  requestSyslabJob<{ job: LaboratoryJob }>(
-    'job-create',
-    { kind: 'census', ...censusPayload(input) },
-    undefined,
-    isCurrent
-  );
-
-export const changeLaboratoryJob = (
-  id: string,
-  action: 'cancel' | 'retry',
-  isCurrent?: () => boolean
-) => requestSyslabJob<{ job: LaboratoryJob }>(`job-${action}`, {}, id, isCurrent);
-
-export const reviewCensusLaboratoryEntry = (entry: CensusLabEntry, isCurrent?: () => boolean) =>
-  requestSyslabJob(
-    'census-review',
-    { id: entry.id, revision: entry.revision },
-    undefined,
-    isCurrent
-  );
 
 export const readRemoteSyslabDetailsJob = async (
   links: string[],

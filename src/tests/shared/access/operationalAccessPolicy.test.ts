@@ -29,7 +29,6 @@ import {
   canEditAnyAppModule,
   canManageGlobalCensusEmailRecipients,
   canReadGlobalCensusEmailRecipients,
-  canManageClinicalConflictCenter,
   canOpenClinicalDocumentsFromCensus,
   canResetOrDeleteDailyRecord,
   canTriggerCensusExports,
@@ -45,15 +44,6 @@ import {
 } from '@/shared/access/operationalAccessPolicy';
 
 describe('operationalAccessPolicy', () => {
-  it('limits clinical conflict center access to admin users', () => {
-    expect(canManageClinicalConflictCenter('admin')).toBe(true);
-    expect(canManageClinicalConflictCenter('nurse_hospital')).toBe(false);
-    expect(canManageClinicalConflictCenter('editor')).toBe(false);
-    expect(canManageClinicalConflictCenter('doctor_specialist')).toBe(false);
-    expect(canManageClinicalConflictCenter('viewer')).toBe(false);
-    expect(canManageClinicalConflictCenter(undefined)).toBe(false);
-  });
-
   it('allows archive verification only for editable census and nursing handoff modules', () => {
     expect(canVerifyPassiveBackupForRole('admin', 'CENSUS')).toBe(true);
     expect(canVerifyPassiveBackupForRole('nurse_hospital', 'NURSING_HANDOFF')).toBe(true);
@@ -233,7 +223,6 @@ describe('role × permission truth table', () => {
       isAdminAppRole(role),
       canAccessAuditViewForRole(role),
       canAccessAuditSensitivePanelsForRole(role),
-      canManageClinicalConflictCenter(role),
       canExportAuditDataForRole(role),
     ]
       .map(flag)
@@ -243,108 +232,108 @@ describe('role × permission truth table', () => {
   it('keeps every access decision for known, missing and free-text roles', () => {
     expect(Object.fromEntries(roles.map(role => [String(role), rowFor(role)])))
       .toMatchInlineSnapshot(`
-      {
-        "": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-        " admin": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-        "ADMIN": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-        "admin": {
-          "archiveVerify": "10100",
-          "defaultModule": "CENSUS",
-          "editable": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,BACKUP_FILES,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
-          "flags": "11111111111111111",
-          "routes": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,BACKUP_FILES,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
-          "sanitizedAudit": "AUDIT",
-          "visible": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,BACKUP_FILES,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
-        },
-        "doctor_specialist": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "MEDICAL_HANDOFF",
-          "flags": "10000000100000000",
-          "routes": "CENSUS,MEDICAL_HANDOFF",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS,MEDICAL_HANDOFF",
-        },
-        "doctor_urgency": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "MEDICAL_HANDOFF",
-          "flags": "10000000100000001",
-          "routes": "CENSUS,NURSING_HANDOFF,MEDICAL_HANDOFF",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS,NURSING_HANDOFF,MEDICAL_HANDOFF",
-        },
-        "editor": {
-          "archiveVerify": "10100",
-          "defaultModule": "CENSUS",
-          "editable": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
-          "flags": "11001000100000000",
-          "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
-        },
-        "hacker": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-        "nurse_hospital": {
-          "archiveVerify": "10100",
-          "defaultModule": "CENSUS",
-          "editable": "CENSUS,CUDYR,NURSING_HANDOFF",
-          "flags": "11001101110100001",
-          "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",
-        },
-        "undefined": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-        "viewer": {
-          "archiveVerify": "00000",
-          "defaultModule": "CENSUS",
-          "editable": "",
-          "flags": "00000000000000000",
-          "routes": "CENSUS",
-          "sanitizedAudit": "CENSUS",
-          "visible": "CENSUS",
-        },
-      }
-    `);
+        {
+          "": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+          " admin": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+          "ADMIN": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+          "admin": {
+            "archiveVerify": "10100",
+            "defaultModule": "CENSUS",
+            "editable": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,BACKUP_FILES,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
+            "flags": "1111111111111111",
+            "routes": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,BACKUP_FILES,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
+            "sanitizedAudit": "AUDIT",
+            "visible": "CENSUS,ANALYTICS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT,PATIENT_MASTER_INDEX,DATA_MAINTENANCE,DIAGNOSTICS,FUNCTIONS_TELEMETRY,CONFIGURATION,DATA,COMMUNICATIONS,BACKUP_FILES,ROLE_MANAGEMENT,REMINDERS,AUDIT_DOCUMENTS,ADMISSION_AUDIT",
+          },
+          "doctor_specialist": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "MEDICAL_HANDOFF",
+            "flags": "1000000010000000",
+            "routes": "CENSUS,MEDICAL_HANDOFF",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS,MEDICAL_HANDOFF",
+          },
+          "doctor_urgency": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "MEDICAL_HANDOFF",
+            "flags": "1000000010000001",
+            "routes": "CENSUS,NURSING_HANDOFF,MEDICAL_HANDOFF",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS,NURSING_HANDOFF,MEDICAL_HANDOFF",
+          },
+          "editor": {
+            "archiveVerify": "10100",
+            "defaultModule": "CENSUS",
+            "editable": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
+            "flags": "1100100010000000",
+            "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF",
+          },
+          "hacker": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+          "nurse_hospital": {
+            "archiveVerify": "10100",
+            "defaultModule": "CENSUS",
+            "editable": "CENSUS,CUDYR,NURSING_HANDOFF",
+            "flags": "1100110111010001",
+            "routes": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS,CUDYR,NURSING_HANDOFF,MEDICAL_HANDOFF,AUDIT_DOCUMENTS",
+          },
+          "undefined": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+          "viewer": {
+            "archiveVerify": "00000",
+            "defaultModule": "CENSUS",
+            "editable": "",
+            "flags": "0000000000000000",
+            "routes": "CENSUS",
+            "sanitizedAudit": "CENSUS",
+            "visible": "CENSUS",
+          },
+        }
+      `);
   });
 
   // One column per named capability, in this order. Each replaced a role compared or listed by

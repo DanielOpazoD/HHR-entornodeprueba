@@ -18,8 +18,6 @@ interface UseCensusViewScreenModelParams {
   selectedDay: number;
   selectedMonth: number;
   currentDateString: string;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   renderMedicalHandoffAction?: RenderCensusMedicalHandoffAction;
   readOnly: boolean;
   accessProfile: CensusAccessProfile;
@@ -29,8 +27,6 @@ export const useCensusViewScreenModel = ({
   selectedDay,
   selectedMonth,
   currentDateString,
-  showBedManagerModal,
-  onCloseBedManagerModal,
   renderMedicalHandoffAction,
   readOnly,
   accessProfile,
@@ -83,8 +79,6 @@ export const useCensusViewScreenModel = ({
       visibleBeds: viewModel.visibleBeds,
       marginStyle: viewModel.marginStyle,
       stats: viewModel.stats,
-      showBedManagerModal,
-      onCloseBedManagerModal,
       renderMedicalHandoffAction,
       accessProfile,
     });
@@ -92,10 +86,8 @@ export const useCensusViewScreenModel = ({
     accessProfile,
     branch,
     currentDateString,
-    onCloseBedManagerModal,
     renderMedicalHandoffAction,
     readOnly,
-    showBedManagerModal,
     viewModel.beds,
     viewModel.marginStyle,
     viewModel.stats,

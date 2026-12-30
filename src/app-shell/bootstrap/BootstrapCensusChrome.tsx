@@ -270,7 +270,6 @@ export const BootstrapRouteChrome: React.FC<{
             setModule={noop}
             censusViewMode={BOOTSTRAP_CENSUS_VIEW_MODE}
             setCensusViewMode={noop}
-            onOpenBedManager={noop}
             onExportCSV={noop}
             onImportJSON={noopImportJson}
             userEmail={userEmail}

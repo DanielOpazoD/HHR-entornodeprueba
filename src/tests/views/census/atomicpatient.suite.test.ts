@@ -1,16 +1,5 @@
-import { BEDS } from '@/constants/beds';
 import { buildAtomicPatientMovementPatch } from '@/features/census/controllers/atomicPatientMovementPatchController';
-import {
-  closeBedManagerBlockingDialog,
-  closeBedManagerEditingDialog,
-  hasBedManagerDialogOpen,
-  INITIAL_BED_MANAGER_MODAL_STATE,
-  patchBedManagerError,
-  patchBedManagerReason,
-  resolveBedManagerBedClick,
-  resolveBlockedBedsGridItems,
-  validateBedManagerReason,
-} from '@/features/census/controllers/bedManagerModalController';
+import { validateBedManagerReason } from '@/features/census/controllers/bedManagerModalController';
 import {
   buildDischargeErrorNotification,
   buildMoveOrCopyErrorNotification,
@@ -20,7 +9,6 @@ import {
   buildTransferErrorNotification,
 } from '@/features/census/controllers/censusActionNotificationController';
 import { DataFactory } from '@/tests/factories/DataFactory';
-import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { describe, expect, it } from 'vitest';
 
 describe('atomicPatientMovementPatchController', () => {
@@ -109,119 +97,16 @@ describe('atomicPatientMovementPatchController', () => {
   });
 });
 
-describe('bedManagerGridItemsController', () => {
-  describe('bedManagerGridItemsController', () => {
-    it('maps regular beds with blocked state and reason', () => {
-      const recordBeds: DailyRecord['beds'] = {
-        ...DataFactory.createMockDailyRecord('2026-01-01').beds,
-        R1: DataFactory.createMockPatient('R1', {
-          isBlocked: true,
-          blockedReason: 'Aislamiento',
-        }),
-        R2: DataFactory.createMockPatient('R2', {
-          isBlocked: false,
-        }),
-      };
-      const items = resolveBlockedBedsGridItems(BEDS, recordBeds);
-
-      const r1 = items.find(item => item.id === 'R1');
-      const r2 = items.find(item => item.id === 'R2');
-      const box1 = items.find(item => item.id === 'BOX1');
-
-      expect(r1).toEqual({
-        id: 'R1',
-        name: 'R1',
-        isBlocked: true,
-        isOccupied: true,
-        blockedReason: 'Aislamiento',
-      });
-      expect(r2).toMatchObject({
-        id: 'R2',
-        isBlocked: false,
-        isOccupied: true,
-      });
-      expect(items.find(item => item.id === 'R3')?.isOccupied).toBe(false);
-      expect(box1).toBeUndefined();
-    });
-  });
-});
-
 describe('bedManagerModalController', () => {
-  describe('bedManagerModalController', () => {
-    it('opens edit mode when clicking a blocked bed', () => {
-      const nextState = resolveBedManagerBedClick(INITIAL_BED_MANAGER_MODAL_STATE, {
-        bedId: 'R1',
-        isBlocked: true,
-        blockedReason: 'Mantención',
-      });
+  it('validates bed block reason and returns explicit error for invalid input', () => {
+    const invalid = validateBedManagerReason('');
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.error.code).toBe('INVALID_REASON');
+    }
 
-      expect(nextState).toEqual({
-        blockingBedId: null,
-        editingBedId: 'R1',
-        reason: 'Mantención',
-        error: null,
-      });
-    });
-
-    it('opens block mode when clicking an available bed', () => {
-      const nextState = resolveBedManagerBedClick(
-        {
-          blockingBedId: null,
-          editingBedId: 'R1',
-          reason: 'Previo',
-          error: 'error',
-        },
-        {
-          bedId: 'R2',
-          isBlocked: false,
-        }
-      );
-
-      expect(nextState).toEqual({
-        blockingBedId: 'R2',
-        editingBedId: null,
-        reason: '',
-        error: null,
-      });
-    });
-
-    it('validates reason and returns explicit error for invalid input', () => {
-      const invalid = validateBedManagerReason('');
-      expect(invalid.ok).toBe(false);
-      if (!invalid.ok) {
-        expect(invalid.error.code).toBe('INVALID_REASON');
-      }
-
-      const valid = validateBedManagerReason('Aislamiento');
-      expect(valid).toEqual({ ok: true, value: 'Aislamiento' });
-    });
-
-    it('patches reason/error and closes dialogs consistently', () => {
-      const withReason = patchBedManagerReason(INITIAL_BED_MANAGER_MODAL_STATE, 'Motivo');
-      expect(withReason.reason).toBe('Motivo');
-      expect(withReason.error).toBeNull();
-
-      const withError = patchBedManagerError(withReason, 'Error');
-      expect(withError.error).toBe('Error');
-
-      const blockOpen = { ...withError, blockingBedId: 'R3' };
-      expect(hasBedManagerDialogOpen(blockOpen)).toBe(true);
-      expect(closeBedManagerBlockingDialog(blockOpen)).toEqual({
-        blockingBedId: null,
-        editingBedId: null,
-        reason: '',
-        error: null,
-      });
-
-      const editOpen = { ...withError, editingBedId: 'R4' };
-      expect(hasBedManagerDialogOpen(editOpen)).toBe(true);
-      expect(closeBedManagerEditingDialog(editOpen)).toEqual({
-        blockingBedId: null,
-        editingBedId: null,
-        reason: '',
-        error: null,
-      });
-    });
+    const valid = validateBedManagerReason('Aislamiento');
+    expect(valid).toEqual({ ok: true, value: 'Aislamiento' });
   });
 });
 

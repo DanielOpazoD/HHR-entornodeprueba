@@ -61,7 +61,6 @@ export const createShellUiMock = (overrides: Partial<UseUIStateReturn> = {}): Us
   setCurrentModule: vi.fn(),
   censusViewMode: 'REGISTER',
   setCensusViewMode: vi.fn(),
-  bedManagerModal: createShellModalMock(),
   patientSearchModal: createShellModalMock(),
   showPrintButton: true,
   showBookmarksBar: true,

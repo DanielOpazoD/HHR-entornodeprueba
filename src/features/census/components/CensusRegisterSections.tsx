@@ -18,8 +18,6 @@ const LazyCensusModals = lazyWithRetry(() =>
 
 interface CensusRegisterSectionsProps {
   readOnly: boolean;
-  showBedManagerModal: boolean;
-  onCloseBedManagerModal: () => void;
   accessProfile: CensusAccessProfile;
 }
 
@@ -46,11 +44,10 @@ const CensusMovementRegisterSections = () => {
   );
 };
 
-const ActiveCensusModals = (props: React.ComponentProps<typeof LazyCensusModals>) => {
+const ActiveCensusModals = () => {
   const { actionState, dischargeState, transferState } = useCensusActionState();
   const { showNurseManager, showTensManager } = useStaffContext();
   const active =
-    props.showBedManagerModal ||
     showNurseManager ||
     showTensManager ||
     actionState.type !== null ||
@@ -58,7 +55,7 @@ const ActiveCensusModals = (props: React.ComponentProps<typeof LazyCensusModals>
     transferState.isOpen;
   return active ? (
     <Suspense fallback={null}>
-      <LazyCensusModals {...props} />
+      <LazyCensusModals />
     </Suspense>
   ) : null;
 };
@@ -66,13 +63,12 @@ const ActiveCensusModals = (props: React.ComponentProps<typeof LazyCensusModals>
 export const CensusRegisterSections = React.memo(function CensusRegisterSections({
   readOnly,
   accessProfile,
-  ...modalProps
 }: CensusRegisterSectionsProps) {
   if (isSpecialistCensusAccessProfile(accessProfile)) return null;
   return (
     <>
       <CensusMovementRegisterSections />
-      {!readOnly && <ActiveCensusModals {...modalProps} />}
+      {!readOnly && <ActiveCensusModals />}
     </>
   );
 });
