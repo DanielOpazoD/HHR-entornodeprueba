@@ -211,6 +211,12 @@ const isAdminOrHospitalNurse = (role: SupportedRole): boolean =>
 
 export const canUseBookmarks = (role: SupportedRole): boolean => isAdminOrHospitalNurse(role);
 
+/**
+ * A personal signature and stamp go on the requests and documents a prescriber signs. Nursing
+ * profiles do not sign them, so they get no signature option in their account or documents.
+ */
+export const canUsePersonalSignature = (role: SupportedRole): boolean => role !== 'nurse_hospital';
+
 export const canReportSystemHealth = (role: SupportedRole): boolean => isAdminOrHospitalNurse(role);
 
 export const canConnectNursingHandoff = (role: SupportedRole): boolean =>

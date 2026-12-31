@@ -65,17 +65,17 @@ const resolvePlacementRectOverrides = (
 };
 
 export const ClinicalFormTool: React.FC<Props> = props => {
-  const { uid, sessionKey } = useClinicalFormSession();
+  const { signatureUid, sessionKey } = useClinicalFormSession();
   return getClinicalForm(props.formId).internalOnly ? (
     <ClinicalFormSession
       key={`${props.formId}:${sessionKey}`}
       {...props}
-      uid={uid}
+      uid={signatureUid}
       patients={NO_PATIENTS}
       allowDocx={false}
     />
   ) : (
-    <PatientClinicalFormSession key={sessionKey} {...props} uid={uid} />
+    <PatientClinicalFormSession key={sessionKey} {...props} uid={signatureUid} />
   );
 };
 
