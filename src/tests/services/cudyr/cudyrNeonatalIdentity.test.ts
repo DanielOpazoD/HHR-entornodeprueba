@@ -1191,4 +1191,81 @@ describe('PR 2 neonatal identity, Eloísa precedence & Astra regression gates', 
     expect(hashAfterContexts).toBe(hashBeforeContexts);
     expect(hashBeforeContexts).toMatch(/^[a-f0-9]{64}$/);
   });
+
+  it('rejects later archive provisional confirmation when documents conflict and avoids double-counting adult name corrections in exclusion summary', () => {
+    // Greptile P2 #2: A later archive with "RN" and a different non-empty RUN must NOT confirm by name.
+    const provisionalRn = reportPatient({
+      bedId: 'NEO1',
+      bedMode: 'Cuna',
+      clinicalEpisodeId: 'ep-rn-prov',
+      patientName: 'RN',
+      rut: '25.111.222-3',
+      cudyr: undefined,
+    });
+    const baseInput = confirmedReportInput({
+      generatedAt: '2026-11-04T20:00:00Z',
+      sourcePolicy: 'eloisa_only',
+      records: [reportRecord('2026-10-02', { NEO1: provisionalRn })],
+    });
+    const firstArchive = makeSource(
+      [{ sourceRow: 10, patientName: 'RN', document: '25.111.222-3', category: 'D1' }],
+      'archive-first'
+    );
+    const projected = applyCudyrMonthlySources(
+      buildCudyrReport(baseInput),
+      [firstArchive],
+      buildCudyrNeonatalContexts(baseInput)
+    );
+    const rnRow = projected.rows.find(r => r.clinicalEpisodeId === 'ep-rn-prov')!;
+    // Simulate a prior provisional match recorded on the row.
+    rnRow.monthlyEvidence = {
+      ...rnRow.monthlyEvidence!,
+      identityMatch: 'neonatal_provisional_match',
+      sourcePatientName: 'RN',
+    };
+    const conflictingLaterArchive = makeSource(
+      [{ sourceRow: 12, patientName: 'RN', document: '99.999.999-9', category: 'D1' }],
+      'archive-conflict'
+    );
+    const verification = verifyCudyrMonthlySources(projected, [conflictingLaterArchive]);
+    const check = verification.checks.find(c => c.key === 'archive-conflict:12:3');
+    expect(check?.needsReview).toBe(true);
+
+    // Greptile P2 #3: Adult name correction across excluded days (same episode or readmission) stays 1 patient.
+    const renamedAdult = buildCudyrReport(
+      confirmedReportInput({
+        from: '2026-10-02',
+        to: '2026-10-04',
+        records: [
+          reportRecord('2026-10-02', {
+            CMA1: reportPatient({
+              clinicalEpisodeId: 'ep-adult-1',
+              patientName: 'Ana Prueba',
+              rut: '11.111.111-1',
+              location: 'CMA Hospitalizados',
+            }),
+          }),
+          reportRecord('2026-10-03', {
+            CMA1: reportPatient({
+              clinicalEpisodeId: 'ep-adult-1',
+              patientName: 'Ana Sofía Prueba',
+              rut: '11.111.111-1',
+              location: 'CMA Hospitalizados',
+            }),
+          }),
+          reportRecord('2026-10-04', {
+            CMA1: reportPatient({
+              clinicalEpisodeId: 'ep-adult-2',
+              patientName: 'Ana Sofía Prueba',
+              rut: '11.111.111-1',
+              location: 'CMA Hospitalizados',
+            }),
+          }),
+        ],
+      })
+    );
+    const renamedSummary = cudyrExclusionSummary(renamedAdult.rows);
+    expect(renamedSummary.patientDays).toBe(3);
+    expect(renamedSummary.patients).toBe(1);
+  });
 });

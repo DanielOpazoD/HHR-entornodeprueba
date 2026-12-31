@@ -597,3 +597,79 @@ export const locateProvisionalNewbornMatch = ({
 
   return { status: 'matched', row: target, candidates: matchingCensus };
 };
+
+/**
+ * Verifies whether a later monthly archive patient uniquely and compatibly corresponds to a row
+ * previously matched via `neonatal_provisional_match`, enforcing document compatibility and
+ * two-way uniqueness against the full census day and archive.
+ */
+export const matchesConfirmedProvisionalNewborn = (
+  row: CudyrReportRow,
+  patient: CudyrSupplementPatient,
+  archivePatients: readonly CudyrSupplementPatient[],
+  allRows: readonly CudyrReportRow[]
+): boolean => {
+  if (
+    row.contextSource === 'eloisa_monthly_report' ||
+    !row.clinicalEpisodeId ||
+    row.monthlyEvidence?.identityMatch !== 'neonatal_provisional_match'
+  ) {
+    return false;
+  }
+  if (!isNewbornSupplementPatient(patient)) return false;
+
+  const pairMatches = (
+    candidateRow: CudyrReportRow,
+    sourcePatient: CudyrSupplementPatient,
+    allowLegacyWithoutEpisode = false
+  ): boolean => {
+    if (
+      newbornRowMatchesSupplementPatient(candidateRow, sourcePatient, allRows, undefined, {
+        allowLegacyWithoutEpisode,
+      })
+    ) {
+      return true;
+    }
+    if (
+      candidateRow.contextSource === 'eloisa_monthly_report' ||
+      (!allowLegacyWithoutEpisode && !candidateRow.clinicalEpisodeId)
+    ) {
+      return false;
+    }
+    if (candidateRow.monthlyEvidence?.identityMatch !== 'neonatal_provisional_match') return false;
+    if (!isNewbornSupplementPatient(sourcePatient)) return false;
+    if (
+      extractTwinOrdinal(candidateRow.patientName) !== extractTwinOrdinal(sourcePatient.patientName)
+    ) {
+      return false;
+    }
+    const doc = newbornDocumentsCompatible(candidateRow, sourcePatient, allRows);
+    if (!doc.compatible) return false;
+    // Generic placeholders (e.g. "RN") require exact episode document proof; never match conflicting or empty RUNs.
+    if (isCudyrNeonatalPlaceholder(sourcePatient.patientName) && !doc.episodeDocLinked) {
+      return false;
+    }
+    const recordedName = cudyrNameKey(candidateRow.monthlyEvidence.sourcePatientName || '');
+    return Boolean(recordedName && cudyrNameKey(sourcePatient.patientName) === recordedName);
+  };
+
+  if (!pairMatches(row, patient, false)) return false;
+
+  // Enforce strict two-way uniqueness on the census day (including legacy untimed newborns)
+  // and across the later archive, matching projection semantics.
+  const sameDayNewborns = allRows.filter(
+    other =>
+      other.date === row.date &&
+      other.contextSource !== 'eloisa_monthly_report' &&
+      (isNewbornReportRow(other) ||
+        other.monthlyEvidence?.identityMatch === 'neonatal_provisional_match')
+  );
+  const matchingDailyRows = sameDayNewborns.filter(other => pairMatches(other, patient, true));
+  if (matchingDailyRows.length !== 1 || matchingDailyRows[0]?.key !== row.key) return false;
+
+  const matchingArchivePatients = archivePatients.filter(other => pairMatches(row, other, false));
+  return (
+    matchingArchivePatients.length === 1 &&
+    matchingArchivePatients[0]?.sourceRow === patient.sourceRow
+  );
+};

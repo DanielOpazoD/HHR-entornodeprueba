@@ -1,11 +1,10 @@
-import { cudyrDocumentKey, cudyrNameKey } from '@/domain/cudyr/cudyrSourceIdentity';
-import { isNeonatalPlaceholderName } from '@/domain/patient/neonatalIdentityPrimitives';
+import { cudyrDocumentKey } from '@/domain/cudyr/cudyrSourceIdentity';
 import {
   cudyrApplicationSourceDate,
   monthlySourceIsFinal,
 } from '@/services/cudyr/cudyrMonthlyProjection';
 import { createCudyrIdentityResolver } from '@/services/cudyr/cudyrNameReconciliation';
-import { newbornRowMatchesSupplementPatient } from '@/services/cudyr/cudyrNeonatalIdentity';
+import { matchesConfirmedProvisionalNewborn } from '@/services/cudyr/cudyrNeonatalIdentity';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import type { ArchivedCudyrSupplement } from '@/services/cudyr/cudyrSupplementService';
 import { compareCudyrMonth } from '../reconciliation/cudyrMonthlyComparison';
@@ -50,24 +49,6 @@ export const verifyCudyrMonthlySources = (
       );
       const duplicated =
         report.patients.filter(p => identity(p.document, p.patientName) === id).length > 1;
-      const matchesConfirmedProvisional = (
-        r: CudyrReportDataset['rows'][number],
-        p: ArchivedCudyrSupplement['report']['patients'][number],
-        reportPatients: ArchivedCudyrSupplement['report']['patients']
-      ) => {
-        if (r.monthlyEvidence?.identityMatch !== 'neonatal_provisional_match') return false;
-        if (newbornRowMatchesSupplementPatient(r, p, data.rows)) return true;
-        // Generic placeholders (e.g. "RN") require non-empty document proof; never match "-" or "".
-        if (isNeonatalPlaceholderName(p.patientName) && !cudyrDocumentKey(p.document)) {
-          return false;
-        }
-        const recordedName = cudyrNameKey(r.monthlyEvidence.sourcePatientName || '');
-        if (!recordedName || cudyrNameKey(p.patientName) !== recordedName) return false;
-        return (
-          reportPatients.filter(other => cudyrNameKey(other.patientName) === recordedName)
-            .length === 1
-        );
-      };
       const own = data.rows.filter(
         r =>
           (Boolean(doc) &&
@@ -79,7 +60,7 @@ export const verifyCudyrMonthlySources = (
               r.monthlyEvidence?.identityMatch === 'neonatal_provisional_match') &&
             ((r.monthlyEvidence?.reportId === archive.id &&
               r.monthlyEvidence.sourceRow === patient.sourceRow) ||
-              matchesConfirmedProvisional(r, patient, report.patients))
+              matchesConfirmedProvisionalNewborn(r, patient, report.patients, data.rows))
           )
       );
       for (const day of patient.days) {
@@ -198,17 +179,7 @@ export const verifyCudyrMonthlySources = (
               ((Boolean(cudyrDocumentKey(p.document)) &&
                 Boolean(cudyrDocumentKey(row.rut)) &&
                 identity(p.document, p.patientName) === identity(row.rut, row.patientName)) ||
-                (row.monthlyEvidence?.identityMatch === 'neonatal_provisional_match' &&
-                  (newbornRowMatchesSupplementPatient(row, p, data.rows) ||
-                    (!(isNeonatalPlaceholderName(p.patientName) && !cudyrDocumentKey(p.document)) &&
-                      Boolean(cudyrNameKey(row.monthlyEvidence.sourcePatientName || '')) &&
-                      cudyrNameKey(p.patientName) ===
-                        cudyrNameKey(row.monthlyEvidence.sourcePatientName || '') &&
-                      s.report.patients.filter(
-                        other =>
-                          cudyrNameKey(other.patientName) ===
-                          cudyrNameKey(row.monthlyEvidence?.sourcePatientName || '')
-                      ).length === 1)))) &&
+                matchesConfirmedProvisionalNewborn(row, p, s.report.patients, data.rows)) &&
               p.days.some(
                 d =>
                   d.sourceDate ===

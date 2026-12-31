@@ -594,6 +594,42 @@ describe('CUDYR daily control', () => {
       'top-0'
     );
   });
+
+  it('shows immediate stopping feedback while waiting for an in-flight recovery save to settle', async () => {
+    let resolvePending!: (value: {
+      reports: [];
+      recovered: number;
+      reused: number;
+      failures: string[];
+      verification: 'documentary';
+    }) => void;
+    mocks.recover.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolvePending = resolve;
+        })
+    );
+    render(<CudyrView ui={mocks.ui} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    const stopBtn = await screen.findByRole('button', { name: 'Detener' });
+    fireEvent.click(stopBtn);
+
+    expect(screen.getByRole('button', { name: 'Deteniendo…' })).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Deteniendo: se espera la respuesta del guardado en curso antes de permitir otro intento\./
+      )
+    ).toBeInTheDocument();
+
+    resolvePending({
+      reports: [],
+      recovered: 0,
+      reused: 0,
+      failures: [],
+      verification: 'documentary',
+    });
+    expect(await screen.findByText(/Actualización detenida\./)).toBeInTheDocument();
+  });
 });
 
 it('shows an approved reconstruction as official while retaining the original mismatch only in details', () => {

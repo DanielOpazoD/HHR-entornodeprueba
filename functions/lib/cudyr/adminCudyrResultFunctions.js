@@ -320,11 +320,11 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
             suppliedContingencyMetadata &&
             currentImportedCudyr &&
             !existingIsAdmin &&
-            previousCategory === adjustment.category
+            previousCategory !== null
           ) {
             throw new HttpsError(
               'failed-precondition',
-              'Cannot overwrite an existing Eloísa CUDYR result of the same category with contingency metadata.'
+              'Cannot overwrite an existing Eloísa CUDYR result with a contingency adjustment.'
             );
           }
           const effectiveReason =

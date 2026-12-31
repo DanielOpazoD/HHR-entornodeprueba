@@ -57,7 +57,7 @@ export const CudyrMonthlyRecoveryTrigger = ({
           onClick={recovery.stop}
           className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
         >
-          Detener
+          {recovery.stopping ? 'Deteniendo…' : 'Detener'}
         </button>
       )}
     </div>
@@ -76,12 +76,12 @@ export const CudyrMonthlyRecoveryStrip = ({
   reviewCount?: number;
   onShowReview?: () => void;
 }) => {
-  const { busy, progress, result, error, dismissed, dismiss, start } = recovery;
+  const { busy, stopping, progress, result, error, dismissed, dismiss, start } = recovery;
   if (dismissed || (!busy && !result && !error)) return null;
 
   const hasFailures = Boolean(!busy && result && result.failures.length > 0);
   const isAlert = Boolean(
-    error || result?.extensionTimeout || result?.verificationError || hasFailures
+    (!busy && error) || result?.extensionTimeout || result?.verificationError || hasFailures
   );
   const hasRemaining = Boolean(
     !busy &&
@@ -99,11 +99,16 @@ export const CudyrMonthlyRecoveryStrip = ({
     (result.pendingDays === 0 || result.remainingDays?.length === 0)
   );
 
-  const toneClass = error
-    ? 'border-rose-100 bg-rose-50/60 text-rose-900'
-    : result?.extensionTimeout || result?.verificationError || hasFailures || hasRemaining
-      ? 'border-amber-100 bg-amber-50/60 text-amber-950'
-      : 'border-teal-100 bg-teal-50/50 text-teal-900';
+  const toneClass =
+    !busy && error
+      ? 'border-rose-100 bg-rose-50/60 text-rose-900'
+      : stopping ||
+          result?.extensionTimeout ||
+          result?.verificationError ||
+          hasFailures ||
+          hasRemaining
+        ? 'border-amber-100 bg-amber-50/60 text-amber-950'
+        : 'border-teal-100 bg-teal-50/50 text-teal-900';
 
   const latestFailureDetail = progress.find(
     item => item.status === 'failed' && item.detail
@@ -121,10 +126,14 @@ export const CudyrMonthlyRecoveryStrip = ({
           <>
             <RefreshCw
               size={13}
-              className="shrink-0 animate-spin text-teal-700 motion-reduce:animate-none"
+              className={`shrink-0 animate-spin motion-reduce:animate-none ${
+                stopping ? 'text-amber-700' : 'text-teal-700'
+              }`}
               aria-hidden="true"
             />
-            <span>{progressSummary(progress, month)}</span>
+            <span>
+              {stopping ? error || 'Deteniendo actualización…' : progressSummary(progress, month)}
+            </span>
           </>
         ) : result?.extensionTimeout ? (
           <>

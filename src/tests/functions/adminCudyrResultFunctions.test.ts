@@ -354,8 +354,12 @@ describe('setAdminCudyrResultSantiago', () => {
     expect(missing.set).not.toHaveBeenCalled();
   });
 
-  it('persists justified outage contingency reason and evidence when provided and rejects malformed values', async () => {
-    const { functionsApi, payload, set, recordRef, auditRef } = createHarness();
+  it('persists justified outage contingency reason and evidence when Eloísa has no result and rejects overwriting Eloísa or malformed values', async () => {
+    const outageRemote = makeRemoteRecord();
+    delete (outageRemote.beds.H3C2.evaluationScores as { cudyr?: unknown }).cudyr;
+    const { functionsApi, payload, set, recordRef, auditRef } = createHarness({
+      remote: outageRemote,
+    });
 
     await expect(
       runAdjust(functionsApi, {
@@ -407,15 +411,26 @@ describe('setAdminCudyrResultSantiago', () => {
         adjustmentReason: 'Solo motivo sin respaldo',
       })
     ).rejects.toMatchObject({ code: 'invalid-argument' });
-    // Same-category metadata-only edit must not overwrite an existing Eloísa snapshot (P1-8).
+
+    // Any contingency write over an existing Eloísa snapshot (same OR different category) is rejected.
+    const eloisaHarness = createHarness();
     await expect(
-      runAdjust(functionsApi, {
-        ...payload,
+      runAdjust(eloisaHarness.functionsApi, {
+        ...eloisaHarness.payload,
         category: 'C1',
         adjustmentReason: 'Motivo',
         adjustmentEvidence: 'ticket/1',
       })
     ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(
+      runAdjust(eloisaHarness.functionsApi, {
+        ...eloisaHarness.payload,
+        category: 'D1',
+        adjustmentReason: 'Caída temporal',
+        adjustmentEvidence: 'ticket/2',
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(eloisaHarness.set).not.toHaveBeenCalled();
 
     // Reason-only edit on an existing admin contingency preserves its stored evidence (P1-8).
     const adminRemote = makeRemoteRecord();
