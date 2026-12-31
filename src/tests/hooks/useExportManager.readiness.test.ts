@@ -78,6 +78,39 @@ describe('useExportManager readiness', () => {
     printSpy.mockRestore();
   });
 
+  it('waits for pending saves before sending census email and returns false when blocked or day changes', async () => {
+    const { result: blockedResult } = renderHook(() =>
+      useExportManager({
+        ...defaultProps,
+        currentModule: 'CENSUS',
+        flushBeforeExport: async () => ({ status: 'blocked', reason: 'saving' }),
+      })
+    );
+    let ready = true;
+    await act(async () => {
+      ready = await blockedResult.current.prepareBeforeEmail();
+    });
+    expect(ready).toBe(false);
+    expect(notificationApi.warning).toHaveBeenCalledWith(
+      'No se inició la exportación',
+      expect.stringContaining('sigue guardándose')
+    );
+
+    const flushBeforeExport = vi.fn().mockResolvedValue({ status: 'ready', check: () => null });
+    const { result: readyResult } = renderHook(() =>
+      useExportManager({
+        ...defaultProps,
+        currentModule: 'CENSUS',
+        flushBeforeExport,
+      })
+    );
+    await act(async () => {
+      ready = await readyResult.current.prepareBeforeEmail();
+    });
+    expect(flushBeforeExport).toHaveBeenCalledTimes(1);
+    expect(ready).toBe(true);
+  });
+
   it('does not reuse a stale record after the stable getter returns null', async () => {
     const { result } = renderHook(() =>
       useExportManager({

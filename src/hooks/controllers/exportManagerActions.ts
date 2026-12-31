@@ -46,3 +46,10 @@ export const runExportHandoffPdfAction = async (
   });
   dispatchExportManagerNotice(notice, notifications);
 };
+
+export const runPrepareCensusEmailAction = async (
+  input: Pick<ExportAction, 'isCurrent' | 'prepareContext'>
+): Promise<boolean> => {
+  const prepared = await prepareRecordExport(input.prepareContext);
+  return Boolean(prepared?.record && input.isCurrent());
+};

@@ -37,15 +37,23 @@ export const canUseCensusDateStripActions = (
 export const resolveDateStripCensusActions = ({
   canUseCensusActions,
   censusEmail,
+  exportManager,
   handleExportExcel,
 }: {
   canUseCensusActions: boolean;
   censusEmail: AppContentRuntime['censusEmail'];
+  exportManager: AppContentRuntime['exportManager'];
   handleExportExcel: AppContentRuntime['handleExportExcel'];
 }) => ({
   onExportExcel: canUseCensusActions ? handleExportExcel : undefined,
   onConfigureEmail: canUseCensusActions ? () => censusEmail.setShowEmailConfig(true) : undefined,
-  onSendEmail: canUseCensusActions ? () => censusEmail.sendEmail() : undefined,
+  onSendEmail: canUseCensusActions
+    ? async () => {
+        const ready = await exportManager.prepareBeforeEmail();
+        if (!ready) return;
+        await censusEmail.sendEmail();
+      }
+    : undefined,
 });
 
 export const resolveBookmarkToggleAction = ({
@@ -122,6 +130,7 @@ export const buildDateStripProps = ({
   const dateStripCensusActions = resolveDateStripCensusActions({
     canUseCensusActions,
     censusEmail: runtime.censusEmail,
+    exportManager: runtime.exportManager,
     handleExportExcel: runtime.handleExportExcel,
   });
 

@@ -157,6 +157,7 @@ export const createShellExportManagerMock = (
   overrides: Partial<UseExportManagerReturn> = {}
 ): UseExportManagerReturn => ({
   handleExportPDF: vi.fn(),
+  prepareBeforeEmail: vi.fn().mockResolvedValue(true),
   ...overrides,
 });
 

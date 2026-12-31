@@ -62,6 +62,7 @@ const createExportManager = (
   overrides: Partial<UseExportManagerReturn> = {}
 ): UseExportManagerReturn => ({
   handleExportPDF: vi.fn().mockResolvedValue(undefined),
+  prepareBeforeEmail: vi.fn().mockResolvedValue(true),
   ...overrides,
 });
 
@@ -185,8 +186,9 @@ describe('appContentChromeController', () => {
     expect(canUseCensusDateStripActions('NURSING_HANDOFF', true)).toBe(false);
   });
 
-  it('builds enabled census actions when the user can export', async () => {
+  it('builds enabled census actions and waits for pending saves before sending email', async () => {
     const setShowEmailConfig = vi.fn();
+    const prepareBeforeEmail = vi.fn().mockResolvedValue(true);
     const sendEmail = vi.fn().mockResolvedValue(undefined);
     const handleExportExcel = vi.fn().mockResolvedValue(undefined);
 
@@ -196,6 +198,7 @@ describe('appContentChromeController', () => {
         setShowEmailConfig,
         sendEmail,
       }),
+      exportManager: createExportManager({ prepareBeforeEmail }),
       handleExportExcel,
     });
 
@@ -205,13 +208,32 @@ describe('appContentChromeController', () => {
 
     expect(setShowEmailConfig).toHaveBeenCalledWith(true);
     expect(handleExportExcel).toHaveBeenCalledTimes(1);
+    expect(prepareBeforeEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts census email delivery when pending saves are not ready', async () => {
+    const prepareBeforeEmail = vi.fn().mockResolvedValue(false);
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+
+    const actions = resolveDateStripCensusActions({
+      canUseCensusActions: true,
+      censusEmail: createCensusEmail({ sendEmail }),
+      exportManager: createExportManager({ prepareBeforeEmail }),
+      handleExportExcel: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await actions.onSendEmail?.();
+
+    expect(prepareBeforeEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it('returns no-op actions as undefined when census exports are unavailable', () => {
     const actions = resolveDateStripCensusActions({
       canUseCensusActions: false,
       censusEmail: createCensusEmail(),
+      exportManager: createExportManager(),
       handleExportExcel: vi.fn().mockResolvedValue(undefined),
     });
 

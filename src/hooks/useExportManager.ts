@@ -17,6 +17,7 @@ interface UseExportManagerProps {
 
 export interface UseExportManagerReturn {
   handleExportPDF: () => Promise<void>;
+  prepareBeforeEmail: () => Promise<boolean>;
 }
 
 export const useExportManager = ({
@@ -59,6 +60,16 @@ export const useExportManager = ({
             currentModule,
           });
         }
+      },
+      async prepareBeforeEmail() {
+        const isCurrent = beginPrint();
+        const manager = await loadExportManagerActions();
+        return isCurrent()
+          ? manager.runPrepareCensusEmailAction({
+              isCurrent,
+              prepareContext,
+            })
+          : false;
       },
     };
   }, [

@@ -53,11 +53,10 @@ export const waitForExportReadiness = async ({
 
 const blockMessages: Record<ExportBlockReason, string> = {
   saving: 'El censo sigue guardándose. Espera a que termine y vuelve a intentar.',
-  save_failed: 'El último guardado falló. Revisa el censo antes de exportar o respaldar.',
+  save_failed: 'El último guardado falló. Revisa el censo antes de exportar o enviar.',
   date_changed:
     'Cambió el día del censo. Vuelve a iniciar la acción en el día que quieres exportar.',
-  no_record:
-    'No hay un censo disponible para este día. Revisa el día antes de exportar o respaldar.',
+  no_record: 'No hay un censo disponible para este día. Revisa el día antes de exportar o enviar.',
 };
 
 export const prepareRecordExport = async ({

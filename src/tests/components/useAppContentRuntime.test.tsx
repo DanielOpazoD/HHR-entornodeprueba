@@ -188,6 +188,7 @@ describe('useAppContentRuntime', () => {
 
     vi.mocked(useExportManager).mockReturnValue({
       handleExportPDF: vi.fn(),
+      prepareBeforeEmail: vi.fn().mockResolvedValue(true),
     });
   });
 
