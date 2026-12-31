@@ -155,6 +155,27 @@ describe('Moa: figura al azar, movible y redimensionable', () => {
     expect(screen.queryByRole('button', { name: 'Devolver Moa a su lugar' })).toBeNull();
   });
 
+  it('conserva el foco del teclado al salir de la barra y al volver a ella', () => {
+    render(<MoaCompanion />);
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+
+    character().focus();
+    press('ArrowRight');
+    expect(companion()).toHaveAttribute('data-floating', 'true');
+    expect(character()).toHaveFocus();
+    press('ArrowRight');
+    expect(storedPlacement()).toEqual({ x: 1032, y: 100, width: 120 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Devolver Moa a su lugar' }));
+    expect(character()).toHaveFocus();
+
+    resizeHandle().focus();
+    press('ArrowRight');
+    expect(resizeHandle()).toHaveFocus();
+    press('ArrowRight');
+    expect(storedPlacement()?.width).toBe(152);
+  });
+
   it('mantiene a Moa entero dentro de la ventana y descarta posiciones corruptas', () => {
     expect(fitMoaPlacement({ x: 5000, y: -40, width: 9000 }, viewport)).toEqual({
       x: viewport.width - MOA_MAX_WIDTH,

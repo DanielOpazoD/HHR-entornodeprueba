@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { MoveDiagonal2, Undo2, X } from 'lucide-react';
 import { hideMoaAndRestoreFocus, readMoaScene, rememberMoaScene } from '@/hooks/useMoaVisibility';
@@ -23,6 +23,8 @@ const DRAG_THRESHOLD_PX = 5;
 const KEY_STEP_PX = 16;
 
 type GestureKind = 'move' | 'resize';
+/** The two controls that move or resize Moa from the keyboard, by their class. */
+type MoaControl = '.moa-character' | '.moa-resize';
 interface Figure {
   id: string;
   catalogScene: MoaCatalogScene | null;
@@ -77,6 +79,7 @@ const MoaCompanion = () => {
   const section = useRef<HTMLElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const dragged = useRef(false);
+  const refocus = useRef<MoaControl | null>(null);
 
   const { catalogScene } = figure;
   const localScene = moaScenes.find(name => name === sceneId);
@@ -86,6 +89,14 @@ const MoaCompanion = () => {
   const floating = Boolean(placement);
   // Changing layer mounts the figure again: it replays once before it rests.
   if (useChangedOnRender([floating], 'updatesOnly')) setResting(false);
+
+  // It also replaces the controls: the one driven from the keyboard keeps the focus.
+  useLayoutEffect(() => {
+    const control = refocus.current;
+    refocus.current = null;
+    if (control)
+      section.current?.querySelector<HTMLElement>(control)?.focus({ preventScroll: true });
+  }, [floating]);
 
   useEffect(() => {
     const updateVisibility = () => setHidden(document.hidden);
@@ -181,9 +192,16 @@ const MoaCompanion = () => {
     };
   };
 
-  const nudge = (change: (from: MoaPlacement) => MoaPlacement) => {
+  const nudge = (control: MoaControl, change: (from: MoaPlacement) => MoaPlacement) => {
     const from = currentPlacement();
-    if (from) setMoaPlacement(fitMoaPlacement(change(from), readViewport()));
+    if (!from) return;
+    if (!floating) refocus.current = control;
+    setMoaPlacement(fitMoaPlacement(change(from), readViewport()));
+  };
+
+  const dock = () => {
+    refocus.current = '.moa-character';
+    setMoaPlacement(null);
   };
 
   const moveWithKeys = (event: React.KeyboardEvent) => {
@@ -197,7 +215,7 @@ const MoaCompanion = () => {
     const offset = offsets[event.key];
     if (!offset) return;
     event.preventDefault();
-    nudge(from => ({ ...from, x: from.x + offset[0], y: from.y + offset[1] }));
+    nudge('.moa-character', from => ({ ...from, x: from.x + offset[0], y: from.y + offset[1] }));
   };
 
   const resizeWithKeys = (event: React.KeyboardEvent) => {
@@ -205,7 +223,10 @@ const MoaCompanion = () => {
     const shrink = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
     if (!grow && !shrink) return;
     event.preventDefault();
-    nudge(from => ({ ...from, width: from.width + (grow ? KEY_STEP_PX : -KEY_STEP_PX) }));
+    nudge('.moa-resize', from => ({
+      ...from,
+      width: from.width + (grow ? KEY_STEP_PX : -KEY_STEP_PX),
+    }));
   };
 
   const companion = (
@@ -239,7 +260,7 @@ const MoaCompanion = () => {
             type="button"
             aria-label="Devolver Moa a su lugar"
             title="Devolver Moa a su lugar y tamaño"
-            onClick={() => setMoaPlacement(null)}
+            onClick={dock}
           >
             <Undo2 size={10} />
           </button>
