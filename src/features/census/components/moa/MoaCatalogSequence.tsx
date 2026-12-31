@@ -25,20 +25,31 @@ export function MoaCatalogSequence({
   scene,
   paused,
   onComplete,
+  onFail,
+  holdStill = false,
 }: {
   scene: MoaCatalogScene;
   paused: boolean;
   onComplete: () => void;
+  /** Called instead of `onComplete` when the scene cannot be shown. */
+  onFail?: () => void;
+  /** After playing once, stay on the scene's own resting pose. */
+  holdStill?: boolean;
 }) {
   const [source, setSource] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [rested, setRested] = useState(false);
   const image = useRef<HTMLImageElement>(null);
   const animation = useRef<Animation | null>(null);
   const completed = useRef(false);
   const completion = useRef(onComplete);
+  const failure = useRef(onFail ?? onComplete);
+  const resting = useRef(holdStill);
   useEffect(() => {
     completion.current = onComplete;
-  }, [onComplete]);
+    failure.current = onFail ?? onComplete;
+    resting.current = holdStill;
+  }, [onComplete, onFail, holdStill]);
   const isPaused = useRef(paused);
   useEffect(() => {
     isPaused.current = paused;
@@ -55,7 +66,7 @@ export function MoaCatalogSequence({
         setSource(url);
       })
       .catch(() => {
-        if (!disposed) completion.current();
+        if (!disposed) failure.current();
       })
       .finally(() => clearTimeout(timeout));
     return () => {
@@ -70,16 +81,25 @@ export function MoaCatalogSequence({
     const element = image.current;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finish = () => {
-      if (!completed.current) {
-        completed.current = true;
-        completion.current();
+      if (completed.current) return;
+      completed.current = true;
+      if (resting.current) {
+        // Swap the finished animation for the scene's resting pose.
+        if (animation.current) {
+          animation.current.onfinish = null;
+          animation.current.cancel();
+          animation.current = null;
+        }
+        setRested(true);
       }
+      completion.current();
     };
     if (typeof element.animate !== 'function') {
       finish();
       return;
     }
     const start = () => {
+      if (completed.current) return;
       const previous = animation.current;
       const time = previous?.currentTime;
       if (previous) {
@@ -135,6 +155,7 @@ export function MoaCatalogSequence({
             width: `${scene.frames * 100}%`,
             // Sprite poses and readiness must not inherit the application's aesthetic transitions.
             transition: 'none',
+            transform: rested ? `translateX(${(-100 * scene.still) / scene.frames}%)` : undefined,
             imageRendering: scene.renderMode === 'smooth' ? 'auto' : 'pixelated',
           }}
           onLoad={event => {
@@ -143,10 +164,10 @@ export function MoaCatalogSequence({
               img.naturalWidth !== scene.frameSize[0] * scene.frames ||
               img.naturalHeight !== scene.frameSize[1]
             )
-              completion.current();
+              failure.current();
             else setReady(true);
           }}
-          onError={() => completion.current()}
+          onError={() => failure.current()}
         />
       )}
     </span>

@@ -5,6 +5,16 @@
   height: 84px;
   overflow: visible;
 }
+/* Once dragged or resized, Moa leaves the census toolbar and stays where the person put it. */
+#census-moa.moa-companion[data-floating='true'] {
+  position: fixed;
+  left: var(--moa-x);
+  top: var(--moa-y);
+  z-index: 45;
+  flex: none;
+  width: var(--moa-w);
+  height: calc(var(--moa-w) * 7 / 12);
+}
 .moa-controls {
   position: absolute;
   top: 0;
@@ -12,7 +22,8 @@
   z-index: 1;
   display: flex;
 }
-.moa-controls button {
+.moa-controls button,
+.moa-resize {
   display: grid;
   place-items: center;
   width: 24px;
@@ -20,13 +31,36 @@
   border-radius: 6px;
   color: #64748b;
 }
-.moa-controls button:hover {
+.moa-controls button:hover,
+.moa-resize:hover {
   background: #e2e8f0;
 }
 .moa-controls button:focus-visible,
+.moa-resize:focus-visible,
 .moa-character:focus-visible {
   outline: 2px solid #0f766e;
   outline-offset: -2px;
+}
+.moa-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0;
+}
+.moa-companion:hover .moa-resize,
+.moa-companion[data-moving='true'] .moa-resize,
+.moa-resize:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .moa-resize {
+    opacity: 0.7;
+  }
 }
 .moa-character {
   position: absolute;
@@ -36,6 +70,13 @@
   width: 100%;
   aspect-ratio: 12 / 7;
   border-radius: 10px;
+  cursor: grab;
+  /* Dragging Moa must not scroll the page under the finger. */
+  touch-action: none;
+  user-select: none;
+}
+.moa-companion[data-moving='true'] .moa-character {
+  cursor: grabbing;
 }
 /* Changing decorative frames must never replace the pointer's click target. */
 .moa-character > * {
@@ -119,6 +160,11 @@
   to {
     transform: translateX(var(--scene-still));
   }
+}
+/* A finished scene stays on its own resting pose until Moa is clicked again. */
+.moa-scene-frames[data-ready='true'][data-rested='true'] {
+  animation: none;
+  transform: translateX(var(--scene-still));
 }
 
 .moa-catalog-frames {
