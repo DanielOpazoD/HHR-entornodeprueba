@@ -31,8 +31,8 @@ const MEDIF_POSITION_TARGET: PdfSignaturePositionTarget = {
 
 /** Read-only snapshot of the authorized census. MEDIF never writes back to beds. */
 export const MedifTool: React.FC<ToolComponentProps> = props => {
-  const { uid, sessionKey } = useClinicalFormSession();
-  return <MedifSessionView key={sessionKey} {...props} uid={uid} />;
+  const { signatureUid, sessionKey } = useClinicalFormSession();
+  return <MedifSessionView key={sessionKey} {...props} uid={signatureUid} />;
 };
 
 const MedifSessionView: React.FC<ToolComponentProps & { uid: string | null }> = ({

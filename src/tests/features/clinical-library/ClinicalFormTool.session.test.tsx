@@ -5,6 +5,7 @@ import { downloadBlob } from '@/utils/downloadBlob';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { ClinicalFormTool } from '@/features/clinical-library/components/tools/ClinicalFormTool';
+import { MedifTool } from '@/features/clinical-library/components/tools/MedifTool';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), pdf: vi.fn() }));
 vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
@@ -20,8 +21,8 @@ vi.mock('@/features/clinical-library/services/clinicalFormPdf', () => ({
   generateClinicalFormPdf: mocks.pdf,
 }));
 
-const Wrapper = ({ uid }: { uid: string }) => (
-  <AuthContext.Provider value={{ currentUser: { uid } } as unknown as AuthContextType}>
+const Wrapper = ({ uid, role }: { uid: string; role?: string }) => (
+  <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
     <ClinicalFormTool
       formId="solicitud-interconsulta-hhr"
       onFormChange={vi.fn()}
@@ -65,6 +66,30 @@ describe('SIC session boundary', () => {
       await act(async () => finish(new Uint8Array([37, 80, 68, 70])));
       expect(downloadBlob).not.toHaveBeenCalled();
       expect(screen.queryByTitle(/PDF para imprimir/)).not.toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    ['nurse_hospital', 'hhrn_sintetica', false],
+    ['doctor_specialist', 'uid-medico', true],
+  ] as const)(
+    'offers the saved signature and stamp in SIC and MEDIF only to signing roles (%s)',
+    async (role, uid, offered) => {
+      const sic = render(<Wrapper uid={uid} role={role} />);
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'PDF imprimible' })).toBeEnabled()
+      );
+      expect(screen.queryAllByText('Configurar mi firma y timbre')).toHaveLength(offered ? 1 : 0);
+      sic.unmount();
+
+      render(
+        <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
+          <MedifTool onBack={vi.fn()} onClose={vi.fn()} />
+        </AuthContext.Provider>
+      );
+      expect(screen.queryAllByText('Configurar mi firma y timbre')).toHaveLength(offered ? 1 : 0);
+      if (offered) expect(mocks.load).toHaveBeenCalledWith(uid, expect.anything());
+      else expect(mocks.load).not.toHaveBeenCalled();
     }
   );
 });
