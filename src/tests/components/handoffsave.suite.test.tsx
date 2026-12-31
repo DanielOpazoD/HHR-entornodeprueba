@@ -236,10 +236,14 @@ describe('MoaHelpButton', () => {
       expect(screen.queryByRole('region')).not.toBeInTheDocument();
     });
 
-    it('offers only play and a discreet close control, with automatic pausing', async () => {
+    it('offers only play, a discreet close control and a resize corner, with automatic pausing', async () => {
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
-      expect(within(companion).getAllByRole('button')).toHaveLength(2);
+      expect(
+        within(companion)
+          .getAllByRole('button')
+          .map(button => button.getAttribute('aria-label'))
+      ).toEqual(['Ocultar Moa', 'Jugar con Moa', 'Cambiar tamaño de Moa']);
       expect(
         within(companion).queryByRole('button', { name: 'Elegir animación de Moa' })
       ).toBeNull();
@@ -261,61 +265,66 @@ describe('MoaHelpButton', () => {
       }
     });
 
-    it('returns quietly to rest when a scene image cannot load', async () => {
+    it('falls back to the neutral portrait when a scene image cannot load', async () => {
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
       fireEvent.click(character);
+      const figure = character.getAttribute('data-gesture');
       fireEvent.error(companion.querySelector('.moa-scene-frames')!);
-      expect(character).toHaveAttribute('data-gesture', 'idle');
+      expect(companion.querySelector('.moa-scene-frames')).toBeNull();
+      expect(within(companion).getByTestId('moa-mascot')).toBeInTheDocument();
+      expect(character).toHaveAttribute('data-gesture', figure);
       expect(within(companion).queryByRole('alert')).toBeNull();
       expect(within(companion).getByRole('button', { name: 'Ocultar Moa' })).toBeInTheDocument();
     });
 
-    it('uses the same illustrated sequence for the welcome and returns to its neutral portrait', async () => {
+    it('comes out with a random figure and rests on it instead of a neutral portrait', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(7.5 / moaScenes.length);
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
-      expect(character).toHaveAttribute('data-gesture', 'welcome');
-      const welcome = companion.querySelector('.moa-scene-frames')!;
-      expect(welcome).toHaveAttribute('src', '/images/moa/moa-wave-v2.webp');
-      fireEvent.load(welcome);
-      fireEvent.animationEnd(welcome);
-      expect(character).toHaveAttribute('data-gesture', 'idle');
-      expect(within(companion).getByTestId('moa-mascot')).toHaveAttribute(
-        'src',
-        '/images/moa/moa-wave-v2.webp'
-      );
+      expect(character).toHaveAttribute('data-gesture', 'jump');
+      const figure = companion.querySelector('.moa-scene-frames')!;
+      expect(figure).toHaveAttribute('src', '/images/moa/moa-jump-v2.webp');
+      fireEvent.load(figure);
+      fireEvent.animationEnd(figure);
+      expect(character).toHaveAttribute('data-gesture', 'jump');
+      expect(character).toHaveAttribute('data-resting', 'true');
+      expect(companion.querySelector('.moa-scene-frames')).toBe(figure);
+      expect(figure).toHaveAttribute('data-rested', 'true');
+      expect(within(companion).queryByTestId('moa-mascot')).toBeNull();
     });
 
-    it('restarts the curious scene on a tap even when hover already started it', async () => {
+    it('ignores hover and focus: only a tap changes the figure', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(15.5 / moaScenes.length);
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
-      vi.spyOn(Math, 'random').mockReturnValue(15.5 / moaScenes.length);
-      fireEvent.animationEnd(companion.querySelector('.moa-scene-frames')!);
+      const figure = companion.querySelector('.moa-scene-frames')!;
+      expect(character).toHaveAttribute('data-gesture', 'curious');
+      fireEvent.load(figure);
+      fireEvent.animationEnd(figure);
       fireEvent.pointerEnter(character);
-      const incidental = companion.querySelector('.moa-scene-frames')!;
+      fireEvent.focus(character);
+      expect(companion.querySelector('.moa-scene-frames')).toBe(figure);
       expect(character).toHaveAttribute('data-gesture', 'curious');
-      fireEvent.click(character);
-      const replay = companion.querySelector('.moa-scene-frames')!;
-      expect(replay).not.toBe(incidental);
-      expect(character).toHaveAttribute('data-gesture', 'curious');
-      fireEvent.load(replay);
-      fireEvent.animationEnd(replay);
-      expect(character).toHaveAttribute('data-gesture', 'idle');
       vi.mocked(Math.random).mockReturnValue(0.99);
       fireEvent.click(character);
+      expect(companion.querySelector('.moa-scene-frames')).not.toBe(figure);
       expect(character).toHaveAttribute('data-gesture', 'happy');
+      expect(character).toHaveAttribute('data-resting', 'false');
     });
 
-    it('plays all scenes, including the former gestures, and returns to a quiet rest', async () => {
+    it('plays all scenes, including the former gestures, and rests on each one', async () => {
+      const random = vi.spyOn(Math, 'random').mockReturnValue(0.999);
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
-      const random = vi.spyOn(Math, 'random');
-      let lastChoice = '';
+      let lastChoice: string = moaScenes[moaScenes.length - 1];
+      expect(character).toHaveAttribute('data-gesture', lastChoice);
       for (const scene of moaScenes) {
+        if (scene === lastChoice) continue;
         const available = moaScenes.filter(id => id !== lastChoice);
         random.mockReturnValue((available.indexOf(scene) + 0.5) / available.length);
         lastChoice = scene;
@@ -326,8 +335,9 @@ describe('MoaHelpButton', () => {
         fireEvent.load(frames);
         expect(frames).toHaveAttribute('data-ready', 'true');
         fireEvent.animationEnd(frames);
-        expect(character).toHaveAttribute('data-gesture', 'idle');
-        expect(companion.querySelector('[data-moa-scene]')).toBeNull();
+        expect(character).toHaveAttribute('data-gesture', scene);
+        expect(character).toHaveAttribute('data-resting', 'true');
+        expect(companion.querySelector(`[data-moa-scene="${scene}"]`)).toBeTruthy();
       }
     });
     it('chooses a new surprise on each tap even after the previous animation has finished', async () => {
@@ -335,14 +345,15 @@ describe('MoaHelpButton', () => {
       renderMoa();
       const companion = await screen.findByRole('region', { name: 'Moa' });
       const character = within(companion).getByRole('button', { name: 'Jugar con Moa' });
-      fireEvent.click(character);
       expect(character).toHaveAttribute('data-gesture', 'drink');
+      fireEvent.click(character);
+      expect(character).toHaveAttribute('data-gesture', 'juggle');
       const frames = companion.querySelector('.moa-scene-frames')!;
       fireEvent.load(frames);
       fireEvent.animationEnd(frames);
-      expect(character).toHaveAttribute('data-gesture', 'idle');
-      fireEvent.click(character);
       expect(character).toHaveAttribute('data-gesture', 'juggle');
+      fireEvent.click(character);
+      expect(character).toHaveAttribute('data-gesture', 'drink');
       vi.mocked(Math.random).mockReturnValue(0.99);
       fireEvent.click(character);
       expect(character).toHaveAttribute('data-gesture', 'happy');
