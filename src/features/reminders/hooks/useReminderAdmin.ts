@@ -2,7 +2,7 @@ import React from 'react';
 import { createReminderUseCases } from '@/features/reminders/application/reminderUseCases';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { type ReminderDraftInput } from '@/features/reminders/domain/reminderValidation';
+import { listReminderTabImagePaths } from '@/features/reminders/domain/reminderTabs';
 import { resolveReminderAdminErrorMessage } from '@/features/reminders/services/reminderErrorPolicy';
 import {
   guardAuthoringSession,
@@ -11,6 +11,7 @@ import {
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import {
   executeReminderAdminSave,
+  type ReminderAdminSaveSubmission,
   type ReminderImageOutcome,
 } from '@/features/reminders/controllers/reminderAdminSaveController';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
@@ -26,11 +27,7 @@ const buildReminderId = (): string => {
   return `reminder-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-export interface ReminderAdminSubmission {
-  draft: ReminderDraftInput;
-  imageFile: File | null;
-  removeImage: boolean;
-}
+export type ReminderAdminSubmission = ReminderAdminSaveSubmission;
 
 type ReminderSaveResult = ReminderImageOutcome;
 
@@ -338,6 +335,9 @@ export const useReminderAdmin = () => {
           throw new Error(removeResult.userSafeMessage || 'No se pudo eliminar el aviso.');
         }
         await reminderUseCases.deleteReminderImage(reminder.imagePath);
+        for (const tabImagePath of listReminderTabImagePaths(reminder.tabs)) {
+          await reminderUseCases.deleteReminderImage(tabImagePath);
+        }
         if (receiptsReminderRef.current?.id === reminder.id) {
           closeReadStatus();
         }

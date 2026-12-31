@@ -600,4 +600,47 @@ describe('useReminderAdmin read status race, error and session safety', () => {
       'No fue posible leer todos los avisos por un formato inválido.'
     );
   });
+
+  it('deletes the main image and every tab image when a reminder is deleted', async () => {
+    mocks.confirm.mockResolvedValue(true);
+    mocks.deleteReminder.mockResolvedValue({ status: 'success', data: null, issues: [] });
+    mocks.deleteReminderImage.mockResolvedValue({ status: 'success', data: null, issues: [] });
+    const reminder: Reminder = {
+      ...buildReminder('rem-tabs', 'Aviso avanzado'),
+      imagePath: 'reminders/hhr/rem-tabs/principal.png',
+      tabs: [
+        { id: 't-a', title: 'Pasos', message: 'Paso uno.' },
+        {
+          id: 't-b',
+          title: 'Afiche',
+          message: '',
+          imageUrl: 'https://example.com/tab-t-b-afiche.png',
+          imagePath: 'reminders/hhr/rem-tabs/tab-t-b-afiche.png',
+        },
+        {
+          id: 't-c',
+          title: 'Flujograma',
+          message: '',
+          imageUrl: 'https://example.com/tab-t-c-flujo.png',
+          imagePath: 'reminders/hhr/rem-tabs/tab-t-c-flujo.png',
+        },
+      ],
+    };
+    const { result } = renderHook(() => useReminderAdmin());
+
+    await act(async () => {
+      await result.current.deleteReminder(reminder);
+    });
+
+    expect(mocks.deleteReminder).toHaveBeenCalledWith('rem-tabs');
+    expect(mocks.deleteReminderImage.mock.calls.map(([path]) => path)).toEqual([
+      'reminders/hhr/rem-tabs/principal.png',
+      'reminders/hhr/rem-tabs/tab-t-b-afiche.png',
+      'reminders/hhr/rem-tabs/tab-t-c-flujo.png',
+    ]);
+    expect(mocks.notifySuccess).toHaveBeenCalledWith(
+      'Avisos al personal',
+      'El aviso fue eliminado.'
+    );
+  });
 });
