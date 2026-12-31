@@ -314,4 +314,83 @@ describe('TransferRow', () => {
     expect(screen.queryByRole('button', { name: 'Más opciones' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Paciente no válido' })).not.toBeInTheDocument();
   });
+
+  it('opens the Editar Traslado modal directly when clicking any editable transfer variable', () => {
+    const onEdit = vi.fn();
+    const item = DataFactory.createMockTransfer({
+      id: 't-direct-edit',
+      patientName: 'Paciente Edición Directa',
+      diagnosis: 'Diagnóstico Sintético',
+      evacuationMethod: 'Avión comercial',
+      receivingCenter: 'Hospital Salvador',
+      transferEscort: 'TENS',
+      time: '',
+    });
+
+    render(
+      <table>
+        <tbody>
+          <TransferRow
+            item={item}
+            recordDate="2026-07-19"
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onEdit={onEdit}
+            onDelete={vi.fn().mockResolvedValue(undefined)}
+          />
+        </tbody>
+      </table>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar diagnóstico de traslado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar medio de traslado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar centro destino' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar acompañante de traslado' }));
+    fireEvent.click(screen.getByTestId('transfer-incomplete-indicator'));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar fecha y hora de traslado' }));
+
+    expect(onEdit).toHaveBeenCalledTimes(6);
+    for (const call of onEdit.mock.calls) {
+      expect(call[0]).toBe(item);
+    }
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('renders transfer variables as static text when editing is disabled', () => {
+    const onEdit = vi.fn();
+    const item = DataFactory.createMockTransfer({
+      id: 't-readonly',
+      diagnosis: 'Diagnóstico Sintético',
+      evacuationMethod: 'Avión comercial',
+      receivingCenter: 'Hospital Salvador',
+      transferEscort: 'TENS',
+      time: '',
+    });
+
+    render(
+      <table>
+        <tbody>
+          <TransferRow
+            item={item}
+            recordDate="2026-07-19"
+            canEdit={false}
+            onUndo={vi.fn().mockResolvedValue(undefined)}
+            onEdit={onEdit}
+            onDelete={vi.fn().mockResolvedValue(undefined)}
+          />
+        </tbody>
+      </table>
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Editar medio de traslado' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar centro destino' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Editar acompañante de traslado' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Editar fecha y hora de traslado' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('transfer-incomplete-indicator').tagName).toBe('DIV');
+  });
 });

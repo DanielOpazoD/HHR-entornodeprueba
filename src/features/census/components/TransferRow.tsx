@@ -1,4 +1,3 @@
-import type { UpdateTransferAction } from '@/types/movements';
 import React, { useMemo, useState } from 'react';
 
 import type { TransferData } from '@/types/domain/movements';
@@ -59,7 +58,7 @@ export const resolveTransferRowViewModel = (
 interface TransferRowProps {
   item: TransferData;
   recordDate: string;
-  onUpdate?: UpdateTransferAction;
+  canEdit?: boolean;
   onUndo: (id: string) => Promise<void>;
   onEdit: (item: TransferData) => void;
   onDelete: (id: string) => Promise<void>;
@@ -72,7 +71,7 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
   ({
     item,
     recordDate,
-    onUpdate,
+    canEdit = true,
     onUndo,
     onEdit,
     onDelete,
@@ -101,18 +100,7 @@ export const TransferRow: React.FC<TransferRowProps> = React.memo(
         <TransferRowView
           viewModel={viewModel}
           clinicalEpisodeId={item.clinicalEpisodeId}
-          onSaveField={
-            onUpdate
-              ? async (field, value) => {
-                  if (/^(otro|extrasistema)$/i.test(value.trim())) return false;
-                  const updates =
-                    field === 'method'
-                      ? { evacuationMethod: value, evacuationMethodOther: '' }
-                      : { receivingCenter: value, receivingCenterOther: '' };
-                  return (await onUpdate(item.id, updates)) === true;
-                }
-              : undefined
-          }
+          onEdit={canEdit ? () => onEdit(item) : undefined}
           recordDate={recordDate}
           onOpenEpicrisis={() => setShowHospitalizationReports(true)}
         />

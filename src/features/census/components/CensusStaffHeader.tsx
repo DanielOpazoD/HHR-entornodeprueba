@@ -107,12 +107,13 @@ export const CensusStaffHeader = React.memo(function CensusStaffHeader({
       : null;
   return (
     // animate-fade-in crea un stacking context propio (z auto), así que los
-    // popovers de la barra (monitor Eloísa, chip de pendientes) quedaban
-    // DEBAJO de la tabla aunque la barra suba a z-70. La elevación es
-    // CONDICIONAL (has-[[data-overlay-open]], atributo que la barra publica
-    // solo con un popover abierto): un z estático aquí tapaba los menús del
-    // toolbar y de la primera fila que solapan el header (cazado por e2e).
-    <div className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
+    // popovers de la barra (monitor Eloísa, chip de pendientes) y tooltips de
+    // dotación quedaban DEBAJO del thead sticky (z-38 en censusLayout.css).
+    // La elevación es CONDICIONAL: z-40 solo con [data-overlay-open], y z-[39]
+    // (sobre thead z-38 pero bajo DateStrip z-40) solo al pasar hover/foco por
+    // un selector con tooltip activo. Un z estático taparía menús del toolbar y
+    // de la primera fila (cazado por e2e).
+    <div className="census-staff-header flex w-full flex-col items-center gap-2 animate-fade-in has-[[data-staff-hint-anchor]:hover]:relative has-[[data-staff-hint-anchor]:hover]:z-[39] has-[[data-staff-hint-anchor]:focus-within]:relative has-[[data-staff-hint-anchor]:focus-within]:z-[39] has-[[data-overlay-open]]:relative has-[[data-overlay-open]]:z-40">
       <div className="flex w-full flex-col items-stretch gap-1.5">
         <div
           className={`census-toolbar flex flex-wrap items-stretch justify-center gap-1.5 xl:flex-nowrap ${canSync ? 'census-toolbar-with-sync' : ''}`}
@@ -195,7 +196,7 @@ const StaffShifts = React.memo(function StaffShifts({
       {' '}
       <fieldset
         disabled={syncProtected}
-        className="census-toolbar-staff min-w-0 flex max-w-full flex-wrap items-stretch justify-center gap-1.5"
+        className="census-toolbar-staff relative min-w-0 flex max-w-full flex-wrap items-stretch justify-center gap-1.5 hover:z-20 focus-within:z-20"
       >
         <StaffSelector
           role="nurse"

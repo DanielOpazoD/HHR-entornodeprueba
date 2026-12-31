@@ -316,4 +316,12 @@ describe('CensusStaffHeader', () => {
     expect(menuTarget).toContainElement(screen.getByTestId('medical-handoff-spreadsheet-button'));
     menuTarget.remove();
   });
+
+  it('elevates the header above the sticky table header when a staff selector tooltip anchor is hovered or focused', () => {
+    const { container } = render(<CensusStaffHeader stats={DataFactory.createMockStatistics()} />);
+    const header = container.querySelector('.census-staff-header');
+    expect(header).toHaveClass('has-[[data-staff-hint-anchor]:hover]:z-[39]');
+    expect(header).toHaveClass('has-[[data-staff-hint-anchor]:focus-within]:z-[39]');
+    expect(header).toHaveClass('has-[[data-overlay-open]]:z-40');
+  });
 });
