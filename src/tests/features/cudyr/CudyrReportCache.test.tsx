@@ -605,6 +605,34 @@ it('reloads when a newer live revision arrives during the first in-flight read a
   await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(result.current.busy).toBe(false));
   expect(result.current.data?.coverage[0].recordVersion).toBe('v2');
+  expect(result.current.error).toBe('');
+});
+
+it('leaves the report unverified when the bounded retry still returns a stale revision behind a pending local edit', async () => {
+  admitSyntheticSession('first-revision-still-stale', 'a');
+  const { cudyrReportIsVerified } = await import('@/services/cudyr/cudyrReportCache');
+  let finishFirst!: (value: ReturnType<typeof dataset>) => void;
+  const loader = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finishFirst = resolve;
+        })
+    )
+    .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-15', 'v1'));
+  const { result, rerender } = renderHook(
+    ({ date, version }) => useCudyrReport(date, loader, { date, version }),
+    { initialProps: { date: '2026-10-15', version: '' } }
+  );
+  rerender({ date: '2026-10-15', version: 'v2' });
+  await act(async () => finishFirst(dataset('2026-10-01', '2026-10-15', 'v1')));
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.error).toContain('cambios pendientes');
+  expect(
+    cudyrReportIsVerified(result.current.data, result.current.busy, result.current.error)
+  ).toBe(false);
 });
 
 it('restarts cleanly under React StrictMode double-effect invocation with a fresh cache', async () => {

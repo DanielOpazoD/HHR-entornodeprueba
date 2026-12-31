@@ -118,6 +118,7 @@ export const useCudyrReport = (
           });
       }
       try {
+        let retriedForRevision = '';
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const readStartedAt = new Date().toISOString();
           const revisionAtStart = revisions.current.get(to);
@@ -139,37 +140,44 @@ export const useCudyrReport = (
           }
           const incomplete = cudyrReportReadIncomplete(result);
           // Guard against the first-revision race: if a newer live census revision arrived
-          // while this read was in flight, never certify stale coverage as verified/exportable.
+          // while this read was in flight, retry once and never certify stale coverage as verified.
           const latestObservedRevision = revisions.current.get(to);
           const returnedRevision = result.coverage.find(day => day.date === to)?.recordVersion;
-          const supersededByLiveRevision =
-            attempt === 0 &&
+          const revisionMismatch =
             !incomplete &&
             !result.officialSnapshot &&
             Boolean(
               latestObservedRevision &&
-              latestObservedRevision !== revisionAtStart &&
               returnedRevision &&
               returnedRevision !== latestObservedRevision
             );
-          if (supersededByLiveRevision) {
+          if (attempt === 0 && revisionMismatch && latestObservedRevision !== revisionAtStart) {
+            retriedForRevision = latestObservedRevision!;
             if (scope) store.requireVerification();
             continue;
           }
+          const stillStaleAfterRetry =
+            attempt > 0 &&
+            revisionMismatch &&
+            Boolean(retriedForRevision) &&
+            returnedRevision !== retriedForRevision;
+          const unverified = incomplete || stillStaleAfterRetry;
           authoritativeFinished = true;
           if (scope) {
-            if (incomplete) store.requireVerification();
-            store.put(result);
+            if (unverified) store.requireVerification();
+            if (!stillStaleAfterRetry) store.put(result);
           }
-          recordCudyrOperation('cudyr_report_read', startedAt, incomplete ? 'partial' : 'success', {
+          recordCudyrOperation('cudyr_report_read', startedAt, unverified ? 'partial' : 'success', {
             rowCount: result.rows.length,
           });
-          if (incomplete) {
+          if (unverified) {
             setData(lastGood || result);
             setError(
-              lastGood
-                ? 'Lectura incompleta de Firebase. Se conserva la copia anterior.'
-                : 'Lectura incompleta de Firebase.'
+              stillStaleAfterRetry
+                ? 'El censo de este día aún tiene cambios pendientes de sincronizar en Firebase. Vuelva a consultar antes de exportar.'
+                : lastGood
+                  ? 'Lectura incompleta de Firebase. Se conserva la copia anterior.'
+                  : 'Lectura incompleta de Firebase.'
             );
           } else {
             setData(result);
