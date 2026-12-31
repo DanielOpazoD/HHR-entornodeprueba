@@ -179,6 +179,10 @@ export const executeReminderAdminSave = async (
   let failedUploadCount = 0;
   const patch: Partial<Reminder> = {};
   const replacedImages: Array<{ imagePath: string; fallbackWarning: string }> = [];
+  const uploadedImagePaths: string[] = [];
+  // What the reminder already saved above points at; an upload may reuse one of these paths.
+  const savedImagePaths = new Set(keptTabImagePaths);
+  if (!submission.removeImage && previousImagePath) savedImagePaths.add(previousImagePath);
 
   if (submission.imageFile) {
     const uploadResult = await useCases.uploadReminderImage({
@@ -191,6 +195,7 @@ export const executeReminderAdminSave = async (
       warnings.push(uploadResult.userSafeMessage || 'No se pudo subir la imagen del aviso.');
     } else {
       uploadedCount += 1;
+      uploadedImagePaths.push(uploadResult.data.imagePath);
       patch.imageUrl = uploadResult.data.imageUrl;
       patch.imagePath = uploadResult.data.imagePath;
       if (previousImagePath && previousImagePath !== uploadResult.data.imagePath) {
@@ -224,6 +229,7 @@ export const executeReminderAdminSave = async (
     const previousTabImagePath = findPreviousTab(tab.id)?.imagePath;
     uploadedCount += 1;
     uploadedTabImageCount += 1;
+    uploadedImagePaths.push(uploaded.imagePath);
     tabs = tabs.map(item =>
       item.id === tab.id
         ? { ...item, imageUrl: uploaded.imageUrl, imagePath: uploaded.imagePath }
@@ -245,6 +251,12 @@ export const executeReminderAdminSave = async (
     });
 
     if (updateResult.status !== 'success') {
+      // The reminder keeps its earlier images, so the files just uploaded belong to nothing.
+      for (const imagePath of uploadedImagePaths) {
+        if (!savedImagePaths.has(imagePath)) {
+          await deleteStoredImage(imagePath, 'No se pudo eliminar una imagen sin usar.');
+        }
+      }
       return {
         kind: 'failed_with_message',
         message: updateResult.userSafeMessage || 'No se pudo actualizar el aviso.',

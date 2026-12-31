@@ -334,14 +334,25 @@ export const useReminderAdmin = () => {
         if (removeResult.status !== 'success') {
           throw new Error(removeResult.userSafeMessage || 'No se pudo eliminar el aviso.');
         }
-        await reminderUseCases.deleteReminderImage(reminder.imagePath);
-        for (const tabImagePath of listReminderTabImagePaths(reminder.tabs)) {
-          await reminderUseCases.deleteReminderImage(tabImagePath);
+        // The reminder and its saved paths are gone: an image left behind is only reported here.
+        let leftoverImages = 0;
+        for (const imagePath of [reminder.imagePath, ...listReminderTabImagePaths(reminder.tabs)]) {
+          if (!imagePath) continue;
+          const imageResult = await reminderUseCases.deleteReminderImage(imagePath);
+          if (imageResult.status !== 'success') leftoverImages += 1;
         }
         if (receiptsReminderRef.current?.id === reminder.id) {
           closeReadStatus();
         }
         success('Avisos al personal', 'El aviso fue eliminado.');
+        if (leftoverImages > 0) {
+          notifyError(
+            'Avisos al personal',
+            leftoverImages === 1
+              ? 'El aviso se eliminó, pero una de sus imágenes no pudo borrarse del almacenamiento.'
+              : `El aviso se eliminó, pero ${leftoverImages} de sus imágenes no pudieron borrarse del almacenamiento.`
+          );
+        }
       } catch (error) {
         notifyError(
           'Avisos al personal',

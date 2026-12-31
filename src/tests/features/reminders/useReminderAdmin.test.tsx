@@ -643,4 +643,39 @@ describe('useReminderAdmin read status race, error and session safety', () => {
       'El aviso fue eliminado.'
     );
   });
+
+  it('warns when an image of a deleted reminder could not be removed from storage', async () => {
+    mocks.confirm.mockResolvedValue(true);
+    mocks.deleteReminder.mockResolvedValue({ status: 'success', data: null, issues: [] });
+    mocks.deleteReminderImage
+      .mockResolvedValueOnce({ status: 'success', data: null, issues: [] })
+      .mockResolvedValue({ status: 'failed', data: null, issues: [] });
+    const reminder: Reminder = {
+      ...buildReminder('rem-tabs', 'Aviso avanzado'),
+      imagePath: 'reminders/hhr/rem-tabs/principal.png',
+      tabs: [
+        {
+          id: 't-b',
+          title: 'Afiche',
+          message: '',
+          imageUrl: 'https://example.com/tab-t-b-afiche.png',
+          imagePath: 'reminders/hhr/rem-tabs/tab-t-b-afiche.png',
+        },
+      ],
+    };
+    const { result } = renderHook(() => useReminderAdmin());
+
+    await act(async () => {
+      await result.current.deleteReminder(reminder);
+    });
+
+    expect(mocks.notifySuccess).toHaveBeenCalledWith(
+      'Avisos al personal',
+      'El aviso fue eliminado.'
+    );
+    expect(mocks.notifyError).toHaveBeenCalledWith(
+      'Avisos al personal',
+      'El aviso se eliminó, pero una de sus imágenes no pudo borrarse del almacenamiento.'
+    );
+  });
 });

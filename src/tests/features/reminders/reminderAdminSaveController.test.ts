@@ -658,4 +658,36 @@ describe('executeReminderAdminSave con pestañas adicionales', () => {
 
     expect(outcome).toEqual({ kind: 'failed_with_message', message: 'Update rechazado' });
   });
+
+  it('borra las imágenes recién subidas si la actualización final falla, sin tocar las guardadas', async () => {
+    const { context, deleteReminderImage } = buildTabUploadContext({
+      formReminder: previousWithTabs,
+    });
+    context.useCases.updateReminder = vi.fn(async () => failedOutcome('Update rechazado'));
+
+    const outcome = await executeReminderAdminSave(
+      buildSubmission({
+        draft: {
+          ...validDraft,
+          tabs: [
+            { id: 't-a', title: 'Afiche', message: '' },
+            { id: 't-b', title: 'Flujograma', message: 'Ver imagen' },
+          ],
+        },
+        imageFile: new File(['x'], 'principal.png', { type: 'image/png' }),
+        // t-a recibe un archivo nuevo; t-b vuelve a subir el mismo nombre que ya tenía guardado.
+        tabImages: {
+          't-a': { imageFile: new File(['x'], 'nueva.png', { type: 'image/png' }) },
+          't-b': { imageFile: new File(['x'], 'old.png', { type: 'image/png' }) },
+        },
+      }),
+      context
+    );
+
+    expect(outcome).toEqual({ kind: 'failed_with_message', message: 'Update rechazado' });
+    expect(deleteReminderImage.mock.calls.map(([path]) => path)).toEqual([
+      'reminders/hhr/reminder-1/principal.png',
+      'reminders/hhr/reminder-1/tab-t-a-nueva.png',
+    ]);
+  });
 });
