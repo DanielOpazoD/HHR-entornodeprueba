@@ -1,6 +1,7 @@
 import type { ArchivedCudyrCensus } from '@/types/domain/cudyrHistory';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { cudyrNameKey, isEloisaCudyr } from './cudyrMonthlyProjection';
+import { partitionCudyrIssuesByDate } from './cudyrDayStatus';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { isOvernightCudyrAdmission } from '@/domain/cudyr/cudyrEligibility';
 import { getNextDay } from '@/utils/clinicalDayUtils';
@@ -59,6 +60,8 @@ export const applyCudyrCensusEvidence = (
     own.push(row);
     rowsByDay.set(row.date, own);
   }
+  const validDates = new Set(data.coverage.map(day => day.date));
+  const { dayIssuesByDate, globalIssues } = partitionCudyrIssuesByDate(data.issues, validDates);
   return {
     ...data,
     coverage: data.coverage.map(day => {
@@ -121,6 +124,8 @@ export const applyCudyrCensusEvidence = (
         if (actualCounts.get(name) === 1 && count === 1) continue;
         missing += count;
       }
+      const dayHasIssues =
+        globalIssues.length > 0 || (dayIssuesByDate.get(day.date)?.length || 0) > 0;
       const verified =
         day.state === 'disponible' &&
         !missing &&
@@ -128,7 +133,7 @@ export const applyCudyrCensusEvidence = (
         !duplicate &&
         !resultBacked &&
         !unlinkedResults &&
-        !data.issues?.length;
+        !dayHasIssues;
       const parts = [
         ...(unlinkedResults
           ? [`${unlinkedResults} CUDYR oficiales sin asociación al censo HHR`]

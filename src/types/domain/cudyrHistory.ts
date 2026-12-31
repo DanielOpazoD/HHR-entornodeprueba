@@ -42,9 +42,17 @@ export interface ArchiveCudyrHistoryRequest {
   capture?: CudyrCapturePart;
 }
 
+export interface CudyrArchiveLocalContext {
+  /** R13-02: Local-only movement-affected range captured from DailyRecord when queueing. */
+  contextCaptured: true;
+  contextAffectedRange: { from: string; to: string } | null;
+}
+
 export interface CudyrArchiveOutboxPayload {
   id: string;
   request: ArchiveCudyrHistoryRequest;
+  contextCaptured?: boolean;
+  contextAffectedRange?: { from: string; to: string } | null;
 }
 
 export interface ArchiveCudyrHistoryResult {

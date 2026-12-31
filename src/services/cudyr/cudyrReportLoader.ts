@@ -1,22 +1,18 @@
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 import { addCalendarDays, diffCalendarDays, isCalendarDate } from '@/utils/clinicalDateUtils';
-import { applyCudyrFirstNightRecovery } from './cudyrFirstNightRecovery';
-import { applyCudyrCensusContinuity } from './cudyrCensusContinuity';
+import { projectCudyrPeriod } from './cudyrProjectionEngine';
+import { loadPersistedCudyrRange } from './cudyrPersistedRangeLoader';
+import { sliceCudyrReportDataset } from './cudyrMonthProjectionService';
+import { getNextDay } from '@/utils/clinicalDayUtils';
 import {
   probeOfficialCudyrReport,
   decodeOfficialCudyrReport,
   saveOfficialCudyrReport,
 } from './cudyrOfficialReport';
-import { cudyrReportCache } from './cudyrReportCache';
-import { applyCudyrCensusApprovals } from './cudyrCensusApproval';
+import { cudyrReportCache, stripDatasetEvidenceAndApprovals } from './cudyrReportCache';
 import { loadCudyrVerifiedContexts } from './cudyrVerifiedContextService';
-import { applyCudyrVerifiedContexts } from './cudyrVerifiedContext';
-import { applyCudyrMonthlyAbsenceLinks } from './cudyrMonthlyAbsenceLinks';
 import { loadCudyrCensusSources } from './cudyrCensusSourceService';
-import { applyCudyrCensusEvidence } from './cudyrCensusSource';
 import { loadCudyrSupplements } from './cudyrSupplementService';
-import { applyCudyrMonthlySources } from './cudyrMonthlyProjection';
-import { getNextDay } from '@/utils/clinicalDayUtils';
 import { readCudyrExclusions } from './cudyrExclusionService';
 import {
   getRecordFromFirestoreDetailed,
@@ -29,12 +25,8 @@ import {
 } from './cudyrHistoryService';
 import { readCudyrDischarges, readCudyrDischargeAudit } from './cudyrDischargeService';
 import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
-import { buildCudyrReport, type CudyrReportInput } from './cudyrReportModel';
+import { type CudyrReportInput } from './cudyrReportModel';
 import { collectCudyrDailyFacts } from './cudyrReportFacts';
-import {
-  buildCudyrNeonatalContexts,
-  extendCudyrNeonatalContextsForContinuity,
-} from './cudyrNeonatalIdentity';
 import type { CudyrHistoryCursor } from '@/types/domain/cudyrHistory';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
@@ -97,7 +89,8 @@ export const loadCudyrReport = async (
   to: string,
   signal?: AbortSignal,
   ports = cudyrReportLoaderPorts,
-  onSources?: (sources: CudyrReportSources) => void
+  onSources?: (sources: CudyrReportSources) => void,
+  detail: 'control' | 'full' = 'control'
 ) => {
   const dates = cudyrReportDates(from, to);
   const guard = guardAuthoringSession({
@@ -105,13 +98,31 @@ export const loadCudyrReport = async (
     message: 'La sesión cambió; vuelva a abrir el reporte.',
   });
   const { check } = guard;
-  // A closed official month is served as one saved projection. No Eloísa request is made.
   const native = ports === cudyrReportLoaderPorts;
   const scope = authoringSessionScope(guard.session);
   const month = from.slice(0, 7);
   const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
     .toISOString()
     .slice(0, 10);
+
+  // Single-call Policy v3 daily-persisted projection path (with transparent Policy v2 fallback).
+  // R3-10: Enumerate ALL calendar months spanned by `dates` (up to 3 calendar months).
+  const rangeMonths = [...new Set(dates.map(d => d.slice(0, 7)))].sort();
+  if (native && !onSources && rangeMonths.length <= 3) {
+    const persisted = await loadPersistedCudyrRange({
+      from,
+      to,
+      rangeMonths,
+      detail,
+      scope,
+      cacheOwner: loadCudyrReport,
+      guard,
+      readPending: ports.readPending,
+    });
+    if (persisted) return persisted;
+  }
+
+  // A closed official month is served as one saved projection. No Eloísa request is made.
   let sourceVersion = '';
   if (
     native &&
@@ -119,9 +130,9 @@ export const loadCudyrReport = async (
     to <= last &&
     resolveCudyrPendingStatus(last).phase === 'overdue'
   ) {
-    const cached = scope
-      ? cudyrReportCache(loadCudyrReport, scope, true).get(from, last)
-      : undefined;
+    const legacyCache = cudyrReportCache(loadCudyrReport, scope, Boolean(scope));
+    const legacyStartedAtSeq = legacyCache.currentSeq();
+    const cached = scope ? legacyCache.get(from, last) : undefined;
     let reply;
     try {
       reply = await probeOfficialCudyrReport(month, guard, cached);
@@ -147,9 +158,49 @@ export const loadCudyrReport = async (
       }
       check();
       if (saved) {
-        const cache = cudyrReportCache(loadCudyrReport, scope, Boolean(scope));
-        cache.put(saved);
-        return cache.get(from, to)!;
+        const putRes = legacyCache.put(saved, { startedAtSeq: legacyStartedAtSeq });
+        if (putRes.accepted) return legacyCache.get(from, to)!;
+        // R24-07: Never return a rejected/stale full-month legacy official as verified!
+        if (
+          !putRes.invalidatedIncomplete &&
+          putRes.newerCached &&
+          putRes.newerCached.from <= from &&
+          putRes.newerCached.to >= to &&
+          putRes.newerCached.from.slice(0, 7) === month &&
+          putRes.newerCached.to.slice(0, 7) === month &&
+          !(
+            putRes.newerCached.policyVersion === 3 &&
+            (Boolean(
+              (putRes.newerCached as { cacheVerificationRequired?: boolean })
+                .cacheVerificationRequired
+            ) ||
+              legacyCache.needsFullRevalidation(month))
+          )
+        ) {
+          return sliceCudyrReportDataset(putRes.newerCached, from, to);
+        }
+        if (putRes.supersededByWatermark || putRes.newerCached) {
+          const retrySeq = legacyCache.currentSeq();
+          const authoritative = await probeOfficialCudyrReport(month, guard);
+          check();
+          if (authoritative.state === 'ready') {
+            const refreshed = await decodeOfficialCudyrReport(authoritative);
+            check();
+            if (refreshed) {
+              const retryPut = legacyCache.put(refreshed, { startedAtSeq: retrySeq });
+              if (retryPut.accepted) return legacyCache.get(from, to)!;
+            }
+          }
+        }
+        return sliceCudyrReportDataset(
+          stripDatasetEvidenceAndApprovals(
+            saved,
+            month,
+            'El cierre oficial del mes cambió durante la consulta; vuelva a consultar.'
+          ),
+          from,
+          to
+        );
       }
     }
   }
@@ -341,6 +392,7 @@ export const loadCudyrReport = async (
         ...records.flatMap(collectCudyrDailyFacts).map(fact => fact.patient.clinicalEpisodeId),
         ...input.observations.map(item => item.evaluation.clinicalEpisodeId),
         ...input.captures.map(item => item.capture.clinicalEpisodeId),
+        ...reviews.flatMap(review => (review.entries || []).map(entry => entry.clinicalEpisodeId)),
       ].filter((id): id is string => Boolean(id))
     ),
   ];
@@ -428,31 +480,13 @@ export const loadCudyrReport = async (
   }
   check();
   input.generatedAt = new Date().toISOString();
-  const reconstructedDays = new Set(
-    reviews.flatMap(review => review.reconstructedDays?.map(day => day.date) || [])
-  );
-  const supplementReports = supplements.map(source => source.report);
-  const baseDataset = buildCudyrReport(input);
-  const withContinuity = applyCudyrCensusContinuity(baseDataset, reconstructedDays);
-  const neonatalContexts = extendCudyrNeonatalContextsForContinuity(
-    withContinuity.rows,
-    buildCudyrNeonatalContexts(input)
-  );
-  const withMonthlySources = applyCudyrMonthlySources(
-    withContinuity,
+  const { dataset: approved } = await projectCudyrPeriod({
+    input,
     supplements,
-    neonatalContexts,
-    nextDayObservations
-  );
-  const withFirstNight = applyCudyrFirstNightRecovery(
-    withMonthlySources,
-    supplementReports,
-    neonatalContexts
-  );
-  const withVerified = applyCudyrVerifiedContexts(withFirstNight, supplements, reviews);
-  const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements, neonatalContexts);
-  const dataset = applyCudyrCensusEvidence(withAbsences, censusSources);
-  const approved = await applyCudyrCensusApprovals(dataset, reviews);
+    reviews,
+    censusSources,
+    nextDayObservations,
+  });
   const readIncomplete = input.issues.length > 0;
   check();
   // Recovery can use the exact archive read for this projection, without caching the source files.
@@ -480,3 +514,7 @@ export const loadCudyrReport = async (
   }
   return { ...approved, readIncomplete };
 };
+
+/** Full-evidence loader retained for Explorer audit exports until PR 4 retires the Explorer. */
+export const loadCudyrFullReport = (from: string, to: string, signal?: AbortSignal) =>
+  loadCudyrReport(from, to, signal, cudyrReportLoaderPorts, undefined, 'full');

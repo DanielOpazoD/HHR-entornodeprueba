@@ -1,18 +1,15 @@
 // @vitest-environment jsdom
 import * as pendingPolicy from '@/domain/cudyr/cudyrPending';
-import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
-import { readCudyrReadView, saveCudyrReadView } from '@/features/cudyr/report/cudyrReadView';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCudyrReport } from '@/features/cudyr/hooks/useCudyrReport';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
-vi.mock('@/features/cudyr/report/cudyrReadView', () => ({
-  readCudyrReadView: vi.fn(),
-  saveCudyrReadView: vi.fn(),
+vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+  loadCudyrReport: vi.fn(),
+  loadCudyrFullReport: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
 const dataset = (from: string, to: string, version = 'v1') => ({
   ...buildCudyrReport(reportInput({ from, to })),
   coverage: [
@@ -438,104 +435,67 @@ it('refreshes on the next clinical day when a cached read merely finished after 
   }
 });
 
-it('displays a saved Firebase view while verifying and replaces it with fresh evidence', async () => {
-  admitSyntheticSession('firebase-copy-owner', 'a');
-  let finish!: (value: ReturnType<typeof dataset>) => void;
-  const saved = { ...dataset('2026-10-01', '2026-10-12'), readViewSnapshot: 'saved' };
-  vi.mocked(readCudyrReadView).mockResolvedValue(saved);
-  vi.mocked(loadCudyrReport).mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        finish = resolve;
-      })
-  );
-  const { result } = renderHook(() => useCudyrReport('2026-10-12'));
-  await waitFor(() => expect(result.current.data?.readViewSnapshot).toBe('saved'));
-  expect(result.current.busy).toBe(true);
-  const fresh = { ...dataset('2026-10-01', '2026-10-12'), readIncomplete: false };
-  await act(async () => finish(fresh));
-  await waitFor(() => expect(result.current.busy).toBe(false));
-  expect(result.current.data?.readViewSnapshot).toBeUndefined();
-  expect(saveCudyrReadView).toHaveBeenCalledWith(
-    expect.objectContaining({ readIncomplete: false })
-  );
-});
-
-it('a late presentation copy cannot replace a completed authoritative read', async () => {
-  admitSyntheticSession('firebase-late-copy-owner', 'a');
-  let finish!: (value: ReturnType<typeof dataset> & { readViewSnapshot: string }) => void;
-  vi.mocked(readCudyrReadView).mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        finish = resolve;
-      })
-  );
-  vi.mocked(loadCudyrReport).mockResolvedValueOnce({
+it('does not invalidate or refetch a Policy v3 conforme day on dailyRecord revision updates', async () => {
+  admitSyntheticSession('conforme-immutable-cache', 'a');
+  const conformeDataset = {
     ...dataset('2026-10-01', '2026-10-12'),
-    readIncomplete: false,
-  });
-  const { result } = renderHook(() => useCudyrReport('2026-10-12'));
-  await waitFor(() => expect(result.current.busy).toBe(false));
-  const current = result.current.data;
-  await act(async () =>
-    finish({ ...dataset('2026-10-01', '2026-10-12'), readViewSnapshot: 'late' })
+    policyVersion: 3 as const,
+    monthRevision: 4,
+    dayStatuses: {
+      '2026-10-12': {
+        date: '2026-10-12',
+        revision: 1,
+        fingerprint: 'a'.repeat(64),
+        state: 'conforme' as const,
+        archiveState: 'complete' as const,
+        censusAccepted: true,
+        approvable: true,
+        needsEloisa: false,
+        eligible: 1,
+        categorized: 1,
+        review: 0,
+        excluded: 0,
+      },
+    },
+  };
+  const loader = vi.fn().mockResolvedValue(conformeDataset);
+  const { result, rerender } = renderHook(
+    ({ version }) => useCudyrReport('2026-10-12', loader, { date: '2026-10-12', version }),
+    { initialProps: { version: 'v1' } }
   );
-  expect(result.current.data).toBe(current);
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(loader).toHaveBeenCalledTimes(1);
+
+  rerender({ version: 'v2-after-census-refresh' });
+  await act(async () => {});
+  expect(loader).toHaveBeenCalledTimes(1);
 });
 
-it.each(['incomplete', 'failed'])(
-  'discards the provisional Firebase copy after a %s authoritative attempt',
-  async failure => {
-    admitSyntheticSession(`firebase-failure-${failure}`, 'a');
-    const saved = { ...dataset('2026-10-01', '2026-10-12'), readViewSnapshot: 'saved' };
-    vi.mocked(readCudyrReadView).mockResolvedValueOnce(saved);
-    let finish!: () => void;
-    vi.mocked(loadCudyrReport).mockImplementationOnce(
-      () =>
-        new Promise((resolve, reject) => {
-          finish = () =>
-            failure === 'failed'
-              ? reject(new Error('Lectura fallida'))
-              : resolve({
-                  ...dataset('2026-10-01', '2026-10-12'),
-                  readIncomplete: true,
-                  issues: ['Lectura incompleta'],
-                });
-        })
-    );
-    const { result } = renderHook(() => useCudyrReport('2026-10-12'));
-    await waitFor(() => expect(result.current.data?.readViewSnapshot).toBe('saved'));
-    await act(async () => finish());
-    await waitFor(() => expect(result.current.busy).toBe(false));
-    expect(result.current.data?.readViewSnapshot).toBeUndefined();
-    expect(result.current.error).toBeTruthy();
-    if (failure === 'failed') expect(result.current.data).toBeNull();
-  }
-);
-
-it('does not promote the display copy to last-good data when a census revision restarts verification', async () => {
-  admitSyntheticSession('firebase-restarted-copy', 'a');
-  const saved = { ...dataset('2026-10-01', '2026-10-12'), readViewSnapshot: 'saved' };
-  vi.mocked(readCudyrReadView).mockResolvedValue(saved);
-  let fail!: () => void;
-  vi.mocked(loadCudyrReport)
-    .mockImplementationOnce(() => new Promise(() => {}))
-    .mockImplementationOnce(
-      () =>
-        new Promise((_resolve, reject) => {
-          fail = () => reject(new Error('offline'));
-        })
-    );
-  const { result, rerender } = renderHook(
-    ({ version }) => useCudyrReport('2026-10-12', loadCudyrReport, { date: '2026-10-12', version }),
-    { initialProps: { version: 'old' } }
+it('keeps an in-flight month projection alive when navigating to an earlier day of the same month', async () => {
+  admitSyntheticSession('same-month-dedup', 'a');
+  let finish!: (value: ReturnType<typeof dataset>) => void;
+  let aborted = false;
+  const loader = vi.fn().mockImplementation(
+    (_from: string, _to: string, signal?: AbortSignal) =>
+      new Promise(resolve => {
+        signal?.addEventListener('abort', () => {
+          aborted = true;
+        });
+        finish = resolve;
+      })
   );
-  await waitFor(() => expect(result.current.data?.readViewSnapshot).toBe('saved'));
-  rerender({ version: 'new' });
-  await waitFor(() => expect(fail).toBeDefined());
-  await act(async () => fail());
-  expect(result.current.data).toBeNull();
-  expect(result.current.busy).toBe(false);
+  const { result, rerender } = renderHook(({ date }) => useCudyrReport(date, loader), {
+    initialProps: { date: '2026-10-12' },
+  });
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+  rerender({ date: '2026-10-10' });
+  expect(aborted).toBe(false);
+  expect(loader).toHaveBeenCalledTimes(1);
+
+  await act(async () => finish(dataset('2026-10-01', '2026-10-12')));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.to).toBe('2026-10-10');
 });
 
 it('does not abort and restart an in-flight load when daily record bootstrap resolves the first revision', async () => {
@@ -688,4 +648,276 @@ it('forces indicator re-verification when an overlapping superset cache entry is
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('fires only one deadline refresh without an abort loop when a pre-closure cached copy crosses noon while remote fetch is slow (P1-13)', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  try {
+    admitSyntheticSession('noon-no-loop', 'a');
+    // Cached copy generated BEFORE 2026-10-03 12:00 Rapa Nui (2026-10-03T17:00:00Z).
+    vi.setSystemTime(new Date('2026-10-03T16:50:00Z'));
+    let resolveSlow: ((value: ReturnType<typeof dataset>) => void) | undefined;
+    let abortedCount = 0;
+    const loader = vi
+      .fn()
+      .mockImplementationOnce(async (from: string, to: string) => ({
+        ...dataset(from, to),
+        generatedAt: '2026-10-03T16:50:00.000Z',
+        coverage: [
+          { date: '2026-10-02', state: 'disponible' as const, lastSyncedAt: '', runId: '' },
+        ],
+      }))
+      .mockImplementation((_from: string, _to: string, signal?: AbortSignal) => {
+        signal?.addEventListener('abort', () => {
+          abortedCount += 1;
+        });
+        return new Promise(resolve => {
+          resolveSlow = resolve;
+        });
+      });
+
+    const first = renderHook(() => useCudyrReport('2026-10-02', loader, undefined, true));
+    await act(async () => {});
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    // Advance past 12:00 Rapa Nui closure while remote verification stays pending!
+    vi.setSystemTime(new Date('2026-10-03T17:05:00Z'));
+    await act(async () => {
+      vi.advanceTimersByTime(15 * 60 * 1000);
+    });
+    // Must trigger ONLY 1 refresh and NEVER abort/restart in a loop!
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(abortedCount).toBe(0);
+
+    await act(async () => {
+      resolveSlow?.({
+        ...dataset('2026-10-01', '2026-10-02'),
+        generatedAt: '2026-10-03T17:05:01.000Z',
+        coverage: [
+          {
+            date: '2026-10-02',
+            state: 'disponible' as const,
+            lastSyncedAt: '',
+            runId: '',
+            recordVersion: 'v1',
+          },
+        ],
+      });
+    });
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(abortedCount).toBe(0);
+    first.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('validates the revision of the newly selected day on a 12 -> 10 transition during an in-flight read (P2-1)', async () => {
+  admitSyntheticSession('race-12-to-10', 'a');
+  let resolveFirst: ((value: ReturnType<typeof dataset>) => void) | undefined;
+  const multiDay = (from: string, to: string, v10: string, v12: string) => ({
+    ...buildCudyrReport(reportInput({ from, to })),
+    coverage: [
+      {
+        date: '2026-10-10',
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+        recordVersion: v10,
+      },
+      {
+        date: '2026-10-12',
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+        recordVersion: v12,
+      },
+    ].filter(d => d.date <= to),
+  });
+  const loader = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveFirst = resolve;
+        })
+    )
+    .mockResolvedValueOnce(multiDay('2026-10-01', '2026-10-10', 'v10-new', 'v12-v1'));
+
+  const { result, rerender } = renderHook(
+    ({ date, version }) => useCudyrReport(date, loader, { date, version }),
+    { initialProps: { date: '2026-10-12', version: 'v12-v1' } }
+  );
+  // While 01..12 is still in flight, navigate back to day 10 whose live revision changed to v10-new!
+  rerender({ date: '2026-10-10', version: 'v10-new' });
+  // Resolve the in-flight 01..12 load with stale v10-old for day 10.
+  await act(async () => {
+    resolveFirst?.(multiDay('2026-10-01', '2026-10-12', 'v10-old', 'v12-v1'));
+  });
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.to).toBe('2026-10-10');
+  expect(result.current.data?.coverage.find(d => d.date === '2026-10-10')?.recordVersion).toBe(
+    'v10-new'
+  );
+});
+
+it('handles 12 -> 10 -> 11 navigation during retry and flags a 3rd revision arriving during retry (P2-B)', async () => {
+  admitSyntheticSession('race-12-10-11', 'a');
+  let resolveFirst: ((value: ReturnType<typeof dataset>) => void) | undefined;
+  let resolveRetry: ((value: ReturnType<typeof dataset>) => void) | undefined;
+  const multiDay = (from: string, to: string, v10: string, v11: string, v12: string) => ({
+    ...buildCudyrReport(reportInput({ from, to })),
+    coverage: [
+      {
+        date: '2026-10-10',
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+        recordVersion: v10,
+      },
+      {
+        date: '2026-10-11',
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+        recordVersion: v11,
+      },
+      {
+        date: '2026-10-12',
+        state: 'disponible' as const,
+        lastSyncedAt: '',
+        runId: '',
+        recordVersion: v12,
+      },
+    ].filter(d => d.date <= to),
+  });
+  const loader = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveFirst = resolve;
+        })
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveRetry = resolve;
+        })
+    )
+    .mockResolvedValueOnce(multiDay('2026-10-01', '2026-10-11', 'v10-v2', 'v11-v1', 'v12-v1'));
+
+  const { result, rerender } = renderHook(
+    ({ date, version }) => useCudyrReport(date, loader, { date, version }),
+    { initialProps: { date: '2026-10-12', version: 'v12-v1' } }
+  );
+  // Navigate 12 -> 10 with newer v10-v2; first read resolves with stale v10-v1 -> triggers retry for 01..10!
+  rerender({ date: '2026-10-10', version: 'v10-v2' });
+  await act(async () => {
+    resolveFirst?.(multiDay('2026-10-01', '2026-10-12', 'v10-v1', 'v11-v1', 'v12-v1'));
+  });
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+
+  // While the retry for 01..10 is in flight, navigate 10 -> 11! Must NOT stay stuck on 10!
+  rerender({ date: '2026-10-11', version: 'v11-v1' });
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.to).toBe('2026-10-11');
+  resolveRetry?.(multiDay('2026-10-01', '2026-10-10', 'v10-v2', 'v11-v1', 'v12-v1'));
+
+  // Now verify a 3rd revision arriving DURING retry flags stale instead of silently accepting v10-v2!
+  admitSyntheticSession('race-retry-v3', 'b');
+  let resolveA: ((value: ReturnType<typeof dataset>) => void) | undefined;
+  let resolveB: ((value: ReturnType<typeof dataset>) => void) | undefined;
+  const loader2 = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveA = resolve;
+        })
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveB = resolve;
+        })
+    );
+  const h2 = renderHook(({ date, version }) => useCudyrReport(date, loader2, { date, version }), {
+    initialProps: { date: '2026-10-10', version: 'v1' },
+  });
+  h2.rerender({ date: '2026-10-10', version: 'v2' });
+  await act(async () => {
+    resolveA?.(dataset('2026-10-01', '2026-10-10', 'v1'));
+  });
+  await waitFor(() => expect(loader2).toHaveBeenCalledTimes(2));
+  // v3 arrives while retry (expecting v2) is in flight; retry resolves with v2 -> MUST flag stale!
+  h2.rerender({ date: '2026-10-10', version: 'v3' });
+  await act(async () => {
+    resolveB?.(dataset('2026-10-01', '2026-10-10', 'v2'));
+  });
+  await waitFor(() => expect(h2.result.current.busy).toBe(false));
+  expect(h2.result.current.error).toContain('cambios pendientes');
+});
+
+it('retries on attempt 0 when a pre-existing live revision already mismatches before the read starts (extra P2-B)', async () => {
+  admitSyntheticSession('preexisting-mismatch', 'a');
+  const { cudyrReportIsVerified } = await import('@/services/cudyr/cudyrReportCache');
+  const loader = vi
+    .fn()
+    .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-15', 'v1'))
+    .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-15', 'v1'));
+
+  const { result } = renderHook(() =>
+    useCudyrReport('2026-10-15', loader, { date: '2026-10-15', version: 'v2' })
+  );
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.error).toContain('cambios pendientes');
+  expect(
+    cudyrReportIsVerified(result.current.data, result.current.busy, result.current.error)
+  ).toBe(false);
+});
+
+it('never rolls back visible UI to an older Policy v3 monthRevision when a newer revision is already cached (R3-07)', async () => {
+  admitSyntheticSession('hook-monotonic-v3', 'a');
+  let resolveSlow!: (
+    value: ReturnType<typeof dataset> & {
+      policyVersion: 3;
+      monthRevision: number;
+      officialSnapshot?: { version: string; savedAt: string };
+    }
+  ) => void;
+  const loader = vi.fn().mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        resolveSlow = resolve;
+      })
+  );
+
+  const { result } = renderHook(() => useCudyrReport('2026-10-15', loader));
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(1));
+
+  // Another consumer writes newer rev 12 (official withdrawn) into the shared cache before rev 11 finishes!
+  const { cudyrReportCache } = await import('@/services/cudyr/cudyrReportCache');
+  const { authoringSessionScope } = await import('@/services/session/authoringSession');
+  cudyrReportCache(loader, authoringSessionScope(), false).put({
+    ...dataset('2026-10-01', '2026-10-15', 'v12'),
+    policyVersion: 3,
+    monthRevision: 12,
+    officialSnapshot: undefined,
+  });
+
+  await act(async () => {
+    resolveSlow({
+      ...dataset('2026-10-01', '2026-10-15', 'v11'),
+      policyVersion: 3,
+      monthRevision: 11,
+      officialSnapshot: { version: 'old-v11', savedAt: '2026-10-15T18:00:00Z' },
+    });
+  });
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.monthRevision).toBe(12);
+  expect(result.current.data?.officialSnapshot).toBeUndefined();
 });

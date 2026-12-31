@@ -1,7 +1,11 @@
 import { CUDYR_MIN_HOSPITALIZATION_MS } from '@/domain/cudyr/cudyrEligibility';
 import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
-import type { CudyrReportRow, CudyrReportDataset } from '@/types/domain/cudyrReport';
+import type {
+  CudyrReportDataset,
+  CudyrReportMovement,
+  CudyrReportRow,
+} from '@/types/domain/cudyrReport';
 import { createCudyrIdentityResolver } from './cudyrNameReconciliation';
 import { isNewbornReportRow, type CudyrNeonatalContextMap } from './cudyrNeonatalIdentity';
 import { getNextDay, resolveClinicalDayForDateTime } from '@/utils/clinicalDayUtils';
@@ -9,12 +13,45 @@ import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 
 /** A source-positive first night can be missing from HHR but present in the next census.
  * Use its documented first hospital admission; do not infer an older stay or a shared RN identity.
+ * R7-02: When the next-day census anchor is frozen `conforme`, incorporate live movements from
+ * `liveMovements`/`liveMovementDates` without mutating the frozen anchor row itself.
  */
 export const applyCudyrFirstNightRecovery = (
   data: CudyrReportDataset,
   sources: CudyrSupplementReport[],
-  neonatalContexts?: CudyrNeonatalContextMap
+  neonatalContexts?: CudyrNeonatalContextMap,
+  liveMovements: readonly CudyrReportMovement[] = [],
+  liveMovementDates?: ReadonlySet<string>
 ): CudyrReportDataset => {
+  const liveMovementsByEpisode = new Map<string, CudyrReportMovement[]>();
+  for (const movement of liveMovements) {
+    if (!movement.clinicalEpisodeId) continue;
+    const list = liveMovementsByEpisode.get(movement.clinicalEpisodeId) || [];
+    list.push(movement);
+    liveMovementsByEpisode.set(movement.clinicalEpisodeId, list);
+  }
+  const isDischargeReviewReason = (reason?: string) =>
+    /egreso|falta hora para resolver el día/i.test(reason || '');
+  const effectiveAnchorMovements = (row: CudyrReportRow): CudyrReportMovement[] => {
+    const hasLiveDates = Boolean(liveMovementDates && liveMovementDates.size > 0);
+    const liveMoves = liveMovementsByEpisode.get(row.clinicalEpisodeId) || [];
+    if (!liveMoves.length && !hasLiveDates) return row.movements;
+    const kept = hasLiveDates
+      ? row.movements.filter(m => !liveMovementDates!.has(m.censusDate))
+      : row.movements;
+    const mergedMap = new Map<string, CudyrReportMovement>();
+    for (const m of [...kept, ...liveMoves]) {
+      mergedMap.set(`${m.censusDate}:${m.section}:${m.id || ''}:${m.date}:${m.time}`, m);
+    }
+    const merged = [...mergedMap.values()];
+    if (
+      merged.length === row.movements.length &&
+      merged.every((m, idx) => m === row.movements[idx])
+    ) {
+      return row.movements;
+    }
+    return merged;
+  };
   const original = data.rows.filter(
     r => r.clinicalEpisodeId && r.contextSource !== 'eloisa_monthly_report'
   );
@@ -45,10 +82,25 @@ export const applyCudyrFirstNightRecovery = (
       if (episodes.size !== 1 || next.length !== 1 || own.some(r => r.date <= source.date))
         return [];
       const context = next[0];
+      const contextMovements = context ? effectiveAnchorMovements(context) : [];
+      const effectiveContext =
+        context && contextMovements !== context.movements
+          ? reconcileCudyrDischarge({
+              ...context,
+              movements: contextMovements,
+              resolvedSystemDeparture: false,
+              eligibility:
+                context.eligibility === 'por_revisar' &&
+                isDischargeReviewReason(context.eligibilityReason)
+                  ? 'elegible'
+                  : context.eligibility,
+            })
+          : context;
       if (
         !context ||
+        !effectiveContext ||
         !context.hospitalAdmissionAt ||
-        context.eligibility === 'por_revisar' ||
+        effectiveContext.eligibility === 'por_revisar' ||
         context.bedHistory?.some(
           movement =>
             movement.status !== 'anulada' &&
@@ -99,7 +151,7 @@ export const applyCudyrFirstNightRecovery = (
         monthlyEvidence: source.monthlyEvidence,
         cudyrStatus: 'registrado' as const,
         resolvedSystemDeparture: false,
-        movements: context.movements,
+        movements: contextMovements,
         exclusion: undefined,
         warnings: [
           `Primer turno recuperado con ingreso hospitalario del censo ${context.date} y CUDYR de Eloísa.`,
@@ -109,9 +161,9 @@ export const applyCudyrFirstNightRecovery = (
       // A departure flag without its date/time cannot establish an earlier night's presence.
       if (
         reconciled.eligibility === 'por_revisar' ||
-        (context.resolvedSystemDeparture &&
+        (effectiveContext.resolvedSystemDeparture &&
           !context.correction?.actualDischarge &&
-          !context.movements.some(m => ['discharges', 'transfers'].includes(m.section)))
+          !contextMovements.some(m => ['discharges', 'transfers'].includes(m.section)))
       )
         return [];
       consumed.add(source.key);

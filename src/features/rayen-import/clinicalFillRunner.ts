@@ -98,6 +98,7 @@ export const runClinicalFill = async (
     captureEpisodes,
     cudyrEpisodeIds,
     historicalCudyrEpisodeIds,
+    recoveryEpisodeIds,
     historicalOnlyCount,
     needsRead,
   } = planCudyrReads(record, eligible, deps);
@@ -109,7 +110,8 @@ export const runClinicalFill = async (
   if (
     eligible.length === 0 &&
     captureEpisodes.length === 0 &&
-    historicalCudyrEpisodeIds.length === 0
+    historicalCudyrEpisodeIds.length === 0 &&
+    recoveryEpisodeIds.length === 0
   ) {
     if (!deps.pendingReads)
       summary.staffingProposal = inferNursingShifts([], fecha, deps.nurseCatalog, deps.tensCatalog);
@@ -138,13 +140,14 @@ export const runClinicalFill = async (
   const pendingBatch: ClinicalFillPatchOperation[] = [];
   const cudyr = cudyrPreflight.then(async ({ source, unavailableError }) => {
     if (unavailableError) summary.errors.unshift(unavailableError);
-    const recovery = historicalCudyrEpisodeIds.length
-      ? await deps.recoverMissingCudyr?.(record, historicalCudyrEpisodeIds, source)
+    const recovery = recoveryEpisodeIds.length
+      ? await deps.recoverMissingCudyr?.(record, recoveryEpisodeIds, source)
       : undefined;
     if (recovery) summary.errors.push(...recovery.errors);
     return createClinicalCudyrCoordinator({
       censusDate: record.date,
       clinicalEpisodeIds: [...new Set([...cudyrEpisodeIds, ...historicalCudyrEpisodeIds])],
+      conformeCudyrDates: deps.conformeCudyrDates,
       source,
       recovery,
       applyBatch: deps.applyHistoricalCudyrBatch,

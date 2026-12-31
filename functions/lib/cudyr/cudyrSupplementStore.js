@@ -10,6 +10,11 @@ const {
   invalid,
 } = require('./cudyrSupplementContract');
 const { FieldPath } = require('firebase-admin/firestore');
+const { addCalendarDays } = require('../hospitalCalendarDay');
+const {
+  readMonthIndicesForDatesInTx,
+  applySupplementDirtyMarksInTx,
+} = require('./cudyrMonthInvalidation');
 
 const MAX_SUPPLEMENTS_PAGE_SIZE = 25;
 const VERIFICATIONS_COLLECTION = 'cudyrSourceVerifications';
@@ -53,6 +58,13 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
     }
     const version = await transaction.get(versionRef);
     const file = await transaction.get(fileRef);
+    const prevMonthLastDate = addCalendarDays(`${input.report.month}-01`, -1);
+    const monthMap = !version.exists
+      ? await readMonthIndicesForDatesInTx(transaction, hospital, [
+          `${input.report.month}-01`,
+          prevMonthLastDate,
+        ])
+      : new Map();
     const importedAt = new Date().toISOString();
     if (!version.exists)
       transaction.create(versionRef, {
@@ -101,6 +113,14 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
       fileHash: input.fileHash,
       result,
     });
+    if (!version.exists) {
+      applySupplementDirtyMarksInTx(transaction, monthMap, {
+        reportMonth: input.report.month,
+        previousMonthLastDate: prevMonthLastDate,
+        operationId: input.operationId,
+        now: importedAt,
+      });
+    }
     return result;
   });
 };

@@ -3,6 +3,10 @@ const { isDeepStrictEqual } = require('node:util');
 const { episodeContext } = require('./cudyrHistoryContext');
 const { hospitalDateTimeParts } = require('../hospitalCalendarDay');
 const {
+  readMonthIndicesForEpisodeInTx,
+  applyEpisodeDirtyMarksInTx,
+} = require('./cudyrMonthInvalidation');
+const {
   parseDischargeCorrection,
   dischargeKey,
   dischargeAuditKey,
@@ -53,10 +57,11 @@ const saveDischargeCorrection = async ({
     .collection('cudyrDischargeAudit')
     .doc(dischargeAuditKey(payload.clinicalEpisodeId, payload.operationId));
   return runTransaction(async transaction => {
-    const [record, current, previousOperation] = await Promise.all([
+    const [record, current, previousOperation, episodeMonthDocs] = await Promise.all([
       transaction.get(hospital.collection('dailyRecords').doc(payload.authorityDate)),
       transaction.get(currentRef),
       transaction.get(auditRef),
+      readMonthIndicesForEpisodeInTx(transaction, hospital, payload.clinicalEpisodeId),
     ]);
     if (previousOperation.exists) {
       const previous = previousOperation.data();
@@ -121,6 +126,13 @@ const saveDischargeCorrection = async ({
       previousDischarge: previous?.actualDischarge ?? null,
       request: payload,
       correction,
+    });
+    applyEpisodeDirtyMarksInTx(transaction, episodeMonthDocs, {
+      clinicalEpisodeId: payload.clinicalEpisodeId,
+      kind: 'discharge-correction',
+      operationId: payload.operationId,
+      now: correction.updatedAt,
+      hospital,
     });
     return { success: true, persisted: true, correction };
   });

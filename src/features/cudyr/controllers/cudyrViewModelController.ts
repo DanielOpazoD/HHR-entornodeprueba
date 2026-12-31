@@ -134,8 +134,17 @@ export const buildCudyrViewModel = ({
       evaluatedCoverage.some(day => day.state !== 'disponible') ||
       totals.review)
   );
+  const hasOfficialForMonth = Boolean(
+    data &&
+    !data.readIncomplete &&
+    (data.policyVersion === 3
+      ? Boolean(data.officialSnapshot) || Boolean(data.officialMonths?.includes(date.slice(0, 7)))
+      : true)
+  );
   const isOfficialRepaired = Boolean(
     !partial &&
+    !error &&
+    hasOfficialForMonth &&
     data?.coverage.length &&
     data.coverage.every(day => Boolean(day.reconstructionApproval))
   );

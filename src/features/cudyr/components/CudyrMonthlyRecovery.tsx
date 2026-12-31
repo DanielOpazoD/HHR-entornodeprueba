@@ -315,7 +315,7 @@ export const CudyrMonthlyRecovery = ({
           en Eloísa y recarga la página (F5). Pulsa «Reanudar» para continuar con lo pendiente.
         </p>
       )}
-      {result?.pendingDays === 0 && (
+      {result?.pendingDays === 0 && !result.remainingDays?.length && (
         <p role="status" className="mt-2 text-teal-800">
           Los turnos cerrados ya están verificados. No fue necesario consultar Eloísa.
         </p>

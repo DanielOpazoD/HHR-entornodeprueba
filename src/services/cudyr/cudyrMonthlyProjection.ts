@@ -30,6 +30,7 @@ import {
   monthlySourceIsFinal,
   positiveCellKey,
   selectVerifiedArchives,
+  type ForeignTimedObservation,
   type MonthlyCell,
   type MonthlyEvidence,
   type MonthlySourcePass,
@@ -82,6 +83,18 @@ const hasForeignAnnulledApplication = (
 ): boolean => {
   if (!clinicalEpisodeId) return false;
   const censusDates = pass.annulledDatesByEpisode.get(clinicalEpisodeId)?.get(sourceDate);
+  if (!censusDates || censusDates.size === 0) return false;
+  return [...censusDates].some(censusDate => censusDate !== targetCensusDate);
+};
+
+const hasForeignPositiveApplication = (
+  pass: MonthlySourcePass,
+  clinicalEpisodeId: string | undefined,
+  sourceDate: string,
+  targetCensusDate: string
+): boolean => {
+  if (!clinicalEpisodeId) return false;
+  const censusDates = pass.foreignPositiveDatesByEpisode.get(clinicalEpisodeId)?.get(sourceDate);
   if (!censusDates || censusDates.size === 0) return false;
   return [...censusDates].some(censusDate => censusDate !== targetCensusDate);
 };
@@ -208,8 +221,31 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
     ...blockedTimedRows,
   ];
   const matching = timedRows.filter(matches);
-  const match = matching.length === 1 ? matching[0] : undefined;
-  const date = match?.date ?? previousCensusIsoDay(cell.sourceDate);
+  const patientIdentity = cudyrDocumentKey(at.patient.document)
+    ? pass.identity(at.patient.document, at.patient.patientName)
+    : '';
+  const fallbackCensusDate = previousCensusIsoDay(cell.sourceDate);
+  const fallbackMatchingEpisodes = new Set(
+    (pass.byCensusDay.get(fallbackCensusDate) ?? [])
+      .filter(matches)
+      .map(r => r.clinicalEpisodeId)
+      .filter(Boolean)
+  );
+  // R3-02: Include positive timed observations from adjacent days outside [from, to]
+  // (e.g. Oct 01 20:15 evening application during September-only projection) so an Oct 01
+  // Excel cell routes to Oct 01 instead of double-categorizing Sep 30.
+  const foreignTimedMatches = (pass.foreignTimedByApplicationDay.get(cell.sourceDate) ?? []).filter(
+    foreign =>
+      (patientIdentity && foreign.identities.has(patientIdentity)) ||
+      Boolean(foreign.clinicalEpisodeId && fallbackMatchingEpisodes.has(foreign.clinicalEpisodeId))
+  );
+  const totalTimedCount = matching.length + foreignTimedMatches.length;
+  if (matching.length === 0 && foreignTimedMatches.length === 1) {
+    // Unambiguous timed application on a census day outside [from, to]: cell belongs there.
+    if (!dateAllowed(foreignTimedMatches[0]!.censusDate)) return undefined;
+  }
+  const match = totalTimedCount === 1 ? matching[0] : undefined;
+  const date = match?.date ?? fallbackCensusDate;
   const dailyRows = pass.byCensusDay.get(date) ?? [];
   const candidates = dateAllowed(date) ? dailyRows.filter(matches) : [];
 
@@ -291,6 +327,12 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
           dailyNewborn.row.clinicalEpisodeId,
           cell.sourceDate,
           date
+        ) ||
+        hasForeignPositiveApplication(
+          pass,
+          dailyNewborn.row.clinicalEpisodeId,
+          cell.sourceDate,
+          date
         )
       )
         return undefined;
@@ -331,7 +373,7 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
   const ambiguous =
     (who.duplicated && !resolvedRepeat) ||
     candidates.length > 1 ||
-    matching.length > 1 ||
+    totalTimedCount > 1 ||
     (!cell.category && who.absenceAmbiguous);
   // Only an unambiguous link can retain a previous receipt. Unlinked positives
   // still use one representative per identity/day and remain subject to review.
@@ -351,7 +393,8 @@ const locateMonthlyCellRow = (pass: MonthlySourcePass, at: MonthlyCell) => {
     cell.category &&
     row &&
     !matching.includes(row) &&
-    hasForeignAnnulledApplication(pass, row.clinicalEpisodeId, cell.sourceDate, date)
+    (hasForeignAnnulledApplication(pass, row.clinicalEpisodeId, cell.sourceDate, date) ||
+      hasForeignPositiveApplication(pass, row.clinicalEpisodeId, cell.sourceDate, date))
   )
     return undefined;
   if (keepsOtherDayApplication(row, cell, matching)) return undefined;
@@ -552,19 +595,35 @@ const recordMonthlyCell = (
 const collectBlockedObservationRows = (
   input: CudyrReportDataset,
   rows: CudyrReportRow[],
+  identity: MonthlySourcePass['identity'],
   extraObservations: CudyrReportDataset['observations'] = []
 ) => {
   const deletedByEpisodeDay = new Set<string>();
+  const deletedEventKeys = new Set<string>();
   const obsDatesByEpisodeDay = new Map<string, Set<string>>();
   const annulledDatesByEpisode = new Map<string, Map<string, Set<string>>>();
+  const foreignPositiveDatesByEpisode = new Map<string, Map<string, Set<string>>>();
+  const foreignTimedByKey = new Map<
+    string,
+    { appDate: string; censusDate: string; clinicalEpisodeId?: string; identities: Set<string> }
+  >();
+  const episodeIdentities = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (!row.clinicalEpisodeId || !cudyrDocumentKey(row.rut)) continue;
+    const ids = episodeIdentities.get(row.clinicalEpisodeId) || new Set<string>();
+    ids.add(identity(row.rut, row.patientName));
+    episodeIdentities.set(row.clinicalEpisodeId, ids);
+  }
   for (const obs of [...(input.observations || []), ...extraObservations]) {
     const episode = obs.evaluation.clinicalEpisodeId;
-    if (!episode) continue;
-    const key = `${obs.censusDate}:${episode}`;
+    const key = episode ? `${obs.censusDate}:${episode}` : '';
     const appDate = cudyrApplicationSourceDate(obs.evaluation.recordedAt);
     if (obs.evaluation.isDeleted) {
-      deletedByEpisodeDay.add(key);
-      if (appDate) {
+      if (key) deletedByEpisodeDay.add(key);
+      if (episode && obs.eventKey) {
+        deletedEventKeys.add(`${obs.censusDate}:${episode}:${obs.eventKey}`);
+      }
+      if (episode && appDate) {
         let byDate = annulledDatesByEpisode.get(episode);
         if (!byDate) {
           byDate = new Map();
@@ -578,11 +637,71 @@ const collectBlockedObservationRows = (
         censusDates.add(obs.censusDate);
       }
     }
-    if (appDate) {
+    if (key && appDate) {
       const dates = obsDatesByEpisodeDay.get(key) || new Set<string>();
       dates.add(appDate);
       obsDatesByEpisodeDay.set(key, dates);
     }
+  }
+  // R3-02 & R4-02: Positive non-deleted timed observations belonging to a census day outside [from, to]
+  // (e.g. Oct 01 20:15 evening application during September projection) claim their application
+  // date on that external census day so the monthly Excel cell is not double-attributed to D.
+  // An annulment of a DIFFERENT `eventKey` on the same day must NOT suppress a live event!
+  for (const obs of extraObservations) {
+    if (obs.censusDate >= input.from && obs.censusDate <= input.to) continue;
+    if (obs.evaluation.isDeleted || !obs.evaluation.category) continue;
+    const episode = obs.evaluation.clinicalEpisodeId;
+    if (
+      episode &&
+      obs.eventKey &&
+      deletedEventKeys.has(`${obs.censusDate}:${episode}:${obs.eventKey}`)
+    ) {
+      continue;
+    }
+    const appDate = cudyrApplicationSourceDate(obs.evaluation.recordedAt);
+    if (!appDate) continue;
+    const ids = new Set<string>();
+    if (episode) {
+      for (const id of episodeIdentities.get(episode) || []) ids.add(id);
+      let byDate = foreignPositiveDatesByEpisode.get(episode);
+      if (!byDate) {
+        byDate = new Map();
+        foreignPositiveDatesByEpisode.set(episode, byDate);
+      }
+      let censusDates = byDate.get(appDate);
+      if (!censusDates) {
+        censusDates = new Set();
+        byDate.set(appDate, censusDates);
+      }
+      censusDates.add(obs.censusDate);
+    }
+    for (const ctx of obs.captureContexts || []) {
+      if (ctx.rut && cudyrDocumentKey(ctx.rut)) {
+        ids.add(identity(ctx.rut, ctx.patientName || ''));
+      }
+    }
+    const dedupKey = `${appDate}|${obs.censusDate}|${episode || [...ids].sort().join(',') || obs.id}`;
+    const existing = foreignTimedByKey.get(dedupKey);
+    if (existing) {
+      for (const id of ids) existing.identities.add(id);
+    } else {
+      foreignTimedByKey.set(dedupKey, {
+        appDate,
+        censusDate: obs.censusDate,
+        ...(episode ? { clinicalEpisodeId: episode } : {}),
+        identities: ids,
+      });
+    }
+  }
+  const foreignTimedByApplicationDay = new Map<string, ForeignTimedObservation[]>();
+  for (const entry of foreignTimedByKey.values()) {
+    const list = foreignTimedByApplicationDay.get(entry.appDate) || [];
+    list.push({
+      censusDate: entry.censusDate,
+      ...(entry.clinicalEpisodeId ? { clinicalEpisodeId: entry.clinicalEpisodeId } : {}),
+      identities: entry.identities,
+    });
+    foreignTimedByApplicationDay.set(entry.appDate, list);
   }
   const blocked = new Set<string>();
   const blockedByApplicationDay = new Map<string, CudyrReportRow[]>();
@@ -598,7 +717,13 @@ const collectBlockedObservationRows = (
       }
     }
   }
-  return { blocked, blockedByApplicationDay, annulledDatesByEpisode };
+  return {
+    blocked,
+    blockedByApplicationDay,
+    annulledDatesByEpisode,
+    foreignTimedByApplicationDay,
+    foreignPositiveDatesByEpisode,
+  };
 };
 
 /** Rebuildable official-source projection: no invented author, time, bed, or clinical episode. */
@@ -631,7 +756,9 @@ export const applyCudyrMonthlySources = (
     blocked: blockedObservationRows,
     blockedByApplicationDay,
     annulledDatesByEpisode,
-  } = collectBlockedObservationRows(input, rows, extraObservations);
+    foreignTimedByApplicationDay,
+    foreignPositiveDatesByEpisode,
+  } = collectBlockedObservationRows(input, rows, identity, extraObservations);
   const pass: MonthlySourcePass = {
     hasCompleteCapture: createCudyrCaptureCheck(input.captures ?? [], now),
     input,
@@ -649,6 +776,8 @@ export const applyCudyrMonthlySources = (
     blockedObservationRows,
     blockedByApplicationDay,
     annulledDatesByEpisode,
+    foreignTimedByApplicationDay,
+    foreignPositiveDatesByEpisode,
     neonatalContexts,
     ...collectPositiveCells(verified, identity, now),
   };

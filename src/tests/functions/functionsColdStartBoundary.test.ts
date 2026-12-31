@@ -40,6 +40,7 @@ describe('Firebase Functions cold-start boundary', () => {
       "  hasV1: loaded.some(file => file.includes('/firebase-functions/lib/v1/')),",
       "  hasSharedContracts: loaded.some(file => file.endsWith('/sharedDailyRecordContracts.cjs')),",
       "  hasCudyrParser: loaded.some(file => file.endsWith('/cudyrSourceParser.cjs')),",
+      "  hasCudyrEngine: loaded.some(file => file.endsWith('/cudyrProjectionEngine.cjs')),",
       "  hasDailyRecord: loaded.some(file => file.includes('/functions/lib/daily-record/')),",
       "  hasCudyr: loaded.some(file => file.includes('/functions/lib/cudyr/')),",
       '}));',
@@ -57,6 +58,7 @@ describe('Firebase Functions cold-start boundary', () => {
     expect(result.hasV1).toBe(false);
     expect(result.hasSharedContracts).toBe(false);
     expect(result.hasCudyrParser).toBe(false);
+    expect(result.hasCudyrEngine).toBe(false);
     expect(result.hasDailyRecord).toBe(false);
     expect(result.hasCudyr).toBe(false);
   });

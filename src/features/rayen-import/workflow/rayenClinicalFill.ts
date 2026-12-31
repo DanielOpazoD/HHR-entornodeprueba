@@ -1,4 +1,6 @@
 import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { readCudyrRecoveryPlan } from '@/services/cudyr/cudyrMonthProjectionService';
+import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncPerformanceDelta } from '@/types/domain/rayenSync';
 import type { ClinicalFillSummary } from '../clinicalFillRunner';
@@ -106,6 +108,21 @@ const executeClinicalFillPass = async ({
     pendingEpisodeIds: retryRequest?.pendingHistoricalCudyrEpisodeIds,
   });
 
+  // Consult lightweight Policy v3 day index once per fill so already-conforme days
+  // trigger zero Eloísa CUDYR queries or writes across both pass 1 and conflict retries.
+  let conformeCudyrDates: ReadonlySet<string> | undefined;
+  try {
+    const previousDate = previousCensusIsoDay(fillRecord.date);
+    const plan = await readCudyrRecoveryPlan({ dates: [previousDate, fillRecord.date] }, session);
+    check();
+    const settled = Object.values(plan.days)
+      .filter(entry => entry.state === 'conforme' && !entry.dirty)
+      .map(entry => entry.date);
+    if (settled.length > 0) conformeCudyrDates = new Set(settled);
+  } catch {
+    /* Non-fatal: if index is unreachable (e.g. offline/unbootstrapped), proceed normally without blocking clinical fill. */
+  }
+
   // Capture the latest committed un-overlaid day from the post-batch readback so
   // `completeRun` starts on the committed revision instead of colliding on the stale base.
   let committedAuditRecord: DailyRecord | null = null;
@@ -144,10 +161,12 @@ const executeClinicalFillPass = async ({
           diagnosticRunId: auditRunId,
           signal: watchdog.signal,
           allowedClinicalEpisodeIds: episodeIds,
+          conformeCudyrDates,
           historicalCudyrEpisodeIds: conflictRetry ? [] : historicalCudyrEpisodeIds,
           recoverMissingCudyr: runner.createDailyCudyrRecoveryReader({
             signal: watchdog.signal,
             loadDay: input.loadCudyrIdentityContext ?? input.loadDailyRecord,
+            conformeDates: conformeCudyrDates,
           }),
           pendingReads: conflictRetry ? undefined : retryRequest?.pendingReads,
           ...createClinicalFillReaders(watchdog.signal, candidates),
@@ -198,12 +217,22 @@ const executeClinicalFillPass = async ({
           archiveCudyrCapture: conflictRetry
             ? undefined
             : request =>
-                import('@/features/rayen-import/services/cudyrArchiveQueue').then(
-                  ({ persistCudyrArchivePart }) => {
-                    check();
-                    return persistCudyrArchivePart(request, watchdog.signal, session);
-                  }
-                ),
+                Promise.all([
+                  import('@/features/rayen-import/services/cudyrArchiveQueue'),
+                  import('../domain/persistCudyrSyncCapture'),
+                ]).then(([{ persistCudyrArchivePart }, { collectEpisodeArchiveLocalContext }]) => {
+                  check();
+                  const episodeId =
+                    request.capture?.clinicalEpisodeId ||
+                    request.evaluations[0]?.clinicalEpisodeId ||
+                    '';
+                  return persistCudyrArchivePart(
+                    request,
+                    watchdog.signal,
+                    session,
+                    collectEpisodeArchiveLocalContext(view, episodeId, request.authorityDate)
+                  );
+                }),
           now: () => new Date(),
           createId: input.createId,
           nurseCatalog: input.nurseCatalog,

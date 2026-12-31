@@ -22,6 +22,12 @@ export { CUDYR_DOCUMENTARY_SOURCE as MONTHLY_REPORT_SOURCE } from '@/domain/eval
 export type CudyrIdentity = typeof cudyrOrderedIdentity;
 export type MonthlyEvidence = NonNullable<CudyrReportRow['monthlyEvidence']>;
 
+export interface ForeignTimedObservation {
+  censusDate: string;
+  clinicalEpisodeId?: string;
+  identities: ReadonlySet<string>;
+}
+
 /** Final, verified monthly reports and the rows they project onto, for one report pass. */
 export interface MonthlySourcePass {
   hasCompleteCapture: (row: CudyrReportRow) => boolean;
@@ -39,6 +45,8 @@ export interface MonthlySourcePass {
   blockedObservationRows: ReadonlySet<string>;
   blockedByApplicationDay: Map<string, CudyrReportRow[]>;
   annulledDatesByEpisode: Map<string, Map<string, Set<string>>>;
+  foreignTimedByApplicationDay: Map<string, ForeignTimedObservation[]>;
+  foreignPositiveDatesByEpisode: Map<string, Map<string, Set<string>>>;
   neonatalContexts?: CudyrNeonatalContextMap;
 }
 

@@ -1,4 +1,7 @@
-import type { ArchiveCudyrHistoryRequest } from '@/types/domain/cudyrHistory';
+import type {
+  ArchiveCudyrHistoryRequest,
+  CudyrArchiveLocalContext,
+} from '@/types/domain/cudyrHistory';
 import { assertCudyrArchiveAcknowledged } from '@/services/cudyr/cudyrArchiveAcknowledgement';
 import { archiveCudyrHistory } from '@/services/cudyr/cudyrHistoryService';
 import {
@@ -18,7 +21,8 @@ export type CudyrArchiveDisposition = 'persisted' | 'queued' | 'failed';
 export const persistCudyrArchivePart = async (
   request: ArchiveCudyrHistoryRequest,
   signal: AbortSignal | undefined,
-  guard: AuthoringSessionGuard
+  guard: AuthoringSessionGuard,
+  localContext?: CudyrArchiveLocalContext
 ): Promise<CudyrArchiveDisposition> => {
   const { session, isCurrent: sameSession, check: checkSession } = guard;
   const { ownerKey: owner, generation } = session;
@@ -30,7 +34,7 @@ export const persistCudyrArchivePart = async (
   const key = `cudyr:${id}`;
   const store = createDexieSyncQueueStore();
   const queued = await queueCudyrArchiveTask(
-    { id, request },
+    { id, request, ...(localContext || {}) },
     {
       authoringSession: session,
       deferProcessing: true,

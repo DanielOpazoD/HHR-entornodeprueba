@@ -9,6 +9,10 @@
       "declaredIn": "scripts/build-cudyr-source-parser.mjs (esbuild entryPoints)"
     },
     {
+      "file": "src/services/cudyr/cudyrProjectionServerEntry.ts",
+      "declaredIn": "scripts/build-cudyr-projection-engine.mjs (esbuild entryPoints)"
+    },
+    {
       "file": "src/services/sharedFunctionsContractsServerEntry.ts",
       "declaredIn": "scripts/build-shared-functions-contracts.mjs (esbuild entryPoints)"
     },

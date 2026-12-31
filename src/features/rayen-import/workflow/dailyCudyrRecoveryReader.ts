@@ -54,11 +54,13 @@ export const createDailyCudyrRecoveryReader = ({
   loadDay,
   now = () => new Date(),
   capture = captureCudyrMonthlyReport,
+  conformeDates,
 }: {
   signal: AbortSignal;
   loadDay: (date: string) => Promise<DailyRecord | null>;
   now?: () => Date;
   capture?: typeof captureCudyrMonthlyReport;
+  conformeDates?: ReadonlySet<string>;
 }): NonNullable<ClinicalFillDeps['recoverMissingCudyr']> => {
   const guard = guardAuthoringSession({ signal });
   const { check } = guard;
@@ -68,6 +70,9 @@ export const createDailyCudyrRecoveryReader = ({
     check();
     const records = [record];
     const previousDate = previousCensusIsoDay(record.date);
+    const currentConforme = Boolean(conformeDates?.has(record.date));
+    const previousConforme = Boolean(conformeDates?.has(previousDate));
+    if (currentConforme && previousConforme) return result;
     const warn = (
       episode: string | undefined,
       cudyrRecovery: CudyrRecoveryDetail,
@@ -87,7 +92,7 @@ export const createDailyCudyrRecoveryReader = ({
         })
       );
     const at = now();
-    const gaps = planDailyCudyrGaps([record], episodes, source, at);
+    const gaps = currentConforme ? [] : planDailyCudyrGaps([record], episodes, source, at);
     const readDay = async (date: string) => {
       check();
       const day = await loadDay(date);
@@ -95,7 +100,8 @@ export const createDailyCudyrRecoveryReader = ({
       if (day && day.date !== date) throw new Error('El censo corresponde a otra fecha.');
       return day;
     };
-    const priorDue = resolveCudyrPendingStatus(previousDate, at).phase === 'overdue';
+    const priorDue =
+      !previousConforme && resolveCudyrPendingStatus(previousDate, at).phase === 'overdue';
     const nextDate = getNextDay(record.date);
     const hasSelectedGaps = gaps.length > 0;
     try {

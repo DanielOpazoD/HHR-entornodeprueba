@@ -4,9 +4,13 @@ const {
   parseCudyrCensusSource,
 } = require('../generated/cudyrSourceParser.cjs');
 const { createHash } = require('node:crypto');
-const { isCalendarDay } = require('../hospitalCalendarDay');
+const { isCalendarDay, addCalendarDays } = require('../hospitalCalendarDay');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { canonicalDigest } = require('./cudyrSupplementContract');
+const {
+  readMonthIndicesForDatesInTx,
+  applyDirtyMarksToMonthsInTx,
+} = require('./cudyrMonthInvalidation');
 const invalid = () => {
   throw new HttpsError('invalid-argument', 'Invalid historical census source.');
 };
@@ -87,9 +91,14 @@ const saveCudyrCensusSource = async ({ hospital, data, actor, runTransaction }) 
   const ref = hospital.collection('cudyrCensusSources').doc(input.id);
   const file = hospital.collection('cudyrSupplementFiles').doc(input.fileHash);
   return runTransaction(async tx => {
-    const prior = await tx.get(ref),
-      priorFile = await tx.get(file);
-    if (!prior.exists)
+    const affectedDates = [input.source.date, addCalendarDays(input.source.date, -1)];
+    const [prior, priorFile, monthMap] = await Promise.all([
+      tx.get(ref),
+      tx.get(file),
+      readMonthIndicesForDatesInTx(tx, hospital, affectedDates),
+    ]);
+    const now = new Date().toISOString();
+    if (!prior.exists) {
       tx.create(ref, {
         id: input.id,
         date: input.source.date,
@@ -105,10 +114,19 @@ const saveCudyrCensusSource = async ({ hospital, data, actor, runTransaction }) 
         bytesVerified: true,
         bytesVerifiedHash: input.fileHash,
         observedAt: input.observedAt,
-        importedAt: new Date().toISOString(),
+        importedAt: now,
         importedBy: actor,
         fileHash: input.fileHash,
       });
+      applyDirtyMarksToMonthsInTx(tx, monthMap, {
+        dates: affectedDates,
+        kind: 'census-source',
+        operationId: input.id,
+        onlyMutable: true,
+        addLegacyCensusDate: input.source.date,
+        now,
+      });
+    }
     if (!priorFile.exists)
       tx.create(file, {
         schemaVersion: 1,

@@ -21,7 +21,13 @@ const row: SyncTask = {
     },
   },
 };
-const expected = [{ clinicalEpisodeId: 'episode', dates: ['2026-10-04', '2026-10-02'] }];
+const expected = [
+  {
+    clinicalEpisodeId: 'episode',
+    dates: ['2026-10-04', '2026-10-03', '2026-10-02'],
+    contextUnknownBefore: '2026-10-04',
+  },
+];
 
 beforeEach(async () => {
   admitSyntheticSession('owner', 'generation');
@@ -71,4 +77,142 @@ it('rejects the result when the session changes during the read', async () => {
   } finally {
     table.hook('reading').unsubscribe(changeOwner);
   }
+});
+
+it('includes preceding clinical day across month boundaries for queued captures, annulments, and evening evaluations (R3-08)', async () => {
+  await hospitalDB.syncQueue.bulkAdd([
+    {
+      opId: 'oct1-annulment',
+      timestamp: 1,
+      retryCount: 0,
+      ownerKey: 'owner',
+      type: 'ARCHIVE_CUDYR',
+      status: 'PENDING',
+      payload: {
+        request: {
+          authorityDate: '2026-10-01',
+          evaluations: [
+            {
+              clinicalEpisodeId: 'ep-annul',
+              recordedAt: '2026-10-01T21:00:00-05:00',
+              isDeleted: true,
+            },
+          ],
+        },
+      },
+    },
+    {
+      opId: 'oct1-capture',
+      timestamp: 2,
+      retryCount: 0,
+      ownerKey: 'owner',
+      type: 'ARCHIVE_CUDYR',
+      status: 'PENDING',
+      payload: {
+        request: {
+          authorityDate: '2026-10-01',
+          capture: { clinicalEpisodeId: 'ep-cap' },
+          evaluations: [],
+        },
+      },
+    },
+    {
+      opId: 'oct1-evening-positive',
+      timestamp: 3,
+      retryCount: 0,
+      ownerKey: 'owner',
+      type: 'ARCHIVE_CUDYR',
+      status: 'PENDING',
+      payload: {
+        request: {
+          authorityDate: '2026-10-01',
+          evaluations: [
+            {
+              clinicalEpisodeId: 'ep-eve',
+              recordedAt: '2026-10-01T20:15:00-05:00',
+              isDeleted: false,
+            },
+          ],
+        },
+      },
+    },
+  ]);
+
+  const items = await readPendingCudyrEpisodes();
+  expect(items).toHaveLength(3);
+  for (const item of items) {
+    expect(item.dates).toContain('2026-10-01');
+    expect(item.dates).toContain('2026-09-30');
+  }
+});
+
+it('includes earlier nights covered by capture.sourcePlacements across month boundaries (R4-05)', async () => {
+  await hospitalDB.syncQueue.add({
+    opId: 'sep2-historical-placement',
+    timestamp: 4,
+    retryCount: 0,
+    ownerKey: 'owner',
+    type: 'ARCHIVE_CUDYR',
+    status: 'PENDING',
+    payload: {
+      request: {
+        authorityDate: '2026-09-02',
+        capture: {
+          clinicalEpisodeId: 'ep-cma-aug30',
+          sourcePlacements: [
+            {
+              clinicalEpisodeId: 'ep-cma-aug30',
+              sourceMappingId: 'map-1',
+              sourceBedId: 'CMA1',
+              sourceBedLabel: 'CMA 1',
+              sourceDepartmentId: 'dep-cma',
+              sourceDepartmentLabel: 'CMA',
+              sourceVersion: 'v1',
+              sourceStartAt: '2026-08-30T15:00:00-06:00',
+              sourceEndAt: '2026-08-31T08:00:00-06:00',
+              currentAssignment: false,
+              isDeleted: false,
+              bedId: 'CMA1',
+              modality: 'cma',
+            },
+          ],
+        },
+        evaluations: [],
+      },
+    },
+  });
+
+  const items = await readPendingCudyrEpisodes();
+  expect(items).toHaveLength(1);
+  expect(items[0]?.dates).toContain('2026-08-30');
+  expect(items[0]?.dates).toContain('2026-08-31');
+  expect(items[0]?.dates).toContain('2026-09-02');
+});
+
+it('expands captured retroactive movement range without flagging unknown context (R13-02)', async () => {
+  await hospitalDB.syncQueue.add({
+    opId: 'sep2-retro-discharge-context',
+    timestamp: 5,
+    retryCount: 0,
+    ownerKey: 'owner',
+    type: 'ARCHIVE_CUDYR',
+    status: 'PENDING',
+    payload: {
+      id: '00000000-0000-4000-8000-000000130201',
+      contextCaptured: true,
+      contextAffectedRange: { from: '2026-08-30', to: '2026-09-02' },
+      request: {
+        authorityDate: '2026-09-02',
+        capture: { clinicalEpisodeId: 'ep-retro-aug31' },
+        evaluations: [],
+      },
+    },
+  });
+
+  const items = await readPendingCudyrEpisodes();
+  expect(items).toHaveLength(1);
+  expect(items[0]?.contextUnknownBefore).toBeUndefined();
+  expect(items[0]?.dates).toContain('2026-08-30');
+  expect(items[0]?.dates).toContain('2026-08-31');
+  expect(items[0]?.dates).toContain('2026-09-02');
 });

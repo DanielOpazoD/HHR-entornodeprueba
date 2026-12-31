@@ -1,6 +1,10 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { HOSPITAL_CAPACITY, getHospitalRef } = require('../runtime/runtimeConfig');
 const { createSantiagoCallable } = require('../runtime/santiagoCallable');
+const {
+  readMonthIndicesForDatesInTx,
+  applyDirtyMarksToMonthsInTx,
+} = require('./cudyrMonthInvalidation');
 const { requireAuthenticatedEmail } = require('../auth/authPolicies');
 const { isAdminRole } = require('../auth/rolePredicates');
 const { sanitizeLogValue } = require('../logging/redaction');
@@ -249,9 +253,10 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
 
     try {
       await firestore.runTransaction(async transaction => {
-        const [snapshot, policySnapshot] = await Promise.all([
+        const [snapshot, policySnapshot, monthMap] = await Promise.all([
           transaction.get(recordRef),
           transaction.get(hospitalRef.collection('settings').doc('rayenImportPolicy')),
+          readMonthIndicesForDatesInTx(transaction, hospitalRef, [payload.date]),
         ]);
         if (!snapshot.exists) {
           throw new HttpsError('not-found', 'Daily record not found.');
@@ -418,6 +423,13 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
           snapshotActor: email,
         });
         transaction.set(recordRef, nextRecord);
+        applyDirtyMarksToMonthsInTx(transaction, monthMap, {
+          dates: [payload.date],
+          kind: 'admin-cudyr-result',
+          operationId: auditRef.id,
+          onlyMutable: false,
+          now: now.toDate().toISOString(),
+        });
         transaction.set(auditRef, {
           id: auditRef.id,
           // ISO like every other audit event: the audit screen queries periods by this string.

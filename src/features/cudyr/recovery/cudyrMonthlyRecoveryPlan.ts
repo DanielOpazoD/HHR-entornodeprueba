@@ -31,7 +31,32 @@ export const pendingCudyrRecoveryPlan = (data: CudyrReportDataset, now: Date) =>
       'No se pudo verificar el archivo de HHR. Reintente antes de consultar Eloísa. ' +
         data.issues.slice(0, 3).join(' ')
     );
-  const coverage = data.officialSnapshot ? [] : cudyrArchiveCoverage({ ...data, issues: [] }, now);
+  if (data.officialSnapshot) {
+    return { dates: [], censusDates: [], reportMonths: [] };
+  }
+  // Policy v3 persisted day statuses distinguish true missing Eloísa evidence (`needsEloisa`)
+  // from already-conforme days or non-Eloísa blockers (human review / census missing).
+  if (data.policyVersion === 3 && data.dayStatuses) {
+    const entries = Object.values(data.dayStatuses)
+      .filter(status => status.date >= data.from && status.date <= data.to)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const dates = entries
+      .filter(status => status.state === 'pending' && status.needsEloisa && !status.dirty)
+      .map(status => status.date);
+    const complete = new Set(
+      entries
+        .filter(status => status.state === 'conforme' || status.archiveState === 'complete')
+        .map(status => status.date)
+    );
+    const censusDates = [...new Set(dates.flatMap(date => [date, getNextDay(date)]))]
+      .filter(date => !complete.has(date))
+      .sort();
+    const reportMonths = [
+      ...new Set(dates.flatMap(date => [date.slice(0, 7), getNextDay(date).slice(0, 7)])),
+    ].sort();
+    return { dates, censusDates, reportMonths };
+  }
+  const coverage = cudyrArchiveCoverage({ ...data, issues: [] }, now);
   const days = coverage.filter(d => d.state === 'pending');
   const dates = days.map(day => day.date);
   const complete = new Set(coverage.filter(d => d.state === 'complete').map(d => d.date));

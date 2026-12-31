@@ -28,6 +28,18 @@ registerFirestoreRulesSuite(harness => {
       await assertFails(doc.delete());
     }
   });
+  it('reserva las proyecciones diarias CUDYR (cudyrMonths y days) exclusivamente al servidor', async () => {
+    for (const db of [harness.unauth(), harness.nurse(), harness.admin()]) {
+      const monthDoc = db.doc('hospitals/hanga_roa/cudyrMonths/2026-09');
+      const dayDoc = db.doc('hospitals/hanga_roa/cudyrMonths/2026-09/days/2026-09-01_r1');
+      await assertFails(monthDoc.get());
+      await assertFails(monthDoc.set({ policyVersion: 3 }));
+      await assertFails(monthDoc.delete());
+      await assertFails(dayDoc.get());
+      await assertFails(dayDoc.set({ policyVersion: 3 }));
+      await assertFails(dayDoc.delete());
+    }
+  });
   registerFirestoreRulesAccessGroups(harness);
   registerClinicalDerivedRules(harness);
   registerFirestoreRulesDomainGroups(harness);

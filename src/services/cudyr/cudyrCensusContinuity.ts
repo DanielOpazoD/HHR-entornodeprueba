@@ -1,18 +1,64 @@
 import { CUDYR_MIN_HOSPITALIZATION_MS } from '@/domain/cudyr/cudyrEligibility';
-import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
+import type {
+  CudyrReportDataset,
+  CudyrReportMovement,
+  CudyrReportRow,
+} from '@/types/domain/cudyrReport';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 import { resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
+import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
 
 /** Fill only bounded gaps of the same episode/bed. Never copy scores or manual exclusions.
  * Admission alone does not prove continued presence; two census observations are required.
  * A missing day's population remains unapproved until documentary census reconciliation.
+ * R6-04: When anchors come from frozen `conforme` days whose live dailyRecords gained a movement
+ * (e.g. an earlier discharge), evaluate departure status using those live movements without
+ * mutating the frozen anchor rows themselves.
  */
 export const applyCudyrCensusContinuity = (
   data: CudyrReportDataset,
-  reconstructedDates: ReadonlySet<string> = new Set()
+  reconstructedDates: ReadonlySet<string> = new Set(),
+  liveMovements: readonly CudyrReportMovement[] = [],
+  liveMovementDates?: ReadonlySet<string>
 ): CudyrReportDataset => {
   const rows = [...data.rows];
   const cutoffs = new Map<string, string | null>();
+  const liveMovementsByEpisode = new Map<string, CudyrReportMovement[]>();
+  for (const movement of liveMovements) {
+    if (!movement.clinicalEpisodeId) continue;
+    const list = liveMovementsByEpisode.get(movement.clinicalEpisodeId) || [];
+    list.push(movement);
+    liveMovementsByEpisode.set(movement.clinicalEpisodeId, list);
+  }
+  const effectiveAnchor = (row: CudyrReportRow): CudyrReportRow => {
+    const hasLiveDates = Boolean(liveMovementDates && liveMovementDates.size > 0);
+    const liveMoves = liveMovementsByEpisode.get(row.clinicalEpisodeId) || [];
+    if (!liveMoves.length && !hasLiveDates) return row;
+    const kept = hasLiveDates
+      ? row.movements.filter(m => !liveMovementDates!.has(m.censusDate))
+      : row.movements;
+    const mergedMap = new Map<string, CudyrReportMovement>();
+    for (const m of [...kept, ...liveMoves]) {
+      mergedMap.set(`${m.censusDate}:${m.section}:${m.id || ''}:${m.date}:${m.time}`, m);
+    }
+    const mergedMovements = [...mergedMap.values()];
+    if (
+      mergedMovements.length === row.movements.length &&
+      mergedMovements.every((m, idx) => m === row.movements[idx])
+    ) {
+      return row;
+    }
+    return reconcileCudyrDischarge({
+      ...row,
+      movements: mergedMovements,
+      resolvedSystemDeparture: false,
+      eligibility:
+        row.eligibility === 'por_revisar' &&
+        /egreso|falta hora para resolver el día/i.test(row.eligibilityReason || '')
+          ? 'elegible'
+          : row.eligibility,
+    });
+  };
   const episodes = new Map<string, typeof rows>();
   for (const row of data.rows) {
     if (!row.clinicalEpisodeId || row.contextSource === 'eloisa_monthly_report') continue;
@@ -24,16 +70,18 @@ export const applyCudyrCensusContinuity = (
       const before = sorted[i - 1],
         after = sorted[i];
       if (!before || !after) continue;
+      const effBefore = effectiveAnchor(before);
+      const effAfter = effectiveAnchor(after);
       const gap = (Date.parse(after.date) - Date.parse(before.date)) / 86400000;
       if (
         gap < 2 ||
         gap > 7 ||
-        before.resolvedSystemDeparture ||
-        after.resolvedSystemDeparture ||
+        effBefore.resolvedSystemDeparture ||
+        effAfter.resolvedSystemDeparture ||
         before.exclusion ||
         after.exclusion ||
-        before.eligibility === 'por_revisar' ||
-        after.eligibility === 'por_revisar' ||
+        effBefore.eligibility === 'por_revisar' ||
+        effAfter.eligibility === 'por_revisar' ||
         before.correction?.actualDischarge ||
         after.correction?.actualDischarge ||
         before.admissionEvidenceConflict ||

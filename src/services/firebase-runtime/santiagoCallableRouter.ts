@@ -12,6 +12,8 @@ export interface SantiagoCallableOptions {
   timeoutMs?: number;
   /** Authoring session guard asserted before and after every async boundary. */
   checkSession?: () => void;
+  /** Optional observer invoked with raw server data before post-response `checkSession` runs. */
+  onResponse?: (data: unknown) => void;
   runtime?: Pick<FunctionsRuntime, 'getFunctions'> &
     Partial<Pick<FunctionsRuntime, 'getRegionalFunctions'>>;
   authRuntime?: Pick<AuthRuntime, 'getCurrentUser'>;
@@ -59,6 +61,7 @@ export const invokeSantiagoCallable = async <Request, Result>(
     name,
     timeoutMs,
     checkSession,
+    onResponse,
     runtime = defaultFunctionsRuntime,
     authRuntime = defaultAuthRuntime,
   } = options;
@@ -80,6 +83,7 @@ export const invokeSantiagoCallable = async <Request, Result>(
   checkSession?.();
   try {
     const response = await call();
+    onResponse?.(response.data);
     checkSession?.();
     return response.data;
   } catch (error) {
@@ -102,6 +106,7 @@ export const invokeSantiagoCallable = async <Request, Result>(
     }
     checkSession?.();
     const retryResponse = await call();
+    onResponse?.(retryResponse.data);
     checkSession?.();
     return retryResponse.data;
   }
