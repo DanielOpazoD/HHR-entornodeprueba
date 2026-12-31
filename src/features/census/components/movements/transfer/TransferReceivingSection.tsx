@@ -5,11 +5,12 @@ import {
   RECEIVING_CENTER_EXTRASYSTEM,
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
-import type { ReceivingCenter } from '@/constants/clinicalMovementConstants';
+import type { ReceivingCenterSelection } from '@/constants/clinicalMovementConstants';
 
 interface TransferReceivingSectionProps {
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther: string;
+  receivingCenterError?: string;
   otherCenterError?: string;
   onReceivingCenterChange: (value: string) => void;
   onReceivingCenterOtherChange: (value: string) => void;
@@ -18,6 +19,7 @@ interface TransferReceivingSectionProps {
 export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> = ({
   receivingCenter,
   receivingCenterOther,
+  receivingCenterError,
   otherCenterError,
   onReceivingCenterChange,
   onReceivingCenterOtherChange,
@@ -33,16 +35,24 @@ export const TransferReceivingSection: React.FC<TransferReceivingSectionProps> =
         </label>
         <select
           id={receivingCenterId}
-          className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
+          aria-invalid={Boolean(receivingCenterError) || undefined}
+          className={clsx(
+            'h-9 w-full cursor-pointer rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+            receivingCenterError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
+          )}
           value={receivingCenter}
           onChange={event => onReceivingCenterChange(event.target.value)}
         >
+          {receivingCenter === '' && <option value="">Sin informar — seleccione centro…</option>}
           {RECEIVING_CENTERS.map(center => (
             <option key={center} value={center}>
               {center}
             </option>
           ))}
         </select>
+        {receivingCenterError && (
+          <p className="mt-1 text-xs font-medium text-red-600">{receivingCenterError}</p>
+        )}
       </div>
 
       {(receivingCenter === RECEIVING_CENTER_OTHER ||

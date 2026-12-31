@@ -249,6 +249,7 @@ describe('censusActionRuntimeController', () => {
     expect(actions.addTransfer).not.toHaveBeenCalled();
     expect(actions.updateTransfer).toHaveBeenCalledExactlyOnceWith('t-1', {
       evacuationMethod: DEFAULT_EVACUATION_METHOD,
+      evacuationMethodOther: '',
       receivingCenter: DEFAULT_RECEIVING_CENTER,
       receivingCenterOther: '',
       transferEscort: DEFAULT_TRANSFER_ESCORT,

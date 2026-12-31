@@ -178,8 +178,13 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
           const hintId = `${role}-${shift}-${idx}-name`;
           const selected = resolveSelected(reconciled[shift][idx]);
           const vacant = isVacancySelection(raw[shift][idx]);
+          const hasSelectionHint = !isVacancySelection(selected);
           return (
-            <div key={key} className="group relative min-w-0 hover:z-50 focus-within:z-50">
+            <div
+              key={key}
+              data-staff-hint-anchor={hasSelectionHint ? '' : undefined}
+              className="group relative min-w-0 hover:z-50 focus-within:z-50"
+            >
               <select
                 id={`staff-${role}-${shift}-${idx}`}
                 name={`staff-${role}-${shift}-${idx}`}
@@ -219,7 +224,7 @@ export const StaffSelector: React.FC<StaffSelectorProps> = ({
 
   return (
     <div
-      className={`census-toolbar-card rounded-lg border border-slate-200 bg-white min-h-[76px] px-2 census-toolbar-rows hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
+      className={`census-toolbar-card relative rounded-lg border border-slate-200 bg-white min-h-[76px] px-2 census-toolbar-rows hover:z-20 focus-within:z-20 hover:border-slate-300 transition-colors w-fit overflow-visible ${className || ''}`}
     >
       <div className="@container flex h-5 justify-between items-center">
         <button

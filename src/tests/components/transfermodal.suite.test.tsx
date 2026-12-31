@@ -150,6 +150,36 @@ describe('TransferModal', () => {
       fireEvent.keyDown(timeInput, { key: 'Enter' });
       expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ time: '09:00' }));
     });
+
+    it('preserves unselected method and center when editing an incomplete transfer and requires explicit choices before saving', () => {
+      const onConfirm = vi.fn();
+
+      render(
+        <TransferModal
+          isOpen={true}
+          isEditing={true}
+          evacuationMethod=""
+          evacuationMethodOther=""
+          receivingCenter=""
+          receivingCenterOther=""
+          transferEscort=""
+          initialTime="12:00"
+          recordDate="2026-12-28"
+          onUpdate={vi.fn()}
+          onClose={vi.fn()}
+          onConfirm={onConfirm}
+        />
+      );
+
+      expect(screen.getByRole('combobox', { name: 'Centro que Recibe' })).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Medio de Evacuación' })).toHaveValue('');
+
+      fireEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
+
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(screen.getByText(/Debe seleccionar un centro receptor/i)).toBeInTheDocument();
+      expect(screen.getByText(/Debe seleccionar un medio de evacuación/i)).toBeInTheDocument();
+    });
   });
 });
 

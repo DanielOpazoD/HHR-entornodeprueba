@@ -1,18 +1,20 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import clsx from 'clsx';
 import {
   EVACUATION_METHODS,
+  EVACUATION_METHOD_AEROCARDAL,
   EVACUATION_METHOD_COMMERCIAL,
   EVACUATION_METHOD_OTHER,
   TRANSFER_ESCORT_OPTIONS,
 } from '@/constants/clinicalMovementConstants';
-import type { EvacuationMethod } from '@/constants/clinicalMovementConstants';
+import type { EvacuationMethodSelection } from '@/constants/clinicalMovementConstants';
 
 interface TransferEvacuationSectionProps {
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther: string;
   transferEscort: string;
   isPredefinedEscort: boolean;
+  evacuationMethodError?: string;
   evacuationOtherError?: string;
   escortError?: string;
   onEvacuationMethodChange: (value: string) => void;
@@ -26,6 +28,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
   evacuationMethodOther,
   transferEscort,
   isPredefinedEscort,
+  evacuationMethodError,
   evacuationOtherError,
   escortError,
   onEvacuationMethodChange,
@@ -36,6 +39,17 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
   const evacuationMethodId = useId();
   const escortSelectId = useId();
   const evacuationMethodOtherId = useId();
+  const [explicitOtherEscort, setExplicitOtherEscort] = useState(false);
+
+  const showEscortField =
+    evacuationMethod !== '' && evacuationMethod !== EVACUATION_METHOD_AEROCARDAL;
+  const hasCustomEscort = Boolean(transferEscort.trim()) && !isPredefinedEscort;
+  const showCustomEscortInput = hasCustomEscort || (explicitOtherEscort && !isPredefinedEscort);
+  const escortSelectValue = isPredefinedEscort
+    ? transferEscort
+    : showCustomEscortInput
+      ? 'Otro'
+      : '';
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -48,30 +62,54 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
         </label>
         <select
           id={evacuationMethodId}
-          className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
+          aria-invalid={Boolean(evacuationMethodError) || undefined}
+          className={clsx(
+            'h-9 w-full cursor-pointer rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+            evacuationMethodError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
+          )}
           value={evacuationMethod}
-          onChange={event => onEvacuationMethodChange(event.target.value)}
+          onChange={event => {
+            setExplicitOtherEscort(false);
+            onEvacuationMethodChange(event.target.value);
+          }}
         >
+          {evacuationMethod === '' && <option value="">Sin informar — seleccione medio…</option>}
           {EVACUATION_METHODS.map(method => (
             <option key={method} value={method}>
               {method}
             </option>
           ))}
         </select>
+        {evacuationMethodError && (
+          <p className="mt-1 text-xs font-medium text-red-600">{evacuationMethodError}</p>
+        )}
       </div>
 
-      {evacuationMethod === EVACUATION_METHOD_COMMERCIAL && (
+      {showEscortField && (
         <div className="space-y-1">
           <label htmlFor={escortSelectId} className="block text-[11px] font-medium text-slate-600">
-            Acompañante Vuelo Comercial
+            {evacuationMethod === EVACUATION_METHOD_COMMERCIAL
+              ? 'Acompañante Vuelo Comercial'
+              : 'Acompañante de Traslado'}
           </label>
           <div className="space-y-2">
             <select
               id={escortSelectId}
-              className="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"
-              value={isPredefinedEscort ? transferEscort : 'Otro'}
-              onChange={event => onEscortSelectChange(event.target.value)}
+              aria-invalid={Boolean(escortError) || undefined}
+              className={clsx(
+                'h-9 w-full cursor-pointer rounded-lg border bg-white px-2.5 text-sm text-slate-800 transition-colors',
+                escortError ? 'border-red-300' : 'border-slate-200 hover:border-slate-300'
+              )}
+              value={escortSelectValue}
+              onChange={event => {
+                const nextValue = event.target.value;
+                setExplicitOtherEscort(nextValue === 'Otro');
+                onEscortSelectChange(nextValue);
+              }}
             >
+              {escortSelectValue === '' && (
+                <option value="">Sin informar — seleccione acompañante…</option>
+              )}
               {TRANSFER_ESCORT_OPTIONS.map(escort => (
                 <option key={escort} value={escort}>
                   {escort}
@@ -79,7 +117,7 @@ export const TransferEvacuationSection: React.FC<TransferEvacuationSectionProps>
               ))}
               <option value="Otro">Otro / Mixto</option>
             </select>
-            {!isPredefinedEscort && (
+            {showCustomEscortInput && (
               <input
                 type="text"
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-800 transition-colors hover:border-slate-300"

@@ -4,8 +4,8 @@ import {
   DEFAULT_RECEIVING_CENTER,
   DEFAULT_TRANSFER_ESCORT,
   DischargeStatus,
-  EvacuationMethod,
-  ReceivingCenter,
+  EvacuationMethodSelection,
+  ReceivingCenterSelection,
 } from '@/constants/clinicalMovementConstants';
 import type { DischargeTarget } from '@/types/movements';
 
@@ -42,9 +42,9 @@ export interface TransferState extends MovementFields {
   bedId: string | null;
   recordId?: string;
   isOpen: boolean;
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther: string;
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther: string;
   transferEscort: string;
   hasClinicalCrib?: boolean;

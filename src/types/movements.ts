@@ -25,6 +25,7 @@ export interface DischargeAddCommandPayload extends DischargeUpdateCommandPayloa
 
 export interface TransferCommandPayload {
   evacuationMethod: string;
+  evacuationMethodOther?: string;
   receivingCenter: string;
   receivingCenterOther: string;
   transferEscort: string;

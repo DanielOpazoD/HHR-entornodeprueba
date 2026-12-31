@@ -1,3 +1,4 @@
+import { EVACUATION_METHOD_OTHER } from '@/constants/clinicalMovementConstants';
 import { StabilityRules } from '@/hooks/useStabilityRules';
 import type { TransferState } from '@/domain/censusActionContracts';
 import {
@@ -29,8 +30,13 @@ export const resolveTransferCommand = ({
     return failWithCode('ACTIONS_LOCKED', stabilityRules.lockReason || 'Acción bloqueada.');
   }
 
+  const evacuationMethodOther =
+    transferState.evacuationMethod === EVACUATION_METHOD_OTHER
+      ? normalizeOptionalText(transferState.evacuationMethodOther) || ''
+      : '';
   const payload = {
     evacuationMethod: transferState.evacuationMethod,
+    ...(evacuationMethodOther || transferState.recordId ? { evacuationMethodOther } : {}),
     receivingCenter: transferState.receivingCenter,
     receivingCenterOther: normalizeOptionalText(transferState.receivingCenterOther) || '',
     transferEscort: normalizeOptionalText(transferState.transferEscort) || '',
@@ -38,6 +44,8 @@ export const resolveTransferCommand = ({
   };
   const [firstError] = validateTransferExecutionInput({
     ...payload,
+    evacuationMethod: transferState.evacuationMethod,
+    receivingCenter: transferState.receivingCenter,
     evacuationMethodOther: transferState.evacuationMethodOther,
   });
   if (firstError) return fail(firstError);

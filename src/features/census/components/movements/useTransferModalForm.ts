@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from 'react';
-import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
+import type {
+  EvacuationMethodSelection,
+  ReceivingCenterSelection,
+} from '@/constants/clinicalMovementConstants';
 import { isTransferEscortOption } from '@/constants/clinicalMovementConstants';
 import { resolveValidHourMinuteOrFallback } from '@/features/census/controllers/patientMovementCreationSharedController';
 import {
@@ -22,9 +25,9 @@ interface UseTransferModalFormParams {
   includeMovementDate: boolean;
   initialTime?: string;
   initialMovementDate?: string;
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther: string;
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther: string;
   transferEscort: string;
   diagnosis?: string;
@@ -41,6 +44,7 @@ interface UseTransferModalFormResult {
   isPredefinedEscort: boolean;
   setTransferDate: (nextDate: string) => void;
   setTransferTime: (nextTime: string) => void;
+  handleReceivingCenterChange: (value: string) => void;
   setReceivingCenterOther: (value: string) => void;
   setEvacuationMethodOther: (value: string) => void;
   setTransferEscortValue: (value: string) => void;
@@ -142,6 +146,13 @@ export const useTransferModalForm = ({
     [setFormField]
   );
 
+  const handleReceivingCenterChange = useCallback(
+    (value: string) => {
+      updateTransferField('receivingCenter', ['receivingCenter', 'otherCenter'], value);
+    },
+    [updateTransferField]
+  );
+
   const setReceivingCenterOther = useCallback(
     (value: string) => {
       updateTransferField('receivingCenterOther', ['otherCenter'], value);
@@ -187,7 +198,7 @@ export const useTransferModalForm = ({
         onUpdate('evacuationMethodOther', '');
       }
 
-      clearErrors(['otherEvacuation', 'escort']);
+      clearErrors(['evacuationMethod', 'otherEvacuation', 'escort']);
     },
     [clearErrors, onUpdate]
   );
@@ -205,6 +216,7 @@ export const useTransferModalForm = ({
     isPredefinedEscort,
     setTransferDate,
     setTransferTime,
+    handleReceivingCenterChange,
     setReceivingCenterOther,
     setEvacuationMethodOther,
     setTransferEscortValue,

@@ -119,6 +119,8 @@ interface CensusMovementDateActionsCellsProps {
   movementProvenance?: MovementProvenance;
   statisticalDischargeReport?: StatisticalDischargeReportAction;
   actions: CensusMovementActionDescriptor[];
+  onEditDateTime?: () => void;
+  editDateTimeLabel?: string;
   children?: React.ReactNode;
 }
 
@@ -131,30 +133,49 @@ export const CensusMovementDateActionsCells: React.FC<CensusMovementDateActionsC
   movementProvenance,
   statisticalDischargeReport,
   actions,
+  onEditDateTime,
+  editDateTimeLabel = 'Editar fecha y hora',
   children,
-}) => (
-  <>
-    <td className="py-1.5 px-2.5 text-center align-middle">
-      <div className="flex flex-col items-center gap-0.5">
-        <CensusMovementDateTimeCell
-          recordDate={recordDate}
-          movementDate={movementDate}
-          movementTime={movementTime}
-          movementKind={movementKind}
-        />
-        {movementProvenance && statisticalDischargeReport ? (
-          <StatisticalDischargeProvenanceBadge
-            provenance={movementProvenance}
-            clinicalEpisodeId={statisticalDischargeReport.clinicalEpisodeId}
-            patientName={statisticalDischargeReport.patientName}
-          />
-        ) : (
-          <MovementProvenanceBadge provenance={movementProvenance} />
-        )}
-      </div>
-    </td>
-    <CensusMovementActionsCell actions={actions} context={context}>
-      {children}
-    </CensusMovementActionsCell>
-  </>
-);
+}) => {
+  const dateTimeCell = (
+    <CensusMovementDateTimeCell
+      recordDate={recordDate}
+      movementDate={movementDate}
+      movementTime={movementTime}
+      movementKind={movementKind}
+    />
+  );
+
+  return (
+    <>
+      <td className="py-1.5 px-2.5 text-center align-middle">
+        <div className="flex flex-col items-center gap-0.5">
+          {onEditDateTime ? (
+            <button
+              type="button"
+              onClick={onEditDateTime}
+              aria-label={editDateTimeLabel}
+              className="rounded px-1 -mx-1 transition-colors hover:bg-slate-100/80 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40"
+            >
+              {dateTimeCell}
+            </button>
+          ) : (
+            dateTimeCell
+          )}
+          {movementProvenance && statisticalDischargeReport ? (
+            <StatisticalDischargeProvenanceBadge
+              provenance={movementProvenance}
+              clinicalEpisodeId={statisticalDischargeReport.clinicalEpisodeId}
+              patientName={statisticalDischargeReport.patientName}
+            />
+          ) : (
+            <MovementProvenanceBadge provenance={movementProvenance} />
+          )}
+        </div>
+      </td>
+      <CensusMovementActionsCell actions={actions} context={context}>
+        {children}
+      </CensusMovementActionsCell>
+    </>
+  );
+};

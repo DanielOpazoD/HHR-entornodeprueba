@@ -17,13 +17,8 @@ export const useTransfersSectionModel = () => {
   const recordDate = useDailyRecordMeta()?.date || '';
   const movements = useDailyRecordMovements();
   const transfers = movements ? movements.transfers : null;
-  const {
-    updateTransfer,
-    undoTransfer,
-    deleteTransfer,
-    convertTransferToHomeDischarge,
-    convertTransferToCma,
-  } = useCensusMovementActions();
+  const { undoTransfer, deleteTransfer, convertTransferToHomeDischarge, convertTransferToCma } =
+    useCensusMovementActions();
   const { canPerformActions } = useStabilityRules(recordDate ? { date: recordDate } : null);
   const { handleEditTransfer } = useCensusActionCommands();
   const { confirm } = useConfirmDialog();
@@ -60,7 +55,7 @@ export const useTransfersSectionModel = () => {
 
   return {
     recordDate,
-    updateTransfer: canPerformActions ? updateTransfer : undefined,
+    canEditTransfers: canPerformActions,
     sectionModel,
     handleEditTransfer,
     handleConvertTransferToHomeDischarge: (id: string) =>

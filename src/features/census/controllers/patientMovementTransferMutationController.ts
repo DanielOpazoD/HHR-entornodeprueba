@@ -18,6 +18,7 @@ export const buildTransferEntries = (
 ): TransferData[] => {
   const {
     evacuationMethod: method,
+    evacuationMethodOther: methodOther,
     receivingCenter: center,
     receivingCenterOther: centerOther,
     transferEscort: escort,
@@ -44,6 +45,7 @@ export const buildTransferEntries = (
         provenance,
       }),
       evacuationMethod: method,
+      ...(methodOther ? { evacuationMethodOther: methodOther } : {}),
       receivingCenter: center,
       receivingCenterOther: centerOther,
       transferEscort: escort,

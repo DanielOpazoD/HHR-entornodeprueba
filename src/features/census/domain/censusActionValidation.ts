@@ -6,14 +6,24 @@ import {
   RECEIVING_CENTER_EXTRASYSTEM,
   RECEIVING_CENTER_OTHER,
   DischargeStatus,
-  EvacuationMethod,
-  ReceivingCenter,
+  EvacuationMethodSelection,
+  ReceivingCenterSelection,
 } from '@/constants/clinicalMovementConstants';
 import { TimeSchema } from '@/features/census/domain/inputSchemas';
 
 export type CensusActionValidationError =
   | { code: 'INVALID_TIME_FORMAT'; field: 'time'; message: string }
   | { code: 'DISCHARGE_TYPE_OTHER_REQUIRED'; field: 'typeOther'; message: string }
+  | {
+      code: 'TRANSFER_EVACUATION_METHOD_REQUIRED';
+      field: 'evacuationMethod';
+      message: string;
+    }
+  | {
+      code: 'TRANSFER_RECEIVING_CENTER_REQUIRED';
+      field: 'receivingCenter';
+      message: string;
+    }
   | {
       code: 'TRANSFER_RECEIVING_CENTER_OTHER_REQUIRED';
       field: 'receivingCenterOther';
@@ -36,9 +46,9 @@ interface DischargeValidationInput {
 }
 
 interface TransferValidationInput {
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther?: string;
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther?: string;
   transferEscort?: string;
   time: string;
@@ -106,7 +116,13 @@ export const validateTransferExecutionInput = ({
 }: TransferValidationInput): CensusActionValidationError[] => {
   const errors = validateMovementTime(time);
 
-  if (
+  if (!normalizeOptionalText(evacuationMethod)) {
+    errors.push({
+      code: 'TRANSFER_EVACUATION_METHOD_REQUIRED',
+      field: 'evacuationMethod',
+      message: 'Debe seleccionar un medio de evacuación.',
+    });
+  } else if (
     evacuationMethod === EVACUATION_METHOD_OTHER &&
     !normalizeOptionalText(evacuationMethodOther)
   ) {
@@ -117,7 +133,13 @@ export const validateTransferExecutionInput = ({
     });
   }
 
-  if (
+  if (!normalizeOptionalText(receivingCenter)) {
+    errors.push({
+      code: 'TRANSFER_RECEIVING_CENTER_REQUIRED',
+      field: 'receivingCenter',
+      message: 'Debe seleccionar un centro receptor.',
+    });
+  } else if (
     (receivingCenter === RECEIVING_CENTER_OTHER ||
       receivingCenter === RECEIVING_CENTER_EXTRASYSTEM) &&
     !normalizeOptionalText(receivingCenterOther)
@@ -129,7 +151,11 @@ export const validateTransferExecutionInput = ({
     });
   }
 
-  if (evacuationMethod !== EVACUATION_METHOD_AEROCARDAL && !normalizeOptionalText(transferEscort)) {
+  if (
+    normalizeOptionalText(evacuationMethod) &&
+    evacuationMethod !== EVACUATION_METHOD_AEROCARDAL &&
+    !normalizeOptionalText(transferEscort)
+  ) {
     errors.push({
       code: 'TRANSFER_ESCORT_REQUIRED',
       field: 'transferEscort',

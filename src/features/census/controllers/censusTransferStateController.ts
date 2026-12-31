@@ -1,5 +1,7 @@
 import {
   EVACUATION_METHOD_AEROCARDAL,
+  RECEIVING_CENTER_EXTRASYSTEM,
+  RECEIVING_CENTER_OTHER,
   normalizeEvacuationMethod,
   normalizeReceivingCenter,
 } from '@/constants/clinicalMovementConstants';
@@ -22,14 +24,20 @@ export const applyTransferStateUpdate = (
     case 'evacuationMethod':
       return {
         ...previousState,
-        evacuationMethod: normalizeEvacuationMethod(value),
+        evacuationMethod: value === '' ? '' : normalizeEvacuationMethod(value),
         transferEscort: value === EVACUATION_METHOD_AEROCARDAL ? '' : previousState.transferEscort,
       };
-    case 'receivingCenter':
+    case 'receivingCenter': {
+      const nextCenter = value === '' ? '' : normalizeReceivingCenter(value);
       return {
         ...previousState,
-        receivingCenter: normalizeReceivingCenter(value),
+        receivingCenter: nextCenter,
+        receivingCenterOther:
+          nextCenter === RECEIVING_CENTER_OTHER || nextCenter === RECEIVING_CENTER_EXTRASYSTEM
+            ? previousState.receivingCenterOther
+            : '',
       };
+    }
     case 'evacuationMethodOther':
       return { ...previousState, evacuationMethodOther: value };
     case 'receivingCenterOther':

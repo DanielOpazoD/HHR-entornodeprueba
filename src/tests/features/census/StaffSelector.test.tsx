@@ -324,4 +324,25 @@ describe('StaffSelector (Enfermería only)', () => {
     );
     expect(screen.queryByRole('option', { name: 'Maria Lopez' })).not.toBeInTheDocument();
   });
+
+  it('marks assigned slots with data-staff-hint-anchor for header tooltip stacking and omits vacant slots', () => {
+    const { container } = render(
+      <StaffSelector
+        role="nurse"
+        dayShift={['Ana Habitual', '']}
+        nightShift={['Sofia Demo', '']}
+        catalog={['Ana Habitual', 'Sofia Demo']}
+        onUpdate={vi.fn()}
+      />
+    );
+
+    const anchors = container.querySelectorAll('[data-staff-hint-anchor]');
+    expect(anchors).toHaveLength(2);
+    expect(
+      screen.getByLabelText('Enfermería · turno noche · puesto 1').parentElement
+    ).toHaveAttribute('data-staff-hint-anchor', '');
+    expect(
+      screen.getByLabelText('Enfermería · turno noche · puesto 2').parentElement
+    ).not.toHaveAttribute('data-staff-hint-anchor');
+  });
 });

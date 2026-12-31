@@ -10,7 +10,7 @@ import { useTransfersSectionModel } from '@/features/census/hooks/useTransfersSe
 export const TransfersSection: React.FC = () => {
   const {
     recordDate,
-    updateTransfer,
+    canEditTransfers,
     sectionModel,
     handleEditTransfer,
     handleConvertTransferToHomeDischarge,
@@ -33,8 +33,8 @@ export const TransfersSection: React.FC = () => {
           item={item}
           recordDate={recordDate}
           onUndo={sectionModel.handleUndo}
+          canEdit={canEditTransfers}
           onEdit={handleEditTransfer}
-          onUpdate={updateTransfer}
           onDelete={sectionModel.handleDelete}
           onConvertToHomeDischarge={handleConvertTransferToHomeDischarge}
           onConvertToCma={handleConvertTransferToCma}

@@ -654,6 +654,8 @@ test('keeps movement context and explicit missing values visible in its action m
   page,
 }, testInfo) => {
   await seedPersistedSessionAndRecord(page, {
+    nursesDayShift: ['Enfermera Dia Demo', ''],
+    nursesNightShift: ['Enfermera Noche Nombre Largo', ''],
     transfers: [
       {
         id: 'synthetic-context-transfer',
@@ -672,16 +674,46 @@ test('keeps movement context and explicit missing values visible in its action m
   });
   await page.goto('/?date=' + PREVIEW_BOOTSTRAP_DATE);
   await expectSeededPatientVisible(page);
+  const nightNurseSelect = page.locator('#staff-nurse-night-0');
+  await nightNurseSelect.hover();
+  const nightNurseHint = page.locator('#nurse-night-0-name');
+  await expect(nightNurseHint).toBeVisible();
+  const headerZ = await page
+    .locator('.census-staff-header')
+    .evaluate(el => Number(getComputedStyle(el).zIndex));
+  const theadZ = await page
+    .locator('table thead')
+    .first()
+    .evaluate(el => Number(getComputedStyle(el).zIndex));
+  expect(headerZ).toBeGreaterThan(theadZ);
+  await page.mouse.move(0, 0);
+
   const section = page.locator('.census-movement-section').filter({
     has: page.getByRole('heading', { name: 'Traslados', exact: true }),
   });
-  await expect(section.getByText('Sin informar', { exact: true })).toHaveCount(1);
+  await expect(section.getByText('Sin informar', { exact: true })).toHaveCount(3);
   await expect(
-    section.getByRole('button', { name: 'Editar Medio de traslado', exact: true })
-  ).toHaveText('Sin informar · Completar');
-  await expect(section.getByRole('button', { name: 'Editar Centro destino' })).toHaveText(
-    'Sin informar · Completar'
+    section.getByRole('button', { name: 'Editar medio de traslado', exact: true })
+  ).toHaveText('Sin informar');
+  await expect(section.getByRole('button', { name: 'Editar centro destino' })).toHaveText(
+    'Sin informar'
   );
+  await section.getByRole('button', { name: 'Editar medio de traslado', exact: true }).click();
+  const editTransferDialog = page.getByRole('dialog', { name: 'Editar Traslado' });
+  await expect(editTransferDialog).toBeVisible();
+  await expect(editTransferDialog.getByRole('combobox', { name: 'Centro que Recibe' })).toHaveValue(
+    ''
+  );
+  await expect(
+    editTransferDialog.getByRole('combobox', { name: 'Medio de Evacuación' })
+  ).toHaveValue('');
+  await editTransferDialog.getByRole('button', { name: 'Guardar Cambios' }).click();
+  await expect(editTransferDialog.getByText(/Debe seleccionar un centro receptor/i)).toBeVisible();
+  await expect(
+    editTransferDialog.getByText(/Debe seleccionar un medio de evacuación/i)
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editTransferDialog).toBeHidden();
   const trigger = section.getByTitle('Abrir menú de acciones');
   const epicrisis = section.getByRole('button', { name: /epicrisis/i });
   expect((await trigger.boundingBox())?.height).toBe(28);
