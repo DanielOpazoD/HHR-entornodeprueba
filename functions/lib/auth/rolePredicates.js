@@ -34,16 +34,6 @@ const MMRAD_ALLOWED_ROLES = new Set([
   'viewer',
 ]);
 
-// Aligned with storage.rules canReadPrescriptions() for /prescriptions/* objects.
-const PRESCRIPTION_STORAGE_READ_ROLES = new Set([
-  'admin',
-  'nurse_hospital',
-  'doctor_urgency',
-  'doctor_specialist',
-  'editor',
-  'viewer',
-]);
-
 /**
  * @param {unknown} role
  * @returns {role is 'admin'}
@@ -94,7 +84,6 @@ module.exports = {
   ADMIN_OR_HOSPITAL_NURSE_ROLES,
   CLINICAL_DOCUMENT_PDF_RENDER_ROLES,
   MMRAD_ALLOWED_ROLES,
-  PRESCRIPTION_STORAGE_READ_ROLES,
   canAccessMmradRole,
   canRenderClinicalDocumentPdfRole,
   canWriteDailyRecordRole,

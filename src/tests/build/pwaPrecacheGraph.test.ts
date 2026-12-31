@@ -215,7 +215,7 @@ describe('allowlist precache filter', () => {
       },
       {
         fileName: 'assets/index-unallowlistedOnlineFeature.js',
-        facadeModuleId: '/repo/src/features/prescriptions/index.ts',
+        facadeModuleId: '/repo/src/features/document-scanner/index.ts',
         imports: ['assets/shared-abc.js'],
         isEntry: false,
         viteMetadata: { importedCss: new Set(['assets/online-only.css']) },

@@ -477,9 +477,8 @@ describe('Storage Security Rules - clinical attachments', () => {
     await assertFails(uploadClinicalAttachment(unauth, target, new Uint8Array(64), 'image/png'));
   });
 
-  it('keeps prescription Storage blobs readable by clinical staff (including specialists), never client-uploaded, and deletable only by admin/nursing', async () => {
+  it('denies all client Storage access to retired prescriptions while keeping doctor_specialist out of censo-diario', async () => {
     const target = 'prescriptions/hhr/rx-1/full.jpg';
-    const targetNurse = 'prescriptions/hhr/rx-2/full.jpg';
     const backupTarget = 'censo-diario/hhr/export.pdf';
     const admin = testEnv.authenticatedContext('rx_admin', { role: 'admin' }).storage();
     const nurse = testEnv.authenticatedContext('rx_nurse', { role: 'nurse_hospital' }).storage();
@@ -496,31 +495,19 @@ describe('Storage Security Rules - clinical attachments', () => {
         { contentType: 'image/jpeg' }
       );
       await uploadBytes(
-        ref(bypass.storage(), targetNurse),
-        new Blob([new Uint8Array(64)], { type: 'image/jpeg' }),
-        { contentType: 'image/jpeg' }
-      );
-      await uploadBytes(
         ref(bypass.storage(), backupTarget),
         new Blob([new Uint8Array(64)], { type: 'application/pdf' }),
         { contentType: 'application/pdf' }
       );
     });
 
-    await assertSucceeds(getBytes(ref(nurse, target)));
-    await assertSucceeds(getBytes(ref(doctor, target)));
-    await assertSucceeds(getBytes(ref(specialist, target)));
     await assertFails(getBytes(ref(specialist, backupTarget)));
-    await assertFails(getBytes(ref(unauth, target)));
-    await assertFails(uploadClinicalAttachment(admin, target, new Uint8Array(64), 'image/jpeg'));
-    await assertFails(uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'image/jpeg'));
-    await assertFails(
-      uploadClinicalAttachment(specialist, target, new Uint8Array(64), 'image/jpeg')
-    );
-    await assertFails(deleteObject(ref(doctor, target)));
-    await assertFails(deleteObject(ref(specialist, target)));
-    await assertFails(deleteObject(ref(unauth, target)));
-    await assertSucceeds(deleteObject(ref(admin, target)));
-    await assertSucceeds(deleteObject(ref(nurse, targetNurse)));
+    for (const storage of [admin, nurse, doctor, specialist, unauth]) {
+      await assertFails(getBytes(ref(storage, target)));
+      await assertFails(
+        uploadClinicalAttachment(storage, target, new Uint8Array(64), 'image/jpeg')
+      );
+      await assertFails(deleteObject(ref(storage, target)));
+    }
   });
 });

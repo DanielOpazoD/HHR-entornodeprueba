@@ -130,14 +130,10 @@ describe('AppContentChrome', () => {
     expect(
       within(clinicalTools).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
     ).toBeInTheDocument();
-    expect(within(clinicalTools).getByRole('link', { name: 'Pendientes Eloísa' })).toHaveAttribute(
-      'href',
-      '/documentos/pendientes'
-    );
-    expect(within(clinicalTools).getByRole('link', { name: 'Recetas' })).toHaveAttribute(
-      'href',
-      '/recetas/visor'
-    );
+    expect(
+      within(clinicalTools).queryByRole('link', { name: 'Pendientes Eloísa' })
+    ).not.toBeInTheDocument();
+    expect(within(clinicalTools).queryByRole('link', { name: 'Recetas' })).not.toBeInTheDocument();
     expect(names('Herramientas del día')).toEqual([
       'Crear entrega de turno médica',
       'Limpiar datos del día',
@@ -170,8 +166,10 @@ describe('AppContentChrome', () => {
     expect(
       within(nurseMenu).getByRole('button', { name: 'Calculadoras y apoyo UCI' })
     ).toBeInTheDocument();
-    expect(within(nurseMenu).getByRole('link', { name: 'Pendientes Eloísa' })).toBeInTheDocument();
-    expect(within(nurseMenu).getByRole('link', { name: 'Recetas' })).toBeInTheDocument();
+    expect(
+      within(nurseMenu).queryByRole('link', { name: 'Pendientes Eloísa' })
+    ).not.toBeInTheDocument();
+    expect(within(nurseMenu).queryByRole('link', { name: 'Recetas' })).not.toBeInTheDocument();
     nurseMenuView.unmount();
     nurseView.unmount();
 

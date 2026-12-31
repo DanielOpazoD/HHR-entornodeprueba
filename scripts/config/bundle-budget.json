@@ -86,7 +86,7 @@
     },
     {
       "pattern": "^vendor-heic2any-.*\\.js$",
-      "_comment": "HEIC/HEIF conversion is loaded only for high-efficiency mobile prescription photos and kept out of the PWA precache. A dedicated ceiling preserves release visibility without relaxing the global chunk budget.",
+      "_comment": "HEIC/HEIF conversion is loaded only on demand by clientImageCompression.ts and kept out of the PWA precache. A dedicated ceiling preserves release visibility without relaxing the global chunk budget.",
       "maxBytes": 1450000
     }
   ]

@@ -1,13 +1,5 @@
 import React, { Suspense, useRef } from 'react';
-import {
-  Bot,
-  Files,
-  Puzzle,
-  QrCode,
-  Settings2,
-  SlidersHorizontal,
-  Stethoscope,
-} from 'lucide-react';
+import { Bot, Files, Puzzle, Settings2, SlidersHorizontal, Stethoscope } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -27,19 +19,12 @@ const EloisaExtensionPolicyPanel = React.lazy(() =>
   }))
 );
 
-interface ConfigurationViewProps {
-  /** Optional embedded content for Recetas (QR/PIN), injected from app-shell to preserve feature boundaries. */
-  prescriptionsConfigContent?: React.ReactNode;
-}
-
 /**
  * Configuración clínica y del sistema: apariencia del censo, médicos tratantes, formularios de
- * traslado, configuración de recetas (QR/PIN) y proveedores IA.
+ * traslado, proveedores IA y política de la extensión Eloísa.
  * Usuarios y permisos tiene ahora su propia sección principal en la barra lateral.
  */
-export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
-  prescriptionsConfigContent,
-}) => {
+export const ConfigurationView: React.FC = () => {
   const { role } = useAuth();
   const { confirm } = useConfirmDialog();
   const { notify } = useNotification();
@@ -140,26 +125,6 @@ export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
                     fallback={<p className="p-4 text-xs text-slate-500">Cargando formularios…</p>}
                   >
                     <TransferPaperworkSettingsPanel />
-                  </Suspense>
-                ),
-              },
-            ]
-          : []),
-        ...(prescriptionsConfigContent
-          ? [
-              {
-                id: 'PRESCRIPTIONS_CONFIG',
-                label: 'Recetas (QR/PIN)',
-                icon: QrCode,
-                content: (
-                  <Suspense
-                    fallback={
-                      <p className="p-4 text-xs text-slate-500">
-                        Cargando configuración de recetas…
-                      </p>
-                    }
-                  >
-                    {prescriptionsConfigContent}
                   </Suspense>
                 ),
               },

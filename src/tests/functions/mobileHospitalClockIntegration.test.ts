@@ -1,12 +1,10 @@
 import { createRequire } from 'node:module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildPrescriptionUploadViewerDayOptions } from '@/features/prescriptions/components/prescriptionUploadReadonlyViewerSupport';
 import { listPatientOptionsWithPrescriptionPin } from '@/features/document-scanner/services/qrDocumentAccessService';
 import { submitScannedDocument } from '@/features/document-scanner/services/documentScannerQueueService';
 import {
   buildAdminHarness,
   createListUploadPatientOptionsHandler,
-  createListUploadReadonlyRecordsHandler,
   resolveUploadPatientOptionForExactDate,
   seedPin,
 } from './prescriptionAccessFunctions.testSupport';
@@ -33,31 +31,6 @@ beforeEach(() => {
 });
 
 describe('real mobile dates against server handlers at 22:30 hospital time', () => {
-  it.each(['today', 'yesterday'])(
-    'opens the viewer %s tab with its hospital records',
-    async key => {
-      const options = buildPrescriptionUploadViewerDayOptions();
-      const option = options.find(day => day.key === key);
-      const expectedDate = key === 'today' ? '2026-10-24' : '2026-10-23';
-      const { admin, accessConfig } = buildAdminHarness({
-        prescriptionRecords: {
-          today: { id: 'today', createdAt: '2026-10-25T03:00:00Z' },
-          yesterday: { id: 'yesterday', createdAt: '2026-10-24T03:00:00Z' },
-        },
-      });
-      await seedPin(accessConfig, '735192');
-      const list = createListUploadReadonlyRecordsHandler({
-        firestore: admin.firestore(),
-        storage: admin.storage(),
-        resolveRoleForEmail: vi.fn(),
-      });
-      const result = await list({ pin: '735192', date: option?.isoDate }, undefined);
-      expect(option?.isoDate).toBe(expectedDate);
-      expect(result.date).toBe(expectedDate);
-      expect(result.records.map((record: { id: string }) => record.id)).toEqual([key]);
-    }
-  );
-
   it('uploads the scanner document using the real QR client date and exact-date resolver', async () => {
     const dailyRecord = {
       beds: { H1C2: { patientName: 'Paciente Sintético', rut: '11.111.111-1' } },

@@ -23,7 +23,6 @@ const AREAS = [
   'src/features/document-scanner/services',
   'src/features/handoff/services',
   'src/features/laboratory/services',
-  'src/features/prescriptions/services',
   'src/features/radiology/services/mmradService.ts',
   'src/features/rayen-import/services',
   'src/features/reminders/services',

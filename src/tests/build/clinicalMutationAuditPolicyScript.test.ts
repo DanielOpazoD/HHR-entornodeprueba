@@ -16,11 +16,9 @@ type AuditPosture =
  * no stale action remains.
  */
 const CLINICAL_MUTATION_AUDIT_POLICY = {
+  // Retired historical action (prescription-photo feature removed; Firestore rules deny writes/deletes).
+  PRESCRIPTION_MANUAL_DELETED: { posture: 'exemptNonMutation' },
   // Fail-closed: mutation aborts if its audit cannot be written; proved by linked test.
-  PRESCRIPTION_MANUAL_DELETED: {
-    posture: 'failClosed',
-    test: 'src/tests/application/prescriptions/prescriptionUseCases.test.ts',
-  },
   CLINICAL_DOCUMENT_DELETED: {
     posture: 'failClosed',
     test: 'src/tests/application/clinical-documents/clinicalDocumentDeleteUseCase.test.ts',

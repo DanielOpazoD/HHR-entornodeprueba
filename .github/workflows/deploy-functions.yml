@@ -167,6 +167,11 @@ jobs:
             getMedicalHandoffSignaturePayload
             submitMedicalHandoffSignature
             pruneDailyRecordHistory
+            validatePrescriptionAccessPinSantiago
+            listPrescriptionUploadReadonlyRecordsSantiago
+            submitPrescriptionPhotoSantiago
+            setPrescriptionAccessPinSantiago
+            prescriptionImageProxySantiago
           )
 
           # Read the deployed inventory once with bounded retries (fail-closed)

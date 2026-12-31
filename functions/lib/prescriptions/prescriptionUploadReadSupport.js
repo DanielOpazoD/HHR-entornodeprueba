@@ -1,30 +1,18 @@
 const crypto = require('crypto');
 const { HttpsError } = require('firebase-functions/v2/https');
 const { getHospitalRef } = require('../runtime/runtimeConfig');
-const {
-  addCalendarDays,
-  hospitalCalendarDay,
-  hospitalDayStart,
-  isCalendarDay,
-} = require('../hospitalCalendarDay');
+const { addCalendarDays, hospitalCalendarDay, isCalendarDay } = require('../hospitalCalendarDay');
 const { redactError } = require('../logging/redaction');
 const { patientDocumentIdentityKey } = require('../runtime/rutSupport');
-const { resolveStorageDownloadUrl } = require('../runtime/storageDownloadUrl');
 
 /**
  * @typedef {FirestoreLike | import('firebase-admin/firestore').Firestore} PrescriptionFirestore
- * @typedef {FirebaseStorageLike | import('firebase-admin/storage').Storage} PrescriptionStorage
  * @typedef {'active' | 'discharge' | 'transfer'} UploadPatientStatus
  * @typedef {{ key: string; bedId: string; patientName: string; patientRut: string; patientStatus: UploadPatientStatus }} UploadPatientOption
  * @typedef {{ sourceDate: string; isFallbackFromPreviousDay: boolean; patientOptions: UploadPatientOption[] }} UploadPatientOptionsResult
  * @typedef {{ key: string; bedId: string; patientName: string; patientRut: string; patientIdentityToken?: string; patientStatus: UploadPatientStatus }} TransportUploadPatientOption
  */
 
-/** @param {PrescriptionFirestore} firestore @returns {FirestoreCollectionRefLike} */
-const getPrescriptionsRef = firestore =>
-  /** @type {FirestoreCollectionRefLike} */ (
-    /** @type {unknown} */ (getHospitalRef(firestore).collection('prescriptions'))
-  );
 /** @param {PrescriptionFirestore} firestore @returns {FirestoreDocumentRefLike} */
 const getAccessConfigRef = firestore =>
   /** @type {FirestoreDocumentRefLike} */ (
@@ -37,13 +25,6 @@ const getPinLockoutRef = (firestore, sourceKey) =>
   /** @type {FirestoreDocumentRefLike} */ (
     /** @type {unknown} */ (
       getHospitalRef(firestore).collection('prescriptionPinLockouts').doc(sourceKey)
-    )
-  );
-/** @param {PrescriptionFirestore} firestore @returns {FirestoreDocumentRefLike} */
-const getUploadQuotaRef = firestore =>
-  /** @type {FirestoreDocumentRefLike} */ (
-    /** @type {unknown} */ (
-      getHospitalRef(firestore).collection('config').doc('prescriptionsUploadQuota')
     )
   );
 /** @param {PrescriptionFirestore} firestore @returns {FirestoreCollectionRefLike} */
@@ -164,26 +145,6 @@ const resolveIsoDate = value => {
 
 /** @param {string} isoDate */
 const previousIsoDay = isoDate => addCalendarDays(isoDate, -1);
-
-/**
- * Removes keys whose value is `undefined` (Firestore rejects undefined).
- * @template T @param {T} value @returns {T}
- */
-const omitUndefined = value => {
-  if (Array.isArray(value)) {
-    return /** @type {T} */ (value.map(item => omitUndefined(item)));
-  }
-  if (value && typeof value === 'object' && !(value instanceof Date)) {
-    /** @type {JsonRecord} */
-    const result = {};
-    for (const [key, nested] of Object.entries(value)) {
-      if (nested === undefined) continue;
-      result[key] = omitUndefined(nested);
-    }
-    return /** @type {T} */ (result);
-  }
-  return value;
-};
 
 /** @param {unknown} movements @param {'discharge' | 'transfer'} scope @returns {UploadPatientOption[]} */
 const buildMovementPatientOptions = (movements, scope) => {
@@ -394,200 +355,16 @@ const resolveUploadPatientOptionForExactDate = async (
   return { sourceDate: resolvedSourceDate, patient: selected };
 };
 
-/** @param {PrescriptionFirestore} firestore @param {JsonRecord | null | undefined} payload @param {string | null} [tokenSecret] */
-const resolveCanonicalPatientForSubmission = async (
-  firestore,
-  payload,
-  tokenSecret = undefined
-) => {
-  const bedId = optionalString(payload?.bedId, 32);
-  const patientName = optionalString(payload?.patientName, 256);
-  const patientRut = optionalString(payload?.patientRut, 32);
-  const patientOptionKey = optionalString(payload?.patientOptionKey, 128);
-  const patientIdentityToken = optionalString(payload?.patientIdentityToken, 64);
-
-  const canonical = await resolveUploadPatientOptionsForDate(firestore, resolveIsoDate(undefined));
-  if (!canonical.patientOptions.length) {
-    return { bedId, patientName, patientRut };
-  }
-
-  /** @type {UploadPatientOption | null | undefined} */
-  let matched = null;
-  if (patientIdentityToken) {
-    const resolvedSecret =
-      tokenSecret || (await readPickerTokenSecret(firestore, { requireConfiguredSecret: true }));
-    matched = canonical.patientOptions.find(option => {
-      if (patientOptionKey && option.key !== patientOptionKey) return false;
-      if (!patientOptionKey && bedId && option.bedId !== bedId) return false;
-      const expectedToken = createPatientIdentityToken({
-        sourceDate: canonical.sourceDate,
-        key: option.key,
-        patientRut: option.patientRut,
-        secret: resolvedSecret,
-      });
-      return tokensMatchTimingSafe(patientIdentityToken, expectedToken);
-    });
-  } else {
-    const submittedRutKey = patientDocumentIdentityKey(patientRut);
-    matched = canonical.patientOptions.find(option => {
-      if (patientOptionKey && option.key !== patientOptionKey) return false;
-      if (!bedId || option.bedId !== bedId) return false;
-      const optionRutKey = patientDocumentIdentityKey(option.patientRut);
-      if (optionRutKey) {
-        return Boolean(submittedRutKey) && optionRutKey === submittedRutKey;
-      }
-      return true;
-    });
-  }
-
-  if (!matched) {
-    throw new HttpsError(
-      'failed-precondition',
-      'El paciente seleccionado ya no coincide con el censo vigente. Actualiza el selector antes de subir.'
-    );
-  }
-
-  return {
-    bedId: matched.bedId,
-    patientName: matched.patientName || patientName,
-    patientRut: matched.patientRut || patientRut,
-  };
-};
-
-/** @param {unknown} createdAt @param {string} isoDate */
-const createdAtMatchesIsoDate = (createdAt, isoDate) => {
-  if (
-    typeof createdAt !== 'string' &&
-    typeof createdAt !== 'number' &&
-    !(createdAt instanceof Date)
-  ) {
-    return false;
-  }
-  const created = new Date(createdAt);
-  if (Number.isNaN(created.getTime())) return false;
-  return hospitalCalendarDay(created) === isoDate;
-};
-
-/** @param {PrescriptionStorage} storage @param {string | null | undefined} storagePath */
-const resolveDownloadUrlForStoragePath = (storage, storagePath) =>
-  resolveStorageDownloadUrl(storage, storagePath, {
-    ensureEmulatorToken: true,
-    fallbackToMetadataWithoutSignedUrl: true,
-    onSignError: error =>
-      console.error('[prescriptions/readonly] failed to sign URL:', redactError(error)),
-    onMetadataError: error =>
-      console.error('[prescriptions/readonly] failed to resolve metadata:', redactError(error)),
-  });
-
-/** @param {PrescriptionStorage} storage @param {JsonRecord | null | undefined} record @returns {Promise<JsonRecord>} */
-const attachReadonlyImageUrls = async (storage, record) => {
-  const image =
-    record?.image && typeof record.image === 'object'
-      ? /** @type {JsonRecord} */ (record.image)
-      : undefined;
-  const fullDownloadUrl = await resolveDownloadUrlForStoragePath(
-    storage,
-    typeof image?.storagePath === 'string' ? image.storagePath : undefined
-  );
-  const thumbnailDownloadUrl = await resolveDownloadUrlForStoragePath(
-    storage,
-    typeof image?.thumbnailStoragePath === 'string' ? image.thumbnailStoragePath : undefined
-  );
-
-  return omitUndefined({
-    ...(record || {}),
-    image: {
-      ...(image || {}),
-      fullDownloadUrl,
-      thumbnailDownloadUrl,
-    },
-  });
-};
-
-/** Minimized readonly projection for QR + PIN callers (initials + bed only; no full name, prescription type, RUT, email/uid, notes, paths or image URLs). @param {JsonRecord | null | undefined} record @returns {JsonRecord} */
-const sanitizeReadonlyRecordForPin = record => {
-  const image =
-    record?.image && typeof record.image === 'object'
-      ? /** @type {JsonRecord} */ (record.image)
-      : {};
-  const uploader =
-    record?.uploader && typeof record.uploader === 'object'
-      ? /** @type {JsonRecord} */ (record.uploader)
-      : {};
-  return omitUndefined({
-    id: record?.id,
-    hospitalId: record?.hospitalId,
-    assignmentScope: record?.assignmentScope,
-    bedId: record?.bedId,
-    patientName: toPatientInitials(record?.patientName),
-    image: omitUndefined({
-      byteSize: image.byteSize,
-      width: image.width,
-      height: image.height,
-      contentType: image.contentType,
-    }),
-    uploader: omitUndefined({ source: uploader.source, displayName: uploader.displayName }),
-    createdAt: record?.createdAt,
-    expiresAt: record?.expiresAt,
-  });
-};
-
-/** @param {PrescriptionFirestore} firestore @param {PrescriptionStorage} storage @param {string} date @param {{ includeSensitiveData?: boolean }} [options] @returns {Promise<JsonRecord[]>} */
-const listPrescriptionRecordsForDate = async (
-  firestore,
-  storage,
-  date,
-  { includeSensitiveData = false } = {}
-) => {
-  const collectionRef = getPrescriptionsRef(firestore);
-  const startMs = hospitalDayStart(date);
-  const endMs = hospitalDayStart(addCalendarDays(date, 1));
-  const filteredQuery =
-    typeof collectionRef.where === 'function' && Number.isFinite(startMs) && Number.isFinite(endMs)
-      ? collectionRef
-          .where('createdAt', '>=', new Date(startMs).toISOString())
-          .where('createdAt', '<', new Date(endMs).toISOString())
-      : collectionRef;
-  const query =
-    typeof (
-      /** @type {{ limit?: (n: number) => typeof filteredQuery }} */ (filteredQuery).limit
-    ) === 'function'
-      ? /** @type {{ limit: (n: number) => typeof filteredQuery }} */ (filteredQuery).limit(500)
-      : filteredQuery;
-  const snapshot = await query.get();
-  /** @type {JsonRecord[]} */
-  const records = [];
-  snapshot.forEach?.(doc => {
-    const record = doc.data() || {};
-    if (createdAtMatchesIsoDate(record.createdAt, date)) {
-      records.push(record);
-    }
-  });
-  records.sort((left, right) =>
-    String(right.createdAt || '').localeCompare(String(left.createdAt || ''))
-  );
-  if (!includeSensitiveData) {
-    return records.map(sanitizeReadonlyRecordForPin);
-  }
-  return Promise.all(records.map(record => attachReadonlyImageUrls(storage, record)));
-};
-
 module.exports = {
   assertReadonlyUploadDateAllowed,
   createPatientIdentityToken,
   getAccessConfigRef,
   getFunctionsTelemetryRef,
   getPinLockoutRef,
-  getPrescriptionsRef,
-  getUploadQuotaRef,
-  listPrescriptionRecordsForDate,
-  omitUndefined,
   optionalString,
   readPickerTokenSecret,
-  resolveCanonicalPatientForSubmission,
   resolveIsoDate,
   resolveUploadPatientOptionForExactDate,
   resolveUploadPatientOptionsForDate,
   sanitizePickerOptionsForTransport,
-  sanitizeReadonlyRecordForPin,
 };

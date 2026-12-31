@@ -14,7 +14,6 @@ const {
 // All QR access PINs must be at least 6 characters; legacy 4-digit or pre-v2
 // PIN configurations must be rotated by an administrator.
 const MIN_PIN_LENGTH = 6;
-const MIN_NEW_PIN_LENGTH = 6;
 const MAX_PIN_LENGTH = 12;
 const PIN_POLICY_VERSION = 2;
 
@@ -62,20 +61,6 @@ const GLOBAL_PIN_LOCKOUT_MS = GLOBAL_PIN_LOCKOUT_MINUTES * 60 * 1000;
  *   | { kind: 'globalLockedNow'; sourceKeyPrefix: string; attempts: number }
  *   | { kind: 'invalid' }
  *   | { kind: 'valid'; pinSalt: string }} PinValidationTxOutcome
- */
-
-/**
- * @typedef {{
- *   source: 'authenticated';
- *   uid: string;
- *   email: string | undefined;
- *   pinSalt?: undefined;
- * } | {
- *   source: 'qr_pin';
- *   uid?: undefined;
- *   email?: undefined;
- *   pinSalt: string | null;
- * }} UploaderIdentity
  */
 
 /**
@@ -188,16 +173,6 @@ const hashesMatchTimingSafe = (candidateHex, storedHex) => {
 /** @returns {string} */
 const generatePinSalt = () => crypto.randomBytes(16).toString('hex');
 
-/**
- * @param {CallableContextLike | null | undefined} context
- * @returns {void}
- */
-const requireAuthentication = context => {
-  if (!context?.auth) {
-    throw new HttpsError('unauthenticated', 'User must be authenticated.');
-  }
-};
-
 // A valid PIN authorizes on its own, so a role that could not be read must not stop it.
 /**
  * @param {CallableContextLike | undefined} context
@@ -232,12 +207,6 @@ const requirePinString = (pin, minLength = MIN_PIN_LENGTH) => {
   }
   return trimmed;
 };
-
-/**
- * @param {unknown} pin
- * @returns {string}
- */
-const requireNewPinString = pin => requirePinString(pin, MIN_NEW_PIN_LENGTH);
 
 /**
  * @param {PrescriptionFirestore} firestore
@@ -439,47 +408,8 @@ const resolveUploadPickerAccess = async ({ firestore, context, payload, resolveR
   return { isAuthenticatedStaff: false, pinSalt: validated?.pinSalt || null };
 };
 
-/**
- * Resolves the uploader identity for a `submitPrescriptionPhotoSantiago` call.
- * Authenticated clinicians with an upload-allowed role take precedence;
- * otherwise the call must include a valid PIN (QR flow). Mixed flows
- * (authenticated user without role + PIN) fall back to the PIN path.
- *
- * @param {{
- *   firestore: PrescriptionFirestore;
- *   context: CallableContextLike | undefined;
- *   payload: JsonRecord;
- *   resolveRoleForEmail: ResolveRoleForEmailFn;
- * }} params
- * @returns {Promise<UploaderIdentity>}
- */
-const resolveUploaderIdentity = async ({ firestore, context, payload, resolveRoleForEmail }) => {
-  if (context?.auth) {
-    const role = await resolveCallerRoleBeforePin(context, payload, resolveRoleForEmail);
-    if (isClinicalStaffRole(role)) {
-      return {
-        source: 'authenticated',
-        uid: context.auth.uid,
-        email: String(context.auth.token?.email || '') || undefined,
-      };
-    }
-    if (payload.pin) {
-      const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
-      return { source: 'qr_pin', pinSalt: validated?.pinSalt || null };
-    }
-    throw new HttpsError(
-      'permission-denied',
-      'No tienes permiso para subir recetas. Usa el QR + PIN.'
-    );
-  }
-
-  const validated = await validatePinAgainstConfig(firestore, payload.pin, context);
-  return { source: 'qr_pin', pinSalt: validated?.pinSalt || null };
-};
-
 module.exports = {
   MIN_PIN_LENGTH,
-  MIN_NEW_PIN_LENGTH,
   MAX_PIN_LENGTH,
   PIN_POLICY_VERSION,
   MAX_PIN_FAILED_ATTEMPTS,
@@ -495,12 +425,9 @@ module.exports = {
   hashPinLegacySha256,
   hashesMatchTimingSafe,
   generatePinSalt,
-  requireAuthentication,
   resolveCallerRole,
   resolvePinCallerSourceKey,
   requirePinString,
-  requireNewPinString,
   validatePinAgainstConfig,
   resolveUploadPickerAccess,
-  resolveUploaderIdentity,
 };

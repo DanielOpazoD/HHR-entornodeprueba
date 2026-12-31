@@ -33,9 +33,6 @@ vi.mock('@/app-shell/routing/LazyViews', () => ({
   DocumentScannerDemoView: () => <div>Scanner</div>,
   DocumentScannerQueueView: () => <div>Queue</div>,
   DocumentScannerLocalQueueView: () => <div>Local queue</div>,
-  PrescriptionUploadView: () => <div>Prescription upload</div>,
-  PrescriptionVisorView: () => <div>Prescription viewer</div>,
-  PrescriptionAdminView: () => <div>Prescription admin</div>,
 }));
 
 const createAuth = (
@@ -105,9 +102,6 @@ describe('App loading behavior', () => {
     ['/census', 'authenticated'],
     ['/documentos/escanear-demo', 'authenticated'],
     ['/documentos/pendientes', 'authenticated'],
-    ['/recetas/upload', 'unauthenticated'],
-    ['/recetas/visor', 'authenticated'],
-    ['/admin/recetas-config', 'authenticated'],
   ])('mounts one shared recovery on %s (%s)', async (pathname, status) => {
     window.location.pathname = pathname;
     mockUseAppBootstrapState.mockReturnValue({

@@ -112,7 +112,6 @@
     "src/domain/clinical-episode/clinicalEpisodeIdPolicy.ts",
     "src/domain/movements/movementExportDatePolicy.ts",
     "src/domain/movements/movementTombstonePolicy.ts",
-    "src/domain/prescriptions/prescriptionConstants.ts",
     "src/services/calculations/minsal/calculator.ts",
     "src/services/calculations/minsal/cmaStats.ts",
     "src/services/calculations/minsal/episodeTracker.ts",
