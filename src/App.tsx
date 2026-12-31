@@ -155,11 +155,14 @@ function App({ openingDay }: { openingDay: string }) {
       return <LoginShellLoadingScreen phase="validating" />;
     }
     return (
-      <LoginPage
-        onLoginSuccess={() => setLoginCompletionPending(true)}
-        initialAuthError={initialAuthError}
-        onPreloadPostLoginRoute={preloadSignInRoute}
-      />
+      <VersionProvider enableRuntimeContractCheck={false}>
+        <AppUpdateBanner />
+        <LoginPage
+          onLoginSuccess={() => setLoginCompletionPending(true)}
+          initialAuthError={initialAuthError}
+          onPreloadPostLoginRoute={preloadSignInRoute}
+        />
+      </VersionProvider>
     );
   }
 
