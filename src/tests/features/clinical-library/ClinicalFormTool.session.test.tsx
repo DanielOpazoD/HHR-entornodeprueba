@@ -84,7 +84,7 @@ describe('SIC session boundary', () => {
 
       render(
         <AuthContext.Provider value={{ currentUser: { uid }, role } as unknown as AuthContextType}>
-          <MedifTool onBack={vi.fn()} onClose={vi.fn()} />
+          <MedifTool onBack={vi.fn()} onClose={vi.fn()} patients={[]} />
         </AuthContext.Provider>
       );
       expect(screen.queryAllByText('Configurar mi firma y timbre')).toHaveLength(offered ? 1 : 0);
