@@ -4,7 +4,7 @@ import type { App } from 'firebase-admin/app';
 import type { Firestore } from 'firebase-admin/firestore';
 import { utils, write } from 'xlsx';
 import { supplementRequest } from '@/tests/fixtures/cudyrSupplementFixture';
-import { mergeCudyrMonthProjection } from '@/services/cudyr/cudyrMonthProjectionService';
+import { mergeCudyrMonthProjection } from '@/services/cudyr/cudyrMonthProjectionMerge';
 
 const require = createRequire(import.meta.url);
 const requireFunctions = createRequire(new URL('../../../functions/package.json', import.meta.url));
