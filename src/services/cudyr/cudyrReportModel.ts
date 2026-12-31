@@ -19,8 +19,10 @@ import {
   cudyrReferenceInstant,
   resolveCudyrDailyPlacement,
 } from '@/domain/cudyr/cudyrDailyPlacement';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import {
   collectCudyrDailyFacts,
+  collectValidDischargeAuthorities,
   indexCudyrMovements,
   episodeKey,
   collectCudyrArchiveFacts,
@@ -371,6 +373,7 @@ const buildCudyrReportRow = (
 
 export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset => {
   const dailyFacts = input.records.flatMap(collectCudyrDailyFacts);
+  const validDischargeAuthorities = collectValidDischargeAuthorities(dailyFacts);
   const censusEpisodes = new Set(
     dailyFacts.filter(fact => fact.patient.clinicalEpisodeId).map(fact => fact.key)
   );
@@ -413,10 +416,17 @@ export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset =>
     cutoffs,
   };
   const rows = [...groups.entries()]
-    .map(([key, entries]) => ({
-      ...buildCudyrReportRow(sources, key, entries),
-      episodeInDailyCensus: censusEpisodes.has(key),
-    }))
+    .map(([key, entries]) => {
+      const built = buildCudyrReportRow(sources, key, entries);
+      const accreditedId = resolveAccreditedClinicalEpisodeId(built);
+      return {
+        ...built,
+        episodeInDailyCensus: censusEpisodes.has(key),
+        dischargeCorrectionEligible: Boolean(
+          accreditedId && validDischargeAuthorities.has(`${built.authorityDate}:${accreditedId}`)
+        ),
+      };
+    })
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)

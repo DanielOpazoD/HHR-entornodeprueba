@@ -66,7 +66,27 @@ export const record = () =>
       H1C1: patient('H1C1', 'synthetic-crib', 'Cuna'),
       CMA1: { ...patient('CMA1', 'synthetic-cma'), location: 'CMA recuperación' },
     },
-    discharges: [],
+    discharges: [
+      {
+        id: 'synthetic-discharge-h2c1',
+        bedName: 'H2C1',
+        bedId: 'H2C1',
+        bedType: 'Media',
+        clinicalEpisodeId: 'synthetic-departed',
+        patientName: 'PACIENTE EGRESADO SINTÉTICO',
+        rut: '22222222-2',
+        diagnosis: 'Diagnóstico sintético egresado',
+        time: '16:00',
+        movementDate: DATE,
+        admissionDate: '2026-02-18',
+        status: 'Vivo',
+        originalData: {
+          ...patient('H2C1', 'synthetic-departed'),
+          patientName: 'PACIENTE EGRESADO SINTÉTICO',
+          rut: '22222222-2',
+        },
+      },
+    ],
     transfers: [],
     cma: [],
   });
@@ -151,7 +171,7 @@ test.afterAll(async () => {
   if (rules) await rules.cleanup();
 });
 
-export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily = false) => {
+export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin') => {
   for (const collection of [
     'cudyrArchiveVersions',
     'cudyrCaptures',
@@ -167,8 +187,16 @@ export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily
     await db.recursiveDelete(db.collection(hospital + '/' + collection));
   await db.recursiveDelete(db.collection(hospital + '/cudyrDischargeCorrections'));
   await db.recursiveDelete(db.collection(hospital + '/cudyrDischargeAudit'));
-  await db.doc(hospital + '/dailyRecords/' + DATE).set(record());
-  await seedHospitalAdmissions(record().beds);
+  const seededRecord = record();
+  await db.doc(hospital + '/dailyRecords/' + DATE).set(seededRecord);
+  await seedHospitalAdmissions({
+    ...(seededRecord.beds as Record<string, unknown>),
+    H2C1: {
+      ...patient('H2C1', 'synthetic-departed'),
+      patientName: 'PACIENTE EGRESADO SINTÉTICO',
+      rut: '22222222-2',
+    },
+  });
   await db.doc(hospital + '/cudyrHistory/synthetic-observation').set({
     schemaVersion: 1,
     id: 'synthetic-observation',
@@ -239,20 +267,9 @@ export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily
   });
   await page.goto('/cudyr?date=' + DATE);
   await ensureAuthenticated(page);
-  if (daily) {
-    await expect(page.getByText('PACIENTE SINTÉTICO R1', { exact: true })).toBeVisible({
-      timeout: 30000,
-    });
-    return { calls, requests, errors };
-  }
-  await page.getByRole('button', { name: 'Explorar reporte estadístico' }).click();
-  await expect(page.getByRole('heading', { name: 'Explorador CUDYR' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Consultar período' })).toBeEnabled({
+  await expect(page.getByRole('heading', { name: 'CUDYR · control diario' })).toBeVisible({
     timeout: 30000,
   });
-  await page.getByLabel('Desde', { exact: true }).fill(DATE);
-  await page.getByLabel('Hasta', { exact: true }).fill(DATE);
-  await page.getByRole('button', { name: 'Consultar período' }).click();
   await expect(page.getByText('PACIENTE SINTÉTICO R1', { exact: true })).toBeVisible({
     timeout: 30000,
   });

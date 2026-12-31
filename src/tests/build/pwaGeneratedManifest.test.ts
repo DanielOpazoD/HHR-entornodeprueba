@@ -28,8 +28,6 @@ it('generates the same precache membership that the budget accounts for', async 
       'assets/clinicalFormDocx-fixture.js',
       'assets/ClinicalFormTool-fixture.js',
       'assets/clinicalCarryoverVerification-fixture.js',
-      'assets/CudyrReportExplorer-fixture.js',
-      'assets/cudyrReportWorkbook-fixture.js',
       'assets/cudyrReportLoader-fixture.js',
       'downloads/optional.js',
       'assets/app-authenticated-shell-fixture.js',

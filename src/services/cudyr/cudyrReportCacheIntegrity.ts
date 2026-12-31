@@ -442,7 +442,7 @@ export interface CudyrCacheInvalidationMeta {
 export const reduceCudyrReportInvalidation = (
   current: CudyrReportDataset,
   invalidatedMonth: string,
-  reason: 'evidence' | 'v2_evicted' | 'superseded' | 'incomplete',
+  reason: 'evidence' | 'v2_evicted' | 'superseded' | 'incomplete' | 'mutation',
   meta?: CudyrCacheInvalidationMeta
 ): { next: CudyrReportDataset; error: string } | null => {
   const currentStartMonth = current.from.slice(0, 7);
@@ -451,6 +451,12 @@ export const reduceCudyrReportInvalidation = (
     invalidatedMonth === '*' ||
     (currentStartMonth <= invalidatedMonth && currentEndMonth >= invalidatedMonth);
   if (!overlaps) return null;
+  if (reason === 'mutation') {
+    return {
+      error: 'Se actualizó el alta real; vuelva a consultar para habilitar la exportación.',
+      next: { ...stripDatasetOfficialApproval(current, '*'), readIncomplete: true },
+    };
+  }
   if (reason === 'evidence') {
     const stripped = stripDatasetOfficialApproval(current, invalidatedMonth);
     return {

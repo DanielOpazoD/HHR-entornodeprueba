@@ -40,12 +40,19 @@ const parseDischargeCorrection = data => {
         : {}),
     };
   }
+  const clinicalEpisodeId = text(data.clinicalEpisodeId);
+  if (clinicalEpisodeId.startsWith('legacy_ep_')) {
+    invalid('Unaccredited legacy clinical episode id cannot be corrected.');
+  }
+  const expectedActorUid =
+    data.expectedActorUid !== undefined ? text(data.expectedActorUid, 128) : undefined;
   return {
     schemaVersion: 1,
     operationId: data.operationId,
     authorityDate: dateOnly(data.authorityDate),
-    clinicalEpisodeId: text(data.clinicalEpisodeId),
+    clinicalEpisodeId,
     expectedRevision: data.expectedRevision,
+    ...(expectedActorUid ? { expectedActorUid } : {}),
     actualDischarge,
     reason: text(data.reason, 500),
   };

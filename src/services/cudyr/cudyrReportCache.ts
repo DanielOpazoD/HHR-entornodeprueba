@@ -50,7 +50,7 @@ export interface CacheInvalidationMeta {
 
 type CacheInvalidationListener = (
   month: string,
-  reason: 'evidence' | 'v2_evicted' | 'superseded' | 'incomplete',
+  reason: 'evidence' | 'v2_evicted' | 'superseded' | 'incomplete' | 'mutation',
   meta?: CacheInvalidationMeta
 ) => void;
 
@@ -837,12 +837,13 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       save();
       for (const listener of entry!.listeners) listener(month, 'v2_evicted');
     },
-    requireVerification() {
+    requireVerification(options?: { notifyConsumers?: boolean }) {
       if (entry!.epoch !== cacheSessionEpoch) return;
       entry!.seq += 1;
       for (const [id, report] of reports)
         reports.set(id, { ...report, cacheVerificationRequired: true });
       save();
+      if (options?.notifyConsumers) entry!.listeners.forEach(l => l('*', 'mutation'));
     },
     clear() {
       if (entry!.epoch !== cacheSessionEpoch) return;
@@ -852,13 +853,11 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       save();
     },
     hasDifferentRevision(date: string, version: string) {
-      return [...reports.values()].some(report => {
-        // Policy v3 conforme days are immutable and never invalidated by dailyRecord refreshes.
-        if (report.dayStatuses?.[date]?.state === 'conforme' && !report.dayStatuses[date]?.dirty) {
-          return false;
-        }
-        return report.coverage.some(day => day.date === date && day.recordVersion !== version);
-      });
+      return [...reports.values()].some(
+        report =>
+          !(report.dayStatuses?.[date]?.state === 'conforme' && !report.dayStatuses[date]?.dirty) &&
+          report.coverage.some(day => day.date === date && day.recordVersion !== version)
+      );
     },
   };
 };

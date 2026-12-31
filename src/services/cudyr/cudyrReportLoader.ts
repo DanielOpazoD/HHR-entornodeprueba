@@ -515,6 +515,6 @@ export const loadCudyrReport = async (
   return { ...approved, readIncomplete };
 };
 
-/** Full-evidence loader retained for Explorer audit exports until PR 4 retires the Explorer. */
+/** Full-evidence loader used by official monthly closure approval and verification guards. */
 export const loadCudyrFullReport = (from: string, to: string, signal?: AbortSignal) =>
   loadCudyrReport(from, to, signal, cudyrReportLoaderPorts, undefined, 'full');

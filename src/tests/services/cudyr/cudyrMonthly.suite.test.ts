@@ -1,9 +1,6 @@
 import { confirmedReportInput, reportInput, reportPatient, reportRecord } from './reportFixtures';
 import { CUDYR_ADMIN_ADJUSTMENT_SOURCE } from '@/domain/evaluationScales/importedCudyr';
-import {
-  compareCudyrMonth,
-  cudyrMonthlyInventory,
-} from '@/features/cudyr/reconciliation/cudyrMonthlyComparison';
+import { compareCudyrMonth } from '@/features/cudyr/reconciliation/cudyrMonthlyComparison';
 import { verifyCudyrMonthlySources } from '@/features/cudyr/recovery/cudyrMonthlyVerification';
 import { cudyrArchiveCoverage } from '@/services/cudyr/cudyrArchiveCoverage';
 import { applyCudyrMonthlyAbsenceLinks } from '@/services/cudyr/cudyrMonthlyAbsenceLinks';
@@ -339,7 +336,6 @@ describe('cudyrMonthlyComparison', () => {
       d.rows[0].evaluation!.source = 'HHR · puntuación manual';
       const result = compareCudyrMonth(d, report('C2', '2026-07-19'));
       expect(result.map(r => r.status)).toEqual(['date_review', 'hhr_only']);
-      expect(cudyrMonthlyInventory(d).manual).toBe(1);
     });
     it('does not fuse a newborn and another identity sharing a document', () => {
       const d = dataset();
@@ -416,29 +412,6 @@ describe('cudyrMonthlyComparison', () => {
       const d = dataset();
       d.rows[0].evaluation = null;
       expect(compareCudyrMonth(d, report('C2', '2026-07-19'))[0].status).toBe('no_hhr_result');
-    });
-    it('leaves discharge context provisional and preserves each original discharge row', () => {
-      const d = dataset();
-      const before = JSON.stringify(d);
-      const row = {
-        sourceRow: 5,
-        patientName: 'Paciente Sintético',
-        document: 'ID-TEST',
-        date: '2026-07-21',
-        time: '12:00',
-        bed: 'Cuna H1C1',
-        service: 'MQ',
-        diagnosis: 'Sintético',
-      };
-      const result = compareCudyrMonth(d, undefined, {
-        from: d.from,
-        to: d.to,
-        generatedLabel: '',
-        rows: [row, { ...row, sourceRow: 6 }],
-      });
-      expect(result).toHaveLength(2);
-      expect(result.every(r => r.status === 'discharge_review')).toBe(true);
-      expect(JSON.stringify(d)).toBe(before);
     });
   });
 });

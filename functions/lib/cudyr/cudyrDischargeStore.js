@@ -50,6 +50,12 @@ const saveDischargeCorrection = async ({
   runTransaction = write => firestore.runTransaction(write),
 }) => {
   const payload = parseDischargeCorrection(data);
+  if (payload.expectedActorUid && payload.expectedActorUid !== actor.uid) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Authenticated actor changed before discharge correction dispatch.'
+    );
+  }
   const currentRef = hospital
     .collection('cudyrDischargeCorrections')
     .doc(dischargeKey(payload.clinicalEpisodeId));

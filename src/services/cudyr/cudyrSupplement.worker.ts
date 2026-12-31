@@ -1,13 +1,9 @@
 import { parseCudyrCensusSource } from './cudyrCensusParser';
 import { parseCudyrSupplementBinary, readCudyrWorkbookMatrix } from './cudyrSupplementBinary';
-import { parseCudyrSupplementMatrix } from './cudyrSupplementParser';
-import { parseCudyrDischargeReport } from './cudyrDischargeReportParser';
 
-// Keep one optional XLS worker for archive import and local-only reconciliation.
+// Dedicated XLS worker for monthly Eloísa categorization archive and census source reads.
 self.onmessage = (
-  event: MessageEvent<
-    ArrayBuffer | { buffer: ArrayBuffer; kind: 'categories' | 'discharges' | 'census' | 'workbook' }
-  >
+  event: MessageEvent<ArrayBuffer | { buffer: ArrayBuffer; kind: 'census' | 'workbook' }>
 ) => {
   try {
     if (event.data instanceof ArrayBuffer) {
@@ -17,14 +13,8 @@ self.onmessage = (
     const matrix = readCudyrWorkbookMatrix(event.data.buffer, event.data.kind === 'workbook');
     if (event.data.kind === 'workbook') {
       self.postMessage({ kind: 'workbook', matrix });
-    } else if (event.data.kind === 'census') {
-      self.postMessage({ kind: 'census', report: parseCudyrCensusSource(matrix) });
-    } else if (event.data.kind === 'discharges') {
-      self.postMessage({ kind: 'discharges', report: parseCudyrDischargeReport(matrix) });
     } else {
-      const result = parseCudyrSupplementMatrix(matrix);
-      if (!result.ok) throw new Error('Formato de categorización no reconocido.');
-      self.postMessage({ kind: 'categories', report: result.report });
+      self.postMessage({ kind: 'census', report: parseCudyrCensusSource(matrix) });
     }
   } catch {
     self.postMessage({

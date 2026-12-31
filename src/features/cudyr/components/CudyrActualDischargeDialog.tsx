@@ -1,8 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { Time24Input } from '@/components/ui/Time24Input';
+import { useAuth } from '@/context/AuthContext';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import { resolveAccreditedClinicalEpisodeId } from '@/domain/clinical-episode/clinicalEpisodeIdPolicy';
 import { CLINICAL_TIME_ZONE, getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
-import { correctCudyrDischarge } from '@/services/cudyr/cudyrDischargeService';
+import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { defaultAuthRuntime } from '@/services/firebase-runtime/authRuntime';
+import {
+  bindDischargeAuthorGuard,
+  correctCudyrDischarge,
+} from '@/services/cudyr/cudyrDischargeService';
 import type {
   CorrectCudyrDischargeRequest,
   CudyrDischargeCorrection,
@@ -32,6 +40,27 @@ export const CudyrActualDischargeDialog = ({
   onClose,
   onSaved,
 }: Props) => {
+  const { currentUser } = useAuth();
+  const sessionEpoch = useSessionEpoch();
+  const [openedEpoch] = useState(() => sessionEpoch);
+  const [openedUserUid] = useState(() => currentUser?.uid ?? null);
+  const [openedGuard] = useState(() => {
+    const message = 'La sesión cambió; vuelva a abrir la verificación del alta real.';
+    const openedFirebaseUser = defaultAuthRuntime.getCurrentUser();
+    return bindDischargeAuthorGuard(guardAuthoringSession({ message }), {
+      openedFirebaseUser,
+      openedFirebaseUid: openedFirebaseUser?.uid ?? null,
+      expectedUid: currentUser?.uid ?? null,
+      message,
+    });
+  });
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [date, setDate] = useState(correction?.actualDischarge?.date ?? '');
   const [time, setTime] = useState(correction?.actualDischarge?.time ?? '');
   const [clearDate, setClearDate] = useState(false);
@@ -43,6 +72,11 @@ export const CudyrActualDischargeDialog = ({
   const [initial] = useState(() => ({ clinicalEpisodeId, revision: correction?.revision ?? 0 }));
   const attempt = useRef<{ signature: string; operationId: string } | null>(null);
   const dateRef = useRef<HTMLInputElement>(null);
+  const actorChanged = Boolean(
+    openedUserUid && currentUser?.uid && currentUser.uid !== openedUserUid
+  );
+  const sessionChanged = sessionEpoch !== openedEpoch || actorChanged || !openedGuard.isCurrent();
+  const unaccredited = !resolveAccreditedClinicalEpisodeId({ clinicalEpisodeId });
   const stale =
     initial.clinicalEpisodeId !== clinicalEpisodeId ||
     initial.revision !== (correction?.revision ?? 0);
@@ -53,12 +87,18 @@ export const CudyrActualDischargeDialog = ({
     canEdit &&
     !busy &&
     !stale &&
+    !unaccredited &&
+    !sessionChanged &&
     confirmed &&
     reason.trim() &&
     (clearDate ? Boolean(correction?.actualDischarge) : Boolean(date));
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSave || locked.current) return;
+    if (!openedGuard.isCurrent()) {
+      setError('La sesión cambió; vuelva a abrir la verificación del alta real.');
+      return;
+    }
     locked.current = true;
     setBusy(true);
     setError('');
@@ -85,7 +125,8 @@ export const CudyrActualDischargeDialog = ({
       confirmed: true,
     };
     try {
-      const response = await correctCudyrDischarge(request);
+      const response = await correctCudyrDischarge(request, openedGuard);
+      if (!openedGuard.isCurrent()) return;
       if (
         !response.success ||
         !response.persisted ||
@@ -94,14 +135,16 @@ export const CudyrActualDischargeDialog = ({
       )
         throw new Error('No se confirmó el guardado. Reintente sin cambiar los datos.');
       onSaved(response.correction);
-      onClose();
+      if (mountedRef.current) onClose();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'No se confirmó la corrección del alta real.'
-      );
+      if (mountedRef.current) {
+        setError(
+          caught instanceof Error ? caught.message : 'No se confirmó la corrección del alta real.'
+        );
+      }
     } finally {
       locked.current = false;
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   };
   return (
@@ -182,6 +225,11 @@ export const CudyrActualDischargeDialog = ({
           />
           Confirmo esta corrección. Quedará registrada con mi identidad, fecha y motivo.
         </label>
+        {sessionChanged && (
+          <p role="alert" className="text-amber-800">
+            La sesión cambió; cierre y vuelva a abrir la verificación del alta real.
+          </p>
+        )}
         {stale && (
           <p role="alert" className="text-amber-800">
             El alta cambió mientras estaba abierta. Cierre y vuelva a revisar la versión vigente.

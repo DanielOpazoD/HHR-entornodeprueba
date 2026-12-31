@@ -630,6 +630,56 @@ describe('CUDYR daily control', () => {
     });
     expect(await screen.findByText(/Actualización detenida\./)).toBeInTheDocument();
   });
+
+  it('retires the statistical explorer, exposes Egresados chip without altering compliance, and integrates Alta real inside Movements', () => {
+    const data = fixture();
+    data.rows.push({
+      ...data.rows[0],
+      key: 'departed-row',
+      bedId: 'H2C1',
+      bedName: 'H2C1',
+      patientName: 'Paciente Egresado Sintético',
+      clinicalEpisodeId: 'ep-departed',
+      resolvedSystemDeparture: true,
+      eligibility: 'no_elegible',
+      eligibilityReason: 'Alta antes de medianoche.',
+    });
+    mocks.report.mockReturnValue({ data, busy: false, error: '', load: mocks.load });
+
+    const { rerender } = render(<CudyrView ui={mocks.ui} />);
+    expect(
+      screen.queryByRole('button', { name: 'Explorar reporte estadístico' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Egresos: ver explorador/)).not.toBeInTheDocument();
+
+    const filters = screen.getByRole('group', { name: 'Filtrar casos CUDYR' });
+    expect(within(filters).getByRole('button', { name: /Todos 2/ })).toBeInTheDocument();
+    expect(within(filters).getByRole('button', { name: /Egresados 1/ })).toBeInTheDocument();
+    expect(screen.queryByText('Paciente Egresado Sintético')).not.toBeInTheDocument();
+
+    fireEvent.click(within(filters).getByRole('button', { name: /Egresados 1/ }));
+    expect(screen.getByText('Paciente Egresado Sintético')).toBeInTheDocument();
+    expect(screen.queryByText('Paciente Sintético')).not.toBeInTheDocument();
+
+    // Open Movements dialog -> Alta real section + edit action available for admin
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Movimientos de Paciente Egresado Sintético' })
+    );
+    const movementsDialog = screen.getByRole('dialog');
+    expect(movementsDialog).toHaveTextContent('Egreso y alta real');
+    fireEvent.click(
+      within(movementsDialog).getByRole('button', { name: 'Verificar o corregir alta real' })
+    );
+    expect(screen.getByTestId('cudyr-actual-discharge-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByTestId('cudyr-actual-discharge-dialog')).not.toBeInTheDocument();
+
+    // Read-only screen must hide Alta real edit button inside Movements
+    rerender(<CudyrView ui={mocks.ui} readOnly />);
+    expect(
+      screen.queryByRole('button', { name: 'Verificar o corregir alta real' })
+    ).not.toBeInTheDocument();
+  });
 });
 
 it('shows an approved reconstruction as official while retaining the original mismatch only in details', () => {

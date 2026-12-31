@@ -1,6 +1,6 @@
 import { CudyrHistoricalSourceDialog } from './CudyrHistoricalSourceDialog';
 import { cudyrHasHistoricalEvidence } from '@/services/cudyr/cudyrReportPresentation';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CircleAlert,
   CircleMinus,
@@ -8,8 +8,9 @@ import {
   History,
   SlidersHorizontal,
 } from 'lucide-react';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import { CudyrMovementsDialog } from './CudyrMovementsDialog';
-import type { CudyrReportRow } from '@/types/domain/cudyrReport';
+import type { CudyrReportDayCoverage, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { CUDYR_EXCLUSION_SHORT_LABELS } from '@/types/domain/cudyrExclusion';
 import { CUDYR_GROUP_LABELS } from '@/services/cudyr/cudyrReportPresentation';
 import { cudyrControlStatus, cudyrCompactMoment } from '@/features/cudyr/report/cudyrDailyControl';
@@ -26,17 +27,141 @@ const resolveCategoryBadgeClass = (category: string): string => {
 
 export const CudyrDailyTable = ({
   rows,
+  allRows,
+  coverage,
+  date,
   onReview,
   canEditExclusions,
+  canOpenDischarge = false,
+  canSubmitDischarge = false,
+  onDischargeSaved,
 }: {
   rows: CudyrReportRow[];
+  allRows?: readonly CudyrReportRow[];
+  coverage?: readonly CudyrReportDayCoverage[];
+  date?: string;
   onReview: (key: string) => void;
   canEditExclusions: boolean;
+  canOpenDischarge?: boolean;
+  canSubmitDischarge?: boolean;
+  onDischargeSaved?: (savedDate: string, savedSessionEpoch: number) => void;
 }) => {
-  const [sourceKey, setSourceKey] = useState('');
-  const sourceRow = rows.find(row => row.key === sourceKey);
-  const [movementKey, setMovementKey] = useState('');
-  const movementRow = rows.find(row => row.key === movementKey);
+  const sessionEpoch = useSessionEpoch();
+  const [sourceState, setSourceState] = useState<{ key: string; epoch: number } | null>(null);
+  const [movementState, setMovementState] = useState<{
+    key: string;
+    epoch: number;
+    date: string;
+  } | null>(null);
+  const sourceTriggerRef = useRef<{ button: HTMLButtonElement; rowIndex: number } | null>(null);
+  const movementTriggerRef = useRef<{ button: HTMLButtonElement; rowIndex: number } | null>(null);
+  const pendingFocusRecoveryRef = useRef<{ button: HTMLButtonElement; rowIndex: number } | null>(
+    null
+  );
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+
+  const sourceRow =
+    sourceState && sourceState.epoch === sessionEpoch
+      ? rows.find(row => row.key === sourceState.key)
+      : undefined;
+  const movementRow =
+    movementState && movementState.epoch === sessionEpoch && (!date || movementState.date === date)
+      ? (allRows?.find(row => row.key === movementState.key && (!date || row.date === date)) ??
+        rows.find(row => row.key === movementState.key))
+      : undefined;
+
+  if (movementState && !movementRow) setMovementState(null);
+  if (sourceState && !sourceRow) setSourceState(null);
+
+  const focusTriggerOrFallback = useCallback(
+    (meta: { button: HTMLButtonElement; rowIndex: number }): boolean => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) {
+        return true;
+      }
+      if (meta.button.isConnected) {
+        meta.button.focus();
+        return true;
+      }
+      const remainingTriggers = Array.from(
+        tableBodyRef.current?.querySelectorAll<HTMLButtonElement>(
+          'button[data-cudyr-movements-trigger="true"]'
+        ) ?? []
+      );
+      if (remainingTriggers.length > 0) {
+        const targetIndex = Math.min(Math.max(0, meta.rowIndex), remainingTriggers.length - 1);
+        remainingTriggers[targetIndex]?.focus();
+        return false;
+      }
+      tableContainerRef.current?.focus();
+      return false;
+    },
+    []
+  );
+
+  const restoreFocus = (
+    ref: React.MutableRefObject<{ button: HTMLButtonElement; rowIndex: number } | null>
+  ) => {
+    const meta = ref.current;
+    ref.current = null;
+    if (!meta) return;
+    pendingFocusRecoveryRef.current = meta;
+    requestAnimationFrame(() => {
+      const keptTrigger = focusTriggerOrFallback(meta);
+      if (!keptTrigger && pendingFocusRecoveryRef.current === meta) {
+        pendingFocusRecoveryRef.current = null;
+      }
+    });
+  };
+
+  useEffect(() => {
+    const pending = pendingFocusRecoveryRef.current;
+    if (!pending || pending.button.isConnected) return;
+    focusTriggerOrFallback(pending);
+    pendingFocusRecoveryRef.current = null;
+  }, [rows, focusTriggerOrFallback]);
+
+  useEffect(() => {
+    if (movementRow) return;
+    const meta = movementTriggerRef.current;
+    if (!meta) return;
+    movementTriggerRef.current = null;
+    requestAnimationFrame(() => {
+      focusTriggerOrFallback(meta);
+    });
+  }, [movementRow, focusTriggerOrFallback]);
+
+  useEffect(() => {
+    if (sourceRow) return;
+    const meta = sourceTriggerRef.current;
+    if (!meta) return;
+    sourceTriggerRef.current = null;
+    requestAnimationFrame(() => {
+      focusTriggerOrFallback(meta);
+    });
+  }, [sourceRow, focusTriggerOrFallback]);
+
+  useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      const pending = pendingFocusRecoveryRef.current;
+      if (!pending) return;
+      const target = event.target as Node | null;
+      if (target && target !== pending.button && target !== document.body) {
+        pendingFocusRecoveryRef.current = null;
+      }
+    };
+    document.addEventListener('focusin', handleFocusIn);
+    return () => document.removeEventListener('focusin', handleFocusIn);
+  }, []);
+  const closeSource = () => {
+    setSourceState(null);
+    restoreFocus(sourceTriggerRef);
+  };
+  const closeMovements = () => {
+    setMovementState(null);
+    restoreFocus(movementTriggerRef);
+  };
 
   // Separate unlinked monthly report positives from clinical beds at presentation time only;
   // review counts, source inspection, and closure blocking stay unchanged.
@@ -45,7 +170,12 @@ export const CudyrDailyTable = ({
 
   return (
     <>
-      <div className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white lg:max-h-none lg:overflow-visible">
+      <div
+        ref={tableContainerRef}
+        tabIndex={-1}
+        aria-label="Tabla de control diario CUDYR"
+        className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white focus:outline-none lg:max-h-none lg:overflow-visible"
+      >
         <table className="w-full min-w-[960px] border-separate border-spacing-0 table-fixed text-left text-xs">
           <caption className="sr-only">Medias: NEO 1–2 y H1C1–H6C2 · Intermedias: R1–R4.</caption>
           <thead className="hhr-table-head sticky top-0 z-10 text-[11px] lg:top-[var(--hhr-chrome-height)] lg:z-20">
@@ -79,8 +209,8 @@ export const CudyrDailyTable = ({
               ))}
             </tr>
           </thead>
-          <tbody>
-            {clinicalRows.map(row => (
+          <tbody ref={tableBodyRef}>
+            {clinicalRows.map((row, rowIndex) => (
               <tr
                 key={row.key}
                 className="h-7 [&_td]:border-b [&_td]:border-slate-100 last:[&_td]:border-b-0 hover:bg-[var(--hhr-table-row-hover)]"
@@ -134,7 +264,15 @@ export const CudyrDailyTable = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setMovementKey(row.key)}
+                      data-cudyr-movements-trigger="true"
+                      onClick={event => {
+                        movementTriggerRef.current = { button: event.currentTarget, rowIndex };
+                        setMovementState({
+                          key: row.key,
+                          epoch: sessionEpoch,
+                          date: date || row.date,
+                        });
+                      }}
                       title="Ver movimientos de camas"
                       aria-label={`Movimientos de ${row.patientName}`}
                       className="shrink-0 rounded p-1 text-slate-400 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
@@ -159,7 +297,10 @@ export const CudyrDailyTable = ({
                     {cudyrHasHistoricalEvidence(row) && (
                       <button
                         type="button"
-                        onClick={() => setSourceKey(row.key)}
+                        onClick={event => {
+                          sourceTriggerRef.current = { button: event.currentTarget, rowIndex };
+                          setSourceState({ key: row.key, epoch: sessionEpoch });
+                        }}
                         aria-label={`Fuente del CUDYR de ${row.patientName}`}
                         title={
                           row.evaluation?.adjustmentReason
@@ -256,7 +397,10 @@ export const CudyrDailyTable = ({
                   {cudyrHasHistoricalEvidence(row) && (
                     <button
                       type="button"
-                      onClick={() => setSourceKey(row.key)}
+                      onClick={event => {
+                        sourceTriggerRef.current = { button: event.currentTarget, rowIndex: 0 };
+                        setSourceState({ key: row.key, epoch: sessionEpoch });
+                      }}
                       aria-label={`Fuente del CUDYR de ${row.patientName}`}
                       title="Ver fuente: Excel de categorización de Eloísa"
                       className="rounded p-1 text-teal-700 hover:bg-amber-100/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
@@ -281,9 +425,24 @@ export const CudyrDailyTable = ({
       )}
 
       {sourceRow && (
-        <CudyrHistoricalSourceDialog row={sourceRow} onClose={() => setSourceKey('')} />
+        <CudyrHistoricalSourceDialog
+          key={`${sessionEpoch}:${sourceRow.key}`}
+          row={sourceRow}
+          onClose={closeSource}
+        />
       )}
-      {movementRow && <CudyrMovementsDialog row={movementRow} onClose={() => setMovementKey('')} />}
+      {movementRow && (
+        <CudyrMovementsDialog
+          key={`${sessionEpoch}:${movementRow.key}`}
+          row={movementRow}
+          allRows={allRows}
+          coverage={coverage}
+          canOpenDischarge={canOpenDischarge}
+          canSubmitDischarge={canSubmitDischarge}
+          onDischargeSaved={onDischargeSaved}
+          onClose={closeMovements}
+        />
+      )}
     </>
   );
 };
