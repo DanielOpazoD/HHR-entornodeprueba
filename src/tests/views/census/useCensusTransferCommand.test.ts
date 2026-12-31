@@ -178,6 +178,28 @@ describe('useCensusTransferCommand', () => {
     );
   });
 
+  it('persists evacuationMethodOther when editing an Otro transfer', async () => {
+    const { result, updateTransfer } = createHook({
+      recordId: 'TR-OTHER',
+      evacuationMethod: 'Otro',
+      evacuationMethodOther: 'Lancha institucional',
+      transferEscort: 'TENS',
+    });
+
+    await act(async () => {
+      result.current({ time: '11:30' });
+    });
+
+    expect(updateTransfer).toHaveBeenCalledWith(
+      'TR-OTHER',
+      expect.objectContaining({
+        evacuationMethod: 'Otro',
+        evacuationMethodOther: 'Lancha institucional',
+        transferEscort: 'TENS',
+      })
+    );
+  });
+
   it('keeps the transfer modal open and logs failure when persistence returns false', async () => {
     const { result, addTransfer, setTransferState, notifyError } = createHook();
     addTransfer.mockResolvedValueOnce(false);

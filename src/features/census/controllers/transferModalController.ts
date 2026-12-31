@@ -3,12 +3,17 @@ import {
   EVACUATION_METHOD_COMMERCIAL,
   EVACUATION_METHOD_OTHER,
 } from '@/constants/clinicalMovementConstants';
-import type { EvacuationMethod, ReceivingCenter } from '@/constants/clinicalMovementConstants';
+import type {
+  EvacuationMethodSelection,
+  ReceivingCenterSelection,
+} from '@/constants/clinicalMovementConstants';
 import { validateTransferExecutionInput } from '@/features/census/domain/censusActionValidation';
 import { resolveEditedMovementDateTimeValidationError } from '@/features/census/controllers/clinicalShiftCalendarController';
 
 export interface TransferModalFieldErrors {
   time?: string;
+  evacuationMethod?: string;
+  receivingCenter?: string;
   otherCenter?: string;
   otherEvacuation?: string;
   escort?: string;
@@ -18,9 +23,9 @@ export interface TransferModalFieldErrors {
 interface BuildTransferValidationErrorsParams {
   recordDate: string;
   movementDate: string;
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther: string;
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther: string;
   transferEscort: string;
   transferTime: string;
@@ -47,6 +52,12 @@ export const buildTransferValidationErrors = ({
   validationErrors.forEach(validationError => {
     if (validationError.field === 'time') {
       fieldErrors.time = validationError.message;
+    }
+    if (validationError.field === 'evacuationMethod') {
+      fieldErrors.evacuationMethod = validationError.message;
+    }
+    if (validationError.field === 'receivingCenter') {
+      fieldErrors.receivingCenter = validationError.message;
     }
     if (validationError.field === 'receivingCenterOther') {
       fieldErrors.otherCenter = validationError.message;

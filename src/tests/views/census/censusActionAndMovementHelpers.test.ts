@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  DEFAULT_EVACUATION_METHOD,
-  DEFAULT_RECEIVING_CENTER,
-  DEFAULT_TRANSFER_ESCORT,
-} from '@/constants/clinicalMovementConstants';
-import {
   getDischargeErrorTitle,
   getMoveOrCopyErrorTitle,
   getTransferErrorTitle,
@@ -74,7 +69,7 @@ describe('census movement edit state builders', () => {
     });
   });
 
-  it('builds transfer edit state with defaults for optional fields', () => {
+  it('preserves custom evacuation method and receiving center values when opening transfer edit state', () => {
     const result = buildTransferEditState({
       id: 't-1',
       bedName: 'R2',
@@ -92,14 +87,70 @@ describe('census movement edit state builders', () => {
       bedId: null,
       recordId: 't-1',
       isOpen: true,
-      evacuationMethod: DEFAULT_EVACUATION_METHOD,
-      evacuationMethodOther: '',
-      receivingCenter: DEFAULT_RECEIVING_CENTER,
-      receivingCenterOther: '',
-      transferEscort: DEFAULT_TRANSFER_ESCORT,
+      evacuationMethod: 'Otro',
+      evacuationMethodOther: 'NOA',
+      receivingCenter: 'Otro',
+      receivingCenterOther: 'HBM',
+      transferEscort: '',
       time: '12:00',
       movementDate: undefined,
       diagnosis: 'DX',
+    });
+  });
+
+  it('preserves missing Rayen transfer fields as empty instead of injecting assumed defaults', () => {
+    const result = buildTransferEditState({
+      id: 't-rayen',
+      bedName: 'R3',
+      bedId: 'R3',
+      bedType: 'Básica',
+      patientName: 'Paciente Rayen',
+      rut: '3-5',
+      diagnosis: 'DX',
+      time: '14:30',
+      evacuationMethod: '',
+      receivingCenter: '',
+      transferEscort: '',
+    });
+
+    expect(result).toEqual({
+      bedId: null,
+      recordId: 't-rayen',
+      isOpen: true,
+      evacuationMethod: '',
+      evacuationMethodOther: '',
+      receivingCenter: '',
+      receivingCenterOther: '',
+      transferEscort: '',
+      time: '14:30',
+      movementDate: undefined,
+      diagnosis: 'DX',
+    });
+  });
+
+  it('preserves evacuationMethodOther when editing an Otro transfer', () => {
+    const result = buildTransferEditState({
+      id: 't-other',
+      bedName: 'R4',
+      bedId: 'R4',
+      bedType: 'Media',
+      patientName: 'Paciente Otro',
+      rut: '4-3',
+      diagnosis: 'DX',
+      time: '16:00',
+      evacuationMethod: 'Otro',
+      evacuationMethodOther: 'Lancha institucional',
+      receivingCenter: 'Extrasistema',
+      receivingCenterOther: 'Clínica Demo',
+      transferEscort: 'TENS',
+    });
+
+    expect(result).toMatchObject({
+      evacuationMethod: 'Otro',
+      evacuationMethodOther: 'Lancha institucional',
+      receivingCenter: 'Extrasistema',
+      receivingCenterOther: 'Clínica Demo',
+      transferEscort: 'TENS',
     });
   });
 });

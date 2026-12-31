@@ -699,9 +699,21 @@ test('keeps movement context and explicit missing values visible in its action m
     'Sin informar'
   );
   await section.getByRole('button', { name: 'Editar medio de traslado', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Editar Traslado' })).toBeVisible();
+  const editTransferDialog = page.getByRole('dialog', { name: 'Editar Traslado' });
+  await expect(editTransferDialog).toBeVisible();
+  await expect(editTransferDialog.getByRole('combobox', { name: 'Centro que Recibe' })).toHaveValue(
+    ''
+  );
+  await expect(
+    editTransferDialog.getByRole('combobox', { name: 'Medio de Evacuación' })
+  ).toHaveValue('');
+  await editTransferDialog.getByRole('button', { name: 'Guardar Cambios' }).click();
+  await expect(editTransferDialog.getByText(/Debe seleccionar un centro receptor/i)).toBeVisible();
+  await expect(
+    editTransferDialog.getByText(/Debe seleccionar un medio de evacuación/i)
+  ).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Editar Traslado' })).toBeHidden();
+  await expect(editTransferDialog).toBeHidden();
   const trigger = section.getByTitle('Abrir menú de acciones');
   const epicrisis = section.getByRole('button', { name: /epicrisis/i });
   expect((await trigger.boundingBox())?.height).toBe(28);

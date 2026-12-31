@@ -1,7 +1,7 @@
 import type {
   DischargeStatus,
-  EvacuationMethod,
-  ReceivingCenter,
+  EvacuationMethodSelection,
+  ReceivingCenterSelection,
 } from '@/constants/clinicalMovementConstants';
 import type {
   DischargeModalConfirmPayload,
@@ -53,9 +53,9 @@ export interface TransferModalProps {
   isOpen: boolean;
   isEditing: boolean;
   recordDate?: string;
-  evacuationMethod: EvacuationMethod;
+  evacuationMethod: EvacuationMethodSelection;
   evacuationMethodOther: string;
-  receivingCenter: ReceivingCenter;
+  receivingCenter: ReceivingCenterSelection;
   receivingCenterOther: string;
   transferEscort: string;
   initialTime?: string;

@@ -1,9 +1,8 @@
 import { useCallback, useState, useMemo } from 'react';
 import type { DischargeData, TransferData } from '@/types/domain/movements';
 import {
-  DEFAULT_TRANSFER_ESCORT,
-  normalizeEvacuationMethod,
-  normalizeReceivingCenter,
+  resolveTransferEditEvacuationMethod,
+  resolveTransferEditReceivingCenter,
 } from '@/constants/clinicalMovementConstants';
 import {
   createInitialActionState,
@@ -25,19 +24,30 @@ export const buildDischargeEditState = (discharge: DischargeData): DischargeStat
   diagnosis: discharge.diagnosis,
 });
 
-export const buildTransferEditState = (transfer: TransferData): TransferState => ({
-  bedId: null,
-  recordId: transfer.id,
-  isOpen: true,
-  evacuationMethod: normalizeEvacuationMethod(transfer.evacuationMethod),
-  evacuationMethodOther: '',
-  receivingCenter: normalizeReceivingCenter(transfer.receivingCenter),
-  receivingCenterOther: transfer.receivingCenterOther || '',
-  transferEscort: transfer.transferEscort || DEFAULT_TRANSFER_ESCORT,
-  time: transfer.time,
-  movementDate: transfer.movementDate,
-  diagnosis: transfer.diagnosis,
-});
+export const buildTransferEditState = (transfer: TransferData): TransferState => {
+  const { evacuationMethod, evacuationMethodOther } = resolveTransferEditEvacuationMethod(
+    transfer.evacuationMethod,
+    transfer.evacuationMethodOther
+  );
+  const { receivingCenter, receivingCenterOther } = resolveTransferEditReceivingCenter(
+    transfer.receivingCenter,
+    transfer.receivingCenterOther
+  );
+
+  return {
+    bedId: null,
+    recordId: transfer.id,
+    isOpen: true,
+    evacuationMethod,
+    evacuationMethodOther,
+    receivingCenter,
+    receivingCenterOther,
+    transferEscort: transfer.transferEscort?.trim() ?? '',
+    time: transfer.time,
+    movementDate: transfer.movementDate,
+    diagnosis: transfer.diagnosis,
+  };
+};
 
 export const useCensusActionStateStore = () => {
   const [actionState, setActionState] = useState(createInitialActionState);

@@ -122,6 +122,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     isPredefinedEscort,
     setTransferDate,
     setTransferTime,
+    handleReceivingCenterChange,
     setReceivingCenterOther,
     setEvacuationMethodOther,
     setTransferEscortValue,
@@ -212,8 +213,9 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           <TransferReceivingSection
             receivingCenter={receivingCenter}
             receivingCenterOther={receivingCenterOther}
+            receivingCenterError={errors.receivingCenter}
             otherCenterError={errors.otherCenter}
-            onReceivingCenterChange={value => onUpdate('receivingCenter', value)}
+            onReceivingCenterChange={handleReceivingCenterChange}
             onReceivingCenterOtherChange={setReceivingCenterOther}
           />
 
@@ -281,6 +283,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
           evacuationMethodOther={evacuationMethodOther}
           transferEscort={transferEscort}
           isPredefinedEscort={isPredefinedEscort}
+          evacuationMethodError={errors.evacuationMethod}
           evacuationOtherError={errors.otherEvacuation}
           escortError={errors.escort}
           onEvacuationMethodChange={handleEvacuationChange}
