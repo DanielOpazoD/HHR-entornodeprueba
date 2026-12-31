@@ -85,7 +85,6 @@ describe('Firebase Functions cold-start boundary', () => {
     };
 
     for (const target of [
-      'prescriptionImageProxySantiago',
       'mmradSearchSantiago',
       'sendCensusEmailSantiago',
       'checkUserRoleSantiago',
@@ -159,7 +158,7 @@ describe('Firebase Functions cold-start boundary', () => {
     });
 
     const result = JSON.parse(output);
-    expect(result.count).toBeGreaterThanOrEqual(47);
+    expect(result.count).toBeGreaterThanOrEqual(42);
     expect(result.missing).toEqual([]);
   });
 });

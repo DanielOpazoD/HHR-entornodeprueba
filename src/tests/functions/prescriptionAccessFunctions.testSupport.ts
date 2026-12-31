@@ -6,15 +6,11 @@ const prescriptionAccess = require('../../../functions/lib/prescriptions/prescri
 const prescriptionPinAuth = require('../../../functions/lib/prescriptions/prescriptionPinAuth.js');
 
 export const {
-  createValidatePinHandler,
   createListUploadPatientOptionsHandler,
-  createListUploadReadonlyRecordsHandler,
-  createSubmitHandler,
-  createSetPinHandler,
   hashPin,
   hashPinLegacySha256,
   generatePinSalt,
-  computeExpiresAt,
+  validatePinAgainstConfig,
   resolveUploadPatientOptionForExactDate,
 } = prescriptionAccess;
 

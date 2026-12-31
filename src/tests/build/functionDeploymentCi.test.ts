@@ -117,7 +117,7 @@ describe('validated Functions deployment', () => {
       'package-lock.json',
       'src/services/cudyr/cudyrCensusParser.ts',
       'src/services/storage/dailyRecordAuthorityContract.ts',
-      'src/domain/prescriptions/prescriptionConstants.ts',
+      'src/domain/movements/movementExportDatePolicy.ts',
       'src/services/exporters/excel/builder.ts',
       'scripts/build-shared-functions-contracts.mjs',
       'scripts/lib/functionBundleMetafile.mjs',

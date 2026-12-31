@@ -59,7 +59,7 @@ export const AUDIT_CONTRACT_RESTRICTION = {
 // src/shared/access, checked by the role truth table.
 const ROLE_NAME = '/^(admin|nurse_hospital|editor|viewer|doctor_urgency|doctor_specialist)$/';
 const ROLE_DECISION_MESSAGE =
-  'No compares ni listes roles a mano: usa un predicado de src/shared/access/operationalAccessPolicy.ts (p. ej. isAdminAppRole, canEditPrescriptions, canAccessAppModuleRoute) o una columna de roleAccessMatrix.ts, o agrega uno con su columna en la tabla de verdad de src/tests/shared/access/operationalAccessPolicy.test.ts (AGENTS.md).';
+  'No compares ni listes roles a mano: usa un predicado de src/shared/access/operationalAccessPolicy.ts (p. ej. isAdminAppRole, canUseBookmarks, canAccessAppModuleRoute) o una columna de roleAccessMatrix.ts, o agrega uno con su columna en la tabla de verdad de src/tests/shared/access/operationalAccessPolicy.test.ts (AGENTS.md).';
 
 const ROLE_LITERAL_RESTRICTION = {
   selector: `BinaryExpression[operator=/^[!=]==$/] > Literal[value=${ROLE_NAME}]`,

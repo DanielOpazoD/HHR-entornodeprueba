@@ -28,13 +28,6 @@ import {
 import { roleService } from '@/features/admin/services/roleService';
 import { openOrCreateMedicalHandoffSpreadsheet } from '@/features/handoff/services/medicalHandoffSpreadsheetService';
 import {
-  listPrescriptionUploadPatientOptions,
-  listPrescriptionUploadReadonlyRecords,
-  setPrescriptionAccessPin,
-  submitPrescriptionPhoto,
-  validatePrescriptionAccessPin,
-} from '@/features/prescriptions/services/prescriptionAccessService';
-import {
   confirmScannedDocumentUploaded,
   listScannedDocuments,
   submitScannedDocument,
@@ -279,11 +272,6 @@ describe('santiagoCallableRouter', () => {
           storageStatus: 'configured',
         },
       })
-      .mockResolvedValueOnce({ data: { valid: true } })
-      .mockResolvedValueOnce({ data: { date: '2026-12-02', patientOptions: [] } })
-      .mockResolvedValueOnce({ data: { date: '2026-12-02', records: [] } })
-      .mockResolvedValueOnce({ data: { id: 'rx-1', expiresAt: '2026-12-09T00:00:00.000Z' } })
-      .mockResolvedValueOnce({ data: { ok: true } })
       .mockResolvedValueOnce({ data: { id: 'scan-1', createdAt: '2026-12-02T10:00:00.000Z' } })
       .mockResolvedValueOnce({ data: { documents: [] } })
       .mockResolvedValueOnce({ data: { ok: true, purged: true } })
@@ -300,18 +288,6 @@ describe('santiagoCallableRouter', () => {
     });
     await roleService.forceSyncUser('clinico@example.test', 'nurse_hospital');
     await openOrCreateMedicalHandoffSpreadsheet({ date: '2026-12-02', rows: [] });
-    await validatePrescriptionAccessPin({ pin: '1234' });
-    await listPrescriptionUploadPatientOptions({ pin: '1234' });
-    await listPrescriptionUploadReadonlyRecords({ pin: '1234', date: '2026-12-02' });
-    await submitPrescriptionPhoto({
-      pin: '1234',
-      prescriptionType: 'comun',
-      fullImageBase64: 'AA==',
-      thumbnailBase64: 'AA==',
-      fullImageWidth: 100,
-      fullImageHeight: 100,
-    });
-    await setPrescriptionAccessPin({ newPin: '5678' });
     await submitScannedDocument({
       pin: '1234',
       submissionKey: 'k-1',
@@ -338,11 +314,6 @@ describe('santiagoCallableRouter', () => {
       'southamerica-west1:restoreDailyRecordSantiago',
       'southamerica-west1:setUserRoleSantiago',
       'southamerica-west1:openMedicalHandoffSpreadsheetSantiago',
-      'southamerica-west1:validatePrescriptionAccessPinSantiago',
-      'southamerica-west1:listPrescriptionUploadPatientOptionsSantiago',
-      'southamerica-west1:listPrescriptionUploadReadonlyRecordsSantiago',
-      'southamerica-west1:submitPrescriptionPhotoSantiago',
-      'southamerica-west1:setPrescriptionAccessPinSantiago',
       'southamerica-west1:submitScannedDocumentSantiago',
       'southamerica-west1:listScannedDocumentsSantiago',
       'southamerica-west1:confirmScannedDocumentUploadedSantiago',

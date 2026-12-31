@@ -29,9 +29,6 @@ import {
   DocumentScannerDemoView,
   DocumentScannerLocalQueueView,
   DocumentScannerQueueView,
-  PrescriptionAdminView,
-  PrescriptionUploadView,
-  PrescriptionVisorView,
 } from '@/app-shell/routing/LazyViews';
 import { resolveRuntimeLoadingScreenMode } from '@/app-shell/bootstrap/appShellLoadingPolicy';
 import { AuditProvider } from '@/context/AuditContext';
@@ -89,19 +86,14 @@ function App({ openingDay }: { openingDay: string }) {
   }, [bootstrapState.status]);
 
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-  const isPrescriptionsUploadRoute = pathname.startsWith('/recetas/upload');
-  const isPrescriptionsVisorRoute = pathname.startsWith('/recetas/visor');
-  const isPrescriptionsAdminRoute = pathname.startsWith('/admin/recetas-config');
   const isDocumentScannerDemoRoute =
     pathname === '/documentos/escanear-demo' || pathname.startsWith('/documentos/escanear-demo/');
   const isDocumentScannerQueueRoute =
     pathname === '/documentos/pendientes' || pathname.startsWith('/documentos/pendientes/');
   const isDocumentScannerLocalQueueRoute =
     import.meta.env.DEV && pathname.startsWith('/documentos/pendientes-local');
-  const isPublicStandaloneRoute =
-    isPrescriptionsUploadRoute || isDocumentScannerDemoRoute || isDocumentScannerLocalQueueRoute;
-  const isPrivateRoute =
-    isPrescriptionsVisorRoute || isPrescriptionsAdminRoute || isDocumentScannerQueueRoute;
+  const isPublicStandaloneRoute = isDocumentScannerDemoRoute || isDocumentScannerLocalQueueRoute;
+  const isPrivateRoute = isDocumentScannerQueueRoute;
   const isAuthenticatedStandaloneRoute =
     bootstrapState.status === 'authenticated' && isPrivateRoute;
   const loadingScreenMode =
@@ -121,16 +113,6 @@ function App({ openingDay }: { openingDay: string }) {
     ready: true,
     immediate: true,
   });
-
-  if (isPrescriptionsUploadRoute) {
-    return (
-      <VersionedAppShell>
-        <React.Suspense fallback={<ViewLoader />}>
-          <PrescriptionUploadView />
-        </React.Suspense>
-      </VersionedAppShell>
-    );
-  }
 
   if (isDocumentScannerDemoRoute) {
     return (
@@ -178,26 +160,6 @@ function App({ openingDay }: { openingDay: string }) {
         initialAuthError={initialAuthError}
         onPreloadPostLoginRoute={preloadSignInRoute}
       />
-    );
-  }
-
-  if (isPrescriptionsVisorRoute) {
-    return (
-      <VersionedAppShell>
-        <React.Suspense fallback={<ViewLoader />}>
-          <PrescriptionVisorView />
-        </React.Suspense>
-      </VersionedAppShell>
-    );
-  }
-
-  if (isPrescriptionsAdminRoute) {
-    return (
-      <VersionedAppShell>
-        <React.Suspense fallback={<ViewLoader />}>
-          <PrescriptionAdminView />
-        </React.Suspense>
-      </VersionedAppShell>
     );
   }
 

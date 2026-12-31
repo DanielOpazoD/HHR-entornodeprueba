@@ -122,27 +122,6 @@ service firebase.storage {
       return hasClinicalReadRole();
     }
 
-    // Mirrors Firestore canReadClinicalData() for /prescriptions/* blobs while
-    // keeping backups, exports, templates and wound-care on canReadClinicalStorage().
-    function canReadPrescriptions() {
-      return hasNormalizedRole([
-        'admin',
-        'nurse_hospital',
-        'doctor_urgency',
-        'doctor_specialist',
-        'viewer',
-        'editor'
-      ]);
-    }
-
-    // Mirrors Firestore canEdit() on prescriptions manual deletion.
-    function canDeletePrescriptions() {
-      return hasNormalizedRole([
-        'admin',
-        'nurse_hospital'
-      ]);
-    }
-
     function canReadClinicalAttachments() {
       return hasNormalizedRole([
         'admin',
@@ -224,13 +203,9 @@ service firebase.storage {
       allow update, delete: if isAdmin();
     }
 
-    // Prescription-photo backup blobs are created/updated only by server-side Cloud Functions.
-    // Clinical clients (including specialists) read thumbnails/full images; admin/nursing
-    // can delete blobs when performing an audited manual deletion (matching firestore.rules).
+    // Retired prescription-photo module: deny all client Storage access.
     match /prescriptions/{allPaths=**} {
-      allow read: if canReadPrescriptions();
-      allow create, update: if false;
-      allow delete: if canDeletePrescriptions();
+      allow read, write: if false;
     }
 
     // Wound care: clinical photography and informed consent documents.

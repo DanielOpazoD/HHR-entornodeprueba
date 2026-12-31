@@ -234,21 +234,6 @@ export const canConnectNursingHandoff = (role: SupportedRole): boolean =>
 /** Day actions (bookmarks, PDF, handoff) are hidden only from the read-only guest. */
 export const canUseDayActions = (role: SupportedRole): boolean => role !== 'viewer';
 
-/**
- * The prescription visor: whoever edits some module can view prescriptions (including
- * specialists in read-only mode), while only admin and hospital nursing can reassign or
- * reclassify them (matching firestore.rules canUpdatePrescription()).
- */
-export const canViewPrescriptions = (role: SupportedRole): boolean => canEditAnyAppModule(role);
-
-export const canEditPrescriptions = (role: SupportedRole): boolean => isAdminOrHospitalNurse(role);
-
-export const canConfigurePrescriptions = (role: SupportedRole): boolean =>
-  isAdminOrHospitalNurse(role);
-
-export const canDeletePrescriptions = (role: SupportedRole): boolean =>
-  isAdminOrHospitalNurse(role);
-
 export const canPublishSpecialtyDecision = (role: SupportedRole): boolean =>
   isAdmin(knownRole(role));
 

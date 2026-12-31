@@ -12,7 +12,6 @@ import {
   CudyrView,
   DataView,
   HandoffView,
-  PrescriptionAdminView,
   ReminderAdminView,
   RoleManagementView,
   SystemDiagnosticsView,
@@ -77,9 +76,7 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
   {
     module: 'CONFIGURATION',
     sectionName: 'Configuración',
-    render: () => (
-      <ConfigurationView prescriptionsConfigContent={<PrescriptionAdminView embedded />} />
-    ),
+    render: () => <ConfigurationView />,
   },
   {
     module: 'DATA',

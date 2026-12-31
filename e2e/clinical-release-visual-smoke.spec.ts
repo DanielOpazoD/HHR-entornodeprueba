@@ -279,24 +279,6 @@ const verifyAuditVisualSmoke = async (page: Page, testInfo: TestInfo) => {
   await verifyMobileViewportEvidence(page, testInfo, 'clinical-release-audit-mobile');
 };
 
-const verifyPrescriptionUploadMobileVisualSmoke = async (page: Page, testInfo: TestInfo) => {
-  await page.setViewportSize({ width: 390, height: 780 });
-  await page.goto('/recetas/upload', { waitUntil: 'domcontentloaded' });
-
-  await expect(page.getByRole('heading', { name: /respaldo de receta/i })).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByRole('textbox', { name: /pin de acceso/i })).toBeVisible({
-    timeout: 10_000,
-  });
-  await expect(page.getByRole('button', { name: /continuar/i })).toBeVisible({
-    timeout: 10_000,
-  });
-  await expectNoHorizontalOverflow(page);
-  await attachViewportEvidence(page, testInfo, 'clinical-release-prescription-upload-mobile');
-  await page.setViewportSize({ width: 1440, height: 900 });
-};
-
 const openClinicalDocumentsFromR1 = async (page: Page) => {
   const patientRow = page.locator('[data-testid="patient-row"][data-bed-id="R1"]').first();
   await expect(patientRow).toBeVisible({ timeout: 10_000 });
@@ -452,7 +434,6 @@ test.describe('Clinical release visual smoke', () => {
     await verifyCensusExcelDownload(page, testInfo);
     await verifyUtilityMenuVisualSmoke(page, testInfo);
     await verifyAuditVisualSmoke(page, testInfo);
-    await verifyPrescriptionUploadMobileVisualSmoke(page, testInfo);
     await openVisualCensus(page);
 
     await openClinicalDocumentsFromR1(page);

@@ -265,59 +265,33 @@ const FUNCTION_GROUPS = [
   },
   {
     exports: [
-      'validatePrescriptionAccessPinSantiago',
       'listPrescriptionUploadPatientOptionsSantiago',
-      'listPrescriptionUploadReadonlyRecordsSantiago',
-      'submitPrescriptionPhotoSantiago',
-      'setPrescriptionAccessPinSantiago',
-    ],
-    load: () => {
-      const {
-        createPrescriptionAccessFunctions,
-      } = require('./lib/prescriptions/prescriptionAccessFunctions');
-      return createPrescriptionAccessFunctions({
-        firestore: appContext.firestore,
-        storage: appContext.storage,
-        resolveRoleForEmail,
-      });
-    },
-  },
-  {
-    exports: ['prescriptionImageProxySantiago'],
-    load: () => {
-      const {
-        createPrescriptionImageProxySantiagoFunction,
-      } = require('./lib/prescriptions/prescriptionImageProxySantiagoFunction');
-      return {
-        prescriptionImageProxySantiago: createPrescriptionImageProxySantiagoFunction({
-          verifyIdToken,
-          resolveRoleForEmail,
-          getStorage: () => appContext.storage,
-        }),
-      };
-    },
-  },
-  {
-    exports: [
       'submitScannedDocumentSantiago',
       'listScannedDocumentsSantiago',
       'confirmScannedDocumentUploadedSantiago',
     ],
     load: () => {
       const {
+        createDocumentScannerPickerFunctions,
         validatePinAgainstConfig,
         resolveUploadPatientOptionForExactDate,
       } = require('./lib/prescriptions/prescriptionAccessFunctions');
       const {
         createDocumentScannerFunctions,
       } = require('./lib/document-scanner/documentScannerFunctions');
-      return createDocumentScannerFunctions({
-        firestore: appContext.firestore,
-        storage: appContext.storage,
-        resolveRoleForEmail,
-        validatePin: validatePinAgainstConfig,
-        resolvePatientOption: resolveUploadPatientOptionForExactDate,
-      });
+      return {
+        ...createDocumentScannerPickerFunctions({
+          firestore: appContext.firestore,
+          resolveRoleForEmail,
+        }),
+        ...createDocumentScannerFunctions({
+          firestore: appContext.firestore,
+          storage: appContext.storage,
+          resolveRoleForEmail,
+          validatePin: validatePinAgainstConfig,
+          resolvePatientOption: resolveUploadPatientOptionForExactDate,
+        }),
+      };
     },
   },
   {

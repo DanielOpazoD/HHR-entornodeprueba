@@ -79,12 +79,6 @@ export const DataView = lazyWithRetry(() =>
   }))
 );
 
-export const PrescriptionUploadView = lazyWithRetry(() =>
-  import('@/features/prescriptions').then(module => ({
-    default: module.PrescriptionUploadView,
-  }))
-);
-
 export const DocumentScannerDemoView = lazyWithRetry(() =>
   import('@/features/document-scanner').then(module => ({
     default: module.DocumentScannerDemoView,
@@ -100,18 +94,6 @@ export const DocumentScannerQueueView = lazyWithRetry(() =>
 export const DocumentScannerLocalQueueView = lazyWithRetry(() =>
   import('@/features/document-scanner').then(module => ({
     default: module.DocumentScannerLocalQueueView,
-  }))
-);
-
-export const PrescriptionVisorView = lazyWithRetry(() =>
-  import('@/features/prescriptions').then(module => ({
-    default: module.PrescriptionVisorView,
-  }))
-);
-
-export const PrescriptionAdminView = lazyWithRetry(() =>
-  import('@/features/prescriptions').then(module => ({
-    default: module.PrescriptionAdminView,
   }))
 );
 

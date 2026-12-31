@@ -10,10 +10,6 @@ import {
   clearOperationalTelemetryStore,
   flushOperationalTelemetryStore,
 } from '@/services/observability/operationalTelemetryStore';
-import {
-  createPrescriptionStorageImageService,
-  revokeAllPrescriptionImageObjectUrls,
-} from '@/features/prescriptions/services/prescriptionStorageImageService';
 import { getLabResults, saveLabResults } from '@/features/laboratory/services/labFirestoreService';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
@@ -36,7 +32,6 @@ describe('PR 2 efficiency, batching and bounded-memory optimizations', () => {
     vi.clearAllMocks();
     setSessionGeneration('user:synthetic-perf', 'user:synthetic-perf');
     clearOperationalTelemetryStore();
-    revokeAllPrescriptionImageObjectUrls();
   });
 
   afterEach(() => {
@@ -223,27 +218,6 @@ describe('PR 2 efficiency, batching and bounded-memory optimizations', () => {
     expect(tryValidatePatchedDailyRecord(raw, patched, ['beds.R1.pathology'])).toBeNull();
     const broken = { ...patched, date: 'invalid-date' };
     expect(tryValidatePatchedDailyRecord(validatedBase, broken, ['date'])).toBeNull();
-  });
-
-  it('caps prescription ObjectURL cache with LRU eviction and revokes evicted URLs', async () => {
-    let seq = 0;
-    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
-      seq += 1;
-      return `blob:prescription-${seq}`;
-    });
-    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    const service = createPrescriptionStorageImageService({
-      storageRuntime: { getStorage: async () => ({}) as never },
-    });
-
-    for (let i = 1; i <= 42; i += 1) {
-      await service.resolveDownloadUrl(`prescriptions/doc-${i}.png`);
-    }
-
-    expect(createObjectURL).toHaveBeenCalledTimes(42);
-    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:prescription-1');
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:prescription-2');
   });
 
   it('caps in-memory session lab results cache to 50 patients using LRU eviction', async () => {

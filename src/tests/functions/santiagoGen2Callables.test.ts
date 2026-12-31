@@ -41,7 +41,7 @@ const {
   createDailyRecordRestoreFunctions,
 } = require('../../../functions/lib/daily-record/dailyRecordRestoreFunctions.js');
 const {
-  createPrescriptionAccessFunctions,
+  createDocumentScannerPickerFunctions,
 } = require('../../../functions/lib/prescriptions/prescriptionAccessFunctions.js');
 const {
   createDocumentScannerFunctions,
@@ -365,9 +365,8 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
         Timestamp: {},
         resolveRoleForEmail: async () => 'admin',
       });
-      const prescriptions = createPrescriptionAccessFunctions({
+      const scannerPicker = createDocumentScannerPickerFunctions({
         firestore,
-        storage: {},
         resolveRoleForEmail: async () => 'admin',
       });
       const scanner = createDocumentScannerFunctions({
@@ -395,18 +394,9 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       const wave2Standard256 = [
         ['setUserRoleSantiago', authFunctions.setUserRoleSantiago],
         [
-          'validatePrescriptionAccessPinSantiago',
-          prescriptions.validatePrescriptionAccessPinSantiago,
-        ],
-        [
           'listPrescriptionUploadPatientOptionsSantiago',
-          prescriptions.listPrescriptionUploadPatientOptionsSantiago,
+          scannerPicker.listPrescriptionUploadPatientOptionsSantiago,
         ],
-        [
-          'listPrescriptionUploadReadonlyRecordsSantiago',
-          prescriptions.listPrescriptionUploadReadonlyRecordsSantiago,
-        ],
-        ['setPrescriptionAccessPinSantiago', prescriptions.setPrescriptionAccessPinSantiago],
         ['listScannedDocumentsSantiago', scanner.listScannedDocumentsSantiago],
         ['confirmScannedDocumentUploadedSantiago', scanner.confirmScannedDocumentUploadedSantiago],
         ['createNursingAccountSantiago', accounts.createNursingAccountSantiago],
@@ -449,19 +439,6 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
           { key: 'MEDICAL_HANDOFF_APPS_SCRIPT_URL' },
           { key: 'MEDICAL_HANDOFF_SHARED_SECRET' },
         ],
-      });
-
-      expect(prescriptions.submitPrescriptionPhotoSantiago.__endpoint).toMatchObject({
-        platform: 'gcfv2',
-        region: ['southamerica-west1'],
-        serviceAccountEmail: expectedSa,
-        availableMemoryMb: 512,
-        cpu: 'gcf_gen1',
-        concurrency: 1,
-        minInstances: 0,
-        maxInstances: 10,
-        timeoutSeconds: 60,
-        callableTrigger: {},
       });
 
       expect(scanner.submitScannedDocumentSantiago.__endpoint).toMatchObject({
@@ -520,8 +497,8 @@ describe('Santiago Gen 2 callable factory and Strangler Phase A exports', () => 
       expect(restore.restoreDailyRecord).toBeUndefined();
       expect(pdfRender.renderClinicalDocumentPdfFromHtml).toBeUndefined();
       expect(handoffSheet.openMedicalHandoffSpreadsheet).toBeUndefined();
-      expect(prescriptions.validatePrescriptionAccessPin).toBeUndefined();
-      expect(prescriptions.submitPrescriptionPhoto).toBeUndefined();
+      expect(scannerPicker.validatePrescriptionAccessPinSantiago).toBeUndefined();
+      expect(scannerPicker.submitPrescriptionPhotoSantiago).toBeUndefined();
       expect(scanner.submitScannedDocument).toBeUndefined();
       expect(scanner.listScannedDocuments).toBeUndefined();
       expect(scanner.confirmScannedDocumentUploaded).toBeUndefined();
