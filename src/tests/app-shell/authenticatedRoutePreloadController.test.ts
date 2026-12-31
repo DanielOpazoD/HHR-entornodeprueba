@@ -27,7 +27,7 @@ describe('preloadAuthenticatedRoute', () => {
 
   it.each([
     ['/nursing-handoff', ''],
-    ['/', '?module=BACKUP_FILES'],
+    ['/', '?module=DATA'],
   ])('prepares the shell for %s%s without preparing census code', async (pathname, search) => {
     const loaders = createLoaders();
     const warmFirestore = vi.fn().mockResolvedValue(undefined);

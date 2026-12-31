@@ -48,7 +48,6 @@ describe('dateStripHospitalClock', () => {
         navigateDays={vi.fn()}
         role="viewer"
         emailStatus="idle"
-        isBackingUp={false}
       />
     );
 

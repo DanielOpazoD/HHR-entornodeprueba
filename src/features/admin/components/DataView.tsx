@@ -1,21 +1,20 @@
 import React from 'react';
-import { Database, FolderArchive, Users } from 'lucide-react';
+import { Database, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { AccessRestricted } from './internal/AccessRestricted';
 import { AdminTabsShell } from './internal/AdminTabsShell';
 import { DataMaintenanceView } from './DataMaintenanceView';
 import { PatientMasterView } from './PatientMasterView';
-import { BackupFilesView } from '@/features/backup/public';
 import { canAccessAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
 
-export type DataTabId = 'BACKUPS' | 'MAINTENANCE' | 'PATIENTS';
+export type DataTabId = 'MAINTENANCE' | 'PATIENTS';
 
 interface DataViewProps {
   initialTabId?: DataTabId;
 }
 
 /**
- * Datos y recuperación: respaldos en la nube, restauración/respaldo local JSON e índice maestro
+ * Datos y recuperación: restauración de un día, respaldo/importación local JSON e índice maestro
  * de pacientes (acceso avanzado). Preserva compatibilidad con deep links directos.
  */
 export const DataView: React.FC<DataViewProps> = ({ initialTabId }) => {
@@ -31,12 +30,6 @@ export const DataView: React.FC<DataViewProps> = ({ initialTabId }) => {
       icon={Database}
       initialTabId={initialTabId}
       tabs={[
-        {
-          id: 'BACKUPS',
-          label: 'Respaldos',
-          icon: FolderArchive,
-          content: <BackupFilesView backupType="handoff" />,
-        },
         {
           id: 'MAINTENANCE',
           label: 'Restauración y JSON',

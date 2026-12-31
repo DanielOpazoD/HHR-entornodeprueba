@@ -97,12 +97,6 @@ export const DocumentScannerLocalQueueView = lazyWithRetry(() =>
   }))
 );
 
-export const BackupFilesView = lazyWithRetry(() =>
-  import('@/features/backup/public').then(module => ({
-    default: module.BackupFilesView,
-  }))
-);
-
 // Health & Monitoring
 export const SystemDiagnosticsView = lazyWithRetry(() =>
   import('@/features/admin').then(module => ({

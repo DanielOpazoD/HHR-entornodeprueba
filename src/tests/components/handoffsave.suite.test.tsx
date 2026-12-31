@@ -17,39 +17,36 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('HandoffPdfButton', () => {
-  it('locks the button until printing and backup finish', async () => {
-    let finishBackup!: () => void;
-    const onBackupPDF = vi.fn(
+  it('locks the button until direct PDF printing finishes', async () => {
+    let finishPrint!: () => void;
+    const onExportPDF = vi.fn(
       () =>
         new Promise<void>(resolve => {
-          finishBackup = resolve;
+          finishPrint = resolve;
         })
     );
-    render(<HandoffPdfButton onBackupPDF={onBackupPDF} isBackingUp={false} />);
-    const button = screen.getByRole('button', { name: 'Imprimir y respaldar PDF' });
+    render(<HandoffPdfButton onExportPDF={onExportPDF} />);
+    const button = screen.getByRole('button', { name: 'Imprimir PDF' });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(button).toBeDisabled();
-    expect(onBackupPDF).toHaveBeenCalledWith('print-and-backup');
+    expect(onExportPDF).toHaveBeenCalledTimes(1);
     expect(button).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(button);
-    expect(onBackupPDF).toHaveBeenCalledTimes(1);
-    await act(async () => finishBackup());
+    expect(onExportPDF).toHaveBeenCalledTimes(1);
+    await act(async () => finishPrint());
     expect(button).toBeEnabled();
   });
 
-  it('respects a running backup and allows printing an archived report again', async () => {
-    const props = { onBackupPDF: vi.fn().mockResolvedValue(undefined) };
-    const { rerender } = render(<HandoffPdfButton {...props} isBackingUp />);
-    const button = screen.getByTitle('Imprimir y respaldar PDF');
-    fireEvent.click(button);
-    expect(props.onBackupPDF).not.toHaveBeenCalled();
-    rerender(<HandoffPdfButton {...props} isBackingUp={false} isArchived />);
-    expect(button).toHaveAttribute('data-save-status', 'archived');
+  it('allows printing again immediately after the previous PDF finishes', async () => {
+    const onExportPDF = vi.fn().mockResolvedValue(undefined);
+    render(<HandoffPdfButton onExportPDF={onExportPDF} />);
+    const button = screen.getByTitle('Imprimir PDF');
     fireEvent.click(button);
     await waitFor(() => expect(button).toBeEnabled());
-    expect(props.onBackupPDF).toHaveBeenCalledOnce();
-    expect(props.onBackupPDF).toHaveBeenCalledWith('print-and-backup');
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(onExportPDF).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -14,10 +14,7 @@ const PREVIOUS = '2026-10-31';
 const previous = day(PREVIOUS, { R4: A() });
 const current = day(DATE, {});
 const delivery = {
-  sendEmail: vi.fn(),
-  uploadBackup: vi.fn(),
   sendEmailWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
-  uploadBackupWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
 };
 const send = () =>
   executeSendCensusEmail(
@@ -92,7 +89,6 @@ it.each(['failed lookup', 'cached absence'])(
     expect(result.status).toBe('failed');
     expect(result.issues.length).toBeGreaterThan(0);
     expect(delivery.sendEmailWithResult).not.toHaveBeenCalled();
-    expect(delivery.uploadBackupWithResult).not.toHaveBeenCalled();
     await noCreation();
     vi.mocked(sdk.getDoc).mockResolvedValue({
       exists: () => false,

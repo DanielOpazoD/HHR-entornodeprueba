@@ -5,10 +5,7 @@ import {
   canWriteCensusDay,
 } from '@/shared/access/censusDayWriteAccessPolicy';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
-import {
-  canAccessSpecialAppModuleRoute,
-  resolvePassiveBackupEditableModule,
-} from '@/shared/access/operationalAccessPolicySupport';
+import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicySupport';
 import {
   GENERAL_LOGIN_ROLES,
   getManagedRoleOptions,
@@ -160,18 +157,11 @@ describe('censusDayWriteAccessPolicy', () => {
 
 describe('operationalAccessPolicySupport', () => {
   describe('operationalAccessPolicySupport', () => {
-    it('maps passive backup verification only for supported operational modules', () => {
-      expect(resolvePassiveBackupEditableModule('CENSUS')).toBe('CENSUS');
-      expect(resolvePassiveBackupEditableModule('NURSING_HANDOFF')).toBe('NURSING_HANDOFF');
-      expect(resolvePassiveBackupEditableModule('MEDICAL_HANDOFF')).toBeNull();
-    });
-
     it('resolves route overrides only for modules with special access handling', () => {
       expect(
         canAccessSpecialAppModuleRoute({
           module: 'AUDIT',
           isAuditAllowed: true,
-          canManageBackupFiles: false,
           canUseAdminMaintenance: false,
           allowRoleManagementBootstrap: false,
         })
@@ -181,7 +171,6 @@ describe('operationalAccessPolicySupport', () => {
         canAccessSpecialAppModuleRoute({
           module: 'ROLE_MANAGEMENT',
           isAuditAllowed: false,
-          canManageBackupFiles: false,
           canUseAdminMaintenance: false,
           allowRoleManagementBootstrap: true,
         })
@@ -191,7 +180,6 @@ describe('operationalAccessPolicySupport', () => {
         canAccessSpecialAppModuleRoute({
           module: 'CENSUS',
           isAuditAllowed: false,
-          canManageBackupFiles: false,
           canUseAdminMaintenance: false,
           allowRoleManagementBootstrap: false,
         })
@@ -305,7 +293,6 @@ describe('rolePermissions', () => {
         expect(canEditModule(ROLES.ADMIN, 'CUDYR')).toBe(true);
         expect(canEditModule(ROLES.ADMIN, 'NURSING_HANDOFF')).toBe(true);
         expect(canEditModule(ROLES.ADMIN, 'MEDICAL_HANDOFF')).toBe(true);
-        expect(canEditModule(ROLES.ADMIN, 'BACKUP_FILES')).toBe(true);
         expect(canEditModule(ROLES.ADMIN, 'AUDIT')).toBe(true);
       });
 
@@ -315,7 +302,6 @@ describe('rolePermissions', () => {
         expect(canEditModule(ROLES.NURSE_HOSPITAL, 'NURSING_HANDOFF')).toBe(true);
         expect(canEditModule(ROLES.NURSE_HOSPITAL, 'MEDICAL_HANDOFF')).toBe(false);
         // Should NOT edit these:
-        expect(canEditModule(ROLES.NURSE_HOSPITAL, 'BACKUP_FILES')).toBe(false);
         expect(canEditModule(ROLES.NURSE_HOSPITAL, 'AUDIT')).toBe(false);
       });
 
@@ -349,7 +335,6 @@ describe('rolePermissions', () => {
         expect(modules).toContain('CUDYR');
         expect(modules).toContain('NURSING_HANDOFF');
         expect(modules).toContain('MEDICAL_HANDOFF');
-        expect(modules).toContain('BACKUP_FILES');
         expect(modules).toContain('AUDIT');
       });
 
@@ -359,7 +344,6 @@ describe('rolePermissions', () => {
         expect(modules).toContain('CUDYR');
         expect(modules).toContain('NURSING_HANDOFF');
         expect(modules).toContain('MEDICAL_HANDOFF');
-        expect(modules).not.toContain('BACKUP_FILES');
         expect(modules).not.toContain('AUDIT');
       });
 

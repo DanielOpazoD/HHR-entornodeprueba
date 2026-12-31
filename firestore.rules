@@ -705,10 +705,9 @@ service cloud.firestore {
               request.resource.data.url.matches('^https?://.+')));
         allow delete: if canEdit();
       }
+      // Retired cloud backup metadata collection: deny all client access.
       match /backupFiles/{fileId} {
-        allow read: if canReadClinicalData();
-        allow create: if canCreateEditableHospitalDocument();
-        allow update, delete: if canAdminMaintainHospitalDocument();
+        allow read, write: if false;
       }
       match /patients/{rut} {
         allow read: if canReadClinicalData();

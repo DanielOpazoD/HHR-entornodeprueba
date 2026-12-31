@@ -97,14 +97,14 @@ const WORKSPACE_GROUPS: readonly WorkspaceGroup[] = [
   },
   {
     id: 'data',
-    label: 'Datos y respaldos',
+    label: 'Datos',
     sections: [
       {
         id: 'data',
         label: 'Datos y recuperación',
         icon: Database,
         module: 'DATA',
-        matches: ['DATA', 'DATA_MAINTENANCE', 'BACKUP_FILES', 'PATIENT_MASTER_INDEX'],
+        matches: ['DATA', 'DATA_MAINTENANCE', 'PATIENT_MASTER_INDEX'],
       },
     ],
   },

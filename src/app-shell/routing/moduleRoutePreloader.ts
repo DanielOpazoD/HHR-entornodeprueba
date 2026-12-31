@@ -8,7 +8,6 @@ const MODULE_ROUTE_LOADERS: Partial<Record<ModuleType, () => Promise<unknown>>> 
   NURSING_HANDOFF: () => import('@/features/handoff'),
   CUDYR: () => import('@/features/cudyr'),
   ANALYTICS: () => import('@/features/analytics/public'),
-  BACKUP_FILES: () => import('@/features/backup/public'),
   AUDIT_DOCUMENTS: () => import('@/features/audit-documents'),
   REMINDERS: () => import('@/features/reminders/public'),
   COMMUNICATIONS: () => import('@/features/reminders/public'),

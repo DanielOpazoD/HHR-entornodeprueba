@@ -28,7 +28,7 @@ vi.mock('@/constants/navigationConfig', () => ({
     { id: 'census', module: 'CENSUS', isUtility: true, isSystem: false },
     { id: 'admin', module: 'DATA', isUtility: false, isSystem: true, adminOnly: true },
     { id: 'viewer', module: 'AUDIT', excludeFromRoles: ['viewer'] },
-    { id: 'history', module: 'BACKUP_FILES', requiredModule: 'BACKUP_FILES' },
+    { id: 'history', module: 'DATA_MAINTENANCE', requiredModule: 'DATA_MAINTENANCE' },
   ],
   ModuleType: {},
 }));
@@ -67,7 +67,7 @@ describe('useNavbarNavigation', () => {
       (includeHistory: boolean) =>
         useNavbarNavigation(
           'NURSING_HANDOFF',
-          includeHistory ? [...visible, 'BACKUP_FILES'] : visible,
+          includeHistory ? [...visible, 'DATA_MAINTENANCE'] : visible,
           'REGISTER'
         ),
       { initialProps: false }

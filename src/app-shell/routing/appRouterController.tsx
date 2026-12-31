@@ -94,11 +94,6 @@ const SIMPLE_MODULE_ROUTE_DEFINITIONS: readonly SimpleModuleRouteDefinition[] = 
     render: () => <SystemDiagnosticsView />,
   },
   {
-    module: 'BACKUP_FILES',
-    sectionName: 'Respaldos',
-    render: () => <DataView initialTabId="BACKUPS" />,
-  },
-  {
     module: 'PATIENT_MASTER_INDEX',
     sectionName: 'Base de Pacientes',
     render: () => <DataView initialTabId="PATIENTS" />,

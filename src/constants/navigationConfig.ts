@@ -7,7 +7,6 @@ export type ModuleType =
   | 'NURSING_HANDOFF'
   | 'MEDICAL_HANDOFF'
   | 'AUDIT'
-  | 'BACKUP_FILES'
   | 'PATIENT_MASTER_INDEX'
   | 'DATA_MAINTENANCE'
   | 'DIAGNOSTICS'
@@ -53,7 +52,6 @@ export const ADMIN_WORKSPACE_MODULES: ReadonlySet<ModuleType> = new Set([
   'ROLE_MANAGEMENT',
   'DATA',
   'DATA_MAINTENANCE',
-  'BACKUP_FILES',
   'PATIENT_MASTER_INDEX',
 ]);
 

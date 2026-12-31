@@ -27,7 +27,6 @@ const FIREBASE_AUTH_STORAGE_PREFIX = 'firebase:authUser:';
 const FALLBACK_BOOTSTRAP_ROLE: UserRole = 'viewer';
 
 const noop = () => {};
-const noopAsync = async () => {};
 
 /**
  * Real logout for the bootstrap chrome. This shell is visually identical to
@@ -296,11 +295,9 @@ export const BootstrapRouteChrome: React.FC<{
               navigateDays={noop}
               onExportPDF={canUseHandoffPrintActions ? noop : undefined}
               onExportExcel={canUseCensusChromeActions ? noop : undefined}
-              onBackupPDF={canUseHandoffPrintActions ? noopAsync : undefined}
               onConfigureEmail={canUseCensusChromeActions ? noop : undefined}
               onSendEmail={canUseCensusChromeActions ? noop : undefined}
               emailStatus="idle"
-              isBackingUp={false}
               currentModule={bootstrapModule}
               onOpenPatientSearch={noop}
               onToggleBookmarks={bootstrapModule === 'CENSUS' ? noop : undefined}

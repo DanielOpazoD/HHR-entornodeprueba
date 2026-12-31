@@ -1,26 +1,24 @@
 import type { EmailStatus } from './types';
 
 interface SaveButtonUiStateInput {
-  isArchived: boolean;
-  isBackingUp: boolean;
+  isBusy: boolean;
   variant: 'census' | 'handoff';
 }
 
 interface SaveButtonUiState {
   label: string;
   buttonClassName: string;
-  iconKind: 'loading' | 'archived' | 'default';
+  iconKind: 'loading' | 'default';
   widthClassName: string;
 }
 
 export const resolveSaveButtonUiState = ({
-  isArchived,
-  isBackingUp,
+  isBusy,
   variant,
 }: SaveButtonUiStateInput): SaveButtonUiState => {
-  if (isBackingUp) {
+  if (isBusy) {
     return {
-      label: 'Guardando…',
+      label: variant === 'handoff' ? 'Generando PDF…' : 'Descargando…',
       buttonClassName:
         variant === 'handoff'
           ? 'bg-slate-100 text-slate-400 border-slate-200'
@@ -30,23 +28,11 @@ export const resolveSaveButtonUiState = ({
     };
   }
 
-  if (isArchived) {
-    return {
-      label: 'Sincronizado',
-      buttonClassName:
-        variant === 'handoff'
-          ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-none shadow-sm'
-          : 'border border-slate-200 bg-slate-50 text-teal-700 hover:bg-slate-100',
-      iconKind: 'archived',
-      widthClassName: variant === 'handoff' ? 'min-w-[40px]' : 'w-[34px]',
-    };
-  }
-
   return {
-    label: 'Guardar',
+    label: variant === 'handoff' ? 'Imprimir PDF' : 'Descargar Excel',
     buttonClassName:
       variant === 'handoff'
-        ? 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-sm'
+        ? 'bg-teal-600 text-white hover:bg-teal-700 shadow-sm'
         : 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50',
     iconKind: 'default',
     widthClassName: variant === 'handoff' ? 'min-w-[40px]' : 'w-[34px]',

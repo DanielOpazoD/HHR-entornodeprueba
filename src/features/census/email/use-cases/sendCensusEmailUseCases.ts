@@ -1,14 +1,10 @@
-import type { DailyRecord } from '@/types/domain/dailyRecord';
-import { resolvePrimaryApplicationIssueMessage } from '@/shared/contracts/applicationOutcomeMessage';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 import { censusDatesThrough, censusMonthBlockReason } from '@/shared/census/censusMonthCoverage';
 import { formatDateDDMMYYYY as formatDate } from '@/utils/dateDisplayUtils';
 import { resolveSendingRecipients } from '@/features/census/email/controllers/censusEmailRecipientsController';
-import { buildCensusWorkbookPlan } from '@/services/exporters/censusExcelSheetPlan';
 import { buildCensusEmailBody } from '@/constants/email';
 import {
   createApplicationFailed,
-  createApplicationPartial,
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
@@ -40,7 +36,6 @@ export interface SendCensusEmailInput {
 
 export interface SendCensusEmailOutput {
   recipients: string[];
-  backupUploaded: boolean;
 }
 
 export interface CensusEmailUseCaseDependencies {
@@ -163,7 +158,6 @@ export const executeSendCensusEmail = async (
       return createApplicationFailed(null, [{ kind: 'validation', message: deliveryBlockReason }]);
     }
 
-    const fallbackCutoffMs = Date.now();
     const sendResult = await censusEmailDeliveryPort.sendEmailWithResult({
       date: input.currentDateString,
       recipients: recipientsResult.recipients,
@@ -176,27 +170,7 @@ export const executeSendCensusEmail = async (
       });
     }
 
-    const recipients = recipientsResult.recipients;
-    try {
-      await uploadCensusBackup(
-        censusEmailDeliveryPort,
-        filteredRecords,
-        throughDate,
-        sendResult.data ?? fallbackCutoffMs,
-        session.check
-      );
-      return createApplicationSuccess({ recipients, backupUploaded: true });
-    } catch (error) {
-      return createApplicationPartial({ recipients, backupUploaded: false }, [
-        {
-          kind: 'unknown',
-          message:
-            error instanceof Error
-              ? `No se pudo respaldar la copia en la nube: ${error.message}`
-              : 'No se pudo respaldar la copia en la nube.',
-        },
-      ]);
-    }
+    return createApplicationSuccess({ recipients: recipientsResult.recipients });
   } catch (error) {
     return createApplicationFailed(null, [
       {
@@ -206,37 +180,3 @@ export const executeSendCensusEmail = async (
     ]);
   }
 };
-
-async function uploadCensusBackup(
-  censusEmailDeliveryPort: CensusEmailDeliveryPort,
-  filteredRecords: DailyRecord[],
-  throughDate: string,
-  cutoff: number,
-  check: () => void
-) {
-  check();
-  const workbookPlan = buildCensusWorkbookPlan({
-    monthRecords: filteredRecords,
-    currentDateString: throughDate,
-    now: new Date(cutoff),
-  });
-  const { buildCensusMasterBinary } = await import('@/services/exporters/censusMasterWorkbook');
-  check();
-  const binary = await buildCensusMasterBinary(workbookPlan.records, {
-    sheetDescriptors: workbookPlan.sheetDescriptors,
-  });
-  const excelBlob = new Blob([binary], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-
-  check();
-  const backupResult = await censusEmailDeliveryPort.uploadBackupWithResult(excelBlob, throughDate);
-  if (backupResult.status !== 'success') {
-    throw new Error(
-      resolvePrimaryApplicationIssueMessage(
-        backupResult.issues,
-        'No se pudo respaldar la copia en la nube.'
-      )
-    );
-  }
-}

@@ -156,11 +156,7 @@ export const createShellCensusEmailMock = (
 export const createShellExportManagerMock = (
   overrides: Partial<UseExportManagerReturn> = {}
 ): UseExportManagerReturn => ({
-  isArchived: false,
-  isBackingUp: false,
   handleExportPDF: vi.fn(),
-  handleBackupExcel: vi.fn(),
-  handleBackupHandoff: vi.fn(),
   ...overrides,
 });
 
@@ -194,7 +190,6 @@ export const createShellRuntimeMock = (
   specialistCapabilities: resolveSpecialistCapabilities('admin'),
   censusAccessProfile: 'default',
   canUseCensusExports: true,
-  canVerifyArchiveStatus: true,
   exportManager: createShellExportManagerMock(),
   handleExportExcel: vi.fn(),
   ...overrides,

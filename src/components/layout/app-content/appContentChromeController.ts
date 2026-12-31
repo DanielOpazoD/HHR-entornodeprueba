@@ -37,22 +37,15 @@ export const canUseCensusDateStripActions = (
 export const resolveDateStripCensusActions = ({
   canUseCensusActions,
   censusEmail,
-  exportManager,
   handleExportExcel,
 }: {
   canUseCensusActions: boolean;
   censusEmail: AppContentRuntime['censusEmail'];
-  exportManager: AppContentRuntime['exportManager'];
   handleExportExcel: AppContentRuntime['handleExportExcel'];
 }) => ({
   onExportExcel: canUseCensusActions ? handleExportExcel : undefined,
   onConfigureEmail: canUseCensusActions ? () => censusEmail.setShowEmailConfig(true) : undefined,
-  onSendEmail: canUseCensusActions
-    ? async () => {
-        await exportManager.handleBackupExcel();
-        await censusEmail.sendEmail();
-      }
-    : undefined,
+  onSendEmail: canUseCensusActions ? () => censusEmail.sendEmail() : undefined,
 });
 
 export const resolveBookmarkToggleAction = ({
@@ -129,7 +122,6 @@ export const buildDateStripProps = ({
   const dateStripCensusActions = resolveDateStripCensusActions({
     canUseCensusActions,
     censusEmail: runtime.censusEmail,
-    exportManager: runtime.exportManager,
     handleExportExcel: runtime.handleExportExcel,
   });
 
@@ -149,8 +141,6 @@ export const buildDateStripProps = ({
     onExportExcel: dateStripCensusActions.onExportExcel,
     onConfigureEmail: dateStripCensusActions.onConfigureEmail,
     onSendEmail: dateStripCensusActions.onSendEmail,
-    isArchived: runtime.exportManager.isArchived,
-    isBackingUp: runtime.exportManager.isBackingUp,
     currentModule: ui.currentModule,
     emailStatus: runtime.censusEmail.status,
     emailErrorMessage: runtime.censusEmail.error,
@@ -167,7 +157,6 @@ export const buildDateStripProps = ({
     }),
     showBookmarks: ui.showBookmarksBar,
     role: runtime.auth.role,
-    onBackupPDF: runtime.exportManager.handleBackupHandoff,
     navigateDays: runtime.dateNav.navigateDays,
     accessProfile: runtime.censusAccessProfile,
     onOpenPatientSearch: ui.patientSearchModal.open,

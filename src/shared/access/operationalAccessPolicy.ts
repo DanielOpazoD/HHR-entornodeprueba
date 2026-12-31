@@ -14,10 +14,7 @@ import {
   type CensusAccessProfile,
 } from '@/shared/access/censusAccessProfile';
 import { isUserRole } from '@/shared/access/roleAccessMatrix';
-import {
-  canAccessSpecialAppModuleRoute,
-  resolvePassiveBackupEditableModule,
-} from '@/shared/access/operationalAccessPolicySupport';
+import { canAccessSpecialAppModuleRoute } from '@/shared/access/operationalAccessPolicySupport';
 import { getPreviousDay, normalizeDateOnly } from '@/utils/clinicalDayUtils';
 
 /** The role as callers hold it, possibly free text from a stored profile. */
@@ -44,17 +41,6 @@ export const canEditAppModule = (role: SupportedRole, module: ModuleType): boole
 export const canEditAnyAppModule = (role: SupportedRole): boolean =>
   getVisibleAppModules(role).some(module => canEditAppModule(role, module));
 
-export const canVerifyPassiveBackupForRole = (
-  role: SupportedRole,
-  moduleType: ModuleType | string
-): boolean => {
-  const editableModule = resolvePassiveBackupEditableModule(moduleType);
-  return editableModule ? canEditAppModule(role, editableModule) : false;
-};
-
-export const canViewOrManageBackupFiles = (role: SupportedRole): boolean =>
-  canEditAppModule(role, 'NURSING_HANDOFF');
-
 export const canAccessAppModuleRoute = ({
   role,
   module,
@@ -72,7 +58,6 @@ export const canAccessAppModuleRoute = ({
   const specialAccess = canAccessSpecialAppModuleRoute({
     module,
     isAuditAllowed: canAccessAuditViewForRole(role),
-    canManageBackupFiles: canViewOrManageBackupFiles(role),
     canUseAdminMaintenance: canUseAdminMaintenanceActions(role),
     allowRoleManagementBootstrap: role === undefined,
   });

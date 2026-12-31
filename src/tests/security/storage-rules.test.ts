@@ -404,41 +404,52 @@ describe('Storage Security Rules - clinical attachments', () => {
     );
   });
 
-  it('denies unauthenticated Storage reads for censo-diario while allowing clinical readers', async () => {
-    const target = 'censo-diario/hhr/2026-05-01.xlsx';
-    const nurse = testEnv.authenticatedContext('censo_nurse', { role: 'nurse_hospital' }).storage();
-    const doctor = testEnv
-      .authenticatedContext('censo_doctor', { role: 'doctor_urgency' })
-      .storage();
-    const unauth = testEnv.unauthenticatedContext().storage();
-
-    await assertSucceeds(
-      uploadClinicalAttachment(nurse, target, new Uint8Array(64), 'application/octet-stream')
-    );
-    await assertSucceeds(getBytes(ref(doctor, target)));
-    await assertFails(getBytes(ref(unauth, target)));
-  });
-
-  it('restricts backup deletion to admins and rejects disallowed MIME types on backup folders', async () => {
+  it('denies all client Storage access to retired cloud backup folders (censo-diario, entregas-enfermeria, cudyr-backup)', async () => {
+    const targets = [
+      {
+        path: 'censo-diario/hhr/2026-05-01.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+      {
+        path: 'entregas-enfermeria/hhr/2026-05-01-dia.pdf',
+        contentType: 'application/pdf',
+      },
+      {
+        path: 'cudyr-backup/hhr/2026-05.xlsx',
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    ];
     const admin = testEnv.authenticatedContext('backup_admin', { role: 'admin' }).storage();
     const nurse = testEnv
       .authenticatedContext('backup_nurse', { role: 'nurse_hospital' })
       .storage();
-    const target = 'entregas-enfermeria/hhr/2026-05-01-dia.pdf';
+    const doctor = testEnv
+      .authenticatedContext('backup_doctor', { role: 'doctor_urgency' })
+      .storage();
+    const specialist = testEnv
+      .authenticatedContext('backup_specialist', { role: 'doctor_specialist' })
+      .storage();
+    const unauth = testEnv.unauthenticatedContext().storage();
 
-    await assertSucceeds(
-      uploadClinicalAttachment(nurse, target, new Uint8Array(128), 'application/pdf')
-    );
-    await assertFails(
-      uploadClinicalAttachment(
-        nurse,
-        'cudyr-backup/hhr/malicious.html',
-        new Uint8Array(64),
-        'text/html'
-      )
-    );
-    await assertFails(deleteObject(ref(nurse, target)));
-    await assertSucceeds(deleteObject(ref(admin, target)));
+    await testEnv.withSecurityRulesDisabled(async bypass => {
+      for (const { path: target, contentType } of targets) {
+        await uploadBytes(
+          ref(bypass.storage(), target),
+          new Blob([new Uint8Array(64)], { type: contentType }),
+          { contentType }
+        );
+      }
+    });
+
+    for (const { path: target, contentType } of targets) {
+      for (const storage of [admin, nurse, doctor, specialist, unauth]) {
+        await assertFails(getBytes(ref(storage, target)));
+        await assertFails(
+          uploadClinicalAttachment(storage, target, new Uint8Array(64), contentType)
+        );
+        await assertFails(deleteObject(ref(storage, target)));
+      }
+    }
   });
 
   it('restricts reminders storage writes to admins, matching Firestore rules', async () => {
