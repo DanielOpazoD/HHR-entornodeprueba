@@ -10,6 +10,8 @@ export const MAX_FIREWORK_SPARKS = 520;
 const TAU = Math.PI * 2;
 /** Rockets rise from behind the hills; the sky above them is clear in both paintings. */
 const SKYLINE_Y = 86;
+/** Rows a rocket must be able to climb above the skyline before it bursts. */
+const MIN_CLIMB = 14;
 const PALM_LEFT = 296;
 const PALM_RIGHT = 350;
 const FLASH_SECONDS = 0.32;
@@ -113,7 +115,10 @@ function launch(state: FireworksState) {
     x = PALM_LEFT - left > right - PALM_RIGHT ? PALM_LEFT - (x - PALM_LEFT) : PALM_RIGHT + 6;
   }
   const highest = Math.max(15, state.view.top + 12);
-  const burstY = highest + random(state) * Math.max(52 - highest, 10);
+  const lowest = Math.min(Math.max(52, highest + 10), SKYLINE_Y - MIN_CLIMB);
+  // A short, wide panel can crop away the sky: with no room to climb, nothing is launched.
+  if (lowest < highest) return;
+  const burstY = highest + random(state) * (lowest - highest);
   const flight = 0.7 + random(state) * 0.3;
   state.rockets.push({
     x,

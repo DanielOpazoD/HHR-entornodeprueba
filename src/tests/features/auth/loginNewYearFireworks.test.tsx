@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createFireworks,
@@ -69,6 +69,28 @@ describe('New Year login fireworks', () => {
     if (mode === 'night') expect(first.show.puffs).toHaveLength(0);
   });
 
+  it('launches only where the cropped panel leaves sky to climb into', () => {
+    const fly = (top: number) => {
+      const show = createFireworks(7);
+      show.view = { left: 0, right: 418, top };
+      const rockets = [];
+      for (let frame = 0; frame < 250; frame++) {
+        stepFireworks(show, 0.04, 'night');
+        rockets.push(...show.rockets);
+      }
+      return { show, rockets };
+    };
+
+    // A phone in landscape shows a thin strip that starts just above the skyline.
+    const noSky = fly(82);
+    expect(noSky.rockets).toHaveLength(0);
+    expect(noSky.show.sparks).toHaveLength(0);
+
+    const someSky = fly(55);
+    expect(someSky.rockets.length).toBeGreaterThan(0);
+    expect(someSky.rockets.every(rocket => rocket.vy < 0 && rocket.burstY >= 67)).toBe(true);
+  });
+
   it('adds the fireworks canvas to the login scenery on a celebration day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2027-01-01T15:00:00Z'));
@@ -92,5 +114,34 @@ describe('New Year login fireworks', () => {
 
     expect(screen.getByTestId('login-page')).toBeInTheDocument();
     expect(screen.queryByTestId('login-new-year-fireworks')).not.toBeInTheDocument();
+  });
+
+  it('ends the show when the hospital date changes while the login stays open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2027-01-02T04:58:30Z'));
+    arrangeLoginController();
+
+    render(<LoginPage onLoginSuccess={vi.fn()} />);
+    expect(await screen.findByTestId('login-new-year-fireworks')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(screen.queryByTestId('login-new-year-fireworks')).not.toBeInTheDocument();
+  });
+
+  it('starts the show when the tab comes back on a celebration day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T04:00:00Z'));
+    arrangeLoginController();
+
+    render(<LoginPage onLoginSuccess={vi.fn()} />);
+    expect(screen.queryByTestId('login-new-year-fireworks')).not.toBeInTheDocument();
+
+    vi.setSystemTime(new Date('2026-12-31T05:30:00Z'));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await screen.findByTestId('login-new-year-fireworks')).toBeInTheDocument();
   });
 });

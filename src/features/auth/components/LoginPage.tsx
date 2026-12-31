@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { LoginLandscape } from './LoginLandscape';
-import { isNewYearCelebrationDay } from './newYearCelebration';
+import { useNewYearCelebrationDay } from './newYearCelebration';
 import { LoginPageCard } from './LoginPageCard';
 import { useLoginPageController } from './useLoginPageController';
 import { LoginScreenLayout } from '@/components/ui/LoginScreenLayout';
@@ -24,7 +24,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onPreloadPostLoginRoute,
 }) => {
   const [individualBusy, setIndividualBusy] = useState(false);
-  const [celebratingNewYear] = useState(() => isNewYearCelebrationDay());
+  const celebratingNewYear = useNewYearCelebrationDay();
   const {
     error,
     errorCode,
