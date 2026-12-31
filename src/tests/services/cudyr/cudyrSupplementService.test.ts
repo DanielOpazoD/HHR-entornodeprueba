@@ -17,13 +17,13 @@ beforeEach(() => {
 afterEach(clearSyntheticSession);
 describe('complete persisted supplement pagination', () => {
   it('keeps the month readable beyond fifty immutable versions', async () => {
-    for (let page = 0; page < 11; page++)
+    for (let page = 0; page < 3; page++)
       request.mockResolvedValueOnce({
         data: {
-          reports: Array.from({ length: page === 10 ? 1 : 5 }, (_, i) => ({
-            id: String(page * 5 + i),
+          reports: Array.from({ length: page === 2 ? 1 : 25 }, (_, i) => ({
+            id: String(page * 25 + i),
           })),
-          nextCursor: page === 10 ? null : `cursor-${page}`,
+          nextCursor: page === 2 ? null : `cursor-${page}`,
         },
       });
     const reports = await loadCudyrSupplements(
@@ -32,12 +32,29 @@ describe('complete persisted supplement pagination', () => {
       new AbortController().signal
     );
     expect(reports).toHaveLength(51);
-    expect(request).toHaveBeenCalledTimes(11);
-    expect(request.mock.calls.at(-1)?.[0]).toMatchObject({
-      cursor: 'cursor-9',
-      limit: 5,
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request.mock.calls.at(-1)?.[0]).toEqual({
+      kind: 'monthly-supplements',
+      cursor: 'cursor-1',
       month: '2026-10',
     });
+  });
+  it('reads adjacent months concurrently while preserving month order', async () => {
+    let releaseFirst!: () => void;
+    request
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            releaseFirst = () =>
+              resolve({ data: { reports: [{ id: 'sep-1' }], nextCursor: null } });
+          })
+      )
+      .mockResolvedValueOnce({ data: { reports: [{ id: 'oct-1' }], nextCursor: null } });
+    const pending = loadCudyrSupplements('2026-09-30', '2026-10-02', new AbortController().signal);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    releaseFirst();
+    const reports = await pending;
+    expect(reports.map(item => item.id)).toEqual(['sep-1', 'oct-1']);
   });
   it('rejects a repeated cursor without looping forever or returning a partial success', async () => {
     request.mockResolvedValue({ data: { reports: [], nextCursor: 'same-cursor' } });

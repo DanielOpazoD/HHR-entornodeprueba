@@ -110,9 +110,16 @@ describe('daily source archive', () => {
     expect(read.nextCursor).toBeNull();
     expect((await db.doc(hospital + '/dailyRecords/2026-10-01').get()).data()).toEqual(before);
     await db.doc(hospital + '/cudyrSupplementFiles/' + read.reports[0].fileHash).delete();
+    // Both routine metadata-mask reads and explicit byte audits detect missing original files.
     await expect(
       fns.readCudyrHistorySantiago.run({
         data: { kind: 'daily-census-sources', month: '2026-08' },
+        ...context,
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      fns.readCudyrHistorySantiago.run({
+        data: { kind: 'daily-census-sources', month: '2026-08', verifyBytes: true },
         ...context,
       })
     ).rejects.toMatchObject({ code: 'invalid-argument' });

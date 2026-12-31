@@ -39,6 +39,18 @@ const isAuthRefreshNetworkError = (error: unknown): boolean => {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 };
 
+let functionsModulePromise: Promise<typeof import('firebase/functions')> | null = null;
+
+const loadFirebaseFunctionsModule = (): Promise<typeof import('firebase/functions')> => {
+  if (!functionsModulePromise) {
+    functionsModulePromise = import('firebase/functions').catch(error => {
+      functionsModulePromise = null;
+      throw error;
+    });
+  }
+  return functionsModulePromise;
+};
+
 export const invokeSantiagoCallable = async <Request, Result>(
   payload: Request,
   options: SantiagoCallableOptions
@@ -58,7 +70,7 @@ export const invokeSantiagoCallable = async <Request, Result>(
       ? await runtime.getRegionalFunctions(SANTIAGO_FUNCTIONS_REGION)
       : await runtime.getFunctions();
   checkSession?.();
-  const { httpsCallable } = await import('firebase/functions');
+  const { httpsCallable } = await loadFirebaseFunctionsModule();
   checkSession?.();
   const callable = callableOptions
     ? httpsCallable<Request, Result>(functionsRuntime, name, callableOptions)

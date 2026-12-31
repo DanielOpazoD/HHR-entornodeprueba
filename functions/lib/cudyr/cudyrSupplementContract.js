@@ -9,6 +9,33 @@ const digest = value =>
   createHash('sha256')
     .update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value))
     .digest('hex');
+
+/**
+ * Deterministic key-sorted JSON serializer so hashes remain identical before and after
+ * Firestore serializes map fields alphabetically.
+ */
+const canonicalJson = value => {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  const keys = Object.keys(value)
+    .filter(key => value[key] !== undefined)
+    .sort();
+  return (
+    '{' + keys.map(key => JSON.stringify(key) + ':' + canonicalJson(value[key])).join(',') + '}'
+  );
+};
+
+const canonicalDigest = value => digest(canonicalJson(value));
+
+const computeSupplementContentId = report => {
+  const semanticPatients = report.patients
+    .map(({ sourceRow: _row, ordinal: _ordinal, days, ...patient }) => ({
+      ...patient,
+      days: days.map(({ sourceDate, category, state }) => ({ sourceDate, category, state })),
+    }))
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
+  return digest([report.month, report.establishment, semanticPatients]);
+};
 const text = (value, max = 2000, required = false) => {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) invalid();
   return value;
@@ -148,13 +175,7 @@ const parseSupplementImport = data => {
   }
   const report = parseReport(data.report);
   verifySupplementBytes(bytes, report);
-  const semanticPatients = report.patients
-    .map(({ sourceRow: _row, ordinal: _ordinal, days, ...patient }) => ({
-      ...patient,
-      days: days.map(({ sourceDate, category, state }) => ({ sourceDate, category, state })),
-    }))
-    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
-  const contentId = digest([report.month, report.establishment, semanticPatients]);
+  const contentId = computeSupplementContentId(report);
   const fileHash = digest(bytes);
   const versionId = digest([contentId, fileHash, report, ...(capture ? [capture] : [])]);
   return {
@@ -175,6 +196,9 @@ module.exports = {
   verifySupplementBytes,
   parseSupplementImport,
   parseReport,
+  computeSupplementContentId,
+  canonicalJson,
+  canonicalDigest,
   monthValue,
   digest,
   invalid,

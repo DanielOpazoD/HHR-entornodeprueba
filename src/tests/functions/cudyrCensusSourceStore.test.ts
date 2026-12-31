@@ -5,7 +5,20 @@ const require = createRequire(import.meta.url);
 const {
   parseCensusSource,
   readCudyrCensusSources,
+  censusAttestationHash,
 } = require('../../../functions/lib/cudyr/cudyrCensusSourceStore.js');
+
+const sortObjectKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sortObjectKeys);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map(key => [key, sortObjectKeys((value as Record<string, unknown>)[key])])
+    );
+  }
+  return value;
+};
 const book = utils.book_new();
 utils.book_append_sheet(
   book,
@@ -102,6 +115,59 @@ describe('historical census archive boundary', () => {
     exists = true;
     report.source.patients[0].name = 'Tampered';
     await expect(readCudyrCensusSources(hospital, { month: '2026-08' })).rejects.toThrow();
+  });
+  it('skips raw binary re-parsing when canonical attestation matches (even with Firestore-sorted keys), while honoring verifyBytes', async () => {
+    const raw = input(),
+      parsed = parseCensusSource(raw);
+    const report = {
+      ...parsed,
+      date: parsed.source.date,
+      sourceHash: censusAttestationHash({
+        id: parsed.id,
+        date: parsed.source.date,
+        source: parsed.source,
+        fileHash: parsed.fileHash,
+        observedAt: parsed.observedAt,
+      }),
+      bytesVerified: true,
+      bytesVerifiedHash: parsed.fileHash,
+    };
+    let fileReads = 0;
+    const q = {
+      where: () => q,
+      orderBy: () => q,
+      limit: () => q,
+      get: async () => ({
+        size: 1,
+        docs: [{ data: () => sortObjectKeys(structuredClone(report)) }],
+      }),
+    };
+    const hospital = {
+      collection: (name: string) =>
+        name === 'cudyrCensusSources'
+          ? q
+          : name === 'cudyrSupplementFiles'
+            ? {
+                doc: () => ({
+                  get: async () => {
+                    fileReads += 1;
+                    return { exists: true, data: () => ({ base64: raw.base64 }) };
+                  },
+                }),
+              }
+            : {
+                doc: () => ({ get: async () => ({ exists: false, data: () => undefined }) }),
+              },
+    };
+    expect((await readCudyrCensusSources(hospital, { month: '2026-08' })).reports).toHaveLength(1);
+    expect(fileReads).toBe(0);
+    expect(
+      (await readCudyrCensusSources(hospital, { month: '2026-08', verifyBytes: true })).reports
+    ).toHaveLength(1);
+    expect(fileReads).toBe(1);
+    report.source.patients[0].name = 'Tampered';
+    await expect(readCudyrCensusSources(hospital, { month: '2026-08' })).rejects.toThrow();
+    expect(fileReads).toBe(1);
   });
   it('retains source and file identity without giving it a clinical episode', () => {
     const parsed = parseCensusSource(input());

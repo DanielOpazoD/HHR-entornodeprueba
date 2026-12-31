@@ -6,10 +6,23 @@ const require = createRequire(import.meta.url);
 const {
   readCudyrSupplements,
   readCudyrSupplementFile,
+  supplementAttestationHash,
 } = require('../../../functions/lib/cudyr/cudyrSupplementStore.js');
 const {
   parseSupplementImport,
 } = require('../../../functions/lib/cudyr/cudyrSupplementContract.js');
+
+const sortObjectKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sortObjectKeys);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map(key => [key, sortObjectKeys((value as Record<string, unknown>)[key])])
+    );
+  }
+  return value;
+};
 describe('documentary supplement boundary', () => {
   it('keeps the committed server parser equal to its shared source before deployment', () => {
     expect(() =>
@@ -76,6 +89,161 @@ describe('documentary supplement boundary', () => {
     await expect(
       readCudyrSupplementFile(originalHospital, { id: parsed.versionId })
     ).rejects.toThrow();
+  });
+  it('skips raw binary re-parsing when canonical attestation matches (even with Firestore-sorted keys), catches tampered report/contentId, and supports verifyBytes', async () => {
+    const capture = { source: 'extension_monthly_report', observedAt: '2026-11-02T18:00:00Z' };
+    const request = { ...supplementRequest(), capture };
+    const parsed = parseSupplementImport(request);
+    const report = {
+      id: parsed.versionId,
+      contentId: parsed.contentId,
+      month: parsed.report.month,
+      capture: parsed.capture,
+      report: structuredClone(parsed.report),
+      reportHash: supplementAttestationHash({
+        id: parsed.versionId,
+        contentId: parsed.contentId,
+        month: parsed.report.month,
+        fileSha256: parsed.fileHash,
+        capture: parsed.capture,
+        report: parsed.report,
+      }),
+      bytesVerified: true,
+      bytesVerifiedHash: parsed.fileHash,
+      file: { sha256: parsed.fileHash },
+    };
+    let fileReads = 0;
+    let metaMaskChecks = 0;
+    const query = {
+      where: () => query,
+      orderBy: () => query,
+      limit: () => query,
+      get: async () => ({
+        size: 1,
+        docs: [{ data: () => sortObjectKeys(structuredClone(report)) }],
+      }),
+    };
+    const hospital = {
+      firestore: {
+        getAll: async (...args: unknown[]) => {
+          const last = args.at(-1);
+          const hasMask = Boolean(last && typeof last === 'object' && 'fieldMask' in last);
+          const refs = hasMask ? args.slice(0, -1) : args;
+          if (hasMask) {
+            metaMaskChecks += 1;
+            return refs.map(() => ({
+              exists: true,
+              data: () => ({ sha256: parsed.fileHash }),
+            }));
+          }
+          return refs.map(() => ({ exists: false, data: () => undefined }));
+        },
+      },
+      collection: (name: string) =>
+        name === 'cudyrMonthlySupplements'
+          ? query
+          : name === 'cudyrSupplementFiles'
+            ? {
+                doc: () => ({
+                  get: async () => {
+                    fileReads += 1;
+                    return { exists: true, data: () => ({ base64: request.file.base64 }) };
+                  },
+                }),
+              }
+            : {
+                doc: () => ({
+                  get: async () => ({ exists: false, data: () => undefined }),
+                }),
+              },
+    };
+    const fast = await readCudyrSupplements(hospital, { month: '2026-10' });
+    expect(fast.reports[0].bytesVerified).toBe(true);
+    expect(fileReads).toBe(0);
+    expect(metaMaskChecks).toBe(1);
+
+    const audited = await readCudyrSupplements(hospital, { month: '2026-10', verifyBytes: true });
+    expect(audited.reports[0].bytesVerified).toBe(true);
+    expect(fileReads).toBe(1);
+
+    // Corrupted contentId, id, month, or removed contentId must fail immediately (never re-receipted).
+    for (const mutate of [
+      () => {
+        report.contentId = '0'.repeat(64);
+      },
+      () => {
+        delete (report as { contentId?: string }).contentId;
+      },
+      () => {
+        report.id = 'f'.repeat(64);
+      },
+      () => {
+        report.month = '2026-11';
+      },
+      () => {
+        report.capture = { ...report.capture!, observedAt: '2026-11-15T12:00:00Z' };
+      },
+    ]) {
+      const snapshot = structuredClone(report);
+      mutate();
+      await expect(readCudyrSupplements(hospital, { month: '2026-10' })).rejects.toThrow();
+      await expect(
+        readCudyrSupplements(hospital, { month: '2026-10', verifyBytes: true })
+      ).rejects.toThrow();
+      Object.assign(report, snapshot);
+    }
+
+    report.report.patients[0].days[0].category = 'A1';
+    report.report.patients[0].days[0].originalValue = 'A1';
+    await expect(readCudyrSupplements(hospital, { month: '2026-10' })).rejects.toThrow();
+  });
+  it('verifies legacy unattested reports once and reuses the side-collection receipt without mutating the archive doc', async () => {
+    const request = supplementRequest();
+    const parsed = parseSupplementImport(request);
+    const report = {
+      id: parsed.versionId,
+      report: structuredClone(parsed.report),
+      file: { sha256: parsed.fileHash },
+    };
+    let fileReads = 0;
+    const receipts = new Map<string, unknown>();
+    const query = {
+      where: () => query,
+      orderBy: () => query,
+      limit: () => query,
+      get: async () => ({ size: 1, docs: [{ data: () => structuredClone(report) }] }),
+    };
+    const hospital = {
+      collection: (name: string) => {
+        if (name === 'cudyrMonthlySupplements') return query;
+        if (name === 'cudyrSupplementFiles') {
+          return {
+            doc: () => ({
+              get: async () => {
+                fileReads += 1;
+                return { exists: true, data: () => ({ base64: request.file.base64 }) };
+              },
+            }),
+          };
+        }
+        return {
+          doc: (id: string) => ({
+            get: async () => ({
+              exists: receipts.has(id),
+              data: () => receipts.get(id),
+            }),
+            set: async (value: unknown) => {
+              receipts.set(id, value);
+            },
+          }),
+        };
+      },
+    };
+    await readCudyrSupplements(hospital, { month: '2026-10' });
+    expect(fileReads).toBe(1);
+    expect(receipts.size).toBe(1);
+    await readCudyrSupplements(hospital, { month: '2026-10' });
+    expect(fileReads).toBe(1);
   });
   it('preserves extension capture provenance separately from clinical completeness', () => {
     const capture = { source: 'extension_monthly_report', observedAt: '2026-08-01T18:00:00Z' };

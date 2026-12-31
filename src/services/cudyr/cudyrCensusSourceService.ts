@@ -8,24 +8,25 @@ import {
 } from '@/services/session/authoringSession';
 export const loadCudyrCensusSources = async (from: string, to: string, signal: AbortSignal) => {
   const guard = guardAuthoringSession({ signal });
-  const result: ArchivedCudyrCensus[] = [];
-  for (const month of supplementMonths(from, to)) {
-    const monthReports = await readAllCudyrPages<
-      ArchivedCudyrCensus,
-      { reports: ArchivedCudyrCensus[]; nextCursor: string | null }
-    >(
-      cursor =>
-        callCudyrFunction(
-          'readCudyrHistory',
-          { kind: 'daily-census-sources', month, ...(cursor ? { cursor } : {}) },
-          guard
-        ),
-      page => page.reports,
-      'Paginación censal incompleta.'
-    );
-    result.push(...monthReports);
-  }
-  return result;
+  const months = supplementMonths(from, to);
+  const perMonth = await Promise.all(
+    months.map(month =>
+      readAllCudyrPages<
+        ArchivedCudyrCensus,
+        { reports: ArchivedCudyrCensus[]; nextCursor: string | null }
+      >(
+        cursor =>
+          callCudyrFunction(
+            'readCudyrHistory',
+            { kind: 'daily-census-sources', month, ...(cursor ? { cursor } : {}) },
+            guard
+          ),
+        page => page.reports,
+        'Paginación censal incompleta.'
+      )
+    )
+  );
+  return perMonth.flat();
 };
 export const saveCudyrCensusSource = (
   source: CudyrCensusSource,

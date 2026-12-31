@@ -208,6 +208,11 @@ export const loadCudyrReport = async (
         : 'missing',
     });
   };
+  let supplements: Awaited<ReturnType<typeof loadCudyrSupplements>> = [];
+  let censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>> = [];
+  let reviews: Awaited<ReturnType<typeof loadCudyrVerifiedContexts>> = [];
+  const exclusionMonths = [...new Set(dates.map(date => date.slice(0, 7)))];
+  const nextDay = getNextDay(to);
   await Promise.all([
     (async () => {
       check();
@@ -263,6 +268,51 @@ export const loadCudyrReport = async (
         return { rows: page.captures, next: page.nextCursor };
       });
     }),
+    collect('Pendientes de este dispositivo', async () => {
+      check();
+      input.pending = await ports.readPending();
+    }),
+    collect('Exclusiones diarias', async () => {
+      check();
+      if (!ports.readExclusions) return;
+      const settled = await Promise.allSettled(
+        exclusionMonths.map(month => ports.readExclusions!(month, signal))
+      );
+      input.exclusions = [];
+      let firstError: unknown;
+      for (const outcome of settled) {
+        if (outcome.status === 'fulfilled') input.exclusions.push(...outcome.value);
+        else if (firstError === undefined) firstError = outcome.reason;
+      }
+      if (firstError !== undefined) throw firstError;
+    }),
+    collect('Informes mensuales Eloísa', async () => {
+      check();
+      if (ports.readSupplements)
+        supplements = await ports.readSupplements(
+          from,
+          nextDay,
+          signal || new AbortController().signal
+        );
+    }),
+    collect('Censo histórico Eloísa', async () => {
+      check();
+      if (ports.readCensusSources)
+        censusSources = await ports.readCensusSources(
+          from,
+          nextDay,
+          signal || new AbortController().signal
+        );
+    }),
+    collect('Conciliaciones documentales', async () => {
+      check();
+      if (ports.readVerifiedContexts)
+        reviews = await ports.readVerifiedContexts(
+          from,
+          to,
+          signal || new AbortController().signal
+        );
+    }),
   ]);
   const episodes = [
     ...new Set(
@@ -273,33 +323,56 @@ export const loadCudyrReport = async (
       ].filter((id): id is string => Boolean(id))
     ),
   ];
+  const episodeBatches: string[][] = [];
   for (let index = 0; index < episodes.length; index += 30) {
-    const clinicalEpisodeIds = episodes.slice(index, index + 30);
-    await Promise.all([
-      collect('Contexto histórico de camas', async () => {
-        const receipts = await pages(async (cursor?: CudyrHistoryCursor) => {
-          const page = await ports.readEpisodeCaptures({
-            kind: 'episode-captures',
-            clinicalEpisodeIds,
-            limit: 100,
-            ...(cursor ? { cursor } : {}),
+    episodeBatches.push(episodes.slice(index, index + 30));
+  }
+  const EPISODE_BATCH_CONCURRENCY = 3;
+  const batchCaptures: Array<typeof input.captures> = new Array(episodeBatches.length);
+  const batchCorrections: Array<typeof input.corrections> = new Array(episodeBatches.length);
+  let nextBatchIndex = 0;
+  const runEpisodeBatchWorker = async (): Promise<void> => {
+    while (nextBatchIndex < episodeBatches.length) {
+      const batchIndex = nextBatchIndex++;
+      const clinicalEpisodeIds = episodeBatches[batchIndex];
+      if (!clinicalEpisodeIds) continue;
+      await Promise.all([
+        collect('Contexto histórico de camas', async () => {
+          batchCaptures[batchIndex] = await pages(async (cursor?: CudyrHistoryCursor) => {
+            const page = await ports.readEpisodeCaptures({
+              kind: 'episode-captures',
+              clinicalEpisodeIds,
+              limit: 100,
+              ...(cursor ? { cursor } : {}),
+            });
+            return { rows: page.captures, next: page.nextCursor };
           });
-          return { rows: page.captures, next: page.nextCursor };
-        });
-        input.captures = [
-          ...new Map([...input.captures, ...receipts].map(item => [item.id, item])).values(),
-        ];
-      }),
-      collect('Altas reales verificadas', async () => {
-        check();
-        const page = await ports.readDischarges({
-          kind: 'discharge-corrections',
-          clinicalEpisodeIds,
-        });
-        check();
-        input.corrections.push(...page.corrections);
-      }),
-    ]);
+        }),
+        collect('Altas reales verificadas', async () => {
+          check();
+          const page = await ports.readDischarges({
+            kind: 'discharge-corrections',
+            clinicalEpisodeIds,
+          });
+          check();
+          batchCorrections[batchIndex] = page.corrections;
+        }),
+      ]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(EPISODE_BATCH_CONCURRENCY, episodeBatches.length) }, () =>
+      runEpisodeBatchWorker()
+    )
+  );
+  const captureMap = new Map(input.captures.map(item => [item.id, item]));
+  for (const receipts of batchCaptures) {
+    if (!receipts?.length) continue;
+    for (const receipt of receipts) captureMap.set(receipt.id, receipt);
+  }
+  input.captures = [...captureMap.values()];
+  for (const corrections of batchCorrections) {
+    if (corrections?.length) input.corrections.push(...corrections);
   }
   // Audit is fetched only for episodes that have a correction, including withdrawn dates.
   // Run with bounded concurrency (4) while preserving deterministic correction order.
@@ -332,44 +405,6 @@ export const loadCudyrReport = async (
   for (const entries of auditChunks) {
     if (entries?.length) input.dischargeAudit.push(...entries);
   }
-  let supplements: Awaited<ReturnType<typeof loadCudyrSupplements>> = [];
-  let censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>> = [];
-  let reviews: Awaited<ReturnType<typeof loadCudyrVerifiedContexts>> = [];
-  await Promise.all([
-    collect('Pendientes de este dispositivo', async () => {
-      input.pending = await ports.readPending();
-    }),
-    collect('Exclusiones diarias', async () => {
-      if (!ports.readExclusions) return;
-      input.exclusions = [];
-      for (const month of new Set(dates.map(date => date.slice(0, 7))))
-        input.exclusions.push(...(await ports.readExclusions(month, signal)));
-    }),
-    collect('Informes mensuales Eloísa', async () => {
-      if (ports.readSupplements)
-        supplements = await ports.readSupplements(
-          from,
-          getNextDay(to),
-          signal || new AbortController().signal
-        );
-    }),
-    collect('Censo histórico Eloísa', async () => {
-      if (ports.readCensusSources)
-        censusSources = await ports.readCensusSources(
-          from,
-          getNextDay(to),
-          signal || new AbortController().signal
-        );
-    }),
-    collect('Conciliaciones documentales', async () => {
-      if (ports.readVerifiedContexts)
-        reviews = await ports.readVerifiedContexts(
-          from,
-          to,
-          signal || new AbortController().signal
-        );
-    }),
-  ]);
   check();
   input.generatedAt = new Date().toISOString();
   const reconstructedDays = new Set(
