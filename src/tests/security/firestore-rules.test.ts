@@ -15,6 +15,7 @@ import { registerNurseTemplatesRules } from './firestoreRulesNurseTemplates';
 import { registerSyncIncidentsRules } from './firestoreRulesSyncIncidents';
 import { registerClinicalLibraryVisibilityRules } from './firestoreRulesClinicalLibraryVisibility';
 import { registerTransferPaperworkRules } from './firestoreRulesTransferPaperwork';
+import { registerEloisaExtensionPolicyRules } from './firestoreRulesEloisaExtensionPolicy';
 
 registerFirestoreRulesSuite(harness => {
   it('reserva el resumen de laboratorio al servidor incluso para cuentas clínicas', async () => {
@@ -38,5 +39,6 @@ registerFirestoreRulesSuite(harness => {
   registerSyncIncidentsRules(harness);
   registerClinicalLibraryVisibilityRules(harness);
   registerTransferPaperworkRules(harness);
+  registerEloisaExtensionPolicyRules(harness);
   registerFirestoreRulesTemporalBoundaries();
 });

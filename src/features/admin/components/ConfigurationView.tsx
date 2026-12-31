@@ -1,5 +1,13 @@
 import React, { Suspense, useRef } from 'react';
-import { Bot, Files, QrCode, Settings2, SlidersHorizontal, Stethoscope } from 'lucide-react';
+import {
+  Bot,
+  Files,
+  Puzzle,
+  QrCode,
+  Settings2,
+  SlidersHorizontal,
+  Stethoscope,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
@@ -12,6 +20,12 @@ import { VitalSignsVisualRangesSettings } from './VitalSignsVisualRangesSettings
 import { CensusNursingScalesSetting } from './CensusNursingScalesSetting';
 import { canAccessAppModuleRoute, isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { isTransferPaperworkEnabled, TransferPaperworkSettingsPanel } from '@/features/census';
+
+const EloisaExtensionPolicyPanel = React.lazy(() =>
+  import('./EloisaExtensionPolicyPanel').then(mod => ({
+    default: mod.EloisaExtensionPolicyPanel,
+  }))
+);
 
 interface ConfigurationViewProps {
   /** Optional embedded content for Recetas (QR/PIN), injected from app-shell to preserve feature boundaries. */
@@ -157,6 +171,24 @@ export const ConfigurationView: React.FC<ConfigurationViewProps> = ({
           icon: Bot,
           content: <ClinicalAIProviderRoutingPanel />,
         },
+        ...(isAdminAppRole(role)
+          ? [
+              {
+                id: 'ELOISA_EXTENSION',
+                label: 'Extensión Eloísa',
+                icon: Puzzle,
+                content: (
+                  <Suspense
+                    fallback={
+                      <p className="p-4 text-xs text-slate-500">Cargando política de extensión…</p>
+                    }
+                  >
+                    <EloisaExtensionPolicyPanel />
+                  </Suspense>
+                ),
+              },
+            ]
+          : []),
       ]}
     />
   );

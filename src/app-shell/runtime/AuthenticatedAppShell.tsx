@@ -24,6 +24,7 @@ import type { AuthContextType } from '@/context/AuthContext';
 import type { UseDateNavigationReturn } from '@/hooks/useDateNavigation';
 import { DeferredSystemHealthReporter } from '@/app-shell/runtime/DeferredSystemHealthReporter';
 import { useClinicalChecklistBridge } from './useClinicalChecklistBridge';
+import { useEloisaExtensionPolicyBridge } from './useEloisaExtensionPolicyBridge';
 import { useAuthenticatedAppRuntime } from '@/app-shell/runtime/useAuthenticatedAppRuntime';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { markPerf } from '@/shared/runtime/perfAudit';
@@ -95,6 +96,7 @@ const AuthenticatedAppShellInner = ({ auth, dateNav }: AuthenticatedAppShellProp
   const overlayViews = React.useMemo(() => ({ ...tools.views, ReminderModal }), [tools]);
   useStalenessGuard();
   useClinicalChecklistBridge(auth);
+  useEloisaExtensionPolicyBridge(auth);
   const { dailyRecordHook, censusContextValue, censusEmailBridge, ui } = useAuthenticatedAppRuntime(
     { auth, dateNav }
   );

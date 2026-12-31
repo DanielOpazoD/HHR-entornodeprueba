@@ -2,6 +2,7 @@
 // New commands must be reviewed here and in the extension's worker independently.
 const allowed = new Set([
   'HHR_RAYEN_EXTENSION_HEALTH_REQUEST',
+  'HHR_RAYEN_EXTENSION_POLICY_SYNC',
   // eslint-disable-next-line no-restricted-syntax -- Outbound permission only. Session observers use onSessionChange.
   'HHR_RAYEN_SESSION_CHANGED',
   'HHR_RAYEN_CONNECTION_REPAIR_REQUEST',
