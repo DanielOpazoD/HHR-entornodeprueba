@@ -158,9 +158,24 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
         save();
         return;
       }
-      // A larger monthly range supersedes its cached prefixes.
-      for (const [id, existing] of reports)
-        if (existing.from === report.from && existing.to <= report.to) reports.delete(id);
+      // A larger monthly range supersedes its cached prefixes, and a newer prefix invalidates
+      // any older superset covering the same month (e.g. recovery 01..29 after cached 01..30).
+      const incomingAt = Date.parse(report.loadedAt || report.generatedAt || '');
+      for (const [id, existing] of reports) {
+        if (existing.from !== report.from) continue;
+        if (existing.to <= report.to) {
+          reports.delete(id);
+        } else {
+          const existingAt = Date.parse(existing.loadedAt || existing.generatedAt || '');
+          if (
+            !Number.isFinite(existingAt) ||
+            !Number.isFinite(incomingAt) ||
+            existingAt <= incomingAt
+          ) {
+            reports.set(id, { ...existing, cacheVerificationRequired: true });
+          }
+        }
+      }
       reports.set(key(report.from, report.to), { ...report, cacheVerificationRequired: false });
       while (reports.size > 12) reports.delete(reports.keys().next().value!);
       save();

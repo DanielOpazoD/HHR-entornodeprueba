@@ -141,9 +141,33 @@ describe('passive monthly supplement archive', () => {
       { limit: 100 },
       { cursor: 'bad' },
       { month: '2026-13' },
+      { verifyBytes: 'yes' },
     ])
       await expect(
         fns.readCudyrHistorySantiago.run({ data: { ...query, ...invalid }, ...context })
       ).rejects.toMatchObject({ code: 'invalid-argument' });
+    // Legacy documents without write-time attestation are verified once and receive a side-collection
+    // receipt without changing the immutable supplement document's updateTime.
+    const legacyDocRef = db.doc(hospital + '/cudyrMonthlySupplements/' + first.reports[0].id);
+    const {
+      bytesVerified: _bv,
+      bytesVerifiedHash: _bvh,
+      reportHash: _rh,
+      ...legacyPayload
+    } = (await legacyDocRef.get()).data()!;
+    await legacyDocRef.set(legacyPayload);
+    const beforeUpdateTime = (await legacyDocRef.get()).updateTime;
+    const verifiedLegacy = await fns.readCudyrHistorySantiago.run({
+      data: { kind: 'monthly-supplements', month: '2026-10', limit: 25 },
+      ...context,
+    });
+    expect(
+      verifiedLegacy.reports.every((item: { bytesVerified?: boolean }) => item.bytesVerified)
+    ).toBe(true);
+    expect((await legacyDocRef.get()).updateTime?.isEqual(beforeUpdateTime!)).toBe(true);
+    expect(
+      (await db.doc(hospital + '/cudyrSourceVerifications/supplement_' + first.reports[0].id).get())
+        .exists
+    ).toBe(true);
   });
 });

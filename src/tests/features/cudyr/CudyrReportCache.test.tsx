@@ -537,3 +537,127 @@ it('does not promote the display copy to last-good data when a census revision r
   expect(result.current.data).toBeNull();
   expect(result.current.busy).toBe(false);
 });
+
+it('does not abort and restart an in-flight load when daily record bootstrap resolves the first revision', async () => {
+  admitSyntheticSession('bootstrap-no-abort', 'a');
+  let finish!: (value: ReturnType<typeof dataset>) => void;
+  let aborted = false;
+  const loader = vi.fn().mockImplementation(
+    (_from: string, _to: string, signal?: AbortSignal) =>
+      new Promise(resolve => {
+        signal?.addEventListener('abort', () => {
+          aborted = true;
+        });
+        finish = resolve;
+      })
+  );
+  const { result, rerender } = renderHook(
+    ({ date, version }) => useCudyrReport(date, loader, { date, version }),
+    { initialProps: { date: '2026-10-15', version: '' } }
+  );
+  expect(loader).toHaveBeenCalledTimes(1);
+  rerender({ date: '2026-10-15', version: 'present:2026-10-15T12:00:00Z::' });
+  expect(aborted).toBe(false);
+  expect(loader).toHaveBeenCalledTimes(1);
+  await act(async () =>
+    finish(dataset('2026-10-01', '2026-10-15', 'present:2026-10-15T12:00:00Z::'))
+  );
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.to).toBe('2026-10-15');
+});
+
+it('invalidates an older superset cache entry when a newer prefix is stored after recovery', async () => {
+  admitSyntheticSession('prefix-invalidates-superset', 'a');
+  const { cudyrReportCache } = await import('@/services/cudyr/cudyrReportCache');
+  const owner = {};
+  const store = cudyrReportCache(owner, 'prefix-invalidates-superset', false);
+  store.put({
+    ...dataset('2026-10-01', '2026-10-30', 'before'),
+    loadedAt: '2026-10-30T10:00:00.000Z',
+  });
+  store.put({
+    ...dataset('2026-10-01', '2026-10-29', 'recovered'),
+    loadedAt: '2026-10-30T10:01:00.000Z',
+  });
+  expect(store.get('2026-10-01', '2026-10-30')?.cacheVerificationRequired).toBe(true);
+  expect(store.get('2026-10-01', '2026-10-29')?.cacheVerificationRequired).toBe(false);
+});
+
+it('reloads when a newer live revision arrives during the first in-flight read and returns stale coverage', async () => {
+  admitSyntheticSession('first-revision-race', 'a');
+  let finishFirst!: (value: ReturnType<typeof dataset>) => void;
+  const loader = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          finishFirst = resolve;
+        })
+    )
+    .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-15', 'v2'));
+  const { result, rerender } = renderHook(
+    ({ date, version }) => useCudyrReport(date, loader, { date, version }),
+    { initialProps: { date: '2026-10-15', version: '' } }
+  );
+  rerender({ date: '2026-10-15', version: 'v2' });
+  expect(loader).toHaveBeenCalledTimes(1);
+  await act(async () => finishFirst(dataset('2026-10-01', '2026-10-15', 'v1')));
+  await waitFor(() => expect(loader).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.busy).toBe(false));
+  expect(result.current.data?.coverage[0].recordVersion).toBe('v2');
+});
+
+it('restarts cleanly under React StrictMode double-effect invocation with a fresh cache', async () => {
+  const { StrictMode, createElement } = await import('react');
+  admitSyntheticSession('strict-mode-replay', 'a');
+  const loader = vi.fn().mockImplementation(async (from: string, to: string) => dataset(from, to));
+  const first = renderHook(() => useCudyrReport('2026-10-15', loader));
+  await waitFor(() => expect(first.result.current.busy).toBe(false));
+  first.unmount();
+
+  const second = renderHook(() => useCudyrReport('2026-10-15', loader), {
+    wrapper: ({ children }) => createElement(StrictMode, null, children),
+  });
+  await waitFor(() => expect(second.result.current.busy).toBe(false));
+  expect(second.result.current.data?.to).toBe('2026-10-15');
+  second.unmount();
+});
+
+it('forces indicator re-verification when an overlapping superset cache entry is invalidated', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-10-30T15:00:00Z'));
+    admitSyntheticSession('indicator-invalidated-superset', 'a');
+    const { cudyrReportCache } = await import('@/services/cudyr/cudyrReportCache');
+    const { authoringSessionScope } = await import('@/services/session/authoringSession');
+    const loader = vi
+      .fn()
+      .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-30', 'before'))
+      .mockResolvedValueOnce(dataset('2026-10-01', '2026-10-30', 'after'));
+    const store = cudyrReportCache(loader, authoringSessionScope(), false);
+    const first = renderHook(() =>
+      useCudyrReport('2026-10-30', loader, undefined, false, {
+        day: '2026-10-30',
+        firstSyncAt: '',
+      })
+    );
+    await act(async () => {});
+    first.unmount();
+    store.put({
+      ...dataset('2026-10-01', '2026-10-29', 'recovered'),
+      loadedAt: '2026-10-30T15:01:00.000Z',
+    });
+    const second = renderHook(() =>
+      useCudyrReport('2026-10-30', loader, undefined, false, {
+        day: '2026-10-30',
+        firstSyncAt: '',
+      })
+    );
+    await act(async () => {});
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(second.result.current.data?.coverage[0].recordVersion).toBe('after');
+    second.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});

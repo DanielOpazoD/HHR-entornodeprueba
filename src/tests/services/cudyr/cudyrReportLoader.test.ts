@@ -78,10 +78,22 @@ describe('persisted-only report loader', () => {
     expect(result.remainingDays).toEqual(['2026-10-01']);
   });
 
-  it('reads decisions for each month and marks failed exclusion reads as incomplete', async () => {
+  it('reads decisions for each month, preserves successful months and marks failed exclusion reads as incomplete', async () => {
+    const septemberExclusion = {
+      id: 'sep-excl',
+      date: '2026-09-30',
+      clinicalEpisodeId: 'synthetic-episode',
+      revision: 1,
+      operationId: '00000000-0000-4000-8000-000000000001',
+      reason: 'cma' as const,
+      note: 'Modalidad verificada.',
+      source: 'manual' as const,
+      updatedAt: '2026-10-02T12:00:00Z',
+      updatedBy: { uid: 'u', name: 'Revisora', email: 'r@example.com', role: 'nurse_hospital' },
+    };
     const readExclusions = vi
       .fn()
-      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([septemberExclusion])
       .mockRejectedValueOnce(new Error('unavailable'));
     const result = await loadCudyrReport('2026-09-30', '2026-10-02', undefined, {
       ...ports(),
@@ -89,6 +101,8 @@ describe('persisted-only report loader', () => {
     });
     expect(readExclusions.mock.calls.map(call => call[0])).toEqual(['2026-09', '2026-10']);
     expect(result.readIncomplete).toBe(true);
+    expect(result.exclusions).toEqual([septemberExclusion]);
+    expect(result.rows.find(row => row.date === '2026-09-30')?.eligibility).toBe('no_elegible');
     expect(result.issues).toContain(
       'Exclusiones diarias: lectura incompleta. Vuelva a cargar el período.'
     );
@@ -254,7 +268,13 @@ describe('persisted-only report loader', () => {
 });
 
 it('starts independent persisted reads together while waiting for all evidence before projecting', async () => {
-  const p = ports();
+  const p = {
+    ...ports(),
+    readExclusions: vi.fn().mockResolvedValue([]),
+    readSupplements: vi.fn().mockResolvedValue([]),
+    readCensusSources: vi.fn().mockResolvedValue([]),
+    readVerifiedContexts: vi.fn().mockResolvedValue([]),
+  };
   let release!: () => void;
   const pending = new Promise<void>(resolve => {
     release = resolve;
@@ -266,6 +286,11 @@ it('starts independent persisted reads together while waiting for all evidence b
   const loading = loadCudyrReport('2026-10-02', '2026-10-02', undefined, p);
   await vi.waitFor(() => expect(p.readCaptures).toHaveBeenCalledTimes(1));
   expect(p.readRecord).toHaveBeenCalledTimes(1);
+  expect(p.readPending).toHaveBeenCalledTimes(1);
+  expect(p.readExclusions).toHaveBeenCalledTimes(1);
+  expect(p.readSupplements).toHaveBeenCalledTimes(1);
+  expect(p.readCensusSources).toHaveBeenCalledTimes(1);
+  expect(p.readVerifiedContexts).toHaveBeenCalledTimes(1);
   expect(p.readEpisodeCaptures).not.toHaveBeenCalled();
   release();
   const result = await loading;

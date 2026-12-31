@@ -10,7 +10,11 @@ import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 
 const dailyReadIsFresh = (
   report:
-    | (CudyrReportDataset & { readStartedAt?: string; indicatorSyncAt?: string })
+    | (CudyrReportDataset & {
+        readStartedAt?: string;
+        indicatorSyncAt?: string;
+        cacheVerificationRequired?: boolean;
+      })
     | null
     | undefined,
   day: string,
@@ -21,6 +25,7 @@ const dailyReadIsFresh = (
   );
   return Boolean(
     day &&
+    !report?.cacheVerificationRequired &&
     Number.isFinite(startedAt) &&
     getClinicalCalendarDateISO(new Date(startedAt)) === day &&
     (!firstSyncAt ||
@@ -49,6 +54,7 @@ export const useCudyrReport = (
   const [busy, setBusy] = useState(() => !dailyReadIsFresh(held.data, dailyDay, firstSyncAt));
   const [error, setError] = useState('');
   const active = useRef<AbortController | null>(null);
+  const inFlight = useRef(false);
   const visibleData = useRef(data);
   useLayoutEffect(() => {
     visibleData.current = data;
@@ -78,18 +84,20 @@ export const useCudyrReport = (
         !reuse ||
         !cached ||
         (dailyDay
-          ? !dailyReadIsFresh(cached, dailyDay, firstSyncAt)
+          ? cached.cacheVerificationRequired || !dailyReadIsFresh(cached, dailyDay, firstSyncAt)
           : !mountedRead.current ||
             cached.cacheVerificationRequired ||
             Date.now() - loadedAt >= 120_000);
       mountedRead.current = true;
       if (!mustVerify) {
+        if (active.current === request) inFlight.current = false;
         recordCudyrOperation('cudyr_report_reuse', startedAt, 'success', {
           rowCount: cached?.rows.length,
         });
         setBusy(false);
         return;
       }
+      inFlight.current = true;
       setBusy(true);
       let authoritativeFinished = false;
       if (!lastGood && scope && loader === loadCudyrReport) {
@@ -110,27 +118,49 @@ export const useCudyrReport = (
           });
       }
       try {
-        const readStartedAt = new Date().toISOString();
-        const loaded = await loader(from, to, request.signal);
-        const result = {
-          ...loaded,
-          readStartedAt,
-          // The completed sync was already observed before this request began.
-          // This proves ordering even when the clock serializes both times equally.
-          indicatorSyncAt: dailyDay ? firstSyncAt : undefined,
-          loadedAt: new Date().toISOString(),
-        };
-        if (
-          !request.signal.aborted &&
-          active.current === request &&
-          authoringSessionScope() === scope
-        ) {
-          authoritativeFinished = true;
-          if (scope) {
-            if (cudyrReportReadIncomplete(result)) store.requireVerification();
-            store.put(result);
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const readStartedAt = new Date().toISOString();
+          const revisionAtStart = revisions.current.get(to);
+          const loaded = await loader(from, to, request.signal);
+          const result = {
+            ...loaded,
+            readStartedAt,
+            // The completed sync was already observed before this request began.
+            // This proves ordering even when the clock serializes both times equally.
+            indicatorSyncAt: dailyDay ? firstSyncAt : undefined,
+            loadedAt: new Date().toISOString(),
+          };
+          if (
+            request.signal.aborted ||
+            active.current !== request ||
+            authoringSessionScope() !== scope
+          ) {
+            return;
           }
           const incomplete = cudyrReportReadIncomplete(result);
+          // Guard against the first-revision race: if a newer live census revision arrived
+          // while this read was in flight, never certify stale coverage as verified/exportable.
+          const latestObservedRevision = revisions.current.get(to);
+          const returnedRevision = result.coverage.find(day => day.date === to)?.recordVersion;
+          const supersededByLiveRevision =
+            attempt === 0 &&
+            !incomplete &&
+            !result.officialSnapshot &&
+            Boolean(
+              latestObservedRevision &&
+              latestObservedRevision !== revisionAtStart &&
+              returnedRevision &&
+              returnedRevision !== latestObservedRevision
+            );
+          if (supersededByLiveRevision) {
+            if (scope) store.requireVerification();
+            continue;
+          }
+          authoritativeFinished = true;
+          if (scope) {
+            if (incomplete) store.requireVerification();
+            store.put(result);
+          }
           recordCudyrOperation('cudyr_report_read', startedAt, incomplete ? 'partial' : 'success', {
             rowCount: result.rows.length,
           });
@@ -148,6 +178,7 @@ export const useCudyrReport = (
                 /* A read-view cache failure cannot invalidate clinical reads. */
               });
           }
+          return;
         }
       } catch (caught) {
         if (
@@ -162,7 +193,9 @@ export const useCudyrReport = (
         }
       } finally {
         authoritativeFinished = true;
-        if (!request.signal.aborted && active.current === request) setBusy(false);
+        const isCurrent = active.current === request;
+        if (isCurrent) inFlight.current = false;
+        if (!request.signal.aborted && isCurrent) setBusy(false);
       }
     },
     [loader, scope, dailyDay, firstSyncAt]
@@ -173,8 +206,18 @@ export const useCudyrReport = (
   }, [scope, loader]);
   const revisionDate = revision?.date || '';
   const revisionVersion = revision?.version || '';
+  const lastLoadKey = useRef<{
+    from: string;
+    to: string;
+    scope: string;
+    loader: typeof loadCudyrReport;
+    load: typeof load;
+  } | null>(null);
   useEffect(() => {
+    const from = initialDate.slice(0, 7) + '-01';
+    const to = initialDate;
     const store = cudyrReportCache(loader, scope, Boolean(scope) && loader === loadCudyrReport);
+    let revisionChanged = false;
     if (revisionDate && revisionVersion) {
       const previous = revisions.current.get(revisionDate);
       // Approved months freeze the repaired census. Their documentary revisions
@@ -184,14 +227,39 @@ export const useCudyrReport = (
         !official &&
         ((previous !== undefined && previous !== revisionVersion) ||
           store.hasDifferentRevision(revisionDate, revisionVersion))
-      )
+      ) {
         store.requireVerification();
+        revisionChanged = true;
+      }
       revisions.current.set(revisionDate, revisionVersion);
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the cached copy decides at once whether this read must verify
-    void load(initialDate.slice(0, 7) + '-01', initialDate, true);
-    return () => active.current?.abort();
+    const prev = lastLoadKey.current;
+    const rangeChanged =
+      !prev ||
+      prev.from !== from ||
+      prev.to !== to ||
+      prev.scope !== scope ||
+      prev.loader !== loader ||
+      prev.load !== load;
+    // Do not abort and restart an identical in-flight read when DailyRecordContext finishes
+    // bootstrapping the newly selected day without a conflicting revision.
+    const cached = scope ? store.get(from, to) : undefined;
+    const loadedAt = Date.parse(cached?.loadedAt || cached?.generatedAt || '');
+    const cacheExpired =
+      !inFlight.current &&
+      Boolean(!cached || cached.cacheVerificationRequired || Date.now() - loadedAt >= 120_000);
+    if (rangeChanged || revisionChanged || cacheExpired) {
+      lastLoadKey.current = { from, to, scope, loader, load };
+      void load(from, to, true);
+    }
   }, [initialDate, load, revisionDate, revisionVersion, loader, scope]);
+  useEffect(() => {
+    return () => {
+      active.current?.abort();
+      inFlight.current = false;
+      lastLoadKey.current = null;
+    };
+  }, [scope, loader]);
   // A deadline changes what the server can verify, so refresh the report once at each closure.
   const generatedAt = data?.generatedAt;
   const from = data?.from;

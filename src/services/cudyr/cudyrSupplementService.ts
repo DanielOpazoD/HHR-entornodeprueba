@@ -49,23 +49,33 @@ export const supplementMonths = (from: string, to: string) => {
 };
 export const loadCudyrSupplements = async (from: string, to: string, signal: AbortSignal) => {
   const guard = guardAuthoringSession({ signal });
-  const reports: ArchivedCudyrSupplement[] = [];
-  for (const month of supplementMonths(from, to)) {
-    let cursor: string | null = null;
-    const seen = new Set<string>();
-    do {
-      const result: { reports: ArchivedCudyrSupplement[]; nextCursor: string | null } =
-        await callCudyrFunction(
-          'readCudyrHistory',
-          { kind: 'monthly-supplements', month, limit: 5, ...(cursor ? { cursor } : {}) },
-          guard
-        );
-      reports.push(...result.reports);
-      cursor = result.nextCursor;
-      if (cursor && seen.has(cursor))
-        throw new Error('La lectura del archivo no avanzó. Vuelva a consultar.');
-      if (cursor) seen.add(cursor);
-    } while (cursor);
-  }
-  return reports;
+  const months = supplementMonths(from, to);
+  const perMonth = await Promise.all(
+    months.map(async month => {
+      const monthReports: ArchivedCudyrSupplement[] = [];
+      let cursor: string | null = null;
+      const seen = new Set<string>();
+      do {
+        // Omit `limit` so the server applies its current default page size (25), staying
+        // compatible with earlier deployments that rejected explicit limits above 5.
+        const result: { reports: ArchivedCudyrSupplement[]; nextCursor: string | null } =
+          await callCudyrFunction(
+            'readCudyrHistory',
+            {
+              kind: 'monthly-supplements',
+              month,
+              ...(cursor ? { cursor } : {}),
+            },
+            guard
+          );
+        monthReports.push(...result.reports);
+        cursor = result.nextCursor;
+        if (cursor && seen.has(cursor))
+          throw new Error('La lectura del archivo no avanzó. Vuelva a consultar.');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      return monthReports;
+    })
+  );
+  return perMonth.flat();
 };
