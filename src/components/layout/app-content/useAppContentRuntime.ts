@@ -16,17 +16,13 @@ import {
   resolveSpecialistCensusAccessProfile,
   type SpecialistCapabilities,
 } from '@/shared/access/specialistAccessPolicy';
-import {
-  canTriggerCensusExports,
-  canVerifyPassiveBackupForRole,
-} from '@/shared/access/operationalAccessPolicy';
+import { canTriggerCensusExports } from '@/shared/access/operationalAccessPolicy';
 
 export interface AppContentRuntime extends CensusContextType {
   auth: AuthContextType;
   specialistCapabilities: SpecialistCapabilities;
   censusAccessProfile: ReturnType<typeof resolveSpecialistCensusAccessProfile>;
   canUseCensusExports: boolean;
-  canVerifyArchiveStatus: boolean;
   exportManager: UseExportManagerReturn;
   handleExportExcel: () => Promise<void>;
 }
@@ -35,14 +31,9 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 interface UseAppContentRuntimeParams {
   ui: UseUIStateReturn;
-  /** Defers passive backup archive verification (Storage SDK + probe) until critical startup reads settle. */
-  canVerifyArchiveStatusReady?: boolean;
 }
 
-export const useAppContentRuntime = ({
-  ui,
-  canVerifyArchiveStatusReady = true,
-}: UseAppContentRuntimeParams): AppContentRuntime => {
+export const useAppContentRuntime = ({ ui }: UseAppContentRuntimeParams): AppContentRuntime => {
   const { dateNav, censusEmail, fileOps, nurseSignature } = useCensusContext();
   const readRecordFromContext = useDailyRecordRecordReader();
   const readSyncState = useDailyRecordSyncStateReader();
@@ -62,10 +53,6 @@ export const useAppContentRuntime = ({
     role: auth.role,
     accessProfile: censusAccessProfile,
   });
-  const canVerifyArchiveStatus =
-    canVerifyArchiveStatusReady &&
-    auth.remoteSyncStatus === 'ready' &&
-    canVerifyPassiveBackupForRole(auth.role, ui.currentModule);
   const flushBeforeExport = React.useCallback(async () => {
     const activeElement = document.activeElement;
     if (activeElement instanceof HTMLElement) {
@@ -103,11 +90,11 @@ export const useAppContentRuntime = ({
     flushBeforeExport,
   };
   const exportManager = useExportManager({
-    ...exportDate,
+    currentDateString,
     record: null,
     currentModule: ui.currentModule,
     selectedShift: ui.selectedShift,
-    canVerifyArchiveStatus,
+    flushBeforeExport,
     getStableRecordForExport: readRecord,
   });
   const handleExportExcel = useCensusMasterExcelExport({ ...exportDate, readRecord });
@@ -122,14 +109,12 @@ export const useAppContentRuntime = ({
       specialistCapabilities,
       censusAccessProfile,
       canUseCensusExports,
-      canVerifyArchiveStatus,
       exportManager,
       handleExportExcel,
     }),
     [
       auth,
       canUseCensusExports,
-      canVerifyArchiveStatus,
       censusAccessProfile,
       censusEmail,
       dateNav,

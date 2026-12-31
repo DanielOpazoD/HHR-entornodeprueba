@@ -187,11 +187,8 @@ describe('useAppContentRuntime', () => {
     vi.mocked(useAuth).mockReturnValue(createAuthStub());
 
     vi.mocked(useExportManager).mockReturnValue({
-      isArchived: false,
-      isBackingUp: false,
       handleExportPDF: vi.fn(),
-      handleBackupExcel: vi.fn(),
-      handleBackupHandoff: vi.fn(),
+      prepareBeforeEmail: vi.fn().mockResolvedValue(true),
     });
   });
 
@@ -218,14 +215,13 @@ describe('useAppContentRuntime', () => {
     document.body.removeChild(input);
   });
 
-  it('resolves export permissions and passes archive verification into useExportManager', () => {
+  it('wires export readiness into useExportManager without cloud archive probes', () => {
     renderHook(() => useAppContentRuntime({ ui }));
 
     expect(useExportManager).toHaveBeenCalledWith(
       expect.objectContaining({
         currentModule: 'CENSUS',
         selectedShift: 'day',
-        canVerifyArchiveStatus: true,
         flushBeforeExport: expect.any(Function),
       })
     );
@@ -253,43 +249,6 @@ describe('useAppContentRuntime', () => {
 
     expect(firstGetter).toBe(secondGetter);
     expect(secondGetter?.()).toBe(secondRecord);
-  });
-
-  it('disables passive archive verification while the authenticated runtime is local-only', () => {
-    vi.mocked(useAuth).mockReturnValue(createAuthStub({ remoteSyncStatus: 'local_only' }));
-
-    const { result } = renderHook(() => useAppContentRuntime({ ui }));
-
-    expect(result.current.canVerifyArchiveStatus).toBe(false);
-    expect(useExportManager).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canVerifyArchiveStatus: false,
-      })
-    );
-  });
-
-  it('defers passive archive verification until canVerifyArchiveStatusReady unlocks', () => {
-    const { result, rerender } = renderHook(
-      ({ ready }: { ready: boolean }) =>
-        useAppContentRuntime({ ui, canVerifyArchiveStatusReady: ready }),
-      { initialProps: { ready: false } }
-    );
-
-    expect(result.current.canVerifyArchiveStatus).toBe(false);
-    expect(useExportManager).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        canVerifyArchiveStatus: false,
-      })
-    );
-
-    rerender({ ready: true });
-
-    expect(result.current.canVerifyArchiveStatus).toBe(true);
-    expect(useExportManager).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        canVerifyArchiveStatus: true,
-      })
-    );
   });
 
   it('disables census exports for restricted specialist roles', () => {

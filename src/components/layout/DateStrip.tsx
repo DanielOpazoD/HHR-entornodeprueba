@@ -49,10 +49,8 @@ export interface DateNavigationProps {
 }
 
 export interface DateStripActionsProps {
-  onExportPDF?: () => void;
+  onExportPDF?: () => void | Promise<void>;
   onExportExcel?: () => void;
-  onBackupPDF?: (mode?: 'print-and-backup') => Promise<void>;
-  isArchived?: boolean;
 }
 
 import type { CensusEmailBlockingIssue } from '@/shared/census/censusEmailPreflightPolicy';
@@ -74,7 +72,6 @@ export interface BookmarkConfigProps {
 
 export interface DateStripProps
   extends DateNavigationProps, DateStripActionsProps, EmailConfigProps, BookmarkConfigProps {
-  isBackingUp: boolean;
   currentModule: ModuleType;
   accessProfile?: CensusAccessProfile;
   onOpenPatientSearch?: () => void;
@@ -114,8 +111,6 @@ const DateStripComponent: React.FC<DateStripProps> = ({
   existingDaysInMonth,
   onExportPDF,
   onExportExcel,
-  onBackupPDF,
-  isArchived = false,
   onConfigureEmail,
   onSendEmail,
   emailStatus = 'idle',
@@ -125,7 +120,6 @@ const DateStripComponent: React.FC<DateStripProps> = ({
   onToggleBookmarks,
   showBookmarks,
   role,
-  isBackingUp,
   currentModule,
   accessProfile = 'default',
   onOpenPatientSearch,
@@ -219,7 +213,7 @@ const DateStripComponent: React.FC<DateStripProps> = ({
   const canShowRoleRestrictedActions = !isGuest && !specialistCensusAccess;
 
   const showBookmarkAction = !isGuest && Boolean(onToggleBookmarks);
-  const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onBackupPDF);
+  const showHandoffPdf = isHandoffModule && !isGuest && Boolean(onExportPDF);
   const showCensusExcelAction =
     currentModule === 'CENSUS' && canShowRoleRestrictedActions && Boolean(onExportExcel);
   const onlineStartup = useOnlineStartupReady();
@@ -273,21 +267,9 @@ const DateStripComponent: React.FC<DateStripProps> = ({
                   />
                 )}
 
-                {showHandoffPdf && onBackupPDF && (
-                  <HandoffPdfButton
-                    onBackupPDF={onBackupPDF}
-                    isArchived={isArchived}
-                    isBackingUp={isBackingUp}
-                  />
-                )}
+                {showHandoffPdf && onExportPDF && <HandoffPdfButton onExportPDF={onExportPDF} />}
 
-                {showCensusExcelAction && onExportExcel && (
-                  <SaveButton
-                    onClick={onExportExcel}
-                    isArchived={isArchived}
-                    isBackingUp={isBackingUp}
-                  />
-                )}
+                {showCensusExcelAction && onExportExcel && <SaveButton onClick={onExportExcel} />}
 
                 {showEmailAction &&
                   (onlineStartup ? (

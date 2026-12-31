@@ -9,7 +9,6 @@ import {
   resolveYearToDateFileSuffix,
   resolveYearToDateRange,
 } from '@/features/admin/services/dataMaintenanceSupport';
-import { __testing as monthlyBackfill } from '@/services/backup/monthlyBackfillService';
 import type { SyslabExamItem } from '@/types/domain/labExamTypes';
 
 // 22:30 on the last day of the month (and of the year) in Rapa Nui (UTC-5) is already the next
@@ -63,16 +62,6 @@ describe.each(DEVICE_ZONES)('hospital calendar day on a device in %s', zone => {
     });
     expect(resolveYearToDateFileSuffix(2026, YEAR_END)).toBe('Diciembre_31');
     expect(resolveYearToDateRange(2027, YEAR_END).isCurrentYear).toBe(false);
-  });
-
-  it('plans the monthly backfill of a month that has not started in the hospital', () => {
-    onDevice(zone, MONTH_END);
-    const december = monthlyBackfill.createMonthlyBackfillPlan('census', [], [], 2026, 12);
-    const november = monthlyBackfill.createMonthlyBackfillPlan('census', [], [], 2026, 11);
-    // December has not started in the hospital: it is listed like any later month, not cut at today.
-    expect(december.skippedNoRecordDates).toHaveLength(31);
-    expect(november.skippedNoRecordDates).toHaveLength(30);
-    expect(november.skippedNoRecordDates.at(-1)).toBe('2026-11-30');
   });
 
   it('counts the last days of laboratory exams in hospital days', () => {

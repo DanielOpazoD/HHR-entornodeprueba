@@ -89,14 +89,6 @@ service firebase.storage {
       ]);
     }
 
-    function hasClinicalWriteRole() {
-      return hasNormalizedRole([
-        'admin',
-        'nurse_hospital',
-        'editor'
-      ]);
-    }
-
     // Mirrors Firestore canEdit() on woundCareConsents / woundCarePhotos.
     function canWriteWoundCare() {
       return hasNormalizedRole([
@@ -111,11 +103,6 @@ service firebase.storage {
 
     function canWriteReminderAssets() {
       return isAdmin();
-    }
-
-    function isValidBackupUpload() {
-      return request.resource.size < 25 * 1024 * 1024
-        && request.resource.contentType.matches('application/pdf|application/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet|application/octet-stream');
     }
 
     function canReadClinicalStorage() {
@@ -143,31 +130,23 @@ service firebase.storage {
       ]);
     }
 
-    // Entrega de enfermería backups: clinical writers create/update bounded PDF/Excel; only admin deletes.
+    // Retired cloud backup folders (handoff PDF, daily census Excel, CUDYR monthly Excel): deny all client access.
     match /entregas-enfermeria/{allPaths=**} {
-      allow read: if canReadClinicalStorage();
-      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
-    
-    // Daily census exports: readable by authenticated clinical users; only admin deletes.
+
     match /censo-diario/{allPaths=**} {
-      allow read: if canReadClinicalStorage();
-      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
-    
+
     // Templates can be read by authorized clinical/shared users.
     match /templates/{allPaths=**} {
       allow read: if canReadClinicalStorage();
       allow write: if false;  // Only upload via Firebase Console
     }
-    
-    // CUDYR monthly backups: clinical writers create/update bounded Excel/PDF; only admin deletes.
+
     match /cudyr-backup/{allPaths=**} {
-      allow read: if canReadClinicalStorage();
-      allow create, update: if hasClinicalWriteRole() && isValidBackupUpload();
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
 
     match /reminders/{allPaths=**} {

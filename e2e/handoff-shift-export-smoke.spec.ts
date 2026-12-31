@@ -129,22 +129,19 @@ test.describe('Handoff shift export smoke', () => {
     );
   });
 
-  test('prints and backs up the active nursing handoff PDF in one click', async ({ page }) => {
-    const { storageBucket } = await installPreviewFirebaseRuntime(page);
+  test('prints the active nursing handoff PDF directly in one click without cloud backup upload', async ({
+    page,
+  }) => {
+    await installPreviewFirebaseRuntime(page);
     await page.route('https://**/*', route => route.abort());
     const uploads: string[] = [];
     await page.route('https://firebasestorage.googleapis.com/**', route => {
-      const request = route.request();
-      if (request.method() !== 'POST') return route.fulfill({ status: 404, json: {} });
-      const name = new URL(request.url()).searchParams.get('name');
-      if (name && request.postDataBuffer()?.includes('%PDF-')) uploads.push(name);
-      return route.fulfill({
-        json: { bucket: storageBucket, name, contentType: 'application/pdf' },
-      });
+      uploads.push(route.request().url());
+      return route.abort();
     });
     await openNursingHandoff(page);
     await page.getByTestId('handoff-shift-day-button').click();
-    await page.getByRole('button', { name: 'Imprimir y respaldar PDF' }).click();
+    await page.getByRole('button', { name: 'Imprimir PDF' }).click();
 
     const printFrame = page.locator('iframe[aria-hidden="true"][src^="blob:"]');
     await expect(printFrame).toHaveCount(1);
@@ -154,8 +151,7 @@ test.describe('Handoff shift export smoke', () => {
       return { type: file.type, header: await file.slice(0, 5).text() };
     });
     expect(pdf).toEqual({ type: 'application/pdf', header: '%PDF-' });
-    await expect(page.locator('[data-save-status="archived"]')).toBeVisible();
-    expect(uploads).toEqual([expect.stringMatching(/^entregas-enfermeria\/.*Turno Largo\.pdf$/)]);
+    expect(uploads).toEqual([]);
     await expect(page.locator('main')).toContainText('HANDOFF EXPORT');
   });
 });

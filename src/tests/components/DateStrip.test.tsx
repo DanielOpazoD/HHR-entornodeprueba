@@ -30,15 +30,12 @@ describe('DateStrip', () => {
     onExportExcel: vi.fn(),
     onConfigureEmail: vi.fn(),
     onSendEmail: vi.fn(),
-    isArchived: false,
-    isBackingUp: false,
     currentModule: 'CENSUS' as ModuleType,
     emailStatus: 'idle' as const,
     emailErrorMessage: null,
     onToggleBookmarks: vi.fn(),
     showBookmarks: true,
     role: 'admin',
-    onBackupPDF: vi.fn(),
     navigateDays: vi.fn(),
   };
 
@@ -239,18 +236,6 @@ describe('DateStrip', () => {
     }
   });
 
-  it('shows sync status indicators on the direct census Excel export button', async () => {
-    const { rerender } = render(<DateStrip {...defaultProps} isBackingUp={true} />);
-    const savingButton = await screen.findByTitle('Descargar Excel');
-    expect(savingButton).toHaveAttribute('aria-label', 'Guardando…');
-    expect(savingButton).toHaveAttribute('data-save-status', 'loading');
-
-    rerender(<DateStrip {...defaultProps} isArchived={true} />);
-    const archivedButton = await screen.findByTitle('Descargar Excel');
-    expect(archivedButton).toHaveAttribute('aria-label', 'Sincronizado');
-    expect(archivedButton).toHaveAttribute('data-save-status', 'archived');
-  });
-
   it('exports census Excel directly on one click without opening a single-item dropdown', async () => {
     render(<DateStrip {...defaultProps} currentModule="CENSUS" />);
 
@@ -260,18 +245,16 @@ describe('DateStrip', () => {
     expect(screen.queryByText('Respaldo en Firebase')).not.toBeInTheDocument();
   });
 
-  it('prints and backs up the nursing handoff in one click without a menu', async () => {
+  it('prints the nursing handoff PDF directly in one click without a menu or backup confirmation', async () => {
     render(<DateStrip {...defaultProps} currentModule="NURSING_HANDOFF" />);
-    const pdf = screen.getByRole('button', { name: 'Imprimir y respaldar PDF' });
+    const pdf = screen.getByRole('button', { name: 'Imprimir PDF' });
     expect(pdf).toHaveTextContent('PDF');
     expect(pdf).not.toHaveAttribute('aria-expanded');
     expect(screen.queryByTitle('Descargar PDF (rápido)')).not.toBeInTheDocument();
     fireEvent.click(pdf);
     expect(screen.queryByRole('group', { name: 'PDF y respaldo' })).toBeNull();
     expect(screen.queryByText('Imprimir con opciones…')).toBeNull();
-    expect(defaultProps.onExportPDF).not.toHaveBeenCalled();
-    await waitFor(() => expect(defaultProps.onBackupPDF).toHaveBeenCalledWith('print-and-backup'));
-    expect(defaultProps.onBackupPDF).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(defaultProps.onExportPDF).toHaveBeenCalledTimes(1));
   });
 
   it('triggers actions when buttons are clicked', async () => {

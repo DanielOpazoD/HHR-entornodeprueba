@@ -8,7 +8,6 @@ export const MODULE_PATH_SEGMENTS: Record<ModuleType, string> = {
   NURSING_HANDOFF: 'nursing-handoff',
   MEDICAL_HANDOFF: 'census',
   AUDIT: 'audit',
-  BACKUP_FILES: 'backup-files',
   PATIENT_MASTER_INDEX: 'patient-master-index',
   DATA_MAINTENANCE: 'data-maintenance',
   DIAGNOSTICS: 'diagnostics',

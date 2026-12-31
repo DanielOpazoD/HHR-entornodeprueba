@@ -61,11 +61,8 @@ const createCensusEmail = (
 const createExportManager = (
   overrides: Partial<UseExportManagerReturn> = {}
 ): UseExportManagerReturn => ({
-  isArchived: false,
-  isBackingUp: false,
   handleExportPDF: vi.fn().mockResolvedValue(undefined),
-  handleBackupExcel: vi.fn().mockResolvedValue(undefined),
-  handleBackupHandoff: vi.fn().mockResolvedValue(undefined),
+  prepareBeforeEmail: vi.fn().mockResolvedValue(true),
   ...overrides,
 });
 
@@ -189,9 +186,9 @@ describe('appContentChromeController', () => {
     expect(canUseCensusDateStripActions('NURSING_HANDOFF', true)).toBe(false);
   });
 
-  it('builds enabled census actions when the user can export', async () => {
+  it('builds enabled census actions and waits for pending saves before sending email', async () => {
     const setShowEmailConfig = vi.fn();
-    const handleBackupExcel = vi.fn().mockResolvedValue(undefined);
+    const prepareBeforeEmail = vi.fn().mockResolvedValue(true);
     const sendEmail = vi.fn().mockResolvedValue(undefined);
     const handleExportExcel = vi.fn().mockResolvedValue(undefined);
 
@@ -201,9 +198,7 @@ describe('appContentChromeController', () => {
         setShowEmailConfig,
         sendEmail,
       }),
-      exportManager: createExportManager({
-        handleBackupExcel,
-      }),
+      exportManager: createExportManager({ prepareBeforeEmail }),
       handleExportExcel,
     });
 
@@ -213,8 +208,25 @@ describe('appContentChromeController', () => {
 
     expect(setShowEmailConfig).toHaveBeenCalledWith(true);
     expect(handleExportExcel).toHaveBeenCalledTimes(1);
-    expect(handleBackupExcel).toHaveBeenCalledTimes(1);
+    expect(prepareBeforeEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts census email delivery when pending saves are not ready', async () => {
+    const prepareBeforeEmail = vi.fn().mockResolvedValue(false);
+    const sendEmail = vi.fn().mockResolvedValue(undefined);
+
+    const actions = resolveDateStripCensusActions({
+      canUseCensusActions: true,
+      censusEmail: createCensusEmail({ sendEmail }),
+      exportManager: createExportManager({ prepareBeforeEmail }),
+      handleExportExcel: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await actions.onSendEmail?.();
+
+    expect(prepareBeforeEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it('returns no-op actions as undefined when census exports are unavailable', () => {
@@ -271,7 +283,7 @@ describe('appContentChromeController', () => {
       currentModule: 'CENSUS',
       currentDateString: '2026-04-22',
       onExportExcel: runtime.handleExportExcel,
-      onBackupPDF: runtime.exportManager.handleBackupHandoff,
+      onExportPDF: runtime.exportManager.handleExportPDF,
       accessProfile: 'default',
       showBookmarks: true,
       role: 'admin',
@@ -351,14 +363,14 @@ describe('appContentChromeController', () => {
     expect(props.onToggleBookmarks).toBeUndefined();
   });
 
-  it('wires the active nursing PDF and backup without the browser options menu', () => {
+  it('wires the active nursing PDF directly without backup or browser options menu', () => {
     const runtime = createDateStripRuntime({ auth: createAuth({ role: 'nurse_hospital' }) });
     const props = buildDateStripProps({
       ui: createChromeUi({ currentModule: 'NURSING_HANDOFF', showPrintButton: true }),
       runtime,
     });
     expect(props.onExportPDF).toBe(runtime.exportManager.handleExportPDF);
-    expect(props.onBackupPDF).toBe(runtime.exportManager.handleBackupHandoff);
+    expect(props).not.toHaveProperty('onBackupPDF');
     expect(props).not.toHaveProperty('onPrintWithBrowserOptions');
   });
 });

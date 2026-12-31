@@ -1,6 +1,4 @@
 import type { JsonImportResult } from '@/services/exporters/exportImportJson';
-import type { BackupType } from '@/shared/contracts/backupFileBrowser';
-import type { BaseStoredFile, StoredPdfFile } from '@/types/backupArtifacts';
 import { importDataJSONDetailed } from '@/services/exporters/exportImportJson';
 import {
   createApplicationFailed,
@@ -8,8 +6,6 @@ import {
   createApplicationSuccess,
 } from '@/shared/contracts/applicationOutcomeFactories';
 import type { ApplicationOutcome } from '@/shared/contracts/applicationOutcomeTypes';
-
-import { runMonthlyBackfill } from '@/services/backup/monthlyBackfillService';
 
 export const executeImportJsonBackup = async (
   file: File
@@ -54,39 +50,5 @@ export const executeImportJsonBackup = async (
         },
       ]
     );
-  }
-};
-
-export interface RunMonthlyBackfillInput {
-  backupType: BackupType;
-  year: number;
-  monthNumber: number;
-  existingFiles: Array<BaseStoredFile | StoredPdfFile>;
-  onProgress?: (progress: { completed: number; total: number; currentLabel?: string }) => void;
-}
-
-export const executeRunMonthlyBackfill = async (input: RunMonthlyBackfillInput) => {
-  try {
-    const result = await runMonthlyBackfill(input);
-    if (result.totalPlanned === 0) {
-      return createApplicationSuccess(result);
-    }
-    if (result.failed > 0) {
-      return createApplicationPartial(result, [
-        {
-          kind: 'unknown',
-          message: `${result.failed} respaldo(s) fallaron durante la ejecución masiva.`,
-        },
-      ]);
-    }
-    return createApplicationSuccess(result);
-  } catch (error) {
-    return createApplicationFailed(null, [
-      {
-        kind: 'unknown',
-        message:
-          error instanceof Error ? error.message : 'Error al ejecutar respaldo masivo del mes',
-      },
-    ]);
   }
 };

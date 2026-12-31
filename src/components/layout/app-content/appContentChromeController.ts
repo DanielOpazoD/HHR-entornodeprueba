@@ -49,7 +49,8 @@ export const resolveDateStripCensusActions = ({
   onConfigureEmail: canUseCensusActions ? () => censusEmail.setShowEmailConfig(true) : undefined,
   onSendEmail: canUseCensusActions
     ? async () => {
-        await exportManager.handleBackupExcel();
+        const ready = await exportManager.prepareBeforeEmail();
+        if (!ready) return;
         await censusEmail.sendEmail();
       }
     : undefined,
@@ -149,8 +150,6 @@ export const buildDateStripProps = ({
     onExportExcel: dateStripCensusActions.onExportExcel,
     onConfigureEmail: dateStripCensusActions.onConfigureEmail,
     onSendEmail: dateStripCensusActions.onSendEmail,
-    isArchived: runtime.exportManager.isArchived,
-    isBackingUp: runtime.exportManager.isBackingUp,
     currentModule: ui.currentModule,
     emailStatus: runtime.censusEmail.status,
     emailErrorMessage: runtime.censusEmail.error,
@@ -167,7 +166,6 @@ export const buildDateStripProps = ({
     }),
     showBookmarks: ui.showBookmarksBar,
     role: runtime.auth.role,
-    onBackupPDF: runtime.exportManager.handleBackupHandoff,
     navigateDays: runtime.dateNav.navigateDays,
     accessProfile: runtime.censusAccessProfile,
     onOpenPatientSearch: ui.patientSearchModal.open,

@@ -1,4 +1,3 @@
-import { guardAuthoringSession } from '@/services/session/authoringSession';
 import {
   triggerCensusEmail,
   UnconfirmedCensusDelivery,
@@ -14,7 +13,6 @@ export interface CensusEmailDeliveryPort {
   sendEmailWithResult: (
     payload: CensusEmailSendPayload
   ) => Promise<ApplicationOutcome<number | undefined>>;
-  uploadBackupWithResult: (blob: Blob, date: string) => Promise<ApplicationOutcome<void>>;
 }
 
 const toCensusEmailFailure = (fallbackMessage: string, message?: string | null) =>
@@ -41,23 +39,5 @@ export const defaultCensusEmailDeliveryPort: CensusEmailDeliveryPort = {
       return toCensusEmailFailure('No se pudo enviar el correo de censo.', result.message);
     }
     return createApplicationSuccess(result.workbookCutoffMs);
-  },
-  uploadBackupWithResult: async (blob, date) => {
-    try {
-      const session = guardAuthoringSession();
-      const { uploadCensus } = await import('@/services/backup/censusStorageService');
-      session.check();
-      await uploadCensus(blob, date);
-      return createApplicationSuccess(undefined);
-    } catch (error) {
-      return createApplicationFailed(undefined, [
-        {
-          kind: 'unknown',
-          message: error instanceof Error ? error.message : 'No se pudo respaldar el censo.',
-          userSafeMessage:
-            error instanceof Error ? error.message : 'No se pudo respaldar el censo.',
-        },
-      ]);
-    }
   },
 };

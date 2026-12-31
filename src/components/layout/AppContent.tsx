@@ -45,7 +45,7 @@ interface AppContentProps {
   onOpenIcu?: () => void;
   /** Allows secondary shell overlays to yield to initial census paint. */
   secondaryStartupReady?: boolean;
-  /** Allows remote-backed secondary subsystems (reminders, backup archive probe) to yield to opening census remote confirmation. */
+  /** Allows remote-backed secondary subsystems (reminders) to yield to opening census remote confirmation. */
   postRemoteStartupReady?: boolean;
 }
 
@@ -110,10 +110,7 @@ export const AppContent: React.FC<AppContentProps> = React.memo(function AppCont
   secondaryStartupReady = true,
   postRemoteStartupReady = secondaryStartupReady,
 }) {
-  const runtime = useAppContentRuntime({
-    ui,
-    canVerifyArchiveStatusReady: postRemoteStartupReady,
-  });
+  const runtime = useAppContentRuntime({ ui });
   const { auth, dateNav } = runtime;
 
   const openCensusDate = React.useMemo(

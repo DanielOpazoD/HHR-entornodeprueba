@@ -16,7 +16,6 @@ const ALL_ADMIN_MODULES: ModuleType[] = [
   'ROLE_MANAGEMENT',
   'DATA',
   'DATA_MAINTENANCE',
-  'BACKUP_FILES',
   'PATIENT_MASTER_INDEX',
 ];
 
@@ -36,7 +35,7 @@ describe('AdminWorkspaceLayout', () => {
     expect(screen.getByText('Gestión clínica')).toBeInTheDocument();
     expect(screen.getByText('Control y auditoría')).toBeInTheDocument();
     expect(screen.getByText('Configuración')).toBeInTheDocument();
-    expect(screen.getByText('Datos y respaldos')).toBeInTheDocument();
+    expect(screen.getByText('Datos')).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Estadísticas' })).toHaveAttribute(
       'aria-current',
@@ -79,7 +78,7 @@ describe('AdminWorkspaceLayout', () => {
 
     rerender(
       <AdminWorkspaceLayout
-        currentModule="BACKUP_FILES"
+        currentModule="DATA_MAINTENANCE"
         visibleModules={ALL_ADMIN_MODULES}
         onSelectModule={vi.fn()}
       >

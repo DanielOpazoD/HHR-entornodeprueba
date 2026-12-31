@@ -8,12 +8,6 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { CensusMonthUnavailableError } from '@/services/storage/firestore/firestoreRecordQueries';
 
-const buildCensusMasterBinaryMock = vi.fn().mockResolvedValue(new Uint8Array());
-
-vi.mock('@/services/exporters/censusMasterWorkbook', () => ({
-  buildCensusMasterBinary: (...args: unknown[]) => buildCensusMasterBinaryMock(...args),
-}));
-
 describe('sendCensusEmailUseCases', () => {
   const record: DailyRecord = {
     date: '2026-03-06',
@@ -62,15 +56,11 @@ describe('sendCensusEmailUseCases', () => {
     expect(result.status).toBe('failed');
   });
 
-  it('sends the census email as an Excel-only delivery', async () => {
+  it('sends the census email directly without cloud Storage backup upload', async () => {
     const initializeDay = vi.fn().mockResolvedValue(undefined);
     const getMonthRecords = vi.fn().mockResolvedValue([...history, record]);
     const sendEmailWithResult = vi.fn().mockResolvedValue({
       data: Date.parse('2026-03-06T19:42:00Z'),
-      status: 'success',
-      issues: [],
-    });
-    const uploadBackupWithResult = vi.fn().mockResolvedValue({
       status: 'success',
       issues: [],
     });
@@ -96,22 +86,18 @@ describe('sendCensusEmailUseCases', () => {
         },
         censusEmailDeliveryPort: {
           sendEmailWithResult,
-          uploadBackupWithResult,
-        } as never,
+        },
       }
     );
 
     expect(result.status).toBe('success');
+    expect(result.data).toEqual({ recipients: ['a@test.com'] });
     expect(sendEmailWithResult).toHaveBeenCalledWith(
       expect.objectContaining({
         recipients: ['a@test.com'],
         body: 'test',
       })
     );
-    expect(
-      buildCensusMasterBinaryMock.mock.calls[0][1].sheetDescriptors.at(-1).snapshotLabel
-    ).toMatch(/:42$/);
-    expect(uploadBackupWithResult).toHaveBeenCalledTimes(1);
   });
 
   const upcRecord = (completed: boolean): DailyRecord => ({
@@ -153,10 +139,7 @@ describe('sendCensusEmailUseCases', () => {
       getMonthRecords: vi.fn().mockResolvedValue(month),
     },
     censusEmailDeliveryPort: {
-      sendEmail: vi.fn(),
-      uploadBackup: vi.fn(),
       sendEmailWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
-      uploadBackupWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
     },
   });
 
@@ -170,9 +153,7 @@ describe('sendCensusEmailUseCases', () => {
 
     expect(result.status).toBe('failed');
     expect(result.issues[0].message).toContain('No se pudieron leer los registros de 03-2026');
-    expect(buildCensusMasterBinaryMock).not.toHaveBeenCalled();
     expect(ports.censusEmailDeliveryPort.sendEmailWithResult).not.toHaveBeenCalled();
-    expect(ports.censusEmailDeliveryPort.uploadBackupWithResult).not.toHaveBeenCalled();
   });
 
   it.each([false, true])(
@@ -187,7 +168,6 @@ describe('sendCensusEmailUseCases', () => {
       expect(result.issues[0].message).toContain('UPC');
       expect(ports.dailyRecordReadPort.initializeDay).not.toHaveBeenCalled();
       expect(ports.censusEmailDeliveryPort.sendEmailWithResult).not.toHaveBeenCalled();
-      expect(buildCensusMasterBinaryMock).not.toHaveBeenCalled();
     }
   );
   it('also blocks when the actual attachment day has a pending review', async () => {
@@ -196,7 +176,6 @@ describe('sendCensusEmailUseCases', () => {
     expect(result.status).toBe('failed');
     expect(result.issues[0].message).toContain('R1');
     expect(ports.censusEmailDeliveryPort.sendEmailWithResult).not.toHaveBeenCalled();
-    expect(ports.censusEmailDeliveryPort.uploadBackupWithResult).not.toHaveBeenCalled();
   });
   it('permits a reviewed No UPC day without retroactively blocking older monthly sheets', async () => {
     const ports = dependencies([
@@ -230,7 +209,6 @@ describe('sendCensusEmailUseCases', () => {
     });
     const delivery = () => ({
       sendEmailWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
-      uploadBackupWithResult: vi.fn().mockResolvedValue({ status: 'success', issues: [] }),
     });
     const month = ['01', '02', '03', '04', '05', '06'].map(d => day(`2026-03-${d}`));
 
@@ -241,25 +219,18 @@ describe('sendCensusEmailUseCases', () => {
       expect(result.issues[0].message).toContain('06-03-2026');
       expect(ports.censusEmailDeliveryPort.sendEmailWithResult).not.toHaveBeenCalled();
     });
-    it.each(['read', 'accepted'])('stops after a session change during %s', async stage => {
+    it('stops before sending when the session changes during month read', async () => {
       const ports = dependencies(month);
       const port = ports.censusEmailDeliveryPort;
-      if (stage === 'read')
-        ports.dailyRecordReadPort.getMonthRecords.mockImplementationOnce(async () => {
-          setSessionGeneration('new', 'test');
-          return month.slice(0, 4);
-        });
-      else
-        port.sendEmailWithResult.mockImplementationOnce(async () => {
-          setSessionGeneration('new', 'test');
-          return { status: 'success', issues: [] };
-        });
+      ports.dailyRecordReadPort.getMonthRecords.mockImplementationOnce(async () => {
+        setSessionGeneration('new', 'test');
+        return month.slice(0, 4);
+      });
       try {
         const result = await executeSendCensusEmail(input, ports);
-        expect(result.status).toBe(stage === 'read' ? 'failed' : 'partial');
+        expect(result.status).toBe('failed');
         expect(ports.dailyRecordReadPort.initializeDay).not.toHaveBeenCalled();
-        expect(port.sendEmailWithResult).toHaveBeenCalledTimes(stage === 'read' ? 0 : 1);
-        expect(port.uploadBackupWithResult).not.toHaveBeenCalled();
+        expect(port.sendEmailWithResult).not.toHaveBeenCalled();
       } finally {
         setSessionGeneration(null);
       }
@@ -279,7 +250,7 @@ describe('sendCensusEmailUseCases', () => {
         { ...input, selectedDay: 7, currentDateString: through, record: day(through) },
         {
           dailyRecordReadPort: { initializeDay, getMonthRecords },
-          censusEmailDeliveryPort: port as never,
+          censusEmailDeliveryPort: port,
         }
       );
 
@@ -294,13 +265,9 @@ describe('sendCensusEmailUseCases', () => {
       );
       expect(port.sendEmailWithResult.mock.calls[0]?.[0]).not.toHaveProperty('records');
       expect(port.sendEmailWithResult.mock.calls[0]?.[0]).not.toHaveProperty('sheetDescriptors');
-      expect(buildCensusMasterBinaryMock).toHaveBeenCalledWith(
-        fullMonth.slice(0, 7),
-        expect.anything()
-      );
     });
 
-    it('initializes only the missing days, in order, then sends and backs up the re-read month', async () => {
+    it('initializes only the missing days, in order, then sends the re-read month', async () => {
       const initializeDay = vi.fn().mockResolvedValue(undefined);
       const withGaps = month.filter(r => r.date !== '2026-03-03' && r.date !== '2026-03-04');
       const getMonthRecords = vi.fn().mockResolvedValueOnce(withGaps).mockResolvedValueOnce(month);
@@ -308,7 +275,7 @@ describe('sendCensusEmailUseCases', () => {
 
       await executeSendCensusEmail(input, {
         dailyRecordReadPort: { initializeDay, getMonthRecords },
-        censusEmailDeliveryPort: port as never,
+        censusEmailDeliveryPort: port,
       });
 
       expect(initializeDay.mock.calls).toEqual([
@@ -322,8 +289,6 @@ describe('sendCensusEmailUseCases', () => {
       expect(port.sendEmailWithResult).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ date: '2026-03-06' })
       );
-      const backedUpRecords = buildCensusMasterBinaryMock.mock.calls[0]?.[0] as DailyRecord[];
-      expect(backedUpRecords.map(r => r.date)).toContain('2026-03-04');
     });
 
     it('creates no day and sends nothing when the month cannot be read', async () => {
@@ -335,13 +300,12 @@ describe('sendCensusEmailUseCases', () => {
 
       const result = await executeSendCensusEmail(input, {
         dailyRecordReadPort: { initializeDay, getMonthRecords },
-        censusEmailDeliveryPort: port as never,
+        censusEmailDeliveryPort: port,
       });
 
       expect(result.status).toBe('failed');
       expect(initializeDay).not.toHaveBeenCalled();
       expect(port.sendEmailWithResult).not.toHaveBeenCalled();
-      expect(port.uploadBackupWithResult).not.toHaveBeenCalled();
     });
   });
 });

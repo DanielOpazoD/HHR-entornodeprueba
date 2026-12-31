@@ -252,14 +252,23 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
           .put(new Uint8Array([1]), { contentType: 'image/png' })
       )
     );
-    const clinicalFile = (client: ReturnType<RulesTestEnvironment['authenticatedContext']>) =>
-      client.storage().ref('censo-diario/nursing-session.xlsx');
-    const writeClinicalFile = (client: ReturnType<RulesTestEnvironment['authenticatedContext']>) =>
-      Promise.resolve(
-        clinicalFile(client).put(new Uint8Array([1]), {
-          contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    let clinicalFileSeq = 0;
+    let lastClinicalFileSuffix = '1';
+    const clinicalFile = (
+      client: ReturnType<RulesTestEnvironment['authenticatedContext']>,
+      suffix = lastClinicalFileSuffix
+    ) => client.storage().ref(`wound-care/hhr/nursing-session-${suffix}.png`);
+    const writeClinicalFile = (
+      client: ReturnType<RulesTestEnvironment['authenticatedContext']>,
+      suffix = String(++clinicalFileSeq)
+    ) => {
+      lastClinicalFileSuffix = suffix;
+      return Promise.resolve(
+        clinicalFile(client, suffix).put(new Uint8Array([1]), {
+          contentType: 'image/png',
         })
       );
+    };
     const sharedRules = rules.authenticatedContext(
       sharedContext.auth.uid,
       rulesToken(sharedContext.auth.token)
@@ -292,8 +301,8 @@ describe('individual accounts with real local Auth, Firestore and Storage', () =
           .put(new Uint8Array([1]), { contentType: 'image/png' })
       )
     );
-    await assertFails(clinicalFile(unmanagedRules).getMetadata());
-    await assertFails(writeClinicalFile(unmanagedRules));
+    await assertFails(clinicalFile(unmanagedRules, '1').getMetadata());
+    await assertFails(writeClinicalFile(unmanagedRules, 'unmanaged'));
     const createdAccount = await administration.createAccount(
       { name: 'Enfermera Sintética', rut: '11.111.111-1', identityVerified: true },
       adminContext

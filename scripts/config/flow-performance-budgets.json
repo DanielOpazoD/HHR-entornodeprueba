@@ -20,10 +20,6 @@
       "enforcedMaxMs": 6000,
       "targetMs": 4500
     },
-    "backupFilesVisibleMs": {
-      "enforcedMaxMs": 4500,
-      "targetMs": 4500
-    },
     "logoutToLoginVisibleMs": {
       "enforcedMaxMs": 2500,
       "targetMs": 1500

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import clsx from 'clsx';
-import { ChevronDown, Loader2, Save, CheckCircle, Send, Printer } from 'lucide-react';
+import { ChevronDown, Loader2, Save, Send, Printer } from 'lucide-react';
 import {
   resolveSaveButtonUiState,
   resolveEmailButtonUiState,
@@ -11,74 +11,56 @@ export const SaveButton = ({
   onClick,
   variant = 'census',
   disabled,
-  isBackingUp = false,
-  isArchived = false,
+  isBusy = false,
 }: {
   onClick?: () => void;
   variant?: 'census' | 'handoff';
   disabled?: boolean;
-  isBackingUp?: boolean;
-  isArchived?: boolean;
+  isBusy?: boolean;
 }) => {
-  const uiState = resolveSaveButtonUiState({ isArchived, isBackingUp, variant });
+  const uiState = resolveSaveButtonUiState({ isBusy, variant });
   const handoff = variant === 'handoff';
   const DefaultIcon = handoff ? Printer : Save;
-  const title = handoff ? 'Imprimir y respaldar PDF' : 'Descargar Excel';
-  const label = isBackingUp || (isArchived && !handoff) ? uiState.label : title;
+  const title = handoff ? 'Imprimir PDF' : 'Descargar Excel';
+  const label = isBusy ? uiState.label : title;
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled || isBackingUp}
+      disabled={disabled || isBusy}
       className={clsx(
         'hhr-toolbar-control flex items-center justify-center font-medium transition-colors',
         handoff ? 'gap-1 px-2.5' : 'hhr-toolbar-save px-0',
         uiState.buttonClassName,
         uiState.widthClassName
       )}
-      data-toolbar-solid={handoff && !isBackingUp ? '' : undefined}
+      data-toolbar-solid={handoff && !isBusy ? '' : undefined}
       title={title}
-      aria-busy={isBackingUp || undefined}
+      aria-busy={isBusy || undefined}
       aria-label={label}
-      data-save-status={isBackingUp ? 'loading' : isArchived ? 'archived' : 'idle'}
+      data-save-status={isBusy ? 'loading' : 'idle'}
     >
       {uiState.iconKind === 'loading' && (
         <Loader2 size={13} className="animate-spin" aria-hidden="true" />
       )}
-      {uiState.iconKind === 'archived' && <CheckCircle size={13} aria-hidden="true" />}
       {uiState.iconKind === 'default' && <DefaultIcon size={13} aria-hidden="true" />}
       {handoff && <span>PDF</span>}
     </button>
   );
 };
 
-export const HandoffPdfButton = ({
-  onBackupPDF,
-  isArchived,
-  isBackingUp,
-}: {
-  onBackupPDF: (mode?: 'print-and-backup') => Promise<void>;
-  isArchived?: boolean;
-  isBackingUp: boolean;
-}) => {
+export const HandoffPdfButton = ({ onExportPDF }: { onExportPDF: () => void | Promise<void> }) => {
   const [pending, setPending] = useState(false);
-  const printAndBackup = async () => {
+  const handlePrint = async () => {
     setPending(true);
     try {
-      await onBackupPDF('print-and-backup');
+      await onExportPDF();
     } finally {
       setPending(false);
     }
   };
 
-  return (
-    <SaveButton
-      variant="handoff"
-      onClick={printAndBackup}
-      isArchived={isArchived}
-      isBackingUp={pending || isBackingUp}
-    />
-  );
+  return <SaveButton variant="handoff" onClick={handlePrint} isBusy={pending} />;
 };
 
 export const EmailButton = ({
@@ -126,6 +108,7 @@ export const EmailButton = ({
     </button>
   );
 };
+
 export const BookmarkButton = ({
   onToggleBookmarks,
   showBookmarks,
@@ -155,6 +138,7 @@ export const BookmarkButton = ({
     />
   </button>
 );
+
 export const PdfButton = ({
   onExportPDF,
   disabled,

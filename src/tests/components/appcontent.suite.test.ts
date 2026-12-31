@@ -221,47 +221,32 @@ describe('dateStripActionStateController', () => {
   describe('resolveSaveButtonUiState', () => {
     it('returns loading state for census variant', () => {
       const state = resolveSaveButtonUiState({
-        isArchived: false,
-        isBackingUp: true,
+        isBusy: true,
         variant: 'census',
       });
 
-      expect(state.label).toBe('Guardando…');
+      expect(state.label).toBe('Descargando…');
       expect(state.iconKind).toBe('loading');
       expect(state.buttonClassName).toContain('slate');
       expect(state.buttonClassName).not.toContain('bg-teal-700');
       expect(state.widthClassName).toBe('w-[34px]');
     });
 
-    it('returns archived state with success style', () => {
+    it('returns default print state for handoff when idle', () => {
       const state = resolveSaveButtonUiState({
-        isArchived: true,
-        isBackingUp: false,
+        isBusy: false,
         variant: 'handoff',
       });
 
-      expect(state.label).toBe('Sincronizado');
-      expect(state.iconKind).toBe('archived');
-      expect(state.buttonClassName).toContain('emerald');
-      expect(state.widthClassName).toBe('min-w-[40px]');
-    });
-
-    it('returns default save state when idle', () => {
-      const state = resolveSaveButtonUiState({
-        isArchived: false,
-        isBackingUp: false,
-        variant: 'handoff',
-      });
-
-      expect(state.label).toBe('Guardar');
+      expect(state.label).toBe('Imprimir PDF');
       expect(state.iconKind).toBe('default');
+      expect(state.buttonClassName).toContain('teal');
       expect(state.widthClassName).toBe('min-w-[40px]');
     });
 
     it('keeps census save secondary to the send action', () => {
       const state = resolveSaveButtonUiState({
-        isArchived: false,
-        isBackingUp: false,
+        isBusy: false,
         variant: 'census',
       });
 

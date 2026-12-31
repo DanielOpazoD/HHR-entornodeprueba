@@ -691,26 +691,18 @@ export function registerFirestoreRulesDomainGroups({
     });
   });
 
-  describe('Backup Files', () => {
+  describe('Backup Files (retired)', () => {
     const backupPath = 'hospitals/H1/backupFiles/file1';
 
-    it('Only editors can create backup files', async () => {
-      await assertFails(authed().doc(backupPath).set({ name: 'file.pdf' }));
-      await assertSucceeds(nurse().doc(backupPath).set({ name: 'file.pdf' }));
-    });
+    it('denies all client reads and writes on retired cloud backup metadata', async () => {
+      await setupDocBypass(backupPath, { name: 'file.pdf' });
 
-    it('Unauthenticated users cannot read backup files', async () => {
-      await assertFails(unauth().doc(backupPath).get());
-    });
-
-    it('Admins can update backup files', async () => {
-      await setupDoc(admin(), backupPath, { name: 'file.pdf' });
-      await assertSucceeds(admin().doc(backupPath).update({ name: 'file-v2.pdf' }));
-    });
-
-    it('Non-admins cannot update backup files', async () => {
-      await setupDoc(admin(), backupPath, { name: 'file.pdf' });
-      await assertFails(authed().doc(backupPath).update({ name: 'file-v2.pdf' }));
+      for (const client of [admin(), nurse(), doctor(), editor(), authed(), unauth()]) {
+        await assertFails(client.doc(backupPath).get());
+        await assertFails(client.doc('hospitals/H1/backupFiles/file2').set({ name: 'new.pdf' }));
+        await assertFails(client.doc(backupPath).update({ name: 'file-v2.pdf' }));
+        await assertFails(client.doc(backupPath).delete());
+      }
     });
   });
 

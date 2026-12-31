@@ -17,8 +17,8 @@ describe('chunkingPolicy', () => {
       '/repo/src/features/census/components/patient-row/PatientRow.tsx',
       '/repo/src/features/census/controllers/patientMovementController.ts',
       '/repo/src/features/clinical-documents/components/ClinicalDocumentsModal.tsx',
-      '/repo/src/application/backup-export/backupExportService.ts',
-      '/repo/src/services/backup/censusStorageService.ts',
+      '/repo/src/application/backup-export/backupExportArchiveUseCases.ts',
+      '/repo/src/services/backup/backupStorageRuntimeSupport.ts',
     ];
     for (const p of appPaths) {
       expect(chunkForModule(p), `${p} should NOT be manually chunked`).toBeUndefined();
