@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { LoginLandscape } from './LoginLandscape';
+import { isNewYearCelebrationDay } from './newYearCelebration';
 import { LoginPageCard } from './LoginPageCard';
 import { useLoginPageController } from './useLoginPageController';
 import { LoginScreenLayout } from '@/components/ui/LoginScreenLayout';
+
+// Seasonal decoration: fetched only on the celebration days and never allowed to block login.
+const LoginNewYearFireworks = lazy(() => import('./LoginNewYearFireworks'));
 
 export interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -19,6 +24,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onPreloadPostLoginRoute,
 }) => {
   const [individualBusy, setIndividualBusy] = useState(false);
+  const [celebratingNewYear] = useState(() => isNewYearCelebrationDay());
   const {
     error,
     errorCode,
@@ -30,10 +36,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     toggleBackgroundMode,
   } = useLoginPageController(onLoginSuccess, initialAuthError, onPreloadPostLoginRoute);
   const mode = isDayGradient ? 'day' : 'night';
+  const signingIn = isGoogleLoading || individualBusy;
   return (
     <LoginScreenLayout
       mode={mode}
-      scenery={<LoginLandscape mode={mode} signingIn={isGoogleLoading || individualBusy} />}
+      scenery={
+        <>
+          <LoginLandscape mode={mode} signingIn={signingIn} />
+          {celebratingNewYear && (
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <LoginNewYearFireworks mode={mode} paused={signingIn} />
+              </Suspense>
+            </ErrorBoundary>
+          )}
+        </>
+      }
       testId="login-page"
       authState={isGoogleLoading ? 'google-loading' : individualBusy ? 'rut-loading' : 'idle'}
       onToggleMode={toggleBackgroundMode}
