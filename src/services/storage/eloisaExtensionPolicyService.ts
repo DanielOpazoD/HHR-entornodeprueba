@@ -13,6 +13,7 @@ import {
   subscribeToFirestoreDocument,
 } from '@/services/storage/firestore/firestoreDocumentStore';
 import { postExtensionMessage } from '@/services/transport/postExtensionMessage';
+import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 
 export const ELOISA_EXTENSION_MODULE_KEYS = [
   'worklists',
@@ -302,6 +303,7 @@ export const createEloisaExtensionPolicyService = (
     return { ...normalized, updatedAt: new Date().toISOString() };
   },
   subscribe(callback: (policy: EloisaExtensionPolicy) => void): () => void {
+    if (isE2ELocalOnlySyncForced()) return () => {};
     return subscribeToFirestoreDocument({
       runtime,
       resolveRef: getPolicyDocRef,

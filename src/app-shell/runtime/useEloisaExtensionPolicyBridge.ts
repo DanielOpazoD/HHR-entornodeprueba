@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { AuthContextType } from '@/context/AuthContext';
 import { isAdminAppRole } from '@/shared/access/operationalAccessPolicy';
 import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
+import { isE2ELocalOnlySyncForced } from '@/shared/runtime/e2eRuntime';
 
 /**
  * Keeps the local Eloísa Chrome extension synchronized with the hospital's Firestore policy
@@ -10,10 +11,11 @@ import { scheduleWhenIdle } from '@/shared/runtime/deferredIdleSchedule';
  */
 export function useEloisaExtensionPolicyBridge(auth: AuthContextType): void {
   const uid = auth.isAuthorizedSession ? auth.authorizedUser?.uid : undefined;
+  const isFirebaseConnected = auth.isFirebaseConnected === true;
   const isAdmin = Boolean(uid && isAdminAppRole(auth.role));
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !isFirebaseConnected || isE2ELocalOnlySyncForced()) return;
     let unsubscribe = () => {};
     let disposed = false;
 
@@ -40,5 +42,5 @@ export function useEloisaExtensionPolicyBridge(auth: AuthContextType): void {
       cancelIdle();
       unsubscribe();
     };
-  }, [uid, isAdmin]);
+  }, [uid, isFirebaseConnected, isAdmin]);
 }
