@@ -30,14 +30,15 @@ test.describe('Moa decorative companion (nightly)', () => {
       const initialTable = await table.boundingBox();
       await toggle.click();
       const companion = page.getByRole('region', { name: 'Moa', exact: true });
+      // Moa comes out with a random figure and keeps it until someone clicks it.
       await expect(companion.getByRole('button', { name: 'Jugar con Moa' })).toHaveAttribute(
         'data-gesture',
-        'idle'
+        /^[a-z]+$/
       );
-      const mascot = companion.getByTestId('moa-mascot');
-      await expect(mascot).toBeVisible();
+      const figure = companion.locator('.moa-scene-frames');
+      await expect(figure).toHaveAttribute('data-ready', 'true');
       await expect
-        .poll(() => mascot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .poll(() => figure.evaluate((image: HTMLImageElement) => image.naturalWidth))
         .toBe(1728);
       const summary = await page.getByTestId('census-summary-switcher').boundingBox();
       const area = await companion.boundingBox();
@@ -78,7 +79,7 @@ test.describe('Moa decorative companion (nightly)', () => {
     });
   }
 
-  test('plays surprise scenes without selectors, rests quietly and respects reduced motion', async ({
+  test('plays surprise scenes without selectors, rests on each figure and respects reduced motion', async ({
     page,
   }) => {
     // This regression exercises the original offline fallback, not the independent live release.
@@ -86,13 +87,22 @@ test.describe('Moa decorative companion (nightly)', () => {
     await seedPersistedSessionAndRecord(page);
     await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
     await expectSeededPatientVisible(page);
+    // Pin the draw so the figure Moa comes out with is known: the last scene.
+    await page.evaluate(() => {
+      Math.random = () => 0.999;
+    });
     await page.locator('[data-moa-toggle]').click();
     const companion = page.getByRole('region', { name: 'Moa', exact: true });
     const character = companion.getByRole('button', { name: 'Jugar con Moa' });
-    const sprite = companion.getByTestId('moa-mascot');
+    const figure = companion.locator('.moa-scene-frames');
     await expect(companion.getByRole('button', { name: /Pausar|Reanudar/ })).toHaveCount(0);
-    await expect(character).toHaveAttribute('data-gesture', 'idle', { timeout: 6000 });
-    await expect(sprite).toHaveCSS('animation-name', 'none');
+    // The figure plays once, rests on its own pose and stays until Moa is clicked.
+    await expect(character).toHaveAttribute('data-gesture', 'happy');
+    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
+    await expect(figure).toHaveCSS('animation-name', 'none');
+    await character.hover();
+    await character.focus();
+    await expect(character).toHaveAttribute('data-gesture', 'happy');
     const scenes = [
       'drink',
       'juggle',
@@ -122,10 +132,11 @@ test.describe('Moa decorative companion (nightly)', () => {
         { once: true }
       );
     });
-    await expect(companion.getByRole('button')).toHaveCount(2);
+    // Hide, play and resize: no chooser.
+    await expect(companion.getByRole('button')).toHaveCount(3);
     await expect(companion.getByRole('button', { name: 'Elegir animación de Moa' })).toHaveCount(0);
     await expect(companion.getByRole('listbox')).toHaveCount(0);
-    let lastChoice = '';
+    let lastChoice = 'happy';
     for (const scene of scenes) {
       const available = scenes.filter(id => id !== lastChoice);
       await page.evaluate(
@@ -188,12 +199,78 @@ test.describe('Moa decorative companion (nightly)', () => {
       clock.currentTime = 700;
     });
     await expect(activeFrames).toHaveCSS('transform', stillTransform);
-    await expect(character).toHaveAttribute('data-gesture', 'idle', { timeout: 6000 });
-    await expect(sprite).toHaveCSS('animation-name', 'none');
+    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
+    await expect(activeFrames).toHaveCSS('animation-name', 'none');
+    await expect(activeFrames).toHaveCSS('transform', stillTransform);
     await character.focus();
     await page.keyboard.press('Escape');
     await expect(companion).toBeHidden();
     await expect(page.locator('[data-moa-toggle]')).toBeFocused();
+  });
+
+  test('moves and resizes by dragging, keeps the figure and remembers the placement', async ({
+    page,
+  }) => {
+    await page.route('**/moa-library/**', route => route.fulfill({ status: 503, body: '' }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedPersistedSessionAndRecord(page);
+    await page.goto(`/?date=${PREVIEW_BOOTSTRAP_DATE}`);
+    await expectSeededPatientVisible(page);
+    await page.locator('[data-moa-toggle]').click();
+    const companion = page.getByRole('region', { name: 'Moa', exact: true });
+    const character = companion.getByRole('button', { name: 'Jugar con Moa' });
+    await expect(character).toHaveAttribute('data-resting', 'true', { timeout: 8000 });
+    const figure = (await character.getAttribute('data-gesture'))!;
+    const docked = (await companion.boundingBox())!;
+
+    // Drag Moa over the census table: it floats above it and the drag is not a click.
+    await page.mouse.move(docked.x + docked.width / 2, docked.y + docked.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(docked.x - 200, docked.y + 200, { steps: 8 });
+    await page.mouse.move(docked.x - 440, docked.y + 360, { steps: 8 });
+    await page.mouse.up();
+    await expect(companion).toHaveAttribute('data-floating', 'true');
+    await expect(character).toHaveAttribute('data-gesture', figure);
+    const moved = (await companion.boundingBox())!;
+    expect(moved.x).toBeLessThan(docked.x - 400);
+    expect(moved.y).toBeGreaterThan(docked.y + 300);
+    expect(Math.round(moved.width)).toBe(Math.round(docked.width));
+
+    // Resize from the corner; the top-left corner stays where it was.
+    await character.hover();
+    const handle = (await companion
+      .getByRole('button', { name: 'Cambiar tamaño de Moa' })
+      .boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 90, handle.y + 50, { steps: 6 });
+    await page.mouse.move(handle.x + 170, handle.y + 90, { steps: 6 });
+    await page.mouse.up();
+    const resized = (await companion.boundingBox())!;
+    expect(resized.width).toBeGreaterThan(moved.width + 120);
+    expect(resized.height / resized.width).toBeCloseTo(7 / 12, 1);
+    expect(resized.x).toBe(moved.x);
+    expect(resized.y).toBe(moved.y);
+    await expect(character).toHaveAttribute('data-gesture', figure);
+
+    // It stays on screen while the page scrolls and survives a reload with the same figure.
+    await page.mouse.wheel(0, 600);
+    expect(await companion.boundingBox()).toEqual(resized);
+    await test.info().attach('moa-moved-resized', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await page.reload();
+    await expectSeededPatientVisible(page);
+    await expect(character).toHaveAttribute('data-gesture', figure);
+    expect(await companion.boundingBox()).toEqual(resized);
+
+    // A plain click still changes the figure, and one button sends Moa home.
+    await character.click();
+    await expect(character).not.toHaveAttribute('data-gesture', figure);
+    await companion.getByRole('button', { name: 'Devolver Moa a su lugar' }).click();
+    await expect(companion).not.toHaveAttribute('data-floating', 'true');
+    expect((await companion.boundingBox())!.x).toBeCloseTo(docked.x, 0);
   });
 
   test('keeps Moa in the document on a short viewport and excludes it from print', async ({
@@ -272,7 +349,7 @@ for (const width of [1440, 375]) {
     expect(requests).toHaveLength(0);
     await page.locator('[data-moa-toggle]').click();
     const companion = page.getByRole('region', { name: 'Moa', exact: true });
-    await expect(companion.getByRole('button')).toHaveCount(2);
+    await expect(companion.getByRole('button')).toHaveCount(3);
     await expect(companion.getByRole('button', { name: 'Elegir animación de Moa' })).toHaveCount(0);
     await expect(companion.getByRole('listbox')).toHaveCount(0);
     await expect(companion.getByRole('dialog')).toHaveCount(0);
@@ -363,10 +440,10 @@ for (const width of [1440, 375]) {
     });
     await expect(frames).toHaveCSS('transform', still);
     await frames.evaluate(img => img.getAnimations()[0].finish());
-    await expect(companion.getByRole('button', { name: 'Jugar con Moa' })).toHaveAttribute(
-      'data-gesture',
-      'idle'
-    );
+    // The finished figure stays on its resting pose instead of going back to a neutral portrait.
+    await expect(character).toHaveAttribute('data-resting', 'true');
+    await expect(character).toHaveAttribute('data-gesture', hd.id);
+    await expect(frames).toHaveCSS('transform', still);
     await test.info().attach(`moa-surprise-${width}px`, {
       body: await companion.screenshot(),
       contentType: 'image/png',
