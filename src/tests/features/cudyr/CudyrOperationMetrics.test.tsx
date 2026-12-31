@@ -16,7 +16,6 @@ vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
 }));
 vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
-  loadCudyrFullReport: vi.fn(),
 }));
 const dataset = () => buildCudyrReport(reportInput({ from: '2026-10-01', to: '2026-10-02' }));
 beforeEach(() => {

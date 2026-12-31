@@ -26,7 +26,6 @@ vi.mock('@/services/cudyr/cudyrDischargeService', async importOriginal => {
 });
 vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
-  loadCudyrFullReport: vi.fn(),
 }));
 const props = {
   clinicalEpisodeId: 'synthetic-episode',

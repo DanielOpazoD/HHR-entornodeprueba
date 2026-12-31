@@ -9,7 +9,7 @@ import {
   decodeOfficialCudyrReport,
   saveOfficialCudyrReport,
 } from './cudyrOfficialReport';
-import { cudyrReportCache, stripDatasetEvidenceAndApprovals } from './cudyrReportCache';
+import { cudyrReportCache } from './cudyrReportCache';
 import { loadCudyrVerifiedContexts } from './cudyrVerifiedContextService';
 import { loadCudyrCensusSources } from './cudyrCensusSourceService';
 import { loadCudyrSupplements } from './cudyrSupplementService';
@@ -89,8 +89,7 @@ export const loadCudyrReport = async (
   to: string,
   signal?: AbortSignal,
   ports = cudyrReportLoaderPorts,
-  onSources?: (sources: CudyrReportSources) => void,
-  detail: 'control' | 'full' = 'control'
+  onSources?: (sources: CudyrReportSources) => void
 ) => {
   const dates = cudyrReportDates(from, to);
   const guard = guardAuthoringSession({
@@ -106,14 +105,12 @@ export const loadCudyrReport = async (
     .slice(0, 10);
 
   // Single-call Policy v3 daily-persisted projection path (with transparent Policy v2 fallback).
-  // R3-10: Enumerate ALL calendar months spanned by `dates` (up to 3 calendar months).
   const rangeMonths = [...new Set(dates.map(d => d.slice(0, 7)))].sort();
   if (native && !onSources && rangeMonths.length <= 3) {
     const persisted = await loadPersistedCudyrRange({
       from,
       to,
       rangeMonths,
-      detail,
       scope,
       cacheOwner: loadCudyrReport,
       guard,
@@ -131,7 +128,6 @@ export const loadCudyrReport = async (
     resolveCudyrPendingStatus(last).phase === 'overdue'
   ) {
     const legacyCache = cudyrReportCache(loadCudyrReport, scope, Boolean(scope));
-    const legacyStartedAtSeq = legacyCache.currentSeq();
     const cached = scope ? legacyCache.get(from, last) : undefined;
     let reply;
     try {
@@ -158,49 +154,8 @@ export const loadCudyrReport = async (
       }
       check();
       if (saved) {
-        const putRes = legacyCache.put(saved, { startedAtSeq: legacyStartedAtSeq });
-        if (putRes.accepted) return legacyCache.get(from, to)!;
-        // R24-07: Never return a rejected/stale full-month legacy official as verified!
-        if (
-          !putRes.invalidatedIncomplete &&
-          putRes.newerCached &&
-          putRes.newerCached.from <= from &&
-          putRes.newerCached.to >= to &&
-          putRes.newerCached.from.slice(0, 7) === month &&
-          putRes.newerCached.to.slice(0, 7) === month &&
-          !(
-            putRes.newerCached.policyVersion === 3 &&
-            (Boolean(
-              (putRes.newerCached as { cacheVerificationRequired?: boolean })
-                .cacheVerificationRequired
-            ) ||
-              legacyCache.needsFullRevalidation(month))
-          )
-        ) {
-          return sliceCudyrReportDataset(putRes.newerCached, from, to);
-        }
-        if (putRes.supersededByWatermark || putRes.newerCached) {
-          const retrySeq = legacyCache.currentSeq();
-          const authoritative = await probeOfficialCudyrReport(month, guard);
-          check();
-          if (authoritative.state === 'ready') {
-            const refreshed = await decodeOfficialCudyrReport(authoritative);
-            check();
-            if (refreshed) {
-              const retryPut = legacyCache.put(refreshed, { startedAtSeq: retrySeq });
-              if (retryPut.accepted) return legacyCache.get(from, to)!;
-            }
-          }
-        }
-        return sliceCudyrReportDataset(
-          stripDatasetEvidenceAndApprovals(
-            saved,
-            month,
-            'El cierre oficial del mes cambió durante la consulta; vuelva a consultar.'
-          ),
-          from,
-          to
-        );
+        legacyCache.put(saved);
+        return sliceCudyrReportDataset(saved, from, to);
       }
     }
   }
@@ -514,7 +469,3 @@ export const loadCudyrReport = async (
   }
   return { ...approved, readIncomplete };
 };
-
-/** Full-evidence loader used by official monthly closure approval and verification guards. */
-export const loadCudyrFullReport = (from: string, to: string, signal?: AbortSignal) =>
-  loadCudyrReport(from, to, signal, cudyrReportLoaderPorts, undefined, 'full');

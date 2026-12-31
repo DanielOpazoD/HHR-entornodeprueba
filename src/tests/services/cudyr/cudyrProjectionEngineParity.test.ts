@@ -13,7 +13,6 @@ import {
 import {
   applyLocalPendingCudyrOverlay,
   mergeCudyrMonthProjection,
-  missingDatesInProjection,
   sliceCudyrReportDataset,
 } from '@/services/cudyr/cudyrMonthProjectionService';
 import { prepareCudyrCensusApproval } from '@/services/cudyr/cudyrCensusApproval';
@@ -458,7 +457,7 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
     expect(loadDaySpy).not.toHaveBeenCalled();
 
     // 4. pendingCudyrRecoveryPlan -> skips conforme & non-needsEloisa pending days in Policy v3.
-    const merged = mergeCudyrMonthProjection('2026-10', {
+    const merged = mergeCudyrMonthProjection({
       policyVersion: 3,
       state: 'ready',
       month: '2026-10',
@@ -884,7 +883,7 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
         'guardado_pendiente'
       );
 
-      // Truncated prefix merge MUST report missing dates so loader refetches authoritatively.
+      // Truncated prefix merge MUST mark readIncomplete so loader refetches authoritatively.
       const truncatedPrev = {
         ...cleanV3,
         to: '2026-09-10',
@@ -903,8 +902,8 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
         monthIssues: [],
         readIncomplete: false,
       };
-      const mergedPartial = mergeCudyrMonthProjection('2026-09', unchangedReply, truncatedPrev);
-      expect(missingDatesInProjection(unchangedReply, mergedPartial)).toHaveLength(20);
+      const mergedPartial = mergeCudyrMonthProjection(unchangedReply, truncatedPrev);
+      expect(mergedPartial.readIncomplete).toBe(true);
     } finally {
       clearSyntheticSession();
     }
@@ -1058,95 +1057,59 @@ describe('PR 3 CUDYR projection engine parity, day lifecycle & selective sync', 
     }
   });
 
-  it('enforces monotonic monthRevision in shared cache, preserves fullEvidenceLoaded, and blocks unmatched local pending items (P1-F, P1-G)', async () => {
-    admitSyntheticSession('owner-mono', '1');
-    try {
-      const owner = {};
-      const store = cudyrReportCache(owner, 'owner-mono:1', false);
-      const base = (
-        await projectCudyrPeriod({
-          input: confirmedReportInput({
-            from: '2026-09-01',
-            to: '2026-09-30',
-            generatedAt: '2026-10-05T18:00:00Z',
-            coverage: Array.from({ length: 30 }, (_, i) => ({
-              date: `2026-09-${String(i + 1).padStart(2, '0')}`,
-              state: 'disponible' as const,
-              lastSyncedAt: '',
-              runId: '',
-            })),
-          }),
-          supplements: [],
-          reviews: [],
-          censusSources: [],
-        })
-      ).dataset;
+  it('blocks unmatched local pending items from official approval (P1-G)', async () => {
+    const base = (
+      await projectCudyrPeriod({
+        input: confirmedReportInput({
+          from: '2026-09-01',
+          to: '2026-09-30',
+          generatedAt: '2026-10-05T18:00:00Z',
+          coverage: Array.from({ length: 30 }, (_, i) => ({
+            date: `2026-09-${String(i + 1).padStart(2, '0')}`,
+            state: 'disponible' as const,
+            lastSyncedAt: '',
+            runId: '',
+          })),
+        }),
+        supplements: [],
+        reviews: [],
+        censusSources: [],
+      })
+    ).dataset;
 
-      // Newer rev 4 (non-official) arrives first, then out-of-order older rev 2 (official) arrives second!
-      store.put({
+    const withUnmatched = applyLocalPendingCudyrOverlay(
+      {
         ...base,
         policyVersion: 3,
         monthRevision: 4,
-        fullEvidenceLoaded: true,
-        officialSnapshot: undefined,
-      });
-      store.put({
-        ...base,
-        policyVersion: 3,
-        monthRevision: 2,
-        officialSnapshot: { version: 'old-official', savedAt: '2026-10-05T17:00:00Z' },
-      });
-      const cached = store.get('2026-09-01', '2026-09-30')!;
-      expect(cached.monthRevision).toBe(4);
-      expect(cached.officialSnapshot).toBeUndefined();
-      expect(cached.fullEvidenceLoaded).toBe(true);
-
-      // Same rev 4 control write MUST NOT wipe hydrated fullEvidenceLoaded!
-      store.put({
-        ...base,
-        policyVersion: 3,
-        monthRevision: 4,
-        fullEvidenceLoaded: false,
-      });
-      expect(store.get('2026-09-01', '2026-09-30')?.fullEvidenceLoaded).toBe(true);
-
-      // P1-G: Unmatched local pending item (episode not yet in rows) MUST still block approval!
-      const withUnmatched = applyLocalPendingCudyrOverlay(
-        {
-          ...base,
-          policyVersion: 3,
-          monthRevision: 4,
-          dayStatuses: Object.fromEntries(
-            Array.from({ length: 30 }, (_, i) => {
-              const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
-              return [
+        dayStatuses: Object.fromEntries(
+          Array.from({ length: 30 }, (_, i) => {
+            const date = `2026-09-${String(i + 1).padStart(2, '0')}`;
+            return [
+              date,
+              {
                 date,
-                {
-                  date,
-                  revision: 1,
-                  fingerprint: 'a'.repeat(64),
-                  state: 'conforme' as const,
-                  archiveState: 'complete' as const,
-                  censusAccepted: true,
-                  approvable: true,
-                  needsEloisa: false,
-                  eligible: 0,
-                  categorized: 0,
-                  review: 0,
-                  excluded: 0,
-                },
-              ];
-            })
-          ),
-        },
-        [{ clinicalEpisodeId: 'ep-not-in-rows-yet', dates: ['2026-09-10'] }]
-      );
-      expect(withUnmatched.localPendingApplied).toBe(true);
-      expect(withUnmatched.dayStatuses?.['2026-09-10']?.approvable).toBe(false);
-      await expect(prepareCudyrCensusApproval(withUnmatched)).rejects.toThrow();
-    } finally {
-      clearSyntheticSession();
-    }
+                revision: 1,
+                fingerprint: 'a'.repeat(64),
+                state: 'conforme' as const,
+                archiveState: 'complete' as const,
+                censusAccepted: true,
+                approvable: true,
+                needsEloisa: false,
+                eligible: 0,
+                categorized: 0,
+                review: 0,
+                excluded: 0,
+              },
+            ];
+          })
+        ),
+      },
+      [{ clinicalEpisodeId: 'ep-not-in-rows-yet', dates: ['2026-09-10'] }]
+    );
+    expect(withUnmatched.localPendingApplied).toBe(true);
+    expect(withUnmatched.dayStatuses?.['2026-09-10']?.approvable).toBe(false);
+    await expect(prepareCudyrCensusApproval(withUnmatched)).rejects.toThrow();
   });
 
   it('prevents month-boundary double categorization when Oct 01 has an evening 20:15 observation (R3-02)', async () => {

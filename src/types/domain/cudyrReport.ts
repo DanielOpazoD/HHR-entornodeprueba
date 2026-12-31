@@ -213,20 +213,12 @@ export interface CudyrReportDataset {
   /** Policy v3 server-materialized projection metadata (omitted on legacy v1/v2 datasets). */
   policyVersion?: 2 | 3;
   monthRevision?: number;
-  /** Per-month revisions retained on combined cross-month Policy v3 projections. */
-  monthRevisions?: Record<string, number>;
   /** Documentary verified-context revision bound to this materialized projection. */
   reviewRevision?: number;
   dayStatuses?: Record<string, CudyrDayStatusSummary>;
   archivedCoverage?: CudyrArchivedDayCoverage[];
-  /** Whether full audit evidence (observations/captures/corrections/audit) was hydrated. */
-  fullEvidenceLoaded?: boolean;
   /** True when ephemeral author-local offline pending overlay was applied (never cache!). */
   localPendingApplied?: boolean;
-  /** R6-16: Officially closed YYYY-MM months inside a multi-month range protected from local pending overlays. */
-  officialMonths?: string[];
-  /** R12-13: Official snapshot version per YYYY-MM inside a multi-month range for stale-hook invalidation. */
-  officialMonthVersions?: Record<string, string>;
   /** Month-scoped issues persisted separately from day-scoped issues. */
   monthIssues?: string[];
   /** Day-scoped issues preserved across incremental merges. */

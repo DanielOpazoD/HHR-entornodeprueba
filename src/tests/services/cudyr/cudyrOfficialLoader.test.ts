@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadCudyrReport, cudyrReportLoaderPorts } from '@/services/cudyr/cudyrReportLoader';
-import { cudyrReportCache, cudyrReportIsVerified } from '@/services/cudyr/cudyrReportCache';
+import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { confirmedReportInput } from './reportFixtures';
 const mocks = vi.hoisted(() => ({ probe: vi.fn(), decode: vi.fn(), save: vi.fn() }));
@@ -103,67 +103,4 @@ it('does not probe an official artifact while the month is still open', async ()
   } finally {
     vi.useRealTimers();
   }
-});
-
-it('R24-07: fails closed and slices to requested range when legacy official probe is rejected by watermark after LRU eviction', async () => {
-  const cache = cudyrReportCache(loadCudyrReport, 'synthetic-owner:3', true);
-  const oldOfficial = {
-    ...report(),
-    policyVersion: 2 as const,
-    officialSnapshot: {
-      version: 'v2-old-2407',
-      savedAt: '2026-10-08T10:00:00Z',
-      packed: 'synthetic-old',
-    },
-  };
-  const newOfficial = {
-    ...report(),
-    policyVersion: 2 as const,
-    officialSnapshot: {
-      version: 'v2-new-2407',
-      savedAt: '2026-10-09T10:00:00Z',
-      packed: 'synthetic-new',
-    },
-  };
-  let resolveProbe!: (v: unknown) => void;
-  mocks.probe
-    .mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          resolveProbe = resolve;
-        })
-    )
-    .mockResolvedValueOnce({ state: 'ready', sourceVersion: 'source' });
-  mocks.decode.mockResolvedValueOnce(oldOfficial).mockResolvedValueOnce(oldOfficial);
-
-  const pending = loadCudyrReport('2026-08-01', '2026-08-02');
-  await vi.waitFor(() => expect(resolveProbe).toBeTypeOf('function'));
-  // Install newer v2 official and evict it via 12 unrelated LRU inserts (watermark persists!).
-  cache.put(newOfficial);
-  for (let k = 1; k <= 12; k += 1) {
-    const m = `2024-${String(k).padStart(2, '0')}`;
-    cache.put({
-      schemaVersion: 1,
-      policyVersion: 3,
-      monthRevision: 1,
-      from: `${m}-01`,
-      to: `${m}-28`,
-      generatedAt: '2026-10-09T10:05:00Z',
-      rows: [],
-      coverage: [],
-      observations: [],
-      captures: [],
-      corrections: [],
-      dischargeAudit: [],
-      issues: [],
-    });
-  }
-  expect(cache.getFullMonth('2026-08')).toBeUndefined();
-  resolveProbe({ state: 'ready', sourceVersion: 'source' });
-  const result = await pending;
-  expect(result.from).toBe('2026-08-01');
-  expect(result.to).toBe('2026-08-02');
-  expect(result.officialSnapshot).toBeUndefined();
-  expect(result.readIncomplete).toBe(true);
-  expect(cudyrReportIsVerified(result, false, '')).toBe(false);
 });

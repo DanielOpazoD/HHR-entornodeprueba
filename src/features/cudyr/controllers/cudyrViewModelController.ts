@@ -145,9 +145,7 @@ export const buildCudyrViewModel = ({
   const hasOfficialForMonth = Boolean(
     data &&
     !data.readIncomplete &&
-    (data.policyVersion === 3
-      ? Boolean(data.officialSnapshot) || Boolean(data.officialMonths?.includes(date.slice(0, 7)))
-      : true)
+    (data.policyVersion === 3 ? Boolean(data.officialSnapshot) : true)
   );
   const isOfficialRepaired = Boolean(
     !partial &&

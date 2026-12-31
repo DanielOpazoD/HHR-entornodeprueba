@@ -9,10 +9,8 @@ import type {
 export {
   applyLocalPendingCudyrOverlay,
   combineCudyrMonthParts,
-  hasProjectionContentMismatch,
   markLocalPendingReadIncomplete,
   mergeCudyrMonthProjection,
-  missingDatesInProjection,
   sliceCudyrReportDataset,
   type CudyrIndicatorMonthEntry,
   type CudyrIndicatorSummaryReply,
@@ -27,8 +25,7 @@ export {
 export const readCudyrMonthProjection = (
   params: {
     month: string;
-    detail?: 'control' | 'full';
-    knownDays?: Record<string, number>;
+    detail?: 'control';
     knownRevision?: number;
     knownOfficialVersion?: string;
   },
@@ -40,10 +37,7 @@ export const readCudyrMonthProjection = (
     {
       kind: 'month-projection',
       month: params.month,
-      detail: params.detail ?? 'control',
-      ...(params.knownDays && Object.keys(params.knownDays).length
-        ? { knownDays: params.knownDays }
-        : {}),
+      detail: 'control',
       ...(params.knownRevision !== undefined ? { knownRevision: params.knownRevision } : {}),
       ...(params.knownOfficialVersion ? { knownOfficialVersion: params.knownOfficialVersion } : {}),
     },
