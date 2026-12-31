@@ -76,7 +76,7 @@ export const ELOISA_EXTENSION_MODULES: readonly EloisaExtensionModuleMeta[] = [
   {
     key: 'documents',
     label: 'Documentos y recetas',
-    description: 'Recetas, antecedentes en Centro HHR y acciones de alta corregida/epicrisis.',
+    description: 'Recetas, indicaciones hospitalizadas y acciones de alta corregida/epicrisis.',
   },
   {
     key: 'nursing',
@@ -237,7 +237,8 @@ export const pushEloisaExtensionPolicyToBridge = (
   options: { isAdmin?: boolean; adminPilotAllOn?: boolean } = {}
 ): void => {
   if (typeof window === 'undefined') return;
-  const adminPilot = Boolean(options.isAdmin && options.adminPilotAllOn);
+  const adminSession = Boolean(options.isAdmin);
+  const adminPilot = Boolean(adminSession && options.adminPilotAllOn);
   try {
     postExtensionMessage({
       type: 'HHR_RAYEN_EXTENSION_POLICY_SYNC',
@@ -249,6 +250,7 @@ export const pushEloisaExtensionPolicyToBridge = (
         nursing: { ...policy.nursing },
         unknown: { ...policy.unknown },
       },
+      adminSession,
       adminPilot,
     });
   } catch {
