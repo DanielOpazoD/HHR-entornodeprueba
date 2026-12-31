@@ -752,4 +752,128 @@ describe('prepareClientBootstrap', () => {
     await expect(applyAvailableAppUpdate()).resolves.toBe(false);
     expect(mockReload).not.toHaveBeenCalled();
   });
+
+  it('pre-warms the service worker in the background while deferring reload for an active user', async () => {
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      workboxRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const result = await prepareClientBootstrap({ canReloadForNewVersion: () => false });
+
+    expect(result).toEqual({ status: 'continue', reason: null });
+    await vi.waitFor(() => {
+      expect(workboxRegistration.update).toHaveBeenCalledTimes(1);
+    });
+    expect(workboxRegistration.unregister).not.toHaveBeenCalled();
+    expect(mockCachesDelete).not.toHaveBeenCalled();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('skips waiting when background pre-warm finds an installed worker waiting to activate', async () => {
+    const waitingWorker = {
+      state: 'installed',
+      scriptURL: 'https://app.example.com/service-worker.js',
+      postMessage: vi.fn(),
+    };
+    const registration = createRegistration(waitingWorker.scriptURL);
+    registration.waiting = waitingWorker;
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      registration as unknown as ServiceWorkerRegistration,
+    ]);
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    await prepareClientBootstrap({ canReloadForNewVersion: () => false });
+
+    await vi.waitFor(() => {
+      expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    });
+    expect(registration.update).not.toHaveBeenCalled();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('applyAvailableAppUpdate reloads immediately without wiping caches when background pre-warm already cached the target shell', async () => {
+    const workboxRegistration = createRegistration('https://app.example.com/service-worker.js');
+    vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+      workboxRegistration as unknown as ServiceWorkerRegistration,
+    ]);
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi.fn().mockResolvedValue(['workbox-precache-v2-app']),
+        open: vi.fn().mockResolvedValue({
+          matchAll: vi.fn().mockResolvedValue([
+            {
+              text: vi
+                .fn()
+                .mockResolvedValue(
+                  '<html><head><meta name="hhr-build-version" content="deploy-002"></head></html>'
+                ),
+            },
+          ]),
+        }),
+        delete: mockCachesDelete,
+      },
+    });
+    mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+    const applied = await applyAvailableAppUpdate();
+
+    expect(applied).toBe(true);
+    expect(workboxRegistration.update).not.toHaveBeenCalled();
+    expect(workboxRegistration.unregister).not.toHaveBeenCalled();
+    expect(mockCachesDelete).not.toHaveBeenCalled();
+    expect(mockSetLocalStorageItem).toHaveBeenCalledWith('hhr_app_version', 'deploy-002');
+    expect(mockReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('applyAvailableAppUpdate tears down stale shell after the short manual grace period instead of stalling 30s', async () => {
+    vi.useFakeTimers();
+    try {
+      const installingWorker = Object.assign(new EventTarget(), {
+        state: 'installing',
+        scriptURL: 'https://app.example.com/service-worker.js',
+      });
+      const registration = createRegistration(installingWorker.scriptURL);
+      registration.installing = installingWorker;
+      vi.mocked(navigator.serviceWorker.getRegistrations).mockResolvedValue([
+        registration as unknown as ServiceWorkerRegistration,
+      ]);
+      Object.defineProperty(globalThis, 'caches', {
+        configurable: true,
+        value: {
+          keys: vi
+            .fn()
+            .mockResolvedValue(['workbox-precache-v2-app', 'pages-v2.4.0', 'fonts-v2.4.0']),
+          open: vi.fn().mockResolvedValue({
+            matchAll: vi.fn().mockResolvedValue([
+              {
+                text: vi
+                  .fn()
+                  .mockResolvedValue(
+                    '<html><head><meta name="hhr-build-version" content="deploy-001"></head></html>'
+                  ),
+              },
+            ]),
+          }),
+          delete: mockCachesDelete,
+        },
+      });
+      mockGetLocalStorageItem.mockReturnValue('deploy-001');
+
+      const pending = applyAvailableAppUpdate();
+      await vi.advanceTimersByTimeAsync(2_500);
+
+      await expect(pending).resolves.toBe(true);
+      expect(mockCachesDelete).toHaveBeenCalledWith('workbox-precache-v2-app');
+      expect(mockCachesDelete).toHaveBeenCalledWith('pages-v2.4.0');
+      expect(mockCachesDelete).not.toHaveBeenCalledWith('fonts-v2.4.0');
+      expect(registration.unregister).toHaveBeenCalledTimes(1);
+      expect(mockReload).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

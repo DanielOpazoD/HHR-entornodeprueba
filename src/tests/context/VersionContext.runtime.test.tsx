@@ -244,4 +244,25 @@ describe('runtime contract provider lifecycle', () => {
     });
     expect(view.result.current.isApplyingBuildUpdate).toBe(false);
   });
+
+  it('skips runtime contract network probes when enableRuntimeContractCheck is false while still exposing build updates', async () => {
+    const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+      <VersionProvider enableRuntimeContractCheck={false}>{children}</VersionProvider>
+    );
+    const view = renderHook(() => useVersion(), { wrapper: Wrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(fetchContract).not.toHaveBeenCalled();
+
+    act(() => {
+      publishAvailableBuildUpdate({
+        localVersion: 'deploy-001',
+        serverVersion: 'deploy-002',
+        buildDate: '2026-12-30T00:00:00.000Z',
+        reason: 'new-version',
+      });
+    });
+    expect(view.result.current.availableBuildUpdate?.serverVersion).toBe('deploy-002');
+  });
 });

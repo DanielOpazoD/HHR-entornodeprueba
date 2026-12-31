@@ -15,6 +15,8 @@ const FIREBASE_CONFIG_CACHE_KEY = 'hhr_firebase_config';
 export const BOOTSTRAP_RECOVERY_KEY = 'hhr_bootstrap_recovery_v1';
 const VERSION_URL = '/version.json';
 const VERSION_FETCH_TIMEOUT_MS = 5_000;
+const DEFAULT_SW_ACTIVATION_TIMEOUT_MS = 30_000;
+const MANUAL_UPDATE_WAIT_MS = 2_500;
 
 export type BootstrapRecoveryReason = 'legacy-sw' | 'version-change' | 'local-dev';
 export type ClientBootstrapRecoveryStatus = 'continue' | 'reload';
@@ -123,32 +125,73 @@ const extractBuildVersionFromHtml = (html: string): string | null => {
   return match?.[1]?.trim() || null;
 };
 
-const isPrecachedAppShellStale = async (expectedVersion?: string): Promise<boolean> => {
+const readPrecachedIndexResponses = async (cache: Cache): Promise<Response[]> => {
+  if (typeof cache.matchAll === 'function') {
+    const matches = await cache.matchAll('/index.html', { ignoreSearch: true });
+    return Array.from(matches);
+  }
+  const single = await cache.match('/index.html', { ignoreSearch: true });
+  return single ? [single] : [];
+};
+
+const inspectPrecachedAppShell = async (
+  expectedVersion?: string
+): Promise<{ hasMatch: boolean; hasStale: boolean }> => {
   if (
     !expectedVersion ||
     typeof caches === 'undefined' ||
     typeof caches.keys !== 'function' ||
     typeof caches.open !== 'function'
   ) {
-    return false;
+    return { hasMatch: false, hasStale: false };
   }
 
+  let hasMatch = false;
+  let hasStale = false;
   try {
     const cacheNames = await caches.keys();
     const precacheNames = cacheNames.filter(name => name.startsWith('workbox-precache'));
     for (const cacheName of precacheNames) {
       const cache = await caches.open(cacheName);
-      const cached = await cache.match('/index.html', { ignoreSearch: true });
-      if (!cached) continue;
-      const cachedVersion = extractBuildVersionFromHtml(await cached.text());
-      if (cachedVersion && cachedVersion !== expectedVersion) {
-        return true;
+      const responses = await readPrecachedIndexResponses(cache);
+      for (const cached of responses) {
+        const cachedVersion = extractBuildVersionFromHtml(await cached.text());
+        if (!cachedVersion) continue;
+        if (cachedVersion === expectedVersion) {
+          hasMatch = true;
+        } else {
+          hasStale = true;
+        }
       }
     }
   } catch {
+    return { hasMatch: false, hasStale: false };
+  }
+  return { hasMatch, hasStale };
+};
+
+const isPrecachedAppShellStale = async (expectedVersion?: string): Promise<boolean> =>
+  (await inspectPrecachedAppShell(expectedVersion)).hasStale;
+
+const isPrecachedAppShellReady = async (expectedVersion?: string): Promise<boolean> => {
+  if (!expectedVersion) {
     return false;
   }
-  return false;
+  const { hasMatch, hasStale } = await inspectPrecachedAppShell(expectedVersion);
+  if (!hasMatch || hasStale) {
+    return false;
+  }
+  try {
+    const registrations = await getServiceWorkerRegistrations();
+    return registrations.every(
+      registration =>
+        !isLegacyServiceWorkerRegistration(registration) &&
+        !registration.installing &&
+        !registration.waiting
+    );
+  } catch {
+    return false;
+  }
 };
 
 const clearAppShellCaches = async (): Promise<void> => {
@@ -164,7 +207,10 @@ const clearAppShellCaches = async (): Promise<void> => {
   );
 };
 
-const waitForServiceWorkerActivation = (worker: ServiceWorker): Promise<boolean> => {
+const waitForServiceWorkerActivation = (
+  worker: ServiceWorker,
+  timeoutMs = DEFAULT_SW_ACTIVATION_TIMEOUT_MS
+): Promise<boolean> => {
   if (!worker.state || worker.state === 'activated') return Promise.resolve(true);
   if (worker.state === 'redundant') return Promise.resolve(false);
   if (worker.state === 'installed' && typeof worker.postMessage === 'function') {
@@ -188,16 +234,47 @@ const waitForServiceWorkerActivation = (worker: ServiceWorker): Promise<boolean>
       }
       if (worker.state === 'activated' || worker.state === 'redundant') finish();
     };
-    const timeout = setTimeout(finish, 30_000);
+    const timeout = setTimeout(finish, Math.max(0, timeoutMs));
     worker.addEventListener('statechange', check);
     check();
   });
 };
 
+const raceWithDeadline = async <T>(
+  promise: Promise<T>,
+  timeoutMs: number
+): Promise<{ timedOut: false; value: T } | { timedOut: true }> => {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const settledPromise = promise.then(
+    value => ({ timedOut: false as const, value }),
+    error => ({ timedOut: false as const, error })
+  );
+  try {
+    const outcome = await Promise.race([
+      settledPromise,
+      new Promise<{ timedOut: true }>(resolve => {
+        timeoutId = setTimeout(() => resolve({ timedOut: true }), Math.max(0, timeoutMs));
+      }),
+    ]);
+    if (!outcome.timedOut && 'error' in outcome) {
+      throw outcome.error;
+    }
+    return outcome;
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+};
+
 // update() can finish before Workbox has precached the new HTML. Reloading
 // during installation would let the previous worker serve the old shell again.
 // Never treat the pre-existing `registration.active` worker as the newly updated one.
-const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<boolean> => {
+const updateAppShell = async (
+  registration: ServiceWorkerRegistration,
+  waitTimeoutMs = DEFAULT_SW_ACTIVATION_TIMEOUT_MS
+): Promise<boolean> => {
+  const startedAt = Date.now();
   const previousActive = registration.active ?? null;
   let discoveredWorker: ServiceWorker | null = null;
   const canListen =
@@ -210,7 +287,14 @@ const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<
     registration.addEventListener('updatefound', onUpdateFound);
   }
   try {
-    await registration.update();
+    if (waitTimeoutMs < DEFAULT_SW_ACTIVATION_TIMEOUT_MS) {
+      const updateOutcome = await raceWithDeadline(registration.update(), waitTimeoutMs);
+      if (updateOutcome.timedOut) {
+        return false;
+      }
+    } else {
+      await registration.update();
+    }
   } finally {
     if (canListen) {
       registration.removeEventListener('updatefound', onUpdateFound);
@@ -224,7 +308,58 @@ const updateAppShell = async (registration: ServiceWorkerRegistration): Promise<
         ? registration.active
         : null;
   if (!nextWorker) return true;
-  return waitForServiceWorkerActivation(nextWorker);
+  const remainingMs = Math.max(0, waitTimeoutMs - (Date.now() - startedAt));
+  return waitForServiceWorkerActivation(nextWorker, remainingMs);
+};
+
+let pendingBackgroundSwUpdate: Promise<void> | null = null;
+
+// Quietly start downloading the new SW while an active user keeps working, so the
+// updated shell is already precached when they click «Actualizar» or refresh.
+const triggerBackgroundServiceWorkerUpdate = (): void => {
+  if (
+    pendingBackgroundSwUpdate ||
+    !canUseBrowser() ||
+    navigator.onLine === false ||
+    !('serviceWorker' in navigator)
+  ) {
+    return;
+  }
+
+  const task = (async () => {
+    try {
+      const registrations = await getServiceWorkerRegistrations();
+      await Promise.all(
+        registrations
+          .filter(registration => !isLegacyServiceWorkerRegistration(registration))
+          .map(async registration => {
+            if (
+              registration.waiting?.state === 'installed' &&
+              typeof registration.waiting.postMessage === 'function'
+            ) {
+              registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+              return;
+            }
+            if (registration.installing) {
+              return;
+            }
+            if (typeof registration.update === 'function') {
+              await registration.update();
+            }
+          })
+      );
+    } catch (error) {
+      bootstrapRecoveryLogger.warn('Background service worker pre-warm skipped', error);
+    }
+  })();
+
+  pendingBackgroundSwUpdate = task;
+  const release = () => {
+    if (pendingBackgroundSwUpdate === task) {
+      pendingBackgroundSwUpdate = null;
+    }
+  };
+  void task.then(release, release);
 };
 
 const updateRegisteredServiceWorkers = async (
@@ -232,11 +367,18 @@ const updateRegisteredServiceWorkers = async (
   {
     forceTeardownOnFailure = false,
     canTeardown = () => true,
-  }: { forceTeardownOnFailure?: boolean; canTeardown?: () => boolean } = {}
+    waitTimeoutMs = DEFAULT_SW_ACTIVATION_TIMEOUT_MS,
+  }: {
+    forceTeardownOnFailure?: boolean;
+    canTeardown?: () => boolean;
+    waitTimeoutMs?: number;
+  } = {}
 ): Promise<boolean> => {
   try {
     const registrations = await getServiceWorkerRegistrations();
-    const ready = await Promise.all(registrations.map(updateAppShell));
+    const ready = await Promise.all(
+      registrations.map(registration => updateAppShell(registration, waitTimeoutMs))
+    );
     const allReady = ready.every(Boolean);
     if (allReady && !(await isPrecachedAppShellStale(expectedVersion))) {
       return true;
@@ -464,6 +606,7 @@ const runVersionRecoveryCheck = async ({
       reason: 'new-version',
     });
     if (!canReloadForNewVersion()) {
+      triggerBackgroundServiceWorkerUpdate();
       return {
         status: 'continue',
         reason: null,
@@ -492,6 +635,7 @@ const runVersionRecoveryCheck = async ({
     // overwriting localStorage. Keep the non-blocking update alert visible instead.
     if (html && html !== serverVersion.version) {
       clearRecoveryAttempt();
+      triggerBackgroundServiceWorkerUpdate();
       return {
         status: 'continue',
         reason: null,
@@ -666,8 +810,13 @@ export const applyAvailableAppUpdate = async (): Promise<boolean> => {
     defaultBrowserWindowRuntime.getLocalStorageItem(VERSION_KEY);
 
   if (!isLocalHost()) {
-    if (targetVersion) {
-      await updateRegisteredServiceWorkers(targetVersion, { forceTeardownOnFailure: true });
+    if (targetVersion && (await isPrecachedAppShellReady(targetVersion))) {
+      // Background SW pre-warming already installed the target app shell; reload immediately.
+    } else if (targetVersion) {
+      await updateRegisteredServiceWorkers(targetVersion, {
+        forceTeardownOnFailure: true,
+        waitTimeoutMs: MANUAL_UPDATE_WAIT_MS,
+      });
     } else {
       await clearAppShellCaches().catch(() => undefined);
       await unregisterServiceWorkers(() => true).catch(() => undefined);

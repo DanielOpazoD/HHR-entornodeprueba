@@ -58,7 +58,8 @@ const versionLogger = createScopedLogger('VersionContext');
 export const VersionProvider: React.FC<{
   children: ReactNode;
   deferInitialCheck?: boolean;
-}> = ({ children, deferInitialCheck = false }) => {
+  enableRuntimeContractCheck?: boolean;
+}> = ({ children, deferInitialCheck = false, enableRuntimeContractCheck = true }) => {
   const [isOutdated, setIsOutdated] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<number | null>(null);
   const [runtimeContract, setRuntimeContract] = useState<RemoteRuntimeContract | null>(null);
@@ -214,6 +215,16 @@ export const VersionProvider: React.FC<{
 
   useEffect(() => {
     mounted.current = true;
+    if (!enableRuntimeContractCheck) {
+      return () => {
+        mounted.current = false;
+        applyingBuildUpdateRef.current = false;
+        if (applyResetTimerRef.current !== null) {
+          window.clearTimeout(applyResetTimerRef.current);
+          applyResetTimerRef.current = null;
+        }
+      };
+    }
     const cancelInitialCheck = deferInitialCheck
       ? scheduleWhenIdle(() => {
           void checkRuntimeContract();
@@ -260,7 +271,7 @@ export const VersionProvider: React.FC<{
       window.removeEventListener('focus', checkRuntimeContractOnResume);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [checkRuntimeContract, deferInitialCheck]);
+  }, [checkRuntimeContract, deferInitialCheck, enableRuntimeContractCheck]);
 
   const contextValue = useMemo<VersionContextType>(
     () => ({
