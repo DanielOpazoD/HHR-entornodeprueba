@@ -3,8 +3,6 @@ import type { CudyrHistoryObservation } from './cudyrHistory';
 import type { CudyrCaptureReceipt } from './cudyrCapture';
 import type { CudyrDischargeCorrection, CudyrDischargeAudit } from './cudyrDischarge';
 
-export type CudyrReportExportMode = 'statistics' | 'audit';
-
 export type CudyrReportGroup = 'media' | 'intermedia' | 'sin_grupo';
 export type CudyrReportModality = 'hospitalizacion' | 'cuna' | 'cma' | 'uea' | 'desconocida';
 export type CudyrReportEligibility = 'elegible' | 'no_elegible' | 'por_revisar';
@@ -110,6 +108,8 @@ export interface CudyrReportRow {
   hospitalAdmissionAt?: string;
   hospitalStayAdmissionAt?: string;
   bedHistory?: CudyrBedHistoryEntry[];
+  /** Precomputed from authoritative dailyRecords[authorityDate] before range slicing. */
+  dischargeCorrectionEligible?: boolean;
   resolvedSystemDeparture?: boolean;
   hospitalAdmissionSource?: string;
   evaluationCapturedAt?: string;

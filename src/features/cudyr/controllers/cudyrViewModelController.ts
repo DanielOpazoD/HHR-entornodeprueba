@@ -36,6 +36,7 @@ export interface CudyrFilterCounts {
   elegible: number;
   no_elegible: number;
   por_revisar: number;
+  egresados: number;
 }
 
 export interface CudyrViewModel {
@@ -45,6 +46,7 @@ export interface CudyrViewModel {
     censusPending: number;
   };
   rows: CudyrReportRow[];
+  departedRows: CudyrReportRow[];
   visibleRows: CudyrReportRow[];
   filterCounts: CudyrFilterCounts;
   totals: CudyrReportTotals;
@@ -88,12 +90,18 @@ export const buildCudyrViewModel = ({
   now,
 }: BuildCudyrViewModelInput): CudyrViewModel => {
   const rows = data?.rows.filter(row => row.date === date && !row.resolvedSystemDeparture) ?? [];
-  const visibleRows = rows.filter(row => filter === 'all' || row.eligibility === filter);
+  const departedRows =
+    data?.rows.filter(row => row.date === date && Boolean(row.resolvedSystemDeparture)) ?? [];
+  const visibleRows =
+    filter === 'egresados'
+      ? departedRows
+      : rows.filter(row => filter === 'all' || row.eligibility === filter);
   const filterCounts: CudyrFilterCounts = {
     all: rows.length,
     elegible: 0,
     no_elegible: 0,
     por_revisar: 0,
+    egresados: departedRows.length,
   };
   for (const row of rows) filterCounts[row.eligibility]++;
   const totals = cudyrReportTotals(data?.rows ?? []);
@@ -149,14 +157,14 @@ export const buildCudyrViewModel = ({
     data.coverage.every(day => Boolean(day.reconstructionApproval))
   );
   const canExport = cudyrReportIsVerified(data, busy, error, evaluatedCoverage);
-  const selectedRow =
-    !busy && !data?.readViewSnapshot
-      ? data?.rows.find(row => row.key === selectedRowKey && row.date === date)
-      : undefined;
+  const selectedRow = !data?.readViewSnapshot
+    ? data?.rows.find(row => row.key === selectedRowKey && row.date === date)
+    : undefined;
 
   return {
     archive: { days: archiveDays, pending: archivePending, censusPending },
     rows,
+    departedRows,
     visibleRows,
     filterCounts,
     totals,

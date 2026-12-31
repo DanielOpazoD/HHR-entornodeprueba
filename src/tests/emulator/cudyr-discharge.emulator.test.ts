@@ -62,6 +62,7 @@ describe('actual discharge authority and immutable audit', () => {
           bedId: 'R1',
           movementDate: '2026-02-20',
           time: '18:30',
+          admissionDate: '',
           movementProvenance: {
             source: 'gestion_camas',
             lineageId: 'synthetic-lineage',
@@ -184,11 +185,23 @@ describe('actual discharge authority and immutable audit', () => {
       ).entries
     ).toHaveLength(0);
   });
-  it('rejects an absent episode and a cross-hospital override without writing', async () => {
+  it('rejects an absent episode, unaccredited legacy episode id, and cross-hospital override without writing', async () => {
     const fns = create();
     await expect(
       fns.archiveCudyrHistorySantiago.run({
         data: { ...request, clinicalEpisodeId: 'absent' },
+        ...context,
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...request, clinicalEpisodeId: 'legacy_ep_shared' },
+        ...context,
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({
+        data: { ...request, expectedActorUid: 'other-user' },
         ...context,
       })
     ).rejects.toMatchObject({ code: 'failed-precondition' });

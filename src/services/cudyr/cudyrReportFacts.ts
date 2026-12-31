@@ -128,6 +128,122 @@ export const cudyrDailyExclusionTarget = (
   const dischargeId = cudyrEpisodelessDischargeId(row);
   return dischargeId ? { dischargeId } : null;
 };
+
+const isDocumentaryOnlyContext = (contextSource: string | undefined): boolean =>
+  contextSource === 'eloisa_monthly_report' || contextSource === 'verified_documentary_context';
+
+const isValidAuthorityAdmissionDate = (value: string | undefined): boolean =>
+  Boolean(value && isCalendarDate(value) && value >= '1900-01-01');
+
+/**
+ * Indexes `(authorityDate, accreditedClinicalEpisodeId)` pairs backed by authoritative dailyRecords
+ * with an unambiguous valid admission date (matching `saveDischargeCorrection` on the server).
+ * Computed BEFORE range slicing so cross-day authority validity is preserved accurately and never
+ * fails open when `authorityDate` lies outside a month-to-date slice.
+ */
+export const collectValidDischargeAuthorities = (
+  dailyFacts: readonly CudyrReportFact[]
+): Set<string> => {
+  const byAuthority = new Map<string, Set<string>>();
+  for (const fact of dailyFacts) {
+    const accreditedId = resolveAccreditedClinicalEpisodeId(fact.patient);
+    if (!accreditedId || !isCalendarDate(fact.date) || fact.date < '1900-01-01') continue;
+    const key = `${fact.date}:${accreditedId}`;
+    let dates = byAuthority.get(key);
+    if (!dates) {
+      dates = new Set<string>();
+      byAuthority.set(key, dates);
+    }
+    if (fact.patient.admissionDate) dates.add(fact.patient.admissionDate);
+  }
+  const valid = new Set<string>();
+  for (const [key, dates] of byAuthority) {
+    if (dates.size === 1) {
+      const [onlyDate] = dates;
+      if (isValidAuthorityAdmissionDate(onlyDate)) valid.add(key);
+    }
+  }
+  return valid;
+};
+
+/**
+ * True when `row` carries an accredited clinical episode backed by an authoritative HHR daily
+ * census on `row.authorityDate` with unambiguous admission chronology (matching
+ * `saveDischargeCorrection` on the server). Rejects derived `legacy_ep_*` hashes, documentary-only
+ * rows, missing/conflicting admission dates, and archived rows absent from authoritative census.
+ * Fails closed when cross-day authority evidence was not proven.
+ */
+export const canCorrectCudyrRowDischarge = (
+  row: {
+    clinicalEpisodeId: string;
+    date: string;
+    authorityDate: string;
+    admissionDate: string;
+    admissionEvidenceConflict?: boolean;
+    episodeInDailyCensus?: boolean;
+    dischargeCorrectionEligible?: boolean;
+    contextSource: string;
+  },
+  context?: {
+    allRows?: ReadonlyArray<{
+      clinicalEpisodeId: string;
+      date: string;
+      admissionDate?: string;
+      admissionEvidenceConflict?: boolean;
+      episodeInDailyCensus?: boolean;
+      dischargeCorrectionEligible?: boolean;
+      contextSource?: string;
+    }>;
+    coverage?: ReadonlyArray<{
+      date: string;
+      state: string;
+    }>;
+  }
+): boolean => {
+  const accreditedId = resolveAccreditedClinicalEpisodeId(row);
+  if (!accreditedId || !isCalendarDate(row.authorityDate) || row.authorityDate < '1900-01-01') {
+    return false;
+  }
+  if (isDocumentaryOnlyContext(row.contextSource)) return false;
+  if (row.dischargeCorrectionEligible === false) return false;
+  const authorityCoverage = context?.coverage?.find(day => day.date === row.authorityDate);
+  if (authorityCoverage && authorityCoverage.state !== 'disponible') return false;
+
+  if (row.authorityDate === row.date) {
+    return (
+      row.episodeInDailyCensus === true &&
+      isValidAuthorityAdmissionDate(row.admissionDate) &&
+      !row.admissionEvidenceConflict
+    );
+  }
+
+  // Cross-day reference (`row.authorityDate !== row.date`): verify the authoritative day's row
+  // when present in `allRows`.
+  const authorityCandidates = context?.allRows?.filter(
+    candidate =>
+      candidate.date === row.authorityDate &&
+      resolveAccreditedClinicalEpisodeId(candidate) === accreditedId
+  );
+  if (authorityCandidates?.length) {
+    return authorityCandidates.some(
+      candidate =>
+        candidate.episodeInDailyCensus === true &&
+        candidate.dischargeCorrectionEligible !== false &&
+        !isDocumentaryOnlyContext(candidate.contextSource) &&
+        isValidAuthorityAdmissionDate(candidate.admissionDate) &&
+        !candidate.admissionEvidenceConflict
+    );
+  }
+
+  // If authorityDate was loaded into this dataset and did not yield an authoritative census row,
+  // the server will reject with failed-precondition.
+  if (authorityCoverage?.state === 'disponible') return false;
+  if (context?.allRows?.some(candidate => candidate.date === row.authorityDate)) return false;
+
+  // authorityDate was sliced out (e.g. month-to-date prefix): allow ONLY when `buildCudyrReport`
+  // already proved authority against `dailyRecords[authorityDate]` before slicing (fail closed).
+  return row.dischargeCorrectionEligible === true;
+};
 const epicrisis = (patient: Pick<ReportPatient, 'dischargeVerification' | 'clinicalEpisodeId'>) => {
   const verification = patient.dischargeVerification;
   return verification?.encounterId === patient.clinicalEpisodeId ? verification : undefined;

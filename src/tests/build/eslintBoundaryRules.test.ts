@@ -66,7 +66,7 @@ describe('feature boundaries in ESLint (from scripts/feature-dependency-matrix.j
   it('rejects undeclared dynamic dependencies in the recovery panel', async () => {
     expect(
       await boundaryMessages(
-        'src/features/cudyr/components/CudyrRecoveryPanel.tsx',
+        'src/features/cudyr/components/CudyrMonthlyRecovery.tsx',
         "import('@/features/laboratory/public');"
       )
     ).toHaveLength(1);
@@ -74,7 +74,7 @@ describe('feature boundaries in ESLint (from scripts/feature-dependency-matrix.j
 
   it('checks dynamic imports in the recovery panel and allows declared clinical navigation', async () => {
     for (const file of [
-      'src/features/cudyr/components/CudyrRecoveryPanel.tsx',
+      'src/features/cudyr/components/CudyrMonthlyRecovery.tsx',
       'src/features/cudyr/components/Probe.tsx',
     ]) {
       for (const [, code] of forms) {

@@ -773,7 +773,11 @@ export const useCudyrReport = (
     const store = cudyrReportCache(cacheOwner, scope, persistCache);
     return store.subscribeInvalidation((invalidatedMonth, reason, meta) => {
       const current = visibleData.current;
-      if (!current) return;
+      if (!current) {
+        if (reason === 'mutation')
+          void load(desiredRange.current.from, desiredRange.current.to, false);
+        return;
+      }
       const preview = reduceCudyrReportInvalidation(current, invalidatedMonth, reason, meta);
       if (!preview) return;
       visibleData.current = preview.next;
@@ -783,9 +787,13 @@ export const useCudyrReport = (
         const applied = reduceCudyrReportInvalidation(live, invalidatedMonth, reason, meta);
         return applied ? { scope, data: applied.next } : prev;
       });
+      if (reason === 'mutation') {
+        void load(desiredRange.current.from, desiredRange.current.to, false);
+        return;
+      }
       setError(preview.error);
     });
-  }, [cacheOwner, scope, persistCache, loader]);
+  }, [cacheOwner, scope, persistCache, loader, load]);
 
   useEffect(() => {
     return () => {

@@ -14,6 +14,8 @@ export interface CorrectCudyrDischargeRequest {
   authorityDate: string;
   clinicalEpisodeId: string;
   expectedRevision: number;
+  /** Optional Firebase Auth UID of the user who opened & confirmed this correction. */
+  expectedActorUid?: string;
   actualDischarge: CudyrActualDischarge | null;
   reason: string;
   confirmed: true;

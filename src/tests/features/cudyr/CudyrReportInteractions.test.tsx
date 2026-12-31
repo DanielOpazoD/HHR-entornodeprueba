@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { CudyrReportDetail } from '@/features/cudyr/components/CudyrReportDetail';
 import {
   reportObservation,
   reportCapture,
@@ -15,7 +14,16 @@ import { renderHook, act } from '@testing-library/react';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
-vi.mock('@/services/cudyr/cudyrDischargeService', () => ({ correctCudyrDischarge: vi.fn() }));
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic-editor' } }),
+}));
+vi.mock('@/services/firebase-runtime/authRuntime', () => ({
+  defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-editor' }) },
+}));
+vi.mock('@/services/cudyr/cudyrDischargeService', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/services/cudyr/cudyrDischargeService')>();
+  return { ...actual, correctCudyrDischarge: vi.fn() };
+});
 vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
   loadCudyrReport: vi.fn(),
   loadCudyrFullReport: vi.fn(),
@@ -56,17 +64,8 @@ describe('CUDYR report interactions', () => {
     const row = data.rows.find(item => !item.clinicalEpisodeId)!;
     expect(row.captureActor).toBe('');
     expect(row.lastCaptureAt).toBe('');
-    render(
-      <CudyrReportDetail
-        row={row}
-        data={data}
-        canEdit={false}
-        onClose={vi.fn()}
-        onCorrect={vi.fn()}
-      />
-    );
-    expect(screen.queryByText('Autora Sintética')).not.toBeInTheDocument();
-    expect(screen.queryByText('sync@example.com')).not.toBeInTheDocument();
+    expect(row.evaluation?.author).toBe('');
+    expect(row.evaluation?.observationId).toBeUndefined();
   });
   it('requires reason and confirmation and retains the operation id when a response is lost', async () => {
     vi.mocked(correctCudyrDischarge).mockReset().mockRejectedValue(new Error('Respuesta perdida'));

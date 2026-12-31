@@ -25,7 +25,6 @@ export const PRECACHE_STATIC_IMPORT_EXCEPTIONS = [
   },
   { name: 'healthService', reason: 'Optional operational diagnostics.' },
   { name: 'cudyrReportModel', reason: 'Optional historical CUDYR report.' },
-  { name: 'CudyrReportExplorer', reason: 'Optional historical CUDYR explorer.' },
   { name: 'cudyrReportFacts', reason: 'Optional historical CUDYR facts.' },
   { name: 'cudyrReportLoader', reason: 'Historical CUDYR reads require server authority.' },
   { name: 'useCudyrReport', reason: 'Optional historical CUDYR report state.' },

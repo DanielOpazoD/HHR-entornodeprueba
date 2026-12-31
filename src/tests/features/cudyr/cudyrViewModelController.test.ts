@@ -83,8 +83,15 @@ describe('cudyrViewModelController', () => {
     });
 
     expect(all.rows).toHaveLength(2);
+    expect(all.departedRows).toHaveLength(1);
     expect(all.visibleRows).toHaveLength(2);
-    expect(all.filterCounts).toEqual({ all: 2, elegible: 1, no_elegible: 1, por_revisar: 0 });
+    expect(all.filterCounts).toEqual({
+      all: 2,
+      elegible: 1,
+      no_elegible: 1,
+      por_revisar: 0,
+      egresados: 1,
+    });
     expect(all.dailyPercentage).toBe('100%');
     expect(all.percentage).toBe('100%');
     expect(all.dayHasEnded).toBe(true);
@@ -103,6 +110,18 @@ describe('cudyrViewModelController', () => {
 
     expect(excludedOnly.visibleRows.map(row => row.patientName)).toEqual(['RN sintético']);
     expect(excludedOnly.dailyPercentage).toBe('100%');
+
+    const departedOnly = buildCudyrViewModel({
+      data,
+      date: '2026-10-02',
+      filter: 'egresados',
+      selectedRowKey: '',
+      busy: false,
+      error: '',
+    });
+    expect(departedOnly.visibleRows.map(row => row.patientName)).toEqual(['Salida confirmada']);
+    expect(departedOnly.dailyPercentage).toBe('100%');
+    expect(departedOnly.filterCounts.all).toBe(2);
   });
 
   it('marks today as not ended and suppresses daily percentage while preserving closed days', () => {
@@ -153,7 +172,7 @@ describe('cudyrViewModelController', () => {
     expect(viewModel.percentage).toBe('—');
   });
 
-  it('blocks export and row selection while busy or showing a read-view snapshot', () => {
+  it('blocks export while busy, preserves open row selection across transient refresh, and blocks read-view snapshots', () => {
     const data = buildTwoPatientReport();
     const targetKey = data.rows[0].key;
 
@@ -166,7 +185,7 @@ describe('cudyrViewModelController', () => {
       error: '',
     });
     expect(busyState.canExport).toBe(false);
-    expect(busyState.selectedRow).toBeUndefined();
+    expect(busyState.selectedRow?.key).toBe(targetKey);
 
     const snapshotState = buildCudyrViewModel({
       data: { ...data, readViewSnapshot: 'saved' },

@@ -1165,17 +1165,6 @@ var resolveCudyrDailyPlacement = (input, cutoffAt = cudyrReferenceInstant(input.
   };
 };
 
-// src/domain/movements/movementReclassificationConcurrencyPolicy.ts
-var classificationByKey = {
-  discharges: "discharge",
-  transfers: "transfer",
-  cma: "cma"
-};
-var MOVEMENT_FIELDS = Object.keys(
-  classificationByKey
-);
-var isMovementField = (path) => typeof path === "string" && Object.hasOwn(classificationByKey, path);
-
 // src/utils/rutUtils.ts
 var normalizeRut = (rut) => (rut ?? "").replace(/[^0-9kK]/g, "").toUpperCase();
 var calculateRutVerifier = (rutBody) => {
@@ -1231,6 +1220,17 @@ var resolveAccreditedClinicalEpisodeId = (patient) => {
   return id && !id.startsWith(LEGACY_EPISODE_ID_PREFIX) ? id : void 0;
 };
 
+// src/domain/movements/movementReclassificationConcurrencyPolicy.ts
+var classificationByKey = {
+  discharges: "discharge",
+  transfers: "transfer",
+  cma: "cma"
+};
+var MOVEMENT_FIELDS = Object.keys(
+  classificationByKey
+);
+var isMovementField = (path) => typeof path === "string" && Object.hasOwn(classificationByKey, path);
+
 // src/services/cudyr/cudyrReportFacts.ts
 var episodeKey = (date3, episode, fallback) => `${date3}:${episode ? "episode:" + episode : "legacy:" + fallback}`;
 var cudyrTypedIdentity = (patient) => {
@@ -1279,6 +1279,29 @@ var reconcileCudyrLegacyCensusFacts = (facts, archived) => {
 var cudyrEpisodelessDischargeId = (row) => {
   const prefix = episodeKey(row.date, void 0, "discharges:");
   return !row.clinicalEpisodeId && row.key.startsWith(prefix) ? row.key.slice(prefix.length) : "";
+};
+var isValidAuthorityAdmissionDate = (value) => Boolean(value && isCalendarDate(value) && value >= "1900-01-01");
+var collectValidDischargeAuthorities = (dailyFacts) => {
+  const byAuthority = /* @__PURE__ */ new Map();
+  for (const fact of dailyFacts) {
+    const accreditedId = resolveAccreditedClinicalEpisodeId(fact.patient);
+    if (!accreditedId || !isCalendarDate(fact.date) || fact.date < "1900-01-01") continue;
+    const key = `${fact.date}:${accreditedId}`;
+    let dates = byAuthority.get(key);
+    if (!dates) {
+      dates = /* @__PURE__ */ new Set();
+      byAuthority.set(key, dates);
+    }
+    if (fact.patient.admissionDate) dates.add(fact.patient.admissionDate);
+  }
+  const valid = /* @__PURE__ */ new Set();
+  for (const [key, dates] of byAuthority) {
+    if (dates.size === 1) {
+      const [onlyDate] = dates;
+      if (isValidAuthorityAdmissionDate(onlyDate)) valid.add(key);
+    }
+  }
+  return valid;
 };
 var epicrisis = (patient) => {
   const verification = patient.dischargeVerification;
@@ -2040,6 +2063,7 @@ var buildCudyrReportRow = (sources, key, entries) => {
 };
 var buildCudyrReport = (input) => {
   const dailyFacts = input.records.flatMap(collectCudyrDailyFacts);
+  const validDischargeAuthorities = collectValidDischargeAuthorities(dailyFacts);
   const censusEpisodes = new Set(
     dailyFacts.filter((fact) => fact.patient.clinicalEpisodeId).map((fact) => fact.key)
   );
@@ -2079,10 +2103,17 @@ var buildCudyrReport = (input) => {
     placementsByEpisode,
     cutoffs
   };
-  const rows = [...groups.entries()].map(([key, entries]) => ({
-    ...buildCudyrReportRow(sources, key, entries),
-    episodeInDailyCensus: censusEpisodes.has(key)
-  })).sort(
+  const rows = [...groups.entries()].map(([key, entries]) => {
+    const built = buildCudyrReportRow(sources, key, entries);
+    const accreditedId = resolveAccreditedClinicalEpisodeId(built);
+    return {
+      ...built,
+      episodeInDailyCensus: censusEpisodes.has(key),
+      dischargeCorrectionEligible: Boolean(
+        accreditedId && validDischargeAuthorities.has(`${built.authorityDate}:${accreditedId}`)
+      )
+    };
+  }).sort(
     (a, b) => a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)
   );
   const {

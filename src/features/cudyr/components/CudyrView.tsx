@@ -1,22 +1,16 @@
 import { monthlyRecoveryWindow } from '@/features/cudyr/recovery/cudyrMonthlyRecoveryPlan';
 import { CudyrNightStaff } from './CudyrNightStaff';
 import { CudyrExclusionSummary } from './CudyrExclusionSummary';
-import { Suspense, useMemo, useState } from 'react';
-import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import {
-  ArrowLeft,
-  Download,
-  RefreshCw,
-  Info,
-  FileSpreadsheet,
-  CircleMinus,
-  Database,
-} from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Download, RefreshCw, Info, FileSpreadsheet, Database } from 'lucide-react';
 import { useDailyRecordBootstrapPhase, useDailyRecordRecord } from '@/context/DailyRecordContext';
 import { useAuth } from '@/context/AuthContext';
+import { useSessionEpoch } from '@/hooks/useSessionEpoch';
 import type { UseUIStateReturn } from '@/hooks/useAppState';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
 import { getClinicalCalendarDateISO } from '@/utils/clinicalTimeZone';
+import { authoringSessionScope } from '@/services/session/authoringSession';
+import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
 import {
   buildCudyrRecordVersion,
   buildCudyrViewModel,
@@ -27,8 +21,7 @@ import { CudyrMonthlyRecoveryStrip, CudyrMonthlyRecoveryTrigger } from './CudyrM
 import { useCudyrMonthlyRecovery } from '../hooks/useCudyrMonthlyRecovery';
 import { CudyrDailyTable } from './CudyrDailyTable';
 import { CudyrExclusionDialog } from './CudyrExclusionDialog';
-import { cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
-const CudyrReportExplorer = lazyWithRetry(() => import('./CudyrReportExplorer'));
+import { cudyrReportCache, cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
 
 export const CudyrView = ({
   readOnly = false,
@@ -43,24 +36,32 @@ export const CudyrView = ({
   const record = useDailyRecordRecord();
   const bootstrapPhase = useDailyRecordBootstrapPhase();
   const { role, currentUser } = useAuth();
+  const sessionEpoch = useSessionEpoch();
   const date = currentDate || record?.date || getClinicalCalendarDateISO();
+  const activeViewRef = useRef({ date, sessionEpoch });
+  useLayoutEffect(() => {
+    activeViewRef.current = { date, sessionEpoch };
+  }, [date, sessionEpoch]);
+  const viewMountedRef = useRef(true);
+  useEffect(() => {
+    viewMountedRef.current = true;
+    return () => {
+      viewMountedRef.current = false;
+    };
+  }, []);
   const { data, busy, error, load } = useCudyrReport(
     date,
     undefined,
     buildCudyrRecordVersion({ date, record, bootstrapPhase }),
     true
   );
-  const [exploring, setExploring] = useState(false);
   const [selected, setSelected] = useState('');
   const [filter, setFilter] = useState('all');
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const canCorrectRole = canCorrectCudyrDischarge({ role, readOnly });
   const canEditExclusions = Boolean(
-    data &&
-    !data.readViewSnapshot &&
-    !error &&
-    !cudyrReportReadIncomplete(data) &&
-    canCorrectCudyrDischarge({ role, readOnly })
+    data && !data.readViewSnapshot && !error && !cudyrReportReadIncomplete(data) && canCorrectRole
   );
   const {
     archive,
@@ -101,7 +102,25 @@ export const CudyrView = ({
     setExportError('');
     void load(date.slice(0, 7) + '-01', date, reuseConfirmedRecovery);
   };
-  const canRecover = canCorrectCudyrDischarge({ role, readOnly });
+  const handleDischargeSaved = (_savedDate: string, savedSessionEpoch: number) => {
+    const live = activeViewRef.current;
+    if (live.sessionEpoch !== savedSessionEpoch) return;
+    const scope = authoringSessionScope();
+    if (scope) {
+      // When this CudyrView unmounted before the save settled, broadcast invalidation so any
+      // newly mounted CUDYR view (e.g. reopened on another month) immediately locks export and
+      // revalidates, while staying silent if no CUDYR view is mounted.
+      cudyrReportCache(loadCudyrReport, scope, true).requireVerification({
+        notifyConsumers: !viewMountedRef.current,
+      });
+    }
+    if (!viewMountedRef.current) return;
+    setExportError('');
+    // Always refresh the live displayed date (including cross-month navigation), since an episode
+    // can span multiple months; immediately sets busy and prevents stale Excel mensual exports.
+    void load(live.date.slice(0, 7) + '-01', live.date, false);
+  };
+  const canRecover = canCorrectRole;
   const recovery = useCudyrMonthlyRecovery({
     month: date.slice(0, 7),
     sessionKey: currentUser?.uid || '',
@@ -122,25 +141,6 @@ export const CudyrView = ({
       setExporting(false);
     }
   };
-  if (exploring)
-    return (
-      <Suspense
-        fallback={
-          <p role="status" className="p-8">
-            Abriendo explorador…
-          </p>
-        }
-      >
-        <CudyrReportExplorer
-          initialDate={date}
-          readOnly={readOnly}
-          onBack={() => {
-            setExploring(false);
-            refresh(true);
-          }}
-        />
-      </Suspense>
-    );
   return (
     <section className="mx-auto max-w-7xl space-y-2 px-2 pb-6 sm:px-3" aria-label="Control CUDYR">
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-xs">
@@ -344,14 +344,30 @@ export const CudyrView = ({
               </button>
             );
           })}
+          <span
+            className="mx-0.5 hidden h-4 w-px bg-slate-200 sm:inline-block"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            aria-pressed={filter === 'egresados'}
+            onClick={() => setFilter('egresados')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${
+              filter === 'egresados'
+                ? 'bg-slate-700 text-white shadow-xs'
+                : 'border border-slate-200/80 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <span>Egresados</span>{' '}
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
+                filter === 'egresados' ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'
+              }`}
+            >
+              {filterCounts.egresados}
+            </span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setExploring(true)}
-          className="text-xs font-medium text-teal-800 underline underline-offset-4 hover:text-teal-900"
-        >
-          Explorar reporte estadístico
-        </button>
       </div>
       {busy && !data ? (
         <div
@@ -384,8 +400,14 @@ export const CudyrView = ({
         data && (
           <CudyrDailyTable
             rows={visibleRows}
+            allRows={data.rows}
+            coverage={data.coverage}
+            date={date}
             onReview={setSelected}
             canEditExclusions={canEditExclusions}
+            canOpenDischarge={canCorrectRole}
+            canSubmitDischarge={canEditExclusions && !busy}
+            onDischargeSaved={handleDischargeSaved}
           />
         )
       )}
@@ -398,10 +420,6 @@ export const CudyrView = ({
           <li className="inline-flex items-center gap-1">
             <FileSpreadsheet size={12} aria-hidden="true" />
             Excel: resumen y detalle diario
-          </li>
-          <li className="inline-flex items-center gap-1">
-            <CircleMinus size={12} aria-hidden="true" />
-            Egresos: ver explorador
           </li>
         </ul>
         <details>
@@ -419,7 +437,8 @@ export const CudyrView = ({
             <li>Las excepciones manuales solo se usan si falta una exclusión automática.</li>
             <li>
               CMA y cunas permanecen visibles. Altas, traslados externos y fallecimientos se
-              consultan en el explorador.
+              consultan en el filtro Egresados; el alta real verificada se ajusta desde el historial
+              de movimientos.
             </li>
             <li>
               Actualizar CUDYR consulta los pendientes en Eloísa; los días verificados se conservan.
@@ -433,6 +452,7 @@ export const CudyrView = ({
           key={`${currentUser?.uid}:${role}:${selectedRow.key}:${selectedRow.exclusion?.revision || 0}`}
           row={selectedRow}
           canEdit={canEditExclusions}
+          refreshing={busy}
           onClose={() => setSelected('')}
           onSaved={() => refresh()}
         />

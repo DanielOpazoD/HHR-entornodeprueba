@@ -2,10 +2,6 @@ import { confirmedReportInput } from './reportFixtures';
 import { describe, expect, it } from 'vitest';
 import { buildCudyrReport, cudyrReportTotals } from '@/services/cudyr/cudyrReportModel';
 import {
-  filterCudyrReportRows,
-  EMPTY_CUDYR_REPORT_FILTERS,
-} from '@/services/cudyr/cudyrReportPresentation';
-import {
   reportInput,
   reportPatient,
   reportRecord,
@@ -514,27 +510,6 @@ describe('CUDYR canonical report', () => {
       })
     ).rows[0];
     expect(unknown.eligibility).toBe('por_revisar');
-  });
-  it('uses the same totals after filtering accented names, punctuated RUT and statistical group', () => {
-    const data = buildCudyrReport(
-      confirmedReportInput({
-        records: [
-          reportRecord('2026-10-02', {
-            R1: reportPatient({ rut: '12.345.678-9' }),
-            NEO2: reportPatient({ clinicalEpisodeId: 'second', bedId: 'NEO2' }),
-          }),
-        ],
-      })
-    );
-    const rows = filterCudyrReportRows(data.rows, {
-      ...EMPTY_CUDYR_REPORT_FILTERS,
-      search: '123456789',
-      group: 'intermedia',
-    });
-    expect(cudyrReportTotals(rows)).toMatchObject({ rows: 1, eligible: 1, categorized: 1 });
-    expect(
-      filterCudyrReportRows(data.rows, { ...EMPTY_CUDYR_REPORT_FILTERS, search: 'sintetico' })
-    ).toHaveLength(2);
   });
 
   it('keeps eligibility and resolves overnight bed when a deferred morning midwife CUDYR (09:41) follows a morning discharge (09:00)', () => {

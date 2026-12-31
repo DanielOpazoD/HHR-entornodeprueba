@@ -28,13 +28,19 @@ export const callCudyrFunction = async <Result, Request = unknown>(
   endpoint: CudyrFunctionEndpoint,
   request: Request,
   guard: AuthoringSessionGuard,
-  options?: { onResponse?: (data: Result) => void }
+  options?: {
+    onResponse?: (data: Result) => void;
+    validateDispatchHeaders?: (headers: Record<string, string>) => void;
+  }
 ): Promise<Result> => {
   const { santiagoName, timeout } = ENDPOINTS[endpoint];
   return invokeSantiagoCallable<Request, Result>(request, {
     name: santiagoName,
     timeoutMs: timeout,
     checkSession: () => guard.check(),
+    ...(options?.validateDispatchHeaders
+      ? { validateDispatchHeaders: options.validateDispatchHeaders }
+      : {}),
     ...(options?.onResponse ? { onResponse: data => options.onResponse?.(data as Result) } : {}),
   });
 };

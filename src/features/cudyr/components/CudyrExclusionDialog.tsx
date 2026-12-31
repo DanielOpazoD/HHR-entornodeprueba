@@ -16,11 +16,13 @@ import { CudyrCaseInfo } from './CudyrCaseInfo';
 export const CudyrExclusionDialog = ({
   row,
   canEdit,
+  refreshing = false,
   onClose,
   onSaved,
 }: {
   row: CudyrReportRow;
   canEdit: boolean;
+  refreshing?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) => {
@@ -53,6 +55,7 @@ export const CudyrExclusionDialog = ({
     Boolean(target) &&
     canEdit &&
     !busy &&
+    !refreshing &&
     (Boolean(reason) || isWithdrawal) &&
     (!noteRequired || Boolean(note.trim()));
 
@@ -147,7 +150,7 @@ export const CudyrExclusionDialog = ({
                 Egreso sin episodio: la excepción queda ligada a este egreso del día.
               </p>
             )}
-            <fieldset disabled={busy} className="space-y-3">
+            <fieldset disabled={busy || refreshing} className="space-y-3">
               <label className="block text-xs font-medium text-slate-700">
                 Motivo de exclusión
                 <select

@@ -39,7 +39,7 @@ export const verifyCudyrMonthlySources = (
       return finalDays.get(date);
     };
     const comparison = new Map(
-      compareCudyrMonth(data, report, undefined, identity).map(c => [c.key, c.status])
+      compareCudyrMonth(data, report, identity).map(c => [c.key, c.status])
     );
     for (const patient of report.patients) {
       const id = identity(patient.document, patient.patientName);

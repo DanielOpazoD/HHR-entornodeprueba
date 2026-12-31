@@ -45,44 +45,6 @@ export const cudyrSystemDischargeLabel = (row: CudyrReportRow) =>
         .map(item => `${item.date || 'Fecha no informada'} ${item.time || '(hora no informada)'}`)
     ),
   ].join(' / ');
-export interface CudyrReportFilters {
-  search: string;
-  bed: string;
-  service: string;
-  group: string;
-  modality: string;
-  eligibility: string;
-  status: string;
-}
-export const EMPTY_CUDYR_REPORT_FILTERS: CudyrReportFilters = {
-  search: '',
-  bed: '',
-  service: '',
-  group: '',
-  modality: '',
-  eligibility: '',
-  status: '',
-};
-const fold = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[.\s-]/g, '');
-export const filterCudyrReportRows = (rows: CudyrReportRow[], filters: CudyrReportFilters) =>
-  rows.filter(
-    row =>
-      (!filters.search ||
-        fold([row.patientName, row.rut, row.diagnosis, row.clinicalEpisodeId].join(' ')).includes(
-          fold(filters.search)
-        )) &&
-      (!filters.bed || row.bedId === filters.bed) &&
-      (!filters.service || row.service === filters.service) &&
-      (!filters.group || row.group === filters.group) &&
-      (!filters.modality || row.modality === filters.modality) &&
-      (!filters.eligibility || row.eligibility === filters.eligibility) &&
-      (!filters.status || row.cudyrStatus === filters.status)
-  );
 
 export const cudyrHasHistoricalEvidence = (row: CudyrReportRow) =>
   !!row.monthlyEvidence && row.monthlyEvidence.state !== 'conflict';

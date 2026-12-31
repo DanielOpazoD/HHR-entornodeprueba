@@ -5,19 +5,8 @@ import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import type {
   CudyrComparisonItem,
   CudyrComparisonStatus,
-  CudyrDischargeReport,
 } from '@/types/domain/cudyrReconciliation';
 
-export const CUDYR_COMPARISON_LABELS: Record<CudyrComparisonStatus, string> = {
-  compatible: 'Coincidencia documental',
-  category_difference: 'Categoría diferente',
-  date_review: 'Fecha por cotejar',
-  identity_review: 'Identidad por revisar',
-  no_hhr_candidate: 'Sin candidato en HHR',
-  no_hhr_result: 'Sin resultado HHR para cotejar',
-  discharge_review: 'Alta por cotejar',
-  hhr_only: 'HHR sin contraparte cotejada',
-};
 const documentKey = (v: string) => v.replace(/[.\s-]/g, '').toUpperCase();
 const sourceDate = (r: CudyrReportRow) => {
   const at = r.evaluation?.recordedAt || '';
@@ -30,7 +19,6 @@ const sourceDate = (r: CudyrReportRow) => {
 export const compareCudyrMonth = (
   data: CudyrReportDataset,
   categories?: CudyrSupplementReport,
-  discharges?: CudyrDischargeReport,
   resolveIdentity?: ReturnType<typeof createCudyrIdentityResolver>
 ): CudyrComparisonItem[] => {
   const result: CudyrComparisonItem[] = [];
@@ -51,7 +39,7 @@ export const compareCudyrMonth = (
     const rows = document ? byDocument.get(documentKey(document)) || [] : [];
     const names = new Set(rows.map(r => identityKey(r.rut, r.patientName)));
     const sourceNames = new Set(
-      [...(categories?.patients || []), ...(discharges?.rows || [])]
+      (categories?.patients || [])
         .filter(r => documentKey(r.document) === documentKey(document))
         .map(r => identityKey(r.document, r.patientName))
     );
@@ -118,29 +106,6 @@ export const compareCudyrMonth = (
         candidateKeys: candidates.map(r => r.key),
       });
     }
-  for (const p of discharges?.rows || []) {
-    if (p.date < data.from || p.date > data.to) continue;
-    const found = identity(p.document, p.patientName);
-    const episodes = new Set(found.rows.map(r => r.clinicalEpisodeId));
-    const ambiguous = found.ambiguous || episodes.size > 1;
-    result.push({
-      key: `discharge:${p.sourceRow}`,
-      source: 'Alta administrativa Eloísa',
-      sourceRow: p.sourceRow,
-      sourceDate: p.date,
-      sourceValue: `${p.time} · ${p.bed} · ${p.service}`,
-      patientName: p.patientName,
-      document: p.document,
-      status: ambiguous
-        ? 'identity_review'
-        : found.rows.length
-          ? 'discharge_review'
-          : 'no_hhr_candidate',
-      reason:
-        'Cama al egreso, no historia diaria. Informe sin ID de episodio ni establecimiento explícito. Cotejar alta del sistema y alta real por separado; no se modifica ninguna fecha.',
-      candidateKeys: found.rows.map(r => r.key),
-    });
-  }
   if (categories)
     for (const row of data.rows) {
       if (!row.evaluation || compared.has(row.key)) continue;
@@ -163,13 +128,3 @@ export const compareCudyrMonth = (
     }
   return result;
 };
-
-export const cudyrMonthlyInventory = (data: CudyrReportDataset) => ({
-  days: data.coverage.length,
-  availableDays: data.coverage.filter(d => d.state === 'disponible').length,
-  rows: data.rows.length,
-  withAuthor: data.rows.filter(r => r.evaluation?.author).length,
-  manual: data.rows.filter(r => r.evaluation?.source === 'HHR · puntuación manual').length,
-  withoutEpisode: data.rows.filter(r => !r.clinicalEpisodeId).length,
-  eligibilityPending: data.rows.filter(r => r.eligibility === 'por_revisar').length,
-});
