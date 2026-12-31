@@ -8,7 +8,7 @@ import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { loadCudyrReport, type CudyrReportSources } from '@/services/cudyr/cudyrReportLoader';
 import { monthlySourceIsFinal } from '@/services/cudyr/cudyrMonthlyProjection';
 import { verifyCudyrMonthlySources } from './cudyrMonthlyVerification';
-import {
+import type {
   loadCudyrCensusSources,
   saveCudyrCensusSource,
   readCudyrCensusFile,
@@ -59,19 +59,13 @@ export const recoverCudyrMonthlyReports = async (
   signal: AbortSignal,
   onProgress: (progress: MonthlyRecoveryProgress) => void,
   ports: typeof dependencies & {
+    /** Optional legacy daily census XLS hook; omitted by default (HHR census is authoritative). */
     census?: {
       load: typeof loadCudyrCensusSources;
       save: typeof saveCudyrCensusSource;
       readFile: typeof readCudyrCensusFile;
     };
-  } = {
-    ...dependencies,
-    census: {
-      load: loadCudyrCensusSources,
-      save: saveCudyrCensusSource,
-      readFile: readCudyrCensusFile,
-    },
-  },
+  } = dependencies,
   now = new Date()
 ): Promise<MonthlyRecoveryResult> => {
   const startedAt = Date.now();
@@ -116,9 +110,9 @@ export const recoverCudyrMonthlyReports = async (
     remember(baseline);
     return result;
   }
-  // A closed neighboring month may already be verified too. Probe it separately so
-  // the target month's official-snapshot fast path remains intact.
+  // Only probe a neighboring daily census when legacy daily census XLS capture is explicitly enabled.
   if (
+    ports.census &&
     plan.censusDates.includes(period.next) &&
     resolveCudyrPendingStatus(period.next, now).phase === 'overdue'
   ) {

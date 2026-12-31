@@ -244,7 +244,9 @@ const withDailyExclusion = (
     ...(exclusion?.reason
       ? {
           eligibility: 'no_elegible' as const,
-          eligibilityReason: CUDYR_EXCLUSION_LABELS[exclusion.reason] + ': ' + exclusion.note,
+          eligibilityReason: exclusion.note
+            ? `${CUDYR_EXCLUSION_LABELS[exclusion.reason]}: ${exclusion.note}`
+            : CUDYR_EXCLUSION_LABELS[exclusion.reason],
         }
       : {}),
   };
@@ -267,7 +269,8 @@ const buildCudyrReportRow = (
   const selected = selectCudyrReportEvaluation(
     first.date,
     contexts.map(item => officialSourcePatient(item.patient, input.sourcePolicy)),
-    observations
+    observations,
+    input.sourcePolicy
   );
   const observation = observations.find(item => item.id === selected.evaluation?.observationId);
   const captureState = rowCaptureState(

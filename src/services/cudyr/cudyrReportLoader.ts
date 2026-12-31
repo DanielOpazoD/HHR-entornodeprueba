@@ -31,6 +31,10 @@ import { readCudyrDischarges, readCudyrDischargeAudit } from './cudyrDischargeSe
 import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
 import { buildCudyrReport, type CudyrReportInput } from './cudyrReportModel';
 import { collectCudyrDailyFacts } from './cudyrReportFacts';
+import {
+  buildCudyrNeonatalContexts,
+  extendCudyrNeonatalContextsForContinuity,
+} from './cudyrNeonatalIdentity';
 import type { CudyrHistoryCursor } from '@/types/domain/cudyrHistory';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
@@ -211,8 +215,10 @@ export const loadCudyrReport = async (
   let supplements: Awaited<ReturnType<typeof loadCudyrSupplements>> = [];
   let censusSources: Awaited<ReturnType<typeof loadCudyrCensusSources>> = [];
   let reviews: Awaited<ReturnType<typeof loadCudyrVerifiedContexts>> = [];
+  let nextDayObservations: CudyrReportInput['observations'] = [];
   const exclusionMonths = [...new Set(dates.map(date => date.slice(0, 7)))];
   const nextDay = getNextDay(to);
+  const canIncludeNextDayInHistory = (diffCalendarDays(from, nextDay) ?? 99) <= 31;
   await Promise.all([
     (async () => {
       check();
@@ -246,15 +252,30 @@ export const loadCudyrReport = async (
       }
     })(),
     collect('Historial CUDYR', async () => {
-      input.observations = await pages(async (cursor?: CudyrHistoryCursor) => {
-        const page = await ports.readHistory({
-          from,
-          to,
-          limit: 100,
-          ...(cursor ? { cursor } : {}),
+      const readRange = (rangeFrom: string, rangeTo: string) =>
+        pages(async (cursor?: CudyrHistoryCursor) => {
+          const page = await ports.readHistory({
+            from: rangeFrom,
+            to: rangeTo,
+            limit: 100,
+            ...(cursor ? { cursor } : {}),
+          });
+          return { rows: page.observations, next: page.nextCursor };
         });
-        return { rows: page.observations, next: page.nextCursor };
-      });
+      if (canIncludeNextDayInHistory) {
+        const fetched = await readRange(from, nextDay);
+        // Keep input.observations strictly scoped to [from, to] for v2 fingerprint parity,
+        // while retaining next-day observations transiently to block annulled-evening spill.
+        input.observations = fetched.filter(item => item.censusDate <= to);
+        nextDayObservations = fetched.filter(item => item.censusDate === nextDay);
+      } else {
+        const [inRange, following] = await Promise.all([
+          readRange(from, to),
+          readRange(nextDay, nextDay),
+        ]);
+        input.observations = inRange;
+        nextDayObservations = following;
+      }
     }),
     collect('Capturas del período', async () => {
       input.captures = await pages(async (cursor?: CudyrHistoryCursor) => {
@@ -413,10 +434,23 @@ export const loadCudyrReport = async (
   const supplementReports = supplements.map(source => source.report);
   const baseDataset = buildCudyrReport(input);
   const withContinuity = applyCudyrCensusContinuity(baseDataset, reconstructedDays);
-  const withMonthlySources = applyCudyrMonthlySources(withContinuity, supplements);
-  const withFirstNight = applyCudyrFirstNightRecovery(withMonthlySources, supplementReports);
+  const neonatalContexts = extendCudyrNeonatalContextsForContinuity(
+    withContinuity.rows,
+    buildCudyrNeonatalContexts(input)
+  );
+  const withMonthlySources = applyCudyrMonthlySources(
+    withContinuity,
+    supplements,
+    neonatalContexts,
+    nextDayObservations
+  );
+  const withFirstNight = applyCudyrFirstNightRecovery(
+    withMonthlySources,
+    supplementReports,
+    neonatalContexts
+  );
   const withVerified = applyCudyrVerifiedContexts(withFirstNight, supplements, reviews);
-  const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements);
+  const withAbsences = applyCudyrMonthlyAbsenceLinks(withVerified, supplements, neonatalContexts);
   const dataset = applyCudyrCensusEvidence(withAbsences, censusSources);
   const approved = await applyCudyrCensusApprovals(dataset, reviews);
   const readIncomplete = input.issues.length > 0;

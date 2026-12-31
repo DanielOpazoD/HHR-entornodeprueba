@@ -23,7 +23,8 @@ import {
 } from '../controllers/cudyrViewModelController';
 import { useCudyrReport } from '../hooks/useCudyrReport';
 import { CudyrArchiveStatus } from './CudyrArchiveStatus';
-import { CudyrMonthlyRecovery } from './CudyrMonthlyRecovery';
+import { CudyrMonthlyRecoveryStrip, CudyrMonthlyRecoveryTrigger } from './CudyrMonthlyRecovery';
+import { useCudyrMonthlyRecovery } from '../hooks/useCudyrMonthlyRecovery';
 import { CudyrDailyTable } from './CudyrDailyTable';
 import { CudyrExclusionDialog } from './CudyrExclusionDialog';
 import { cudyrReportReadIncomplete } from '@/services/cudyr/cudyrReportCache';
@@ -100,6 +101,13 @@ export const CudyrView = ({
     setExportError('');
     void load(date.slice(0, 7) + '-01', date, reuseConfirmedRecovery);
   };
+  const canRecover = canCorrectCudyrDischarge({ role, readOnly });
+  const recovery = useCudyrMonthlyRecovery({
+    month: date.slice(0, 7),
+    sessionKey: currentUser?.uid || '',
+    disabled: busy || !canRecover,
+    onSaved: () => refresh(true),
+  });
   const download = async () => {
     if (!canExport || !data || exporting) return;
     setExporting(true);
@@ -155,17 +163,8 @@ export const CudyrView = ({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {canCorrectCudyrDischarge({ role, readOnly }) && (
-              <CudyrMonthlyRecovery
-                key={`${currentUser?.uid}:${date.slice(0, 7)}`}
-                month={date.slice(0, 7)}
-                compact
-                disabled={busy}
-                onSaved={() => refresh(true)}
-              />
-            )}
-            {(!canCorrectCudyrDischarge({ role, readOnly }) ||
-              !monthlyRecoveryWindow(date.slice(0, 7))) && (
+            {canRecover && <CudyrMonthlyRecoveryTrigger recovery={recovery} disabled={busy} />}
+            {(!canRecover || !monthlyRecoveryWindow(date.slice(0, 7))) && (
               <button
                 type="button"
                 onClick={() => refresh()}
@@ -265,6 +264,14 @@ export const CudyrView = ({
               </p>
             )}
           </div>
+        )}
+        {canRecover && (
+          <CudyrMonthlyRecoveryStrip
+            month={date.slice(0, 7)}
+            recovery={recovery}
+            reviewCount={filterCounts.por_revisar}
+            onShowReview={() => setFilter('por_revisar')}
+          />
         )}
       </div>
 

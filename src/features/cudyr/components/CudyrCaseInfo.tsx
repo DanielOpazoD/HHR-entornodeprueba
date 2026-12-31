@@ -48,6 +48,12 @@ export const CudyrCaseInfo = ({ row }: { row: CudyrReportRow }) => (
         episodio.
       </p>
     )}
+    {row.monthlyEvidence?.identityMatch === 'neonatal_provisional_match' && (
+      <p className="mt-2 text-xs text-slate-500">
+        Recién nacido vinculado por identidad neonatal compatible. Nombre en Eloísa:{' '}
+        {row.monthlyEvidence.sourcePatientName}. Fila {row.monthlyEvidence.sourceRow} del informe.
+      </p>
+    )}
     {row.warnings.map(warning => (
       <p key={warning} className="mt-1 text-xs text-amber-800">
         {warning}

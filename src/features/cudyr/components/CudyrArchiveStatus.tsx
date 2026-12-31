@@ -1,6 +1,7 @@
 import { CudyrCensusApprovalButton } from './CudyrCensusApprovalButton';
 import { CheckCircle2, CircleAlert, Database, Info, RefreshCw } from 'lucide-react';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
+import { cudyrCensusAccepted } from '@/services/cudyr/cudyrCensusApproval';
 import { cudyrMomentLabel } from '@/services/cudyr/cudyrReportPresentation';
 import type { CudyrViewModel } from '../controllers/cudyrViewModelController';
 
@@ -24,7 +25,7 @@ export const CudyrArchiveStatus = ({
   const open = days.length - closed.length;
   const approved = data.coverage.length > 0 && data.coverage.every(d => d.reconstructionApproval);
   const approval = data.coverage.find(d => d.reconstructionApproval)?.reconstructionApproval;
-  const originalDifferences = closed.filter(d => d.censusState !== 'verified').length;
+  const originalDifferences = closed.filter(d => d.censusState === 'mismatch').length;
   return (
     <details className="group rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600">
       <summary
@@ -79,8 +80,9 @@ export const CudyrArchiveStatus = ({
             <strong>Censo HHR para CUDYR:</strong>{' '}
             {approved
               ? `reconstrucción aprobada por ${approval?.approvedBy} el ${cudyrMomentLabel(approval?.approvedAt || '')}.`
-              : 'población aún sin aprobación de reconstrucción.'}
-            {censusPending > 0 && <> {censusPending} días pendientes de cierre.</>}
+              : censusPending > 0
+                ? `${censusPending} días pendientes de confirmación.`
+                : 'censo diario HHR disponible como universo de pacientes.'}
           </li>
         </ul>
         {originalDifferences > 0 && (
@@ -140,9 +142,11 @@ export const CudyrArchiveStatus = ({
                         ? 'En curso'
                         : coverage?.reconstructionApproval
                           ? 'Reconstruido · aprobado'
-                          : day.censusState === 'verified'
+                          : cudyrCensusAccepted(coverage)
                             ? 'Completo'
-                            : 'Por confirmar'}
+                            : coverage?.documentaryReconstruction
+                              ? 'Reconstruido · por aprobar'
+                              : 'Por confirmar'}
                     </td>
                     <td className="px-2 py-1">
                       <details>

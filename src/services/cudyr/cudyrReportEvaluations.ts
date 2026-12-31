@@ -88,7 +88,8 @@ export const selectCudyrReportEvaluation = (
     Partial<PatientData>,
     'evaluationScores' | 'cudyr' | 'clinicalEpisodeId' | 'rut' | 'patientName'
   >[],
-  observations: CudyrHistoryObservation[]
+  observations: CudyrHistoryObservation[],
+  sourcePolicy?: 'eloisa_only'
 ): {
   evaluation: CudyrReportEvaluation | null;
   count: number;
@@ -101,6 +102,10 @@ export const selectCudyrReportEvaluation = (
     .filter(patient => importedCudyrBelongsToPatient(patient, date))
     .map(patient => patient.evaluationScores?.cudyr);
   const adjustments = snapshots.filter(isAdministrativeCudyrAdjustment);
+  const nonAdminSnapshots = snapshots.filter(
+    (item): item is NonNullable<typeof item> =>
+      Boolean(item) && !isAdministrativeCudyrAdjustment(item) && /^[A-D][1-3]$/.test(item!.category)
+  );
   const fromSnapshot = (item: NonNullable<(typeof snapshots)[number]>): CudyrReportEvaluation => ({
     category: item.category,
     ...(isAdministrativeCudyrAdjustment(item) && item.adjustmentReason
@@ -118,7 +123,7 @@ export const selectCudyrReportEvaluation = (
     metadataWarning: 'Instantánea diaria; no tiene identificador de observación archivada.',
   });
   const events = groupBy(observations, item => item.eventKey);
-  if (adjustments.length) {
+  if (sourcePolicy !== 'eloisa_only' && adjustments.length) {
     const signatures = new Set(adjustments.map(item => JSON.stringify(item)));
     const selected = adjustments[0]!;
     return {
@@ -183,7 +188,12 @@ export const selectCudyrReportEvaluation = (
       'Aplicaciones con hora no verificable o varias autorías posibles a la misma hora.'
     );
   }
-  if (events.size)
+  if (events.size) {
+    if (!conflict && candidates[0] && adjustments.length) {
+      warnings.push(
+        'Resultado de Eloísa prevalece sobre el ajuste administrativo por contingencia.'
+      );
+    }
     return {
       evaluation: !conflict && candidates[0] ? fromObservation(candidates[0]) : null,
       count: events.size - duplicates,
@@ -194,16 +204,35 @@ export const selectCudyrReportEvaluation = (
       conflict,
       warnings,
     };
-  const valid = snapshots.filter(item => item && /^[A-D][1-3]$/.test(item.category));
-  const snapshotSignatures = new Set(valid.map(item => JSON.stringify(item)));
-  if (valid.length)
+  }
+  if (nonAdminSnapshots.length) {
+    const snapshotSignatures = new Set(nonAdminSnapshots.map(item => JSON.stringify(item)));
     return {
-      evaluation: snapshotSignatures.size === 1 ? fromSnapshot(valid[0]!) : null,
-      count: valid.length ? 1 : 0,
-      referenceAt: commonReferenceAt(valid.map(item => item?.recordedAt || '')),
+      evaluation: snapshotSignatures.size === 1 ? fromSnapshot(nonAdminSnapshots[0]!) : null,
+      count: 1,
+      referenceAt: commonReferenceAt(nonAdminSnapshots.map(item => item.recordedAt || '')),
       conflict: snapshotSignatures.size > 1,
-      warnings: ['Resultado de instantánea diaria anterior al archivo permanente.'],
+      warnings: [
+        'Resultado de instantánea diaria anterior al archivo permanente.',
+        ...(adjustments.length
+          ? ['Resultado de Eloísa prevalece sobre el ajuste administrativo por contingencia.']
+          : []),
+      ],
     };
+  }
+  if (adjustments.length) {
+    const signatures = new Set(adjustments.map(item => JSON.stringify(item)));
+    const selected = adjustments[0]!;
+    return {
+      evaluation:
+        signatures.size === 1 && /^[A-D][1-3]$/.test(selected.category)
+          ? fromSnapshot(selected)
+          : null,
+      count: selected.category ? 1 : 0,
+      conflict: signatures.size > 1,
+      warnings: ['Ajuste administrativo HHR aplicado.'],
+    };
+  }
   const scored = patients
     .map(patient => patient.cudyr)
     .filter(

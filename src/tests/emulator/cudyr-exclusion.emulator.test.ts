@@ -134,6 +134,34 @@ describe('daily CUDYR eligibility decisions', () => {
           .get()
       ).size
     ).toBe(2);
+    // Regulated new exclusion reasons persist with an empty optional note, while other_clinical requires one.
+    const regulated = await fns.archiveCudyrHistorySantiago.run({
+      data: {
+        ...request,
+        reason: 'discharged_before_cutoff',
+        note: '',
+        expectedRevision: 2,
+        operationId: '00000000-0000-4000-8000-000000000003',
+      },
+      ...context,
+    });
+    expect(regulated.exclusion).toMatchObject({
+      reason: 'discharged_before_cutoff',
+      note: '',
+      revision: 3,
+    });
+    await expect(
+      fns.archiveCudyrHistorySantiago.run({
+        data: {
+          ...request,
+          reason: 'other_clinical',
+          note: '',
+          expectedRevision: 3,
+          operationId: '00000000-0000-4000-8000-000000000004',
+        },
+        ...context,
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
     expect((await db.doc(hospital + '/dailyRecords/2026-07-02').get()).data()).toEqual(before);
   });
   describe('a discharge without episode', () => {

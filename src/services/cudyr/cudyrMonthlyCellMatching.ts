@@ -14,6 +14,7 @@ import type {
 import type { CudyrSupplementDay, CudyrSupplementPatient } from '@/types/domain/cudyrSupplement';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import type { cudyrOrderedIdentity } from './cudyrNameReconciliation';
+import type { CudyrNeonatalContextMap } from './cudyrNeonatalIdentity';
 import { collectCudyrArchiveFacts, cudyrTypedIdentity } from './cudyrReportFacts';
 
 export { CUDYR_DOCUMENTARY_SOURCE as MONTHLY_REPORT_SOURCE } from '@/domain/evaluationScales/importedCudyr';
@@ -35,6 +36,10 @@ export interface MonthlySourcePass {
   positiveVersions: Map<string, string>;
   positiveCategories: Map<string, Set<string>>;
   archivedIdentities: Map<string, Set<string>>;
+  blockedObservationRows: ReadonlySet<string>;
+  blockedByApplicationDay: Map<string, CudyrReportRow[]>;
+  annulledDatesByEpisode: Map<string, Map<string, Set<string>>>;
+  neonatalContexts?: CudyrNeonatalContextMap;
 }
 
 /** What one report row says about its patient's identity in this report and in the census. */
@@ -168,7 +173,7 @@ export const monthlyPatientIdentity = (
 ): MonthlyPatientIdentity => {
   const { identity, byDocument } = pass;
   const id = identity(patient.document, patient.patientName);
-  const duplicated = !patient.document || groups.get(id)?.length !== 1;
+  const duplicated = !cudyrDocumentKey(patient.document) || groups.get(id)?.length !== 1;
   // Aliases only reconcile names within one document. A second holder or stay rules out absence.
   const rows = byDocument.get(cudyrDocumentKey(patient.document)) ?? [];
   const episode = rows[0]?.clinicalEpisodeId;

@@ -3,6 +3,7 @@ import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
 import type { CudyrReportRow, CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { createCudyrIdentityResolver } from './cudyrNameReconciliation';
+import { isNewbornReportRow, type CudyrNeonatalContextMap } from './cudyrNeonatalIdentity';
 import { getNextDay, resolveClinicalDayForDateTime } from '@/utils/clinicalDayUtils';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 
@@ -11,12 +12,13 @@ import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
  */
 export const applyCudyrFirstNightRecovery = (
   data: CudyrReportDataset,
-  sources: CudyrSupplementReport[]
+  sources: CudyrSupplementReport[],
+  neonatalContexts?: CudyrNeonatalContextMap
 ): CudyrReportDataset => {
   const original = data.rows.filter(
     r => r.clinicalEpisodeId && r.contextSource !== 'eloisa_monthly_report'
   );
-  const identity = createCudyrIdentityResolver(data, sources);
+  const identity = createCudyrIdentityResolver(data, sources, neonatalContexts);
   const consumed = new Set<string>();
   const recovered = data.rows
     .filter(r => r.contextSource === 'eloisa_monthly_report')
@@ -32,8 +34,11 @@ export const applyCudyrFirstNightRecovery = (
         ).length !== 1
       )
         return [];
+      const sourceIsNewborn = isNewbornReportRow(source, neonatalContexts);
       const own = original.filter(
-        r => identity(r.rut, r.patientName) === identity(source.rut, source.patientName)
+        r =>
+          isNewbornReportRow(r, neonatalContexts) === sourceIsNewborn &&
+          identity(r.rut, r.patientName) === identity(source.rut, source.patientName)
       );
       const episodes = new Set(own.map(r => r.clinicalEpisodeId));
       const next = own.filter(r => r.date === getNextDay(source.date));

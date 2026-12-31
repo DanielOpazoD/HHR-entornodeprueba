@@ -103,7 +103,7 @@ describe('CUDYR daily control', () => {
       'Gestión de Camas → Informes → Categorización de riesgo dependencia'
     );
   });
-  it('keeps verified CUDYR distinct from census completeness with detail collapsed', () => {
+  it('accepts an authentic HHR daily census without flagging pending confirmation, while keeping documentary reconstructions gated', () => {
     const data = fixture();
     data.coverage = data.coverage.filter(day => day.date === '2026-10-02');
     data.from = '2026-10-02';
@@ -117,12 +117,115 @@ describe('CUDYR daily control', () => {
       };
     });
     mocks.report.mockReturnValue({ data, busy: false, error: '', load: mocks.load });
-    render(<CudyrView ui={mocks.ui} />);
+    const { rerender } = render(<CudyrView ui={mocks.ui} />);
     const summary = screen.getByLabelText('Estado del archivo CUDYR');
     expect(summary).toHaveTextContent('CUDYR verificados · 1/1 días');
-    expect(summary).toHaveTextContent('Pacientes del censo por confirmar');
+    expect(summary).not.toHaveTextContent('Pacientes del censo por confirmar');
     expect(summary.closest('details')).not.toHaveAttribute('open');
     expect(screen.queryByText(/censos por cotejar/)).not.toBeInTheDocument();
+
+    const reconstructed = structuredClone(data);
+    reconstructed.coverage[0].documentaryReconstruction = {
+      date: '2026-10-02',
+      reason: 'Día reconstruido sin censo original',
+      evidenceHashes: ['a'.repeat(64)],
+    };
+    mocks.report.mockReturnValue({ data: reconstructed, busy: false, error: '', load: mocks.load });
+    rerender(<CudyrView ui={mocks.ui} />);
+    expect(screen.getByLabelText('Estado del archivo CUDYR')).toHaveTextContent(
+      'Pacientes del censo por confirmar'
+    );
+  });
+  it('separates unlinked monthly report positives below the clinical bed table without losing review counts', () => {
+    const data = fixture();
+    data.rows.push({
+      ...data.rows[0],
+      key: 'monthly:archive:5:2026-10-02',
+      clinicalEpisodeId: '',
+      bedId: '',
+      bedName: '',
+      patientName: 'RN SIN ASOCIAR SINTETICO',
+      contextSource: 'eloisa_monthly_report',
+      eligibility: 'por_revisar',
+      eligibilityReason: 'Paciente recuperado de Eloísa: falta su contexto censal.',
+      warnings: ['Categoría oficial sin asociación clínica: identidad o turno ambiguo.'],
+    });
+    mocks.report.mockReturnValue({ data, busy: false, error: '', load: mocks.load });
+    render(<CudyrView ui={mocks.ui} />);
+    const table = screen.getByRole('table', { name: /Medias:/ });
+    expect(within(table).queryByText('RN SIN ASOCIAR SINTETICO')).not.toBeInTheDocument();
+    const unlinked = screen.getByRole('region', { name: 'Evidencias de Eloísa sin asociar' });
+    expect(within(unlinked).getByText('RN SIN ASOCIAR SINTETICO')).toBeInTheDocument();
+    const filters = screen.getByRole('group', { name: 'Filtrar casos CUDYR' });
+    expect(within(filters).getByRole('button', { name: /Por revisar 1/ })).toBeInTheDocument();
+  });
+  it('runs Actualizar CUDYR inline without opening a modal or showing 0/29 census counters', async () => {
+    mocks.recover.mockResolvedValue({
+      pendingDays: 1,
+      remainingDays: ['2026-10-02'],
+      reports: [],
+      recovered: 1,
+      reused: 0,
+      failures: [],
+      verification: 'documentary',
+    });
+    render(<CudyrView ui={mocks.ui} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    expect(await screen.findByText(/Queda 1 día sin verificar: 02-10-2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Censos cotejados/)).not.toBeInTheDocument();
+  });
+  it('never announces success when failures exist even if remainingDays is empty (P2-6)', async () => {
+    mocks.recover.mockResolvedValue({
+      pendingDays: 1,
+      remainingDays: [],
+      reports: [],
+      recovered: 0,
+      reused: 0,
+      failures: ['2026-10'],
+      verification: 'documentary',
+    });
+    render(<CudyrView ui={mocks.ui} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No se pudo completar/);
+    expect(screen.queryByText(/quedaron verificados/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  });
+  it('ignores stale aborted recovery completion after month switching A -> B -> A (P2-5)', async () => {
+    let finishFirst!: (value: unknown) => void;
+    let finishSecond!: (value: unknown) => void;
+    mocks.recover
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishFirst = resolve;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            finishSecond = resolve;
+          })
+      );
+    const { rerender } = render(<CudyrView ui={mocks.ui} currentDate="2026-10-02" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled();
+
+    // Switch A -> B -> A while first request is still settling.
+    rerender(<CudyrView ui={mocks.ui} currentDate="2026-09-15" />);
+    rerender(<CudyrView ui={mocks.ui} currentDate="2026-10-02" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled();
+
+    // First aborted request settles late; must NOT clear second operation's busy state or show stopped error.
+    finishFirst({ pendingDays: 0, reports: [], recovered: 0, reused: 0, failures: [] });
+    await Promise.resolve();
+    expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled();
+    expect(screen.queryByText(/Actualización detenida/)).not.toBeInTheDocument();
+
+    finishSecond({ pendingDays: 0, reports: [], recovered: 0, reused: 0, failures: [] });
+    expect(await screen.findByText(/Los turnos cerrados ya están verificados/)).toBeInTheDocument();
   });
   it('labels confirmed absence without treating an incomplete query as unregistered', () => {
     const data = fixture();
@@ -490,6 +593,42 @@ describe('CUDYR daily control', () => {
       'sticky',
       'top-0'
     );
+  });
+
+  it('shows immediate stopping feedback while waiting for an in-flight recovery save to settle', async () => {
+    let resolvePending!: (value: {
+      reports: [];
+      recovered: number;
+      reused: number;
+      failures: string[];
+      verification: 'documentary';
+    }) => void;
+    mocks.recover.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolvePending = resolve;
+        })
+    );
+    render(<CudyrView ui={mocks.ui} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar CUDYR' }));
+    const stopBtn = await screen.findByRole('button', { name: 'Detener' });
+    fireEvent.click(stopBtn);
+
+    expect(screen.getByRole('button', { name: 'Deteniendo…' })).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Deteniendo: se espera la respuesta del guardado en curso antes de permitir otro intento\./
+      )
+    ).toBeInTheDocument();
+
+    resolvePending({
+      reports: [],
+      recovered: 0,
+      reused: 0,
+      failures: [],
+      verification: 'documentary',
+    });
+    expect(await screen.findByText(/Actualización detenida\./)).toBeInTheDocument();
   });
 });
 

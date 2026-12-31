@@ -18,6 +18,7 @@ export function groupBy<T>(values: T[], key: (value: T) => string) {
 export function createCudyrCaptureCheck(captures: CudyrCaptureReceipt[], now: Date) {
   const byEpisode = groupBy(captures, item => item.capture.clinicalEpisodeId);
   return (row: CudyrReportRow, closedAt?: number) => {
+    if (row.cudyrStatus === 'por_revisar') return false;
     if (row.monthlyEvidence?.state === 'conflict') return false;
     if (row.monthlyEvidence && ['found', 'absent'].includes(row.monthlyEvidence.state)) return true;
     if (!row.clinicalEpisodeId || row.cudyrStatus === 'guardado_pendiente') return false;

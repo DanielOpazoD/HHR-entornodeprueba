@@ -10,8 +10,16 @@ export interface CudyrCensusApproval {
   reason: string;
 }
 
-export const cudyrCensusAccepted = (day?: CudyrReportDayCoverage) =>
-  day?.censusVerification?.state === 'verified' || Boolean(day?.reconstructionApproval);
+/**
+ * HHR's authentic daily census (`state: 'disponible'` without documentary reconstruction) is the
+ * authoritative patient universe. Documentarily reconstructed days still require explicit human
+ * approval (or verified historical census evidence).
+ */
+export const cudyrCensusAccepted = (day?: CudyrReportDayCoverage): boolean => {
+  if (!day) return false;
+  if (day.reconstructionApproval || day.censusVerification?.state === 'verified') return true;
+  return day.state === 'disponible' && !day.documentaryReconstruction;
+};
 
 // Bind the human approval to the reconstructed clinical contents, not volatile read timestamps.
 export const cudyrDayFingerprint = async (data: CudyrReportDataset, date: string) => {

@@ -141,7 +141,7 @@ export const buildCudyrEssentialWorkbook = async (
     total.eligible
       ? `${total.categorized} / ${total.eligible} pacientes-día elegibles = ${Math.round((100 * total.categorized) / total.eligible)}%. Acumulado ponderado por pacientes-día.`
       : 'Sin pacientes-día elegibles en el período; no se calcula porcentaje.',
-    'Elegibilidad: más de 8 horas desde el ingreso hospitalario al corte virtual de las 01:00 del día siguiente al censo.',
+    'Elegibilidad: al menos 8 horas desde el ingreso hospitalario al corte virtual de las 01:00 del día siguiente al censo.',
     'No elegibles: RN sano en cuna; Urgencias/UEA; CMA en pabellón u hospitalización; exclusión manual justificada.',
   ];
   notes.forEach((value, index) => note(summary, 24 + index, value, 34));

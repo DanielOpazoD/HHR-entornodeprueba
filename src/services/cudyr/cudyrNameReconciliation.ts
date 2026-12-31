@@ -4,6 +4,11 @@ import type { CudyrSupplementReport } from '@/types/domain/cudyrSupplement';
 import { composeRayenGivenNames, normalizeOptionalPersonName } from '@/utils/eloisaPersonName';
 import { isValidRut } from '@/utils/rutUtils';
 import { cudyrDocumentKey, cudyrNameKey } from '@/domain/cudyr/cudyrSourceIdentity';
+import {
+  isExplicitNewbornName,
+  isNewbornReportRow,
+  type CudyrNeonatalContextMap,
+} from './cudyrNeonatalIdentity';
 
 const words = (value: string) => cudyrNameKey(value).replace(/\*/g, '').trim().split(/\s+/);
 export const cudyrOrderedIdentity = (document: string, name: string) =>
@@ -22,7 +27,7 @@ const nameWords = (value: string) =>
     .split(/[^A-Z0-9Ñ]+/)
     .filter(Boolean);
 const isNewborn = (value: string) =>
-  /^(RN\b|RECIEN NACID[OA]\b|PACIENTE NN\b)/.test(cudyrNameKey(value));
+  isExplicitNewbornName(value) || /^PACIENTE NN\b/.test(cudyrNameKey(value));
 
 /** Only census-supported corrections. Surnames retain their order and spelling;
  * spaces may differ within the complete given names, but no letters are dropped.
@@ -103,7 +108,8 @@ const joinsChangedSpellings = (sourceNames: string[], census: CudyrReportRow) =>
  */
 export const createCudyrIdentityResolver = (
   data: CudyrReportDataset,
-  reports: CudyrSupplementReport[]
+  reports: CudyrSupplementReport[],
+  neonatalContexts?: CudyrNeonatalContextMap
 ): typeof cudyrOrderedIdentity => {
   const aliases = new Map<string, string>();
   const rowsByDocument = groupBy(
@@ -113,45 +119,74 @@ export const createCudyrIdentityResolver = (
   const sourcesByDocument = new Map<string, string[]>();
   // Two spellings inside one report version are two source rows (e.g. mother and newborn);
   // a spelling that changes only between versions is Eloísa rewriting the same person.
-  const sharedInOneReport = new Set<string>();
+  // Explicit newborn rows sharing a maternal valid RUN stay in their own namespace so they
+  // neither merge into the mother nor poison her adult RUN normalization.
+  const sharedAdultInOneReport = new Set<string>();
   for (const report of reports) {
-    const inReport = new Map<string, string>();
+    const inReportAdult = new Map<string, string>();
     for (const patient of report.patients) {
       const document = cudyrDocumentKey(patient.document);
       if (!document) continue;
       const names = sourcesByDocument.get(document);
       if (names) names.push(patient.patientName);
       else sourcesByDocument.set(document, [patient.patientName]);
+      if (isExplicitNewbornName(patient.patientName)) continue;
       const identity = cudyrOrderedIdentity(document, patient.patientName);
-      if ((inReport.get(document) ?? identity) !== identity) sharedInOneReport.add(document);
-      inReport.set(document, identity);
+      if ((inReportAdult.get(document) ?? identity) !== identity)
+        sharedAdultInOneReport.add(document);
+      inReportAdult.set(document, identity);
+    }
+  }
+  const rowsByKey = new Map(data.rows.map(row => [row.key, row]));
+  const maternalSharedDocuments = new Set<string>();
+  const maternalSharedWithNamedNewborn = new Set<string>();
+  if (neonatalContexts) {
+    for (const [key, ctx] of neonatalContexts) {
+      if (!ctx.maternalRut) continue;
+      maternalSharedDocuments.add(ctx.maternalRut);
+      const row = rowsByKey.get(key);
+      if (row && !isExplicitNewbornName(row.patientName)) {
+        maternalSharedWithNamedNewborn.add(ctx.maternalRut);
+      }
     }
   }
   for (const [document, rows] of rowsByDocument) {
     const sourceNames = sourcesByDocument.get(document);
     if (!sourceNames || rows.some(r => !r.clinicalEpisodeId)) continue;
-    // A validated, non-shared RUN is the primary identifier. Keep RN/maternal documents
-    // separate and require one census episode. The downstream day linker still checks ownership.
-    const [census] = rows;
+    // A validated, non-shared adult RUN is the primary identifier. Only explicitly RN-labelled
+    // rows sharing the mother's RUN are partitioned out; a context-only named newborn linked to
+    // the mother's RUN (even with a blank census RUT) keeps adult aliasing disabled so it can
+    // never be attributed to the mother.
+    const adultRows = rows.filter(r => !isExplicitNewbornName(r.patientName));
+    const adultSourceNames = sourceNames.filter(name => !isExplicitNewbornName(name));
+    const hasNewbornOnDocument =
+      adultRows.length !== rows.length ||
+      adultSourceNames.length !== sourceNames.length ||
+      maternalSharedDocuments.has(document);
+    const [census] = adultRows;
     const oneSpelling =
-      new Set(sourceNames.map(name => cudyrOrderedIdentity(document, name))).size === 1;
+      new Set(adultSourceNames.map(name => cudyrOrderedIdentity(document, name))).size === 1;
     if (
       isValidRut(document) &&
-      !rows.some(r => r.documentType === 'Pasaporte') &&
-      new Set(rows.map(r => r.clinicalEpisodeId)).size === 1 &&
-      !rows.some(r => r.modality === 'cuna' || isNewborn(r.patientName)) &&
-      !sourceNames.some(isNewborn) &&
-      !sharedInOneReport.has(document) &&
+      adultRows.length > 0 &&
+      adultSourceNames.length > 0 &&
+      !maternalSharedWithNamedNewborn.has(document) &&
+      !adultRows.some(r => r.documentType === 'Pasaporte') &&
+      new Set(adultRows.map(r => r.clinicalEpisodeId)).size === 1 &&
+      !adultRows.some(r => isNewbornReportRow(r, neonatalContexts) || isNewborn(r.patientName)) &&
+      !adultSourceNames.some(isNewborn) &&
+      !sharedAdultInOneReport.has(document) &&
       census &&
-      (oneSpelling
-        ? sourceNames.every(name => keepsOneSpelling(name, census))
-        : joinsChangedSpellings(sourceNames, census))
+      (oneSpelling && !hasNewbornOnDocument
+        ? adultSourceNames.every(name => keepsOneSpelling(name, census))
+        : joinsChangedSpellings(adultSourceNames, census))
     ) {
       const canonical = JSON.stringify([document, 'RUN']);
-      for (const name of [...rows.map(r => r.patientName), ...sourceNames])
+      for (const name of [...adultRows.map(r => r.patientName), ...adultSourceNames])
         aliases.set(cudyrOrderedIdentity(document, name), canonical);
       continue;
     }
+    if (maternalSharedWithNamedNewborn.has(document)) continue;
     const names = [...new Set([...rows.map(r => r.patientName), ...sourceNames])];
     if (new Set(names.map(name => cudyrOrderedIdentity(document, name))).size < 2) continue;
     // Every census row must agree internally AND with the same structured identity.
