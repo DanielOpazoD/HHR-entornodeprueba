@@ -13,7 +13,10 @@ import { NavbarTabs } from './NavbarTabs';
 import { UserMenu } from './UserMenu';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
-import { getVisibleAppModules } from '@/shared/access/operationalAccessPolicy';
+import {
+  canUsePersonalSignature,
+  getVisibleAppModules,
+} from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
@@ -199,7 +202,9 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
               avatarUrl={avatarUrl}
               avatarActions={avatarActions}
               signatureUid={
-                currentUser?.uid && currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID
+                currentUser?.uid &&
+                currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID &&
+                canUsePersonalSignature(role)
                   ? currentUser.uid
                   : undefined
               }
