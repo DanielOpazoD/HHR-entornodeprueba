@@ -26,7 +26,7 @@ describe('eloisaExtensionPolicyService', () => {
     });
   });
 
-  it('dispatches HHR_RAYEN_EXTENSION_POLICY_SYNC with adminPilot gated strictly by isAdmin', () => {
+  it('dispatches HHR_RAYEN_EXTENSION_POLICY_SYNC with adminSession and adminPilot gated strictly by isAdmin', () => {
     const postSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     try {
       pushEloisaExtensionPolicyToBridge(DEFAULT_ELOISA_EXTENSION_POLICY, {
@@ -36,6 +36,20 @@ describe('eloisaExtensionPolicyService', () => {
       expect(postSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
           type: 'HHR_RAYEN_EXTENSION_POLICY_SYNC',
+          adminSession: false,
+          adminPilot: false,
+        }),
+        window.location.origin
+      );
+
+      pushEloisaExtensionPolicyToBridge(DEFAULT_ELOISA_EXTENSION_POLICY, {
+        isAdmin: true,
+        adminPilotAllOn: false,
+      });
+      expect(postSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: 'HHR_RAYEN_EXTENSION_POLICY_SYNC',
+          adminSession: true,
           adminPilot: false,
         }),
         window.location.origin
@@ -48,6 +62,7 @@ describe('eloisaExtensionPolicyService', () => {
       expect(postSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
           type: 'HHR_RAYEN_EXTENSION_POLICY_SYNC',
+          adminSession: true,
           adminPilot: true,
         }),
         window.location.origin
