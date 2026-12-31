@@ -5,6 +5,7 @@ import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 import { isAuthorizedCudyrAdminAdjustment, monthlySourceIsFinal } from './cudyrMonthlyProjection';
 import { composeRayenGivenNames } from '@/utils/eloisaPersonName';
 import { createCudyrIdentityResolver, cudyrMatchesCensusName } from './cudyrNameReconciliation';
+import { isNewbornReportRow, type CudyrNeonatalContextMap } from './cudyrNeonatalIdentity';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 
 /** Reuse an already proven source-row/episode association for its empty cells.
@@ -12,12 +13,14 @@ import { getNextDay } from '@/utils/clinicalDayUtils';
  */
 export const applyCudyrMonthlyAbsenceLinks = (
   data: CudyrReportDataset,
-  sources: ArchivedCudyrSupplement[]
+  sources: ArchivedCudyrSupplement[],
+  neonatalContexts?: CudyrNeonatalContextMap
 ): CudyrReportDataset => {
   const now = new Date(data.generatedAt);
   const identity = createCudyrIdentityResolver(
     data,
-    sources.map(s => s.report)
+    sources.map(s => s.report),
+    neonatalContexts
   );
   const rows = data.rows.map(row => ({ ...row, warnings: [...row.warnings] }));
   const latest = new Map<string, ArchivedCudyrSupplement>();
@@ -67,6 +70,9 @@ export const applyCudyrMonthlyAbsenceLinks = (
       const own = rows.filter(row => row.clinicalEpisodeId === episode);
       if (own.some(row => identity(row.rut, row.patientName) !== id)) continue;
       for (const row of own) {
+        // Provisional newborns stay positive-only, and observation conflicts stay unresolved.
+        if (isNewbornReportRow(row, neonatalContexts) || row.cudyrStatus === 'por_revisar')
+          continue;
         // An authorized contingency keeps its category and may still own the empty cell
         // (e.g. a night without internet). Any other evaluated row is never relinked here.
         if (
@@ -101,16 +107,20 @@ export const applyCudyrMonthlyAbsenceLinks = (
       }
     }
   }
-  // A complete final monthly archive contains all recorded scales. A verified census RUN
+  // A complete final monthly archive contains all recorded scales. A verified adult census RUN
   // absent from every source identity is a true non-registration, not a failed query.
+  // Provisional newborns remain positive-only: never infer neonatal absence from maternal identifiers.
   for (const row of rows) {
     const date = getNextDay(row.date),
       source = latest.get(date.slice(0, 7));
     if (
       !source ||
       row.monthlyEvidence ||
-      row.evaluation ||
+      row.cudyrStatus === 'por_revisar' ||
+      (row.evaluation &&
+        (!isAuthorizedCudyrAdminAdjustment(row.evaluation) || row.eligibility === 'no_elegible')) ||
       !row.clinicalEpisodeId ||
+      isNewbornReportRow(row, neonatalContexts) ||
       !isValidRut(row.rut) ||
       !monthlySourceIsFinal(source, row.date, now)
     )
@@ -133,7 +143,7 @@ export const applyCudyrMonthlyAbsenceLinks = (
       checkedAt: source.capture!.observedAt,
       state: 'absent',
     };
-    row.cudyrStatus = 'sin_registro_observado';
+    row.cudyrStatus = row.evaluation ? 'registrado' : 'sin_registro_observado';
   }
   return { ...data, rows };
 };

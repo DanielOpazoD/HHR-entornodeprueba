@@ -142,8 +142,8 @@ export const applyReviewedAbsence = (
     pass.issues.push(`Verificación ${entry.date}: falta corroborar identidad o informe completo.`);
     return;
   }
-  // A subsequently recovered positive or identified source cell supersedes this absence.
-  if (target.evaluation || target.monthlyEvidence) return;
+  // A subsequently recovered positive, identified source cell, or observation conflict stays untouched.
+  if (target.evaluation || target.monthlyEvidence || target.cudyrStatus === 'por_revisar') return;
   const mother = archive.report.patients.find(p => p.sourceRow === entry.maternalSourceRow);
   const boundMother = isMaternalSourceRow(entry, mother) ? mother : undefined;
   if (entry.maternalSourceRow !== undefined && !boundMother) {

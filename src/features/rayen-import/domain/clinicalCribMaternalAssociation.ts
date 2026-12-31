@@ -42,21 +42,17 @@ const maternalAlias = (candidate: MappedClinicalEncounter): string | undefined =
   return nameKey(first) && nameKey(family) ? `${first} ${family}` : undefined;
 };
 
-/** The fields that tell a newborn apart; census and CUDYR report rows both carry them. */
-interface NeonatalSignals {
-  bedMode?: string;
-  neonatalPlacementDecision?: unknown;
-  neonatalMaternalRut?: string;
-  patientName?: string;
-  age?: string;
-}
+import {
+  isMaternalCandidatePatient,
+  isNeonatalPatient,
+  type NeonatalSignals,
+} from '@/domain/patient/neonatalIdentityPrimitives';
 
-/** Known RN labels/decisions and neonatal age prove the role, never the physical bed alone. */
-export const isNeonatalPatient = (patient: NeonatalSignals): boolean =>
-  patient.bedMode === 'Cuna' ||
-  Boolean(patient.neonatalPlacementDecision || patient.neonatalMaternalRut) ||
-  Boolean(extractMaternalNameFromRnLabel(patient.patientName)) ||
-  /^\d+d$/.test(patient.age ?? '');
+export {
+  isMaternalCandidatePatient,
+  isNeonatalPatient,
+  linkedMaternalRut,
+} from '@/domain/patient/neonatalIdentityPrimitives';
 
 /** A newborn's own document, leaving out a stored number that cannot be one. */
 export const newbornOwnRut = (
@@ -67,25 +63,6 @@ export const newbornOwnRut = (
   isUnusableNewbornRun(patient.rut ?? '')
     ? ''
     : (patient.rut ?? '');
-
-export const isMaternalCandidatePatient = (patient: PatientData): boolean =>
-  !isNeonatalPatient(patient) && !patient.isBlocked && patient.biologicalSex !== 'Masculino';
-
-/** Only an established pair of episodes can supersede the previously recorded maternal RUN. */
-export const linkedMaternalRut = (parent: PatientData | undefined, episode: string) => {
-  const crib = parent?.clinicalCrib;
-  const link = crib?.neonatalPlacementDecision;
-  return parent?.clinicalEpisodeId &&
-    crib?.clinicalEpisodeId === episode &&
-    link?.kind === 'mother' &&
-    link.clinicalEpisodeId === episode &&
-    link.parentEpisodeId === parent.clinicalEpisodeId &&
-    isMaternalCandidatePatient(parent) &&
-    parent.documentType !== 'Pasaporte' &&
-    isValidRut(parent.rut)
-    ? parent.rut
-    : undefined;
-};
 
 export const associateClinicalCribsWithMothers = (
   candidates: MappedClinicalEncounter[],

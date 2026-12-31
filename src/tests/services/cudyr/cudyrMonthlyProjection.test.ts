@@ -152,11 +152,47 @@ describe('official monthly CUDYR projection', () => {
     }
   );
 
-  it.each([null, 'B1'])(
-    'preserves a justified exception when Eloísa returns %s, including repeated refresh',
+  it('preserves a justified outage contingency when Eloísa returns no category, including repeated refresh', () => {
+    const { source } = make();
+    source.report.patients[0].days[2].category = null;
+    const input = confirmedReportInput({
+      records: [
+        reportRecord('2026-10-02', {
+          R1: reportPatient({
+            evaluationScores: {
+              cudyr: {
+                category: 'C2',
+                source: 'HHR · ajuste administrativo',
+                recordedDate: '2026-10-02',
+                adjustmentReason: 'Interrupción de internet documentada',
+                adjustmentEvidence: 'audit/synthetic-contingency',
+              },
+            },
+          }),
+        }),
+      ],
+    });
+    const data = buildCudyrReport({ ...input, sourcePolicy: 'eloisa_only' });
+    data.generatedAt = '2026-11-02T20:00:00Z';
+    const once = applyCudyrMonthlySources(data, [source]);
+    const twice = applyCudyrMonthlySources(once, [source]);
+    expect(twice.rows[0].evaluation).toMatchObject({
+      category: 'C2',
+      adjustmentReason: 'Interrupción de internet documentada',
+      adjustmentEvidence: 'audit/synthetic-contingency',
+    });
+    expect(twice.rows[0].cudyrStatus).toBe('registrado');
+    expect(twice.rows[0].warnings).toEqual(once.rows[0].warnings);
+    expect(cudyrReportTotals(twice.rows).categorized).toBe(1);
+  });
+
+  it.each(['B1', 'C2'])(
+    'replaces an admin outage contingency when Eloísa later reports %s (including equal category), idempotently',
     category => {
       const { source } = make();
       source.report.patients[0].days[2].category = category;
+      source.report.patients[0].days[2].originalValue = category;
+      source.report.patients[0].days[2].state = 'category';
       const input = confirmedReportInput({
         records: [
           reportRecord('2026-10-02', {
@@ -166,8 +202,8 @@ describe('official monthly CUDYR projection', () => {
                   category: 'C2',
                   source: 'HHR · ajuste administrativo',
                   recordedDate: '2026-10-02',
-                  adjustmentReason: 'Interrupción de internet documentada',
-                  adjustmentEvidence: 'audit/synthetic-contingency',
+                  adjustmentReason: 'Caída temporal de Eloísa',
+                  adjustmentEvidence: 'audit/outage-2026-10-02',
                 },
               },
             }),
@@ -179,10 +215,10 @@ describe('official monthly CUDYR projection', () => {
       const once = applyCudyrMonthlySources(data, [source]);
       const twice = applyCudyrMonthlySources(once, [source]);
       expect(twice.rows[0].evaluation).toMatchObject({
-        category: 'C2',
-        adjustmentReason: 'Interrupción de internet documentada',
-        adjustmentEvidence: 'audit/synthetic-contingency',
+        category,
+        source: 'Eloísa · informe mensual',
       });
+      expect(twice.rows[0].evaluation?.adjustmentReason).toBeUndefined();
       expect(twice.rows[0].cudyrStatus).toBe('registrado');
       expect(twice.rows[0].warnings).toEqual(once.rows[0].warnings);
       expect(cudyrReportTotals(twice.rows).categorized).toBe(1);

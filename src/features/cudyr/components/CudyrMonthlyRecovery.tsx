@@ -1,13 +1,226 @@
-import { subscribeVisibleMinute } from '@/hooks/subscribeVisibleMinute';
-import { recordCudyrOperation } from '@/features/cudyr/report/cudyrOperationTelemetry';
-import { useEffect, useRef, useState } from 'react';
-import { BaseModal } from '@/components/shared/BaseModal';
+import { CheckCircle2, CircleAlert, RefreshCw, X } from 'lucide-react';
 import {
-  monthlyRecoveryWindow,
-  recoverCudyrMonthlyReports,
-  type MonthlyRecoveryProgress,
-  type MonthlyRecoveryResult,
-} from '@/features/cudyr/recovery/cudyrMonthlyRecovery';
+  useCudyrMonthlyRecovery,
+  type CudyrMonthlyRecoveryState,
+} from '@/features/cudyr/hooks/useCudyrMonthlyRecovery';
+
+const formatShortDay = (day: string) => day.split('-').reverse().join('-');
+
+const progressSummary = (
+  progress: CudyrMonthlyRecoveryState['progress'],
+  month: string
+): string => {
+  const latest = progress[0];
+  if (!latest) return `Verificando pendientes de ${month} en HHR…`;
+  if (latest.status === 'reading') return `Consultando informe ${latest.reportMonth} en Eloísa…`;
+  if (latest.status === 'saved') return `Respaldo ${latest.reportMonth} guardado en HHR…`;
+  if (latest.status === 'reused') return `Respaldo ${latest.reportMonth} confirmado en HHR…`;
+  return latest.detail
+    ? `${latest.reportMonth} · ${latest.detail}`
+    : `Consulta de ${latest.reportMonth} incompleta.`;
+};
+
+/** Compact header trigger for CUDYRView (inline flow, no modal). */
+export const CudyrMonthlyRecoveryTrigger = ({
+  recovery,
+  disabled = false,
+}: {
+  recovery: CudyrMonthlyRecoveryState;
+  disabled?: boolean;
+}) => {
+  const label = recovery.busy
+    ? 'Actualizando…'
+    : recovery.result?.extensionTimeout
+      ? 'Reanudar'
+      : 'Actualizar CUDYR';
+
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <button
+        type="button"
+        disabled={recovery.busy || !recovery.closed || disabled}
+        title={!recovery.closed ? 'Aún no hay turnos cerrados en este mes.' : undefined}
+        onClick={() => void recovery.start()}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-40"
+      >
+        <RefreshCw
+          size={12}
+          className={recovery.busy ? 'animate-spin motion-reduce:animate-none' : ''}
+          aria-hidden="true"
+        />
+        {label}
+      </button>
+      {recovery.busy && (
+        <button
+          type="button"
+          disabled={recovery.stopping}
+          onClick={recovery.stop}
+          className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40"
+        >
+          Detener
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** Serene 1–2 line inline status strip integrated into CudyrView's header card. */
+export const CudyrMonthlyRecoveryStrip = ({
+  month,
+  recovery,
+  reviewCount = 0,
+  onShowReview,
+}: {
+  month: string;
+  recovery: CudyrMonthlyRecoveryState;
+  reviewCount?: number;
+  onShowReview?: () => void;
+}) => {
+  const { busy, progress, result, error, dismissed, dismiss, start } = recovery;
+  if (dismissed || (!busy && !result && !error)) return null;
+
+  const hasFailures = Boolean(!busy && result && result.failures.length > 0);
+  const isAlert = Boolean(
+    error || result?.extensionTimeout || result?.verificationError || hasFailures
+  );
+  const hasRemaining = Boolean(
+    !busy &&
+    !error &&
+    !result?.extensionTimeout &&
+    !result?.verificationError &&
+    result?.remainingDays &&
+    result.remainingDays.length > 0
+  );
+  const isSuccess = Boolean(
+    !busy &&
+    !isAlert &&
+    !hasRemaining &&
+    result &&
+    (result.pendingDays === 0 || result.remainingDays?.length === 0)
+  );
+
+  const toneClass = error
+    ? 'border-rose-100 bg-rose-50/60 text-rose-900'
+    : result?.extensionTimeout || result?.verificationError || hasFailures || hasRemaining
+      ? 'border-amber-100 bg-amber-50/60 text-amber-950'
+      : 'border-teal-100 bg-teal-50/50 text-teal-900';
+
+  const latestFailureDetail = progress.find(
+    item => item.status === 'failed' && item.detail
+  )?.detail;
+
+  return (
+    <div
+      role={isAlert ? 'alert' : 'status'}
+      aria-live="polite"
+      data-testid="cudyr-monthly-recovery"
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-1.5 text-xs ${toneClass}`}
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+        {busy ? (
+          <>
+            <RefreshCw
+              size={13}
+              className="shrink-0 animate-spin text-teal-700 motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <span>{progressSummary(progress, month)}</span>
+          </>
+        ) : result?.extensionTimeout ? (
+          <>
+            <CircleAlert size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              La extensión no respondió. Abre Gestión de Camas en Eloísa, recarga (F5) y pulsa
+              «Reanudar».
+            </span>
+          </>
+        ) : error ? (
+          <>
+            <CircleAlert size={13} className="shrink-0 text-rose-700" aria-hidden="true" />
+            <span>{error}</span>
+          </>
+        ) : result?.verificationError ? (
+          <>
+            <CircleAlert size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>{result.verificationError}</span>
+          </>
+        ) : hasRemaining && result?.remainingDays ? (
+          <>
+            <CircleAlert size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              {result.remainingDays.length === 1
+                ? 'Queda 1 día sin verificar'
+                : `Quedan ${result.remainingDays.length} días sin verificar`}
+              : {result.remainingDays.map(formatShortDay).join(', ')}.{' '}
+              {hasFailures
+                ? latestFailureDetail || 'Algunas consultas no se completaron; puede reintentar.'
+                : 'Eloísa ya fue consultada; revise los casos pendientes en cada día.'}
+            </span>
+          </>
+        ) : hasFailures ? (
+          <>
+            <CircleAlert size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              {latestFailureDetail ||
+                'No se pudo completar la consulta en Eloísa. Puede reintentar.'}
+            </span>
+          </>
+        ) : result?.pendingDays === 0 ? (
+          <>
+            <CheckCircle2 size={13} className="shrink-0 text-teal-700" aria-hidden="true" />
+            <span>
+              Los turnos cerrados ya están verificados. No fue necesario consultar Eloísa.
+            </span>
+          </>
+        ) : isSuccess ? (
+          <>
+            <CheckCircle2 size={13} className="shrink-0 text-teal-700" aria-hidden="true" />
+            <span>Todos los turnos cerrados quedaron verificados.</span>
+          </>
+        ) : (
+          <>
+            <CheckCircle2 size={13} className="shrink-0 text-teal-700" aria-hidden="true" />
+            <span>Actualización de respaldos completada.</span>
+          </>
+        )}
+      </div>
+
+      {!busy && (
+        <div className="flex shrink-0 items-center gap-2">
+          {reviewCount > 0 && onShowReview && (
+            <button
+              type="button"
+              onClick={onShowReview}
+              className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-950"
+            >
+              Ver por revisar ({reviewCount})
+            </button>
+          )}
+          {(result?.extensionTimeout ||
+            result?.verificationError ||
+            hasFailures ||
+            Boolean(error)) && (
+            <button
+              type="button"
+              onClick={() => void start()}
+              className="rounded-md border border-current/25 bg-white/80 px-2 py-0.5 text-[11px] font-medium hover:bg-white"
+            >
+              {result?.extensionTimeout ? 'Reanudar' : 'Reintentar'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Cerrar aviso de actualización"
+            className="rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
+          >
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /** Complementary source recovery; it never changes eligibility or clinical observations. */
 export const CudyrMonthlyRecovery = ({
@@ -21,93 +234,24 @@ export const CudyrMonthlyRecovery = ({
   compact?: boolean;
   disabled?: boolean;
 }) => {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<MonthlyRecoveryProgress[]>([]);
-  const [result, setResult] = useState<MonthlyRecoveryResult | null>(null);
-  const [error, setError] = useState('');
-  const [stopping, setStopping] = useState(false);
-  const active = useRef<AbortController | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      active.current?.abort();
-    };
-  }, []);
+  const recovery = useCudyrMonthlyRecovery({ month, disabled, onSaved });
+  const { closed, busy, stopping, progress, result, error, start, stop } = recovery;
 
-  const [closed, setClosed] = useState(() => Boolean(monthlyRecoveryWindow(month)));
-  useEffect(() => {
-    const update = () => {
-      const next = Boolean(monthlyRecoveryWindow(month));
-      setClosed(next);
-      return next;
-    };
-    if (update()) return;
-    const stop = subscribeVisibleMinute(() => {
-      if (update()) stop();
-    });
-    return stop;
-  }, [month]);
-  const start = async () => {
-    if (active.current || !closed || disabled) return;
-    const startedAt = performance.now();
-    const controller = new AbortController();
-    active.current = controller;
-    setBusy(true);
-    setStopping(false);
-    setError('');
-    setResult(null);
-    setProgress([]);
-    try {
-      const value = await recoverCudyrMonthlyReports(month, controller.signal, item => {
-        if (!controller.signal.aborted)
-          setProgress(previous => [
-            item,
-            ...previous.filter(p => p.reportMonth !== item.reportMonth),
-          ]);
-      });
-      if (!controller.signal.aborted) {
-        setResult(value);
-        onSaved();
-        recordCudyrOperation(
-          'cudyr_monthly_recovery',
-          startedAt,
-          value.failures.length ||
-            value.verificationError ||
-            value.remainingDays?.length ||
-            value.verificationResult?.censusIncomplete
-            ? 'partial'
-            : 'success',
-          {
-            recordCount: value.recovered,
-            unchangedCount: value.reused,
-            failedCount: value.failures.length,
-          }
-        );
-      }
-    } catch (e) {
-      if (!controller.signal.aborted) {
-        recordCudyrOperation('cudyr_monthly_recovery', startedAt, 'failed');
-        setError(e instanceof Error ? e.message : 'No se pudo consultar el archivo.');
-      }
-    } finally {
-      if (active.current === controller) active.current = null;
-      if (mounted.current) {
-        setBusy(false);
-        if (controller.signal.aborted) {
-          setProgress(previous => previous.filter(item => item.status !== 'reading'));
-          setStopping(false);
-          setError(
-            'Actualización detenida. Puedes reanudarla sin perder los respaldos confirmados.'
-          );
-        }
-      }
-    }
-  };
-  const content = (
-    <>
+  if (compact) {
+    return (
+      <div className="inline-flex flex-col items-end gap-1">
+        <CudyrMonthlyRecoveryTrigger recovery={recovery} disabled={disabled} />
+        <CudyrMonthlyRecoveryStrip month={month} recovery={recovery} />
+      </div>
+    );
+  }
+
+  return (
+    <details
+      className="rounded-xl border border-slate-200 bg-white p-4 text-sm"
+      data-testid="cudyr-monthly-recovery"
+    >
+      <summary className="cursor-pointer font-medium">Recuperación histórica del mes</summary>
       <p className="mt-3 text-slate-600">
         Consulta las fuentes de Eloísa para completar los turnos cerrados pendientes de {month},
         incluida su madrugada siguiente. Conserva los días verificados y los respaldos confirmados.
@@ -129,13 +273,7 @@ export const CudyrMonthlyRecovery = ({
           type="button"
           disabled={stopping}
           className="ml-3 text-slate-600 underline disabled:opacity-50"
-          onClick={() => {
-            active.current?.abort();
-            setStopping(true);
-            setError(
-              'Deteniendo: se espera la respuesta del guardado en curso antes de permitir otro intento.'
-            );
-          }}
+          onClick={stop}
         >
           Detener
         </button>
@@ -188,7 +326,7 @@ export const CudyrMonthlyRecovery = ({
             {result.remainingDays.length === 1
               ? 'Queda 1 día sin verificar'
               : `Quedan ${result.remainingDays.length} días sin verificar`}
-            : {result.remainingDays.map(day => day.split('-').reverse().join('-')).join(', ')}.{' '}
+            : {result.remainingDays.map(formatShortDay).join(', ')}.{' '}
             {result.failures.length
               ? 'Algunas consultas no se completaron; puede volver a actualizar.'
               : 'Eloísa ya fue consultada para esos días y volver a actualizar no los completa. Requieren revisión: abra «CUDYR verificados» y el detalle de cada día para ver los pacientes por cotejar.'}
@@ -217,87 +355,15 @@ export const CudyrMonthlyRecovery = ({
           <p>
             Informes CUDYR verificados: {result.reports.length}/{result.expectedReports ?? 2} ·
             Censos HHR disponibles: {result.verificationResult.daysAvailable}/
-            {result.verificationResult.expectedDays}. Censos cotejados con Eloísa:{' '}
-            {result.verificationResult.censusVerified}/{result.verificationResult.expectedDays}.
-          </p>
-          <p>
-            {result.verificationResult.checks.filter(c => c.state === 'found').length} categorías en
-            fuente · {result.verificationResult.checks.filter(c => c.state === 'empty').length}{' '}
-            celdas consultadas sin categoría · {result.verificationResult.unresolved} casos por
-            cotejar.
+            {result.verificationResult.expectedDays}.
           </p>
           {result.verificationResult.censusIncomplete && (
             <p className="text-amber-800">
               Faltan censos o hubo lecturas incompletas. No se acredita el universo del mes.
             </p>
           )}
-          <details>
-            <summary className="cursor-pointer text-teal-800">
-              Ver comprobaciones del informe
-            </summary>
-            <div className="mt-2 max-h-80 overflow-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr>
-                    <th>Fecha Eloísa</th>
-                    <th>Paciente</th>
-                    <th>Categoría</th>
-                    <th>Comprobación</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.verificationResult.checks.map(c => (
-                    <tr key={c.key} className="border-t">
-                      <td className="p-1 whitespace-nowrap">{c.date}</td>
-                      <td className="p-1">{c.patientName}</td>
-                      <td className="p-1">{c.result}</td>
-                      <td className="p-1">{c.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
         </div>
       )}
-    </>
-  );
-  if (compact)
-    return (
-      <>
-        <button
-          type="button"
-          disabled={!closed || disabled}
-          title={!closed ? 'Aún no hay turnos cerrados en este mes.' : undefined}
-          className="inline-flex items-center rounded-lg border border-teal-700 bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-50 disabled:opacity-40"
-          onClick={() => {
-            setOpen(true);
-            if (!busy) void start();
-          }}
-        >
-          {busy ? 'Ver progreso' : 'Actualizar CUDYR'}
-        </button>
-        {open && (
-          <BaseModal
-            isOpen={open}
-            onClose={() => setOpen(false)}
-            title={`Recuperación del mes · ${month}`}
-            size="lg"
-          >
-            <div className="text-sm" data-testid="cudyr-monthly-recovery">
-              {content}
-            </div>
-          </BaseModal>
-        )}
-      </>
-    );
-  return (
-    <details
-      className="rounded-xl border border-slate-200 bg-white p-4 text-sm"
-      data-testid="cudyr-monthly-recovery"
-    >
-      <summary className="cursor-pointer font-medium">Recuperación histórica del mes</summary>
-      {content}
     </details>
   );
 };

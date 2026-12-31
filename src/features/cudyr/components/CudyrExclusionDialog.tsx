@@ -4,6 +4,7 @@ import type { CudyrReportRow } from '@/types/domain/cudyrReport';
 import {
   CUDYR_EPISODELESS_EXCLUSION_REASONS,
   CUDYR_EXCLUSION_LABELS,
+  cudyrExclusionNoteRequired,
   type CudyrExclusionReason,
 } from '@/types/domain/cudyrExclusion';
 import { saveCudyrExclusion } from '@/services/cudyr/cudyrExclusionService';
@@ -34,8 +35,7 @@ export const CudyrExclusionDialog = ({
   ).map(value => [value, CUDYR_EXCLUSION_LABELS[value]] as const);
   const [showInfo, setShowInfo] = useState(false);
   const [reason, setReason] = useState<CudyrExclusionReason | ''>(row.exclusion?.reason || '');
-  const [note, setNote] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
+  const [note, setNote] = useState(row.exclusion?.note || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const request = useRef<{ signature: string; id: string } | null>(null);
@@ -46,10 +46,19 @@ export const CudyrExclusionDialog = ({
     controller.current = current;
     return () => current.abort();
   }, []);
+
+  const isWithdrawal = !reason && Boolean(row.exclusion?.reason);
+  const noteRequired = cudyrExclusionNoteRequired(reason);
+  const canSubmit =
+    Boolean(target) &&
+    canEdit &&
+    !busy &&
+    (Boolean(reason) || isWithdrawal) &&
+    (!noteRequired || Boolean(note.trim()));
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (locked.current || !canEdit || !confirmed || !note.trim() || !target) return;
-    if (!reason && !row.exclusion?.reason) return;
+    if (locked.current || !canSubmit || !target) return;
     locked.current = true;
     setBusy(true);
     setError('');
@@ -102,12 +111,12 @@ export const CudyrExclusionDialog = ({
       closeOnBackdrop={!busy}
       showCloseButton={!busy}
     >
-      <div className="space-y-4 text-sm">
-        <p className="font-semibold">
+      <div className="space-y-3.5 text-sm">
+        <p className="font-semibold text-slate-900">
           {row.patientName} · {row.date}
           {bed && ` · ${bed}`}
         </p>
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
           <span>
             {row.eligibility === 'no_elegible'
               ? 'Excluido'
@@ -123,14 +132,15 @@ export const CudyrExclusionDialog = ({
             onClick={() => setShowInfo(!showInfo)}
             className="rounded-full p-1 text-slate-500 hover:bg-slate-200 focus-visible:outline focus-visible:outline-2"
           >
-            <Info size={18} />
+            <Info size={16} />
           </button>
         </div>
         {showInfo && <CudyrCaseInfo row={row} />}
         {editable && (
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="space-y-3.5">
             <p className="text-xs text-slate-500">
-              Solo si falta una exclusión automática. Se aplica a este paciente y este día.
+              Se aplica únicamente a este paciente y al día seleccionado. No modifica el CUDYR
+              registrado en Eloísa.
             </p>
             {dischargeId && (
               <p className="text-xs text-slate-500">
@@ -138,12 +148,20 @@ export const CudyrExclusionDialog = ({
               </p>
             )}
             <fieldset disabled={busy} className="space-y-3">
-              <label className="block">
+              <label className="block text-xs font-medium text-slate-700">
                 Motivo de exclusión
                 <select
-                  className="mt-1 w-full rounded-lg border p-2"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
                   value={reason}
-                  onChange={e => setReason(e.target.value as CudyrExclusionReason | '')}
+                  onChange={e => {
+                    const nextReason = e.target.value as CudyrExclusionReason | '';
+                    setReason(nextReason);
+                    // Withdrawing an existing exclusion always requires fresh justification,
+                    // never silently reusing the original exclusion note.
+                    if (!nextReason && row.exclusion?.reason) {
+                      setNote('');
+                    }
+                  }}
                 >
                   <option value="">
                     {row.exclusion?.reason
@@ -157,48 +175,58 @@ export const CudyrExclusionDialog = ({
                   ))}
                 </select>
               </label>
-              <label className="block">
-                Observación breve
+              <label className="block text-xs font-medium text-slate-700">
+                <span>Observación breve</span>{' '}
+                <span className="font-normal text-slate-400">
+                  {noteRequired ? '(requerida)' : '(opcional)'}
+                </span>
                 <textarea
-                  required
+                  required={noteRequired}
                   maxLength={500}
                   rows={2}
                   value={note}
+                  placeholder={
+                    noteRequired
+                      ? 'Indique brevemente el fundamento clínico…'
+                      : 'Opcional: antecedente breve…'
+                  }
                   onChange={e => setNote(e.target.value)}
-                  className="mt-1 w-full rounded-lg border p-2"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
                 />
-              </label>
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  onChange={e => setConfirmed(e.target.checked)}
-                />
-                Confirmo esta excepción para el día seleccionado.
               </label>
             </fieldset>
-            <button
-              type="submit"
-              disabled={busy || !confirmed || !note.trim() || (!reason && !row.exclusion?.reason)}
-              className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-40"
-            >
-              {busy
-                ? 'Confirmando en HHR…'
-                : !reason && row.exclusion?.reason
-                  ? 'Retirar excepción'
-                  : 'Guardar excepción'}
-            </button>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onClose}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-40"
+              >
+                {busy
+                  ? 'Confirmando en HHR…'
+                  : isWithdrawal
+                    ? 'Retirar excepción'
+                    : 'Guardar excepción'}
+              </button>
+            </div>
           </form>
         )}
         {!target && (
-          <p role="alert">
+          <p role="alert" className="text-xs text-amber-900">
             Falta un episodio confirmado en el censo de este día. Revise el episodio antes de
             agregar una excepción.
           </p>
         )}
         {target && !canEdit && <p role="status">La excepción está disponible para consulta.</p>}
         {error && (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-xs text-red-700">
             {error}
           </p>
         )}

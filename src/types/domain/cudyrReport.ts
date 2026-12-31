@@ -82,7 +82,8 @@ export interface CudyrReportRow {
     checkedAt: string;
     sourceRow?: number;
     linkMethod?: 'episode_timeline';
-    identityMatch?: 'census_name_normalization' | 'episode_document_correction';
+    identityMatch?:
+      'census_name_normalization' | 'episode_document_correction' | 'neonatal_provisional_match';
     sourcePatientName?: string;
     state: 'found' | 'absent' | 'conflict';
   };

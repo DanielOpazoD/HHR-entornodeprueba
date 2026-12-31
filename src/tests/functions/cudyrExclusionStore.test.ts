@@ -17,7 +17,10 @@ describe('daily exclusion request', () => {
   it('rejects missing evidence, forged scope and invalid identities', () => {
     for (const patch of [
       { reason: 'other' },
-      { note: '' },
+      { reason: 'other_clinical', note: '' },
+      { reason: null, note: '   ' },
+      { note: 123 },
+      { note: 'x'.repeat(501) },
       { date: '2026-02-30' },
       { clinicalEpisodeId: '' },
       { confirmed: false },
@@ -26,6 +29,31 @@ describe('daily exclusion request', () => {
       { operationId: 'invalid' },
     ])
       expect(() => parseExclusion({ ...input, ...patch })).toThrow();
+  });
+  it('accepts all 9 regulated causes with optional empty note and requires note for other_clinical', () => {
+    const regulated = [
+      'cma',
+      'healthy_crib',
+      'not_hospitalized',
+      'under_eight_hours',
+      'uea_observation',
+      'ambulatory_procedure',
+      'discharged_before_cutoff',
+      'transferred_before_cutoff',
+      'deceased_before_cutoff',
+    ] as const;
+    for (const reason of regulated) {
+      expect(parseExclusion({ ...input, reason, note: '' })).toMatchObject({
+        reason,
+        note: '',
+      });
+    }
+    expect(
+      parseExclusion({ ...input, reason: 'other_clinical', note: 'Justificación breve.' })
+    ).toMatchObject({
+      reason: 'other_clinical',
+      note: 'Justificación breve.',
+    });
   });
   it('uses server-owned identity and supports withdrawing without deleting evidence', () => {
     const result = parseExclusion({
@@ -60,6 +88,8 @@ describe('daily exclusion request', () => {
     for (const patch of [
       { reason: 'cma' },
       { reason: 'healthy_crib' },
+      { reason: 'discharged_before_cutoff' },
+      { reason: 'other_clinical' },
       { dischargeId: '' },
       { dischargeId: null },
       { dischargeId: 'x'.repeat(201) },

@@ -1,9 +1,16 @@
 import { CudyrHistoricalSourceDialog } from './CudyrHistoricalSourceDialog';
 import { cudyrHasHistoricalEvidence } from '@/services/cudyr/cudyrReportPresentation';
 import { useState } from 'react';
-import { History, CircleMinus, FileSpreadsheet, SlidersHorizontal } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleMinus,
+  FileSpreadsheet,
+  History,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { CudyrMovementsDialog } from './CudyrMovementsDialog';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
+import { CUDYR_EXCLUSION_SHORT_LABELS } from '@/types/domain/cudyrExclusion';
 import { CUDYR_GROUP_LABELS } from '@/services/cudyr/cudyrReportPresentation';
 import { cudyrControlStatus, cudyrCompactMoment } from '@/features/cudyr/report/cudyrDailyControl';
 import { cudyrDailyExclusionTarget } from '@/services/cudyr/cudyrReportFacts';
@@ -30,6 +37,12 @@ export const CudyrDailyTable = ({
   const sourceRow = rows.find(row => row.key === sourceKey);
   const [movementKey, setMovementKey] = useState('');
   const movementRow = rows.find(row => row.key === movementKey);
+
+  // Separate unlinked monthly report positives from clinical beds at presentation time only;
+  // review counts, source inspection, and closure blocking stay unchanged.
+  const clinicalRows = rows.filter(row => row.contextSource !== 'eloisa_monthly_report');
+  const unlinkedRows = rows.filter(row => row.contextSource === 'eloisa_monthly_report');
+
   return (
     <>
       <div className="relative max-h-[calc(100vh-14rem)] overflow-auto rounded-lg border border-slate-200 bg-white lg:max-h-none lg:overflow-visible">
@@ -67,7 +80,7 @@ export const CudyrDailyTable = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map(row => (
+            {clinicalRows.map(row => (
               <tr
                 key={row.key}
                 className="h-7 [&_td]:border-b [&_td]:border-slate-100 last:[&_td]:border-b-0 hover:bg-[var(--hhr-table-row-hover)]"
@@ -167,7 +180,7 @@ export const CudyrDailyTable = ({
                       <CircleMinus size={12} aria-hidden="true" />
                       <span className="truncate">
                         {row.exclusion?.reason
-                          ? 'Excepción manual'
+                          ? CUDYR_EXCLUSION_SHORT_LABELS[row.exclusion.reason]
                           : row.modality === 'cma'
                             ? 'CMA'
                             : row.modality === 'cuna'
@@ -201,12 +214,72 @@ export const CudyrDailyTable = ({
             ))}
           </tbody>
         </table>
-        {!rows.length && (
+        {!clinicalRows.length && !unlinkedRows.length && (
           <p className="p-4 text-center text-xs text-slate-500">
             No hay pacientes para este día y filtro.
           </p>
         )}
       </div>
+
+      {unlinkedRows.length > 0 && (
+        <section
+          aria-label="Evidencias de Eloísa sin asociar"
+          className="rounded-lg border border-amber-200/80 bg-amber-50/40 px-3 py-2 text-xs"
+        >
+          <div className="flex items-center gap-1.5 font-medium text-amber-950">
+            <CircleAlert size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+            <span>Evidencias de Eloísa sin asociar al censo ({unlinkedRows.length})</span>
+          </div>
+          <ul className="mt-1.5 divide-y divide-amber-200/50">
+            {unlinkedRows.map(row => (
+              <li
+                key={row.key}
+                className="flex flex-wrap items-center justify-between gap-2 py-1 first:pt-0 last:pb-0"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {row.evaluation?.category && (
+                    <span
+                      className={`inline-flex min-w-[2.1rem] items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${resolveCategoryBadgeClass(row.evaluation.category)}`}
+                    >
+                      {row.evaluation.category}
+                    </span>
+                  )}
+                  <span className="font-medium text-slate-900">{row.patientName}</span>
+                  {row.rut && (
+                    <span className="text-[11px] tabular-nums text-slate-500">{row.rut}</span>
+                  )}
+                  <span className="text-[11px] text-amber-900">
+                    {row.warnings[0] || row.eligibilityReason}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {cudyrHasHistoricalEvidence(row) && (
+                    <button
+                      type="button"
+                      onClick={() => setSourceKey(row.key)}
+                      aria-label={`Fuente del CUDYR de ${row.patientName}`}
+                      title="Ver fuente: Excel de categorización de Eloísa"
+                      className="rounded p-1 text-teal-700 hover:bg-amber-100/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                    >
+                      <FileSpreadsheet size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onReview(row.key)}
+                    aria-label={`Ver detalle de elegibilidad de ${row.patientName}`}
+                    title="Ver detalle de elegibilidad"
+                    className="rounded p-1 text-amber-900 hover:bg-amber-100/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700"
+                  >
+                    <SlidersHorizontal size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {sourceRow && (
         <CudyrHistoricalSourceDialog row={sourceRow} onClose={() => setSourceKey('')} />
       )}

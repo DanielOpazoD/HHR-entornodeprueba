@@ -325,13 +325,29 @@ describe('monthly documentary recovery', () => {
     const initial = await ports.readCensus();
     ports.readCensus
       .mockResolvedValueOnce(initial)
-      .mockResolvedValueOnce({ ...initial, from: '2026-09-01', to: '2026-09-01' })
       .mockRejectedValueOnce(new Error('firebase unavailable'));
     expect(await run(ports)).toMatchObject({
       recovered: 1,
       failures: ['2026-08'],
       verificationError: expect.stringContaining('Puede reintentar'),
     });
+  });
+  it('makes zero daily census XLS requests or neighboring census probes across month boundaries by default', async () => {
+    const ports = setup();
+    await recoverCudyrMonthlyReports(
+      '2026-12',
+      new AbortController().signal,
+      vi.fn(),
+      ports as never,
+      new Date('2027-01-02T20:00:00Z')
+    );
+    // Only monthly Categorización Excels (target month + next month for final night), never daily census XLS.
+    expect(ports.fetchReport.mock.calls).toEqual([
+      ['2026-12', expect.any(AbortSignal)],
+      ['2027-01', expect.any(AbortSignal)],
+    ]);
+    // No neighboring-day census probe (`2027-01-01`).
+    expect(ports.readCensus.mock.calls.every(([from]) => from === '2026-12-01')).toBe(true);
   });
   it('ends by naming the closed days that the final HHR read still leaves unverified', async () => {
     const ports = setup();

@@ -49,12 +49,11 @@ const reasonOptions = () =>
     .getAllByRole('option')
     .map(option => (option as HTMLOptionElement).value)
     .filter(Boolean);
-const fill = (reason: string) => {
+const fill = (reason: string, note = 'Revisado en la ficha de origen.') => {
   fireEvent.change(screen.getByLabelText('Motivo de exclusión'), { target: { value: reason } });
-  fireEvent.change(screen.getByLabelText('Observación breve'), {
-    target: { value: 'Revisado en la ficha de origen.' },
+  fireEvent.change(screen.getByLabelText(/Observación breve/), {
+    target: { value: note },
   });
-  fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(screen.getByRole('button', { name: 'Guardar excepción' }));
 };
 const echo = (request: SaveCudyrExclusionRequest) => ({
@@ -109,7 +108,7 @@ describe('daily exception dialog', () => {
     expect(await screen.findByText(/No se confirmó el guardado remoto/)).toBeTruthy();
   });
 
-  it('accepts a reason and typed note and saves to the confirmed episode and day', async () => {
+  it('exposes all 10 clinical exclusion reasons, allows optional notes for regulated causes, and requires notes for other_clinical', async () => {
     open(row('Paciente Sintético'));
     const user = userEvent.setup();
     expect(reasonOptions()).toEqual([
@@ -117,20 +116,59 @@ describe('daily exception dialog', () => {
       'healthy_crib',
       'not_hospitalized',
       'under_eight_hours',
+      'uea_observation',
+      'ambulatory_procedure',
+      'discharged_before_cutoff',
+      'transferred_before_cutoff',
+      'deceased_before_cutoff',
+      'other_clinical',
     ]);
-    await user.selectOptions(screen.getByLabelText('Motivo de exclusión'), 'cma');
-    await user.type(screen.getByLabelText('Observación breve'), 'Documentado en origen.');
-    await user.click(screen.getByRole('checkbox'));
+    await user.selectOptions(screen.getByLabelText('Motivo de exclusión'), 'other_clinical');
+    expect(screen.getByRole('button', { name: 'Guardar excepción' })).toBeDisabled();
+    await user.selectOptions(
+      screen.getByLabelText('Motivo de exclusión'),
+      'discharged_before_cutoff'
+    );
+    expect(screen.getByRole('button', { name: 'Guardar excepción' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Guardar excepción' }));
     await waitFor(() => expect(api.save).toHaveBeenCalled());
     const request = api.save.mock.calls[0][0];
     expect(request).toMatchObject({
       date: DAY,
       clinicalEpisodeId: 'synthetic-episode',
-      reason: 'cma',
-      note: 'Documentado en origen.',
+      reason: 'discharged_before_cutoff',
+      note: '',
+      confirmed: true,
     });
     expect(request).not.toHaveProperty('dischargeId');
+  });
+
+  it('clears the previous note when switching an existing exclusion to withdrawal (P2-8)', async () => {
+    const existing = {
+      ...row('Paciente Sintético'),
+      exclusion: {
+        id: 'a'.repeat(64),
+        date: DAY,
+        clinicalEpisodeId: 'synthetic-episode',
+        revision: 1,
+        operationId: '00000000-0000-4000-8000-000000000001',
+        reason: 'cma' as const,
+        note: 'Nota original de exclusión.',
+        source: 'manual' as const,
+        updatedAt: '2026-10-03T12:00:00Z',
+        updatedBy: { uid: 'u', name: 'Revisora', email: 'r@example.com', role: 'admin' },
+      },
+    };
+    open(existing);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Motivo de exclusión'), '');
+    expect(screen.getByLabelText(/Observación breve/)).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Retirar excepción' })).toBeDisabled();
+    await user.type(
+      screen.getByLabelText(/Observación breve/),
+      'Paciente permaneció hospitalizado.'
+    );
+    expect(screen.getByRole('button', { name: 'Retirar excepción' })).toBeEnabled();
   });
 
   it.each([
@@ -146,7 +184,7 @@ describe('daily exception dialog', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/Falta un episodio confirmado/);
     expect(screen.queryByLabelText('Motivo de exclusión')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Observación breve')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Observación breve/)).not.toBeInTheDocument();
     expect(api.save).not.toHaveBeenCalled();
   });
 });

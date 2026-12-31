@@ -4,6 +4,27 @@ const { FieldPath } = require('firebase-admin/firestore');
 const { dateOnly, text, invalid } = require('./cudyrDischargeContract');
 const { episodeContext } = require('./cudyrHistoryContext');
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const ALLOWED_EXCLUSION_REASONS = new Set([
+  null,
+  'cma',
+  'healthy_crib',
+  'not_hospitalized',
+  'under_eight_hours',
+  'uea_observation',
+  'ambulatory_procedure',
+  'discharged_before_cutoff',
+  'transferred_before_cutoff',
+  'deceased_before_cutoff',
+  'other_clinical',
+]);
+const EPISODELESS_EXCLUSION_REASONS = new Set([null, 'not_hospitalized', 'under_eight_hours']);
+const optionalExclusionNote = (value, required) => {
+  if (typeof value !== 'string') invalid();
+  const normalized = value.trim();
+  if (normalized.length > 500) invalid();
+  if (required && !normalized) invalid();
+  return normalized;
+};
 /** @returns {{ date: string, clinicalEpisodeId: string, dischargeId?: string, expectedRevision: number, operationId: string, reason: string | null, note: string }} */
 const parseExclusion = data => {
   if (
@@ -16,14 +37,15 @@ const parseExclusion = data => {
     data.expectedRevision < 0 ||
     typeof data.operationId !== 'string' ||
     !/^[a-f0-9-]{36}$/.test(data.operationId) ||
-    ![null, 'cma', 'healthy_crib', 'not_hospitalized', 'under_eight_hours'].includes(data.reason)
+    !ALLOWED_EXCLUSION_REASONS.has(data.reason)
   )
     invalid();
+  const noteRequired = data.reason === null || data.reason === 'other_clinical';
   const common = {
     expectedRevision: data.expectedRevision,
     operationId: data.operationId,
     reason: data.reason,
-    note: text(data.note, 500),
+    note: optionalExclusionNote(data.note, noteRequired),
   };
   if (data.dischargeId === undefined)
     return {
@@ -31,11 +53,8 @@ const parseExclusion = data => {
       clinicalEpisodeId: text(data.clinicalEpisodeId),
       ...common,
     };
-  // A discharge without episode is never a CMA bed or a healthy crib by itself.
-  if (
-    data.clinicalEpisodeId !== undefined ||
-    ![null, 'not_hospitalized', 'under_eight_hours'].includes(data.reason)
-  )
+  // A discharge without episode only accepts the scoped discharge reasons.
+  if (data.clinicalEpisodeId !== undefined || !EPISODELESS_EXCLUSION_REASONS.has(data.reason))
     invalid();
   return {
     date: dateOnly(data.date),

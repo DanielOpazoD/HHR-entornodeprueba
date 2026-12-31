@@ -354,6 +354,95 @@ describe('setAdminCudyrResultSantiago', () => {
     expect(missing.set).not.toHaveBeenCalled();
   });
 
+  it('persists justified outage contingency reason and evidence when provided and rejects malformed values', async () => {
+    const { functionsApi, payload, set, recordRef, auditRef } = createHarness();
+
+    await expect(
+      runAdjust(functionsApi, {
+        ...payload,
+        category: 'D1',
+        adjustmentReason: 'Caída temporal del portal Eloísa',
+        adjustmentEvidence: 'ticket/outage-2026-08-26',
+      })
+    ).resolves.toMatchObject({
+      success: true,
+      changed: true,
+      category: 'D1',
+      revision: 6,
+    });
+
+    const written = findRecordWrite(set, recordRef);
+    expect(written.beds.H3C2.evaluationScores.cudyr).toMatchObject({
+      category: 'D1',
+      source: 'HHR · ajuste administrativo',
+      adjustmentReason: 'Caída temporal del portal Eloísa',
+      adjustmentEvidence: 'ticket/outage-2026-08-26',
+      adjustmentRecordedAt: '2026-08-27T00:00:20.000Z',
+    });
+    expect(set).toHaveBeenCalledWith(
+      auditRef,
+      expect.objectContaining({
+        details: expect.objectContaining({
+          changes: [
+            expect.objectContaining({
+              adjustmentReason: 'Caída temporal del portal Eloísa',
+              adjustmentEvidence: 'ticket/outage-2026-08-26',
+            }),
+          ],
+        }),
+      })
+    );
+
+    await expect(
+      runAdjust(functionsApi, { ...payload, adjustmentReason: '   ' })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(
+      runAdjust(functionsApi, { ...payload, adjustmentEvidence: 'x'.repeat(501) })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    // Half-justified new contingency (reason without evidence) is rejected (P1-8).
+    await expect(
+      runAdjust(functionsApi, {
+        ...payload,
+        category: 'D2',
+        adjustmentReason: 'Solo motivo sin respaldo',
+      })
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
+    // Same-category metadata-only edit must not overwrite an existing Eloísa snapshot (P1-8).
+    await expect(
+      runAdjust(functionsApi, {
+        ...payload,
+        category: 'C1',
+        adjustmentReason: 'Motivo',
+        adjustmentEvidence: 'ticket/1',
+      })
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    // Reason-only edit on an existing admin contingency preserves its stored evidence (P1-8).
+    const adminRemote = makeRemoteRecord();
+    adminRemote.beds.H3C2.evaluationScores.cudyr = {
+      category: 'D1',
+      recordedDate: '2026-08-26',
+      source: 'HHR · ajuste administrativo',
+      adjustmentReason: 'Motivo inicial',
+      adjustmentEvidence: 'ticket/original',
+    } as never;
+    const adminHarness = createHarness({ remote: adminRemote });
+    await expect(
+      runAdjust(adminHarness.functionsApi, {
+        ...adminHarness.payload,
+        category: 'D1',
+        adjustmentReason: 'Motivo aclarado',
+      })
+    ).resolves.toMatchObject({ success: true, changed: true, revision: 6 });
+    expect(
+      findRecordWrite(adminHarness.set, adminHarness.recordRef).beds.H3C2.evaluationScores.cudyr
+    ).toMatchObject({
+      category: 'D1',
+      adjustmentReason: 'Motivo aclarado',
+      adjustmentEvidence: 'ticket/original',
+    });
+  });
+
   it('is restricted to administrators', async () => {
     const { functionsApi, payload, set } = createHarness({ role: 'nurse_hospital' });
 

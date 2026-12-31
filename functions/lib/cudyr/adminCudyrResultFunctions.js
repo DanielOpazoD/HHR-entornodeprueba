@@ -78,11 +78,22 @@ const parseAdjustment = data => {
     return assertString(value, fieldName, maxLength);
   };
 
+  const adjustmentReason =
+    data?.adjustmentReason === undefined
+      ? undefined
+      : assertString(data.adjustmentReason, 'adjustmentReason', 500);
+  const adjustmentEvidence =
+    data?.adjustmentEvidence === undefined
+      ? undefined
+      : assertString(data.adjustmentEvidence, 'adjustmentEvidence', 500);
+
   return {
     bedId: assertString(data?.bedId, 'bedId', 80),
     clinicalCrib: data?.clinicalCrib === true,
     clinicalEpisodeId: assertString(data?.clinicalEpisodeId, 'clinicalEpisodeId', 160),
     category,
+    ...(adjustmentReason !== undefined ? { adjustmentReason } : {}),
+    ...(adjustmentEvidence !== undefined ? { adjustmentEvidence } : {}),
     ...(expectedCurrentCategory !== undefined ? { expectedCurrentCategory } : {}),
     ...(data?.expectedRecordedAt !== undefined
       ? {
@@ -163,23 +174,48 @@ const clone = value => {
   return value;
 };
 
-const updatePatientCudyr = ({ patient, category, date, email }) => {
+const updatePatientCudyr = ({
+  patient,
+  category,
+  date,
+  email,
+  adjustmentReason,
+  adjustmentEvidence,
+  recordedAt,
+}) => {
   const nextPatient = clone(patient);
   const evaluationScores = clone(nextPatient.evaluationScores || {});
+  const existing = evaluationScores.cudyr;
   const previousCategory =
-    typeof evaluationScores.cudyr?.category === 'string'
-      ? evaluationScores.cudyr.category.trim().toUpperCase()
-      : null;
+    typeof existing?.category === 'string' ? existing.category.trim().toUpperCase() : null;
+  const isExistingAdmin = existing?.source === ADMIN_CUDYR_SOURCE;
 
   if (category === null) {
     delete evaluationScores.cudyr;
   } else {
+    const resolvedReason =
+      adjustmentReason !== undefined
+        ? adjustmentReason
+        : isExistingAdmin
+          ? existing?.adjustmentReason
+          : undefined;
+    const resolvedEvidence =
+      adjustmentEvidence !== undefined
+        ? adjustmentEvidence
+        : isExistingAdmin
+          ? existing?.adjustmentEvidence
+          : undefined;
     evaluationScores.cudyr = {
       category,
       recordedDate: date,
       author: email,
       authorRole: 'Administrador',
       source: ADMIN_CUDYR_SOURCE,
+      ...(resolvedReason ? { adjustmentReason: resolvedReason } : {}),
+      ...(resolvedEvidence ? { adjustmentEvidence: resolvedEvidence } : {}),
+      ...(resolvedReason && resolvedEvidence && recordedAt
+        ? { adjustmentRecordedAt: recordedAt }
+        : {}),
     };
   }
 
@@ -255,13 +291,11 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
               'A clinical episode changed before the administrative CUDYR adjustment.'
             );
           }
-          const { nextPatient, previousCategory } = updatePatientCudyr({
-            patient,
-            category: adjustment.category,
-            date: payload.date,
-            email,
-          });
           const currentImportedCudyr = patient.evaluationScores?.cudyr;
+          const previousCategory =
+            typeof currentImportedCudyr?.category === 'string'
+              ? currentImportedCudyr.category.trim().toUpperCase()
+              : null;
           if (
             (adjustment.expectedCurrentCategory !== undefined &&
               previousCategory !== adjustment.expectedCurrentCategory) ||
@@ -277,11 +311,67 @@ const createAdminCudyrResultFunctions = ({ firestore, Timestamp, resolveRoleForE
               'A selected CUDYR result changed before the administrative adjustment.'
             );
           }
+          const suppliedContingencyMetadata =
+            adjustment.adjustmentReason !== undefined ||
+            adjustment.adjustmentEvidence !== undefined;
+          const existingIsAdmin = currentImportedCudyr?.source === ADMIN_CUDYR_SOURCE;
+          if (
+            adjustment.category !== null &&
+            suppliedContingencyMetadata &&
+            currentImportedCudyr &&
+            !existingIsAdmin &&
+            previousCategory === adjustment.category
+          ) {
+            throw new HttpsError(
+              'failed-precondition',
+              'Cannot overwrite an existing Eloísa CUDYR result of the same category with contingency metadata.'
+            );
+          }
+          const effectiveReason =
+            adjustment.adjustmentReason !== undefined
+              ? adjustment.adjustmentReason
+              : existingIsAdmin
+                ? currentImportedCudyr?.adjustmentReason
+                : undefined;
+          const effectiveEvidence =
+            adjustment.adjustmentEvidence !== undefined
+              ? adjustment.adjustmentEvidence
+              : existingIsAdmin
+                ? currentImportedCudyr?.adjustmentEvidence
+                : undefined;
+          if (
+            adjustment.category !== null &&
+            suppliedContingencyMetadata &&
+            (!effectiveReason || !effectiveEvidence)
+          ) {
+            throw new HttpsError(
+              'invalid-argument',
+              'Both adjustmentReason and adjustmentEvidence are required for a contingency adjustment.'
+            );
+          }
+          const { nextPatient } = updatePatientCudyr({
+            patient,
+            category: adjustment.category,
+            date: payload.date,
+            email,
+            adjustmentReason: effectiveReason,
+            adjustmentEvidence: effectiveEvidence,
+            recordedAt: now.toDate().toISOString(),
+          });
+          const metadataChanged =
+            adjustment.category !== null &&
+            existingIsAdmin &&
+            ((effectiveReason !== undefined &&
+              effectiveReason !== currentImportedCudyr?.adjustmentReason) ||
+              (effectiveEvidence !== undefined &&
+                effectiveEvidence !== currentImportedCudyr?.adjustmentEvidence));
           return {
             ...adjustment,
+            ...(effectiveReason ? { adjustmentReason: effectiveReason } : {}),
+            ...(effectiveEvidence ? { adjustmentEvidence: effectiveEvidence } : {}),
             previousCategory,
             nextPatient,
-            changed: previousCategory !== adjustment.category,
+            changed: previousCategory !== adjustment.category || metadataChanged,
           };
         });
 
