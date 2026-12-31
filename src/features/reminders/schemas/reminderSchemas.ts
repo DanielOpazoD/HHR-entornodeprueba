@@ -52,12 +52,26 @@ export const ReminderUserRoleSchema = z.enum([
   'doctor_specialist',
 ]);
 
+/**
+ * Pestaña adicional de un aviso avanzado. El mensaje puede venir vacío: una pestaña sólo con imagen
+ * es válida y, si su imagen no llegó a subirse, el aviso debe seguir leyéndose.
+ */
+export const ReminderTabSchema = z.object({
+  id: z.string().check(z.minLength(1)),
+  title: z.string().check(z.trim(), z.minLength(1), z.maxLength(40)),
+  message: z.string().check(z.maxLength(2000)),
+  imageUrl: z.optional(z.url()),
+  imagePath: z.optional(z.string()),
+});
+
 export const ReminderSchema = z.object({
   id: z.string().check(z.minLength(1)),
   title: z.string().check(z.trim(), z.minLength(1), z.maxLength(100)),
   message: z.string().check(z.trim(), z.minLength(1), z.maxLength(2000)),
   imageUrl: z.optional(z.url()),
   imagePath: z.optional(z.string()),
+  mainTabLabel: z.optional(z.string().check(z.maxLength(40))),
+  tabs: z.optional(z.array(ReminderTabSchema).check(z.maxLength(6))),
   type: ReminderTypeSchema,
   targetRoles: z.array(ReminderUserRoleSchema).check(z.minLength(1)),
   targetShifts: z.array(ReminderShiftSchema).check(z.minLength(1)),

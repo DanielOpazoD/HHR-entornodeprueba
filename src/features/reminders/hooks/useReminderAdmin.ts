@@ -2,7 +2,7 @@ import React from 'react';
 import { createReminderUseCases } from '@/features/reminders/application/reminderUseCases';
 import { useAuth } from '@/context/AuthContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
-import { type ReminderDraftInput } from '@/features/reminders/domain/reminderValidation';
+import { listReminderTabImagePaths } from '@/features/reminders/domain/reminderTabs';
 import { resolveReminderAdminErrorMessage } from '@/features/reminders/services/reminderErrorPolicy';
 import {
   guardAuthoringSession,
@@ -11,6 +11,7 @@ import {
 import { onSessionChange } from '@/services/session/sessionStorageTransition';
 import {
   executeReminderAdminSave,
+  type ReminderAdminSaveSubmission,
   type ReminderImageOutcome,
 } from '@/features/reminders/controllers/reminderAdminSaveController';
 import type { Reminder, ReminderReadReceipt } from '@/types/reminders';
@@ -26,11 +27,7 @@ const buildReminderId = (): string => {
   return `reminder-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-export interface ReminderAdminSubmission {
-  draft: ReminderDraftInput;
-  imageFile: File | null;
-  removeImage: boolean;
-}
+export type ReminderAdminSubmission = ReminderAdminSaveSubmission;
 
 type ReminderSaveResult = ReminderImageOutcome;
 
@@ -337,11 +334,25 @@ export const useReminderAdmin = () => {
         if (removeResult.status !== 'success') {
           throw new Error(removeResult.userSafeMessage || 'No se pudo eliminar el aviso.');
         }
-        await reminderUseCases.deleteReminderImage(reminder.imagePath);
+        // The reminder and its saved paths are gone: an image left behind is only reported here.
+        let leftoverImages = 0;
+        for (const imagePath of [reminder.imagePath, ...listReminderTabImagePaths(reminder.tabs)]) {
+          if (!imagePath) continue;
+          const imageResult = await reminderUseCases.deleteReminderImage(imagePath);
+          if (imageResult.status !== 'success') leftoverImages += 1;
+        }
         if (receiptsReminderRef.current?.id === reminder.id) {
           closeReadStatus();
         }
         success('Avisos al personal', 'El aviso fue eliminado.');
+        if (leftoverImages > 0) {
+          notifyError(
+            'Avisos al personal',
+            leftoverImages === 1
+              ? 'El aviso se eliminó, pero una de sus imágenes no pudo borrarse del almacenamiento.'
+              : `El aviso se eliminó, pero ${leftoverImages} de sus imágenes no pudieron borrarse del almacenamiento.`
+          );
+        }
       } catch (error) {
         notifyError(
           'Avisos al personal',
