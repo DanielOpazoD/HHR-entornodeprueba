@@ -16,8 +16,8 @@ export interface CudyrPlacement {
   modality?: CudyrModality;
 }
 
-const fold = (value: string): string =>
-  value
+const fold = (value?: string): string =>
+  (value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()

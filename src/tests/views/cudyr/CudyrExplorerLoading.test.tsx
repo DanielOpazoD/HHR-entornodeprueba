@@ -19,14 +19,14 @@ vi.mock('@/context/DailyRecordContext', () => ({
 vi.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ role: 'viewer', currentUser: { uid: 'synthetic' } }),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
+const loaderMock = vi.hoisted(() => vi.fn());
+vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+  loadCudyrReport: loaderMock,
+  loadCudyrFullReport: loaderMock,
+}));
 vi.mock('@/services/cudyr/cudyrSupplementService', () => ({
   loadCudyrSupplements: vi.fn(),
   importCudyrSupplement: vi.fn(),
-}));
-vi.mock('@/features/cudyr/report/cudyrReadView', () => ({
-  readCudyrReadView: vi.fn().mockResolvedValue(null),
-  saveCudyrReadView: vi.fn(),
 }));
 vi.mock('@/features/cudyr/components/CudyrMonthlyReconciliation', () => ({
   CudyrMonthlyReconciliation: () => null,
@@ -185,5 +185,20 @@ describe('CUDYR explorer loading with real report and supplement hooks', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar respaldo' }));
     await waitFor(() => exports().forEach(button => expect(button).toBeEnabled()));
     expect(loadCudyrSupplements).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps Excel de auditoría disabled for Policy v3 datasets with officialSnapshot when fullEvidenceLoaded is false (R3-06)', async () => {
+    const data: CudyrReportDataset = {
+      ...report(),
+      policyVersion: 3,
+      fullEvidenceLoaded: false,
+      officialSnapshot: { version: 'v3-official-1', savedAt: '2026-10-05T18:00:00Z' },
+    };
+    vi.mocked(loadCudyrReport).mockResolvedValue(data);
+    render(<CudyrReportExplorer initialDate={data.to} readOnly onBack={() => {}} />);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Excel para Estadística' })).toBeEnabled()
+    );
+    expect(screen.getByRole('button', { name: 'Excel de auditoría' })).toBeDisabled();
   });
 });

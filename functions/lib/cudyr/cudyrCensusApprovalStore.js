@@ -2,6 +2,13 @@ const { HttpsError } = require('firebase-functions/v2/https');
 const { isAdminOrHospitalNurseRole } = require('../auth/rolePredicates');
 const { digest, monthValue } = require('./cudyrSupplementContract');
 const { hospitalDateTimeParts } = require('../hospitalCalendarDay');
+const { approveCudyrMonthV3InTx } = require('./cudyrMonthQueries');
+const {
+  monthRef,
+  monthGuardRef,
+  bumpMonthGuardInTx,
+  isV3MonthIndex,
+} = require('./cudyrMonthInvalidation');
 const fail = (message, code = 'invalid-argument') => {
   throw new HttpsError(
     /** @type {import('firebase-functions/v2/https').FunctionsErrorCode} */ (code),
@@ -19,11 +26,13 @@ const parseCensusApproval = data => {
     data.hospitalId !== undefined ||
     data.schemaVersion !== 1 ||
     data.confirmed !== true ||
-    (data.policyVersion !== undefined && ![1, 2].includes(data.policyVersion)) ||
+    (data.policyVersion !== undefined && ![1, 2, 3].includes(data.policyVersion)) ||
     data.action !== 'approve_census' ||
     local < next + ' 12:00' ||
     !Number.isSafeInteger(data.expectedRevision) ||
     data.expectedRevision < 0 ||
+    (data.expectedMonthRevision !== undefined &&
+      (!Number.isSafeInteger(data.expectedMonthRevision) || data.expectedMonthRevision < 0)) ||
     typeof data.operationId !== 'string' ||
     !/^[a-zA-Z0-9-]{16,100}$/.test(data.operationId) ||
     typeof data.reason !== 'string' ||
@@ -36,20 +45,27 @@ const parseCensusApproval = data => {
     data.evaluation !== undefined
   )
     fail('Invalid reconstructed census approval.');
+  const policyVersion = data.policyVersion === 3 ? 3 : data.policyVersion === 2 ? 2 : 1;
   const days = data.days.map((day, i) => {
     const date = `${month}-${String(i + 1).padStart(2, '0')}`;
     if (
       day.date !== date ||
       typeof day.fingerprint !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(day.fingerprint)
+      !/^[a-f0-9]{64}$/.test(day.fingerprint) ||
+      (policyVersion === 3 && (!Number.isSafeInteger(day.revision) || day.revision < 1))
     )
       fail('Every day must have a unique ordered fingerprint.');
-    return { date, fingerprint: day.fingerprint };
+    return policyVersion === 3
+      ? { date, revision: day.revision, fingerprint: day.fingerprint }
+      : { date, fingerprint: day.fingerprint };
   });
   return {
     month,
     days,
-    policyVersion: data.policyVersion === 2 ? 2 : 1,
+    policyVersion,
+    ...(data.expectedMonthRevision !== undefined
+      ? { expectedMonthRevision: data.expectedMonthRevision }
+      : {}),
     reason: data.reason.trim(),
     expectedRevision: data.expectedRevision,
     operationId: data.operationId,
@@ -66,13 +82,29 @@ const saveCudyrCensusApproval = async ({ hospital, data, actor, runTransaction }
   const audit = ref.collection('revisions').doc(digest([actor.uid, input.operationId]));
   const requestHash = digest(input);
   return runTransaction(async tx => {
-    const receipt = await tx.get(audit);
+    if (input.policyVersion === 3) {
+      return approveCudyrMonthV3InTx({
+        tx,
+        hospital,
+        input,
+        reviewRef: ref,
+        auditRef: audit,
+        requestHash,
+        actor,
+        now: new Date().toISOString(),
+      });
+    }
+    const mRef = monthRef(hospital, input.month);
+    const [receipt, prior, monthSnap] = await Promise.all([
+      tx.get(audit),
+      tx.get(ref),
+      tx.get(mRef),
+    ]);
     if (receipt.exists) {
       if (receipt.data().requestHash !== requestHash)
         fail('Operation content changed.', 'already-exists');
       return { persisted: true, revision: receipt.data().review.revision };
     }
-    const prior = await tx.get(ref);
     if (prior.exists && !VERIFICATIONS.includes(prior.data().verification))
       fail('Unknown monthly review.', 'failed-precondition');
     if ((prior.exists ? prior.data().revision : 0) !== input.expectedRevision)
@@ -109,6 +141,45 @@ const saveCudyrCensusApproval = async ({ hospital, data, actor, runTransaction }
       action: 'approve_census',
       review,
       recordedAt: now,
+    });
+    // P1-J & R4-10: Keep v3 month index coherent when a v1/v2 approval commits:
+    // remove `official`, clear every per-day v3 `approved` badge (so displaced v3 approvals never
+    // linger as `reconstructionApproval`), and mark reconstructed days dirty.
+    if (monthSnap?.exists && isV3MonthIndex(monthSnap.data(), input.month)) {
+      const idx = monthSnap.data();
+      const clearedDays = {};
+      for (const [dayDate, dayEntry] of Object.entries(idx.days || {})) {
+        if (!dayEntry?.approved) {
+          clearedDays[dayDate] = dayEntry;
+          continue;
+        }
+        const { approved: _removed, ...rest } = dayEntry;
+        clearedDays[dayDate] = dayEntry.reconstructed
+          ? {
+              ...rest,
+              dirty: {
+                kind: 'approve-census-v2',
+                operationId: input.operationId,
+                at: now,
+              },
+            }
+          : rest;
+      }
+      const nextIdx = {
+        ...idx,
+        revision: (idx.revision || 0) + 1,
+        reviewRevision: review.revision,
+        updatedAt: now,
+        days: clearedDays,
+      };
+      delete nextIdx.official;
+      tx.set(mRef, nextIdx);
+    }
+    bumpMonthGuardInTx(tx, monthGuardRef(hospital, input.month), {
+      month: input.month,
+      kind: 'approve-census-v2',
+      operationId: input.operationId,
+      now,
     });
     return { persisted: true, revision: review.revision };
   });

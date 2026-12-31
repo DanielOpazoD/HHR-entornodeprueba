@@ -153,12 +153,16 @@ test.afterAll(async () => {
 
 export const open = async (page: Page, role: 'admin' | 'viewer' = 'admin', daily = false) => {
   for (const collection of [
+    'cudyrArchiveVersions',
     'cudyrCaptures',
     'cudyrDailyExclusions',
+    'cudyrMonths',
     'cudyrMonthlyReviews',
     'cudyrMonthlySupplements',
+    'cudyrOfficialReports',
     'cudyrSupplementFiles',
     'cudyrSupplementImports',
+    'cudyrVerifiedContexts',
   ])
     await db.recursiveDelete(db.collection(hospital + '/' + collection));
   await db.recursiveDelete(db.collection(hospital + '/cudyrDischargeCorrections'));

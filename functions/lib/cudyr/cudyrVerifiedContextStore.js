@@ -5,6 +5,10 @@ const {
 const { HttpsError } = require('firebase-functions/v2/https');
 const { digest, monthValue, verifySupplementBytes } = require('./cudyrSupplementContract');
 const { addCalendarDays } = require('../hospitalCalendarDay');
+const {
+  readMonthIndicesForDatesInTx,
+  applyDirtyMarksToMonthsInTx,
+} = require('./cudyrMonthInvalidation');
 /** @returns {never} */
 const fail = (message = 'Invalid verified CUDYR context.', code = 'invalid-argument') => {
   throw new HttpsError(
@@ -230,6 +234,25 @@ const saveCudyrVerifiedContext = async ({ hospital, data, actor, runTransaction 
     const current = await tx.get(ref);
     if ((current.exists ? current.data().revision : 0) !== input.expectedRevision)
       fail('La conciliación cambió; recargue antes de guardar.', 'aborted');
+    const priorData = current.exists ? current.data() : null;
+    const affectedDates = [
+      ...new Set([
+        `${input.month}-01`,
+        ...input.entries.map(e => e.date),
+        ...input.reconstructedDays.map(d => d.date),
+        ...(priorData?.entries || []).map(e => e.date),
+        ...(priorData?.reconstructedDays || []).map(d => d.date),
+      ]),
+    ];
+    const targetDirtyDates = [
+      ...new Set([
+        ...input.entries.map(e => e.date),
+        ...input.reconstructedDays.map(d => d.date),
+        ...(priorData?.entries || []).map(e => e.date),
+        ...(priorData?.reconstructedDays || []).map(d => d.date),
+      ]),
+    ];
+    const monthMap = await readMonthIndicesForDatesInTx(tx, hospital, affectedDates);
     for (const id of new Set(input.entries.map(e => e.reportId))) {
       const source = await tx.get(hospital.collection('cudyrMonthlySupplements').doc(id));
       if (!source.exists) fail('Monthly source is missing.', 'failed-precondition');
@@ -285,6 +308,17 @@ const saveCudyrVerifiedContext = async ({ hospital, data, actor, runTransaction 
       tx.set(hospital.collection('cudyrContextEvidence').doc(f.sha256), f);
     tx.set(ref, review);
     tx.create(audit, { requestHash, review });
+    const withdrawAllApprovals = input.action === 'withdraw' || Boolean(priorData?.censusApproval);
+    applyDirtyMarksToMonthsInTx(tx, monthMap, {
+      dates: targetDirtyDates,
+      months: [input.month],
+      kind: input.action === 'withdraw' ? 'verified-context-withdraw' : 'verified-context',
+      operationId: input.operationId,
+      onlyMutable: false,
+      withdrawAllApprovals,
+      reviewRevision: review.revision,
+      now: review.updatedAt,
+    });
     return { persisted: true, revision: review.revision };
   });
 };

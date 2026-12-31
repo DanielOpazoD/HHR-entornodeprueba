@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import type { CudyrReportExportMode } from '@/types/domain/cudyrReport';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
 import { useCudyrReport } from '../hooks/useCudyrReport';
+import { loadCudyrFullReport } from '@/services/cudyr/cudyrReportLoader';
 import { CudyrReportFilters } from './CudyrReportFilters';
 import { CudyrReportSummary } from './CudyrReportSummary';
 import { CudyrReportDetail } from './CudyrReportDetail';
@@ -35,7 +36,7 @@ export default function CudyrReportExplorer({
 }) {
   const { role, currentUser } = useAuth();
   const canEdit = canCorrectCudyrDischarge({ role, readOnly });
-  const { data, busy, error, load } = useCudyrReport(initialDate);
+  const { data, busy, error, load } = useCudyrReport(initialDate, loadCudyrFullReport);
   const [from, setFrom] = useState(initialDate.slice(0, 7) + '-01');
   const [to, setTo] = useState(initialDate);
   const [filters, setFilters] = useState({ ...EMPTY_CUDYR_REPORT_FILTERS });
@@ -49,9 +50,11 @@ export default function CudyrReportExplorer({
   const currentPage = Math.min(page, Math.max(0, Math.ceil(rows.length / 50) - 1));
   const selectedRow = data?.rows.find(row => row.key === selected);
   const unverified = !cudyrReportIsVerified(data, busy, error);
+  const auditEvidenceMissing = Boolean(data?.policyVersion === 3 && !data.fullEvidenceLoaded);
   const supplements = useCudyrSupplements(unverified ? null : data);
   const exportExcel = async (mode: CudyrReportExportMode) => {
     if (!data || unverified || exporting || !supplements.ready) return;
+    if (mode === 'audit' && auditEvidenceMissing) return;
     setExporting(true);
     setExportError('');
     try {
@@ -101,7 +104,9 @@ export default function CudyrReportExplorer({
             </button>
             <button
               type="button"
-              disabled={!data || unverified || exporting || !supplements.ready}
+              disabled={
+                !data || unverified || auditEvidenceMissing || exporting || !supplements.ready
+              }
               onClick={() => void exportExcel('audit')}
               className="rounded-lg border border-teal-200 px-3 py-2 text-sm text-teal-100 disabled:opacity-50"
             >

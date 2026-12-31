@@ -16,7 +16,10 @@ import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput } from '../../services/cudyr/reportFixtures';
 import { canCorrectCudyrDischarge } from '@/shared/access/operationalAccessPolicy';
 vi.mock('@/services/cudyr/cudyrDischargeService', () => ({ correctCudyrDischarge: vi.fn() }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
+vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+  loadCudyrReport: vi.fn(),
+  loadCudyrFullReport: vi.fn(),
+}));
 const props = {
   clinicalEpisodeId: 'synthetic-episode',
   authorityDate: '2026-10-02',

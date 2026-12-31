@@ -1,8 +1,14 @@
 import type { CudyrSourcePlacement } from '@/types/domain/cudyrPlacement';
+import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
 import { MaternalRunMismatchError } from '../contracts/clinicalReadError';
 import type { ClinicalFillError } from '../contracts/clinicalFillContracts';
-import type { ArchiveCudyrHistoryRequest } from '@/types/domain/cudyrHistory';
+import type {
+  ArchiveCudyrHistoryRequest,
+  CudyrArchiveLocalContext,
+} from '@/types/domain/cudyrHistory';
+import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
+import { addCalendarDays } from '@/utils/clinicalDateUtils';
 import {
   buildClinicalFillError,
   classifyRayenSyncIssueReason,
@@ -12,6 +18,109 @@ import { createConcurrencyGate } from './concurrencyGate';
 import type { ClinicalFillStageTimer } from './clinicalFillPerformance';
 
 export const CUDYR_ARCHIVE_CONCURRENCY = 6;
+const MAX_LOCAL_MOVEMENT_SPAN_DAYS = 366;
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * R13-02 & R14-02: Mirrors server `cudyrHistoryContext.js` + `cudyrHistoryFunctions.js` movement
+ * extraction (including compatible `originalData` fallback and skipping `deletedAt` movements) so
+ * offline queued captures retain any retroactive discharge/transfer/CMA range from `record`.
+ */
+export const collectEpisodeMovementAffectedRange = (
+  record: DailyRecord,
+  clinicalEpisodeId: string,
+  authorityDate: string
+): { from: string; to: string } | null => {
+  if (!clinicalEpisodeId || !ISO_DAY_RE.test(authorityDate)) return null;
+  const movements = [
+    ...(record.discharges || []),
+    ...(record.transfers || []),
+    ...(record.cma || []),
+  ];
+  let earliest = '';
+  for (const item of movements) {
+    const candidate = item as {
+      deletedAt?: string;
+      clinicalEpisodeId?: string;
+      movementDate?: string;
+      admissionDate?: string;
+      originalData?: { clinicalEpisodeId?: string; admissionDate?: string };
+    };
+    if (candidate?.deletedAt) continue;
+    const id = candidate?.clinicalEpisodeId || candidate?.originalData?.clinicalEpisodeId;
+    if (id !== clinicalEpisodeId) continue;
+    const original =
+      candidate.originalData?.clinicalEpisodeId && candidate.originalData.clinicalEpisodeId !== id
+        ? undefined
+        : candidate.originalData;
+    const admissionDate = candidate.admissionDate ?? original?.admissionDate;
+    const dates: string[] = [];
+    if (typeof candidate.movementDate === 'string' && ISO_DAY_RE.test(candidate.movementDate)) {
+      dates.push(candidate.movementDate, previousCensusIsoDay(candidate.movementDate));
+    }
+    if (typeof admissionDate === 'string' && ISO_DAY_RE.test(admissionDate)) {
+      dates.push(admissionDate);
+    }
+    for (const d of dates) {
+      if (d <= authorityDate && (!earliest || d < earliest)) earliest = d;
+    }
+  }
+  if (!earliest) return null;
+  const floor = addCalendarDays(authorityDate, -MAX_LOCAL_MOVEMENT_SPAN_DAYS);
+  return { from: earliest < floor ? floor : earliest, to: authorityDate };
+};
+
+/**
+ * R14-02: Returns `contextCaptured: true` ONLY when the episode is definitively observed in
+ * `record` (`beds`, `clinicalCrib`, or active `discharges`/`transfers`/`cma`). Otherwise returns
+ * `undefined` so `readPendingCudyrEpisodes` keeps conservative `contextUnknownBefore` blocking.
+ */
+export const collectEpisodeArchiveLocalContext = (
+  record: DailyRecord,
+  clinicalEpisodeId: string,
+  authorityDate: string
+): CudyrArchiveLocalContext | undefined => {
+  if (!clinicalEpisodeId || !ISO_DAY_RE.test(authorityDate)) return undefined;
+  let foundInRecord = false;
+  for (const patient of Object.values(record.beds || {})) {
+    if (
+      patient?.clinicalEpisodeId === clinicalEpisodeId ||
+      patient?.clinicalCrib?.clinicalEpisodeId === clinicalEpisodeId
+    ) {
+      foundInRecord = true;
+      break;
+    }
+  }
+  if (!foundInRecord) {
+    const movements = [
+      ...(record.discharges || []),
+      ...(record.transfers || []),
+      ...(record.cma || []),
+    ];
+    for (const item of movements) {
+      const candidate = item as {
+        deletedAt?: string;
+        clinicalEpisodeId?: string;
+        originalData?: { clinicalEpisodeId?: string };
+      };
+      if (candidate?.deletedAt) continue;
+      const id = candidate?.clinicalEpisodeId || candidate?.originalData?.clinicalEpisodeId;
+      if (id === clinicalEpisodeId) {
+        foundInRecord = true;
+        break;
+      }
+    }
+  }
+  if (!foundInRecord) return undefined;
+  return {
+    contextCaptured: true,
+    contextAffectedRange: collectEpisodeMovementAffectedRange(
+      record,
+      clinicalEpisodeId,
+      authorityDate
+    ),
+  };
+};
 
 export type CudyrCaptureWriter = (
   request: ArchiveCudyrHistoryRequest

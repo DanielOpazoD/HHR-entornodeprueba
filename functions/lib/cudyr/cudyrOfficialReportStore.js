@@ -1,9 +1,15 @@
 const { HttpsError } = require('firebase-functions/v2/https');
 const { isAdminOrHospitalNurseRole } = require('../auth/rolePredicates');
 const { createHash } = require('node:crypto');
-const { gzipSync } = require('node:zlib');
+const { gzipSync, gunzipSync } = require('node:zlib');
 const { monthValue } = require('./cudyrSupplementContract');
 const { hospitalDateTimeParts } = require('../hospitalCalendarDay');
+const {
+  monthRef,
+  monthGuardRef,
+  bumpMonthGuardInTx,
+  isV3MonthIndex,
+} = require('./cudyrMonthInvalidation');
 const POLICY = 2;
 const fail = (message, code = 'failed-precondition') => {
   throw new HttpsError(
@@ -200,14 +206,30 @@ const saveOfficialReport = async ({ hospital, data, actor }) => {
   ].sort();
   if (episodes.length > 500) fail('Too many episodes.');
   const ref = hospital.collection('cudyrOfficialReports').doc(month);
+  const v3MonthRef = monthRef(hospital, month);
   return hospital.firestore.runTransaction(async tx => {
-    const [review, prior] = await Promise.all([
+    const [review, prior, v3MonthSnap] = await Promise.all([
       tx.get(hospital.collection('cudyrVerifiedContexts').doc(month)),
       tx.get(ref),
+      tx.get(v3MonthRef),
     ]);
     validateReport(report, review.data()?.censusApproval, month);
-    const version = await sourceVersion(hospital, month, episodes, tx);
-    if (data.sourceVersion !== (await publicationVersion(hospital, month, tx)))
+    // Reuse a single `sourceDocuments` read for both `sourceVersion` and `publicationVersion`
+    // (halving transactional Firestore RPCs under concurrent publisher retries with identical hashes).
+    const docs = await sourceDocuments(hospital, month, episodes, tx);
+    const version = versionsForDocuments(hospital, docs).current;
+    const correctionVersionRef = hospital
+      .collection('cudyrArchiveVersions')
+      .doc('dischargeCorrections');
+    const archivePrefix = correctionVersionRef.path.slice(0, -'dischargeCorrections'.length);
+    const baseDocs = docs.filter(
+      doc => !doc.ref.path.startsWith(archivePrefix) || doc.ref.path === correctionVersionRef.path
+    );
+    const baseVersion = versionsForDocuments(hospital, baseDocs).current;
+    const pubRef = hospital.collection('cudyrArchiveVersions').doc('dischargePublication');
+    const progress = await tx.get(pubRef);
+    const pubVersion = progress.exists ? hash([baseVersion, stamp(progress)]) : baseVersion;
+    if (data.sourceVersion !== pubVersion)
       fail('Las fuentes cambiaron; vuelva a cargar el mes.', 'aborted');
     // Concurrent publishers reuse the same authoritative artifact; no last-writer replacement.
     if (
@@ -256,6 +278,23 @@ const saveOfficialReport = async ({ hospital, data, actor }) => {
     };
     tx.create(ref.collection('versions').doc(snapshot.version), snapshot);
     tx.set(ref, snapshot);
+    // P1-J: Ensure a concurrent v3 approval cannot overwrite a freshly committed v2 official report.
+    if (v3MonthSnap?.exists && isV3MonthIndex(v3MonthSnap.data(), month)) {
+      const idx = v3MonthSnap.data();
+      const nextIdx = {
+        ...idx,
+        revision: (idx.revision || 0) + 1,
+        updatedAt: snapshot.savedAt,
+      };
+      delete nextIdx.official;
+      tx.set(v3MonthRef, nextIdx);
+    }
+    bumpMonthGuardInTx(tx, monthGuardRef(hospital, month), {
+      month,
+      kind: 'official-report-v2',
+      operationId: snapshot.version,
+      now: snapshot.savedAt,
+    });
     return {
       persisted: true,
       version: snapshot.version,
@@ -357,59 +396,75 @@ const matchesRestoreBinding = (binding, hospital, month, snapshot, current, arti
   binding.reportVersion === snapshot.version &&
   binding.artifactHash === digest(documentFields(artifact));
 
+/**
+ * Single authoritative Policy v2 validity check shared between `readOfficialReport` and
+ * Policy v3 approval (`approveCudyrMonthV3InTx`), covering exact source version, unchanged
+ * following-morning workbook, and operational restore binding.
+ */
+const resolveOfficialV2StateInTx = async (hospital, month, tx, knownEpisodes = []) => {
+  const doc = await tx.get(hospital.collection('cudyrOfficialReports').doc(month));
+  const snapshot = doc.data();
+  if (!doc.exists || !snapshot || snapshot.policyVersion !== POLICY) {
+    return { active: false, doc, snapshot: null, versions: null };
+  }
+  const episodes = snapshot.episodes || knownEpisodes || [];
+  if (
+    !Array.isArray(episodes) ||
+    episodes.length > 500 ||
+    episodes.some(id => typeof id !== 'string' || id.length > 120)
+  ) {
+    fail('Invalid episodes.', 'invalid-argument');
+  }
+  const versions = await sourceVersions(hospital, month, episodes, tx);
+  const originalMatches =
+    snapshot.sourceVersion === versions.current ||
+    Boolean(versions.legacy && snapshot.sourceVersion === versions.legacy);
+  let followingMorningMatches = false;
+  if (!originalMatches) {
+    const documents = await sourceDocuments(hospital, month, episodes, tx, true);
+    const unchanged = unchangedFollowingMorning(documents, snapshot, month);
+    if (unchanged) {
+      const previous = versionsForDocuments(hospital, unchanged);
+      followingMorningMatches =
+        snapshot.sourceVersion === previous.current ||
+        Boolean(previous.legacy && snapshot.sourceVersion === previous.legacy);
+    }
+  }
+  let restoredMatches = false;
+  if (!originalMatches && !followingMorningMatches) {
+    const binding = await tx.get(
+      hospital
+        .collection('cudyrOfficialReports')
+        .doc(month)
+        .collection('restorations')
+        .doc(versions.current)
+    );
+    restoredMatches = matchesRestoreBinding(
+      binding.data(),
+      hospital,
+      month,
+      snapshot,
+      versions.current,
+      doc
+    );
+  }
+  return {
+    active: originalMatches || followingMorningMatches || restoredMatches,
+    doc,
+    snapshot,
+    versions,
+  };
+};
+
 const readOfficialReport = async (hospital, data) => {
   if (data.hospitalId !== undefined) fail('Invalid report request.', 'invalid-argument');
   const month = monthValue(data.month);
   return hospital.firestore.runTransaction(async tx => {
-    const doc = await tx.get(hospital.collection('cudyrOfficialReports').doc(month));
-    const snapshot = doc.data();
-    const episodes = snapshot?.episodes || data.episodes || [];
-    if (
-      !Array.isArray(episodes) ||
-      episodes.length > 500 ||
-      episodes.some(id => typeof id !== 'string' || id.length > 120)
-    )
-      fail('Invalid episodes.', 'invalid-argument');
-    const versions = await sourceVersions(hospital, month, episodes, tx);
-    const originalMatches =
-      snapshot &&
-      (snapshot.sourceVersion === versions.current ||
-        (versions.legacy && snapshot.sourceVersion === versions.legacy));
-    let followingMorningMatches = false;
-    if (snapshot?.policyVersion === POLICY && !originalMatches) {
-      const documents = await sourceDocuments(hospital, month, episodes, tx, true);
-      const unchanged = unchangedFollowingMorning(documents, snapshot, month);
-      if (unchanged) {
-        const previous = versionsForDocuments(hospital, unchanged);
-        followingMorningMatches =
-          snapshot.sourceVersion === previous.current ||
-          Boolean(previous.legacy && snapshot.sourceVersion === previous.legacy);
-      }
-    }
-    let restoredMatches = false;
-    if (snapshot?.policyVersion === POLICY && !originalMatches && !followingMorningMatches) {
-      const binding = await tx.get(
-        hospital
-          .collection('cudyrOfficialReports')
-          .doc(month)
-          .collection('restorations')
-          .doc(versions.current)
-      );
-      restoredMatches = matchesRestoreBinding(
-        binding.data(),
-        hospital,
-        month,
-        snapshot,
-        versions.current,
-        doc
-      );
-    }
-    if (
-      !snapshot ||
-      snapshot.policyVersion !== POLICY ||
-      (!originalMatches && !followingMorningMatches && !restoredMatches)
-    )
+    const state = await resolveOfficialV2StateInTx(hospital, month, tx, data.episodes || []);
+    if (!state.active || !state.snapshot) {
       return { state: 'missing', sourceVersion: await publicationVersion(hospital, month, tx) };
+    }
+    const { snapshot } = state;
     const version = snapshot.sourceVersion;
     return {
       state: data.knownVersion === snapshot.version ? 'unchanged' : 'ready',
@@ -422,11 +477,31 @@ const readOfficialReport = async (hospital, data) => {
     };
   });
 };
+/**
+ * R7-07: Verifies the SHA-256 integrity of a Policy v2 official report payload (`hash([sourceVersion, parsed]) === version`)
+ * before trusting its decompressed rows or totals on the server.
+ */
+const verifyAndUnpackOfficialReport = official => {
+  if (!official?.report || !official?.version || !official?.sourceVersion) return null;
+  try {
+    const parsed = JSON.parse(
+      gunzipSync(Buffer.from(String(official.report), 'base64')).toString('utf8')
+    );
+    if (hash([official.sourceVersion, parsed]) !== official.version) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
 module.exports = {
   saveOfficialReport,
   readOfficialReport,
+  verifyAndUnpackOfficialReport,
+  resolveOfficialV2StateInTx,
   unchangedFollowingMorning,
   sourceVersion,
+  sourceVersions,
   sourceDocuments,
   versionsForDocuments,
   validateReport,

@@ -1,4 +1,5 @@
 import { cudyrNameKey } from '@/domain/cudyr/cudyrSourceIdentity';
+import type { CudyrDischargeCorrection } from '@/types/domain/cudyrDischarge';
 import type { CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
 
@@ -46,6 +47,7 @@ export interface VerifiedContextPass {
   rows: CudyrReportRow[];
   issues: string[];
   sources: ArchivedCudyrSupplement[];
+  corrections: readonly CudyrDischargeCorrection[];
   now: Date;
 }
 

@@ -14,11 +14,10 @@ import {
 vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
   recordOperationalTelemetry: vi.fn(),
 }));
-vi.mock('@/features/cudyr/report/cudyrReadView', () => ({
-  readCudyrReadView: vi.fn(),
-  saveCudyrReadView: vi.fn(),
+vi.mock('@/services/cudyr/cudyrReportLoader', () => ({
+  loadCudyrReport: vi.fn(),
+  loadCudyrFullReport: vi.fn(),
 }));
-vi.mock('@/services/cudyr/cudyrReportLoader', () => ({ loadCudyrReport: vi.fn() }));
 const dataset = () => buildCudyrReport(reportInput({ from: '2026-10-01', to: '2026-10-02' }));
 beforeEach(() => {
   admitSyntheticSession('metrics', '1');

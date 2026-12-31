@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { guardAuthoringSession } from '@/services/session/authoringSession';
+import { authoringSessionScope, guardAuthoringSession } from '@/services/session/authoringSession';
 import type { CudyrReportDataset } from '@/types/domain/cudyrReport';
 import { prepareCudyrCensusApproval } from '@/services/cudyr/cudyrCensusApproval';
+import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
+import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { readPendingCudyrEpisodes } from '@/services/storage/sync/cudyrPendingRead';
 import {
   approveCudyrReconstructedCensus,
   loadCudyrVerifiedContexts,
@@ -27,6 +30,7 @@ export const CudyrCensusApprovalButton = ({
     const controller = new AbortController();
     active.current?.abort();
     active.current = controller;
+    const startedScope = authoringSessionScope();
     const guard = guardAuthoringSession({
       signal: controller.signal,
       message: 'La sesión cambió. Vuelva a abrir el mes.',
@@ -37,15 +41,53 @@ export const CudyrCensusApprovalButton = ({
     try {
       const days = await prepareCudyrCensusApproval(data);
       check();
-      const reviews = await loadCudyrVerifiedContexts(data.from, data.to, controller.signal);
-      check();
       const month = data.from.slice(0, 7);
-      // A month without documentary reconciliation is approved at revision 0.
-      const review = reviews.find(r => r.month === month);
+      const isPolicyV3 = data.policyVersion === 3 && data.monthRevision !== undefined;
+      // P1-J: For Policy v3, bind approval to the exact documentary revision shown to the user
+      // (avoiding a fresh read that could silently adopt a concurrent v2 approval).
+      let expectedRevision = data.reviewRevision ?? 0;
+      if (!isPolicyV3) {
+        const reviews = await loadCudyrVerifiedContexts(data.from, data.to, controller.signal);
+        check();
+        const review = reviews.find(r => r.month === month);
+        expectedRevision = review?.revision ?? 0;
+      }
+      // P1-G: Re-check author's local offline pending queue immediately before submitting approval.
+      let pending: Awaited<ReturnType<typeof readPendingCudyrEpisodes>>;
+      try {
+        pending = await readPendingCudyrEpisodes();
+      } catch {
+        check();
+        throw new Error(
+          'No se pudo verificar la cola local de pendientes antes de aprobar el cierre oficial.'
+        );
+      }
+      check();
+      if (
+        pending.some(
+          item =>
+            item.dates.some(date => date >= data.from && date <= data.to) ||
+            (Boolean(item.contextUnknownBefore) &&
+              item.contextUnknownBefore! >= data.from &&
+              (!item.clinicalEpisodeId ||
+                data.rows.some(
+                  row =>
+                    row.clinicalEpisodeId === item.clinicalEpisodeId &&
+                    row.date <= item.contextUnknownBefore!
+                )))
+        )
+      ) {
+        throw new Error(
+          'Hay guardados CUDYR pendientes en este dispositivo; sincronice y recargue antes de aprobar.'
+        );
+      }
       await approveCudyrReconstructedCensus(
         {
           month,
-          expectedRevision: review?.revision ?? 0,
+          expectedRevision,
+          ...(isPolicyV3
+            ? { expectedMonthRevision: data.monthRevision, policyVersion: 3 as const }
+            : {}),
           operationId: crypto.randomUUID(),
           reason,
           days,
@@ -55,6 +97,21 @@ export const CudyrCensusApprovalButton = ({
       onApproved();
       setOpen(false);
     } catch (caught) {
+      // R15-04 & R16-02: Propagate server `data-loss` from approval to shared cache invalidation
+      // BEFORE returning on unmount abort, strictly preserving the original session scope!
+      const code =
+        caught && typeof caught === 'object' && 'code' in caught
+          ? String((caught as { code?: unknown }).code)
+          : '';
+      if (
+        (code === 'functions/data-loss' || code === 'data-loss') &&
+        startedScope &&
+        authoringSessionScope() === startedScope
+      ) {
+        cudyrReportCache(loadCudyrReport, startedScope, true).invalidateFullEvidence(
+          data.from.slice(0, 7)
+        );
+      }
       if (controller.signal.aborted) return;
       setError(caught instanceof Error ? caught.message : 'No se pudo guardar el cierre.');
     } finally {

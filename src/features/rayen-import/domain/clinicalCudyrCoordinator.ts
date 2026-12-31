@@ -27,6 +27,7 @@ import {
 interface ClinicalCudyrCoordinatorInput {
   censusDate: string;
   clinicalEpisodeIds: string[];
+  conformeCudyrDates?: ReadonlySet<string>;
   source: ClinicalCudyrSource;
   recovery?: DailyCudyrRecoveryResult;
   applyBatch?: (
@@ -62,6 +63,7 @@ type SharedBatchOutcome =
 export const createClinicalCudyrCoordinator = ({
   censusDate,
   clinicalEpisodeIds,
+  conformeCudyrDates,
   source,
   recovery,
   applyBatch,
@@ -73,7 +75,10 @@ export const createClinicalCudyrCoordinator = ({
   onError,
 }: ClinicalCudyrCoordinatorInput) => {
   const priorCensusDay = previousCensusIsoDay(censusDate);
+  const currentConforme = Boolean(conformeCudyrDates?.has(censusDate));
+  const priorConforme = Boolean(conformeCudyrDates?.has(priorCensusDay));
   const priorValue = (id: string) => {
+    if (priorConforme) return null;
     const row = source.map.get(id);
     return (
       (source.historyAvailable && row?.source === 'gestion_camas'
@@ -84,7 +89,7 @@ export const createClinicalCudyrCoordinator = ({
     );
   };
   const batchResults: Promise<SharedBatchOutcome> | null =
-    applyBatch && (source.historyAvailable || recovery?.previous.length)
+    !priorConforme && applyBatch && (source.historyAvailable || recovery?.previous.length)
       ? Promise.resolve()
           .then(() => {
             const items = clinicalEpisodeIds.flatMap<HistoricalCudyrBatchItem>(
@@ -163,6 +168,9 @@ export const createClinicalCudyrCoordinator = ({
     clinicalEpisodeId: string,
     bedId: string
   ): Promise<{ patient: PatientData; historicalChanged: boolean }> => {
+    const { priorPersisted, historicalChanged } = await applyPrevious(clinicalEpisodeId, bedId);
+    // Never mutate or clear CUDYR results on a frozen Policy v3 conforme day.
+    if (currentConforme) return { patient, historicalChanged };
     const row = source.map.get(clinicalEpisodeId);
     const currentCudyr =
       (row ? buildImportedCudyr(row, censusDate) : null) ??
@@ -172,7 +180,6 @@ export const createClinicalCudyrCoordinator = ({
       (row
         ? row.source === 'gestion_camas'
         : source.observedEpisodeIds?.includes(clinicalEpisodeId));
-    const { priorPersisted, historicalChanged } = await applyPrevious(clinicalEpisodeId, bedId);
 
     const existingCudyr = patient.evaluationScores?.cudyr;
     if (existingCudyr?.source === CUDYR_DOCUMENTARY_SOURCE) return { patient, historicalChanged };

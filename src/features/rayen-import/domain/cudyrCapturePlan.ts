@@ -2,6 +2,7 @@ import type { ClinicalFillDeps } from '../contracts/clinicalFillContracts';
 import { needsClinicalRead } from '../contracts/clinicalReadSelection';
 import type { ClinicalFillCandidate } from './clinicalFillCandidates';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
+import { previousCensusIsoDay } from '@/domain/evaluationScales/importedCudyr';
 import type { ClinicalCudyrSource } from './clinicalCudyrPreflight';
 import type {
   ArchiveCudyrHistoryRequest,
@@ -34,17 +35,30 @@ export function planCudyrReads(
     | 'archiveCudyrCapture'
     | 'historicalCudyrEpisodeIds'
     | 'allowedClinicalEpisodeIds'
+    | 'conformeCudyrDates'
   >
 ) {
-  const archiveEpisodes = deps.archiveCudyrCapture
-    ? collectCudyrCaptureEpisodes(record)
-    : undefined;
+  const previousDate = previousCensusIsoDay(record.date);
+  const currentConforme = Boolean(deps.conformeCudyrDates?.has(record.date));
+  const previousConforme = Boolean(deps.conformeCudyrDates?.has(previousDate));
+  if (currentConforme && previousConforme) {
+    return {
+      captureEpisodes: [],
+      cudyrEpisodeIds: [],
+      historicalCudyrEpisodeIds: [],
+      recoveryEpisodeIds: [],
+      historicalOnlyCount: 0,
+      needsRead: false,
+    };
+  }
   const requested = (id: string) => needsClinicalRead(deps.pendingReads, id, 'cudyr');
-  const cudyrEpisodeIds = eligible.flatMap(({ patient }) =>
-    patient.clinicalEpisodeId && requested(patient.clinicalEpisodeId)
-      ? [patient.clinicalEpisodeId]
-      : []
-  );
+  const cudyrEpisodeIds = currentConforme
+    ? []
+    : eligible.flatMap(({ patient }) =>
+        patient.clinicalEpisodeId && requested(patient.clinicalEpisodeId)
+          ? [patient.clinicalEpisodeId]
+          : []
+      );
   const eligibleEpisodeIds = new Set(eligible.map(({ patient }) => patient.clinicalEpisodeId));
   const bedEpisodeIds = new Set(
     Object.values(record.beds).flatMap(patient => [
@@ -52,15 +66,33 @@ export function planCudyrReads(
       patient.clinicalCrib?.clinicalEpisodeId,
     ])
   );
-  const historicalCudyrEpisodeIds = (
+  const allSafeRecoveryEpisodes = (
     deps.historicalCudyrEpisodeIds ??
     (deps.allowedClinicalEpisodeIds
-      ? cudyrEpisodeIds
-      : (archiveEpisodes ?? collectCudyrCaptureEpisodes(record)))
+      ? eligible.flatMap(({ patient }) =>
+          patient.clinicalEpisodeId ? [patient.clinicalEpisodeId] : []
+        )
+      : collectCudyrCaptureEpisodes(record))
   ).filter(id => requested(id) && (eligibleEpisodeIds.has(id) || !bedEpisodeIds.has(id)));
+
+  // Episodes authorized for D-1 historical updates (empty when D-1 is already conforme).
+  const historicalCudyrEpisodeIds = previousConforme ? [] : allSafeRecoveryEpisodes;
+  // Episodes authorized for documentary recovery (covers overdue D when D-1 is conforme,
+  // and D-1 when D is conforme; createDailyCudyrRecoveryReader enforces per-day conformance).
+  const recoveryEpisodeIds = allSafeRecoveryEpisodes;
+  // Permanent capture receipts: archive the full census when D is mutable, or the pending
+  // D-1 episodes when D is conforme and D-1 still needs post-cutoff archival evidence.
+  const archiveEpisodes = deps.archiveCudyrCapture
+    ? currentConforme
+      ? historicalCudyrEpisodeIds
+      : collectCudyrCaptureEpisodes(record)
+    : undefined;
   // Only an explicit retry within the same run can prove CUDYR is already complete.
   // A full run still archives the entire census, including active discharges and cribs.
-  const needsCudyr = cudyrEpisodeIds.length > 0 || historicalCudyrEpisodeIds.length > 0;
+  const needsCudyr =
+    cudyrEpisodeIds.length > 0 ||
+    historicalCudyrEpisodeIds.length > 0 ||
+    recoveryEpisodeIds.length > 0;
   const captureEpisodes =
     deps.pendingReads && eligible.length > 0 && !needsCudyr ? [] : (archiveEpisodes ?? []);
   const historicalOnlyCount = new Set(
@@ -70,6 +102,7 @@ export function planCudyrReads(
     captureEpisodes,
     cudyrEpisodeIds,
     historicalCudyrEpisodeIds,
+    recoveryEpisodeIds,
     historicalOnlyCount,
     needsRead: needsCudyr || captureEpisodes.length > 0,
   };

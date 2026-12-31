@@ -1,13 +1,14 @@
 import { CUDYR_DOCUMENTARY_SOURCE } from '@/domain/evaluationScales/importedCudyr';
 import { createCudyrRecoveredRow } from './cudyrRecoveredRow';
-import { cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
+import { cudyrDocumentKey, cudyrIdentity } from '@/domain/cudyr/cudyrSourceIdentity';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import type { CudyrSupplementDay, CudyrSupplementPatient } from '@/types/domain/cudyrSupplement';
 import type { ArchivedCudyrSupplement } from './cudyrSupplementService';
-import { monthlySourceIsFinal } from './cudyrMonthlyProjection';
+import { cudyrApplicationSourceDate, monthlySourceIsFinal } from './cudyrMonthlyProjection';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
+import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
 import {
   byEpisodeDay,
   HOUR_MS,
@@ -146,17 +147,89 @@ const reviewedCellEvaluation = (mergedRows: CudyrReportRow[], cell: CudyrSupplem
   return { evaluationOwner, evaluation };
 };
 
+const isCellClaimedByNextDay = (
+  pass: VerifiedContextPass,
+  inputObservations: CudyrReportDataset['observations'],
+  entry: CudyrVerifiedContextEntry,
+  patient: CudyrSupplementPatient,
+  cell: CudyrSupplementDay,
+  nextDayObservations?: CudyrReportDataset['observations']
+): boolean => {
+  if (!cell.category) return false;
+  const entryDoc = cudyrDocumentKey(entry.document || patient.document || '');
+  const allObservations = [...(inputObservations || []), ...(nextDayObservations || [])];
+  const deletedEventKeys = new Set<string>();
+  for (const obs of allObservations) {
+    if (obs?.evaluation?.isDeleted && obs.evaluation.clinicalEpisodeId && obs.eventKey) {
+      deletedEventKeys.add(`${obs.censusDate}:${obs.evaluation.clinicalEpisodeId}:${obs.eventKey}`);
+    }
+  }
+  const claimedInObservations = allObservations.some(obs => {
+    if (!obs?.evaluation || obs.evaluation.isDeleted || !obs.evaluation.category) return false;
+    if (obs.censusDate !== cell.sourceDate) return false;
+    const ep = obs.evaluation.clinicalEpisodeId || '';
+    if (ep && obs.eventKey && deletedEventKeys.has(`${obs.censusDate}:${ep}:${obs.eventKey}`)) {
+      return false;
+    }
+    if (cudyrApplicationSourceDate(obs.evaluation.recordedAt) !== cell.sourceDate) return false;
+    if (entry.clinicalEpisodeId && ep === entry.clinicalEpisodeId) {
+      return true;
+    }
+    if (!entryDoc) return false;
+    return (obs.captureContexts || []).some(ctx =>
+      Boolean(ctx?.rut && cudyrDocumentKey(ctx.rut) === entryDoc)
+    );
+  });
+  if (claimedInObservations) return true;
+  // R11-01: Also check intra-month rows on `cell.sourceDate` (fresh timed evening evaluations OR
+  // frozen/already-claimed monthly evidence cells) so an earlier day can never double-count the
+  // same Excel cell inside the same month.
+  return pass.rows.some(row => {
+    if (row.date !== cell.sourceDate || row.contextSource === 'eloisa_monthly_report') return false;
+    const matchesSameCell =
+      row.monthlyEvidence?.reportId === entry.reportId &&
+      row.monthlyEvidence?.sourceRow === entry.sourceRow &&
+      row.monthlyEvidence?.sourceDate === cell.sourceDate;
+    const matchesPatient =
+      (Boolean(entry.clinicalEpisodeId) && row.clinicalEpisodeId === entry.clinicalEpisodeId) ||
+      (Boolean(entryDoc) && cudyrDocumentKey(row.rut) === entryDoc);
+    if (!matchesSameCell && !matchesPatient) return false;
+    if (
+      row.monthlyEvidence?.sourceDate === cell.sourceDate &&
+      (row.monthlyEvidence.state === 'found' || row.monthlyEvidence.state === 'conflict')
+    ) {
+      return true;
+    }
+    return Boolean(
+      row.evaluation?.category &&
+      row.evaluation.recordedAt &&
+      cudyrApplicationSourceDate(row.evaluation.recordedAt) === cell.sourceDate
+    );
+  });
+};
+
 /** CUD-08: bind one reviewed monthly-report cell to its episode/day, merging the rows that held it. */
 const applyReviewedSourceCell = (
   pass: VerifiedContextPass,
+  inputObservations: CudyrReportDataset['observations'],
   review: CudyrVerifiedContext,
   entry: CudyrVerifiedContextEntry,
-  archive: ArchivedCudyrSupplement | undefined
+  archive: ArchivedCudyrSupplement | undefined,
+  nextDayObservations?: CudyrReportDataset['observations']
 ) => {
   const patient = archive?.report.patients.find(p => p.sourceRow === entry.sourceRow);
   const cell = patient?.days.find(d => d.sourceDate === getNextDay(entry.date));
   if (!archive || !patient || !cell || !monthlySourceIsFinal(archive, entry.date, pass.now)) {
     pass.issues.push(`Conciliación ${entry.date}: falta verificar el informe de origen.`);
+    return;
+  }
+  // R10-03, R11-01 & R12-19: Refuse to bind a monthly Excel cell already claimed by a timed/frozen
+  // next-day shift! Keep the issue scoped exclusively to `entry.date` (never embed `cell.sourceDate`
+  // as an ISO date) so `partitionDatasetIssues` does not contaminate the next day's classification.
+  if (isCellClaimedByNextDay(pass, inputObservations, entry, patient, cell, nextDayObservations)) {
+    pass.issues.push(
+      `Conciliación ${entry.date}: la celda del día siguiente ya está adjudicada al turno siguiente; requiere revisión.`
+    );
     return;
   }
   const sourceRows = rowsHoldingSourceCell(pass, entry, patient, cell);
@@ -181,8 +254,12 @@ const applyReviewedSourceCell = (
   if (!stamp) return;
   const mergedRows = [target, ...sourceRows];
   const { evaluationOwner, evaluation } = reviewedCellEvaluation(mergedRows, cell);
-  const row: CudyrReportRow = {
+  const episodeCorrection =
+    target.correction ||
+    pass.corrections.find(item => item.clinicalEpisodeId === entry.clinicalEpisodeId);
+  const baseRow: CudyrReportRow = {
     ...target,
+    ...(episodeCorrection ? { correction: episodeCorrection } : {}),
     clinicalEpisodeId: entry.clinicalEpisodeId,
     key: targets[0]?.key || `${entry.date}:verified:${entry.clinicalEpisodeId}`,
     rut: entry.document || target.rut,
@@ -221,6 +298,11 @@ const applyReviewedSourceCell = (
       w => !w.includes('falta su contexto censal') && !w.includes('sin asociación')
     ),
   };
+  const hadCorrectionOnTarget = Boolean(target.correction?.actualDischarge);
+  const row =
+    !hadCorrectionOnTarget && episodeCorrection?.actualDischarge && !target.exclusion?.reason
+      ? reconcileCudyrDischarge(baseRow, cutoff)
+      : baseRow;
   const consumed = new Set([target.key, ...sourceRows.map(r => r.key)]);
   pass.rows = pass.rows.filter(r => !consumed.has(r.key));
   pass.rows.push(row);
@@ -246,12 +328,14 @@ const markReconstructedDays = (
 export const applyCudyrVerifiedContexts = (
   input: CudyrReportDataset,
   sources: ArchivedCudyrSupplement[],
-  reviews: CudyrVerifiedContext[]
+  reviews: CudyrVerifiedContext[],
+  nextDayObservations?: CudyrReportDataset['observations']
 ): CudyrReportDataset => {
   const pass: VerifiedContextPass = {
     rows: input.rows.map(r => ({ ...r, warnings: [...r.warnings] })),
     issues: [...input.issues],
     sources,
+    corrections: input.corrections || [],
     now: new Date(input.generatedAt),
   };
   for (const review of reviews) {
@@ -261,7 +345,15 @@ export const applyCudyrVerifiedContexts = (
       const archive = sources.find(s => s.id === entry.reportId);
       if (entry.basis === 'reviewed_report_absence')
         applyReviewedAbsence(pass, review, entry, archive);
-      else applyReviewedSourceCell(pass, review, entry, archive);
+      else
+        applyReviewedSourceCell(
+          pass,
+          input.observations,
+          review,
+          entry,
+          archive,
+          nextDayObservations
+        );
     }
   }
   pass.rows.sort(

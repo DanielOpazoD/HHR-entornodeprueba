@@ -1,5 +1,69 @@
 const { saveReadView, readReadView } = require('./cudyrReadViewStore');
 const { saveOfficialReport, readOfficialReport } = require('./cudyrOfficialReportStore');
+const { readMonthProjection } = require('./cudyrMonthStore');
+const { readIndicatorSummary, readRecoveryPlan } = require('./cudyrMonthQueries');
+const {
+  readMonthIndicesForDatesInTx,
+  applyDirtyMarksToMonthsInTx,
+  readMonthIndicesForEpisodeInTx,
+} = require('./cudyrMonthInvalidation');
+const { dischargeKey } = require('./cudyrDischargeContract');
+const { addCalendarDays, hospitalDateTimeParts } = require('../hospitalCalendarDay');
+
+const MAX_PLACEMENT_INVALIDATION_DAYS = 366;
+const MAX_PLACEMENT_INVALIDATION_MONTHS = 24;
+
+const parsePlacementTimestampMs = value => {
+  if (typeof value !== 'string') return null;
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  if (year < 1900) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+};
+
+/**
+ * R4-05: Collects clinical dates AND calendar months covered by `capture.sourcePlacements` so
+ * archiving a historical placement receipt (even with 0 evaluations) bumps `monthGuard` and
+ * invalidates mutable nights in earlier months (aligned with client 366-day window).
+ */
+const collectPlacementAffectedRange = (placements, authorityDate) => {
+  const dates = new Set();
+  const months = new Set();
+  if (!Array.isArray(placements) || !placements.length || !authorityDate) {
+    return { dates: [], months: [] };
+  }
+  for (const placement of placements) {
+    const startMs = parsePlacementTimestampMs(placement?.sourceStartAt);
+    if (startMs === null) continue;
+    const startDay = hospitalDateTimeParts(new Date(startMs)).date;
+    const endMs = parsePlacementTimestampMs(placement?.sourceEndAt);
+    const rawEndDay = endMs !== null ? hospitalDateTimeParts(new Date(endMs)).date : authorityDate;
+    const clampedEnd = rawEndDay < authorityDate ? rawEndDay : authorityDate;
+    const beginDay = addCalendarDays(startDay, -1);
+    const earliestDate = addCalendarDays(clampedEnd, -MAX_PLACEMENT_INVALIDATION_DAYS);
+    if (beginDay < earliestDate) dates.add(beginDay);
+    let cursor = beginDay > earliestDate ? beginDay : earliestDate;
+    let dayGuard = 0;
+    while (cursor <= clampedEnd && dayGuard <= MAX_PLACEMENT_INVALIDATION_DAYS + 2) {
+      dates.add(cursor);
+      cursor = addCalendarDays(cursor, 1);
+      dayGuard += 1;
+    }
+    let mCursor = beginDay.slice(0, 7);
+    const mEnd = clampedEnd.slice(0, 7);
+    let monthGuard = 0;
+    while (mCursor <= mEnd && monthGuard < MAX_PLACEMENT_INVALIDATION_MONTHS) {
+      months.add(mCursor);
+      const [y = 2026, m = 1] = mCursor.split('-').map(Number);
+      mCursor = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+      monthGuard += 1;
+    }
+  }
+  return { dates: [...dates].sort(), months: [...months].sort() };
+};
 const {
   saveCudyrVerifiedContext,
   readCudyrVerifiedContext,
@@ -178,7 +242,74 @@ const createCudyrHistoryFunctions = ({
         ({ evaluation }) => receiptContext ?? episodeContext(record, evaluation.clinicalEpisodeId)
       );
       // Read evidence only after authority succeeds. getAll preserves the reference order.
-      const existing = await transaction.getAll(...observationRefs, ...captureRefs);
+      // Include D-1 whenever a capture receipt is archived: a post-noon D+1 empty capture
+      // proves absence for D (including across month boundaries). `onlyMutable: true` ensures
+      // already-conforme days are never reopened.
+      const placementRange = collectPlacementAffectedRange(
+        payload.capture?.sourcePlacements,
+        payload.authorityDate
+      );
+      // R12-01: Also inspect retroactive movement contexts (`discharges`/`transfers`/`cma`) in
+      // `captureContexts` even when `sourcePlacements` is absent, marking affected earlier days &
+      // months dirty AND bumping `monthGuard_{m}` during concurrent first materialization!
+      const allContextItems = [...(receiptContext || []), ...contexts.flat()].filter(Boolean);
+      const movementDates = [];
+      const movementMonths = new Set();
+      const episodeLookupIds = new Set();
+      if (payload.capture?.clinicalEpisodeId && payload.capture?.sourcePlacements?.length > 0) {
+        episodeLookupIds.add(payload.capture.clinicalEpisodeId);
+      }
+      for (const ctx of allContextItems) {
+        if (!['discharges', 'transfers', 'cma'].includes(ctx?.section)) continue;
+        if (ctx.clinicalEpisodeId) episodeLookupIds.add(ctx.clinicalEpisodeId);
+        const startIso = [ctx.movementDate, ctx.admissionDate]
+          .filter(v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v))
+          .sort()[0];
+        if (typeof ctx.movementDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ctx.movementDate)) {
+          movementDates.push(ctx.movementDate, addCalendarDays(ctx.movementDate, -1));
+        }
+        if (startIso && startIso <= payload.authorityDate) {
+          let cursor = startIso.slice(0, 7);
+          const endMonth = payload.authorityDate.slice(0, 7);
+          let guardCount = 0;
+          while (cursor <= endMonth && guardCount < 12) {
+            movementMonths.add(cursor);
+            const [y = 2026, m = 1] = cursor.split('-').map(Number);
+            cursor = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+            guardCount += 1;
+          }
+        }
+      }
+      const affectedDates = [
+        ...new Set([
+          payload.authorityDate,
+          ...(payload.capture ? [addCalendarDays(payload.authorityDate, -1)] : []),
+          ...placementRange.dates,
+          ...movementDates,
+          ...entries.flatMap(({ evaluation }) => {
+            const owning = owningCensusDate(evaluation.recordedAt);
+            const appDate = hospitalDateTimeParts(new Date(evaluation.recordedAt)).date;
+            return evaluation.isDeleted || appDate === owning
+              ? [owning, addCalendarDays(owning, -1)]
+              : [owning];
+          }),
+        ]),
+      ];
+      const combinedExtraMonths = [
+        ...new Set([...placementRange.months, ...movementMonths]),
+      ].sort();
+      const episodeLookupList = [...episodeLookupIds].sort();
+      const [existing, monthMap, episodeMonthGroups] = await Promise.all([
+        transaction.getAll(...observationRefs, ...captureRefs),
+        readMonthIndicesForDatesInTx(transaction, hospital, affectedDates, combinedExtraMonths),
+        episodeLookupList.length
+          ? Promise.all(
+              episodeLookupList.map(epId =>
+                readMonthIndicesForEpisodeInTx(transaction, hospital, epId)
+              )
+            )
+          : Promise.resolve([]),
+      ]);
       const [receiptSnapshot, manifestSnapshot] = existing.slice(entries.length);
       if (
         receiptSnapshot?.exists &&
@@ -187,7 +318,8 @@ const createCudyrHistoryFunctions = ({
       )
         throw new HttpsError('already-exists', 'Capture identity has different content.');
       const now = new Date().toISOString();
-      if (receiptRef && !receiptSnapshot.exists) {
+      const hasNewReceipt = Boolean(receiptRef && !receiptSnapshot.exists);
+      if (hasNewReceipt) {
         const receipt = {
           schemaVersion: 1,
           id: receiptRef.id,
@@ -205,7 +337,8 @@ const createCudyrHistoryFunctions = ({
       }
       if (manifestRef)
         writeCaptureManifest(transaction, manifestRef, manifestSnapshot, payload, observationIds);
-      return entries.map(({ evaluation, id, eventKey }, index) => {
+      let recordedNew = false;
+      const mapped = entries.map(({ evaluation, id, eventKey }, index) => {
         const ref = observationRefs[index];
         if (existing[index].exists) {
           // Identical source content is immutable. Updating verification cannot erase its author.
@@ -217,6 +350,7 @@ const createCudyrHistoryFunctions = ({
           }
           return { id, eventKey, status: 'already-recorded' };
         }
+        recordedNew = true;
         const observation = {
           schemaVersion: 1,
           id,
@@ -239,6 +373,50 @@ const createCudyrHistoryFunctions = ({
         transaction.create(ref, observation);
         return { id, eventKey, status: 'recorded' };
       });
+      if (recordedNew || hasNewReceipt) {
+        const extraEpisodeDates = [];
+        const extraEpisodeMonths = [];
+        episodeLookupList.forEach((epId, idx) => {
+          const epKey = dischargeKey(epId);
+          for (const monthDoc of episodeMonthGroups[idx] || []) {
+            if (!monthDoc?.exists) continue;
+            const idxData = monthDoc.data();
+            if (!idxData?.month || !idxData?.days) continue;
+            if (!monthMap.has(idxData.month)) {
+              monthMap.set(idxData.month, {
+                ref: monthDoc.ref,
+                guardRef: hospital
+                  .collection('cudyrArchiveVersions')
+                  .doc(`monthGuard_${idxData.month}`),
+                snap: monthDoc,
+              });
+            }
+            extraEpisodeMonths.push(idxData.month);
+            for (const [d, entry] of Object.entries(idxData.days)) {
+              if (Array.isArray(entry?.episodeKeys) && entry.episodeKeys.includes(epKey)) {
+                extraEpisodeDates.push(d);
+              }
+            }
+          }
+        });
+        const allArchiveDates = [...new Set([...affectedDates, ...extraEpisodeDates])];
+        applyDirtyMarksToMonthsInTx(transaction, monthMap, {
+          dates: allArchiveDates,
+          months: [
+            ...new Set([
+              ...combinedExtraMonths,
+              ...extraEpisodeMonths,
+              ...allArchiveDates.map(d => d.slice(0, 7)),
+            ]),
+          ],
+          kind: 'archive-cudyr',
+          operationId: payload.runId,
+          onlyMutable: true,
+          forceGuardBump: true,
+          now,
+        });
+      }
+      return mapped;
     });
     return {
       success: true,
@@ -253,6 +431,9 @@ const createCudyrHistoryFunctions = ({
     if (!(await hasCallableClinicalAccess(context))) {
       throw new HttpsError('permission-denied', 'Clinical access is required.');
     }
+    if (data?.kind === 'month-projection') return readMonthProjection(hospital, data);
+    if (data?.kind === 'indicator-summary') return readIndicatorSummary(hospital, data);
+    if (data?.kind === 'recovery-plan') return readRecoveryPlan(hospital, data);
     if (data?.kind === 'read-view') return readReadView(hospital, data, context.auth.uid);
     if (data?.kind === 'official-report') return readOfficialReport(hospital, data);
     if (data?.kind === 'daily-exclusions') return readCudyrExclusions(hospital, data);

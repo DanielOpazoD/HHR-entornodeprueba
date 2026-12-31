@@ -3,6 +3,10 @@ const { createHash } = require('node:crypto');
 const { FieldPath } = require('firebase-admin/firestore');
 const { dateOnly, text, invalid } = require('./cudyrDischargeContract');
 const { episodeContext } = require('./cudyrHistoryContext');
+const {
+  readMonthIndicesForDatesInTx,
+  applyDirtyMarksToMonthsInTx,
+} = require('./cudyrMonthInvalidation');
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const ALLOWED_EXCLUSION_REASONS = new Set([
   null,
@@ -85,10 +89,11 @@ const saveCudyrExclusion = async ({ hospital, data, actor, runTransaction }) => 
   const audit = ref.collection('revisions').doc(digest([actor.uid, input.operationId]));
   const requestHash = digest(input);
   return runTransaction(async tx => {
-    const [record, current, receipt] = await Promise.all([
+    const [record, current, receipt, monthMap] = await Promise.all([
       tx.get(hospital.collection('dailyRecords').doc(input.date)),
       tx.get(ref),
       tx.get(audit),
+      readMonthIndicesForDatesInTx(tx, hospital, [input.date]),
     ]);
     if (receipt.exists) {
       if (receipt.data().requestHash !== requestHash)
@@ -105,6 +110,7 @@ const saveCudyrExclusion = async ({ hospital, data, actor, runTransaction }) => 
       );
     if ((current.exists ? current.data().revision : 0) !== input.expectedRevision)
       throw new HttpsError('aborted', 'La exclusión cambió. Actualice la vista antes de guardar.');
+    const updatedAt = new Date().toISOString();
     const exclusion = {
       id,
       date: input.date,
@@ -115,11 +121,18 @@ const saveCudyrExclusion = async ({ hospital, data, actor, runTransaction }) => 
       reason: input.reason,
       note: input.note,
       source: 'manual',
-      updatedAt: new Date().toISOString(),
+      updatedAt,
       updatedBy: actor,
     };
     tx.set(ref, { ...exclusion, month: input.date.slice(0, 7) });
     tx.create(audit, { requestHash, exclusion });
+    applyDirtyMarksToMonthsInTx(tx, monthMap, {
+      dates: [input.date],
+      kind: 'daily-exclusion',
+      operationId: input.operationId,
+      onlyMutable: false,
+      now: updatedAt,
+    });
     return { persisted: true, exclusion };
   });
 };

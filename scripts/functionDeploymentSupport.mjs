@@ -7,6 +7,7 @@ export const FUNCTION_DEPLOYMENT_FILES = new Set([
   'package.json',
   'package-lock.json',
   'scripts/build-cudyr-source-parser.mjs',
+  'scripts/build-cudyr-projection-engine.mjs',
   'scripts/build-census-email-bundle.mjs',
   'scripts/build-shared-functions-contracts.mjs',
   'scripts/lib/functionBundleMetafile.mjs',

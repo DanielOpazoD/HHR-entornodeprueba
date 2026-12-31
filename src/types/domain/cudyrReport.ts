@@ -163,12 +163,74 @@ export interface CudyrReportDayCoverage {
   lastSyncedAt: string;
   runId: string;
 }
+export type CudyrDayLifecycleState = 'open' | 'pending' | 'conforme';
+
+export type CudyrDayPendingReason =
+  | 'missing_eloisa'
+  | 'identity_conflict'
+  | 'census_missing'
+  | 'eligibility_review'
+  | 'local_unsaved';
+
+export interface CudyrDayStatusSummary {
+  date: string;
+  revision?: number;
+  fingerprint?: string;
+  /** R11-10: SHA-256 of client-visible day content (rows, coverage, archive, exclusions, issues). */
+  contentDigest?: string;
+  state: CudyrDayLifecycleState;
+  reason?: CudyrDayPendingReason;
+  archiveState: 'open' | 'pending' | 'complete';
+  censusAccepted: boolean;
+  approvable: boolean;
+  needsEloisa: boolean;
+  eligible: number;
+  categorized: number;
+  review: number;
+  excluded: number;
+  dirty?: boolean;
+  recordVersion?: string;
+  approved?: {
+    approvedAt: string;
+    approvedBy: string;
+    reason: string;
+  };
+}
+
+export interface CudyrArchivedDayCoverage {
+  date: string;
+  state: 'complete' | 'pending' | 'open';
+  reason: string;
+  censusState?: 'pending' | 'verified' | 'mismatch';
+}
+
 export interface CudyrReportDataset {
   /** Transport/read completeness; independent of clinical reconciliation warnings. */
   readIncomplete?: boolean;
   /** Display-only Firebase copy; never a verification or export authority. */
   readViewSnapshot?: string;
   officialSnapshot?: { version: string; savedAt: string; packed?: string };
+  /** Policy v3 server-materialized projection metadata (omitted on legacy v1/v2 datasets). */
+  policyVersion?: 2 | 3;
+  monthRevision?: number;
+  /** Per-month revisions retained on combined cross-month Policy v3 projections. */
+  monthRevisions?: Record<string, number>;
+  /** Documentary verified-context revision bound to this materialized projection. */
+  reviewRevision?: number;
+  dayStatuses?: Record<string, CudyrDayStatusSummary>;
+  archivedCoverage?: CudyrArchivedDayCoverage[];
+  /** Whether full audit evidence (observations/captures/corrections/audit) was hydrated. */
+  fullEvidenceLoaded?: boolean;
+  /** True when ephemeral author-local offline pending overlay was applied (never cache!). */
+  localPendingApplied?: boolean;
+  /** R6-16: Officially closed YYYY-MM months inside a multi-month range protected from local pending overlays. */
+  officialMonths?: string[];
+  /** R12-13: Official snapshot version per YYYY-MM inside a multi-month range for stale-hook invalidation. */
+  officialMonthVersions?: Record<string, string>;
+  /** Month-scoped issues persisted separately from day-scoped issues. */
+  monthIssues?: string[];
+  /** Day-scoped issues preserved across incremental merges. */
+  dayIssues?: Record<string, string[]>;
   loadedAt?: string;
   schemaVersion: 1;
   from: string;

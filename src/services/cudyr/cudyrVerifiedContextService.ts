@@ -23,21 +23,29 @@ export const approveCudyrReconstructedCensus = (
   request: {
     month: string;
     expectedRevision: number;
+    expectedMonthRevision?: number;
+    policyVersion?: 2 | 3;
     operationId: string;
     reason: string;
-    days: Array<{ date: string; fingerprint: string }>;
+    days: Array<{ date: string; fingerprint: string; revision?: number }>;
   },
   guard: AuthoringSessionGuard
-) =>
-  callCudyrFunction<{ persisted: boolean; revision: number }>(
+) => {
+  const policyVersion =
+    request.policyVersion ??
+    (request.days.length > 0 && request.days.every(day => typeof day.revision === 'number')
+      ? 3
+      : 2);
+  return callCudyrFunction<{ persisted: boolean; revision: number; officialVersion?: string }>(
     'archiveCudyrHistory',
     {
       ...request,
       kind: 'save-verified-context',
       action: 'approve_census',
-      policyVersion: 2,
+      policyVersion,
       schemaVersion: 1,
       confirmed: true,
     },
     guard
   );
+};

@@ -79,6 +79,7 @@ export const decodeOfficialCudyrReport = async (reply: Reply, cached?: CudyrRepo
     throw new Error('El informe oficial guardado está incompleto.');
   return {
     ...result,
+    policyVersion: 2 as const,
     officialSnapshot: {
       version: reply.version,
       savedAt: reply.savedAt,

@@ -301,13 +301,23 @@ export const collectCudyrArchiveFacts = (
 export const cudyrFactEpicrisis = epicrisis;
 
 // Across days only an episode can link movements. Legacy rows stay on their original key.
-export function indexCudyrMovements(facts: CudyrReportFact[]) {
+export function indexCudyrMovements(
+  facts: CudyrReportFact[],
+  extraMovements: readonly CudyrReportMovement[] = []
+) {
   const groups = new Map<string, Map<string, CudyrReportMovement>>();
   const group = (episode: string | undefined, key: string) =>
     episode ? 'episode:' + episode : key;
   for (const { patient, key, movement } of facts) {
     if (!movement) continue;
     const id = group(patient.clinicalEpisodeId, key);
+    const own = groups.get(id) ?? new Map<string, CudyrReportMovement>();
+    own.set(JSON.stringify(movement), movement);
+    groups.set(id, own);
+  }
+  for (const movement of extraMovements) {
+    if (!movement?.clinicalEpisodeId) continue;
+    const id = 'episode:' + movement.clinicalEpisodeId;
     const own = groups.get(id) ?? new Map<string, CudyrReportMovement>();
     own.set(JSON.stringify(movement), movement);
     groups.set(id, own);

@@ -11,6 +11,7 @@ import { CUDYR_EXCLUSION_LABELS } from '@/types/domain/cudyrExclusion';
 import type { DailyRecordCudyrExportState } from '@/types/domain/dailyRecordSlices';
 import type {
   CudyrReportDataset,
+  CudyrReportMovement,
   CudyrReportRow,
   CudyrReportTotals,
 } from '@/types/domain/cudyrReport';
@@ -36,6 +37,8 @@ export interface CudyrReportInput extends Omit<CudyrReportDataset, 'schemaVersio
   sourcePolicy?: 'eloisa_only';
   records: DailyRecordCudyrExportState[];
   pending: Array<{ clinicalEpisodeId: string; dates: string[] }>;
+  /** Cross-day movements supplied by already-frozen persisted days without reloading their censuses. */
+  extraMovements?: CudyrReportMovement[];
 }
 type ReportPatient = CudyrReportFact['patient'];
 type SelectedEvaluation = ReturnType<typeof selectCudyrReportEvaluation>;
@@ -308,7 +311,11 @@ const buildCudyrReportRow = (
   );
   const pending = input.pending.some(
     item =>
-      Boolean(episode) && item.clinicalEpisodeId === episode && item.dates.includes(first.date)
+      Boolean(episode) &&
+      item.clinicalEpisodeId === episode &&
+      (item.dates.includes(first.date) ||
+        (Boolean((item as { contextUnknownBefore?: string }).contextUnknownBefore) &&
+          first.date <= (item as { contextUnknownBefore?: string }).contextUnknownBefore!))
   );
   const row: CudyrReportRow = {
     key,
@@ -401,7 +408,7 @@ export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset =>
       episodeKey(item.censusDate, item.evaluation.clinicalEpisodeId, '')
     ),
     captures: groupBy(input.captures, item => item.capture.clinicalEpisodeId),
-    movements: indexCudyrMovements([...facts, ...archived]),
+    movements: indexCudyrMovements([...facts, ...archived], input.extraMovements),
     placementsByEpisode,
     cutoffs,
   };
@@ -414,7 +421,13 @@ export const buildCudyrReport = (input: CudyrReportInput): CudyrReportDataset =>
       (a, b) =>
         a.date.localeCompare(b.date) || a.bedId.localeCompare(b.bedId) || a.key.localeCompare(b.key)
     );
-  const { records: _records, pending: _pending, sourcePolicy: _sourcePolicy, ...data } = input;
+  const {
+    records: _records,
+    pending: _pending,
+    sourcePolicy: _sourcePolicy,
+    extraMovements: _extraMovements,
+    ...data
+  } = input;
   const unlinkedArchive =
     input.observations.some(
       item =>

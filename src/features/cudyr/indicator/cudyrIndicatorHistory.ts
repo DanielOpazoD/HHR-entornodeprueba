@@ -45,6 +45,6 @@ export const cudyrIndicatorAnnual = (
     missing,
     busy: results.some(read => !read || read.busy),
     error: results.some(read => Boolean(read?.error)),
-    provisional: results.some(read => read?.summary?.quality !== 'Oficial'),
+    provisional: results.some(read => Boolean(read?.error) || read?.summary?.quality !== 'Oficial'),
   };
 };

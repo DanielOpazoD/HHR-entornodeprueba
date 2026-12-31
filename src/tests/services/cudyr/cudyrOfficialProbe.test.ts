@@ -1,6 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadCudyrReport, cudyrReportLoaderPorts } from '@/services/cudyr/cudyrReportLoader';
 const mocks = vi.hoisted(() => ({ probe: vi.fn(), save: vi.fn() }));
+vi.mock('@/services/cudyr/cudyrMonthProjectionService', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@/services/cudyr/cudyrMonthProjectionService')>();
+  return {
+    ...actual,
+    readCudyrMonthProjection: vi.fn().mockRejectedValue({ code: 'functions/invalid-argument' }),
+  };
+});
 vi.mock('@/services/cudyr/cudyrOfficialReport', () => ({
   probeOfficialCudyrReport: mocks.probe,
   saveOfficialCudyrReport: mocks.save,

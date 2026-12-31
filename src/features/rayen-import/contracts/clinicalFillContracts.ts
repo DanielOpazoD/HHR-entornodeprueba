@@ -88,6 +88,8 @@ export interface ClinicalFillDeps {
   ) => Promise<import('./patientClinicalBundle').RayenPatientClinicalBundle | null>;
   /** One shared capture, resolved before CUDYR enrichment and historical writes. */
   fetchCudyrCategories: () => Promise<RayenCudyrCategoriesResponse>;
+  /** Policy v3 dates already settled as `conforme` in Firebase: skip CUDYR reads/writes for them. */
+  conformeCudyrDates?: ReadonlySet<string>;
   /** Recover missing bed history during sync, never while displaying/exporting the report. */
   recoverCudyrPlacements?: (
     episode: string,

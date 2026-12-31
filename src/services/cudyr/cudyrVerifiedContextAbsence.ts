@@ -7,6 +7,7 @@ import { monthlySourceIsFinal } from './cudyrMonthlyProjection';
 import { getNextDay } from '@/utils/clinicalDayUtils';
 import { cudyrReferenceInstant } from '@/domain/cudyr/cudyrDailyPlacement';
 import { readClinicalTimestamp } from '@/utils/clinicalTimeZone';
+import { reconcileCudyrDischarge } from './cudyrReportReconciliation';
 import {
   byEpisodeDay,
   compactNameKey,
@@ -163,6 +164,16 @@ export const applyReviewedAbsence = (
   }
   if (seeded) {
     completeSeededAbsenceRow(target, entry, reference);
+    const episodeCorrection = pass.corrections.find(
+      item => item.clinicalEpisodeId === entry.clinicalEpisodeId
+    );
+    if (episodeCorrection) {
+      target.correction = episodeCorrection;
+      if (episodeCorrection.actualDischarge) {
+        const reconciled = reconcileCudyrDischarge(target, reference);
+        Object.assign(target, reconciled);
+      }
+    }
     pass.rows.push(target);
   }
   // Verification of a complete query only: preserve census, admission, bed and eligibility.

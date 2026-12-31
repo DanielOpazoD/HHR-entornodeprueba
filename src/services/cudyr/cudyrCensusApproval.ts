@@ -1,10 +1,12 @@
 import type { CudyrReportDataset, CudyrReportDayCoverage } from '@/types/domain/cudyrReport';
 import type { CudyrVerifiedContext } from './cudyrVerifiedContext';
 import { cudyrArchiveCoverage } from './cudyrArchiveCoverage';
+import { cudyrDayMatchesClientContentDigest } from './cudyrDayFingerprint';
+import { cudyrReportTotals } from './cudyrReportModel';
 
 export interface CudyrCensusApproval {
-  policyVersion: 1 | 2;
-  days: Array<{ date: string; fingerprint: string }>;
+  policyVersion: 1 | 2 | 3;
+  days: Array<{ date: string; fingerprint: string; revision?: number }>;
   approvedAt: string;
   approvedBy: { uid: string; name: string };
   reason: string;
@@ -87,20 +89,77 @@ const legacyDayFingerprint = async (data: CudyrReportDataset, date: string) => {
 
 export const prepareCudyrCensusApproval = async (data: CudyrReportDataset) => {
   const month = data.from.slice(0, 7);
-  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
-    .toISOString()
-    .slice(0, 10);
+  const [yearNum = 0, monthNum = 0] = month.split('-').map(Number);
+  const lastDayNum = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
+  const last = `${month}-${String(lastDayNum).padStart(2, '0')}`;
+  const expectedDates = Array.from(
+    { length: lastDayNum },
+    (_, idx) => `${month}-${String(idx + 1).padStart(2, '0')}`
+  );
   const days = cudyrArchiveCoverage(data, new Date());
+  const coverageDates = [...data.coverage].map(d => d.date).sort();
   if (
     data.from !== month + '-01' ||
     data.to !== last ||
+    data.readIncomplete === true ||
     data.issues.length ||
-    days.some(d => d.state !== 'complete') ||
-    data.coverage.length !== days.length ||
+    days.length !== expectedDates.length ||
+    days.some((d, idx) => d.date !== expectedDates[idx] || d.state !== 'complete') ||
+    data.coverage.length !== expectedDates.length ||
+    coverageDates.some((d, idx) => d !== expectedDates[idx]) ||
     data.coverage.some(d => d.state !== 'disponible') ||
-    data.rows.some(r => r.eligibility === 'por_revisar')
+    data.rows.some(
+      r =>
+        r.date < data.from ||
+        r.date > data.to ||
+        r.eligibility === 'por_revisar' ||
+        r.cudyrStatus === 'guardado_pendiente'
+    )
   )
     throw new Error('Complete las verificaciones del mes antes de aprobar la reconstrucción.');
+  if (data.policyVersion === 3 && data.dayStatuses) {
+    if (Object.keys(data.dayStatuses).length !== days.length) {
+      throw new Error('Complete las verificaciones del mes antes de aprobar la reconstrucción.');
+    }
+    const rowsByDate = new Map<string, typeof data.rows>();
+    for (const row of data.rows) {
+      const list = rowsByDate.get(row.date);
+      if (list) list.push(row);
+      else rowsByDate.set(row.date, [row]);
+    }
+    return Promise.all(
+      days.map(async ({ date }) => {
+        const status = data.dayStatuses?.[date];
+        const dayRows = rowsByDate.get(date) || [];
+        const totals = cudyrReportTotals(dayRows);
+        const contentMatches = status
+          ? await cudyrDayMatchesClientContentDigest(data, date, status.contentDigest)
+          : false;
+        if (
+          !status ||
+          status.dirty ||
+          status.reason === 'local_unsaved' ||
+          !status.approvable ||
+          !status.revision ||
+          !status.fingerprint ||
+          !contentMatches ||
+          totals.eligible !== Number(status.eligible || 0) ||
+          totals.categorized !== Number(status.categorized || 0) ||
+          totals.review !== Number(status.review || 0) ||
+          totals.excluded !== Number(status.excluded || 0)
+        ) {
+          throw new Error(
+            'Complete las verificaciones del mes antes de aprobar la reconstrucción.'
+          );
+        }
+        return {
+          date,
+          revision: status.revision,
+          fingerprint: status.fingerprint,
+        };
+      })
+    );
+  }
   return Promise.all(
     days.map(async ({ date }) => ({
       date,
