@@ -16,6 +16,7 @@ import {
   calculateResizedWidth,
   type ImageAlignment,
 } from '@/features/clinical-documents/controllers/clinicalDocumentImageEditorController';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -35,6 +36,9 @@ interface ClinicalDocumentImageEditorProps {
 // ---------------------------------------------------------------------------
 
 const HANDLE_SIZE = 10;
+
+/** Barra y tirador sobre el marco de selección; todo sobre el modal que aloja el editor. */
+const IMAGE_EDITOR_CONTROL_Z_INDEX = LAYER_Z_INDEX.modalPopover + 1;
 
 const TOOLBAR_ACTIONS: Array<{
   id: ImageAlignment | 'delete';
@@ -154,8 +158,9 @@ export const ClinicalDocumentImageEditor: React.FC<ClinicalDocumentImageEditorPr
   return createPortal(
     <>
       <div
-        className="fixed z-[10001] flex items-center gap-0.5 rounded-lg bg-white border border-slate-200 shadow-lg px-1 py-0.5"
+        className="fixed flex items-center gap-0.5 rounded-lg bg-white border border-slate-200 shadow-lg px-1 py-0.5"
         style={{
+          zIndex: IMAGE_EDITOR_CONTROL_Z_INDEX,
           left: `${toolbarPos.left}px`,
           top: `${toolbarPos.top}px`,
           transform: 'translateX(-50%)',
@@ -182,8 +187,9 @@ export const ClinicalDocumentImageEditor: React.FC<ClinicalDocumentImageEditorPr
       </div>
 
       <div
-        className="fixed z-[10000] pointer-events-none border-2 border-medical-400 rounded"
+        className="fixed pointer-events-none border-2 border-medical-400 rounded"
         style={{
+          zIndex: LAYER_Z_INDEX.modalPopover,
           left: `${rect.left - 2}px`,
           top: `${rect.top - 2}px`,
           width: `${rect.width + 4}px`,
@@ -192,8 +198,9 @@ export const ClinicalDocumentImageEditor: React.FC<ClinicalDocumentImageEditorPr
       />
 
       <div
-        className="fixed z-[10001] cursor-se-resize bg-white border-2 border-medical-500 rounded-sm hover:bg-medical-100"
+        className="fixed cursor-se-resize bg-white border-2 border-medical-500 rounded-sm hover:bg-medical-100"
         style={{
+          zIndex: IMAGE_EDITOR_CONTROL_Z_INDEX,
           left: `${rect.right - HANDLE_SIZE / 2}px`,
           top: `${rect.bottom - HANDLE_SIZE / 2}px`,
           width: `${HANDLE_SIZE}px`,

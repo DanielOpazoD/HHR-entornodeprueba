@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
 import type { DialogState } from '@/context/uiContracts';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface ConfirmDialogRendererProps {
   dialog: DialogState;
@@ -60,7 +61,8 @@ export const ConfirmDialogRenderer: React.FC<ConfirmDialogRendererProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[1px] animate-fade-in no-print"
+      style={{ zIndex: LAYER_Z_INDEX.confirmDialog }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-[1px] animate-fade-in no-print"
       onClick={e => {
         if (e.target === e.currentTarget && !dialog.isAlert) {
           onCancel();

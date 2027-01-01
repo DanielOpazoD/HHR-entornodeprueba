@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 type ReminderImageViewMode = 'fit' | 'actual';
 
@@ -43,7 +44,8 @@ export const ReminderImageViewer: React.FC<ReminderImageViewerProps> = ({ src, a
       aria-modal="true"
       aria-label={`Imagen ampliada: ${alt}`}
       tabIndex={-1}
-      className="fixed inset-0 z-[300] flex flex-col bg-slate-950/95 outline-none print:hidden"
+      style={{ zIndex: LAYER_Z_INDEX.modalViewer }}
+      className="fixed inset-0 flex flex-col bg-slate-950/95 outline-none print:hidden"
       onMouseDown={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => {

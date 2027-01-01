@@ -9,6 +9,7 @@
 
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { BaseModal, ModalFooter } from '@/components/shared/BaseModal';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock useScrollLock to avoid DOM side effects
@@ -65,7 +66,7 @@ describe('BaseModal z-index behavior', () => {
     // The dialog is the inner container, its parent is the backdrop
     const backdrop = dialog!.closest('.fixed.inset-0');
     expect(backdrop).toBeTruthy();
-    expect(backdrop!.className).toContain('z-[100]');
+    expect(backdrop).toHaveStyle({ zIndex: String(LAYER_Z_INDEX.modal) });
     expect(backdrop!.className).toContain('fixed');
     expect(backdrop!.className).toContain('inset-0');
     expect(backdrop!.className).toContain('backdrop-blur');

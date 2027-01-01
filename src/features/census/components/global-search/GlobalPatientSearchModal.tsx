@@ -23,6 +23,7 @@ import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clini
 import { resolveAdmissionDateFromClinicalEpisodeKey } from '@/domain/clinical-episode/clinicalEpisode';
 import { hasNonRutLetter } from '@/utils/rutUtils';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const LazyClinicalDocumentsModal = lazyWithRetry(() =>
   import('@/features/clinical-documents').then(module => ({
@@ -190,7 +191,8 @@ const PatientSearchSession: React.FC<Omit<GlobalPatientSearchModalProps, 'isOpen
     <div
       ref={modalRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[100] flex items-start justify-center pt-[2vh] px-4 outline-none"
+      style={{ zIndex: LAYER_Z_INDEX.modal }}
+      className="fixed inset-0 flex items-start justify-center pt-[2vh] px-4 outline-none"
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
       role="dialog"
