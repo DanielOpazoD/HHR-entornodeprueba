@@ -56,6 +56,18 @@
     "cudyr": [],
     "handoff": []
   },
+  "offlineBundleFilesByOfflineFeature": {
+    "clinical-library": [
+      "components/LibraryExitConfirmation.tsx",
+      "components/tools/ToolFrame.tsx",
+      "components/tools/ToolField.tsx",
+      "components/tools/TransferCoverTool.tsx",
+      "components/tools/CriticalMedicationsTool.tsx",
+      "components/tools/InfusionCalculatorTool.tsx",
+      "components/tools/DosingCalculatorTool.tsx",
+      "components/tools/ScoresTool.tsx"
+    ]
+  },
   "publicImportPatterns": [
     "@/features/{feature}",
     "@/features/{feature}/index",
