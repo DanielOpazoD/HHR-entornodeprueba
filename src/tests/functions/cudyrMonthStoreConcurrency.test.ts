@@ -15,6 +15,14 @@ const {
 } = require('../../../functions/lib/cudyr/cudyrMonthInvalidation.js');
 const { saveCudyrExclusion } = require('../../../functions/lib/cudyr/cudyrExclusionStore.js');
 const { sourceVersion } = require('../../../functions/lib/cudyr/cudyrOfficialReportStore.js');
+const {
+  createDayEvidenceCache,
+  collectDayEvidenceRefs,
+  hasMismatchedDayEvidenceDocs,
+} = require('../../../functions/lib/cudyr/cudyrMonthPayloadCodec.js');
+const {
+  verifyCaptureObservationsForDate,
+} = require('../../../functions/lib/cudyr/cudyrEvidenceValidators.js');
 
 interface StoredDoc {
   data: Record<string, unknown>;
@@ -974,5 +982,172 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
     expect(plan.days['2026-08-01'].needsEloisa).toBe(false);
     expect(plan.days['2026-08-02'].state).toBe('pending');
     expect(plan.days['2026-08-02'].needsEloisa).toBe(true);
+  });
+
+  it('produces byte-for-byte identical evidence refs and capture checks with createDayEvidenceCache', () => {
+    const observations = [
+      {
+        id: 'obs-1',
+        censusDate: '2026-08-01',
+        lastVerifiedAt: '2026-08-02T00:00:00Z',
+        lastVerifiedRunId: 'r1',
+        evaluation: { clinicalEpisodeId: 'ep-1', category: 'C2' },
+        captureContexts: [],
+      },
+      {
+        id: 'obs-next-rut',
+        censusDate: '2026-08-02',
+        lastVerifiedAt: '2026-08-02T12:00:00Z',
+        lastVerifiedRunId: 'r2',
+        evaluation: { clinicalEpisodeId: 'ep-other', category: 'C3' },
+        captureContexts: [{ rut: '11.111.111-1', section: 'beds' }],
+      },
+      {
+        id: 'obs-move',
+        censusDate: '2026-08-05',
+        lastVerifiedAt: '2026-08-05T12:00:00Z',
+        lastVerifiedRunId: 'r3',
+        evaluation: { clinicalEpisodeId: 'ep-1', category: 'C2' },
+        captureContexts: [{ clinicalEpisodeId: 'ep-1', section: 'discharges' }],
+      },
+      {
+        id: 'obs-synth',
+        _fromDailyRecord: true,
+        censusDate: '2026-08-01',
+        evaluation: { clinicalEpisodeId: 'ep-1', category: 'C2' },
+      },
+    ];
+    const extraObs = {
+      id: 'obs-extra',
+      censusDate: '2026-07-31',
+      lastVerifiedAt: '2026-08-01T00:00:00Z',
+      lastVerifiedRunId: 'r0',
+      evaluation: { clinicalEpisodeId: 'ep-1', category: 'C1' },
+      captureContexts: [],
+    };
+    const allCaptureObsById = new Map<string, Record<string, unknown>>([
+      ['obs-1', observations[0]],
+      ['obs-extra', extraObs],
+    ]);
+    const captures = [
+      {
+        id: 'cap-1',
+        censusDate: '2026-08-01',
+        observationIds: ['obs-1'],
+        capture: {
+          clinicalEpisodeId: 'ep-1',
+          status: 'observed',
+          totalParts: 1,
+          totalEvaluations: 1,
+        },
+      },
+      {
+        id: 'cap-ep-later',
+        censusDate: '2026-08-03',
+        observationIds: ['obs-extra'],
+        capture: {
+          clinicalEpisodeId: 'ep-1',
+          status: 'observed',
+          totalParts: 1,
+          totalEvaluations: 1,
+        },
+      },
+    ];
+    const supplements = [
+      {
+        id: 'supp-1',
+        month: '2026-08',
+        contentId: 'c1',
+        report: { month: '2026-08', patients: [] },
+      },
+    ];
+    const corrections = [
+      {
+        clinicalEpisodeId: 'ep-1',
+        revision: 1,
+        operationId: 'op-1',
+        actualDischarge: '2026-08-05',
+      },
+    ];
+    const dischargeAudit = [{ id: 'aud-1', clinicalEpisodeId: 'ep-1', revision: 1 }];
+    const censusSources = [{ id: 'cs-1', date: '2026-08-01', fileHash: 'h1' }];
+    const dayRows = [
+      {
+        date: '2026-08-01',
+        clinicalEpisodeId: 'ep-1',
+        rut: '11.111.111-1',
+        evaluation: { observationId: 'obs-1' },
+        monthlyEvidence: { reportId: 'supp-1' },
+      },
+    ];
+    const dayCoverage = { date: '2026-08-01', state: 'disponible' };
+    const reviews = [{ revision: 2, entries: [], reconstructedDays: [] }];
+
+    const cache = createDayEvidenceCache({
+      observations,
+      allCaptureObsById,
+      captures,
+      corrections,
+      dischargeAudit,
+      supplements,
+      censusSources,
+    });
+
+    const uncachedRefs = collectDayEvidenceRefs({
+      date: '2026-08-01',
+      dayRows,
+      dayCoverage,
+      observations,
+      allCaptureObsById,
+      captures,
+      corrections,
+      dischargeAudit,
+      supplements,
+      censusSources,
+      reviews,
+    });
+    const cachedRefs = collectDayEvidenceRefs({
+      date: '2026-08-01',
+      dayRows,
+      dayCoverage,
+      observations,
+      allCaptureObsById,
+      captures,
+      corrections,
+      dischargeAudit,
+      supplements,
+      censusSources,
+      reviews,
+      evidenceCache: cache,
+    });
+    expect(cachedRefs).toEqual(uncachedRefs);
+
+    const dayEpSet = new Set(['ep-1']);
+    expect(
+      verifyCaptureObservationsForDate({
+        date: '2026-08-01',
+        dayEpSet,
+        captures,
+        obsById: allCaptureObsById,
+        evidenceCache: cache,
+      })
+    ).toBe(
+      verifyCaptureObservationsForDate({
+        date: '2026-08-01',
+        dayEpSet,
+        captures,
+        obsById: allCaptureObsById,
+      })
+    );
+    expect(
+      hasMismatchedDayEvidenceDocs({
+        date: '2026-08-01',
+        dayRows,
+        observations,
+        allCaptureObsById,
+        captures,
+        evidenceCache: cache,
+      })
+    ).toBe(false);
   });
 });
