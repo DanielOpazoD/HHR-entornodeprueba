@@ -16,7 +16,12 @@ export {
   cudyrDocumentKey,
   monthlySourceIsFinal,
 } from './cudyrMonthlyProjection';
-export { cudyrArchiveCoverage, nextFutureCaptureMaturationMs } from './cudyrArchiveCoverage';
+export {
+  buildPrevalidatedCaptureGroupsByEpisode,
+  createCudyrCaptureCheck,
+  cudyrArchiveCoverage,
+  nextFutureCaptureMaturationMs,
+} from './cudyrArchiveCoverage';
 export { cudyrCensusAccepted } from './cudyrCensusApproval';
 export { cudyrApplicationClosesAt, resolveCudyrPendingStatus } from '@/domain/cudyr/cudyrPending';
 export { normalizeFirestoreDailyRecordDoc } from '@/services/storage/firestore/firestoreRecordNormalizer';

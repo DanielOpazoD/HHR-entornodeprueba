@@ -276,6 +276,30 @@ describe('chunkingPolicy', () => {
     expect(isOnlineOnlyImporter('/repo/src/services/admin/adminService.ts')).toBe(false);
   });
 
+  it('keeps exactly the declared shared files out of the offline shared chunks', () => {
+    const { sharedFilesOutsideOfflineBundles: declared }: Record<string, string[]> = JSON.parse(
+      fs.readFileSync('scripts/feature-dependency-matrix.json', 'utf8')
+    );
+    // Imported twice by an offline view: nothing but the declaration can keep a file out.
+    const offlineImporters = [
+      '/repo/src/features/census/components/CensusView.tsx',
+      '/repo/src/features/handoff/index.ts',
+    ];
+    const graph = {
+      getModuleIds: () => [].values(),
+      getModuleInfo: () => ({ isEntry: false, importedIds: [], importers: offlineImporters }),
+    } as unknown as Parameters<typeof chunkForModule>[1];
+    const isOfflineShared = (file: string): boolean =>
+      chunkForModule(`/repo/${file}`, graph)?.startsWith('offline-shared-') ?? false;
+
+    expect(declared.length).toBeGreaterThan(0);
+    for (const file of declared) {
+      expect(isOfflineShared(file), file).toBe(false);
+      // Any other file of its folder is bundled, so the entry is not dead weight.
+      expect(isOfflineShared(file.replace(/[^/]+$/, 'undeclared.ts')), file).toBe(true);
+    }
+  });
+
   it('fills the offline bundle of an area with exactly the files declared in the feature matrix', () => {
     const matrix: { offlineBundleFilesByOfflineFeature: Record<string, string[]> } = JSON.parse(
       fs.readFileSync('scripts/feature-dependency-matrix.json', 'utf8')

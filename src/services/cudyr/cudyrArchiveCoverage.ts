@@ -33,60 +33,122 @@ export function groupBy<T>(values: T[], key: (value: T) => string) {
   return groups;
 }
 
+interface PrevalidatedCaptureGroup {
+  censusDate: string;
+  minTimeMs: number;
+  maxTimeMs: number;
+  observationIds: ReadonlySet<string>;
+}
+
+const buildPrevalidatedCaptureGroupsByEpisode = (
+  captures: readonly CudyrCaptureReceipt[]
+): Map<string, PrevalidatedCaptureGroup[]> => {
+  const byEpisode = groupBy(
+    captures as CudyrCaptureReceipt[],
+    item => item.capture.clinicalEpisodeId
+  );
+  const groupsByEpisode = new Map<string, PrevalidatedCaptureGroup[]>();
+
+  for (const [episodeId, own] of byEpisode) {
+    const rawGroups = new Map<string, CudyrCaptureReceipt[]>();
+    for (const receipt of own) {
+      const key = `${receipt.capture.id}\0${receipt.censusDate}`;
+      const list = rawGroups.get(key);
+      if (list) list.push(receipt);
+      else rawGroups.set(key, [receipt]);
+    }
+
+    const validGroups: PrevalidatedCaptureGroup[] = [];
+    for (const parts of rawGroups.values()) {
+      const first = parts[0];
+      if (!first) continue;
+      const c = first.capture;
+      if (!Number.isInteger(c.totalParts) || c.totalParts < 1) continue;
+      const seenParts = new Set<number>();
+      let valid = true;
+      let minTimeMs = Infinity;
+      let maxTimeMs = -Infinity;
+      const ids = new Set<string>();
+      let rawIdCount = 0;
+
+      for (const item of parts) {
+        const ic = item.capture;
+        if (
+          ic.totalParts !== c.totalParts ||
+          ic.totalEvaluations !== c.totalEvaluations ||
+          !Number.isInteger(ic.part) ||
+          ic.part < 0 ||
+          ic.part >= c.totalParts ||
+          ic.status !== 'observed' ||
+          ic.metadataStatus !== 'complete'
+        ) {
+          valid = false;
+          break;
+        }
+        seenParts.add(ic.part);
+        const obsMs = Date.parse(ic.observedAt);
+        const recMs = Date.parse(item.receivedAt);
+        if (!Number.isFinite(obsMs) || !Number.isFinite(recMs)) {
+          valid = false;
+          break;
+        }
+        if (obsMs < minTimeMs) minTimeMs = obsMs;
+        if (recMs < minTimeMs) minTimeMs = recMs;
+        if (obsMs > maxTimeMs) maxTimeMs = obsMs;
+        if (recMs > maxTimeMs) maxTimeMs = recMs;
+
+        const obsIds = Array.isArray(item.observationIds) ? item.observationIds : [];
+        for (const id of obsIds) {
+          if (typeof id !== 'string' || !id.trim()) {
+            valid = false;
+            break;
+          }
+          rawIdCount += 1;
+          ids.add(id.trim());
+        }
+        if (!valid) break;
+      }
+
+      if (!valid || seenParts.size !== c.totalParts) continue;
+      if (ids.size !== rawIdCount || ids.size !== c.totalEvaluations) continue;
+      validGroups.push({
+        censusDate: first.censusDate,
+        minTimeMs,
+        maxTimeMs,
+        observationIds: ids,
+      });
+    }
+
+    if (validGroups.length > 0) groupsByEpisode.set(episodeId, validGroups);
+  }
+  return groupsByEpisode;
+};
+
 // Index once per report, never across users, revisions or source reads.
 export function createCudyrCaptureCheck(captures: CudyrCaptureReceipt[], now: Date) {
-  const byEpisode = groupBy(captures, item => item.capture.clinicalEpisodeId);
+  const groupsByEpisode = buildPrevalidatedCaptureGroupsByEpisode(captures);
+  const nowMs = now.getTime();
   return (row: CudyrReportRow, closedAt?: number) => {
     if (row.cudyrStatus === 'por_revisar') return false;
     if (row.monthlyEvidence?.state === 'conflict') return false;
     if (row.monthlyEvidence && ['found', 'absent'].includes(row.monthlyEvidence.state)) return true;
     if (!row.clinicalEpisodeId || row.cudyrStatus === 'guardado_pendiente') return false;
     const cutoff = closedAt ?? cudyrApplicationClosesAt(row.date);
-    const receivedAfterClose = (value: string) => {
-      const time = Date.parse(value);
-      return time >= cutoff && time <= now.getTime();
-    };
-    const own = byEpisode.get(row.clinicalEpisodeId);
-    if (!own) return false;
+    const groups = groupsByEpisode.get(row.clinicalEpisodeId);
+    if (!groups) return false;
     const date = row.date;
     let nextDay: string | undefined;
-    return own.some(receipt => {
-      const c = receipt.capture;
-      // Check all parts together, including the candidate receipt itself.
-      if (!Number.isInteger(c.totalParts) || c.totalParts < 1) return false;
+    const obsId = row.evaluation?.observationId;
+    return groups.some(group => {
       if (
         !row.evaluation &&
-        receipt.censusDate !== date &&
-        receipt.censusDate !== (nextDay ??= getNextDay(date))
-      )
+        group.censusDate !== date &&
+        group.censusDate !== (nextDay ??= getNextDay(date))
+      ) {
         return false;
-      const parts = own.filter(
-        item => item.capture.id === c.id && item.censusDate === receipt.censusDate
-      );
-      if (
-        parts.some(
-          item =>
-            item.capture.totalParts !== c.totalParts ||
-            item.capture.totalEvaluations !== c.totalEvaluations ||
-            !Number.isInteger(item.capture.part) ||
-            item.capture.part < 0 ||
-            item.capture.part >= c.totalParts ||
-            item.capture.status !== 'observed' ||
-            item.capture.metadataStatus !== 'complete' ||
-            !receivedAfterClose(item.capture.observedAt) ||
-            !receivedAfterClose(item.receivedAt)
-        ) ||
-        new Set(parts.map(item => item.capture.part)).size !== c.totalParts
-      )
-        return false;
-      const rawIds = parts.flatMap(item =>
-        Array.isArray(item.observationIds) ? item.observationIds : []
-      );
-      if (rawIds.some(id => typeof id !== 'string' || !id.trim())) return false;
-      const trimmed = rawIds.map(id => id.trim());
-      const ids = new Set(trimmed);
-      if (ids.size !== trimmed.length || ids.size !== c.totalEvaluations) return false;
-      if (row.evaluation?.observationId) return ids.has(row.evaluation.observationId);
+      }
+      if (group.minTimeMs < cutoff || group.maxTimeMs > nowMs) return false;
+      if (obsId) return group.observationIds.has(obsId);
       // A legacy result alone is not proof that it reached the permanent archive.
       return !row.evaluation;
     });
@@ -102,16 +164,19 @@ export function nextFutureCaptureMaturationMs(
   date: string,
   rows: readonly CudyrReportRow[],
   captures: readonly CudyrCaptureReceipt[],
-  now: Date
+  now: Date,
+  precomputed?: {
+    complete?: ReturnType<typeof createCudyrCaptureCheck>;
+    groupsByEpisode?: Map<string, PrevalidatedCaptureGroup[]>;
+  }
 ): number | null {
   const cutoff = cudyrApplicationClosesAt(date);
   const nowMs = now.getTime();
   if (nowMs < cutoff) return null;
-  const complete = createCudyrCaptureCheck(captures as CudyrCaptureReceipt[], now);
-  const byEpisode = groupBy(
-    captures as CudyrCaptureReceipt[],
-    item => item.capture.clinicalEpisodeId
-  );
+  const groupsByEpisode =
+    precomputed?.groupsByEpisode ?? buildPrevalidatedCaptureGroupsByEpisode(captures);
+  const complete =
+    precomputed?.complete ?? createCudyrCaptureCheck(captures as CudyrCaptureReceipt[], now);
   const nextDay = getNextDay(date);
   let earliestFutureMs: number | null = null;
 
@@ -125,76 +190,28 @@ export function nextFutureCaptureMaturationMs(
       continue;
     }
     if (!row.clinicalEpisodeId || complete(row, cutoff)) continue;
-    const own = byEpisode.get(row.clinicalEpisodeId);
-    if (!own?.length) continue;
+    const groups = groupsByEpisode.get(row.clinicalEpisodeId);
+    if (!groups?.length) continue;
 
-    const seenGroups = new Set<string>();
-    for (const receipt of own) {
-      const c = receipt.capture;
-      if (!Number.isInteger(c.totalParts) || c.totalParts < 1) continue;
-      if (!row.evaluation && receipt.censusDate !== date && receipt.censusDate !== nextDay) {
+    for (const group of groups) {
+      if (!row.evaluation && group.censusDate !== date && group.censusDate !== nextDay) {
         continue;
       }
-      const groupKey = `${c.id}\0${receipt.censusDate}`;
-      if (seenGroups.has(groupKey)) continue;
-      seenGroups.add(groupKey);
-
-      const parts = own.filter(
-        item => item.capture.id === c.id && item.censusDate === receipt.censusDate
-      );
-      if (
-        parts.some(
-          item =>
-            item.capture.totalParts !== c.totalParts ||
-            item.capture.totalEvaluations !== c.totalEvaluations ||
-            !Number.isInteger(item.capture.part) ||
-            item.capture.part < 0 ||
-            item.capture.part >= c.totalParts ||
-            item.capture.status !== 'observed' ||
-            item.capture.metadataStatus !== 'complete'
-        ) ||
-        new Set(parts.map(item => item.capture.part)).size !== c.totalParts
-      ) {
-        continue;
-      }
-      let groupReadyMs = 0;
-      let validTimes = true;
-      for (const item of parts) {
-        const obsMs = Date.parse(item.capture.observedAt);
-        const recMs = Date.parse(item.receivedAt);
-        if (
-          !Number.isFinite(obsMs) ||
-          !Number.isFinite(recMs) ||
-          obsMs < cutoff ||
-          recMs < cutoff
-        ) {
-          validTimes = false;
-          break;
-        }
-        if (obsMs > groupReadyMs) groupReadyMs = obsMs;
-        if (recMs > groupReadyMs) groupReadyMs = recMs;
-      }
-      if (!validTimes || groupReadyMs <= nowMs) continue;
-
-      const rawIds = parts.flatMap(item =>
-        Array.isArray(item.observationIds) ? item.observationIds : []
-      );
-      if (rawIds.some(id => typeof id !== 'string' || !id.trim())) continue;
-      const trimmed = rawIds.map(id => id.trim());
-      const ids = new Set(trimmed);
-      if (ids.size !== trimmed.length || ids.size !== c.totalEvaluations) continue;
+      if (group.minTimeMs < cutoff || group.maxTimeMs <= nowMs) continue;
       const matchesRow = row.evaluation?.observationId
-        ? ids.has(row.evaluation.observationId)
+        ? group.observationIds.has(row.evaluation.observationId)
         : !row.evaluation;
       if (!matchesRow) continue;
 
-      if (earliestFutureMs === null || groupReadyMs < earliestFutureMs) {
-        earliestFutureMs = groupReadyMs;
+      if (earliestFutureMs === null || group.maxTimeMs < earliestFutureMs) {
+        earliestFutureMs = group.maxTimeMs;
       }
     }
   }
   return earliestFutureMs;
 }
+
+export { buildPrevalidatedCaptureGroupsByEpisode };
 
 export interface CudyrArchiveDay {
   date: string;

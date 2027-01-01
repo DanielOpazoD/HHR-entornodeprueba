@@ -9,7 +9,7 @@ const ENDPOINTS = {
   },
   readCudyrHistory: {
     santiagoName: 'readCudyrHistorySantiago',
-    timeout: 20_000,
+    timeout: 90_000,
   },
   setAdminCudyrResult: {
     santiagoName: 'setAdminCudyrResultSantiago',
