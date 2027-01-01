@@ -11,10 +11,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   db: {},
   ensureFirestoreReady: state.ready,
 }));
-vi.mock('@/constants/firestorePaths', () => ({
-  COLLECTIONS: { HOSPITALS: 'hospitals' },
-  getActiveHospitalId: () => 'hanga_roa',
-}));
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   docToRecord: (data: Record<string, unknown>, date: string) => ({ date, ...data }),
   getRecordDocRef: (date: string) => `records/${date}`,

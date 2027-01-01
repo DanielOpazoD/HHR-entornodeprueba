@@ -16,14 +16,12 @@ import {
   patchDay,
   resetParityWorld,
 } from './dailyRecordWriteResultParity.test-support';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { server, type ServerAnswer } from './dailyRecordWriteResultParityServer.test-support';
 import { observePatchCase, type ParityCase } from './dailyRecordWriteResultParityView.test-support';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 
-vi.mock('@/services/repositories/repositoryConfig', async () =>
-  (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedRepositoryConfig()
-);
 vi.mock('@/services/storage/firestore/firestoreRecordWrites', async importOriginal =>
   (await import('./dailyRecordWriteResultParityServer.test-support')).scriptedFirestoreRecordWrites(
     importOriginal
@@ -134,7 +132,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
   // Disagree: «confirmed» for Rayen's history, not for the box, the timing or specialty.
   'solo en este equipo: no hay servidor configurado': {
     from: 'dailyRecordRemotePersistenceController.ts:405',
-    arrange: () => (server.enabled = false),
+    arrange: () => setFirestoreEnabled(false),
     expected: {
       vista: 'conserva la edición',
       cuadro: 'local',
@@ -460,7 +458,7 @@ export const DIRECT_SEND_CASES: Record<string, ParityCase> = {
     from: 'usePatchDailyRecordMutation.ts onSuccess (solo local)',
     patch: EVENT_PATCH,
     read: shownEvents,
-    arrange: () => (server.enabled = false),
+    arrange: () => setFirestoreEnabled(false),
     expected: {
       vista: 'conserva la edición',
       cuadro: 'local',
@@ -486,6 +484,7 @@ describe('write-result parity: a census edit sent directly', () => {
     await resetParityWorld();
   });
   afterEach(() => {
+    setFirestoreEnabled(true);
     cleanup();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();

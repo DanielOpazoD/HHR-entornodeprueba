@@ -5,13 +5,6 @@ vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   db: {},
 }));
 
-vi.mock('@/constants/firestorePaths', () => ({
-  getActiveHospitalId: vi.fn(() => 'hanga_roa'),
-  HOSPITAL_COLLECTIONS: {
-    PATIENTS: 'patients',
-  },
-}));
-
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db: unknown, path: string, id: string) => ({ __path: path, __id: id })),
   getDoc: vi.fn(),

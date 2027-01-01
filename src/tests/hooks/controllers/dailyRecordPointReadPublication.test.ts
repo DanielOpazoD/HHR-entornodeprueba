@@ -14,10 +14,6 @@ import {
 import { resetDailyRecordFreshnessGateForTests } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { clearPendingDailyRecordPatchesForTests } from '@/hooks/controllers/dailyRecordPendingPatchController';
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn(), recordError: vi.fn() },
-}));
-
 const date = '2026-10-29';
 const queryKey = getDailyRecordQueryKey(date);
 type Subscriber = Parameters<typeof createDailyRecordSubscription>[0]['subscribeDetailed'];

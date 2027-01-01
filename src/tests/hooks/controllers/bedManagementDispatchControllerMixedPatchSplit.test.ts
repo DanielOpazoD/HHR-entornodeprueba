@@ -8,10 +8,6 @@ import type { BedAction } from '@/hooks/contracts/bedManagementActionContracts';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
-
 const buildRecord = (): DailyRecord => ({
   date: '2026-03-06',
   beds: {

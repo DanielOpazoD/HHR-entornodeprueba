@@ -23,10 +23,6 @@ import {
   releaseConfirmedPendingDailyRecordPatches,
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
 
-vi.mock('@/services/repositories/dailyRecordOperationalTelemetry', () => ({
-  dailyRecordObservability: { recordEvent: vi.fn(), recordError: vi.fn() },
-}));
-
 const date = '2026-10-27';
 const cleanups: Array<() => void> = [];
 const setup = () => {

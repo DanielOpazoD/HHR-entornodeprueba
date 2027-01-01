@@ -25,9 +25,6 @@ import type { SyncTransportPort } from '@/services/storage/sync/syncQueuePorts';
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'hhrn_synthetic-a' }) },
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 
 const ownerA = 'user:hhrn_synthetic-a';
 const ownerB = 'user:hhrn_synthetic-b';

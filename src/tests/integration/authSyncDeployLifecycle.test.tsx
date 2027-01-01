@@ -15,11 +15,6 @@ import * as authUseCases from '@/application/auth/authSessionUseCases';
 import * as sessionScopedStorageService from '@/services/session/sessionScopedStorageService';
 import * as bootstrapAppRuntime from '@/app-shell/bootstrap/bootstrapAppRuntime';
 
-vi.mock('@/services/auth/authSession', () => ({
-  onAuthSessionStateChange: vi.fn(),
-  signOut: vi.fn(),
-}));
-
 vi.mock('@/services/auth/authFallback', () => ({
   hasActiveFirebaseSession: vi.fn(),
 }));

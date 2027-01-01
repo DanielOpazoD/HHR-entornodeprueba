@@ -26,7 +26,6 @@ vi.mock('@/services/user-profile/userSignatureService', async importOriginal => 
 vi.mock('@/services/pdf/pdfJsTextRuntime', () => ({
   loadPdfJsTextRuntime,
 }));
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 describe('PR 2 signature selection, PDF positioner, imaging marks & image utils', () => {
   const createObjectURL = vi.fn();

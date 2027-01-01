@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
@@ -13,11 +13,6 @@ import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSup
 
 const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
 const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
-
-vi.mock('@/utils/dateCoreUtils', async () => ({
-  ...(await vi.importActual('@/utils/dateCoreUtils')),
-  getTodayISO: () => '2025-12-27',
-}));
 
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
@@ -47,6 +42,14 @@ const createWrapper = () =>
       </RepositoryProvider>
     ),
   }).wrapper;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2025-12-27T18:00:00Z'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('definitive bed clear conflict retry', () => {
   beforeEach(() => {

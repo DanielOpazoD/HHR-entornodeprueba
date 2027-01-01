@@ -5,10 +5,6 @@ import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { SESSION_OWNER_KEY } from '@/services/session/sessionOwnerKey';
 
 vi.unmock('@/application/ports/dailyRecordPort');
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: () => false,
-  getFirestoreSyncState: () => ({ mode: 'disabled', reason: 'offline' }),
-}));
 const loading = vi.hoisted(() => ({ gate: Promise.resolve(), entered: () => {} }));
 vi.mock('@/services/runtime/createRecoverableRuntimeLoader', async original => {
   const actual =
@@ -44,6 +40,8 @@ beforeEach(async () => {
   local.clear();
   session.clear();
   const { setSessionGeneration } = await import('@/services/session/sessionStorageTransition');
+  const { setFirestoreEnabled } = await import('@/services/repositories/repositoryConfig');
+  setFirestoreEnabled(false);
   setSessionGeneration('synthetic-A');
   local.setItem(SESSION_OWNER_KEY, 'user:synthetic-A');
   await hospitalDB.open();
@@ -135,3 +133,8 @@ it.each([
     );
   }
 );
+
+afterEach(async () => {
+  const { setFirestoreEnabled } = await import('@/services/repositories/repositoryConfig');
+  setFirestoreEnabled(true);
+});

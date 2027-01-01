@@ -23,10 +23,6 @@ import {
 import { clearPendingDailyRecordPatchesForTests } from '@/hooks/controllers/dailyRecordPendingPatchController';
 import { resetDailyRecordFreshnessGateForTests } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: vi.fn(),
-}));
-
 const date = '2026-10-04';
 const record = (hour: string, pathology: string) =>
   DataFactory.createMockDailyRecord(date, {

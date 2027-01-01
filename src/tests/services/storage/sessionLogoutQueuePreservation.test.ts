@@ -16,9 +16,6 @@ import { requeueQuarantinedTask } from '@/services/storage/sync/dexieSyncQueueQu
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: vi.fn(),
-}));
 const owner = 'user:synthetic-doctor';
 const createTask = (opId: string, overrides: Partial<SyncTask> = {}): SyncTask => ({
   opId,

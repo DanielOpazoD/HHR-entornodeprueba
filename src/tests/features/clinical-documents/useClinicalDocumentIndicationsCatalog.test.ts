@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 import {
   addClinicalDocumentIndicationCatalogItem,
@@ -15,16 +15,7 @@ import {
   updateClinicalDocumentIndicationCatalogItem,
 } from '@/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService';
 import { useClinicalDocumentIndicationsCatalog } from '@/features/clinical-documents/hooks/useClinicalDocumentIndicationsCatalog';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock();
-});
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 vi.mock(
   '@/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService',
@@ -48,6 +39,10 @@ vi.mock(
   }
 );
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('useClinicalDocumentIndicationsCatalog', () => {
   const unsubscribe = vi.fn();
   const defaultCatalog = getDefaultClinicalDocumentIndicationsCatalog();
@@ -68,7 +63,7 @@ describe('useClinicalDocumentIndicationsCatalog', () => {
     vi.mocked(updateClinicalDocumentIndicationCatalogItem).mockResolvedValue(defaultCatalog);
     vi.mocked(deleteClinicalDocumentIndicationCatalogItem).mockResolvedValue(defaultCatalog);
     vi.mocked(replaceClinicalDocumentIndicationsCatalog).mockResolvedValue(defaultCatalog);
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
   });
 
   it('stays idle when the personal catalog is not active', () => {
@@ -104,7 +99,7 @@ describe('useClinicalDocumentIndicationsCatalog', () => {
   });
 
   it('delegates local fallback to the catalog subscription service when Firestore is disabled', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
 
     const { result } = renderHook(() =>
       useClinicalDocumentIndicationsCatalog({

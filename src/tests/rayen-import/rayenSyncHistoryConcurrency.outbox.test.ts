@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import 'fake-indexeddb/auto';
 import { act, renderHook } from '@testing-library/react';
@@ -11,11 +12,6 @@ import { queueDailyRecordSyncTaskWithLocalRecord } from '@/services/storage/sync
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { RayenSyncEvent } from '@/types/domain/rayenSync';
 import { MAX_RAYEN_SYNC_HISTORY } from '@/types/domain/rayenSync';
-
-vi.mock('@/services/repositories/repositoryConfig', async original => ({
-  ...(await original<typeof import('@/services/repositories/repositoryConfig')>()),
-  isFirestoreEnabled: () => false,
-}));
 
 const date = '2026-10-24';
 const event = (id: string, status: RayenSyncEvent['status'] = 'applied'): RayenSyncEvent => ({
@@ -55,6 +51,13 @@ beforeEach(async () => {
   Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
 });
 afterEach(() => vi.restoreAllMocks());
+
+beforeEach(() => {
+  setFirestoreEnabled(false);
+});
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
 
 describe('Rayen history rebase against the writer base', () => {
   for (const status of ['failed', 'complete', 'partial'] as const) {

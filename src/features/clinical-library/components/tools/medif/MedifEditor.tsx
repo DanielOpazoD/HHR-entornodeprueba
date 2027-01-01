@@ -9,12 +9,11 @@ import {
   setMedifFieldValue,
   type MedifValues,
 } from '../../../domain/medifDraft';
+import { isMedifFieldHidden, type MedifPreferences } from '../../../domain/medifPreferences';
 import {
-  isMedifFieldHidden,
   loadMedifPreferences,
   saveMedifPreferences,
-  type MedifPreferences,
-} from '../../../domain/medifPreferences';
+} from '../../../services/medifPreferencesStorage';
 import { ToolFrame } from '../ToolFrame';
 import { TOOL_INPUT_CLASS } from '../ToolField';
 import { ToolJsonFileInput } from '../ToolJsonFileInput';

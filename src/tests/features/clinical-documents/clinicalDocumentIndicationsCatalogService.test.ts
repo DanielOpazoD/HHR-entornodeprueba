@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 import {
   addClinicalDocumentIndicationCatalogItem,
@@ -14,11 +14,7 @@ import {
   subscribeToClinicalDocumentIndicationsCatalog,
   updateClinicalDocumentIndicationCatalogItem,
 } from '@/features/clinical-documents/services/clinicalDocumentIndicationsCatalogService';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
-
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 
 const repository = {
   getDoc: vi.fn(),
@@ -26,10 +22,14 @@ const repository = {
   subscribeDoc: vi.fn(),
 };
 
+afterEach(() => {
+  setFirestoreEnabled(true);
+});
+
 describe('clinicalDocumentIndicationsCatalogService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
   });
 
   it('starts every specialist with a General personal indications tab', () => {
@@ -305,7 +305,7 @@ describe('clinicalDocumentIndicationsCatalogService', () => {
   });
 
   it('keeps the public helpers scoped by uid instead of hospital specialty', async () => {
-    vi.mocked(isFirestoreEnabled).mockReturnValue(false);
+    setFirestoreEnabled(false);
 
     await createClinicalDocumentIndicationsCatalogTab({
       uid: 'specialist-uid',

@@ -23,10 +23,6 @@ vi.mock('@/features/laboratory/services/syslabExtensionBridge', () => ({
 }));
 
 // Mock the scoped logger to avoid console noise
-vi.mock('@/services/utils/loggerScope', async () => {
-  const { createLoggerScopeMock } = await import('@/tests/utils/loggerScopeMock');
-  return createLoggerScopeMock();
-});
 
 vi.mock('@/services/auth/authRequestHeaders', () => ({
   resolveCurrentUserAuthHeaders: vi.fn().mockResolvedValue({

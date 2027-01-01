@@ -8,8 +8,9 @@ vi.mock(
     listActiveClinicalDocumentTemplates: vi.fn(),
   })
 );
+import { setActiveHospitalId } from '@/constants/activeHospital';
 import { listActiveClinicalDocumentTemplates } from '@/features/clinical-documents/controllers/clinicalDocumentTemplateController';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { buildClinicalDocumentPrintHtml } from '@/features/clinical-documents/services/clinicalDocumentPrintHtmlBuilder';
@@ -56,14 +57,6 @@ const render = createAuthRender(
   () => createTestAuthValue(authState),
   createUIWrapper(createTestUIValue(notificationApi))
 );
-
-vi.mock('@/constants/firestorePaths', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/constants/firestorePaths')>();
-  return {
-    ...actual,
-    getActiveHospitalId: () => 'hhr',
-  };
-});
 
 vi.mock('@/features/clinical-documents/services/clinicalDocumentBrowserPrintService', () => ({
   openClinicalDocumentBrowserPrintPreview,
@@ -146,6 +139,13 @@ vi.mock('@/features/clinical-documents/services/clinicalDocumentUseCases', async
     executePersistClinicalDocumentDraft: vi.fn(),
     executeDeleteClinicalDocument: vi.fn(),
   };
+});
+
+beforeEach(() => {
+  setActiveHospitalId('hhr');
+});
+afterEach(() => {
+  setActiveHospitalId('hanga_roa');
 });
 
 describe('ClinicalDocumentsWorkspace behavior', () => {

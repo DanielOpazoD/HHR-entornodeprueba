@@ -41,7 +41,6 @@ vi.mock('@/features/census/components/patient-row/usePatientRowModel', async imp
     >();
   return { ...actual, usePatientRowModel: vi.fn(actual.usePatientRowModel) };
 });
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 
 const date = '2026-05-17';
 const rowBeds = BEDS.filter(bed => bed.id === 'R1' || bed.id === 'R2');

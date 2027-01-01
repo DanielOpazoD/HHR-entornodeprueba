@@ -9,10 +9,6 @@ import {
   runErrorServiceSinks,
 } from '@/services/utils/errorServiceSinks';
 
-vi.mock('@/services/admin/auditService', () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
   saveErrorLog: vi.fn().mockResolvedValue(undefined),
 }));

@@ -19,11 +19,6 @@ import type { AuthSessionState } from '@/types/authSessionTypes';
 
 const attemptNursingHandoffLogout = vi.hoisted(() => vi.fn(() => new Promise<boolean>(() => {})));
 
-vi.mock('@/services/auth/authSession', () => ({
-  onAuthSessionStateChange: vi.fn(),
-  signOut: vi.fn(),
-}));
-
 vi.mock('@/services/auth/authFallback', () => ({
   hasActiveFirebaseSession: vi.fn(),
 }));

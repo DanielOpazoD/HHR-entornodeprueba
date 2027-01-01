@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setActiveHospitalId } from '@/constants/activeHospital';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
 import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
@@ -26,10 +27,6 @@ const render = createAuthRender(
     role: 'nurse_hospital',
   })
 );
-
-vi.mock('@/constants/firestorePaths', () => ({
-  getActiveHospitalId: () => 'hanga-roa',
-}));
 
 vi.mock('@/features/wound-care/use-cases/woundCareUseCaseHelpers', async importOriginal => ({
   ...(await importOriginal<
@@ -114,6 +111,13 @@ const signedConsent: WoundCareConsent = {
   uploadedAt: '2026-04-01T09:05:00Z',
   uploadedBy: sampleActor,
 };
+
+beforeEach(() => {
+  setActiveHospitalId('hanga-roa');
+});
+afterEach(() => {
+  setActiveHospitalId('hanga_roa');
+});
 
 describe('WoundCareModal partial history read preservation', () => {
   beforeEach(() => {

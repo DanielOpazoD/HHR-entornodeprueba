@@ -5,7 +5,6 @@ import MyAccountModal from '@/components/layout/MyAccountModal';
 import { establishNursingSession } from '@/services/auth/nursingAccountService';
 import { userSignatureService } from '@/services/user-profile/userSignatureService';
 
-vi.mock('@/hooks/useScrollLock', () => ({ useScrollLock: () => {}, default: () => {} }));
 vi.mock('@/services/auth/nursingAccountService', () => ({
   establishNursingSession: vi.fn(),
   accountErrorMessage: () => 'No se pudo completar el cambio.',

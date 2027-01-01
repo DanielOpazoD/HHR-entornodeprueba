@@ -46,19 +46,8 @@ export const parseClinicalFormPreferences = (
   return { ...emptyClinicalFormPreferences(form), hidden: [...new Set(data.hidden as string[])] };
 };
 
-const key = (form: ClinicalFormDefinition) =>
+export const getClinicalFormPreferencesStorageKey = (form: ClinicalFormDefinition) =>
   `hhr:clinical-form-preferences:${form.id}:v${form.revision}`;
-
-export const loadClinicalFormPreferences = (
-  form: ClinicalFormDefinition
-): ClinicalFormPreferences => {
-  try {
-    const saved = localStorage.getItem(key(form));
-    return saved ? parseClinicalFormPreferences(saved, form) : emptyClinicalFormPreferences(form);
-  } catch {
-    return emptyClinicalFormPreferences(form);
-  }
-};
 
 export const serializeClinicalFormPreferences = (preferences: ClinicalFormPreferences): string =>
   JSON.stringify(
@@ -72,15 +61,3 @@ export const serializeClinicalFormPreferences = (preferences: ClinicalFormPrefer
     null,
     2
   );
-
-export const saveClinicalFormPreferences = (
-  form: ClinicalFormDefinition,
-  preferences: ClinicalFormPreferences
-): boolean => {
-  try {
-    localStorage.setItem(key(form), serializeClinicalFormPreferences(preferences));
-    return true;
-  } catch {
-    return false;
-  }
-};

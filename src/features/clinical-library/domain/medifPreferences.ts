@@ -83,56 +83,27 @@ export const importMedifPreferences = (json: string): MedifPreferences =>
 export const exportMedifPreferences = (preferences: MedifPreferences): string =>
   JSON.stringify(validateMedifPreferences(preferences), null, 2);
 
-const browserStorage = (): MedifPreferencesStorage | undefined => {
-  try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
-export const loadMedifPreferences = (
-  storage: MedifPreferencesStorage | undefined = browserStorage()
-): MedifPreferences => {
-  try {
-    const saved = storage?.getItem(MEDIF_PREFERENCES_STORAGE_KEY);
-    if (!saved) return defaultMedifPreferences();
-    const parsed = parseMedifPreferences(saved);
-    const preferences = validateMedifPreferences(parsed);
-    const version = (parsed as { version: number }).version;
-    if (version === 4) return preferences;
-    // Apply requested UI removals once; later visibility choices remain untouched.
-    const previousIds =
-      version === 1
-        ? [...MEDIF_DEFAULT_HIDDEN_SELECTION, ...preferences.hiddenFieldIds]
-        : preferences.hiddenFieldIds;
-    const migrated: MedifPreferences = {
-      version: 4,
-      hiddenFieldIds: normalizeHiddenFieldIds(
-        [...previousIds, 'p2_prognosis', 'p3_firma_medico_texto'].filter(
-          id => version >= 3 || (id !== 'p2_instrucciones_si' && id !== 'p2_instrucciones_no')
-        )
-      ),
-    };
-    saveMedifPreferences(migrated, storage);
-    return migrated;
-  } catch {
-    return defaultMedifPreferences();
-  }
-};
-
-/** Persist IDs only. False reports unavailable/quota-limited storage without losing session state. */
-export const saveMedifPreferences = (
-  preferences: MedifPreferences,
-  storage: MedifPreferencesStorage | undefined = browserStorage()
-): boolean => {
-  try {
-    if (!storage) return false;
-    storage.setItem(MEDIF_PREFERENCES_STORAGE_KEY, exportMedifPreferences(preferences));
-    return true;
-  } catch {
-    return false;
-  }
+export const migrateMedifPreferencesJson = (
+  saved: string
+): { preferences: MedifPreferences; migrated: boolean } => {
+  const parsed = parseMedifPreferences(saved);
+  const preferences = validateMedifPreferences(parsed);
+  const version = (parsed as { version: number }).version;
+  if (version === 4) return { preferences, migrated: false };
+  // Apply requested UI removals once; later visibility choices remain untouched.
+  const previousIds =
+    version === 1
+      ? [...MEDIF_DEFAULT_HIDDEN_SELECTION, ...preferences.hiddenFieldIds]
+      : preferences.hiddenFieldIds;
+  const migrated: MedifPreferences = {
+    version: 4,
+    hiddenFieldIds: normalizeHiddenFieldIds(
+      [...previousIds, 'p2_prognosis', 'p3_firma_medico_texto'].filter(
+        id => version >= 3 || (id !== 'p2_instrucciones_si' && id !== 'p2_instrucciones_no')
+      )
+    ),
+  };
+  return { preferences: migrated, migrated: true };
 };
 
 export const setMedifFieldHidden = (
