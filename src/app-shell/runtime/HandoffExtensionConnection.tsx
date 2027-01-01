@@ -108,7 +108,7 @@ export function HandoffExtensionConnection({ auth }: { auth: AuthContextType }) 
         {allowed && user && (
           <button
             type="button"
-            className="rounded-md bg-teal-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
             disabled={busy}
             onClick={() => void connect()}
           >

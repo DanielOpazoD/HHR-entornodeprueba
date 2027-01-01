@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { ExamRequestModalProps } from './ExamRequestModal';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 // A rejected lazy import is cached by React. A retry needs a fresh loader, not a page reload.
 const createRequest = () =>
@@ -13,7 +14,9 @@ export const LazyExamRequestModal = (props: ExamRequestModalProps) => {
   const notice = (failed: boolean) => (
     <div
       role={failed ? 'alert' : 'status'}
-      className="fixed bottom-5 left-1/2 z-50 flex max-w-[95vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-700 shadow-lg print:hidden"
+      // Un paso sobre la barra de selección de exámenes, que ocupa el mismo sitio.
+      style={{ zIndex: LAYER_Z_INDEX.pageNotice + 1 }}
+      className="fixed bottom-5 left-1/2 flex max-w-[95vw] -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-700 shadow-lg print:hidden"
     >
       {failed ? 'No se pudo abrir la solicitud de laboratorio.' : 'Abriendo laboratorio…'}
       {failed && (

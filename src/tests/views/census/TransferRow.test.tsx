@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { TransferRow } from '@/features/census/components/TransferRow';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 vi.mock('@/features/census/components/PatientHospitalizationReportsDialog', () => ({
   PatientHospitalizationReportsDialog: ({
@@ -36,9 +38,11 @@ vi.mock('@/features/clinical-documents', () => ({
 }));
 
 const downloadReport = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true, opened: true }));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
-}));
+const ui = createCensusTestUIValue();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 vi.mock('@/features/rayen-import/census-status', () => ({
   loadRayenHospitalizationBridge: vi.fn(async () => ({
     requestRayenStatisticalDischargeReport: downloadReport,

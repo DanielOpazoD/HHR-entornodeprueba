@@ -5,6 +5,7 @@ import {
   getModuleReloadReason,
   subscribeModuleRecovery,
 } from '@/services/runtime/moduleReloadRecovery';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export default function FunctionsRecoveryNotice() {
   const needsReload = useSyncExternalStore(subscribeModuleRecovery, getModuleReloadReason);
@@ -14,7 +15,9 @@ export default function FunctionsRecoveryNotice() {
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className="fixed inset-x-0 bottom-0 z-[100]"
+      // Pide recargar para no perder trabajo: debe verse y poder pulsarse sobre paneles y modales.
+      style={{ zIndex: LAYER_Z_INDEX.toast }}
+      className="fixed inset-x-0 bottom-0"
     >
       {needsReload ? <FunctionsRecoveryBanner warmFunctions={warmFunctions} /> : null}
     </aside>

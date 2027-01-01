@@ -9,6 +9,7 @@ import type { ConfirmOptions, Notification } from '@/context/uiContracts';
 import { ToastRenderer } from '@/context/ui/ToastRenderer';
 import { useDialogController } from '@/context/ui/useDialogController';
 import { useNotificationController } from '@/context/ui/useNotificationController';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import {
   SYNC_STALE_OCCUPANT_DISCARDED_EVENT,
   type SyncStaleOccupantDiscardedDetail,
@@ -173,7 +174,11 @@ export const UIProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
       {children}
 
       {/* Toast Container */}
-      <div className="pointer-events-none fixed inset-x-3 bottom-3 z-[9999] flex max-h-[calc(100dvh-24px)] flex-col gap-2 overflow-y-auto overscroll-contain p-1 no-print sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-80 sm:max-w-[calc(100vw-32px)]">
+      <div
+        data-testid="toast-container"
+        style={{ zIndex: LAYER_Z_INDEX.toast }}
+        className="pointer-events-none fixed inset-x-3 bottom-3 flex max-h-[calc(100dvh-24px)] flex-col gap-2 overflow-y-auto overscroll-contain p-1 no-print sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-80 sm:max-w-[calc(100vw-32px)]"
+      >
         {notifications.map(notification => (
           <ToastRenderer
             key={notification.id}

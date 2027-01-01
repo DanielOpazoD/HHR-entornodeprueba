@@ -119,7 +119,7 @@ export const ClinicalDocumentPopoverActions: React.FC<{
       type="button"
       onClick={onInsert}
       disabled={insertDisabled}
-      className="flex-1 rounded-md bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-50 transition-colors"
+      className="flex-1 rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50 transition-colors"
     >
       Insertar
     </button>

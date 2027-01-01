@@ -230,20 +230,24 @@ export const useCudyrReport = (
             continue;
           }
 
-          if (incomplete) {
-            if (scope) {
+          const stillStale = revisionMismatch && attempt === 1;
+          if (incomplete || stillStale) {
+            if (scope && incomplete) {
               for (const m of monthsSpannedByRange(from, currentTo)) store.invalidateMonth(m);
             }
             const fallback = fallbackForDesiredRange();
-            setData(
-              fallback
-                ? markDatasetInvalidated(fallback)
-                : targetFitsResult
-                  ? sliceCudyrReportDataset(result, target.from, target.to)
-                  : result
-            );
+            const unverifiedBase = fallback
+              ? fallback
+              : targetFitsResult
+                ? sliceCudyrReportDataset(result, target.from, target.to)
+                : result;
+            setData(markDatasetInvalidated(unverifiedBase));
             setError(
-              fallback ? INCOMPLETE_WITH_FALLBACK_ERROR : result.issues[0] || INCOMPLETE_ERROR
+              stillStale
+                ? 'El censo de este día aún tiene cambios pendientes de sincronizar en Firebase. Vuelva a consultar antes de exportar.'
+                : fallback
+                  ? INCOMPLETE_WITH_FALLBACK_ERROR
+                  : result.issues[0] || INCOMPLETE_ERROR
             );
             recordCudyrOperation('cudyr_report_read', startedAt, 'failed');
             return;

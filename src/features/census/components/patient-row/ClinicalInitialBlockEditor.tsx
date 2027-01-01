@@ -29,6 +29,7 @@ import {
   isKnownSpecialtyOption,
   type ClinicalInitialBlockDraft,
 } from '@/features/census/controllers/clinicalInitialBlockEditorController';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 interface ClinicalInitialBlockEditorProps {
   data: PatientData;
   currentDateString?: string;
@@ -201,8 +202,8 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
       role="dialog"
       aria-modal="false"
       aria-label={triggerLabel}
-      className="fixed z-[120] max-h-[calc(100dvh-16px)] w-96 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
-      style={{ top: position.top, left: position.left }}
+      className="fixed max-h-[calc(100dvh-16px)] w-96 max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xl"
+      style={{ top: position.top, left: position.left, zIndex: LAYER_Z_INDEX.pagePopover }}
       data-testid={`clinical-block-editor-${data.bedId}`}
       onKeyDown={event => {
         // ESC cierra; Enter sin Shift guarda desde el campo de texto — así Enter sobre
@@ -456,7 +457,7 @@ const ClinicalInitialBlockPopover: React.FC<ClinicalInitialBlockPopoverProps> = 
             <button
               type="button"
               data-testid={`clinical-block-save-${data.bedId}`}
-              className="inline-flex items-center gap-1 rounded border border-teal-600 bg-teal-600 px-2 py-1 text-[12px] font-semibold text-white hover:bg-teal-700"
+              className="inline-flex items-center gap-1 rounded border border-primary bg-primary px-2 py-1 text-[12px] font-semibold text-white hover:bg-primary-hover"
               disabled={saveState.isSaving || cannotSave}
               onClick={() => void saveDraft()}
             >

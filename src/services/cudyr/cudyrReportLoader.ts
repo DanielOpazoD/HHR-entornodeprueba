@@ -128,6 +128,7 @@ export const loadCudyrReport = async (
     resolveCudyrPendingStatus(last).phase === 'overdue'
   ) {
     const legacyCache = cudyrReportCache(loadCudyrReport, scope, Boolean(scope));
+    const startedEpoch = scope ? legacyCache.epochFor(month) : undefined;
     const cached = scope ? legacyCache.get(from, last) : undefined;
     let reply;
     try {
@@ -154,8 +155,21 @@ export const loadCudyrReport = async (
       }
       check();
       if (saved) {
-        legacyCache.put(saved);
-        return sliceCudyrReportDataset(saved, from, to);
+        const sliced = sliceCudyrReportDataset(saved, from, to);
+        if (scope && !legacyCache.put(saved, startedEpoch)) {
+          return {
+            ...sliced,
+            officialSnapshot: undefined,
+            readIncomplete: true,
+            issues: [
+              ...new Set([
+                ...sliced.issues,
+                'El estado del mes cambió durante la consulta; vuelva a consultar.',
+              ]),
+            ],
+          };
+        }
+        return sliced;
       }
     }
   }

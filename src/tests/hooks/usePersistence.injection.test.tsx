@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import {
+  defaultDailyRecordReadPort,
+  defaultDailyRecordWritePort,
+} from '@/application/ports/dailyRecordPort';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { usePersistence } from '@/hooks/usePersistence';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { recordOperationalOutcome } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 import { recordOperationalTelemetry } from '@/services/observability/operationalTelemetryRecorder';
 
@@ -11,17 +18,8 @@ const mocks = vi.hoisted(() => ({
     initializeDay: vi.fn(),
     delete: vi.fn(),
   },
-  defaultRead: vi.fn(),
-  defaultDelete: vi.fn(),
   audit: vi.fn(),
   notify: vi.fn(),
-}));
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({ dailyRecord: mocks.repository }),
-}));
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: { getForDateWithMeta: mocks.defaultRead },
-  defaultDailyRecordWritePort: { delete: mocks.defaultDelete },
 }));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ success: mocks.notify, warning: mocks.notify, error: mocks.notify }),
@@ -52,12 +50,20 @@ beforeEach(() => {
   mocks.repository.initializeDay.mockResolvedValue({ date: '2026-07-17', beds: {} });
   mocks.audit.mockResolvedValue({ status: 'success', data: null, issues: [] });
 });
+const repositories = createRepositoryContainer({
+  dailyRecord: { ...buildMockDailyRecordRepository(), ...mocks.repository },
+});
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+);
 const setup = () =>
-  renderHook(() =>
-    usePersistence({
-      currentDateString: '2026-07-17',
-      setRecord: vi.fn(),
-    })
+  renderHook(
+    () =>
+      usePersistence({
+        currentDateString: '2026-07-17',
+        setRecord: vi.fn(),
+      }),
+    { wrapper }
   );
 
 it.each(['2026-07-16', '2026-07-15'])(
@@ -73,7 +79,7 @@ it.each(['2026-07-16', '2026-07-15'])(
     expect(mocks.repository.getForDateWithMeta).toHaveBeenCalledTimes(1);
     expect(mocks.repository.getForDateWithMeta).toHaveBeenCalledWith(source, true);
     expect(mocks.repository.initializeDay).toHaveBeenCalledWith('2026-07-17', source);
-    expect(mocks.defaultRead).not.toHaveBeenCalled();
+    expect(defaultDailyRecordReadPort.getForDateWithMeta).not.toHaveBeenCalled();
   }
 );
 it('deletes through the injected repository only after successful audit', async () => {
@@ -85,7 +91,7 @@ it('deletes through the injected repository only after successful audit', async 
   expect(mocks.audit.mock.invocationCallOrder[0]).toBeLessThan(
     mocks.repository.delete.mock.invocationCallOrder[0]
   );
-  expect(mocks.defaultDelete).not.toHaveBeenCalled();
+  expect(defaultDailyRecordWritePort.delete).not.toHaveBeenCalled();
 });
 it('keeps the audit failure closed for the injected repository', async () => {
   mocks.audit.mockResolvedValue({ status: 'failed', issues: [] });
@@ -94,7 +100,7 @@ it('keeps the audit failure closed for the injected repository', async () => {
     await result.current.resetDay();
   });
   expect(mocks.repository.delete).not.toHaveBeenCalled();
-  expect(mocks.defaultDelete).not.toHaveBeenCalled();
+  expect(defaultDailyRecordWritePort.delete).not.toHaveBeenCalled();
 });
 
 it('emits only one failed operational telemetry event when day initialization fails', async () => {

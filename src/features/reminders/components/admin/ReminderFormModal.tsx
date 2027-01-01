@@ -10,6 +10,12 @@ import {
   REMINDER_TYPE_LABELS,
   DEFAULT_REMINDER_TARGET_ROLES,
 } from '@/features/reminders/domain/reminderUiOptions';
+import {
+  REMINDER_INDEFINITE_END_DATE,
+  isIndefiniteReminder,
+} from '@/features/reminders/domain/reminderValidity';
+import { ReminderTabsEditor } from '@/features/reminders/components/admin/ReminderTabsEditor';
+import type { ReminderTabImageChange } from '@/features/reminders/controllers/reminderAdminSaveController';
 import type { ReminderAdminSubmission } from '@/features/reminders/hooks/useReminderAdmin';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
@@ -18,6 +24,13 @@ const buildInitialDraft = (reminder?: Reminder | null): ReminderDraftInput => ({
   title: reminder?.title ?? '',
   message: reminder?.message ?? '',
   imageUrl: reminder?.imageUrl ?? '',
+  mainTabLabel: reminder?.mainTabLabel ?? '',
+  tabs: (reminder?.tabs ?? []).map(tab => ({
+    id: tab.id,
+    title: tab.title,
+    message: tab.message,
+    imageUrl: tab.imageUrl,
+  })),
   type: reminder?.type ?? 'info',
   targetRoles: reminder?.targetRoles ?? [...DEFAULT_REMINDER_TARGET_ROLES],
   targetShifts: reminder?.targetShifts ?? ['day', 'night'],
@@ -45,12 +58,16 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
   const [draft, setDraft] = React.useState<ReminderDraftInput>(() => buildInitialDraft(reminder));
   const [imageFile, setImageFile] = React.useState<File | null>(null);
   const [removeImage, setRemoveImage] = React.useState(false);
+  const [tabImages, setTabImages] = React.useState<Record<string, ReminderTabImageChange>>({});
   const [previewImageUrl, setPreviewImageUrl] = React.useState<string>('');
+  const endDateFieldId = React.useId();
+  const isIndefinite = isIndefiniteReminder(draft.endDate);
 
   if (useChangedOnRender([reminder])) {
     setDraft(buildInitialDraft(reminder));
     setImageFile(null);
     setRemoveImage(false);
+    setTabImages({});
     setPreviewImageUrl(reminder?.imageUrl ?? '');
   }
 
@@ -72,12 +89,25 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
     }));
   };
 
+  const toggleIndefinite = (indefinite: boolean) => {
+    const today = getTodayISO();
+    setDraft(previous => ({
+      ...previous,
+      endDate: indefinite
+        ? REMINDER_INDEFINITE_END_DATE
+        : previous.startDate > today
+          ? previous.startDate
+          : today,
+    }));
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const saved = await onSubmit({ draft, imageFile, removeImage });
+    const saved = await onSubmit({ draft, imageFile, removeImage, tabImages });
     if (saved) {
       setImageFile(null);
       setRemoveImage(false);
+      setTabImages({});
     }
   };
 
@@ -182,12 +212,27 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600">
-              Vigencia hasta
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor={endDateFieldId}
+                className="block text-xs font-semibold text-slate-600"
+              >
+                Vigencia hasta
+              </label>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={isIndefinite}
+                  onChange={event => toggleIndefinite(event.target.checked)}
+                />
+                Vigencia indefinida
+              </label>
+            </div>
             <input
+              id={endDateFieldId}
               type="date"
-              value={draft.endDate}
+              value={isIndefinite ? '' : draft.endDate}
+              disabled={isIndefinite}
               onChange={event =>
                 setDraft(previous => ({ ...previous, endDate: event.target.value }))
               }
@@ -264,10 +309,23 @@ export const ReminderFormModal: React.FC<ReminderFormModalProps> = ({
             <img
               src={previewImageUrl}
               alt="Vista previa del aviso"
-              className="h-44 w-full rounded-lg object-cover"
+              className="max-h-44 w-full rounded-lg border border-slate-100 bg-white object-contain"
             />
           )}
         </section>
+
+        <ReminderTabsEditor
+          tabs={draft.tabs ?? []}
+          mainTabLabel={draft.mainTabLabel ?? ''}
+          tabImages={tabImages}
+          onTabsChange={tabs => setDraft(previous => ({ ...previous, tabs }))}
+          onMainTabLabelChange={mainTabLabel =>
+            setDraft(previous => ({ ...previous, mainTabLabel }))
+          }
+          onTabImageChange={(tabId, change) =>
+            setTabImages(previous => ({ ...previous, [tabId]: change }))
+          }
+        />
 
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <input

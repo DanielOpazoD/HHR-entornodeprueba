@@ -16,6 +16,7 @@ import {
   PANEL_TITLE_CLASS,
 } from '@/components/ui/base/panelStyles';
 import { useBaseModalLifecycle } from '@/hooks/useBaseModalLifecycle';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '5xl' | 'full';
 
@@ -60,7 +61,7 @@ export interface BaseModalProps {
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   headerActions?: React.ReactNode;
   bodyClassName?: string;
-  /** Raise a modal opened over a drawer without changing the default modal stack. */
+  /** Capa del velo; por defecto `LAYER_Z_INDEX.modal`, sobre paneles laterales y desplegables de página. */
   backdropZIndex?: number;
   scrollableBody?: boolean;
   /** Keeps dialog DOM mounted while hiding backdrop/surface and releasing scroll/focus lock. */
@@ -182,7 +183,7 @@ export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
   printable,
   scrollableBody,
   hidden = false,
-  zIndex,
+  zIndex = LAYER_Z_INDEX.modal,
   onClick,
   children,
 }) => (
@@ -191,7 +192,7 @@ export const BaseModalBackdrop: React.FC<BaseModalBackdropProps> = ({
     hidden={hidden}
     inert={hidden || undefined}
     className={clsx(
-      'fixed inset-0 bg-slate-900/30 z-[100] backdrop-blur-[2px] animate-fade-in',
+      'fixed inset-0 bg-slate-900/30 backdrop-blur-[2px] animate-fade-in',
       hidden
         ? 'hidden'
         : scrollableBody

@@ -13,7 +13,10 @@ import { NavbarTabs } from './NavbarTabs';
 import { UserMenu } from './UserMenu';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
-import { getVisibleAppModules } from '@/shared/access/operationalAccessPolicy';
+import {
+  canUsePersonalSignature,
+  getVisibleAppModules,
+} from '@/shared/access/operationalAccessPolicy';
 import { useUserAvatarProfile } from '@/hooks/useUserAvatarProfile';
 import { useOnlineStartupReady } from '@/hooks/useDeferredStartupReady';
 import { usePostRemoteStartupReady } from '@/context/PostRemoteStartupContext';
@@ -22,6 +25,7 @@ import { useNotification } from '@/context/UIContext';
 import { ModuleType } from '@/constants/navigationConfig';
 import { MoaHelpButton } from './navbar/MoaHelpButton';
 import type { UserAvatarActions } from './UserAvatarPanel';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 type ViewMode = 'REGISTER' | 'ANALYTICS';
 
@@ -146,8 +150,8 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
     <nav
       data-app-top-bar
       aria-label="Navegación principal HHR"
-      className="hhr-navbar text-white sticky top-0 z-[60] print:hidden flex items-center border-b border-white/10"
-      style={{ transform: 'translateZ(0)' }}
+      className="hhr-navbar text-white sticky top-0 print:hidden flex items-center border-b border-white/10"
+      style={{ transform: 'translateZ(0)', zIndex: LAYER_Z_INDEX.navbar }}
     >
       <div className="hhr-navbar-inner w-full mx-auto px-3 sm:px-5 flex flex-nowrap min-w-0 gap-2 sm:gap-4 justify-between items-center">
         {/* Brand Home Button */}
@@ -199,7 +203,9 @@ export const Navbar: React.FC<NavbarProps> = React.memo(function Navbar({
               avatarUrl={avatarUrl}
               avatarActions={avatarActions}
               signatureUid={
-                currentUser?.uid && currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID
+                currentUser?.uid &&
+                currentUser.uid !== BOOTSTRAP_PLACEHOLDER_UID &&
+                canUsePersonalSignature(role)
                   ? currentUser.uid
                   : undefined
               }

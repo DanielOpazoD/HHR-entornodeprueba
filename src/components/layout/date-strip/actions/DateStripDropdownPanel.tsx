@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { usePortalPopoverRuntime } from '@/hooks/usePortalPopoverRuntime';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 interface DateStripDropdownPanelProps {
   title: string;
@@ -74,9 +75,9 @@ export const DateStripDropdownPanel: React.FC<DateStripDropdownPanelProps> = ({
       role="group"
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
-      style={position}
+      style={{ ...position, zIndex: LAYER_Z_INDEX.pagePopover }}
       className={clsx(
-        'fixed z-[80] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-xl print:hidden',
+        'fixed max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-xl print:hidden',
         widthClassName
       )}
       onKeyDown={event => {

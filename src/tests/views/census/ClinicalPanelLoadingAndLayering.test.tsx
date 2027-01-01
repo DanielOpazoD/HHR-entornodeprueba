@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { ClinicalPanelDrawer } from '@/features/census/components/patient-row/ClinicalPanelDrawer';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: vi.fn(), error: vi.fn() }),
-}));
+const ui = createCensusTestUIValue();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 vi.mock('@/features/census/components/patient-row/useClinicalPanelSnapshot', () => ({
   useClinicalPanelSnapshot: () => ({

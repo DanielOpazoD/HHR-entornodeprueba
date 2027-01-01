@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BedDouble, Hospital, Siren, Stethoscope, type LucideIcon } from 'lucide-react';
 import { useAnchoredRadialRing } from '@/components/shared/useAnchoredRadialRing';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 /** Eloísa's own pages, opened from the mark in the census toolbar. */
 
@@ -162,15 +163,22 @@ const EloisaLinksRing: React.FC<EloisaLinksRingProps> = ({ anchor, onClose }) =>
 
   return createPortal(
     <div className="print:hidden" onKeyDown={handleKeyDown}>
-      <div aria-hidden="true" className="fixed inset-0 z-[60]" onClick={onClose} />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0"
+        style={{ zIndex: LAYER_Z_INDEX.pagePopover }}
+        onClick={onClose}
+      />
       <div
         ref={menuRef}
         role="menu"
         tabIndex={-1}
         aria-label="Accesos a Eloísa"
         data-testid="eloisa-links-menu"
-        className="pointer-events-none fixed z-[61] outline-none"
+        className="pointer-events-none fixed outline-none"
         style={{
+          // Un paso sobre su velo transparente, que cierra el anillo al pulsar fuera.
+          zIndex: LAYER_Z_INDEX.pagePopover + 1,
           left: center.x - RING_RADIUS,
           top: center.y - RING_RADIUS,
           width: RING_RADIUS * 2,

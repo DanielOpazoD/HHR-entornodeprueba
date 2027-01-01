@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PatientRow } from '@/features/census/components/PatientRow';
 import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DailyRecordProvider } from '@/context/DailyRecordContext';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { BEDS } from '@/constants/beds';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import {
@@ -15,31 +16,22 @@ import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus } from '@/types/domain/patientClassification';
 import { applyPatches } from '@/utils/patchUtils';
 import { DataFactory } from '../factories/DataFactory';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { render } from './setup';
 
-const { ports } = vi.hoisted(() => ({
-  ports: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    getAuthoritativeForDate: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    updatePartial: vi.fn(),
-    save: vi.fn(),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    delete: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: ports,
-  defaultDailyRecordWritePort: {
-    updatePartial: ports.updatePartial,
-    save: ports.save,
-    delete: ports.delete,
-  },
-  defaultDailyRecordRepositoryPort: ports,
-}));
+const ports = {
+  ...buildMockDailyRecordRepository(),
+  getForDate: vi.fn(),
+  getForDateWithMeta: vi.fn(),
+  getAuthoritativeForDate: vi.fn(),
+  getPreviousDayWithMeta: vi.fn(),
+  updatePartial: vi.fn(),
+  save: vi.fn(),
+  subscribeDetailed: vi.fn(() => vi.fn()),
+  delete: vi.fn(),
+  copyPatientToDateDetailed: vi.fn(),
+};
+const repositories = createRepositoryContainer({ dailyRecord: ports });
 
 // The real row, counted: each call is one render of that bed's row.
 vi.mock('@/features/census/components/patient-row/usePatientRowModel', async importOriginal => {
@@ -130,7 +122,11 @@ describe('editing one census bed', () => {
       remoteLastUpdated: stored.lastUpdated,
     });
 
-    render(<Census />);
+    render(
+      <RepositoryProvider value={repositories}>
+        <Census />
+      </RepositoryProvider>
+    );
     const rowOf = async (bedId: string) =>
       (await screen.findAllByTestId('patient-row')).find(row => row.dataset.bedId === bedId)!;
     const r1 = await rowOf('R1');

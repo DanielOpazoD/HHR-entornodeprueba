@@ -334,16 +334,15 @@ export const applyLocalPendingCudyrOverlay = (
       else unmatchedMonthWide = true;
       continue;
     }
-    const found = dataset.rows.some(
-      row =>
-        row.clinicalEpisodeId === item.clinicalEpisodeId &&
-        (relevantDates.includes(row.date) ||
-          (Boolean(item.contextUnknownBefore) && row.date <= item.contextUnknownBefore!))
-    );
-    if (!found) {
-      unmatchedInRange = true;
-      if (relevantDates.length) relevantDates.forEach(d => unmatchedDates.add(d));
-      else unmatchedMonthWide = true;
+    // Check each explicitly queued date individually so a match on day D never hides missing day D+1.
+    for (const date of relevantDates) {
+      const foundOnDate = dataset.rows.some(
+        row => row.clinicalEpisodeId === item.clinicalEpisodeId && row.date === date
+      );
+      if (!foundOnDate) {
+        unmatchedInRange = true;
+        unmatchedDates.add(date);
+      }
     }
   }
 

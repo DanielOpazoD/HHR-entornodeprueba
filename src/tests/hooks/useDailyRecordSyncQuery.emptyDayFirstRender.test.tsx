@@ -4,6 +4,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import type { subscribeToRecord } from '@/services/storage/firestore/firestoreRecordQueries';
 import { createNotFoundDailyRecordReadResult } from '@/services/repositories/dailyRecordReadResultController';
@@ -21,10 +22,6 @@ import { DataFactory } from '@/tests/factories/DataFactory';
 // listener, the local database and the server read are synthetic.
 vi.unmock('@/application/ports/dailyRecordPort');
 const mocks = vi.hoisted(() => ({ subscribe: vi.fn(), getLocal: vi.fn(async () => null) }));
-let repository: DailyRecordRepositoryPort;
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: () => ({ dailyRecord: repository }),
-}));
 vi.mock('@/context/UIContext', () => ({
   useNotification: () => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
@@ -105,7 +102,7 @@ const openDay = async (
   });
   const port = (await import('@/application/ports/dailyRecordPort'))
     .defaultDailyRecordRepositoryPort;
-  repository = {
+  const repository = {
     ...port,
     getForDateWithMeta: vi.fn(async (_date: string, syncFromRemote?: boolean) =>
       syncFromRemote !== false
@@ -115,13 +112,16 @@ const openDay = async (
           : createNotFoundDailyRecordReadResult(date, 'not_requested')
     ),
   } as DailyRecordRepositoryPort;
+  const repositories = createRepositoryContainer({ dailyRecord: repository });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
   await seed?.(client);
   const renders: Array<{ bootstrapPhase: string; syncStatus: string }> = [];
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <RepositoryProvider value={repositories}>{children}</RepositoryProvider>
+    </QueryClientProvider>
   );
   const view = renderHook(
     () => {

@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import { FileClock } from 'lucide-react';
 import { BaseModal } from '@/components/shared/BaseModal';
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import {
   createRecoverablePanel,
   PanelModuleRetry,
@@ -27,7 +26,6 @@ const ReportsImportFallback: React.FC<{
     icon={<FileClock size={18} />}
     size="lg"
     dataTestId="reports-module-loading"
-    backdropZIndex={LAYER_Z_INDEX.modal}
     bodyClassName="p-0"
   >
     <div className="border-b border-slate-100 px-5 py-3">

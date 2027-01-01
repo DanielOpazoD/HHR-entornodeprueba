@@ -17,6 +17,7 @@ import { recordOperationalTelemetry } from '@/services/observability/operational
 import { buildConfirmedBedOccupantIdentity } from '@/hooks/controllers/intentionalBedClearController';
 import { isClinicalAuthorityCallablePatchPath } from '@/services/storage/dailyRecordAuthorityContract';
 import { resolveSpecialtyEdit } from '@/hooks/controllers/bedManagementSpecialtyIntentController';
+import { dailyRecordWrite } from '@/application/shared/dailyRecordWriteIntents';
 import { processFieldValue } from './patientFieldValidation';
 
 export interface BedManagementValidationPort {
@@ -271,17 +272,12 @@ export const executeBedManagementAction = async ({
     if (!session.isCurrent()) return false;
     try {
       if (validatedAction.type === 'CONFIRM_UPC_ROUND') {
-        await patchRecord(patch, {
-          consistency: 'remote_confirmed',
-          requireAtomicCas: true,
-          baseRecord: currentRecord,
-        });
+        await patchRecord(patch, dailyRecordWrite.signedRevision(currentRecord));
       } else if (validatedAction.type === 'CLEAR_PATIENT') {
         const currentBed = currentRecord.beds[validatedAction.bedId]!;
-        await patchRecord(patch, {
-          consistency: 'remote_confirmed',
-          optimisticRemoteConfirmed: true,
-          intentionalBedClear: {
+        await patchRecord(
+          patch,
+          dailyRecordWrite.bedClear({
             bedId: validatedAction.bedId,
             confirmedLastUpdated: validatedAction.confirmedLastUpdated ?? currentRecord.lastUpdated,
             confirmedOccupant:
@@ -289,8 +285,8 @@ export const executeBedManagementAction = async ({
             ...(validatedAction.confirmedAssociatedCrib !== undefined
               ? { confirmedAssociatedCrib: validatedAction.confirmedAssociatedCrib }
               : {}),
-          },
-        });
+          })
+        );
       } else if (validatedAction.type === 'REMOVE_CLINICAL_CRIB') {
         if (!validatedAction.confirmedLastUpdated || !validatedAction.confirmedOccupant) {
           return false;
@@ -299,30 +295,28 @@ export const executeBedManagementAction = async ({
         if (!confirmedCrib) {
           return false;
         }
-        await patchRecord(patch, {
-          consistency: 'remote_confirmed',
-          optimisticRemoteConfirmed: true,
-          intentionalBedClear: {
+        await patchRecord(
+          patch,
+          dailyRecordWrite.bedClear({
             bedId: validatedAction.bedId,
             target: 'clinicalCrib',
             confirmedLastUpdated: validatedAction.confirmedLastUpdated,
             confirmedOccupant: validatedAction.confirmedOccupant,
-          },
-        });
+          })
+        );
       } else if (validatedAction.type === 'CREATE_CLINICAL_CRIB') {
         // Reflect the reversible row immediately, while remote authority remains the only durable
         // source and a rejection restores the previous census.
-        await patchRecord(patch, {
-          consistency: 'remote_confirmed',
-          optimisticRemoteConfirmed: true,
-          clinicalCribCreate: {
+        await patchRecord(
+          patch,
+          dailyRecordWrite.cribCreate({
             bedId: validatedAction.bedId,
             confirmedLastUpdated: currentRecord.lastUpdated,
             confirmedParent: buildConfirmedBedOccupantIdentity(
               currentRecord.beds[validatedAction.bedId]!
             ),
-          },
-        });
+          })
+        );
       } else {
         const signedReview =
           'fields' in validatedAction && validatedAction.fields.upcChecklist?.evaluatedForDate;
@@ -338,11 +332,12 @@ export const executeBedManagementAction = async ({
           if (!session.isCurrent()) return false;
           await patchRecord(mixedSplit.clinical);
         } else if (signedReview || specialtyIntent) {
-          await patchRecord(patch, {
-            consistency: 'remote_confirmed',
-            requireAtomicCas: true,
-            ...(specialtyIntent ? { specialtyIntent } : {}),
-          });
+          await patchRecord(
+            patch,
+            specialtyIntent
+              ? dailyRecordWrite.specialtyDecision(specialtyIntent)
+              : dailyRecordWrite.signedRevision()
+          );
         } else {
           await patchRecord(patch);
         }

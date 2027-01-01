@@ -27,6 +27,7 @@ export const readCudyrMonthProjection = (
     month: string;
     detail?: 'control';
     knownRevision?: number;
+    knownDays?: Record<string, number>;
     knownOfficialVersion?: string;
   },
   guard: AuthoringSessionGuard,
@@ -39,6 +40,9 @@ export const readCudyrMonthProjection = (
       month: params.month,
       detail: 'control',
       ...(params.knownRevision !== undefined ? { knownRevision: params.knownRevision } : {}),
+      ...(params.knownDays && Object.keys(params.knownDays).length > 0
+        ? { knownDays: params.knownDays }
+        : {}),
       ...(params.knownOfficialVersion ? { knownOfficialVersion: params.knownOfficialVersion } : {}),
     },
     guard,

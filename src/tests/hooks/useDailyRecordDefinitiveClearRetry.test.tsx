@@ -1,35 +1,22 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { ConcurrencyError } from '@/services/storage/firestore/firestoreWriteSupport';
 
-const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
-  const { buildMockDailyRecordRepository } =
-    await import('@/tests/factories/dailyRecordRepositoryMock');
-  return vi.mocked(buildMockDailyRecordRepository());
-});
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2025-12-27',
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: mockDailyRecordRepositoryPort }),
 }));
 
 vi.mock('@/context/VersionContext', () => ({
@@ -53,8 +40,13 @@ const mockRecord: DailyRecord = DataFactory.createMockDailyRecord(mockDate, {
 });
 
 const createWrapper = () =>
-  createQueryClientTestWrapper({ wrapChildren: children => <UIProvider>{children}</UIProvider> })
-    .wrapper;
+  createQueryClientTestWrapper({
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
+  }).wrapper;
 
 describe('definitive bed clear conflict retry', () => {
   beforeEach(() => {
@@ -102,10 +94,10 @@ describe('definitive bed clear conflict retry', () => {
       },
     });
     let remotelyVisibleRecord = occupiedRecord;
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(async () =>
       createDailyRecordReadResult(mockDate, remotelyVisibleRecord, 'indexeddb')
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial)
+    mockDailyRecordRepositoryPort.updatePartial
       .mockRejectedValueOnce(new ConcurrencyError('remote changed'))
       .mockImplementationOnce(async () => {
         remotelyVisibleRecord = clearedRecord;
@@ -144,9 +136,9 @@ describe('definitive bed clear conflict retry', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(2);
-    expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenLastCalledWith(
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledTimes(2);
+    expect(mockDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenLastCalledWith(
       mockDate,
       expect.objectContaining({ 'beds.R1': expect.any(Object) }),
       expect.objectContaining({
@@ -185,7 +177,7 @@ describe('definitive bed clear conflict retry', () => {
       },
     });
     let remotelyVisibleRecord = occupiedRecord;
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(async () =>
       createDailyRecordReadResult(mockDate, remotelyVisibleRecord, 'indexeddb')
     );
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
@@ -214,8 +206,8 @@ describe('definitive bed clear conflict retry', () => {
         );
       })
     ).rejects.toThrow('La cama cambió desde que se confirmó la limpieza');
-    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
-    expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
+    expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
   });
 
   it('does not retry when a crib was added after the parent-bed clear was confirmed', async () => {
@@ -244,7 +236,7 @@ describe('definitive bed clear conflict retry', () => {
       },
     });
     let remotelyVisibleRecord = occupiedRecord;
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(async () =>
       createDailyRecordReadResult(mockDate, remotelyVisibleRecord, 'indexeddb')
     );
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
@@ -274,7 +266,7 @@ describe('definitive bed clear conflict retry', () => {
         );
       })
     ).rejects.toThrow('La cama cambió desde que se confirmó la limpieza');
-    expect(defaultDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
-    expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
+    expect(mockDailyRecordRepositoryPort.updatePartial).not.toHaveBeenCalled();
+    expect(mockDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledWith(mockDate);
   });
 });

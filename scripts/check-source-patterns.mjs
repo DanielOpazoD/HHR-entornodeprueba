@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 
 // Text rules over src/ (plus functions/lib/ & rules/ where needed) that complement ESLint,
-// alongside the AST empty-on-failure-reads dataflow guard.
+// alongside the AST empty-on-failure-reads dataflow guard and the own-module mock ceiling.
 // Standard syntax/import/console/dialog/marker rules live in eslint.config.js.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDirectCliEntry } from './lib/cliEntry.mjs';
 import { checkEmptyOnFailureReads } from './lib/emptyOnFailureReads.mjs';
+import {
+  LOWER_FLAG,
+  checkOwnModuleMockCeiling,
+  lowerOwnModuleMockCeiling,
+} from './lib/ownModuleMockCeiling.mjs';
 import { walkFiles } from './lib/sourceModules.mjs';
 
 const SOURCE_FILE = /\.(?:[jt]sx?)$/;
@@ -204,11 +209,12 @@ export const checkSourcePatterns = (root = process.cwd()) => {
   }
 
   const emptyReads = checkEmptyOnFailureReads(root);
+  const mockCeiling = checkOwnModuleMockCeiling(root);
 
-  if (violations.length === 0 && emptyReads.status === 0) {
+  if (violations.length === 0 && emptyReads.status === 0 && mockCeiling.status === 0) {
     return {
       status: 0,
-      stdout: `Source pattern checks passed (${RULES.length + 1} rules + empty-on-failure-reads, ${files.length} files).\n`,
+      stdout: `Source pattern checks passed (${RULES.length + 1} rules + empty-on-failure-reads, ${files.length} files).\n${mockCeiling.stdout}`,
       stderr: '',
       violations,
       fileCount: files.length,
@@ -227,12 +233,17 @@ export const checkSourcePatterns = (root = process.cwd()) => {
   }
   const stderr =
     (stderrLines.length > 0 ? `${stderrLines.join('\n')}\n` : '') +
-    (emptyReads.status !== 0 ? emptyReads.stderr : '');
+    (emptyReads.status !== 0 ? emptyReads.stderr : '') +
+    mockCeiling.stderr;
 
   return { status: 1, stdout: '', stderr, violations, fileCount: files.length };
 };
 
 if (isDirectCliEntry(import.meta.url)) {
+  if (process.argv.includes(LOWER_FLAG)) {
+    const { before, after } = lowerOwnModuleMockCeiling(process.cwd());
+    console.log(`[own-module-mocks] Techo ${before} → ${after}.`);
+  }
   const result = checkSourcePatterns(process.cwd());
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);

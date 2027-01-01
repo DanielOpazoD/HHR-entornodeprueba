@@ -6,6 +6,7 @@ import { queryKeys } from '@/config/queryClient';
 import { useRepositories } from '@/context/RepositoryContext';
 import { isDailyRecordWriteRejectedResult } from '@/services/repositories/contracts/dailyRecordResults';
 import type { DailyRecordQueryResult } from '@/services/repositories/contracts/dailyRecordQueries';
+import { resolveDailyRecordWriteIntent } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import {
   applyOptimisticDailyRecordPatch,
   getDailyRecordQueryKey,
@@ -83,17 +84,11 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         )?.record;
         const remoteConfirmedAtBeforeMutation = getDailyRecordLastRemoteConfirmedAt(date);
         let freshRecord: DailyRecord | null;
-        if (options?.intentionalBedClear) {
-          // Optimistic UI is reversible and must not make the durable concurrency decision. The
-          // mutation itself independently binds the destructive write to a fresh server snapshot
-          // before committing it, and rolls this visual change back on rejection.
-          freshRecord = previousRecordBeforeFreshness ?? null;
-        } else if (
-          options?.optimisticRemoteConfirmed === true &&
-          options.requireRemoteAuthorityFirst === true &&
-          options.requireAtomicCas === true
-        ) {
-          // Clinical-crib creation is an exact, reversible command. Start from the census the user
+        if (resolveDailyRecordWriteIntent(options).startsFromVisibleCensus) {
+          // Bed clear: optimistic UI is reversible and must not make the durable concurrency
+          // decision. The mutation itself independently binds the destructive write to a fresh
+          // server snapshot before committing it, and rolls this visual change back on rejection.
+          // Clinical-crib creation: an exact, reversible command. Start from the census the user
           // sees and let the atomic remote CAS accept or reject that version. This avoids a
           // redundant remote freshness read before the row can appear; rejection still rolls the
           // optimistic row back and never enters the local outbox.
@@ -134,7 +129,7 @@ export const usePatchDailyRecordMutation = (currentDate: string) => {
         await queryClient.cancelQueries({ queryKey: queryKeys.dailyRecord.byDate(date) });
         if (!isAuthorSessionCurrent(input)) return skipped;
         const isRemoteAuthorityFirst =
-          options?.requireRemoteAuthorityFirst === true ||
+          resolveDailyRecordWriteIntent(options).remoteAuthorityFirst ||
           isClinicalEventsOnlyDailyRecordPatch(partial);
         const unregisterPendingPatch = isRemoteAuthorityFirst
           ? () => {}

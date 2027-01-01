@@ -239,6 +239,261 @@ describe('reminder admin ui', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('marca vigencia indefinida, deshabilita el término y envía el centinela', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={null}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    const endDate = screen.getByLabelText('Vigencia hasta') as HTMLInputElement;
+    const indefinite = screen.getByLabelText('Vigencia indefinida') as HTMLInputElement;
+    expect(indefinite.checked).toBe(false);
+    expect(endDate.disabled).toBe(false);
+
+    fireEvent.click(indefinite);
+
+    expect(indefinite.checked).toBe(true);
+    expect(endDate.disabled).toBe(true);
+    expect(endDate.value).toBe('');
+    expect(screen.queryByDisplayValue('9999-12-31')).not.toBeInTheDocument();
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Crear aviso' }).closest('form')!);
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ draft: expect.objectContaining({ endDate: '9999-12-31' }) })
+      );
+    });
+  });
+
+  it('abre un aviso indefinido con la casilla marcada y al desmarcar vuelve a una fecha válida', () => {
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={{
+          id: 'rem-indef',
+          title: 'Aviso indefinido',
+          message: 'Mensaje',
+          type: 'info',
+          targetRoles: ['nurse_hospital'],
+          targetShifts: ['day'],
+          startDate: '2099-01-15',
+          endDate: '9999-12-31',
+          priority: 2,
+          isActive: true,
+          createdBy: 'admin',
+          createdByName: 'Admin',
+          createdAt: '2026-03-22T10:00:00.000Z',
+          updatedAt: '2026-03-22T10:00:00.000Z',
+        }}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const endDate = screen.getByLabelText('Vigencia hasta') as HTMLInputElement;
+    const indefinite = screen.getByLabelText('Vigencia indefinida') as HTMLInputElement;
+    expect(indefinite.checked).toBe(true);
+    expect(endDate.disabled).toBe(true);
+
+    fireEvent.click(indefinite);
+
+    expect(indefinite.checked).toBe(false);
+    expect(endDate.disabled).toBe(false);
+    // El inicio es posterior a hoy, así que el término vuelve a la fecha de inicio.
+    expect(endDate.value).toBe('2099-01-15');
+  });
+
+  it('agrega, ordena y elimina pestañas adicionales y envía sus imágenes', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={null}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    expect(screen.getByText('Pestañas adicionales (aviso avanzado)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nombre de la primera pestaña')).not.toBeInTheDocument();
+
+    const addTab = screen.getByRole('button', { name: /Agregar pestaña/ });
+    fireEvent.click(addTab);
+    fireEvent.click(addTab);
+    fireEvent.click(addTab);
+
+    fireEvent.change(screen.getByLabelText('Nombre de la primera pestaña'), {
+      target: { value: 'Resumen' },
+    });
+    fireEvent.change(screen.getByLabelText('Título de la pestaña 2'), {
+      target: { value: 'Pasos' },
+    });
+    fireEvent.change(screen.getByLabelText('Mensaje de la pestaña 2'), {
+      target: { value: 'Paso uno.' },
+    });
+    fireEvent.change(screen.getByLabelText('Título de la pestaña 3'), {
+      target: { value: 'Afiche' },
+    });
+    const afiche = new File(['binary'], 'afiche.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Imagen de la pestaña 3'), {
+      target: { files: [afiche] },
+    });
+    expect(screen.getByText('afiche.png')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Título de la pestaña 4'), {
+      target: { value: 'Sobrante' },
+    });
+
+    // La pestaña "Afiche" sube al primer lugar y la tercera se elimina.
+    fireEvent.click(screen.getByRole('button', { name: 'Subir pestaña 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar pestaña 4' }));
+
+    expect((screen.getByLabelText('Título de la pestaña 2') as HTMLInputElement).value).toBe(
+      'Afiche'
+    );
+    expect(screen.getByRole('button', { name: 'Subir pestaña 2' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Bajar pestaña 3' })).toBeDisabled();
+    expect(screen.queryByLabelText('Título de la pestaña 4')).not.toBeInTheDocument();
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Crear aviso' }).closest('form')!);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const submission = onSubmit.mock.calls[0][0];
+    expect(submission.draft.mainTabLabel).toBe('Resumen');
+    expect(
+      submission.draft.tabs.map((tab: { title: string; message: string }) => [
+        tab.title,
+        tab.message,
+      ])
+    ).toEqual([
+      ['Afiche', ''],
+      ['Pasos', 'Paso uno.'],
+    ]);
+    const [aficheTab, pasosTab] = submission.draft.tabs as Array<{ id: string }>;
+    expect(aficheTab.id).not.toBe(pasosTab.id);
+    expect(submission.tabImages[aficheTab.id]).toEqual({ imageFile: afiche, removeImage: false });
+    expect(submission.tabImages[pasosTab.id]).toBeUndefined();
+  });
+
+  it('limita las pestañas adicionales a seis', () => {
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={null}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const addTab = screen.getByRole('button', { name: /Agregar pestaña/ });
+    for (let index = 0; index < 6; index += 1) fireEvent.click(addTab);
+
+    expect(screen.getByLabelText('Título de la pestaña 7')).toBeInTheDocument();
+    expect(addTab).toBeDisabled();
+  });
+
+  it('edita un aviso avanzado: muestra sus pestañas, quita y restaura la imagen de una', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={{
+          id: 'rem-avanzado',
+          title: 'Aviso avanzado',
+          message: 'Mensaje',
+          type: 'info',
+          targetRoles: ['nurse_hospital'],
+          targetShifts: ['day'],
+          startDate: '2026-03-22',
+          endDate: '2026-03-23',
+          priority: 2,
+          isActive: true,
+          createdBy: 'admin',
+          createdByName: 'Admin',
+          createdAt: '2026-03-22T10:00:00.000Z',
+          updatedAt: '2026-03-22T10:00:00.000Z',
+          mainTabLabel: 'Resumen',
+          tabs: [
+            {
+              id: 't-a',
+              title: 'Afiche',
+              message: 'Ver imagen',
+              imageUrl: 'https://example.com/tab-t-a-afiche.png',
+              imagePath: 'reminders/hhr/rem-avanzado/tab-t-a-afiche.png',
+            },
+          ],
+        }}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    expect(screen.getByDisplayValue('Resumen')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Afiche')).toBeInTheDocument();
+    const preview = screen.getByRole('img', { name: 'Vista previa de la pestaña 2' });
+    expect(preview).toHaveAttribute('src', 'https://example.com/tab-t-a-afiche.png');
+    expect(preview).toHaveClass('object-contain');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar imagen de la pestaña 2' }));
+    expect(
+      screen.queryByRole('img', { name: 'Vista previa de la pestaña 2' })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar imagen de la pestaña 2' }));
+    expect(screen.getByRole('img', { name: 'Vista previa de la pestaña 2' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar imagen de la pestaña 2' }));
+    fireEvent.submit(screen.getByRole('button', { name: /guardar cambios/i }).closest('form')!);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].tabImages).toEqual({
+      't-a': { imageFile: null, removeImage: true },
+    });
+  });
+
+  it('muestra la vista previa de la imagen principal sin recortarla', () => {
+    render(
+      <ReminderFormModal
+        isOpen
+        reminder={{
+          id: 'rem-img',
+          title: 'Aviso con imagen',
+          message: 'Mensaje',
+          type: 'info',
+          targetRoles: ['nurse_hospital'],
+          targetShifts: ['day'],
+          startDate: '2026-03-22',
+          endDate: '2026-03-23',
+          priority: 2,
+          isActive: true,
+          createdBy: 'admin',
+          createdByName: 'Admin',
+          createdAt: '2026-03-22T10:00:00.000Z',
+          updatedAt: '2026-03-22T10:00:00.000Z',
+          imageUrl: 'https://example.com/image.png',
+          imagePath: 'reminders/rem-img.png',
+        }}
+        processing={false}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const preview = screen.getByRole('img', { name: 'Vista previa del aviso' });
+    expect(preview).toHaveClass('object-contain');
+    expect(preview).not.toHaveClass('object-cover');
+  });
+
   it('renders read receipts and loading states', () => {
     const reminder: Reminder = {
       id: 'rem-1',

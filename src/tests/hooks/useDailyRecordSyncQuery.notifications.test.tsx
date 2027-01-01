@@ -3,26 +3,14 @@ import { flushPendingCensusEdits, protectCensusDuringSync } from '@/hooks/useCen
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { UIProvider } from '@/context/UIContext';
 
-const { repository } = vi.hoisted(() => ({
-  repository: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    save: vi.fn(),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn(),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
+const repository = vi.mocked(buildMockDailyRecordRepository());
+const repositories = createRepositoryContainer({ dailyRecord: repository });
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => async () => {
@@ -57,21 +45,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2025-12-27',
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: repository,
-  defaultDailyRecordWritePort: {
-    updatePartial: repository.updatePartial,
-    save: repository.save,
-    delete: repository.delete,
-  },
-  defaultDailyRecordRepositoryPort: repository,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: repository }),
 }));
 
 vi.mock('@/context/VersionContext', () => ({
@@ -115,16 +88,18 @@ const buildReadResult = () => ({
 
 const createWrapper = () =>
   createQueryClientTestWrapper({
-    wrapChildren: children => <UIProvider>{children}</UIProvider>,
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
   }).wrapper;
 
 describe('useDailyRecordSyncQuery notification ownership', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
-      buildReadResult()
-    );
-    vi.mocked(defaultDailyRecordRepositoryPort.save).mockResolvedValue({
+    repository.getForDateWithMeta.mockResolvedValue(buildReadResult());
+    repository.save.mockResolvedValue({
       date: mockDate,
       savedHere: true,
       state: 'confirmed',
@@ -183,9 +158,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
   });
 
   it('emits exactly one non-committal notice when a patch fails completely', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockRejectedValueOnce(
-      new Error('storage unavailable')
-    );
+    repository.updatePartial.mockRejectedValueOnce(new Error('storage unavailable'));
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
     });
@@ -209,7 +182,7 @@ describe('useDailyRecordSyncQuery notification ownership', () => {
   });
 
   it('emits exactly one rejection notice when a resolved save outcome is blocked', async () => {
-    vi.mocked(defaultDailyRecordRepositoryPort.save).mockResolvedValueOnce({
+    repository.save.mockResolvedValueOnce({
       date: mockDate,
       savedHere: false,
       state: 'not_saved',

@@ -287,10 +287,11 @@ export const useCudyrYearIndicatorSummary = (
       const nextReads: Record<string, CudyrIndicatorRead> = {};
       for (const m of yearMonths) {
         const entry = reply.months[m];
+        const prevSummary = store.get(m)?.summary ?? null;
         if (!entry || entry.state === 'missing') {
-          const hit = store.get(m);
+          store.delete(m);
           nextReads[m] = {
-            summary: hit?.summary ?? null,
+            summary: prevSummary,
             busy: keepMissingBusy && m !== selectedMonth,
             error: keepMissingBusy && m !== selectedMonth ? '' : 'Lectura incompleta de CUDYR.',
           };
@@ -299,9 +300,8 @@ export const useCudyrYearIndicatorSummary = (
         if (entry.state === 'partial' || !hasValidCounts(entry.eligible, entry.categorized)) {
           store.delete(m);
           invalidateShared(m);
-          const hit = store.get(m);
           nextReads[m] = {
-            summary: hit?.summary ?? null,
+            summary: prevSummary,
             busy: false,
             error: 'Lectura incompleta de CUDYR.',
           };
@@ -312,10 +312,17 @@ export const useCudyrYearIndicatorSummary = (
         nextReads[m] = { summary, busy: false, error: '' };
       }
       saveSessionCache(scope, store);
-      setState(prev => ({
-        scope,
-        reads: { ...(prev.scope === scope ? prev.reads : {}), ...nextReads },
-      }));
+      setState(prev => {
+        const prevReads = prev.scope === scope ? prev.reads : {};
+        const merged: Record<string, CudyrIndicatorRead> = { ...prevReads };
+        for (const [m, read] of Object.entries(nextReads)) {
+          merged[m] = {
+            ...read,
+            summary: read.summary ?? prevReads[m]?.summary ?? null,
+          };
+        }
+        return { scope, reads: merged };
+      });
     };
 
     const run = async () => {
@@ -381,7 +388,7 @@ export const useCudyrYearIndicatorSummary = (
             const hit = store.get(m);
             if (!isEntryFresh(hit, slot, syncMarkers[m] || '')) {
               base[m] = {
-                summary: hit?.summary ?? null,
+                summary: hit?.summary ?? base[m]?.summary ?? null,
                 busy: false,
                 error: message,
               };

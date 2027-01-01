@@ -3,7 +3,6 @@ import { ClipboardPlus } from 'lucide-react';
 import { searchMmradStudies } from '../controllers/mmradStudySearch';
 import { useDicomReviewCache } from '../dicom-viewer/useDicomReviewCache';
 import { XRayIcon } from '@/components/ui/XRayIcon';
-import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 import { normalizeDicomPatientId, type DicomCapture } from '@/domain/radiology/dicomTypes';
 import { BaseModal } from '@/components/shared/BaseModal';
 import {
@@ -363,7 +362,6 @@ export const RadiologyViewerModal: React.FC<RadiologyViewerModalProps> = ({
     <>
       <BaseModal
         isOpen={isOpen}
-        backdropZIndex={LAYER_Z_INDEX.modal}
         onClose={onClose}
         size="3xl"
         className="!rounded-2xl ring-1 ring-black/[0.03]"

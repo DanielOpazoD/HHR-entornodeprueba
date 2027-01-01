@@ -1,18 +1,22 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MedicalHandoffSpreadsheetAction } from '@/features/handoff/components/MedicalHandoffSpreadsheetAction';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 import { BedType } from '@/types/domain/beds';
 import * as spreadsheet from '@/features/handoff/controllers/medicalHandoffSpreadsheetController';
 
 const success = vi.fn();
 const error = vi.fn();
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success, error }),
-}));
+const ui = createCensusTestUIValue({ success, error });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 const bed = { id: 'R1', name: 'R1', type: BedType.MEDIA, isCuna: false };
 const patient = DataFactory.createMockPatient('R1', {

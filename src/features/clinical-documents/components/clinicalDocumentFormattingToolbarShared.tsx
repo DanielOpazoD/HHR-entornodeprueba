@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 
 import type { ClinicalDocumentFormattingCommand } from '@/features/clinical-documents/components/clinicalDocumentSheetShared';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 // ---------------------------------------------------------------------------
 // Sizes / placement constants
@@ -38,10 +39,10 @@ export const FORMATTING_PANEL_VIEWPORT_MARGIN_PX = 8;
 
 /**
  * Stacking order for the floating formatting panel. Must sit above the
- * BaseModal overlay (`z-[100]`) so the panel is reachable when the editor is
- * opened from inside the clinical documents modal.
+ * BaseModal overlay (`LAYER_Z_INDEX.modal`) so the panel is reachable when the
+ * editor is opened from inside the clinical documents modal.
  */
-export const FORMATTING_PANEL_Z_INDEX = 120;
+export const FORMATTING_PANEL_Z_INDEX = LAYER_Z_INDEX.modalPopover;
 
 // ---------------------------------------------------------------------------
 // Shared button styles

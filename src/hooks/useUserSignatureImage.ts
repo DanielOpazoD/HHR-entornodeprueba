@@ -11,6 +11,7 @@ import * as AuthModule from '@/context/AuthContext';
 import type { AuthContextType } from '@/context/AuthContext';
 import { BOOTSTRAP_PLACEHOLDER_UID } from '@/constants/security';
 import { useSessionEpoch } from '@/hooks/useSessionEpoch';
+import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
 import {
   describeUserSignatureFileProblem,
   userSignatureService,
@@ -98,10 +99,15 @@ const resolveAuthContext = (): Context<AuthContextType | undefined> => {
   }
 };
 
-/** Resolve the authenticated real user uid (never placeholder uid). */
+/**
+ * Resolve the authenticated real user uid (never placeholder uid) for signing documents.
+ * Nursing profiles have no personal signature or stamp, so they resolve to none.
+ */
 export const useCurrentSignatureUid = (): string | null => {
-  const uid = useContext(resolveAuthContext())?.currentUser?.uid;
-  return uid && uid !== BOOTSTRAP_PLACEHOLDER_UID ? uid : null;
+  const auth = useContext(resolveAuthContext());
+  const uid = auth?.currentUser?.uid;
+  if (!uid || uid === BOOTSTRAP_PLACEHOLDER_UID) return null;
+  return canUsePersonalSignature(auth?.role) ? uid : null;
 };
 
 export const useUserSignatureEditor = (

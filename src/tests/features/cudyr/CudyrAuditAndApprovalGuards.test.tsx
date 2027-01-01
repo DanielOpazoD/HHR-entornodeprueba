@@ -285,4 +285,109 @@ describe('CUDYR fail-closed guards (cache, approval, local pending & recovery)',
     rerender();
     expect(result.current.data).toBeNull();
   });
+
+  it('checks pending dates individually and does not let a later-month capture block an unrelated earlier month', async () => {
+    const aug = await makeDataset('2026-08', { to: '2026-08-31' });
+    const augWithLaterPending = applyLocalPendingCudyrOverlay(aug, [
+      {
+        clinicalEpisodeId: 'ep-new-sep',
+        dates: ['2026-09-10'],
+        contextUnknownBefore: '2026-09-10',
+      },
+    ]);
+    expect(augWithLaterPending.localPendingApplied).toBeUndefined();
+    expect(augWithLaterPending.readIncomplete).toBe(false);
+
+    const sep = await makeDataset('2026-09', {
+      rows: [
+        {
+          key: '2026-09-10:R1:ep-multi',
+          date: '2026-09-10',
+          bedId: 'R1',
+          bedName: 'R1',
+          clinicalEpisodeId: 'ep-multi',
+          patientName: 'Paciente Multi',
+          rut: '11.111.111-1',
+          documentType: 'RUT',
+          admissionDate: '2026-09-09',
+          admissionTime: '08:00',
+          group: 'intermedia',
+          modality: 'hospitalizacion',
+          eligibility: 'elegible',
+          eligibilityReason: 'OK',
+          cudyrStatus: 'registrado',
+          evaluation: null,
+          warnings: [],
+          referenceAt: '2026-09-10T23:00:00Z',
+        } as unknown as CudyrReportDataset['rows'][number],
+      ],
+    });
+    const sepOverlaid = applyLocalPendingCudyrOverlay(sep, [
+      { clinicalEpisodeId: 'ep-multi', dates: ['2026-09-10', '2026-09-11'] },
+    ]);
+    // Matching Sep 10 must NOT hide missing Sep 11!
+    expect(sepOverlaid.readIncomplete).toBe(true);
+    expect(sepOverlaid.dayStatuses?.['2026-09-11']?.approvable).toBe(false);
+  });
+
+  it('sends knownDays for warm reads, blocks late reads after invalidation, and never falls back to legacy on transport errors', async () => {
+    const cache = cudyrReportCache(loadCudyrReport, 'owner-guard:1', true);
+    const rev2 = await makeDataset('2026-09', { monthRevision: 2 });
+    cache.put(rev2);
+
+    vi.mocked(readCudyrMonthProjection).mockResolvedValueOnce({
+      policyVersion: 3,
+      state: 'unchanged',
+      month: '2026-09',
+      revision: 2,
+      generatedAt: '2026-10-05T19:00:00Z',
+      days: rev2.dayStatuses!,
+      changedDays: [],
+      removedDates: [],
+      readIncomplete: false,
+    });
+    await loadCudyrReport('2026-09-01', '2026-09-30');
+    expect(readCudyrMonthProjection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        month: '2026-09',
+        knownRevision: 2,
+        knownDays: expect.objectContaining({ '2026-09-01': 1, '2026-09-30': 1 }),
+      }),
+      expect.any(Object),
+      expect.any(Object)
+    );
+
+    // Late lower revision or post-invalidation write cannot overwrite newer cache.
+    const startedEpoch = cache.epochFor('2026-09');
+    cache.invalidateMonth('2026-09');
+    expect(cache.put(rev2, startedEpoch)).toBe(false);
+    expect(cache.getFullMonth('2026-09')).toBeUndefined();
+
+    // Transport failure throws failed verification instead of rebuilding from legacy Firestore.
+    vi.mocked(readCudyrMonthProjection).mockRejectedValueOnce(
+      Object.assign(new Error('503'), { code: 'functions/unavailable' })
+    );
+    await expect(loadCudyrReport('2026-09-01', '2026-09-30')).rejects.toThrow(
+      'Lectura incompleta de Firebase.'
+    );
+  });
+
+  it('keeps export locked when a mutable census revision stays stale after retry', async () => {
+    const stale = await makeDataset('2026-09');
+    const loader = vi.fn().mockResolvedValue(stale);
+    const { result } = renderHook(() =>
+      useCudyrReport('2026-09-30', loader, { date: '2026-09-30', version: 'v2-live' })
+    );
+    // Make day 30 mutable (non-conforme) so revisionMismatch triggers retry and stays unverified.
+    stale.dayStatuses!['2026-09-30'] = {
+      ...stale.dayStatuses!['2026-09-30']!,
+      state: 'pending',
+    };
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(result.current.error).toContain('cambios pendientes');
+    expect(
+      cudyrReportIsVerified(result.current.data, result.current.busy, result.current.error)
+    ).toBe(false);
+  });
 });

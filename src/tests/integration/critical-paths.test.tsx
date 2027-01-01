@@ -16,11 +16,13 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { useDailyRecord } from '@/hooks/useDailyRecord';
 import { usePatientDischarges } from '@/features/census/hooks/usePatientDischarges';
 import { AuthProvider } from '@/context/AuthProvider';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
 import { AuditProvider } from '@/context/AuditContext';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import { DataFactory } from '../factories/DataFactory';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { wireStatefulDailyRecordRepoMock } from '@/tests/utils/dailyRecordRepositoryMockUtils';
 
@@ -28,33 +30,24 @@ import { wireStatefulDailyRecordRepoMock } from '@/tests/utils/dailyRecordReposi
 // MOCKS (Repository Layer)
 // ============================================================================
 
-const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
-  mockDailyRecordRepositoryPort: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    save: vi.fn(),
-    updatePartial: vi.fn(),
-    subscribeDetailed: vi.fn(() => {
-      return () => {};
-    }),
-    getPreviousDayWithMeta: vi.fn(),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
-    save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.delete,
-  },
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
+const mockDailyRecordRepositoryPort = {
+  ...buildMockDailyRecordRepository(),
+  getForDate: vi.fn(),
+  getForDateWithMeta: vi.fn(),
+  getAuthoritativeForDate: vi.fn(),
+  save: vi.fn(),
+  updatePartial: vi.fn(),
+  subscribeDetailed: vi.fn(() => {
+    return () => {};
+  }),
+  getPreviousDayWithMeta: vi.fn(),
+  initializeDay: vi.fn(),
+  delete: vi.fn(),
+  getAvailableDates: vi.fn(),
+  getMonthRecords: vi.fn(),
+  copyPatientToDateDetailed: vi.fn(),
+};
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
   auth: {
@@ -124,14 +117,16 @@ vi.mock('@/services/admin/auditService', () => ({
 const createIntegrationWrapper = () => {
   const { wrapper } = createQueryClientTestWrapper({
     wrapChildren: children => (
-      <UIProvider>
-        <AuthProvider>
-          <AuditProvider>
-            {/* We don't provide DailyRecordContext here because we verify the hook directly */}
-            {children}
-          </AuditProvider>
-        </AuthProvider>
-      </UIProvider>
+      <RepositoryProvider value={repositories}>
+        <UIProvider>
+          <AuthProvider>
+            <AuditProvider>
+              {/* We don't provide DailyRecordContext here because we verify the hook directly */}
+              {children}
+            </AuditProvider>
+          </AuthProvider>
+        </UIProvider>
+      </RepositoryProvider>
     ),
   });
   return wrapper;

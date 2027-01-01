@@ -33,7 +33,7 @@ const errorCodeOf = (error: unknown): string =>
     ? String((error as { code?: unknown }).code)
     : '';
 
-const isFallbackToLegacyError = (error: unknown): boolean => {
+const isLegacyCompatError = (error: unknown): boolean => {
   const code = errorCodeOf(error);
   const message = error instanceof Error ? error.message : '';
   return (
@@ -43,16 +43,49 @@ const isFallbackToLegacyError = (error: unknown): boolean => {
     code === 'not-found' ||
     code === 'functions/invalid-argument' ||
     code === 'invalid-argument' ||
+    code === 'app/no-app' ||
+    (!code && /app\/no-app|auth.*no.*iniciado|Firebase App|not initialized/i.test(message))
+  );
+};
+
+const isTransportFailure = (error: unknown): boolean => {
+  const code = errorCodeOf(error);
+  return (
     code === 'functions/unavailable' ||
     code === 'unavailable' ||
     code === 'functions/deadline-exceeded' ||
     code === 'deadline-exceeded' ||
     code === 'functions/internal' ||
-    code === 'internal' ||
-    code === 'app/no-app' ||
-    (!code && /Firebase|app\/no-app|auth.*no.*iniciado|not initialized/i.test(message))
+    code === 'internal'
   );
 };
+
+const buildKnownDays = (
+  report: CudyrReportDataset | undefined
+): Record<string, number> | undefined => {
+  if (!report || report.policyVersion !== 3 || !report.dayStatuses || !report.coverage.length) {
+    return undefined;
+  }
+  const knownDays: Record<string, number> = {};
+  for (const day of report.coverage) {
+    const rev = report.dayStatuses[day.date]?.revision;
+    if (typeof rev !== 'number' || !Number.isInteger(rev) || rev < 1) return undefined;
+    knownDays[day.date] = rev;
+  }
+  return knownDays;
+};
+
+const markSuperseded = (report: CudyrReportDataset): CudyrReportDataset => ({
+  ...report,
+  officialSnapshot: undefined,
+  readIncomplete: true,
+  issues: [
+    ...new Set([
+      ...report.issues,
+      'El estado del mes cambió durante la consulta; vuelva a consultar.',
+    ]),
+  ],
+});
 
 const isDataLossError = (error: unknown): boolean => {
   const code = errorCodeOf(error);
@@ -89,8 +122,10 @@ export const loadPersistedCudyrRange = async ({
   };
 
   const loadOneMonth = async (month: string): Promise<CudyrReportDataset | null> => {
+    const startedEpoch = scope ? cache.epochFor(month) : undefined;
     const cachedFull = scope ? cache.getFullMonth(month) : undefined;
     const reusable = cachedFull && !cachedFull.cacheVerificationRequired ? cachedFull : undefined;
+    const knownDays = buildKnownDays(reusable);
 
     let reply;
     try {
@@ -101,6 +136,7 @@ export const loadPersistedCudyrRange = async ({
           ...(reusable?.policyVersion === 3 && typeof reusable.monthRevision === 'number'
             ? { knownRevision: reusable.monthRevision }
             : {}),
+          ...(knownDays ? { knownDays } : {}),
           ...(reusable?.officialSnapshot?.version
             ? { knownOfficialVersion: reusable.officialSnapshot.version }
             : {}),
@@ -113,7 +149,10 @@ export const loadPersistedCudyrRange = async ({
         cache.invalidateMonth(month);
       }
       check();
-      if (isFallbackToLegacyError(error)) return null;
+      if (isLegacyCompatError(error)) return null;
+      if (isTransportFailure(error)) {
+        throw new Error('Lectura incompleta de Firebase.');
+      }
       throw error;
     }
     check();
@@ -140,7 +179,9 @@ export const loadPersistedCudyrRange = async ({
         decoded = await decodeOfficialCudyrReport(authoritative.official);
       }
       check();
-      cache.put(decoded);
+      if (scope && !cache.put(decoded, startedEpoch)) {
+        return markSuperseded(decoded);
+      }
       return decoded;
     }
 
@@ -162,41 +203,35 @@ export const loadPersistedCudyrRange = async ({
 
     if (cudyrReportReadIncomplete(merged)) {
       cache.invalidateMonth(month);
-    } else {
-      cache.put(merged);
+    } else if (scope && !cache.put(merged, startedEpoch)) {
+      return markSuperseded(merged);
     }
     return merged;
   };
 
+  const parts: CudyrReportDataset[] = [];
+  for (const month of rangeMonths) {
+    const part = await loadOneMonth(month);
+    if (!part) return null;
+    parts.push(part);
+  }
+  const combined =
+    parts.length === 1
+      ? sliceCudyrReportDataset(parts[0]!, from, to)
+      : combineCudyrMonthParts(parts, from, to);
+
+  if (combined.officialSnapshot) return combined;
+
   try {
-    const parts: CudyrReportDataset[] = [];
-    for (const month of rangeMonths) {
-      const part = await loadOneMonth(month);
-      if (!part) return null;
-      parts.push(part);
-    }
-    const combined =
-      parts.length === 1
-        ? sliceCudyrReportDataset(parts[0]!, from, to)
-        : combineCudyrMonthParts(parts, from, to);
-
-    if (combined.officialSnapshot) return combined;
-
-    try {
-      const pending = await readPending();
-      check();
-      return applyLocalPendingCudyrOverlay(combined, pending);
-    } catch (pendingError) {
-      check();
-      cudyrReportLoaderLogger.warn(
-        'CUDYR: no se pudo leer la cola local de pendientes.',
-        pendingError instanceof Error ? pendingError.name : 'error'
-      );
-      return markLocalPendingReadIncomplete(combined);
-    }
-  } catch (error) {
+    const pending = await readPending();
     check();
-    if (isFallbackToLegacyError(error)) return null;
-    throw error;
+    return applyLocalPendingCudyrOverlay(combined, pending);
+  } catch (pendingError) {
+    check();
+    cudyrReportLoaderLogger.warn(
+      'CUDYR: no se pudo leer la cola local de pendientes.',
+      pendingError instanceof Error ? pendingError.name : 'error'
+    );
+    return markLocalPendingReadIncomplete(combined);
   }
 };

@@ -13,6 +13,7 @@ import {
 } from '@/features/bookmarks/services/bookmarkService';
 import { useBookmarkBarPreferences } from '@/features/bookmarks/hooks/useBookmarkBarPreferences';
 import { useBookmarkImport } from '@/features/bookmarks/hooks/useBookmarkImport';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export const BookmarkBar: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -37,8 +38,8 @@ export const BookmarkBar: React.FC = () => {
 
   return (
     <div
-      className="w-full bg-white/95 backdrop-blur-md border-b border-slate-100 sticky top-[var(--hhr-chrome-height)] z-[30] print:hidden h-9 flex items-center px-4 overflow-visible group"
-      style={{ transform: 'translateZ(0)' }}
+      className="w-full bg-white/95 backdrop-blur-md border-b border-slate-100 sticky top-[var(--hhr-chrome-height)] print:hidden h-9 flex items-center px-4 overflow-visible group"
+      style={{ transform: 'translateZ(0)', zIndex: LAYER_Z_INDEX.stickyContent }}
     >
       <div
         className={clsx(

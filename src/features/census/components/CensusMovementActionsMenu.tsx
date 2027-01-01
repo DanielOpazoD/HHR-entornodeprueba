@@ -8,6 +8,7 @@ import {
   MOVEMENT_ACTION_BUTTON_CLASS,
   renderCensusMovementActionIcon,
 } from './censusMovementActionPresentation';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 export type CensusMovementMenuContext = Pick<
   CensusMovementRowBaseViewModel,
@@ -194,8 +195,8 @@ export const CensusMovementActionsMenu: React.FC<CensusMovementActionsMenuProps>
             ref={setMenuNode}
             role="menu"
             aria-label={`Acciones de ${patientName} en ${bedName}`}
-            style={menuPosition}
-            className="z-[70] w-56 max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] overflow-y-auto overflow-x-hidden rounded-md border border-slate-200 bg-white py-1 shadow-md print:hidden"
+            style={{ ...menuPosition, zIndex: LAYER_Z_INDEX.pagePopover }}
+            className="w-56 max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] overflow-y-auto overflow-x-hidden rounded-md border border-slate-200 bg-white py-1 shadow-md print:hidden"
           >
             <div className="flex items-center gap-1.5 border-b border-slate-100 px-2.5 py-1.5 text-[11px]">
               <span className="shrink-0 font-semibold text-slate-400">{bedName}</span>

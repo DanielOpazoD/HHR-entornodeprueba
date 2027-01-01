@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import userEvent from '@testing-library/user-event';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { BEDS } from '@/constants/beds';
 import { PatientBedConfig } from '@/features/census/components/patient-row/PatientBedConfig';
@@ -9,6 +10,7 @@ import {
   NURSING_DISCHARGE_DESCRIPTION,
 } from '@/features/census/components/patient-row/RayenDischargeBadges';
 import { DataFactory } from '@/tests/factories/DataFactory';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 const reportMocks = vi.hoisted(() => ({
   download: vi.fn(async () => ({ ok: true })),
@@ -20,9 +22,11 @@ vi.mock('@/features/rayen-import/census-status', () => ({
     requestRayenHospitalizationDocument: reportMocks.download,
   }),
 }));
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: reportMocks.success, error: reportMocks.error }),
-}));
+const ui = createCensusTestUIValue({ success: reportMocks.success, error: reportMocks.error });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 describe('PatientBedConfig', () => {
   it('opens by keyboard and returns focus to its visible trigger on Escape', async () => {

@@ -12,7 +12,7 @@ export const AccessRestricted: React.FC = () => {
       </p>
       <button
         onClick={defaultBrowserWindowRuntime.reload}
-        className="mt-8 px-6 py-3 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-indigo-100 active:scale-95 transition-all"
+        className="mt-8 px-6 py-3 bg-primary text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-teal-100 active:scale-95 transition-all"
       >
         Forzar Re-Sincronización
       </button>

@@ -116,7 +116,6 @@ export default function PdfSignaturePositionerModal({
       title={`Posición y tamaño · ${target.documentTitle}`}
       icon={<Move size={17} />}
       size="3xl"
-      backdropZIndex={80}
       closeOnBackdrop={false}
       dataTestId="pdf-signature-positioner-modal"
     >
@@ -202,7 +201,7 @@ export default function PdfSignaturePositionerModal({
               });
               onClose();
             }}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
           >
             Aplicar posición
           </button>

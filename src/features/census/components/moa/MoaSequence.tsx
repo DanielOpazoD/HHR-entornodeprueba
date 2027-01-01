@@ -47,13 +47,20 @@ const playback: Record<Scene, [seconds: number, cycles: number, still: number]> 
 export const MoaSequence = ({
   scene,
   onComplete,
+  onFail,
+  holdStill = false,
   initiallyReady = false,
 }: {
   scene: Scene;
   onComplete: () => void;
+  /** Called instead of `onComplete` when the scene cannot be shown. */
+  onFail?: () => void;
+  /** After playing once, stay on the scene's own resting pose. */
+  holdStill?: boolean;
   initiallyReady?: boolean;
 }) => {
   const [ready, setReady] = useState(initiallyReady);
+  const [rested, setRested] = useState(false);
   const [seconds, cycles, still] = playback[scene];
   return (
     <span
@@ -82,10 +89,12 @@ export const MoaSequence = ({
         draggable={false}
         className="moa-scene-frames"
         data-ready={ready}
+        data-rested={rested}
         onLoad={() => setReady(true)}
-        onError={onComplete}
+        onError={onFail ?? onComplete}
         onAnimationEnd={event => {
           event.stopPropagation();
+          if (holdStill) setRested(true);
           onComplete();
         }}
       />

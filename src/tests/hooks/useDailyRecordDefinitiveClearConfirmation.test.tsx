@@ -2,65 +2,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
-import { defaultDailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
 
-const { mockDailyRecordRepositoryPort } = vi.hoisted(() => ({
-  mockDailyRecordRepositoryPort: {
-    getForDate: vi.fn(),
-    getForDateWithMeta: vi.fn(),
-    getAuthoritativeForDate: vi.fn(),
-    adoptAuthoritativeRecord: vi.fn(async record => record),
-    save: vi.fn().mockResolvedValue({
-      date: '2025-12-27',
-      savedHere: true,
-      state: 'confirmed',
-      localCopy: 'current',
-    }),
-    subscribeDetailed: vi.fn(() => vi.fn()),
-    updatePartial: vi.fn().mockResolvedValue({
-      date: '2025-12-27',
-      savedHere: true,
-      state: 'confirmed',
-      localCopy: 'current',
-    }),
-    initializeDay: vi.fn(),
-    delete: vi.fn(),
-    getPreviousDayWithMeta: vi.fn(),
-    getAvailableDates: vi.fn(),
-    getMonthRecords: vi.fn(),
-    copyPatientToDateDetailed: vi.fn(),
-  },
-}));
+const confirmedWrite: DailyRecordWriteResult = {
+  date: '2025-12-27',
+  savedHere: true,
+  state: 'confirmed',
+  localCopy: 'current',
+};
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+mockDailyRecordRepositoryPort.save.mockResolvedValue(confirmedWrite);
+mockDailyRecordRepositoryPort.updatePartial.mockResolvedValue(confirmedWrite);
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => {
   const actual = await vi.importActual('@/utils/dateCoreUtils');
   return {
     ...actual,
     getTodayISO: () => '2025-12-27',
-  };
-});
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: {
-    updatePartial: mockDailyRecordRepositoryPort.updatePartial,
-    save: mockDailyRecordRepositoryPort.save,
-    delete: mockDailyRecordRepositoryPort.delete,
-  },
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/context/RepositoryContext')>();
-  return {
-    ...actual,
-    useRepositories: () => ({
-      dailyRecord: mockDailyRecordRepositoryPort,
-    }),
   };
 });
 
@@ -92,7 +56,11 @@ const createDeferred = <T,>() => {
 
 const createWrapper = () => {
   const { wrapper } = createQueryClientTestWrapper({
-    wrapChildren: children => <UIProvider>{children}</UIProvider>,
+    wrapChildren: children => (
+      <RepositoryProvider value={repositories}>
+        <UIProvider>{children}</UIProvider>
+      </RepositoryProvider>
+    ),
   });
   return wrapper;
 };
@@ -170,12 +138,10 @@ describe('definitive bed clear confirmation', () => {
     const write = createDeferred<DailyRecordWriteResult>();
     let remoteWriteConfirmed = false;
 
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockImplementation(async () =>
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockImplementation(async () =>
       buildReadResult(remoteWriteConfirmed ? clearedRecord : occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -206,10 +172,10 @@ describe('definitive bed clear confirmation', () => {
     });
 
     await waitFor(() => {
-      expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
+      expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalled();
     });
     expect(result.current.record?.beds.R1.patientName).toBe('Paciente a limpiar');
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       { 'beds.R1': clearedRecord.beds.R1 },
       expect.objectContaining({
@@ -242,7 +208,7 @@ describe('definitive bed clear confirmation', () => {
     await waitFor(() => {
       expect(result.current.record?.beds.R1.patientName).toBe('');
     });
-    expect(defaultDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledOnce();
+    expect(mockDailyRecordRepositoryPort.getAuthoritativeForDate).toHaveBeenCalledOnce();
   });
 
   it('forces remote confirmation whenever an intentional clear is declared', async () => {
@@ -255,7 +221,7 @@ describe('definitive bed clear confirmation', () => {
         }),
       },
     });
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
@@ -284,7 +250,7 @@ describe('definitive bed clear confirmation', () => {
       );
     });
 
-    expect(defaultDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
+    expect(mockDailyRecordRepositoryPort.updatePartial).toHaveBeenCalledWith(
       mockDate,
       expect.objectContaining({ 'beds.R1': expect.any(Object) }),
       expect.objectContaining({
@@ -314,12 +280,10 @@ describe('definitive bed clear confirmation', () => {
     });
     const clearedBed = DataFactory.createMockPatient('R1', { patientName: '', rut: '' });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -377,12 +341,10 @@ describe('definitive bed clear confirmation', () => {
       clinicalCrib: undefined,
     });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),
@@ -440,12 +402,10 @@ describe('definitive bed clear confirmation', () => {
       },
     });
     const write = createDeferred<DailyRecordWriteResult>();
-    vi.mocked(defaultDailyRecordRepositoryPort.getForDateWithMeta).mockResolvedValue(
+    mockDailyRecordRepositoryPort.getForDateWithMeta.mockResolvedValue(
       buildReadResult(occupiedRecord)
     );
-    vi.mocked(defaultDailyRecordRepositoryPort.updatePartial).mockImplementation(
-      () => write.promise
-    );
+    mockDailyRecordRepositoryPort.updatePartial.mockImplementation(() => write.promise);
 
     const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
       wrapper: createWrapper(),

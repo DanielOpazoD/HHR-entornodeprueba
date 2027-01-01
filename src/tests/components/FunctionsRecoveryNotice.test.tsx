@@ -7,6 +7,7 @@ import {
   isFunctionsReloadRequired,
 } from '@/services/firebase-runtime/functionsModuleLoader';
 import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
+import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 
 const { getFunctions } = vi.hoisted(() => ({ getFunctions: vi.fn() }));
 vi.mock('@/services/firebase-runtime/functionsRuntime', () => ({
@@ -62,6 +63,8 @@ it('waits for a successful connectivity probe and reloads directly on explicit c
   );
   expect(screen.getByRole('status')).toBe(liveRegion);
   expect(liveRegion).toHaveClass('fixed', 'bottom-0');
+  // Sobre paneles laterales y modales: pide recargar y debe poder pulsarse.
+  expect(liveRegion).toHaveStyle({ zIndex: String(LAYER_Z_INDEX.toast) });
   fireEvent.click(screen.getByRole('button', { name: 'Recargar aplicación' }));
   expect(confirm).not.toHaveBeenCalled();
   expect(reload).toHaveBeenCalledTimes(1);

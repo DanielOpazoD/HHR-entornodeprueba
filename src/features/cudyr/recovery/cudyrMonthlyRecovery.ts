@@ -98,14 +98,17 @@ export const recoverCudyrMonthlyReports = async (
   const { check } = guard;
   const scope = authoringSessionScope(guard.session);
   check();
-  const remember = (data: CudyrReportDataset): boolean => {
+  const remember = (data: CudyrReportDataset, expectedEpoch?: number): boolean => {
     check();
     if (ports.readCensus === loadCudyrReport && scope) {
-      return cudyrReportCache(loadCudyrReport, scope, true).put({
-        ...data,
-        loadedAt: new Date().toISOString(),
-        readStartedAt: new Date(startedAt).toISOString(),
-      } as CudyrReportDataset);
+      return cudyrReportCache(loadCudyrReport, scope, true).put(
+        {
+          ...data,
+          loadedAt: new Date().toISOString(),
+          readStartedAt: new Date(startedAt).toISOString(),
+        } as CudyrReportDataset,
+        expectedEpoch
+      );
     }
     return true;
   };
@@ -114,6 +117,10 @@ export const recoverCudyrMonthlyReports = async (
   // and completely conforme months finish in 1 index check with 0 supplement/Eloísa calls.
   const passOnSources = Boolean(ports.census) || ports.readCensus !== loadCudyrReport;
   const readPeriod = async () => {
+    const startedEpoch =
+      ports.readCensus === loadCudyrReport && scope
+        ? cudyrReportCache(loadCudyrReport, scope, true).epochFor(month)
+        : undefined;
     let sources: CudyrReportSources | undefined;
     const data = passOnSources
       ? await ports.readCensus(period.from, period.last, signal, undefined, value => {
@@ -121,7 +128,7 @@ export const recoverCudyrMonthlyReports = async (
         })
       : await ports.readCensus(period.from, period.last, signal);
     check();
-    return { data, sources };
+    return { data, sources, startedEpoch };
   };
   const initial = await readPeriod();
   const baseline = initial.data;
@@ -137,10 +144,9 @@ export const recoverCudyrMonthlyReports = async (
     expectedReports: plan.reportMonths.length,
   };
   if (!plan.dates.length) {
-    if (cudyrReportReadIncomplete(baseline)) {
+    if (cudyrReportReadIncomplete(baseline) || !remember(baseline, initial.startedEpoch)) {
       result.verificationError = FINAL_READ_INCOMPLETE;
     } else {
-      remember(baseline);
       result.remainingDays = unresolvedClosedDays(baseline, period, now);
     }
     return result;
@@ -235,7 +241,7 @@ export const recoverCudyrMonthlyReports = async (
   }
   check();
   if (result.extensionTimeout && !sourcesMayHaveChanged) {
-    remember(baseline);
+    remember(baseline, initial.startedEpoch);
     return result;
   }
   try {
@@ -298,11 +304,14 @@ export const recoverCudyrMonthlyReports = async (
       censusIncomplete: fullDaysAvailable < fullExpectedDays,
     };
     // A partial read can complete on retry; only a complete one shows what is truly left.
-    if (cudyrReportReadIncomplete(census) || census.issues.length > 0) {
+    if (
+      cudyrReportReadIncomplete(census) ||
+      census.issues.length > 0 ||
+      !remember(census, final.startedEpoch)
+    ) {
       result.verificationError = FINAL_READ_INCOMPLETE;
       delete result.remainingDays;
     } else {
-      remember(census);
       result.remainingDays = unresolvedClosedDays(census, period, completedAt);
     }
   } catch {

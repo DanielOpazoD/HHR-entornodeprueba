@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
 import { UIProvider } from '@/context/UIContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import { useDailyRecordSyncQuery } from '@/hooks/useDailyRecordSyncQuery';
 import { createQueryClientTestWrapper } from '@/tests/utils/queryClientTestUtils';
 import { createDailyRecordReadResult } from '@/services/repositories/contracts/dailyRecordQueries';
@@ -14,26 +16,12 @@ import {
   registerPendingDailyRecordPatch,
 } from '@/hooks/controllers/dailyRecordPendingPatchController';
 
-const mockDailyRecordRepositoryPort = await vi.hoisted(async () => {
-  const { buildMockDailyRecordRepository } =
-    await import('@/tests/factories/dailyRecordRepositoryMock');
-  return vi.mocked(buildMockDailyRecordRepository());
-});
+const mockDailyRecordRepositoryPort = vi.mocked(buildMockDailyRecordRepository());
+const repositories = createRepositoryContainer({ dailyRecord: mockDailyRecordRepositoryPort });
 
 vi.mock('@/utils/dateCoreUtils', async () => ({
   ...(await vi.importActual('@/utils/dateCoreUtils')),
   getTodayISO: () => '2025-12-27',
-}));
-
-vi.mock('@/application/ports/dailyRecordPort', () => ({
-  defaultDailyRecordReadPort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordWritePort: mockDailyRecordRepositoryPort,
-  defaultDailyRecordRepositoryPort: mockDailyRecordRepositoryPort,
-}));
-
-vi.mock('@/context/RepositoryContext', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/context/RepositoryContext')>()),
-  useRepositories: () => ({ dailyRecord: mockDailyRecordRepositoryPort }),
 }));
 
 vi.mock('@/context/VersionContext', () => ({
@@ -98,7 +86,11 @@ describe('authoritative reads after rejected clears', () => {
         'beds.R2.pathology': 'Independent pending work',
       });
       const { wrapper, queryClient } = createQueryClientTestWrapper({
-        wrapChildren: children => <UIProvider>{children}</UIProvider>,
+        wrapChildren: children => (
+          <RepositoryProvider value={repositories}>
+            <UIProvider>{children}</UIProvider>
+          </RepositoryProvider>
+        ),
       });
       const { result } = renderHook(() => useDailyRecordSyncQuery(mockDate, 'ready'), {
         wrapper,

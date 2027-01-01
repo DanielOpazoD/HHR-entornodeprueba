@@ -18,6 +18,8 @@ type CacheInvalidationListener = (month: string, kind: CacheInvalidationKind) =>
 interface SessionCacheState {
   scope: string;
   epoch: number;
+  globalMonthEpoch: number;
+  monthEpochs: Map<string, number>;
   reports: Map<string, CachedCudyrReport>;
   listeners: Set<CacheInvalidationListener>;
 }
@@ -137,6 +139,8 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
     state = {
       scope,
       epoch: cacheSessionEpoch,
+      globalMonthEpoch: 0,
+      monthEpochs: new Map(),
       reports: new Map(),
       listeners: new Set(),
     };
@@ -144,7 +148,16 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
     activeReportMaps.add(state.reports);
     if (persist && scope) restoreFromSessionStorage(scope, state.reports);
   }
-  const { reports, listeners } = state;
+  const { reports, listeners, monthEpochs } = state;
+  const epochFor = (month: string): number =>
+    state!.globalMonthEpoch + (monthEpochs.get(month) ?? 0);
+  const bumpMonthEpoch = (month: string) => {
+    if (month === '*') {
+      state!.globalMonthEpoch += 1;
+      return;
+    }
+    monthEpochs.set(month, (monthEpochs.get(month) ?? 0) + 1);
+  };
   const save = () => {
     if (!persist || !scope || state!.epoch !== cacheSessionEpoch) return;
     persistToSessionStorage(scope, reports);
@@ -190,8 +203,14 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
       return reports.get(rangeKey(`${month}-01`, lastDayOfMonth(month)));
     },
 
+    epochFor(month: string): number {
+      if (state!.epoch !== cacheSessionEpoch) return -1;
+      return epochFor(month);
+    },
+
     put(
-      report: CudyrReportDataset & { readStartedAt?: string; indicatorSyncAt?: string }
+      report: CudyrReportDataset & { readStartedAt?: string; indicatorSyncAt?: string },
+      expectedMonthEpoch?: number
     ): boolean {
       if (state!.epoch !== cacheSessionEpoch) return false;
       if (
@@ -200,6 +219,25 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
         cudyrReportReadIncomplete(report)
       )
         return false;
+      const singleMonth =
+        report.from.slice(0, 7) === report.to.slice(0, 7) ? report.from.slice(0, 7) : '';
+      if (
+        singleMonth &&
+        expectedMonthEpoch !== undefined &&
+        epochFor(singleMonth) !== expectedMonthEpoch
+      ) {
+        return false;
+      }
+      if (singleMonth && report.policyVersion === 3 && typeof report.monthRevision === 'number') {
+        const currentFull = reports.get(rangeKey(`${singleMonth}-01`, lastDayOfMonth(singleMonth)));
+        if (
+          currentFull?.policyVersion === 3 &&
+          typeof currentFull.monthRevision === 'number' &&
+          report.monthRevision < currentFull.monthRevision
+        ) {
+          return false;
+        }
+      }
       const entry: CachedCudyrReport = {
         ...report,
         loadedAt: report.loadedAt || new Date().toISOString(),
@@ -240,6 +278,7 @@ export const cudyrReportCache = (owner: object, scope: string, persist: boolean)
 
     invalidateMonth(month: string) {
       if (state!.epoch !== cacheSessionEpoch) return;
+      bumpMonthEpoch(month);
       for (const [id, report] of [...reports.entries()]) {
         if (month === '*' || (report.from.slice(0, 7) <= month && report.to.slice(0, 7) >= month)) {
           reports.delete(id);

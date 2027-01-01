@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CudyrMonthlyIndicator } from '@/features/cudyr/public';
 import { clinicalIndicatorSlot } from '@/features/cudyr/hooks/useCudyrIndicatorRead';
@@ -11,6 +12,12 @@ import {
   readCudyrMonthProjection,
   type CudyrIndicatorSummaryReply,
 } from '@/services/cudyr/cudyrMonthProjectionService';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 
 const context = vi.hoisted(() => ({
@@ -18,14 +25,21 @@ const context = vi.hoisted(() => ({
 }));
 let generation = 'a';
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => context.record,
-  useDailyRecordMeta: () => ({
-    date: context.record?.date,
-    rayenCoverageCompletedAt: context.record?.rayenSync?.coverage?.completedAt || '',
-    activeExtraBeds: [],
-  }),
-}));
+const ui = createCensusTestUIValue();
+// Read on every render, so a test that replaces `context.record` and rerenders sees the new day.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness
+    ui={ui}
+    dailyRecord={createCensusTestDailyRecordValue({
+      record: context.record
+        ? DataFactory.createMockDailyRecord(context.record.date, context.record)
+        : null,
+    })}
+  >
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 vi.mock('@/services/cudyr/cudyrMonthProjectionService', () => ({
   readCudyrIndicatorSummary: vi.fn(),
@@ -358,5 +372,31 @@ describe('Interactive census CUDYR card (1-call aggregate indicator)', () => {
     });
     await screen.findByText('75/100 elegibles');
     expect(readCudyrIndicatorSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('evicts stale freshness on missing/partial replies while preserving the last good summary visibly local', async () => {
+    const view = render(<CudyrMonthlyIndicator date="2026-09-30" />);
+    await screen.findByText('9/10 elegibles');
+
+    // Navigate to October where server now reports September as partial.
+    vi.mocked(readCudyrIndicatorSummary).mockResolvedValue({
+      generatedAt: '2026-10-10T20:05:00Z',
+      months: {
+        '2026-08': monthEntry(10, 8, '2026-08-31'),
+        '2026-09': monthEntry(0, 0, '', 'partial'),
+        '2026-10': monthEntry(100, 50, '2026-10-08'),
+      },
+    });
+    view.rerender(<CudyrMonthlyIndicator date="2026-10-10" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('cudyr-indicator-footer')).toHaveTextContent('Local')
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
+    // Evicted stale September triggers a repair attempt while keeping 9/10 visibly local.
+    await waitFor(() => expect(readCudyrIndicatorSummary).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(screen.getByTestId('cudyr-indicator-footer')).toHaveTextContent('Local')
+    );
+    expect(screen.getByText('9/10 elegibles')).toBeVisible();
   });
 });
