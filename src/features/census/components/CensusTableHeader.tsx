@@ -93,9 +93,10 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
   accessProfile,
   onResizeColumn,
 }) => {
-  // Each cell sticks on its own, so each carries the shared head skin.
+  // Each cell sticks on its own, so each carries the shared head skin. Its layer is
+  // CENSUS_HEADER_LAYER.cell and the head's is CENSUS_TABLE_LAYER.scrollingHeader (censusLayers.ts).
   const headerClassName =
-    'hhr-table-head sticky top-0 z-20 py-1 px-1.5 border-r border-slate-200/80 text-center text-[11px] xl:text-xs leading-none font-semibold';
+    'hhr-table-head sticky top-0 z-[var(--census-header-cell-layer)] py-1 px-1.5 border-r border-slate-200/80 text-center text-[11px] xl:text-xs leading-none font-semibold';
   const headerCells = getCensusHeaderColumns(accessProfile);
   const visibleWidth =
     columns.actions + headerCells.reduce((sum, cell) => sum + columns[cell.key], 0);
@@ -108,7 +109,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
   const alertsWidth = ALERTS_VIEW_COLUMNS.reduce((sum, key) => sum + columns[key], 0);
 
   return (
-    <thead className="sticky top-0 z-30">
+    <thead className="sticky top-0 z-[var(--census-scrolling-header-layer)]">
       <CensusResetDayMenuEntry
         readOnly={readOnly}
         canDeleteRecord={accessProfile === 'specialist' ? false : canDeleteRecord}

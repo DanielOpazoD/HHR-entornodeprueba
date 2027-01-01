@@ -1,6 +1,7 @@
 import React from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { PatientActionMenu } from './PatientActionMenu';
+import { CENSUS_TABLE_LAYER } from '@/features/census/components/censusLayers';
 import type { PatientMainRowActionCellProps } from '@/features/census/components/patient-row/patientRowContracts';
 
 export const PatientMainRowActionCell: React.FC<PatientMainRowActionCellProps> = ({
@@ -22,7 +23,10 @@ export const PatientMainRowActionCell: React.FC<PatientMainRowActionCellProps> =
   isPendingClear = false,
   canMarkInvalid = false,
 }) => (
-  <td className="p-0 text-center border-r border-slate-200 relative z-[36] w-10 overflow-visible print:hidden">
+  <td
+    className="p-0 text-center border-r border-slate-200 relative w-10 overflow-visible print:hidden"
+    style={{ zIndex: CENSUS_TABLE_LAYER.rowActions }}
+  >
     {isPendingClear ? (
       <span
         className="inline-flex h-full min-h-8 w-full items-center justify-center text-slate-500"

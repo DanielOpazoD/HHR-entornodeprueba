@@ -9,12 +9,13 @@
  * su valor de aquí. Fuera de la escala solo queda el apilamiento interno de un componente
  * (celdas y columnas fijas de una tabla, un menú `absolute` dentro de su barra o de su modal),
  * con valores de 1 a 50 y sin `fixed`. Lo vigila `layering.test.tsx`, que lista las pocas
- * excepciones internas que ya existían.
+ * excepciones internas que ya existían. La tabla del censo nombra su apilamiento interno en
+ * `censusLayers.ts` (`CENSUS_TABLE_LAYER`), porque sus filas compiten con las barras de la página.
  */
 export const LAYER_Z_INDEX = {
   /** Barras pegajosas de una vista, bajo la barra de fecha: día antiguo, marcadores, explorador clínico. */
   stickyContent: 30,
-  /** Cabecera fija del censo: sobre sus filas (≤ 36) y bajo la barra de fecha y sus menús. */
+  /** Cabecera fija del censo: sobre sus filas (`CENSUS_TABLE_LAYER`) y bajo la barra de fecha y sus menús. */
   censusHeader: 38,
   /** Barra de fecha; sus menús viven dentro de ella y caen sobre la cabecera del censo. */
   dateStrip: 40,

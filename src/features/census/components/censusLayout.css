@@ -278,7 +278,8 @@
   .census-table-scroll > table > thead > tr > th:nth-child(2) {
     position: sticky;
     left: 0;
-    z-index: 20;
+    /* CENSUS_TABLE_LAYER.bedColumn, set by CensusTableViewport. */
+    z-index: var(--census-bed-column-layer);
     background: var(--hhr-table-head-bg);
     box-shadow: 1px 0 0 #e7edf3;
   }
@@ -307,7 +308,8 @@
   }
 
   .census-table-scroll > table > thead > tr > th:nth-child(2) {
-    z-index: 31;
+    /* CENSUS_HEADER_LAYER.bedCell, set by CensusTableViewport. */
+    z-index: var(--census-header-bed-cell-layer);
   }
 }
 
