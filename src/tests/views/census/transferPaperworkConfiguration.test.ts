@@ -13,8 +13,13 @@ import {
   type TransferPaperworkConfiguration,
 } from '@/features/census/services/transfer-paperwork/configuration';
 import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+});
 
 const [salvador] = transferPaperworkPacks;
 const [iaas, covid, ambulance] = salvador.documents;
@@ -37,6 +42,14 @@ describe('Configuración de campos de traslado', () => {
     expect(isTransferPaperworkEnabled('hhr-hospitalizados.app')).toBe(true);
     expect(isTransferPaperworkEnabled('testinghhr.netlify.app')).toBe(true);
     expect(isTransferPaperworkEnabled('deploy-preview-2343--testinghhr.netlify.app')).toBe(false);
+
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: { ...DEFAULT_ACTIVE_FEATURES_POLICY.features, transferPaperwork: 'admin' },
+    });
+    expect(isTransferPaperworkEnabled('hhr-hospitalizados.app', 'admin')).toBe(true);
+    expect(isTransferPaperworkEnabled('hhr-hospitalizados.app', 'nurse_hospital')).toBe(false);
+    expect(isTransferPaperworkEnabled('hhr-hospitalizados.app')).toBe(false);
   });
 
   it('protege la identidad, los datos del episodio y los campos necesarios para emitir', () => {

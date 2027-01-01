@@ -44,6 +44,7 @@ interface ClinicalAccessRadialMenuProps {
   patientName: string;
   triggerKey: string;
   items: ClinicalAccessRadialItem[];
+  showExplore?: boolean;
   onExplore?: () => void;
   /** Closes the ring and returns focus to its button. */
   onClose: () => void;
@@ -176,6 +177,7 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
   patientName,
   triggerKey,
   items,
+  showExplore = true,
   onExplore,
   onClose,
 }) => {
@@ -220,8 +222,8 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
     const sector = RADIAL_ARROW_SECTORS[event.key];
     if (!sector) return;
     event.preventDefault();
-    // From a sector, its opposite arrow returns to the centre.
-    const next = current === sector ? 'explorer' : sector;
+    // From a sector, its opposite arrow returns to the centre when the explorer disc is shown.
+    const next = showExplore && current === sector ? 'explorer' : sector;
     menuRef.current?.querySelector<SVGGElement>(`[data-sector="${next}"]`)?.focus();
   };
 
@@ -286,43 +288,64 @@ export const ClinicalAccessRadialMenu: React.FC<ClinicalAccessRadialMenuProps> =
                 onActivate={() => activate(item.key)}
               />
             ))}
-            <g
-              role="menuitem"
-              tabIndex={-1}
-              aria-label={`Explorador clínico de ${patientName}`}
-              aria-disabled={!onExplore || undefined}
-              data-sector="explorer"
-              data-testid={`clinical-access-explorer-${triggerKey}`}
-              className={clsx(
-                'clinical-access-radial-core group outline-none',
-                onExplore ? 'cursor-pointer' : 'cursor-not-allowed'
-              )}
-              onClick={() => activate('explorer')}
-            >
-              {onExplore && (
-                <circle
-                  r={RADIAL_CORE_RADIUS + 3.5}
-                  className="origin-center fill-none stroke-teal-700 opacity-0 transition-opacity duration-200 [stroke-dasharray:2_3.2] [stroke-width:1.2] [transform-box:fill-box] group-hover:animate-[spin_14s_linear_infinite] group-hover:opacity-90 group-focus-visible:animate-[spin_14s_linear_infinite] group-focus-visible:opacity-90 motion-reduce:animate-none"
-                />
-              )}
-              <circle
-                r={RADIAL_CORE_RADIUS}
-                className="fill-white stroke-slate-200 [stroke-width:1]"
-              />
-              <image
-                href={CLINICAL_ACCESS_ICON_SRC}
-                x={-CORE_ICON_SIZE / 2}
-                y={-CORE_ICON_SIZE / 2}
-                width={CORE_ICON_SIZE}
-                height={CORE_ICON_SIZE}
+            {showExplore ? (
+              <g
+                role="menuitem"
+                tabIndex={-1}
+                aria-label={`Explorador clínico de ${patientName}`}
+                aria-disabled={!onExplore || undefined}
+                data-sector="explorer"
+                data-testid={`clinical-access-explorer-${triggerKey}`}
                 className={clsx(
-                  'origin-center transition duration-300 [transform-box:fill-box]',
-                  onExplore
-                    ? 'group-hover:-rotate-6 group-hover:scale-105 group-focus-visible:-rotate-6 group-focus-visible:scale-105'
-                    : 'opacity-30'
+                  'clinical-access-radial-core group outline-none',
+                  onExplore ? 'cursor-pointer' : 'cursor-not-allowed'
                 )}
-              />
-            </g>
+                onClick={() => activate('explorer')}
+              >
+                {onExplore && (
+                  <circle
+                    r={RADIAL_CORE_RADIUS + 3.5}
+                    className="origin-center fill-none stroke-teal-700 opacity-0 transition-opacity duration-200 [stroke-dasharray:2_3.2] [stroke-width:1.2] [transform-box:fill-box] group-hover:animate-[spin_14s_linear_infinite] group-hover:opacity-90 group-focus-visible:animate-[spin_14s_linear_infinite] group-focus-visible:opacity-90 motion-reduce:animate-none"
+                  />
+                )}
+                <circle
+                  r={RADIAL_CORE_RADIUS}
+                  className="fill-white stroke-slate-200 [stroke-width:1]"
+                />
+                <image
+                  href={CLINICAL_ACCESS_ICON_SRC}
+                  x={-CORE_ICON_SIZE / 2}
+                  y={-CORE_ICON_SIZE / 2}
+                  width={CORE_ICON_SIZE}
+                  height={CORE_ICON_SIZE}
+                  className={clsx(
+                    'origin-center transition duration-300 [transform-box:fill-box]',
+                    onExplore
+                      ? 'group-hover:-rotate-6 group-hover:scale-105 group-focus-visible:-rotate-6 group-focus-visible:scale-105'
+                      : 'opacity-30'
+                  )}
+                />
+              </g>
+            ) : (
+              <g
+                aria-hidden="true"
+                className="clinical-access-radial-core cursor-pointer"
+                onClick={onClose}
+              >
+                <circle
+                  r={RADIAL_CORE_RADIUS}
+                  className="fill-white stroke-slate-200 [stroke-width:1]"
+                />
+                <image
+                  href={CLINICAL_ACCESS_ICON_SRC}
+                  x={-CORE_ICON_SIZE / 2}
+                  y={-CORE_ICON_SIZE / 2}
+                  width={CORE_ICON_SIZE}
+                  height={CORE_ICON_SIZE}
+                  className="opacity-70"
+                />
+              </g>
+            )}
           </g>
         </svg>
       </div>

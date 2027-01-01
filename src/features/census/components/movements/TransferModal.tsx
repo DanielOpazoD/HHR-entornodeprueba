@@ -25,6 +25,8 @@ import {
 import { getTransferCenterLabel } from '@/features/census/controllers/censusTransfersTableController';
 import { getTransferPaperworkSubject } from '@/features/census/controllers/transferPaperworkSubject';
 import { isTransferPaperworkEnabled } from '@/features/census/services/transfer-paperwork/pilotFlag';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
+import { useAuth } from '@/context/AuthContext';
 import { resolveTransferPaperworkPackSummary } from '@/features/census/services/transfer-paperwork/catalogSummary';
 import { guardAuthoringSession } from '@/services/session/authoringSession';
 
@@ -62,6 +64,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   diagnosis,
   recordDate = '',
 }) => {
+  const { role } = useAuth();
+  const transferPaperworkFeatureEnabled = useActiveFeature('transferPaperwork');
   const record = useOptionalDailyRecordRecord();
   const patchRecord = useOptionalDailyRecordPatch();
   const repository = useRepositories()?.dailyRecord;
@@ -70,7 +74,10 @@ export const TransferModal: React.FC<TransferModalProps> = ({
     isOpen && !isEditing && bedId && record?.date === recordDate ? record.beds[bedId] : undefined;
   const center = getTransferCenterLabel({ receivingCenter, receivingCenterOther });
   const packSummary =
-    isOpen && !isEditing && isTransferPaperworkEnabled()
+    isOpen &&
+    !isEditing &&
+    transferPaperworkFeatureEnabled &&
+    isTransferPaperworkEnabled(undefined, role)
       ? resolveTransferPaperworkPackSummary(center)
       : undefined;
   const canPrepare = Boolean(patient?.patientName && patchRecord && recordDate);

@@ -2,6 +2,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import { resetActiveFeaturesPolicyStoreForTests } from '@/services/storage/activeFeaturesStore';
 
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
 import { CensusRegisterContent } from '@/features/census/components/CensusRegisterContent';
@@ -245,6 +247,10 @@ describe('CensusRegisterContent', () => {
   });
 
   it('opens the explorer at once with its way back, closes during the load and shows its body once the module arrives', async () => {
+    resetActiveFeaturesPolicyStoreForTests({
+      ...DEFAULT_ACTIVE_FEATURES_POLICY,
+      features: { ...DEFAULT_ACTIVE_FEATURES_POLICY.features, clinicalExplorer: 'active' },
+    });
     render(buildRegisterTree());
     try {
       act(() => openClinicalExplorer({ censusDate: baseProps.currentDateString, bedId: 'R1' }));
@@ -276,6 +282,7 @@ describe('CensusRegisterContent', () => {
       act(() => {
         closeClinicalExplorer();
       });
+      resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
     }
   });
 });

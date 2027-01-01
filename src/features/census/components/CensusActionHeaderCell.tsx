@@ -3,6 +3,7 @@ import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { ClipboardList, Compass } from 'lucide-react';
 import { ResizableHeader } from '@/features/census/components/ResizableHeader';
 import { useClinicalExplorerLaunch } from './clinical-explorer/clinicalExplorerLaunch';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 
 const NursingWorkSheetDialog = lazyWithRetry(() =>
   import('./NursingWorkSheetDialog').then(module => ({ default: module.NursingWorkSheetDialog }))
@@ -27,6 +28,7 @@ export const CensusActionHeaderCell: React.FC<CensusActionHeaderCellProps> = ({
   headerClassName,
 }) => {
   const [showGuide, setShowGuide] = React.useState(false);
+  const clinicalExplorerEnabled = useActiveFeature('clinicalExplorer');
   const launchExplorer = useClinicalExplorerLaunch();
 
   return (
@@ -38,20 +40,22 @@ export const CensusActionHeaderCell: React.FC<CensusActionHeaderCellProps> = ({
       className={`${headerClassName} print:hidden`}
     >
       {specialist ? (
-        <button
-          type="button"
-          onClick={() => launchExplorer?.()}
-          disabled={!launchExplorer}
-          aria-label="Abrir explorador clínico"
-          title={
-            launchExplorer
-              ? 'Abrir explorador clínico'
-              : 'Sin pacientes con RUT y episodio en este censo'
-          }
-          className="mx-auto grid size-6 place-items-center rounded-md text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-        >
-          <Compass size={13} aria-hidden="true" />
-        </button>
+        clinicalExplorerEnabled ? (
+          <button
+            type="button"
+            onClick={() => launchExplorer?.()}
+            disabled={!launchExplorer}
+            aria-label="Abrir explorador clínico"
+            title={
+              launchExplorer
+                ? 'Abrir explorador clínico'
+                : 'Sin pacientes con RUT y episodio en este censo'
+            }
+            className="mx-auto grid size-6 place-items-center rounded-md text-slate-400 transition-colors hover:bg-teal-50 hover:text-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+          >
+            <Compass size={13} aria-hidden="true" />
+          </button>
+        ) : null
       ) : (
         <>
           <button
