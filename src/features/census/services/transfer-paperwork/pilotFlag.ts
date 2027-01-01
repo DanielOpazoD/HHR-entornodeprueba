@@ -1,3 +1,5 @@
+import { getActiveFeaturesPolicySnapshot } from '@/services/storage/activeFeaturesStore';
+
 const pilotHosts = new Set([
   'hhr-hospitalizados.app',
   'testinghhr.netlify.app',
@@ -8,4 +10,6 @@ const pilotHosts = new Set([
 ]);
 
 export const isTransferPaperworkEnabled = (hostname = globalThis.location?.hostname) =>
-  import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true' && pilotHosts.has(hostname);
+  import.meta.env.VITE_TRANSFER_PAPERWORK_PILOT === 'true' &&
+  pilotHosts.has(hostname) &&
+  getActiveFeaturesPolicySnapshot().features.transferPaperwork !== 'hidden';

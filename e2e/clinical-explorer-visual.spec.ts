@@ -12,6 +12,21 @@ import { installSavedSicSignature } from './fixtures/sicSavedSignature';
 import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 
 const openExplorerFromBed = async (page: Page, bedId: string): Promise<void> => {
+  await page.evaluate(() => {
+    window.localStorage.setItem(
+      'hhr:active-features:v1',
+      JSON.stringify({
+        schemaVersion: 1,
+        revision: 1,
+        features: {
+          clinicalExplorer: 'active',
+          documentScanner: 'hidden',
+          transferPaperwork: 'active',
+        },
+      })
+    );
+  });
+  await page.reload();
   await openPatientClinicalTopic(page, bedId, 'Explorador clínico');
   await expect(page.getByTestId('clinical-explorer')).toBeVisible({ timeout: 20_000 });
 };

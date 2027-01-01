@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as AuthContextModule from '@/context/AuthContext';
+import { UIProvider } from '@/context/UIContext';
+import { DEFAULT_ACTIVE_FEATURES_POLICY } from '@/shared/access/activeFeaturesPolicy';
+import {
+  ACTIVE_FEATURES_STORAGE_KEY,
+  resetActiveFeaturesPolicyStoreForTests,
+} from '@/services/storage/activeFeaturesStore';
+import * as activeFeaturesPolicyService from '@/services/storage/activeFeaturesPolicyService';
+import { ActiveFeaturesPanel } from '@/features/admin/components/ActiveFeaturesPanel';
+
+const renderPanel = (role: string = 'admin') => {
+  vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+    role,
+    authorizedUser: { uid: 'admin-uid-1', email: 'admin@hhr.local' },
+  } as unknown as AuthContextModule.AuthContextType);
+  return render(
+    <UIProvider>
+      <ActiveFeaturesPanel />
+    </UIProvider>
+  );
+};
+
+beforeEach(() => {
+  window.localStorage.removeItem(ACTIVE_FEATURES_STORAGE_KEY);
+  resetActiveFeaturesPolicyStoreForTests(DEFAULT_ACTIVE_FEATURES_POLICY);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('ActiveFeaturesPanel', () => {
+  it('does not render for non-admin roles', () => {
+    vi.spyOn(activeFeaturesPolicyService, 'subscribeToActiveFeaturesPolicy').mockReturnValue(
+      () => {}
+    );
+    renderPanel('nurse_hospital');
+    expect(screen.queryByRole('heading', { name: 'Funciones activas' })).toBeNull();
+  });
+
+  it('promotes a hidden feature to Solo admin and publishes the revision', async () => {
+    vi.spyOn(activeFeaturesPolicyService, 'subscribeToActiveFeaturesPolicy').mockImplementation(
+      cb => {
+        cb?.(DEFAULT_ACTIVE_FEATURES_POLICY);
+        return () => {};
+      }
+    );
+    const saveSpy = vi
+      .spyOn(activeFeaturesPolicyService, 'saveActiveFeaturesPolicy')
+      .mockResolvedValue({
+        schemaVersion: 1,
+        revision: 1,
+        features: {
+          clinicalExplorer: 'hidden',
+          documentScanner: 'admin',
+          transferPaperwork: 'active',
+        },
+        updatedAt: '2026-12-31T12:00:00.000Z',
+      });
+
+    renderPanel('admin');
+    const publishBtn = screen.getByRole('button', { name: /Publicar cambios/i });
+    expect(publishBtn).toBeDisabled();
+
+    const scannerGroup = screen.getByRole('radiogroup', {
+      name: 'Estado de Escáner de documentos',
+    });
+    fireEvent.click(scannerGroup.querySelectorAll('[role="radio"]')[1]);
+    expect(publishBtn).toBeEnabled();
+
+    fireEvent.click(publishBtn);
+    await waitFor(() =>
+      expect(saveSpy).toHaveBeenCalledWith(
+        {
+          clinicalExplorer: 'hidden',
+          documentScanner: 'admin',
+          transferPaperwork: 'active',
+        },
+        'admin-uid-1'
+      )
+    );
+    expect(await screen.findByText('v1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Bandeja pendientes/i })).toHaveAttribute(
+      'href',
+      '/documentos/pendientes'
+    );
+    expect(await screen.findByText('Funciones activas actualizadas')).toBeInTheDocument();
+  });
+});

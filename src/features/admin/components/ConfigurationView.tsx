@@ -1,6 +1,15 @@
 import React, { Suspense, useRef } from 'react';
-import { Bot, Files, Puzzle, Settings2, SlidersHorizontal, Stethoscope } from 'lucide-react';
+import {
+  Bot,
+  Files,
+  Puzzle,
+  Settings2,
+  SlidersHorizontal,
+  Stethoscope,
+  ToggleRight,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { useTableConfig } from '@/context/TableConfigContext';
 import { useConfirmDialog, useNotification } from '@/context/UIContext';
 import { AccessRestricted } from './internal/AccessRestricted';
@@ -19,6 +28,12 @@ const EloisaExtensionPolicyPanel = React.lazy(() =>
   }))
 );
 
+const ActiveFeaturesPanel = React.lazy(() =>
+  import('./ActiveFeaturesPanel').then(mod => ({
+    default: mod.ActiveFeaturesPanel,
+  }))
+);
+
 /**
  * Configuración clínica y del sistema: apariencia del censo, médicos tratantes, formularios de
  * traslado, proveedores IA y política de la extensión Eloísa.
@@ -26,6 +41,7 @@ const EloisaExtensionPolicyPanel = React.lazy(() =>
  */
 export const ConfigurationView: React.FC = () => {
   const { role } = useAuth();
+  const transferPaperworkFeatureEnabled = useActiveFeature('transferPaperwork');
   const { confirm } = useConfirmDialog();
   const { notify } = useNotification();
   const {
@@ -114,7 +130,7 @@ export const ConfigurationView: React.FC = () => {
           icon: Stethoscope,
           content: <TreatingPhysiciansSettings />,
         },
-        ...(isAdminAppRole(role) && isTransferPaperworkEnabled()
+        ...(isAdminAppRole(role) && transferPaperworkFeatureEnabled && isTransferPaperworkEnabled()
           ? [
               {
                 id: 'TRANSFER_PAPERWORK',
@@ -138,6 +154,18 @@ export const ConfigurationView: React.FC = () => {
         },
         ...(isAdminAppRole(role)
           ? [
+              {
+                id: 'ACTIVE_FEATURES',
+                label: 'Funciones activas',
+                icon: ToggleRight,
+                content: (
+                  <Suspense
+                    fallback={<p className="p-4 text-xs text-slate-500">Cargando módulos…</p>}
+                  >
+                    <ActiveFeaturesPanel />
+                  </Suspense>
+                ),
+              },
               {
                 id: 'ELOISA_EXTENSION',
                 label: 'Extensión Eloísa',

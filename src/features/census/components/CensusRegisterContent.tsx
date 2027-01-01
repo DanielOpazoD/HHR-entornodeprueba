@@ -40,6 +40,7 @@ import {
   useLoadedClinicalExplorerView,
 } from './clinical-explorer/clinicalExplorerStore';
 import { ClinicalExplorerLaunchContext } from './clinical-explorer/clinicalExplorerLaunch';
+import { useActiveFeature } from '@/hooks/useActiveFeature';
 import { listCensusExamRequestCandidates } from '@/features/census/controllers/censusExamRequestController';
 import {
   CensusExamOrderDateContext,
@@ -140,7 +141,9 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const syncProtected = useCensusSyncProtection();
   const isSyncCommit = useIsDailyRecordSyncCommit(currentDateString) || syncProtected;
   const editingReadOnly = readOnly || isSyncCommit;
-  const explorer = useClinicalExplorerSelection(currentDateString);
+  const clinicalExplorerEnabled = useActiveFeature('clinicalExplorer');
+  const rawExplorer = useClinicalExplorerSelection(currentDateString);
+  const explorer = clinicalExplorerEnabled ? rawExplorer : null;
   const loadedExplorerView = useLoadedClinicalExplorerView();
   const shouldComputeAuxiliaryData = isAuxiliaryReady || explorer !== null;
   const unifiedRows = useMemo(
@@ -148,8 +151,11 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
     [shouldComputeAuxiliaryData, visibleBeds, beds]
   );
   const explorerPatients = useMemo(
-    () => (shouldComputeAuxiliaryData ? listClinicalExplorerPatients(unifiedRows) : []),
-    [shouldComputeAuxiliaryData, unifiedRows]
+    () =>
+      clinicalExplorerEnabled && shouldComputeAuxiliaryData
+        ? listClinicalExplorerPatients(unifiedRows)
+        : [],
+    [clinicalExplorerEnabled, shouldComputeAuxiliaryData, unifiedRows]
   );
   const examRequestCandidates = useMemo(
     () => (shouldComputeAuxiliaryData ? listCensusExamRequestCandidates(unifiedRows) : []),
@@ -160,10 +166,10 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   const firstExplorerBedId = explorerPatients[0]?.bedId;
   const launchExplorer = useMemo(
     () =>
-      firstExplorerBedId
+      clinicalExplorerEnabled && firstExplorerBedId
         ? () => openClinicalExplorer({ censusDate: currentDateString, bedId: firstExplorerBedId })
         : null,
-    [currentDateString, firstExplorerBedId]
+    [clinicalExplorerEnabled, currentDateString, firstExplorerBedId]
   );
   const scoresAction = useMemo(
     () => (
