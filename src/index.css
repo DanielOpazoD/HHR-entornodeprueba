@@ -13,6 +13,7 @@
 @source "../index.html";
 @source "./App.tsx";
 @source "./index.tsx";
+@source "./app-shell/**/*.{js,ts,jsx,tsx}";
 @source "./components/**/*.{js,ts,jsx,tsx}";
 @source "./features/**/*.{js,ts,jsx,tsx}";
 /* Los servicios, modelos de dominio, contratos, tipos y casos de uso no contienen clases de UI Tailwind. */
