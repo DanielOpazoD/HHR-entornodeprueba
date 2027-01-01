@@ -59,8 +59,17 @@ const latestSupplementRef = (hospital, month) =>
   hospital.collection('cudyrArchiveVersions').doc(`latestMonthlySupplement_${month}`);
 
 /**
+ * Exact sheet + patient row/column layout digest (excluding `generatedLabel` print timestamp)
+ * so reused captures always preserve identical `sourceRow`, `ordinal`, and `sourceColumn`
+ * coordinates for downstream evidence references.
+ */
+const supplementLayoutDigest = report =>
+  canonicalDigest({ sheet: report?.sheet || '', patients: report?.patients || [] });
+
+/**
  * Reuses the latest attested extension capture for a month when its clinical content (`contentId`)
- * is identical and no new census day crossed the 11:59 Rapa Nui cutoff since that capture.
+ * and patient row/column layout (`layoutDigest`) are identical and no new census day crossed the
+ * 11:59 Rapa Nui cutoff since that capture.
  * Uses a single O(1) pointer doc (`latestMonthlySupplement_<month>`) so an A -> B -> A reversal
  * within the same cutoff window is never misidentified as unchanged.
  *
@@ -75,7 +84,8 @@ const findReusableExtensionSupplementInTx = async (
   hospital,
   input,
   importedAt,
-  latestSnap
+  latestSnap,
+  incomingLayoutDigest
 ) => {
   if (input.capture?.source !== 'extension_monthly_report' || !latestSnap?.exists) return null;
   const incomingCoverageDay = effectiveOverdueCoverageDay(input.capture.observedAt, importedAt);
@@ -85,7 +95,8 @@ const findReusableExtensionSupplementInTx = async (
     !latest ||
     typeof latest.id !== 'string' ||
     latest.month !== input.report.month ||
-    latest.contentId !== input.contentId
+    latest.contentId !== input.contentId ||
+    (typeof latest.layoutDigest === 'string' && latest.layoutDigest !== incomingLayoutDigest)
   )
     return null;
   const incomingObservedMs = Date.parse(input.capture.observedAt);
@@ -112,7 +123,8 @@ const findReusableExtensionSupplementInTx = async (
     candidate.contentId !== input.contentId ||
     candidate.capture?.source !== 'extension_monthly_report' ||
     candidate.capture.observedAt !== latest.observedAt ||
-    candidate.importedAt !== latest.importedAt
+    candidate.importedAt !== latest.importedAt ||
+    supplementLayoutDigest(candidate.report) !== incomingLayoutDigest
   )
     return null;
   const expectedHash = supplementAttestationHash({
@@ -133,6 +145,7 @@ const findReusableExtensionSupplementInTx = async (
 /** Immutable source archive; official projection is rebuilt from verified source bytes. */
 const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) => {
   const input = parseSupplementImport(data);
+  const incomingLayoutDigest = supplementLayoutDigest(input.report);
   const versionRef = hospital.collection('cudyrMonthlySupplements').doc(input.versionId);
   const fileRef = hospital.collection('cudyrSupplementFiles').doc(input.fileHash);
   const receiptRef = hospital
@@ -157,7 +170,8 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
           hospital,
           input,
           importedAt,
-          latestSnap
+          latestSnap,
+          incomingLayoutDigest
         )
       : null;
     const needsWrite = !version.exists && !reusable;
@@ -207,6 +221,7 @@ const saveCudyrSupplement = async ({ hospital, data, actor, runTransaction }) =>
           schemaVersion: 1,
           id: input.versionId,
           contentId: input.contentId,
+          layoutDigest: incomingLayoutDigest,
           month: input.report.month,
           fileSha256: input.fileHash,
           observedAt: input.capture.observedAt,

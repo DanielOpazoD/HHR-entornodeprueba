@@ -417,5 +417,49 @@ describe('documentary supplement boundary', () => {
     });
     expect(nextDay.status).toBe('recorded');
     expect(supplementCount()).toBe(4);
+
+    // Same semantic contentId with swapped patient sourceRow/ordinal MUST NOT reuse the older
+    // report ID so downstream evidence row numbers always match the archived workbook.
+    const twoPatientReq = {
+      ...supplementRequest(),
+      operationId: '00000000-0000-4000-8000-000000000106',
+      capture: { source: 'extension_monthly_report', observedAt: '2026-10-16T19:15:00Z' },
+    };
+    const secondPatient = structuredClone(twoPatientReq.report.patients[0]);
+    secondPatient.sourceRow = 6;
+    secondPatient.ordinal = 2;
+    secondPatient.patientName = 'Paciente Sintético Dos';
+    secondPatient.document = 'ID-TEST-2';
+    twoPatientReq.report.patients.push(secondPatient);
+    twoPatientReq.file.base64 = supplementBytes(twoPatientReq.report);
+    const twoPatientFirst = await saveCudyrSupplement({
+      hospital,
+      data: twoPatientReq,
+      actor,
+      runTransaction,
+    });
+    expect(twoPatientFirst.status).toBe('recorded');
+
+    const swappedReq = structuredClone(twoPatientReq);
+    swappedReq.operationId = '00000000-0000-4000-8000-000000000107';
+    swappedReq.capture = {
+      source: 'extension_monthly_report',
+      observedAt: '2026-10-16T19:30:00Z',
+    };
+    swappedReq.report.patients = [
+      { ...structuredClone(twoPatientReq.report.patients[1]), sourceRow: 5, ordinal: 1 },
+      { ...structuredClone(twoPatientReq.report.patients[0]), sourceRow: 6, ordinal: 2 },
+    ];
+    swappedReq.file.base64 = supplementBytes(swappedReq.report);
+    const swapped = await saveCudyrSupplement({
+      hospital,
+      data: swappedReq,
+      actor,
+      runTransaction,
+    });
+    expect(swapped.contentId).toBe(twoPatientFirst.contentId);
+    expect(swapped.status).toBe('recorded');
+    expect(swapped.id).not.toBe(twoPatientFirst.id);
+    expect(supplementCount()).toBe(6);
   });
 });
