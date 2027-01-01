@@ -6,7 +6,10 @@ import { BEDS } from '@/constants/beds';
 import { useDailyRecordRecord } from '@/context/DailyRecordContext';
 import type { DailyRecord, ShiftType } from '@/types/domain/dailyRecord';
 import { getCurrentShift } from '@/utils/clinicalDayAdmissionUtils';
-import { resolveDetailedStaffingState } from '@/services/staff/dailyRecordDetailedStaffing';
+import {
+  getDetailedShiftRoleAssignments,
+  resolveDetailedStaffingState,
+} from '@/services/staff/dailyRecordDetailedStaffing';
 import {
   buildCensusBedRows,
   buildVisibleBedsFromSignature,
@@ -17,7 +20,11 @@ import { buildNursingWorkSheet } from '../controllers/nursingWorkSheetPrint';
 const WorkSheet = ({ record }: { record: DailyRecord }) => {
   const [shift, setShift] = useState<ShiftType>(getCurrentShift);
   const [editedNames, setEditedNames] = useState<Partial<Record<ShiftType, string>>>({});
-  const roster = resolveDetailedStaffingState(record)[shift].nurses;
+  const roster = getDetailedShiftRoleAssignments(
+    resolveDetailedStaffingState(record),
+    shift,
+    'nurse'
+  );
   const nurses =
     editedNames[shift] ??
     roster
