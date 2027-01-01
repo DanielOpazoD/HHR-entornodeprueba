@@ -142,6 +142,44 @@ describe('explicit monthly documentary action', () => {
     expect(remaining).toHaveTextContent('volver a actualizar no los completa');
     expect(remaining).not.toHaveTextContent('puede volver a actualizar');
   });
+  it.each([
+    {
+      when: 'only this device holds the day',
+      days: ['2026-08-12'],
+      failures: [],
+      shown: 'sin sincronizar; sincronice y vuelva a actualizar',
+      hidden: 'Eloísa ya fue consultada',
+    },
+    {
+      when: 'another day needs review',
+      days: ['2026-08-12', '2026-08-24'],
+      failures: [],
+      shown: 'guardados de este dispositivo: 12-08-2026. Eloísa ya fue consultada',
+      hidden: 'sincronice y vuelva',
+    },
+    {
+      when: 'the consultation also failed',
+      days: ['2026-08-12'],
+      failures: ['2026-08'],
+      shown: 'guardados de este dispositivo: 12-08-2026. Algunas consultas no se completaron',
+      hidden: 'sincronice y vuelva',
+    },
+  ])('asks to sync saves of this device when $when', async ({ days, failures, shown, hidden }) => {
+    recover.mockResolvedValue({
+      recovered: 0,
+      reused: 0,
+      failures,
+      pendingDays: 0,
+      remainingDays: days,
+      localPendingDays: ['2026-08-12'],
+      verification: 'documentary',
+    });
+    render(<CudyrMonthlyRecovery compact month="2026-08" onSaved={vi.fn()} />);
+    fireEvent.click(screen.getByText('Actualizar CUDYR'));
+    const remaining = await screen.findByText(/sin verificar/);
+    expect(remaining).toHaveTextContent(shown);
+    expect(remaining).not.toHaveTextContent(hidden);
+  });
   it('offers another attempt for remaining days when a consultation did not complete', async () => {
     recover.mockResolvedValue({
       recovered: 0,
