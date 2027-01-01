@@ -302,6 +302,10 @@ export const mergeCudyrMonthProjection = (
   };
 };
 
+/** Blocks approval and export, but says nothing about how complete the Firebase read was. */
+export const LOCAL_PENDING_SAVE_ISSUE =
+  'Guardado pendiente en este dispositivo; sincronice antes de aprobar o exportar.';
+
 /**
  * Ephemeral author-local overlay: marks rows as `guardado_pendiente` when the current browser
  * still has unsynced offline CUDYR writes, without mutating the shared clean cache.
@@ -314,8 +318,6 @@ export const applyLocalPendingCudyrOverlay = (
   const unknownToday = getClinicalCalendarDateISO(
     dataset.generatedAt ? new Date(dataset.generatedAt) : new Date()
   );
-  const UNMATCHED_PENDING_ISSUE =
-    'Guardado pendiente en este dispositivo; sincronice antes de aprobar o exportar.';
   let matchedAny = false;
   let unmatchedInRange = false;
   const unmatchedDates = new Set<string>();
@@ -370,9 +372,10 @@ export const applyLocalPendingCudyrOverlay = (
           unmatchedMonthWide || affectedDates.has(date)
             ? {
                 ...status,
-                state: 'pending' as const,
+                // A day still within its application window stays open: nothing is overdue yet.
+                state: status.state === 'open' ? ('open' as const) : ('pending' as const),
                 reason: 'local_unsaved' as const,
-                archiveState: 'pending' as const,
+                archiveState: status.state === 'open' ? ('open' as const) : ('pending' as const),
                 approvable: false,
               }
             : status,
@@ -380,7 +383,7 @@ export const applyLocalPendingCudyrOverlay = (
       )
     : undefined;
   const nextArchivedCoverage = dataset.archivedCoverage?.map(day =>
-    unmatchedMonthWide || affectedDates.has(day.date)
+    (unmatchedMonthWide || affectedDates.has(day.date)) && day.state !== 'open'
       ? {
           ...day,
           state: 'pending' as const,
@@ -395,17 +398,17 @@ export const applyLocalPendingCudyrOverlay = (
           ...Object.fromEntries(
             [...unmatchedDates].map(date => [
               date,
-              [...new Set([...(dataset.dayIssues?.[date] || []), UNMATCHED_PENDING_ISSUE])],
+              [...new Set([...(dataset.dayIssues?.[date] || []), LOCAL_PENDING_SAVE_ISSUE])],
             ])
           ),
         }
       : dataset.dayIssues;
   const nextMonthIssues =
     unmatchedInRange && unmatchedMonthWide
-      ? [...new Set([...(dataset.monthIssues || []), UNMATCHED_PENDING_ISSUE])]
+      ? [...new Set([...(dataset.monthIssues || []), LOCAL_PENDING_SAVE_ISSUE])]
       : dataset.monthIssues;
   const nextIssues = unmatchedInRange
-    ? [...new Set([...dataset.issues, UNMATCHED_PENDING_ISSUE])]
+    ? [...new Set([...dataset.issues, LOCAL_PENDING_SAVE_ISSUE])]
     : dataset.issues;
   return {
     ...dataset,
@@ -415,7 +418,14 @@ export const applyLocalPendingCudyrOverlay = (
     ...(nextArchivedCoverage ? { archivedCoverage: nextArchivedCoverage } : {}),
     ...(nextDayIssues ? { dayIssues: nextDayIssues } : {}),
     ...(nextMonthIssues ? { monthIssues: nextMonthIssues } : {}),
-    ...(unmatchedInRange ? { readIncomplete: true, issues: nextIssues } : {}),
+    // The issue alone blocks export and approval. Firebase was read in full, so this must not be
+    // reported as an incomplete read: that would discard the month just received.
+    ...(unmatchedInRange
+      ? {
+          readIncomplete: dataset.readIncomplete ?? Boolean(dataset.issues.length),
+          issues: nextIssues,
+        }
+      : {}),
   };
 };
 

@@ -108,7 +108,7 @@ export const CudyrCensusApprovalButton = ({
         startedScope &&
         authoringSessionScope() === startedScope
       ) {
-        cudyrReportCache(loadCudyrReport, startedScope, true).invalidateMonth(
+        cudyrReportCache(loadCudyrReport, startedScope, true).requireFullAudit(
           data.from.slice(0, 7)
         );
       }

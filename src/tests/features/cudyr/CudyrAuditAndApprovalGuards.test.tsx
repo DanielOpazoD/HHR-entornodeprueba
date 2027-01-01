@@ -206,7 +206,9 @@ describe('CUDYR fail-closed guards (cache, approval, local pending & recovery)',
       { clinicalEpisodeId: 'ep-unmatched', dates: ['2026-09-10'] },
     ]);
     expect(overlaid.localPendingApplied).toBe(true);
-    expect(overlaid.readIncomplete).toBe(true);
+    // Blocked by the pending save, not by an incomplete read: Firebase did answer in full.
+    expect(overlaid.readIncomplete).toBe(false);
+    expect(cudyrReportIsVerified(overlaid, false, '')).toBe(false);
     expect(cache.put(overlaid)).toBe(false);
     await expect(prepareCudyrCensusApproval(overlaid)).rejects.toThrow();
     expect(cache.getFullMonth('2026-09')?.localPendingApplied).toBeUndefined();
@@ -326,7 +328,9 @@ describe('CUDYR fail-closed guards (cache, approval, local pending & recovery)',
       { clinicalEpisodeId: 'ep-multi', dates: ['2026-09-10', '2026-09-11'] },
     ]);
     // Matching Sep 10 must NOT hide missing Sep 11!
-    expect(sepOverlaid.readIncomplete).toBe(true);
+    expect(sepOverlaid.dayIssues?.['2026-09-11']?.[0]).toContain('Guardado pendiente');
+    expect(sepOverlaid.dayIssues?.['2026-09-10']).toBeUndefined();
+    expect(cudyrReportIsVerified(sepOverlaid, false, '')).toBe(false);
     expect(sepOverlaid.dayStatuses?.['2026-09-11']?.approvable).toBe(false);
   });
 
@@ -389,5 +393,190 @@ describe('CUDYR fail-closed guards (cache, approval, local pending & recovery)',
     expect(
       cudyrReportIsVerified(result.current.data, result.current.busy, result.current.error)
     ).toBe(false);
+  });
+});
+
+describe('CUDYR months with saves still pending on this device', () => {
+  const now = new Date('2026-10-05T18:00:00Z');
+  const pendingRow = {
+    key: 'r1',
+    date: '2026-09-10',
+    clinicalEpisodeId: 'ep-1',
+    bedId: 'B1',
+    patientName: 'Paciente Sintético',
+    eligibility: 'elegible',
+    cudyrStatus: 'registrado',
+    warnings: [],
+  } as unknown as CudyrReportDataset['rows'][number];
+
+  const replyFrom = (data: CudyrReportDataset, extra: Record<string, unknown> = {}) =>
+    ({
+      policyVersion: 3,
+      state: 'ready',
+      month: '2026-09',
+      revision: data.monthRevision,
+      reviewRevision: 1,
+      generatedAt: data.generatedAt,
+      days: data.dayStatuses,
+      removedDates: [],
+      monthIssues: [],
+      readIncomplete: false,
+      changedDays: data.coverage.map((coverage, index) => ({
+        date: coverage.date,
+        revision: 1,
+        fingerprint: 'a'.repeat(64),
+        rows: data.rows.filter(row => row.date === coverage.date),
+        coverage,
+        archive: data.archivedCoverage![index],
+        exclusions: [],
+        issues: [],
+      })),
+      ...extra,
+    }) as unknown as Awaited<ReturnType<typeof readCudyrMonthProjection>>;
+
+  const recover = () =>
+    recoverCudyrMonthlyReports('2026-09', new AbortController().signal, vi.fn(), undefined, now);
+
+  it('keeps showing the month just read when a pending save has no row in it yet', async () => {
+    const data = await makeDataset('2026-09');
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom(data));
+    const { result } = renderHook(() => useCudyrReport('2026-09-30'));
+    await waitFor(() => expect(result.current.busy).toBe(false));
+
+    vi.mocked(readPendingCudyrEpisodes).mockResolvedValue([
+      { clinicalEpisodeId: 'ep-new', dates: ['2026-09-10'] },
+    ]);
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom({ ...data, monthRevision: 9 }));
+    await act(async () => result.current.load('2026-09-01', '2026-09-30'));
+
+    expect(result.current.data?.monthRevision).toBe(9);
+    expect(result.current.error).toBe('');
+    expect(result.current.data?.issues).toEqual([expect.stringContaining('Guardado pendiente')]);
+    expect(cudyrReportIsVerified(result.current.data, false, result.current.error)).toBe(false);
+    // The clean month stays cached, without this device's marks.
+    const cached = cudyrReportCache(loadCudyrReport, 'owner-guard:1', true).getFullMonth('2026-09');
+    expect(cached?.monthRevision).toBe(9);
+    expect(cached?.issues).toEqual([]);
+  });
+
+  it.each([
+    ['matched to a row', 'ep-1'],
+    ['without a row yet', 'ep-new'],
+  ])('reports the affected day as remaining when the save is %s', async (_, episode) => {
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(
+      replyFrom(await makeDataset('2026-09', { rows: [pendingRow] }))
+    );
+    vi.mocked(readPendingCudyrEpisodes).mockResolvedValue([
+      { clinicalEpisodeId: episode, dates: ['2026-09-10'] },
+    ]);
+    const result = await recover();
+    expect(result.verificationError).toBeUndefined();
+    expect(result.remainingDays).toEqual(['2026-09-10']);
+  });
+
+  it('reports both kinds of pending day when Eloísa also has to be consulted', async () => {
+    const data = await makeDataset('2026-09');
+    Object.assign(data.dayStatuses!['2026-09-12']!, {
+      state: 'pending',
+      archiveState: 'pending',
+      needsEloisa: true,
+      approvable: false,
+    });
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom(data));
+    vi.mocked(readPendingCudyrEpisodes).mockResolvedValue([
+      { clinicalEpisodeId: 'ep-new', dates: ['2026-09-10'] },
+    ]);
+    const recoverWithEloisa = () =>
+      recoverCudyrMonthlyReports(
+        '2026-09',
+        new AbortController().signal,
+        vi.fn(),
+        {
+          fetchReport: vi.fn().mockRejectedValue(new Error('Eloísa no disponible')),
+          readFile: vi.fn(),
+          save: vi.fn(),
+          load: vi.fn().mockResolvedValue([]),
+          readCensus: loadCudyrReport,
+        },
+        now
+      );
+    const result = await recoverWithEloisa();
+    expect(result.failures).toEqual(['2026-09']);
+    expect(result.verificationError).toBeUndefined();
+    expect(result.remainingDays).toEqual(['2026-09-10', '2026-09-12']);
+
+    // A problem reported by the server still means the count cannot be trusted.
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(
+      replyFrom(data, { monthIssues: ['Respaldo en conflicto'] })
+    );
+    const conflicted = await recoverWithEloisa();
+    expect(conflicted.verificationError).toContain('Puede reintentar');
+    expect(conflicted.remainingDays).toBeUndefined();
+  });
+
+  it('still asks to retry when the month is invalidated during the recovery read', async () => {
+    const data = await makeDataset('2026-09', { rows: [pendingRow] });
+    vi.mocked(readCudyrMonthProjection).mockResolvedValue(replyFrom(data));
+    vi.mocked(readPendingCudyrEpisodes).mockImplementation(async () => {
+      cudyrReportCache(loadCudyrReport, 'owner-guard:1', true).invalidateMonth('2026-09');
+      return [{ clinicalEpisodeId: 'ep-1', dates: ['2026-09-10'] }];
+    });
+    const result = await recover();
+    expect(result.verificationError).toContain('Puede reintentar');
+    expect(result.remainingDays).toBeUndefined();
+  });
+
+  it('leaves a day that is still in time open, but not approvable', async () => {
+    const data = await makeDataset('2026-09', { rows: [pendingRow] });
+    Object.assign(data.dayStatuses!['2026-09-10']!, { state: 'open', archiveState: 'open' });
+    data.archivedCoverage![9]!.state = 'open';
+    const overlaid = applyLocalPendingCudyrOverlay(data, [
+      { clinicalEpisodeId: 'ep-1', dates: ['2026-09-10'] },
+    ]);
+    expect(overlaid.dayStatuses!['2026-09-10']).toMatchObject({
+      state: 'open',
+      archiveState: 'open',
+      reason: 'local_unsaved',
+      approvable: false,
+    });
+    expect(overlaid.archivedCoverage![9]!.state).toBe('open');
+  });
+
+  it('demands a full audit after the server rejects an approval with data-loss (R5-09, R6-09)', async () => {
+    const data = await makeDataset('2026-09');
+    const details: unknown[] = [];
+    let evidenceRepaired = false;
+    vi.mocked(readCudyrMonthProjection).mockImplementation(async params => {
+      details.push(params.detail);
+      return params.detail === 'full' && !evidenceRepaired
+        ? replyFrom(data, { readIncomplete: true, monthIssues: ['Falta evidencia'] })
+        : replyFrom(data);
+    });
+    const { result } = renderHook(() => useCudyrReport('2026-09-30'));
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    const verified = () =>
+      cudyrReportIsVerified(result.current.data, result.current.busy, result.current.error);
+    expect(verified()).toBe(true);
+
+    vi.mocked(approveCudyrReconstructedCensus).mockRejectedValueOnce(
+      Object.assign(new Error('Evidencia dañada'), { code: 'functions/data-loss' })
+    );
+    render(<CudyrCensusApprovalButton data={result.current.data!} onApproved={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Aprobar censo reconstruido' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cierre oficial' }));
+    await screen.findByRole('alert');
+
+    const reload = () => act(async () => result.current.load('2026-09-01', '2026-09-30'));
+    await reload();
+    await reload();
+    expect(details).toEqual(['control', 'full', 'full']);
+    expect(verified()).toBe(false);
+
+    // Once the evidence is back, one full read releases the month and routine reads resume.
+    evidenceRepaired = true;
+    await reload();
+    expect(verified()).toBe(true);
+    await reload();
+    expect(details).toEqual(['control', 'full', 'full', 'full', 'control']);
   });
 });
