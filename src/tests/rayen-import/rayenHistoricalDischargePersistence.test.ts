@@ -139,6 +139,19 @@ const setup = async (emptyCrib = false) => {
       expect(options?.intentionalBedClear?.confirmedOccupant.clinicalEpisodeId).toBe(
         departed.clinicalEpisodeId
       );
+      // The server decides first and returns the record it accepted; nothing is shown early.
+      expect(Object.keys(options ?? {}).sort()).toEqual([
+        'authoringSession',
+        'baseRecord',
+        'dailyRecordWriteLease',
+        'intentionalBedClear',
+        'requireConfirmedRecord',
+        'requireRemoteAuthorityFirst',
+      ]);
+      expect(options).toMatchObject({
+        requireConfirmedRecord: true,
+        requireRemoteAuthorityFirst: true,
+      });
       expect(Object.keys(value)).toEqual(['beds.R3']);
       const target = targetDate === history.date ? history : remote;
       const bedPatch = (value as Record<string, unknown>)['beds.R3'] as PatientData;

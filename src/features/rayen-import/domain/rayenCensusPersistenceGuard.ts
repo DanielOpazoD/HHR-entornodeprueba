@@ -5,6 +5,7 @@ import {
   type DailyRecordWriteResult,
 } from '@/services/repositories/contracts/dailyRecordResults';
 import type { CensusImportDiff, ConflictEntry } from '../contracts/censusImportDiff';
+import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 
 export interface StructuralConflict {
@@ -319,12 +320,19 @@ export const resolveStructuralStageResult = (
   };
 };
 
+/**
+ * A whole-record Rayen save: the server decides before anything is stored, nothing is merged, and
+ * the record it accepted comes back.
+ */
+export const rayenStructuralSaveOptions = {
+  rayenStructuralWriteGuard: true,
+  requireConfirmedRecord: true,
+} as const;
+
 /** The audit must be confirmed in its own run; it never queues behind the next capture. */
 export const rayenCheckpointOptions = (baseRecord: DailyRecord) =>
   ({
     baseRecord,
     historyPolicy: 'skip',
-    requireAtomicCas: true,
-    requireConfirmedRecord: true,
-    requireRemoteAuthorityFirst: true,
+    ...serverDecidedWrite.exactRevision(),
   }) as const;
