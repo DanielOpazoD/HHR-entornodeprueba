@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClinicalDocumentRecord } from '@/domain/clinical-documents/entities';
 
 vi.mock('@/services/storage/firestore', () => ({
@@ -12,12 +12,8 @@ vi.mock('@/services/storage/firestore', () => ({
   },
 }));
 
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: vi.fn(() => true),
-}));
-
 import { firestoreDb } from '@/services/storage/firestore';
-import { isFirestoreEnabled } from '@/services/repositories/repositoryConfig';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { ClinicalDocumentRepository } from '@/services/repositories/ClinicalDocumentRepository';
 
 const buildDoc = (id: string, episodeKey: string, updatedAt: string): ClinicalDocumentRecord =>
@@ -70,7 +66,11 @@ const buildDoc = (id: string, episodeKey: string, updatedAt: string): ClinicalDo
 describe('ClinicalDocumentRepository subscriptions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(isFirestoreEnabled).mockReturnValue(true);
+    setFirestoreEnabled(true);
+  });
+
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   it('reports cached snapshots as unconfirmed even without an error callback', () => {

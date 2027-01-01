@@ -12,7 +12,6 @@ import '~/eloisa-extension/fichamedico/fichamedico-history-read-model.js';
 
 let activeDb: unknown;
 let localDb: Dexie;
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: () => true }));
 vi.mock('@/services/storage/indexeddb/indexedDbCore', () => ({
   get hospitalDB() {
     return localDb;

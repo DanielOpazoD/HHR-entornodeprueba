@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -9,12 +10,9 @@ import {
   exportYearToDateRecordsWithOutcome,
 } from '@/features/admin/services/dataMaintenanceService';
 
-const mocks = vi.hoisted(() => ({ remote: vi.fn(), enabled: vi.fn(), download: vi.fn() }));
+const mocks = vi.hoisted(() => ({ remote: vi.fn(), download: vi.fn() }));
 vi.mock('@/services/storage/firestore', () => ({
   getRecordsRangeFromFirestore: mocks.remote,
-}));
-vi.mock('@/services/repositories/repositoryConfig', () => ({
-  isFirestoreEnabled: mocks.enabled,
 }));
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   saveDetailed: vi.fn(),
@@ -36,11 +34,12 @@ const record = (note: string, lastUpdated = '2026-04-02T12:00:00.000Z') =>
 describe('maintenance range with real local storage', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    mocks.enabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();
   });
   afterEach(async () => {
+    setFirestoreEnabled(true);
     vi.restoreAllMocks();
     await hospitalDB.dailyRecords.clear();
     await hospitalDB.syncQueue.clear();
@@ -141,7 +140,7 @@ describe('maintenance range with real local storage', () => {
   it('returns only local records without remote reads or writes when Firestore is disabled', async () => {
     const local = record('Local');
     await hospitalDB.dailyRecords.put(local);
-    mocks.enabled.mockReturnValue(false);
+    setFirestoreEnabled(false);
     const write = vi.spyOn(hospitalDB.dailyRecords, 'bulkPut');
     expect(await hydrateRangeRecords(date, date)).toEqual([local]);
     expect(mocks.remote).not.toHaveBeenCalled();

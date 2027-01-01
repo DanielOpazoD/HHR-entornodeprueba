@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getAllDates: vi.fn(async () => ['2026-09-10']),
   remoteDates: vi.fn(async () => ['2026-09-11']),
-  isFirestoreEnabled: vi.fn(() => true),
 }));
 vi.mock('@/services/storage/indexeddb/indexedDbRecordService', async importOriginal => ({
   ...(await importOriginal<object>()),
@@ -12,10 +11,6 @@ vi.mock('@/services/storage/indexeddb/indexedDbRecordService', async importOrigi
 vi.mock('@/services/storage/firestore/firestoreRecordQueries', async importOriginal => ({
   ...(await importOriginal<object>()),
   getAvailableDatesFromFirestore: mocks.remoteDates,
-}));
-vi.mock('@/services/repositories/repositoryConfig', async importOriginal => ({
-  ...(await importOriginal<object>()),
-  isFirestoreEnabled: mocks.isFirestoreEnabled,
 }));
 
 const load = async () =>

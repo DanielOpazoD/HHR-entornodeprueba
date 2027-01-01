@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PatientData } from '@/types/domain/patient';
 import type { PatientVitalSigns } from '@/types/domain/vitalSigns';
 import type { ClinicalDerivedEpisodeDoc } from '@/types/domain/clinicalDerived';
 import type { ClinicalDerivedEpisodeDocReadResult } from '@/services/storage/firestore/clinicalDerivedEpisodeReader';
+import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { splitEpisode } from '@/tests/factories/splitEpisode';
 
-const reader = vi.hoisted(() => ({ readDoc: vi.fn(), enabled: vi.fn(() => true) }));
-vi.mock('@/services/repositories/repositoryConfig', () => ({ isFirestoreEnabled: reader.enabled }));
+const reader = vi.hoisted(() => ({ readDoc: vi.fn() }));
 vi.mock('@/services/storage/firestore/clinicalDerivedEpisodeReader', () => ({
   readClinicalDerivedEpisodeDoc: reader.readDoc,
   readClinicalDerivedEpisodeDocs: vi.fn(),
@@ -113,7 +113,10 @@ describe('split episode vitals history read state', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     reader.readDoc.mockReset();
-    reader.enabled.mockReturnValue(true);
+    setFirestoreEnabled(true);
+  });
+  afterEach(() => {
+    setFirestoreEnabled(true);
   });
 
   it('shows loading beside the latest reading until the history arrives', async () => {
@@ -133,7 +136,7 @@ describe('split episode vitals history read state', () => {
     'shows unavailable history for %s and recovers with retry',
     async failure => {
       if (failure === 'rejected') reader.readDoc.mockRejectedValueOnce(new Error('synthetic'));
-      else if (failure === 'skipped') reader.enabled.mockReturnValue(false);
+      else if (failure === 'skipped') setFirestoreEnabled(false);
       else
         reader.readDoc.mockResolvedValueOnce(
           failure === 'denied'
@@ -145,7 +148,7 @@ describe('split episode vitals history read state', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Historial no disponible');
       expect(screen.getByText('Última toma')).toBeInTheDocument();
-      reader.enabled.mockReturnValue(true);
+      setFirestoreEnabled(true);
       reader.readDoc.mockResolvedValueOnce(resolved([9, 8, 7]));
       fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       expect(await screen.findByText('Historial · 3 tomas')).toBeInTheDocument();
@@ -368,7 +371,7 @@ describe('split episode vitals history read state', () => {
     'preserves embedded history without an unavailable notice on %s (verifier regression)',
     async outcome => {
       if (outcome === 'rejected') reader.readDoc.mockRejectedValueOnce(new Error('synthetic'));
-      else if (outcome === 'disabled') reader.enabled.mockReturnValue(false);
+      else if (outcome === 'disabled') setFirestoreEnabled(false);
       else
         reader.readDoc.mockResolvedValueOnce(
           outcome === 'denied'

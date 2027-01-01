@@ -9,11 +9,13 @@ import {
   buildSyncIncidentResolution,
   buildSyncIncidentsFromCommitOutcome,
   buildSyncIncidentsFromDiff,
+  resolveSyncIncidentBedType,
+} from '@/features/rayen-import/domain/syncIncident';
+import {
   clearPreviewSyncIncidents,
   consumeResolvedSyncIncidents,
   rememberPreviewSyncIncidents,
-  resolveSyncIncidentBedType,
-} from '@/features/rayen-import/domain/syncIncident';
+} from '@/features/rayen-import/workflow/syncIncidentMemoryStore';
 import { buildSyncIncidentsExportRows } from '@/features/admin/services/syncIncidentsWorkbook';
 import type { SyncIncidentRecord } from '@/types/domain/syncIncident';
 

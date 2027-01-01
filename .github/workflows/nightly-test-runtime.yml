@@ -13,6 +13,7 @@ jobs:
     name: nightly-runtime-governance
     # Match the supported browser host used by the PR clinical E2E lane.
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
 
     steps:
       - name: Checkout code
