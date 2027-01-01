@@ -13,15 +13,13 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
  */
 
 const mocks = vi.hoisted(() => ({
-  dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => undefined),
+  dispatch: vi.fn(async (_event: OperationalTelemetryEvent) => true),
 }));
 let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
 beforeEach(() => {
   telemetryExternalSpy = vi
     .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
-    .mockImplementation(
-      mocks.dispatch as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
-    );
+    .mockImplementation(mocks.dispatch);
 });
 afterEach(() => {
   telemetryExternalSpy?.mockRestore();
