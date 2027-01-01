@@ -8,6 +8,7 @@ import type { NeonatalPlacementResolution } from '../contracts/neonatalPlacement
 import type { MaternalDischargeWithActiveCribResolution } from '../contracts/maternalDischargeCribReview';
 import React from 'react';
 import { RefreshCw } from 'lucide-react';
+import { BEDS } from '@/constants/beds';
 import { BaseModal } from '@/components/shared/BaseModal';
 import type { CensusImportDiff, ClinicalCribDischargeRepair } from '../contracts/censusImportDiff';
 import {
@@ -19,10 +20,30 @@ import {
 } from './RayenImportDiffReviewParts';
 import { countReviewChanges, summarizePatientUpdates } from './rayenImportUpdatePresentation';
 import type { RayenSyncStage } from '../workflow/rayenSyncExecutionState';
-import { RayenAdmissionReview } from './RayenAdmissionReview';
 import { RayenReportEgresoStamp } from './RayenReportEgresoStamp';
 import { SYNC_TONE } from './syncTone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+
+const admissionBedName = (bedId: string): string =>
+  BEDS.find(bed => bed.id === bedId)?.name ?? bedId;
+
+const RayenAdmissionReview = ({ admissions }: { admissions: CensusImportDiff['admissions'] }) => (
+  <Section title="Ingresos" count={admissions.length}>
+    {admissions.map(entry => (
+      <MovementRow key={entry.bedId} bed={admissionBedName(entry.bedId)}>
+        <div>
+          {entry.patient.patientName}
+          {entry.isCma && <span className="ml-1 text-teal-600">(procedencia CMA)</span>}
+        </div>
+        {entry.patient.clinicalCrib?.patientName && (
+          <div className="text-xs text-slate-600">
+            ↳ Cuna RN — {entry.patient.clinicalCrib.patientName}
+          </div>
+        )}
+      </MovementRow>
+    ))}
+  </Section>
+);
 
 const ClinicalCribDischargeRepairReview = ({
   repairs = [],

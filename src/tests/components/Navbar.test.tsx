@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Navbar } from '@/components/layout/Navbar';
 import { UIProvider } from '@/context/UIContext';
 import { useCurrentSignatureUid } from '@/hooks/useUserSignatureImage';
 import { canUsePersonalSignature } from '@/shared/access/operationalAccessPolicy';
+import { defaultBrowserWindowRuntime } from '@/shared/runtime/browserWindowRuntimeCore';
 import type { UserRole } from '@/types/authRoleTypes';
 import {
   createAuthRender,
@@ -12,25 +14,23 @@ import {
   createTestAuthValue,
 } from '@/tests/support/authTestContext';
 
-const userMenu = vi.hoisted(() => vi.fn<(props: { signatureUid?: string }) => null>(() => null));
-
 vi.unmock('@/context/AuthContext');
 
-vi.mock('@/components/layout/NavbarMenu', () => ({ NavbarMenu: () => null }));
-vi.mock('@/components/layout/NavbarTabs', () => ({ NavbarTabs: () => null }));
+const moa = vi.hoisted(() => vi.fn<() => null>(() => null));
+const userMenu = vi.hoisted(() => vi.fn<(props: { signatureUid?: string }) => null>(() => null));
+
 vi.mock('@/components/layout/UserMenu', () => ({ UserMenu: userMenu }));
-vi.mock('@/components/layout/navbar/MoaHelpButton', () => ({ MoaHelpButton: () => null }));
-vi.mock('@/hooks/useDeferredStartupReady', () => ({ useOnlineStartupReady: () => true }));
-vi.mock('@/hooks/useDatabaseFallbackStatus', () => ({ useDatabaseFallbackStatus: () => false }));
-vi.mock('@/hooks/useUserAvatarProfile', () => ({
-  useUserAvatarProfile: () => ({ avatarUrl: null, avatarActions: undefined }),
-}));
-vi.mock('@/hooks/useSyncQueueAlertCounts', () => ({
-  useSyncQueueAlertCounts: () => ({ failed: 0, conflict: 0 }),
-}));
+vi.mock('@/components/layout/navbar/MoaHelpButton', () => ({ MoaHelpButton: moa }));
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStatus: () => ({ syncStatus: 'saved', lastSyncTime: new Date() }),
 }));
+
+const baseProps = {
+  currentModule: 'CENSUS',
+  setModule: vi.fn(),
+  censusViewMode: 'REGISTER',
+  setCensusViewMode: vi.fn(),
+} as const;
 
 const authFor = (role: UserRole, uid: string) =>
   createTestAuthValue({
@@ -42,10 +42,7 @@ const renderNavbarAs = (role: UserRole, uid: string) => {
   const render = createAuthRender(authFor(role, uid), UIProvider);
   render(
     <Navbar
-      currentModule="CENSUS"
-      setModule={vi.fn()}
-      censusViewMode="REGISTER"
-      setCensusViewMode={vi.fn()}
+      {...baseProps}
       userEmail="sintetica@accounts.hhr.invalid"
       onLogout={vi.fn()}
       isFirebaseConnected
@@ -58,6 +55,41 @@ const signingUidAs = (role: UserRole, uid: string) => {
   const renderHook = createAuthRenderHook(authFor(role, uid));
   return renderHook(() => useCurrentSignatureUid()).result.current;
 };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  moa.mockReset();
+});
+
+describe('Navbar sync status and Moa recovery', () => {
+  const renderAdmin = createAuthRender(createTestAuthValue({ role: 'admin' }), UIProvider);
+
+  it('muestra Sin red una sola vez y recupera Guardado en el mismo espacio al reconectar', () => {
+    const { rerender } = renderAdmin(<Navbar {...baseProps} isFirebaseConnected={false} />);
+    expect(screen.getAllByText('Sin red')).toHaveLength(1);
+    expect(screen.queryByText('Guardado')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Sin red/ }));
+    expect(screen.getByRole('region')).toBeVisible();
+    rerender(<Navbar {...baseProps} isFirebaseConnected />);
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.getByText('Guardado')).toBeVisible();
+    expect(screen.queryByText('Sin red')).toBeNull();
+  });
+
+  it('recarga una vez desde la recuperación explícita de Moa sin confirmación nativa', () => {
+    moa.mockImplementation(() => {
+      throw new Error('Fallo sintético');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
+    const confirm = vi.spyOn(defaultBrowserWindowRuntime, 'confirm').mockReturnValue(false);
+    renderAdmin(<Navbar {...baseProps} isFirebaseConnected />);
+    expect(reload).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Recargar aplicación para recuperar Moa/ }));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
 
 describe('Firma y timbre según perfil', () => {
   beforeEach(() => {

@@ -222,3 +222,28 @@ export const mergeClinicalSourceCheckpoint = (
     metrics,
   };
 };
+
+export const createClinicalCheckpointAccumulator = (
+  patient: Pick<import('@/types/domain/patient').PatientData, 'clinicalSyncCheckpoint'>,
+  metrics: ClinicalIncrementalMetrics,
+  onChange: (checkpoint: ClinicalSyncCheckpoint) => void
+) => {
+  let checkpoint = patient.clinicalSyncCheckpoint;
+  return (
+    source: ClinicalSyncSource,
+    facts: ClinicalSourceFact[],
+    options: {
+      fullValidationAt?: string;
+      fullValidationAttemptAt?: string;
+      fullValidationLookbackDays?: number;
+    } = {}
+  ): void => {
+    const result = mergeClinicalSourceCheckpoint(checkpoint, source, facts, options);
+    checkpoint = result.checkpoint;
+    metrics.received += result.metrics.received;
+    metrics.newFacts += result.metrics.newFacts;
+    metrics.duplicates += result.metrics.duplicates;
+    metrics.corrections += result.metrics.corrections;
+    if (result.changed) onChange(checkpoint);
+  };
+};

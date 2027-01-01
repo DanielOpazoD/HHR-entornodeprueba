@@ -52,7 +52,6 @@ const DIALOGS = [
   'MaternalDischargeCribReview.tsx',
   'NeonatalPlacementReview.tsx',
   'NeonatalSourceChanges.tsx',
-  'RayenAdmissionReview.tsx',
   'RayenDayBootstrapButton.tsx',
   'RayenImportDiffReviewParts.tsx',
   'RayenImportPreviewModal.tsx',

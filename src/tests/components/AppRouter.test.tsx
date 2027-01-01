@@ -5,35 +5,12 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { AppRouter } from '@/app-shell/routing/AppRouter';
 import { useAppState } from '@/hooks/useAppState';
 
-const mockCanAccessAppModuleRoute = vi.fn();
-const mockGetVisibleAppModules = vi.fn();
-const mockResolveSpecialistCensusAccessProfile = vi.fn();
-const mockIsE2EEditableRecordOverrideEnabled = vi.fn();
-const mockCanEditAppModule = vi.fn();
 const lazyRouteState = vi.hoisted(() => ({
   suspendedViews: new Set<string>(),
   censusProps: null as Record<string, unknown> | null,
   pendingViewChunk: new Promise<void>(() => {
     // Intentionally unresolved: lets tests assert the Suspense fallback state.
   }),
-}));
-
-vi.mock('@/components/shared/GlobalErrorBoundary', () => ({
-  GlobalErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/components/shared/SectionErrorBoundary', () => ({
-  SectionErrorBoundary: ({
-    children,
-    sectionName,
-  }: {
-    children: React.ReactNode;
-    sectionName: string;
-  }) => <section data-testid={`section-${sectionName}`}>{children}</section>,
-}));
-
-vi.mock('@/components/ui/ViewLoader', () => ({
-  ViewLoader: () => <div data-testid="view-loader">Loading</div>,
 }));
 
 vi.mock('@/app-shell/routing/LazyViews', () => ({
@@ -87,22 +64,6 @@ vi.mock('@/app-shell/routing/LazyViews', () => ({
   AdmissionAuditView: () => <div data-testid="admission-audit-view" />,
 }));
 
-vi.mock('@/shared/access/operationalAccessPolicy', () => ({
-  canAccessAppModuleRoute: (...args: unknown[]) => mockCanAccessAppModuleRoute(...args),
-  canEditAppModule: (...args: unknown[]) => mockCanEditAppModule(...args),
-  getVisibleAppModules: (...args: unknown[]) => mockGetVisibleAppModules(...args),
-}));
-
-vi.mock('@/shared/access/specialistAccessPolicy', () => ({
-  resolveSpecialistCensusAccessProfile: (...args: unknown[]) =>
-    mockResolveSpecialistCensusAccessProfile(...args),
-}));
-
-vi.mock('@/shared/runtime/e2eRuntime', () => ({
-  isE2EEditableRecordOverrideEnabled: (...args: unknown[]) =>
-    mockIsE2EEditableRecordOverrideEnabled(...args),
-}));
-
 type AppRouterProps = ComponentProps<typeof AppRouter>;
 
 const createProps = (overrides: Partial<AppRouterProps> = {}): AppRouterProps => ({
@@ -131,27 +92,15 @@ describe('AppRouter', () => {
     vi.clearAllMocks();
     lazyRouteState.suspendedViews.clear();
     lazyRouteState.censusProps = null;
-    mockResolveSpecialistCensusAccessProfile.mockReturnValue('default');
-    mockGetVisibleAppModules.mockReturnValue([
-      'CENSUS',
-      'ANALYTICS',
-      'NURSING_HANDOFF',
-      'MEDICAL_HANDOFF',
-      'DIAGNOSTICS',
-    ]);
-    mockCanAccessAppModuleRoute.mockReturnValue(true);
-    mockIsE2EEditableRecordOverrideEnabled.mockReturnValue(false);
-    mockCanEditAppModule.mockReturnValue(true);
   });
 
-  it('renders census with the expected access props', () => {
+  it('renders census with the expected access props for an admin', () => {
     const routerProps = createProps();
     render(<AppRouter {...routerProps} />);
 
     const censusView = screen.getByTestId('census-view');
     const props = JSON.parse(censusView.getAttribute('data-props') ?? '{}');
 
-    expect(screen.getByTestId('section-Censo')).toBeInTheDocument();
     expect(censusView).toHaveAttribute('data-has-medical-handoff', 'true');
     expect(lazyRouteState.censusProps?.canOpenMedicalHandoffSpreadsheet).toBe(true);
     expect(routerProps.ui.setCurrentModule).not.toHaveBeenCalled();
@@ -166,52 +115,64 @@ describe('AppRouter', () => {
     );
   });
 
-  it('renders nursing handoff with readOnly derived from module edit access', () => {
-    mockCanEditAppModule.mockImplementation(
-      (_role: string, module: string) => module !== 'NURSING_HANDOFF'
-    );
-
+  it('renders nursing handoff with readOnly derived from real module edit policy', () => {
     render(
       <AppRouter
         {...createProps({
           ui: { currentModule: 'NURSING_HANDOFF' } as AppRouterProps['ui'],
+          shell: { ...createProps().shell, role: 'doctor_urgency' },
         })}
       />
     );
 
-    expect(screen.getByTestId('section-Entrega Enfermería')).toBeInTheDocument();
     expect(screen.getByTestId('handoff-nursing')).toHaveAttribute('data-read-only', 'true');
   });
 
-  it('does not expose the hidden medical handoff shortcut without module access', () => {
-    mockGetVisibleAppModules.mockReturnValue(['CENSUS']);
-
-    render(<AppRouter {...createProps()} />);
+  it('omits the medical handoff shortcut for roles without MEDICAL_HANDOFF and derives specialist profile for doctor_specialist', () => {
+    const { rerender } = render(
+      <AppRouter
+        {...createProps({
+          shell: { ...createProps().shell, role: 'viewer' },
+        })}
+      />
+    );
 
     expect(screen.getByTestId('census-view')).toHaveAttribute('data-has-medical-handoff', 'false');
+
+    rerender(
+      <AppRouter
+        {...createProps({
+          shell: { ...createProps().shell, role: 'doctor_specialist' },
+        })}
+      />
+    );
+
+    const censusView = screen.getByTestId('census-view');
+    const props = JSON.parse(censusView.getAttribute('data-props') ?? '{}');
+    expect(censusView).toHaveAttribute('data-has-medical-handoff', 'true');
+    expect(props.accessProfile).toBe('specialist');
   });
 
-  it('renders a simple protected module when access is allowed', () => {
+  it('renders a protected admin module when the role has access', () => {
     render(
       <AppRouter
         {...createProps({
           ui: { currentModule: 'DIAGNOSTICS' } as AppRouterProps['ui'],
+          shell: { ...createProps().shell, role: 'admin' },
         })}
       />
     );
 
     expect(screen.getByTestId('admin-workspace-layout')).toBeInTheDocument();
-    expect(screen.getByTestId('section-Diagnóstico del Sistema')).toBeInTheDocument();
     expect(screen.getByTestId('system-diagnostics-view')).toBeInTheDocument();
   });
 
-  it('hides a protected simple module when access is denied', () => {
-    mockCanAccessAppModuleRoute.mockReturnValue(false);
-
+  it('hides a protected admin module when the role is denied by policy', () => {
     render(
       <AppRouter
         {...createProps({
           ui: { currentModule: 'DIAGNOSTICS' } as AppRouterProps['ui'],
+          shell: { ...createProps().shell, role: 'nurse_hospital' },
         })}
       />
     );
@@ -219,7 +180,7 @@ describe('AppRouter', () => {
     expect(screen.queryByTestId('system-diagnostics-view')).not.toBeInTheDocument();
   });
 
-  it('shows only the internal content loader while handoff chunks are loading', () => {
+  it('shows only the real ViewLoader while handoff chunks are loading', () => {
     lazyRouteState.suspendedViews.add('handoff-nursing');
 
     render(
@@ -230,7 +191,7 @@ describe('AppRouter', () => {
       />
     );
 
-    expect(screen.getByTestId('view-loader')).toBeInTheDocument();
+    expect(screen.getByText('Cargando...')).toBeInTheDocument();
     expect(screen.queryByTestId('handoff-nursing')).not.toBeInTheDocument();
   });
 
@@ -246,6 +207,7 @@ describe('AppRouter', () => {
     expect(screen.queryByTestId('handoff-nursing')).not.toBeInTheDocument();
     expect(screen.queryByTestId('census-view')).not.toBeInTheDocument();
   });
+
   it('returns from CUDYR to the census of the selected day, and a reload stays in the census', () => {
     window.history.replaceState(null, '', '/cudyr?date=2026-04-22');
     const firstLoad = render(<AppShellWithRouter />);

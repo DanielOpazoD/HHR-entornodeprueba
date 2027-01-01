@@ -17,7 +17,7 @@ import { useRayenAutoStartSync } from '../hooks/useRayenAutoStartSync';
 import { RAYEN_EXTENSION_SYNC_HEALTH_TIMEOUT_MS } from '../bridge/extensionHealthBridge';
 import { RayenImportFlowStatus } from './RayenImportFlowStatus';
 import { RayenConnectionMonitor } from './RayenConnectionMonitor';
-import { useLocalSyncQueue } from './useLocalSyncQueue';
+import { useSyncQueueMonitor } from '../hooks/useSyncQueueMonitor';
 import { SYNC_TONE } from './syncTone';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
 import { formatRayenLastSync, rayenPrimaryActionLabel } from './rayenSyncPresentation';
@@ -63,6 +63,26 @@ interface RayenImportButtonProps {
   autoStartRequestId?: number;
   /** Receives the id it handled, so a request made meanwhile (another copied day) survives. */
   onAutoStartHandled?: (requestId: number) => void;
+}
+
+const SYNC_QUEUE_PAGE_SIZE = 12;
+
+function useLocalSyncQueue(enabled: boolean) {
+  const [limit, setLimit] = React.useState(SYNC_QUEUE_PAGE_SIZE);
+  // Request one extra row to decide whether the next page exists.
+  const { stats, operations, refresh } = useSyncQueueMonitor({
+    enabled,
+    operationLimit: enabled ? limit + 1 : 0,
+  });
+  return {
+    stats,
+    refresh,
+    operations: operations.slice(0, limit),
+    pagination: {
+      hasMore: operations.length > limit,
+      onShowMore: () => setLimit(value => value + SYNC_QUEUE_PAGE_SIZE),
+    },
+  };
 }
 
 // Progress follows the running capture. History and review always belong to the selected census.

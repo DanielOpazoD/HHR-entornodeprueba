@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveAdmissionDateAudit } from '@/domain/clinical-episode/admissionDatePolicy';
-import { resolveAdmissionDateOptions } from '@/features/census/domain/admissionDateOptions';
-import { resolveAdmissionTimePickerModel } from '@/features/census/domain/admissionTimeOptions';
+import {
+  resolveAdmissionDateOptions,
+  resolveAdmissionTimePickerModel,
+} from '@/features/census/domain/admissionDateOptions';
 
 describe('admission date and time options', () => {
   it.each([

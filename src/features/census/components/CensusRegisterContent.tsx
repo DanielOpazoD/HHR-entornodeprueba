@@ -6,7 +6,7 @@ import type { CensusStatistics as Statistics } from '@/services/calculations/sta
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { CensusActionsProvider } from './CensusActionsContext';
 import { CensusMovementActionsProvider } from '../context/CensusMovementActionsContext';
-import { CensusPrintHeader } from './CensusPrintHeader';
+import { formatCensusIsoDate } from '@/shared/census/censusPresentation';
 import { CensusAttentionBar } from './CensusAttentionBar';
 import { CensusStaffHeader } from './CensusStaffHeader';
 import { CensusTableHiddenContext } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
@@ -185,7 +185,14 @@ export const CensusRegisterContent: React.FC<CensusRegisterContentProps> = ({
   return (
     <CensusMovementActionsProvider>
       <CensusActionsProvider>
-        <CensusPrintHeader currentDateString={currentDateString} />
+        <div className="hidden print:flex flex-col items-center text-center mb-4 text-slate-900">
+          <h1 className="text-2xl font-bold uppercase leading-tight">
+            Censo diario de servicios hospitalizados - Hospital Hanga Roa
+          </h1>
+          <p className="text-sm font-semibold mt-1">
+            Fecha: {formatCensusIsoDate(currentDateString)}
+          </p>
+        </div>
 
         {/* The census stays mounted behind the explorer so returning keeps its state and edits. */}
         <ClinicalExplorerLaunchContext.Provider value={launchExplorer}>

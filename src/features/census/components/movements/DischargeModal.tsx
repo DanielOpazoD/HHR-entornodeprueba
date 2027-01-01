@@ -7,7 +7,6 @@ import {
 import { getTimeRoundedToStep } from '@/utils/dateRangeUtils';
 import { BaseModal } from '@/components/shared/BaseModal';
 import { buttonClassName } from '@/components/ui/base/buttonStyles';
-import { ClinicalCribStatusSection } from '@/features/census/components/movements/discharge/ClinicalCribStatusSection';
 import { DischargeStatusRadioGroup } from '@/features/census/components/movements/discharge/DischargeStatusRadioGroup';
 import { DischargeTargetSelector } from '@/features/census/components/movements/discharge/DischargeTargetSelector';
 import { DischargeTimeField } from '@/features/census/components/movements/discharge/DischargeTimeField';
@@ -157,11 +156,14 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
           hasClinicalCrib &&
           onClinicalCribStatusChange && (
             <div className="space-y-4">
-              <ClinicalCribStatusSection
-                clinicalCribName={clinicalCribName}
-                clinicalCribStatus={clinicalCribStatus}
-                onClinicalCribStatusChange={onClinicalCribStatusChange}
-              />
+              <div className="space-y-4">
+                <DischargeStatusRadioGroup
+                  inputName="cribStatus"
+                  label={`Estado RN (${clinicalCribName || 'Recién Nacido'})`}
+                  status={clinicalCribStatus}
+                  onChange={onClinicalCribStatusChange}
+                />
+              </div>
               <DischargeTimeField
                 showDateInput={isEditing}
                 dateValue={dischargeDate}
@@ -180,12 +182,14 @@ export const DischargeModal: React.FC<DischargeModalProps> = ({
           )}
 
         {!isEditing && showBabyStatus && localTarget === 'both' && onClinicalCribStatusChange && (
-          <ClinicalCribStatusSection
-            withTopBorder={true}
-            clinicalCribName={clinicalCribName || 'RN'}
-            clinicalCribStatus={clinicalCribStatus}
-            onClinicalCribStatusChange={onClinicalCribStatusChange}
-          />
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <DischargeStatusRadioGroup
+              inputName="cribStatus"
+              label={`Estado RN (${clinicalCribName || 'RN'})`}
+              status={clinicalCribStatus}
+              onChange={onClinicalCribStatusChange}
+            />
+          </div>
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
