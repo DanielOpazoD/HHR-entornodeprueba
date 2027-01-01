@@ -2,17 +2,19 @@ import { buttonClassName } from '@/components/ui/base/buttonStyles';
 import React, { useEffect, useRef } from 'react';
 
 export const LibraryExitConfirmation: React.FC<{
+  dialogRef?: React.Ref<HTMLElement>;
   onCancel: () => void;
   onConfirm: () => void;
   title?: string;
   message?: string;
-}> = ({ onCancel, onConfirm, title = '¿Salir del MEDIF?', message }) => {
+}> = ({ dialogRef, onCancel, onConfirm, title = '¿Salir del MEDIF?', message }) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     cancelRef.current?.focus();
   }, []);
   return (
     <section
+      ref={dialogRef}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="medif-exit-title"

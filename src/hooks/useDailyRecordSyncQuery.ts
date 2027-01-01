@@ -36,6 +36,7 @@ import type { ApplyDailyRecordPatchOptions } from '@/application/shared/dailyRec
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PartialUpdateDailyRecordOptions } from '@/services/repositories/contracts/dailyRecordCommands';
 import type { DailyRecordWriteResult } from '@/services/repositories/contracts/dailyRecordResults';
+import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import { useRepositories } from '@/context/RepositoryContext';
 import { useNotification } from '@/context/UIContext';
 import { useVersion } from '@/context/VersionContext';
@@ -89,8 +90,7 @@ export const censusPatchOptions = (
 
   return {
     authoringSession,
-    requireConfirmedRecord: true,
-    requireRemoteAuthorityFirst: true,
+    ...serverDecidedWrite.confirmed(),
     ...(baseRecord && { baseRecord }),
     ...((requireAtomicCas || (optimisticRemoteConfirmed && !intentionalBedClear)) && {
       requireAtomicCas: true,

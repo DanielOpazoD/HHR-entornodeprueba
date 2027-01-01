@@ -42,7 +42,12 @@ export interface LibraryDocumentEntry {
   source?: string;
   /** Keep the original print/blank-template action alongside its interactive editor. */
   editorId?:
-    ClinicalFormId | 'medif' | 'pharmacy-return' | 'pharmacy-disposal' | 'registro-glicemia';
+    | ClinicalFormId
+    | 'medif'
+    | 'pharmacy-return'
+    | 'pharmacy-disposal'
+    | 'registro-glicemia'
+    | 'registro-cnaf';
 }
 
 export const LIBRARY_TOOL_IDS = [
@@ -55,6 +60,7 @@ export const LIBRARY_TOOL_IDS = [
   'pharmacy-return',
   'pharmacy-disposal',
   'registro-glicemia',
+  'registro-cnaf',
 ] as const;
 export type LibraryToolId = (typeof LIBRARY_TOOL_IDS)[number];
 

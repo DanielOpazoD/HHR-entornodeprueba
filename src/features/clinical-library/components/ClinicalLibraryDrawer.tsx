@@ -36,6 +36,7 @@ import { printLibraryDocument } from '../services/libraryDocumentActions';
 import { LibraryEntryList } from './LibraryEntryList';
 import { LibraryVisibilitySettings } from './LibraryVisibilitySettings';
 import {
+  loadCnafSheetTool,
   loadGlycemiaLogTool,
   loadMedifTool,
   loadPharmacyTool,
@@ -59,6 +60,9 @@ const PharmacyExitConfirmation = lazyWithRetry(() =>
   loadPharmacyTool().then(module => ({ default: module.LibraryExitConfirmation }))
 );
 
+const CnafExitConfirmation = lazyWithRetry(() =>
+  loadCnafSheetTool().then(module => ({ default: module.CnafExitConfirmation }))
+);
 const GlycemiaExitConfirmation = lazyWithRetry(() =>
   loadGlycemiaLogTool().then(module => ({ default: module.LibraryExitConfirmation }))
 );
@@ -228,6 +232,7 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
       }
       if (
         (effectiveActiveToolId === 'medif' ||
+          effectiveActiveToolId === 'registro-cnaf' ||
           effectiveActiveToolId === 'transfer-cover' ||
           isPharmacyTool ||
           isGlycemiaTool ||
@@ -363,13 +368,16 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
   }, [effectiveActiveToolId, effectiveActiveFormId, isIcuMode, isMinimized, isShowingSettings]);
 
   const activeTool = effectiveActiveToolId ? TOOL_REGISTRY[effectiveActiveToolId] : null;
-  const ExitConfirmation = isPharmacyTool
-    ? PharmacyExitConfirmation
-    : isGlycemiaTool
-      ? GlycemiaExitConfirmation
-      : effectiveActiveFormId
-        ? ClinicalFormExitConfirmation
-        : LibraryExitConfirmation;
+  const ExitConfirmation =
+    effectiveActiveToolId === 'registro-cnaf'
+      ? CnafExitConfirmation
+      : isPharmacyTool
+        ? PharmacyExitConfirmation
+        : isGlycemiaTool
+          ? GlycemiaExitConfirmation
+          : effectiveActiveFormId
+            ? ClinicalFormExitConfirmation
+            : LibraryExitConfirmation;
   const chips: ReadonlyArray<{
     id: LibraryDocumentFilterId;
     label: string;
@@ -423,7 +431,9 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
             isGlycemiaTool ||
             effectiveActiveFormId
             ? 'w-[1180px]'
-            : 'w-[500px]'
+            : effectiveActiveToolId === 'registro-cnaf'
+              ? 'w-[900px]'
+              : 'w-[500px]'
         )}
       >
         <h2 id={titleId} className="sr-only">
@@ -742,7 +752,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                   else if (
                     entry.editorId === 'pharmacy-return' ||
                     entry.editorId === 'pharmacy-disposal' ||
-                    entry.editorId === 'registro-glicemia'
+                    entry.editorId === 'registro-glicemia' ||
+                    entry.editorId === 'registro-cnaf'
                   )
                     setActiveToolId(entry.editorId);
                   else if (entry.editorId) setActiveFormId(entry.editorId);

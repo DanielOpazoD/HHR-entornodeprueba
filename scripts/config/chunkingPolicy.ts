@@ -79,9 +79,13 @@ const ONLINE_ONLY_IMPORTER_PATHS: readonly string[] = [
 const CLINICAL_DOCUMENTS_NON_WORKSPACE_PATTERN =
   /\/src\/features\/clinical-documents\/(?:index\.ts|components\/ClinicalDocumentsModal\.tsx|contracts\/clinicalDocumentsPatientContract\.ts|services\/(?:ieehPdfService|clinicalDocumentPdfService)\.ts)|clinicalDocumentAi/;
 
-// Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and online PDF/form tools).
-const CLINICAL_LIBRARY_OFFLINE_PATTERN =
-  /\/src\/features\/clinical-library\/components\/(?:LibraryExitConfirmation|tools\/(?:ToolFrame|ToolField|TransferCoverTool|CriticalMedicationsTool|InfusionCalculatorTool|DosingCalculatorTool|ScoresTool))\.tsx$/;
+// Offline clinical library calculators & shared tool frame (excludes drawer/quick-action barrels and
+// online PDF/form tools). The files are declared in scripts/feature-dependency-matrix.json, next to
+// the online-only paths of the same area; this policy only names the chunk they travel in.
+const CLINICAL_LIBRARY_OFFLINE_FILES: readonly string[] =
+  featureMatrix.offlineBundleFilesByOfflineFeature['clinical-library'].map(
+    file => `/src/features/clinical-library/${file}`
+  );
 
 const OFFLINE_SHARED_BUCKETS: ReadonlyArray<{
   chunk: string;
@@ -383,7 +387,7 @@ export const chunkForModule = (
   }
 
   if (!inNodeModules && graph) {
-    if (CLINICAL_LIBRARY_OFFLINE_PATTERN.test(normalizedWithoutQuery)) {
+    if (CLINICAL_LIBRARY_OFFLINE_FILES.some(file => normalizedWithoutQuery.endsWith(file))) {
       return 'clinical-library-offline';
     }
     const shared = resolveOfflineSharedChunk(moduleId, normalizedId, graph);

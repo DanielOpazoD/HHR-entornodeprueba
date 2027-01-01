@@ -19,6 +19,7 @@ import {
   assertSavedSicSignatureExports,
   logoutDuringSignedSicExport,
 } from './fixtures/sicSavedSignature';
+import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 import { PatientStatus } from '../src/types/domain/patientClassification';
 import { buildCanonicalE2ERecord, MOCK_USERS } from './fixtures/auth';
 import {
@@ -31,13 +32,32 @@ const SEEDED_PATIENT_NAME = 'PACIENTE VALIDACION PREVIEW';
 
 const seedPersistedSession = async (
   page: Page,
-  { uid = MOCK_USERS.admin.uid, withSavedSignature = false } = {}
+  { uid = MOCK_USERS.admin.uid, withSavedSignature = false, withExtraNurse = false } = {}
 ) => {
   const bootstrapUser = { ...MOCK_USERS.admin, uid };
   const firebaseConfig = await installPreviewFirebaseRuntime(page);
   const baseRecord = buildCanonicalE2ERecord(PREVIEW_DATE) as Record<string, unknown>;
   const baseBeds = baseRecord.beds as Record<string, Record<string, unknown>>;
   const record = buildCanonicalE2ERecord(PREVIEW_DATE, {
+    ...(withExtraNurse && {
+      nursesNightShift: ['Titular', ''],
+      staffingDetailsV1: {
+        day: { nurses: [], tens: [] },
+        night: {
+          nurses: [
+            {
+              id: 'test-extra',
+              name: 'Refuerzo',
+              role: 'nurse',
+              slotType: 'extra',
+              startTime: '21:00',
+              endTime: '23:00',
+            },
+          ],
+          tens: [],
+        },
+      },
+    }),
     beds: {
       ...baseBeds,
       R1: {
@@ -327,6 +347,140 @@ test.describe('Clinical library (preview build)', () => {
     await expect(page.getByTestId('clinical-library-drawer')).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
+});
+
+test('prints the nursing guide and CNAF from both document entry points', async ({ page }) => {
+  page.setDefaultTimeout(12000);
+  test.setTimeout(90_000);
+  await seedPersistedSession(page, { withExtraNurse: true });
+  await page.goto(`/?date=${PREVIEW_DATE}`);
+  await expect(
+    page.locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
+  ).toHaveValue(SEEDED_PATIENT_NAME, { timeout: 20_000 });
+
+  const checkPrint = async (title: string) => {
+    const frame = page.getByTitle(title, { exact: true });
+    await expect(frame.contentFrame().locator('img')).toHaveJSProperty('complete', true);
+    expect(
+      await frame
+        .contentFrame()
+        .locator('img')
+        .evaluate(img => (img as HTMLImageElement).naturalWidth)
+    ).toBeGreaterThan(0);
+    const html = await frame.getAttribute('srcdoc');
+    const paper = await page.context().newPage();
+    try {
+      await paper.setContent(html!.replace('<head>', `<head><base href="${page.url()}">`));
+      const pdf = await PDFDocument.load(await paper.pdf({ preferCSSPageSize: true }));
+      expect(pdf.getPageCount()).toBe(1);
+      expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    } finally {
+      await paper.close();
+    }
+    await frame.evaluate(element => {
+      const target = (element as HTMLIFrameElement).contentWindow!;
+      target.print = () => element.setAttribute('data-printed', 'true');
+    });
+    await page.getByRole('button', { name: 'Imprimir', exact: true }).click();
+    await expect(frame).toHaveAttribute('data-printed', 'true');
+  };
+  await capture(page, 'nursing-corner');
+  await page.getByRole('button', { name: 'Guía de trabajo diario de enfermería' }).click();
+  const guide = page.getByTestId('nursing-work-sheet');
+  await guide.getByRole('combobox').selectOption('night');
+  await expect(guide.getByLabel('Enfermería del turno')).toHaveValue('Titular · Refuerzo');
+  await guide.getByLabel('Enfermería del turno').fill('Equipo de prueba');
+  const sheet = guide.frameLocator('iframe');
+  await expect(sheet.locator('.staff')).toHaveText('Equipo de prueba');
+  await expect(sheet.locator('.shift')).toContainText('Noche');
+  await expect(sheet.locator('tbody tr')).toHaveCount(22);
+  await expect(sheet.locator('tbody tr').first()).toContainText(SEEDED_PATIENT_NAME);
+  await expect(sheet.locator('tbody tr').nth(17)).toContainText('H6C2');
+  await expect(sheet.locator('body')).not.toContainText('12345678-5');
+  await capture(page, 'nursing-guide');
+  await checkPrint('Vista previa de la guía de trabajo diario');
+  await guide.getByRole('button', { name: 'Cerrar modal' }).click();
+
+  await page.getByTestId('clinical-library-quick-action').click();
+  const drawer = page.getByTestId('clinical-library-drawer');
+  await drawer.getByRole('button', { name: 'Cuidados' }).click();
+  const card = drawer.getByTestId('library-document-registro-cnaf');
+  const blank = await page.request.get('/docs/biblioteca/registro-cnaf.pdf');
+  expect((await PDFDocument.load(await blank.body())).getPageCount()).toBe(1);
+  await card.getByRole('button', { name: /^Completar/ }).click();
+  const selector = drawer.getByLabel('Desde el censo');
+  const option = selector.locator('option').filter({ hasText: SEEDED_PATIENT_NAME });
+  await selector.selectOption((await option.getAttribute('value'))!);
+  const cnaf = drawer.frameLocator('iframe');
+  await expect(cnaf.locator('.identity')).toContainText(SEEDED_PATIENT_NAME);
+  await expect(cnaf.locator('.identity')).toContainText('12345678-5');
+  await expect(cnaf.locator('.identity')).toContainText('44 años');
+  await expect(cnaf.locator('.controls tr')).toHaveCount(15);
+  await expect(cnaf.locator('.controls td')).toHaveCount(15 * 13);
+  await drawer
+    .getByLabel('Diagnóstico para impresión')
+    .fill('Prueba de texto extenso. '.repeat(120));
+  await expect(drawer.getByText(/Abrevia el diagnóstico/)).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Imprimir', exact: true })).toBeDisabled();
+  await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo para imprimir');
+  await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo para imprimir');
+  await expect(cnaf.locator('.cabrini input')).toHaveCount(13);
+  await expect(cnaf.locator('.cabrini input:checked')).toHaveCount(0);
+  await expect(cnaf.locator('.risk')).toContainText('2 h ROX < 2,85');
+  await expect(cnaf.locator('.risk')).toContainText('6 h ROX < 3,47');
+  await expect(cnaf.locator('.risk')).toContainText('12 h ROX < 3,85');
+  await expect(cnaf.locator('.rox cite')).toContainText('10.1164/rccm.201803-0589OC');
+  await cnaf.getByRole('checkbox', { name: 'FR · 1 punto' }).check();
+  await cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' }).check();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 1 punto' })).not.toBeChecked();
+  await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo revisado');
+  await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo revisado');
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
+  await drawer.getByLabel('Incluir Cabrini y ROX').uncheck();
+  await expect(cnaf.locator('.controls.expanded')).toBeVisible();
+  await expect(cnaf.locator('.cabrini, .rox')).toHaveCount(0);
+  await checkPrint('Vista previa de CNAF');
+  await drawer.getByLabel('Incluir Cabrini y ROX').check();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
+  await capture(page, 'cnaf-library');
+  await checkPrint('Vista previa de CNAF');
+  await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
+
+  const warning = drawer.getByRole('alertdialog');
+  await expect(warning).toContainText('¿Salir de la planilla CNAF?');
+  await warning.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
+  await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
+  await warning.getByRole('button', { name: 'Salir y descartar' }).click();
+
+  await openPatientClinicalTopic(page, 'R1', 'Documentos');
+  await page.getByRole('button', { name: 'Planilla CNAF' }).click();
+  const fromPatient = page.getByTitle('Vista previa de CNAF', { exact: true }).contentFrame();
+  await expect(fromPatient.locator('.identity')).toContainText(SEEDED_PATIENT_NAME);
+  await expect(fromPatient.locator('.diagnosis')).toContainText('DIAGNOSTICO PREVIEW');
+  await expect(fromPatient.locator('.cabrini input')).toHaveCount(13);
+  await expect(fromPatient.locator('.cabrini input:checked')).toHaveCount(0);
+  await capture(page, 'cnaf-patient');
+  const criterion = fromPatient.getByRole('checkbox', { name: 'UMA · 1 punto' });
+  await criterion.check();
+  const closeSheet = page
+    .getByRole('dialog')
+    .filter({ has: page.getByTitle('Vista previa de CNAF') })
+    .last()
+    .getByRole('button', { name: 'Cerrar modal' });
+  await closeSheet.click();
+  const keepEditing = page.getByRole('button', { name: 'Seguir editando' });
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Salir y descartar' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(keepEditing).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(closeSheet).toBeFocused();
+  await expect(criterion).toBeChecked();
+  await criterion.uncheck();
+  await closeSheet.click();
+  await expect(page.getByTitle('Vista previa de CNAF')).toHaveCount(0);
 });
 
 test('fills the glycemia log from the census and generates a printable one-page sheet', async ({

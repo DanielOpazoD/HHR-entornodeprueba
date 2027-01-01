@@ -38,6 +38,7 @@ export interface ClinicalDocumentsSidebarProps {
   onRestoreVersionSection?: (
     section: Pick<ClinicalDocumentVersionSectionSnapshot, 'sectionId' | 'title' | 'content'>
   ) => void;
+  onOpenCnaf?: () => void;
   onOpenLabDialog?: () => void;
   onOpenMMRADDialog?: () => void;
 }

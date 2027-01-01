@@ -3,6 +3,7 @@ import { invokeSantiagoCallable } from '@/services/firebase-runtime/santiagoCall
 import { defaultFirestoreServiceRuntime } from '@/services/storage/firestore/firestoreServiceRuntime';
 import { updatePartialDetailed } from '@/services/repositories/dailyRecordRepositoryWriteService';
 import { assertDailyRecordRepositoryWriteAccepted } from '@/services/repositories/contracts/dailyRecordResults';
+import { serverDecidedWrite } from '@/services/repositories/contracts/dailyRecordWriteIntent';
 import type { SpecialtyIntent } from '@/types/domain/specialtyDecision';
 import type { DailyRecordPatch } from '@/types/domain/dailyRecordPatch';
 import { loadCIE10Database } from '@/services/terminology/cie10SpanishDatabase';
@@ -237,10 +238,7 @@ const writeSpecialtyIntent = async (
       : `beds.${scope.bedId}.specialty`;
   const result = await updatePartialDetailed(scope.date, { [path]: value } as DailyRecordPatch, {
     authoringSession: captureAuthoringSession(),
-    specialtyIntent: intent,
-    requireAtomicCas: true,
-    requireRemoteAuthorityFirst: true,
-    requireConfirmedRecord: true,
+    ...serverDecidedWrite.specialtyDecision(intent),
   });
   assertDailyRecordRepositoryWriteAccepted(result);
   if (result.state !== 'confirmed') {

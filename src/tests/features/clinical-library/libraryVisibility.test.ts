@@ -23,9 +23,9 @@ import {
 import { SCORE_DEFINITIONS } from '@/features/clinical-library/domain/scoreDefinitions';
 
 describe('clinical library visibility contract', () => {
-  it('stays in exact lockstep with the canonical catalog (23 entries) and scores (9)', () => {
+  it('stays in exact lockstep with the canonical catalog (24 entries) and scores (9)', () => {
     expect(CLINICAL_LIBRARY_ENTRY_IDS).toEqual(CLINICAL_LIBRARY_ENTRIES.map(entry => entry.id));
-    expect(CLINICAL_LIBRARY_ENTRY_IDS).toHaveLength(23);
+    expect(CLINICAL_LIBRARY_ENTRY_IDS).toHaveLength(24);
     expect(CLINICAL_LIBRARY_ENTRY_IDS).not.toContain('clinical-checklists');
     expect(CLINICAL_SCORE_IDS).toEqual(SCORE_DEFINITIONS.map(score => score.id));
     expect(CLINICAL_SCORE_IDS).toHaveLength(9);
@@ -44,6 +44,7 @@ describe('clinical library visibility contract', () => {
     expect(resolveLibraryEntryIdForEditorOrTool('pharmacy-disposal')).toBe(
       'acta-entrega-eliminados'
     );
+    expect(resolveLibraryEntryIdForEditorOrTool('registro-cnaf')).toBe('registro-cnaf');
     expect(resolveLibraryEntryIdForEditorOrTool('registro-glicemia')).toBe('registro-glicemia');
     expect(resolveLibraryEntryIdForEditorOrTool('solicitud-imagenologia')).toBe(
       'solicitud-imagenologia'
@@ -167,7 +168,7 @@ describe('clinical library visibility contract', () => {
       visibility
     );
     expect(visibleDocs.map(entry => entry.id)).not.toContain('medif-latam');
-    expect(visibleDocs).toHaveLength(18);
+    expect(visibleDocs).toHaveLength(19);
 
     const visibleIcu = filterVisibleLibraryEntries(getLibraryEntriesForMode('icu'), visibility);
     expect(visibleIcu.map(entry => entry.id)).toEqual(['critical-medications', 'dosing', 'scores']);
