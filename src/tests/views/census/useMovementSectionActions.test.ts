@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as renderHookBare } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMovementSectionActions } from '@/features/census/hooks/useMovementSectionActions';
 import {
   DISCHARGE_DELETE_CONFIRM_DIALOG,
   DISCHARGE_UNDO_CONFIRM_DIALOG,
 } from '@/features/census/controllers/censusMovementActionConfirmController';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
 
 const { confirm, notifyError, notifyInfo } = vi.hoisted(() => ({
   confirm: vi.fn(),
   notifyError: vi.fn(),
   notifyInfo: vi.fn(),
 }));
-vi.mock('@/context/UIContext', () => ({
-  useConfirmDialog: () => ({ confirm }),
-  useNotification: () => ({ error: notifyError, info: notifyInfo }),
-}));
+const ui = createCensusTestUIValue({ confirm, error: notifyError, info: notifyInfo });
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(CensusTestHarness, { ui }, children);
+const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
 const makeParams = () => ({
   undoDialog: DISCHARGE_UNDO_CONFIRM_DIALOG,
   undoErrorTitle: 'undo error',

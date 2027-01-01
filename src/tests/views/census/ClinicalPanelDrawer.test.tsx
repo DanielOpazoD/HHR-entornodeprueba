@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
@@ -31,14 +39,17 @@ vi.mock('@/features/rayen-import/clinical-panel', async importOriginal => {
   };
 });
 
-vi.mock('@/context/UIContext', () => ({
-  useNotification: () => ({ success: mocks.success, error: mocks.error }),
-}));
-
 import { panelResult } from './clinicalPanelDrawer.fixture';
 
 import { ClinicalPanelDrawer } from '@/features/census/components/patient-row/ClinicalPanelDrawer';
 import { CLINICAL_PANEL_WIDE_STORAGE_KEY } from '@/features/census/components/patient-row/clinicalPanelWidthPreference';
+import { CensusTestHarness, createCensusTestUIValue } from '@/tests/support/censusTestHarness';
+
+const ui = createCensusTestUIValue({ success: mocks.success, error: mocks.error });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui}>{children}</CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 const renderDrawer = (bedId: string) =>
   render(

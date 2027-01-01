@@ -1,36 +1,24 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyChip } from '@/features/census/components/patient-row/SpecialtyChip';
 import { useDailyRecordWriteStatus } from '@/features/census/hooks/useDailyRecordWriteStatus';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 
 const fixture = vi.hoisted(() => ({
   date: '2026-09-24',
-  beds: {
-    R1: {
-      bedId: 'R1',
-      bedName: 'R1',
-      patientName: 'Paciente sintético',
-      clinicalEpisodeId: 'synthetic-episode',
-      cie10Code: 'F23',
-      specialty: '',
-    },
-  },
   load: vi.fn(),
   assign: vi.fn(),
   saveRules: vi.fn(),
 }));
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => fixture.beds,
-  useDailyRecordRecord: () => ({ date: fixture.date, beds: fixture.beds }),
-  useDailyRecordMeta: () => ({
-    date: fixture.date,
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
-}));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 vi.mock('@/features/census/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (name: string) => name !== 'SPECIALTY_RULES_MEMORY',
@@ -49,6 +37,27 @@ vi.mock('@/features/census/services/specialtyJevClient', () => ({
   resolveSpecialtyJevLabel: () => 'Trastorno sintético',
   describeSpecialtySetupError: (error: unknown) => String(error),
 }));
+
+const ui = createCensusTestUIValue();
+const dailyRecord = createCensusTestDailyRecordValue({
+  date: fixture.date,
+  beds: {
+    R1: DataFactory.createMockPatient('R1', {
+      bedId: 'R1',
+      bedName: 'R1',
+      patientName: 'Paciente sintético',
+      clinicalEpisodeId: 'synthetic-episode',
+      cie10Code: 'F23',
+      specialty: '',
+    }),
+  },
+});
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui} dailyRecord={dailyRecord}>
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 // Reproduce the register's transient readOnly prop while mounting the real chip, entry and windows.
 const CensusChip = ({ readOnly = false }: { readOnly?: boolean }) => {

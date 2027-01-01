@@ -1,24 +1,16 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import { StrictMode, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PatientData } from '@/types/domain/patient';
 import { runExclusiveDailyRecordWrite } from '@/services/repositories/dailyRecordWriteCoordinator';
 
-const state = vi.hoisted(() => ({ beds: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ beds: {} as Record<string, PatientData> }));
 const service = vi.hoisted(() => ({
   load: vi.fn(),
   request: vi.fn(),
   accept: vi.fn(),
   manual: vi.fn(),
-}));
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordBeds: () => state.beds,
-  useDailyRecordMeta: () => ({
-    date: '2026-09-24',
-    rayenCoverageCompletedAt: '',
-    activeExtraBeds: [],
-  }),
 }));
 vi.mock('@/features/census/services/specialtyJevClient', () => ({
   loadSpecialtyRoundSetup: service.load,
@@ -32,6 +24,23 @@ vi.mock('@/features/census/services/specialtyJevClient', () => ({
 }));
 
 import { SpecialtyRoundWindow } from '@/features/census/components/specialty-round/SpecialtyRoundWindow';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+
+const ui = createCensusTestUIValue();
+// Read on every render, so a test that replaces `state.beds` and rerenders sees the new beds.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness
+    ui={ui}
+    dailyRecord={createCensusTestDailyRecordValue({ date: '2026-09-24', beds: state.beds })}
+  >
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 const patient = (bedId: string, name: string, code: string): PatientData =>
   ({

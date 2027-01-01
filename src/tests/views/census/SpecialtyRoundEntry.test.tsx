@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render as renderBare, screen, within, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SpecialtyRoundEntry } from '@/features/census/components/specialty-round/SpecialtyRoundEntry';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 
 const role = vi.hoisted(() => ({ value: 'admin' }));
 const candidates = vi.hoisted(() => ({ count: 1 }));
-vi.mock('@/context/DailyRecordContext', () => ({ useDailyRecordBeds: () => ({}) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: role.value }) }));
 vi.mock('@/utils/clinicalTimeZone', () => ({ getClinicalCalendarDateISO: () => '2026-09-24' }));
 vi.mock('@/features/census/components/specialty-round/specialtyRoundModel', () => ({
@@ -19,6 +24,15 @@ vi.mock('@/features/census/components/specialty-round/SpecialtyRulesWindow', () 
     </div>
   ),
 }));
+
+const ui = createCensusTestUIValue();
+const dailyRecord = createCensusTestDailyRecordValue({ date: '2026-09-24', beds: {} });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness ui={ui} dailyRecord={dailyRecord}>
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 describe('SpecialtyRoundEntry', () => {
   beforeEach(() => {

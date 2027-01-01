@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as renderHookBare } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
+import { buildMockDailyRecordRepository } from '@/tests/factories/dailyRecordRepositoryMock';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { PatientStatus, Specialty } from '@/types/domain/patientClassification';
 import type { CensusActionNotification } from '@/features/census/controllers/censusActionNotificationController';
@@ -12,18 +15,20 @@ import {
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
 
-const { mockUseAuth, mockRepositories, mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
+const { mockUseAuth, mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
-  mockRepositories: vi.fn(),
   mockRecordCriticalClinicalAction: vi.fn(),
 }));
 
 vi.mock('@/context/AuthContext', () => ({
   useAuth: mockUseAuth,
 }));
-vi.mock('@/context/RepositoryContext', () => ({
-  useRepositories: mockRepositories,
-}));
+
+let repositories = createRepositoryContainer({ dailyRecord: buildMockDailyRecordRepository() });
+// Read on every render, so a test can swap the repository before it renders the hook.
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(RepositoryProvider, { value: repositories }, children);
+const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
 
 vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
   recordCriticalClinicalAction: mockRecordCriticalClinicalAction,
@@ -62,7 +67,7 @@ const createRecord = (): DailyRecord => ({
 describe('useCensusTransferCommand', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRepositories.mockReturnValue(undefined);
+    repositories = createRepositoryContainer({ dailyRecord: buildMockDailyRecordRepository() });
     mockUseAuth.mockReturnValue({
       currentUser: {
         email: 'doctor@example.com',
@@ -267,7 +272,9 @@ describe('useCensusTransferCommand', () => {
       record: earlierRecord,
       sourceOfTruth: 'remote',
     });
-    mockRepositories.mockReturnValue({ dailyRecord: { getPreviousDayWithMeta } });
+    repositories = createRepositoryContainer({
+      dailyRecord: { ...buildMockDailyRecordRepository(), getPreviousDayWithMeta },
+    });
     const { result, addTransfer } = createHook(
       { receivingCenter: 'Hospital Salvador' },
       { current: live }

@@ -2,12 +2,31 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render as rtlRender, screen, act } from '@testing-library/react';
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
+
+const ui = createCensusTestUIValue();
+// The view model is stubbed below, so the day itself only supplies its sync state.
+let dailyRecord = createCensusTestDailyRecordValue();
+const setDailyRecordSync = (
+  sync: Pick<DailyRecordContextType, 'bootstrapPhase'> &
+    Partial<Pick<DailyRecordContextType, 'syncStatus' | 'lastSyncTime'>>
+) => {
+  dailyRecord = createCensusTestDailyRecordValue({ overrides: sync });
+};
 const render = (element: React.ReactElement) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return rtlRender(element, {
+    // Read on every render, so a rerender after `setDailyRecordSync` sees the new state.
     wrapper: ({ children }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <CensusTestHarness queryClient={client} ui={ui} dailyRecord={dailyRecord}>
+        {children}
+      </CensusTestHarness>
     ),
   });
 };
@@ -20,17 +39,8 @@ const { mockUseAuth } = vi.hoisted(() => ({
   mockUseAuth: vi.fn(),
 }));
 
-const mockUseDailyRecordData = vi.fn();
-const mockUseDailyRecordStatus = vi.fn();
-
 vi.mock('@/context', () => ({
   useAuth: () => mockUseAuth(),
-}));
-
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordSync: () => mockUseDailyRecordData(),
-  useDailyRecordBootstrapPhase: () => mockUseDailyRecordData()?.bootstrapPhase ?? 'local_only',
-  useDailyRecordStatus: () => mockUseDailyRecordStatus(),
 }));
 
 vi.mock('@/features/census/hooks/useCensusViewModel', () => ({
@@ -113,10 +123,7 @@ describe('CensusView', () => {
       isFirebaseConnected: true,
       remoteSyncStatus: 'ready',
     });
-    mockUseDailyRecordData.mockReturnValue({
-      bootstrapPhase: 'confirmed_empty',
-    });
-    mockUseDailyRecordStatus.mockReturnValue({
+    setDailyRecordSync({
       bootstrapPhase: 'confirmed_empty',
       syncStatus: 'idle',
       lastSyncTime: null,
@@ -151,10 +158,7 @@ describe('CensusView', () => {
       isFirebaseConnected: false,
       remoteSyncStatus: 'bootstrapping',
     });
-    mockUseDailyRecordData.mockReturnValue({
-      bootstrapPhase: 'remote_record_bootstrapping',
-    });
-    mockUseDailyRecordStatus.mockReturnValue({
+    setDailyRecordSync({
       bootstrapPhase: 'remote_record_bootstrapping',
       syncStatus: 'idle',
       lastSyncTime: null,
@@ -173,11 +177,7 @@ describe('CensusView', () => {
 
   it('never treats elapsed grace time as an empty day and shows arriving records immediately', async () => {
     vi.useFakeTimers();
-    mockUseDailyRecordData.mockReturnValue({ bootstrapPhase: 'remote_record_bootstrapping' });
-    mockUseDailyRecordStatus.mockReturnValue({
-      bootstrapPhase: 'remote_record_bootstrapping',
-      syncStatus: 'idle',
-    });
+    setDailyRecordSync({ bootstrapPhase: 'remote_record_bootstrapping', syncStatus: 'idle' });
     vi.mocked(useCensusViewModel).mockReturnValue(buildViewModel({ beds: null }));
     const { rerender } = render(<CensusView {...defaultProps} currentDateString="2025-01-02" />);
     await act(async () => {
@@ -195,11 +195,7 @@ describe('CensusView', () => {
     });
     expect(screen.queryByTestId('empty-day-prompt')).not.toBeInTheDocument();
     vi.mocked(useCensusViewModel).mockReturnValue(buildViewModel({ beds: {} }));
-    mockUseDailyRecordData.mockReturnValue({ bootstrapPhase: 'record_ready' });
-    mockUseDailyRecordStatus.mockReturnValue({
-      bootstrapPhase: 'record_ready',
-      syncStatus: 'idle',
-    });
+    setDailyRecordSync({ bootstrapPhase: 'record_ready', syncStatus: 'idle' });
     rerender(<CensusView {...defaultProps} currentDateString="2025-01-02" />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15_000);
@@ -210,11 +206,7 @@ describe('CensusView', () => {
 
   it('keeps checking an unread day while a save of another day stays refused', async () => {
     vi.useFakeTimers();
-    mockUseDailyRecordData.mockReturnValue({ bootstrapPhase: 'remote_record_bootstrapping' });
-    mockUseDailyRecordStatus.mockReturnValue({
-      bootstrapPhase: 'remote_record_bootstrapping',
-      syncStatus: 'error',
-    });
+    setDailyRecordSync({ bootstrapPhase: 'remote_record_bootstrapping', syncStatus: 'error' });
     vi.mocked(useCensusViewModel).mockReturnValue(buildViewModel({ beds: null }));
     render(<CensusView {...defaultProps} currentDateString="2025-01-02" />);
     await act(async () => {
@@ -225,11 +217,7 @@ describe('CensusView', () => {
   });
 
   it('reports a failed read of this day at once', () => {
-    mockUseDailyRecordData.mockReturnValue({ bootstrapPhase: 'remote_record_timeout' });
-    mockUseDailyRecordStatus.mockReturnValue({
-      bootstrapPhase: 'remote_record_timeout',
-      syncStatus: 'idle',
-    });
+    setDailyRecordSync({ bootstrapPhase: 'remote_record_timeout', syncStatus: 'idle' });
     vi.mocked(useCensusViewModel).mockReturnValue(buildViewModel({ beds: null }));
     render(<CensusView {...defaultProps} currentDateString="2025-01-02" />);
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -240,8 +228,7 @@ describe('CensusView', () => {
 
   it('does not offer creation when only an empty local cache is available', async () => {
     vi.useFakeTimers();
-    mockUseDailyRecordData.mockReturnValue({ bootstrapPhase: 'local_only' });
-    mockUseDailyRecordStatus.mockReturnValue({ bootstrapPhase: 'local_only', syncStatus: 'idle' });
+    setDailyRecordSync({ bootstrapPhase: 'local_only', syncStatus: 'idle' });
     vi.mocked(useCensusViewModel).mockReturnValue(buildViewModel({ beds: null }));
     render(<CensusView {...defaultProps} currentDateString="2025-01-02" />);
     await act(async () => {

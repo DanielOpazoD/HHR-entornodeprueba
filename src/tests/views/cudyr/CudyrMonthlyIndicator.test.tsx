@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -13,6 +14,12 @@ import {
 } from '@/services/cudyr/cudyrMonthProjectionService';
 import { cudyrReportCache } from '@/services/cudyr/cudyrReportCache';
 import { loadCudyrReport } from '@/services/cudyr/cudyrReportLoader';
+import { DataFactory } from '@/tests/factories/DataFactory';
+import {
+  CensusTestHarness,
+  createCensusTestDailyRecordValue,
+  createCensusTestUIValue,
+} from '@/tests/support/censusTestHarness';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
 
 const context = vi.hoisted(() => ({
@@ -20,14 +27,21 @@ const context = vi.hoisted(() => ({
 }));
 let generation = 'a';
 
-vi.mock('@/context/DailyRecordContext', () => ({
-  useDailyRecordRecord: () => context.record,
-  useDailyRecordMeta: () => ({
-    date: context.record?.date,
-    rayenCoverageCompletedAt: context.record?.rayenSync?.coverage?.completedAt || '',
-    activeExtraBeds: [],
-  }),
-}));
+const ui = createCensusTestUIValue();
+// Read on every render, so a test that replaces `context.record` and rerenders sees the new day.
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <CensusTestHarness
+    ui={ui}
+    dailyRecord={createCensusTestDailyRecordValue({
+      record: context.record
+        ? DataFactory.createMockDailyRecord(context.record.date, context.record)
+        : null,
+    })}
+  >
+    {children}
+  </CensusTestHarness>
+);
+const render = (node: ReactElement) => renderBare(node, { wrapper });
 
 vi.mock('@/services/cudyr/cudyrMonthProjectionService', () => ({
   readCudyrIndicatorSummary: vi.fn(),
