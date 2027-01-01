@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import { restoreConsole, suppressConsole } from '@/tests/utils/consoleTestUtils';
 import {
   buildDefaultErrorServiceSinks,

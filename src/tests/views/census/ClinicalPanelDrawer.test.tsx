@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-vi.mock('@/utils/printIframeDocument', () => ({
+vi.mock('@/features/census/services/printIframeDocument', () => ({
   printHtmlDocument: (...args: unknown[]) => mocks.printHtml(...args),
 }));
 

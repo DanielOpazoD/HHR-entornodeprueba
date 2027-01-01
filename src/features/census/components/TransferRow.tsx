@@ -11,7 +11,7 @@ import type { TransferRowViewModel } from '@/features/census/types/censusMovemen
 import { TransferRowView } from '@/features/census/components/TransferRowView';
 import { buildTransferClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
 import { DeferredMovementClinicalDocumentsModal } from '@/features/census/components/DeferredMovementClinicalDocumentsModal';
-import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
+import { normalizeCribDisplayText } from '@/utils/stringUtils';
 import { DeferredHospitalizationReportsDialog } from './DeferredHospitalizationReportsDialog';
 import { resolveIncompleteTransferFields } from '@/shared/census/censusEmailPreflightPolicy';
 import {

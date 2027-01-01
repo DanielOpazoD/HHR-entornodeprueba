@@ -3,7 +3,7 @@ import type { PatientData } from '@/types/domain/patient';
 import { useCallback, useMemo } from 'react';
 import { BEDS } from '@/constants/beds';
 import { getTodayISO } from '@/utils/dateCoreUtils';
-import type { ControllerConfirmDescriptor } from '@/shared/contracts/controllers/confirmDescriptor';
+import type { ControllerConfirmDescriptor } from '@/features/census/types/confirmDescriptor';
 import {
   buildCensusBedRows,
   buildVisibleBedsFromSignature,

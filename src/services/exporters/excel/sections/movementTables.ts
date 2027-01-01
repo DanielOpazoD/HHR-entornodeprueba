@@ -2,7 +2,7 @@ import type { Worksheet } from 'exceljs';
 import type { CMAData, DischargeData, TransferData } from '@/types/domain/movements';
 import { TITLE_STYLE, HEADER_FILL, BORDER_THIN } from '../styles';
 import { formatAge } from '@/utils/ageDisplayUtils';
-import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
+import { normalizeCribDisplayText } from '@/utils/stringUtils';
 
 interface MovementColumn<TMovement> {
   header: string;

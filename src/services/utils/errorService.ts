@@ -1,4 +1,4 @@
-import { ErrorLog, ErrorSeverity, LogLevel } from '@/services/logging/errorLogTypes';
+import { ErrorLog, ErrorSeverity, LogLevel } from '@/services/utils/errorLogTypes';
 import {
   buildErrorLog,
   classifyErrorForService,

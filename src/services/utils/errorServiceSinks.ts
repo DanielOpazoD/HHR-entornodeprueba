@@ -1,6 +1,6 @@
 import { dispatchOperationalTelemetryExternally } from '@/services/observability/operationalTelemetryExternalAdapter';
 import { createCachedRuntimeLoader } from '@/services/runtime/createCachedRuntimeLoader';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import { createScopedLogger } from '@/services/utils/loggerScope';
 
 const errorServiceSinksLogger = createScopedLogger('ErrorServiceSinks');

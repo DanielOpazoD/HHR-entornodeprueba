@@ -1,7 +1,7 @@
 import type { IndexableType, TransactionMode } from 'dexie';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { AuditLogEntry } from '@/types/auditLogTypes';
-import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import type { ErrorLog } from '@/services/utils/errorLogTypes';
 import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 import type {

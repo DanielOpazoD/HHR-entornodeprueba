@@ -1,6 +1,6 @@
 import React from 'react';
 import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
-import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { useAuthenticatedStorageUrl } from '@/features/wound-care/hooks/useAuthenticatedStorageUrl';
 
 interface WoundCareStorageImageProps extends Omit<
   React.ImgHTMLAttributes<HTMLImageElement>,

@@ -7,7 +7,7 @@ import {
   clearErrorLogs,
   getErrorLogs,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
-import type { ErrorLog, ErrorSeverity } from '@/services/logging/errorLogTypes';
+import type { ErrorLog, ErrorSeverity } from '@/services/utils/errorLogTypes';
 import { buildContextSummary } from '@/hooks/controllers/systemHealthReporterController';
 import { CLINICAL_TIME_ZONE } from '@/utils/clinicalTimeZone';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';

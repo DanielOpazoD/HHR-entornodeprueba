@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { INSTITUTIONAL_ACCOUNTS, isInstitutionalAccount } from '@/constants/identities';
+import {
+  INSTITUTIONAL_ACCOUNTS,
+  isInstitutionalAccount,
+} from '@/features/handoff/domain/institutionalIdentities';
 
 describe('identities', () => {
   describe('Constants', () => {

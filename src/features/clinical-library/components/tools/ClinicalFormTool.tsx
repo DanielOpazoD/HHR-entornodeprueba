@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useClinicalFormPatients, useClinicalFormSession } from './forms/useClinicalFormSession';
-import type { PdfSignaturePositionTarget } from '@/components/shared/PdfSignaturePositionerModal';
+import type { PdfSignaturePositionTarget } from '@/features/clinical-library/components/tools/forms/PdfSignaturePositionerModal';
 import { topLeftRectToBottomLeft } from '@/services/pdf/pdfSignatureOverlay';
 import {
   normalizedBoxToPdfBottomLeftRect,

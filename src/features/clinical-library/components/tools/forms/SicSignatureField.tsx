@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { Move, RotateCcw, Settings2 } from 'lucide-react';
 import { lazyWithRetry } from '@/components/ui/lazyWithRetry';
-import type { PdfSignaturePositionTarget } from '@/components/shared/PdfSignaturePositionerModal';
+import type { PdfSignaturePositionTarget } from '@/features/clinical-library/components/tools/forms/PdfSignaturePositionerModal';
 import type {
   DocumentSignatureAssetSlot,
   DocumentSignatureSelection,
@@ -11,7 +11,7 @@ import './clinicalForms.css';
 
 const UserSignatureDialog = lazyWithRetry(() => import('@/components/layout/UserSignatureDialog'));
 const PdfSignaturePositionerModal = lazyWithRetry(
-  () => import('@/components/shared/PdfSignaturePositionerModal')
+  () => import('@/features/clinical-library/components/tools/forms/PdfSignaturePositionerModal')
 );
 
 interface AssetRowProps {

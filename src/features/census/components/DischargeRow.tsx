@@ -12,7 +12,7 @@ import { DischargeRowView } from '@/features/census/components/DischargeRowView'
 import { buildDischargeClinicalDocumentsPatientSnapshot } from '@/features/census/controllers/movementClinicalDocumentsController';
 import { DeferredMovementClinicalDocumentsModal } from '@/features/census/components/DeferredMovementClinicalDocumentsModal';
 import { DeferredHospitalizationReportsDialog } from '@/features/census/components/DeferredHospitalizationReportsDialog';
-import { normalizeCribDisplayText } from '@/services/terminology/cribTerminology';
+import { normalizeCribDisplayText } from '@/utils/stringUtils';
 import {
   resolveMovementDocumentType,
   resolveMovementHistoricalAdmissionDate,

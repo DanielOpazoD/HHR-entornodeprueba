@@ -7,7 +7,7 @@ import Dexie, {
 
 import { DailyRecord } from '@/types/domain/dailyRecord';
 import { AuditLogEntry } from '@/types/auditLogTypes';
-import { ErrorLog } from '@/services/logging/errorLogTypes';
+import { ErrorLog } from '@/services/utils/errorLogTypes';
 
 import { SyncTask } from '../syncQueueTypes';
 import { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';

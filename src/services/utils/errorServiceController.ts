@@ -1,4 +1,4 @@
-import { ErrorLog, ErrorSeverity } from '@/services/logging/errorLogTypes';
+import { ErrorLog, ErrorSeverity } from '@/services/utils/errorLogTypes';
 import { isChunkLoadError } from '@/utils/chunkLoadError';
 
 export interface RetryConfig {

@@ -1,5 +1,5 @@
 import type { StorageRuntime } from '@/services/firebase-runtime/storageRuntime';
-import { classifyStorageError } from '@/services/backup/storageErrorPolicy';
+import { classifyStorageError } from '@/services/storage/storageErrorPolicy';
 
 export type BackupStorageMutationStatus =
   'success' | 'permission_denied' | 'not_found' | 'invalid_date' | 'timeout' | 'unknown';

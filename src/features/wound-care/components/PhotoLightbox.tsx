@@ -23,7 +23,7 @@ import { resolvePhotoWallClock } from '@/features/wound-care/use-cases/woundCare
 import { formatDateDDMMYYYY, formatDateTimeCL } from '@/utils/dateDisplayUtils';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useScrollLock } from '@/hooks/useScrollLock';
-import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { useAuthenticatedStorageUrl } from '@/features/wound-care/hooks/useAuthenticatedStorageUrl';
 import { woundCareStorageService } from '@/features/wound-care/services/woundCareStorageService';
 import { LAYER_Z_INDEX } from '@/shared/ui/layering';
 

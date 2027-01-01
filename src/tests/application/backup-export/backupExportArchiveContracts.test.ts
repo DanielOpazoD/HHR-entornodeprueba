@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeExportHandoffPdfInput,
   validateExportHandoffPdfInput,
-} from '@/application/backup-export/backupExportArchiveContracts';
+} from '@/application/backup-export/backupExportArchiveUseCases';
 
 describe('backupExportArchiveContracts', () => {
   it('normalizes handoff export input shift, date and medical flag', () => {

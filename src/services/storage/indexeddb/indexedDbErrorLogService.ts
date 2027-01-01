@@ -1,7 +1,7 @@
 import { pruneExcessLogs } from './indexedDbLogRetention';
 import type { UserRole } from '@/types/authRoleTypes';
 import { getSessionOwner, sessionEpochGuard } from '../../session/sessionStorageTransition';
-import { ErrorLog } from '@/services/logging/errorLogTypes';
+import { ErrorLog } from '@/services/utils/errorLogTypes';
 import { recordOperationalErrorTelemetry } from '@/services/observability/operationalTelemetryOutcomeRecorder';
 
 import { ensureDbReady, hospitalDB as db } from './indexedDbCore';

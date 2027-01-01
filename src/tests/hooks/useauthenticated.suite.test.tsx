@@ -14,7 +14,7 @@ import {
 } from '@/hooks/controllers/dailyRecordFreshnessGateController';
 import { ensureFreshDailyRecordQuery } from '@/hooks/controllers/dailyRecordMutationFreshnessController';
 import { useInactivityLogout } from '@/hooks/useAuthStateSessionSupport';
-import { useAuthenticatedStorageUrl } from '@/hooks/useAuthenticatedStorageUrl';
+import { useAuthenticatedStorageUrl } from '@/features/wound-care/hooks/useAuthenticatedStorageUrl';
 import { useChangedOnRender } from '@/hooks/useChangedOnRender';
 import { useDailyRecordFreshnessRecovery } from '@/hooks/useDailyRecordFreshnessRecovery';
 import { useDeferredAppCheckActivation } from '@/hooks/useDeferredAppCheckActivation';
