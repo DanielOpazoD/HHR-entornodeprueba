@@ -149,6 +149,34 @@ export interface LocalPersistenceRuntimeSnapshot {
   runtimeState: 'ok' | 'recoverable';
 }
 
+let databaseFallbackMode = false;
+const databaseFallbackModeListeners = new Set<(fallbackMode: boolean) => void>();
+
+export const isDatabaseInFallbackMode = (): boolean => databaseFallbackMode;
+
+export const setDatabaseFallbackMode = (nextValue: boolean): void => {
+  if (databaseFallbackMode === nextValue) {
+    return;
+  }
+  databaseFallbackMode = nextValue;
+  databaseFallbackModeListeners.forEach(listener => {
+    try {
+      listener(databaseFallbackMode);
+    } catch {
+      // Ignore subscriber errors so persistence recovery keeps running.
+    }
+  });
+};
+
+export const subscribeDatabaseFallbackMode = (
+  listener: (fallbackMode: boolean) => void
+): (() => void) => {
+  databaseFallbackModeListeners.add(listener);
+  return () => {
+    databaseFallbackModeListeners.delete(listener);
+  };
+};
+
 export const shouldExposeDatabaseFallbackToUi = ({
   fallbackMode,
   localOverrideActive,

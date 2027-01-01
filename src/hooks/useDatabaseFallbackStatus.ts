@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   isDatabaseInFallbackMode,
+  shouldExposeDatabaseFallbackToUi,
   subscribeDatabaseFallbackMode,
-} from '@/services/storage/indexeddb/indexedDbCore';
-import { shouldExposeDatabaseFallbackToUi } from '@/services/storage/indexeddb/indexedDbCoreSupport';
+} from '@/services/storage/indexeddb/indexedDbCoreSupport';
 import { hasLocalRecordOverride } from '@/shared/runtime/localRuntimeOverrides';
 
 interface UseDatabaseFallbackStatusOptions {
