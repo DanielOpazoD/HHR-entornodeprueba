@@ -1,5 +1,6 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import 'fake-indexeddb/auto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RulesTestEnvironment, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -13,12 +14,11 @@ type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
 >;
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: null,
-}));
+});
 
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { getForDateWithMeta } from '@/services/repositories/dailyRecordRepositoryReadService';

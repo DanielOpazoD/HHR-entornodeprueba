@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { downloadBlob } from '@/utils/downloadBlob';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { ClinicalFormTool } from '@/features/clinical-library/components/tools/ClinicalFormTool';
 import { MedifTool } from '@/features/clinical-library/components/tools/MedifTool';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), pdf: vi.fn() }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordBeds: () => null,
   useDailyRecordMeta: () => ({ date: '', activeExtraBeds: [] }),
@@ -33,12 +32,19 @@ const Wrapper = ({ uid, role }: { uid: string; role?: string }) => (
 );
 
 describe('SIC session boundary', () => {
+  let downloadBlobSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     mocks.load.mockResolvedValue(null);
+    downloadBlobSpy = vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(() => {});
     URL.createObjectURL = vi.fn(() => 'blob:test');
     URL.revokeObjectURL = vi.fn();
+  });
+
+  afterEach(() => {
+    downloadBlobSpy.mockRestore();
   });
 
   it.each(['uid', 'epoch'] as const)(
@@ -64,7 +70,7 @@ describe('SIC session boundary', () => {
       else act(() => setSessionGeneration(`sic-test-${change}`));
       expect(screen.getByLabelText('Nombre completo')).toHaveValue('');
       await act(async () => finish(new Uint8Array([37, 80, 68, 70])));
-      expect(downloadBlob).not.toHaveBeenCalled();
+      expect(downloadBlobSpy).not.toHaveBeenCalled();
       expect(screen.queryByTitle(/PDF para imprimir/)).not.toBeInTheDocument();
     }
   );

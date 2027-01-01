@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importRecordsFromBackup } from '@/features/admin/services/dataMaintenanceService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -35,9 +36,18 @@ vi.mock('@/services/repositories/dailyRecordClinicalDerivedReadService', async i
       : { status: 'missing' };
   },
 }));
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'admin@example.invalid',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'admin@example.invalid') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
+
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-parity-A' }) },
 }));

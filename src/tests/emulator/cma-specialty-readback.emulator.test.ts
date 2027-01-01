@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 import 'fake-indexeddb/auto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RulesTestEnvironment, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -14,12 +15,11 @@ type TestFirestore = ReturnType<
   ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']
 >;
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: null,
-}));
+});
 
 import { saveRecordToFirestore } from '@/services/storage/firestore/firestoreRecordWrites';
 import { getRecordFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';

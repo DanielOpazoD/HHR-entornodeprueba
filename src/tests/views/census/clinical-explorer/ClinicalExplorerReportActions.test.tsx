@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClinicalExplorerReportActions } from '@/features/census/components/clinical-explorer/ClinicalExplorerReportActions';
-import { downloadBlob } from '@/utils/downloadBlob';
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import type { MMRADExam } from '@/features/radiology/services/mmradService';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 
@@ -12,7 +12,6 @@ vi.mock('@/services/auth/authRequestHeaders', () => ({
     .fn()
     .mockResolvedValue({ Authorization: 'Bearer synthetic-token' }),
 }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 
 const exam: MMRADExam = {
   nombre_examen: 'TC tórax',
@@ -45,11 +44,13 @@ const readBlobText = (blob: Blob): Promise<string> =>
 describe('ClinicalExplorerReportActions', () => {
   const fetchPdf = vi.fn();
   const writeText = vi.fn();
+  let downloadBlobSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     fetchPdf.mockReset();
     writeText.mockReset().mockResolvedValue(undefined);
+    downloadBlobSpy = vi.spyOn(downloadBlobModule, 'downloadBlob').mockImplementation(() => {});
     vi.stubGlobal('fetch', fetchPdf);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
   });
@@ -92,7 +93,7 @@ describe('ClinicalExplorerReportActions', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudo copiar el informe.');
     expect(screen.queryByText(/private underlying exception/)).toBeNull();
     expect(copyButton()).toBeEnabled();
-    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(downloadBlobSpy).not.toHaveBeenCalled();
   });
 
   it('downloads the authenticated original PDF bytes once without generating a report', async () => {
@@ -115,8 +116,8 @@ describe('ClinicalExplorerReportActions', () => {
     await waitFor(() => expect(fetchPdf).toHaveBeenCalledTimes(1));
     await act(async () => resolvePdf(original));
 
-    expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(original, 'Informe-TAC.pdf');
-    expect(await readBlobText(vi.mocked(downloadBlob).mock.calls[0]![0])).toBe(
+    expect(downloadBlobSpy).toHaveBeenCalledExactlyOnceWith(original, 'Informe-TAC.pdf');
+    expect(await readBlobText(downloadBlobSpy.mock.calls[0]![0] as Blob)).toBe(
       '%PDF-1.7\nSynthetic original bytes\n%%EOF'
     );
     expect(fetchPdf).toHaveBeenCalledWith(
@@ -135,7 +136,7 @@ describe('ClinicalExplorerReportActions', () => {
     expect(downloadButton()).toHaveAttribute('title', 'PDF original no disponible');
     fireEvent.click(downloadButton());
     expect(fetchPdf).not.toHaveBeenCalled();
-    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(downloadBlobSpy).not.toHaveBeenCalled();
   });
 
   it('does not deliver an HTML response advertised as a successful PDF request', async () => {
@@ -148,7 +149,7 @@ describe('ClinicalExplorerReportActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudo descargar el PDF original.'
     );
-    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(downloadBlobSpy).not.toHaveBeenCalled();
     expect(screen.queryByText(/private html/)).toBeNull();
   });
 
@@ -167,6 +168,6 @@ describe('ClinicalExplorerReportActions', () => {
     view.unmount();
     expect(fetchPdf.mock.calls[0]![1].signal.aborted).toBe(true);
     await act(async () => resolvePdf(new Blob(['original'], { type: 'application/pdf' })));
-    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(downloadBlobSpy).not.toHaveBeenCalled();
   });
 });

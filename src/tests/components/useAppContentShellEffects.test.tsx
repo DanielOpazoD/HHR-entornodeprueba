@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { renderHook, act } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { useAppContentShellEffects } from '@/components/layout/app-content/useAppContentShellEffects';
 
 const mockRecordOperationalTelemetry = vi.fn();
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: (...args: unknown[]) => mockRecordOperationalTelemetry(...args),
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(((...args: unknown[]) =>
+      mockRecordOperationalTelemetry(
+        ...args
+      )) as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry);
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 describe('useAppContentShellEffects', () => {
   const createBaseParams = (): Parameters<typeof useAppContentShellEffects>[0] => ({

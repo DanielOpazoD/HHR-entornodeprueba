@@ -35,9 +35,6 @@ const renderHook = createAuthRenderHook(() =>
     }),
   })
 );
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
-}));
 const fakeQueryClient = { isMutating: () => mocks.mutatingCount };
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => fakeQueryClient }));
 vi.mock('@/services/storage/firestore', () => ({ firestoreDb: { setDoc: mocks.write } }));

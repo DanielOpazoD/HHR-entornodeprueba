@@ -1,3 +1,4 @@
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
 /* @flake-safe: Date usage is deterministic for test boundaries */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -64,22 +65,16 @@ const currentUser = {
   displayName: 'Test Nurse',
 };
 
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: {
+  getAuth: () => ({
     get currentUser() {
       return currentUser;
     },
-  },
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn().mockResolvedValue({}),
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  firebaseReady: Promise.resolve(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const buildRecord = (date: string, patientName: string, pathology: string): DailyRecord =>
   asStoredDailyRecordShape({

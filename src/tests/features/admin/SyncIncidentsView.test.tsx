@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { SyncIncidentRecord } from '@/types/domain/syncIncident';
 
 const serviceMocks = vi.hoisted(() => ({
@@ -17,10 +18,15 @@ vi.mock('@/services/admin/syncIncidentService', () => ({
 vi.mock('@/features/admin/services/syncIncidentsWorkbook', () => ({
   generateSyncIncidentsWorkbook: serviceMocks.generateSyncIncidentsWorkbook,
 }));
-
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: serviceMocks.downloadBlob,
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(serviceMocks.downloadBlob as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 vi.mock('@/features/admin/components/InvalidClinicalEpisodesPanel', () => ({
   InvalidClinicalEpisodesPanel: () => (

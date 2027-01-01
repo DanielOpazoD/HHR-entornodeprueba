@@ -1,3 +1,4 @@
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { captureAuthoringSession } from '@/services/session/authoringSession';
 import { setFirestoreEnabled } from '@/services/repositories/repositoryConfig';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,9 +32,17 @@ vi.mock('@/services/repositories/dailyRecordRemoteLoader', () => ({
 vi.mock('@/services/repositories/dailyRecordLocalCachePersistence', () => ({
   persistHydratedRecordToLocalCache: vi.fn(),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: mocks.recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      mocks.recordOperationalTelemetry as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 import { initializeDay } from '@/services/repositories/dailyRecordRepositoryInitializationService';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
@@ -186,6 +195,13 @@ describe('client day creation from a split source day (D10)', () => {
         readServiceLoads += 1;
         throw new Error(SECRET);
       });
+      const freshTelemetryModule =
+        await import('@/services/observability/operationalTelemetryRecorder');
+      telemetryRecorderSpy = vi
+        .spyOn(freshTelemetryModule, 'recordOperationalTelemetry')
+        .mockImplementation(
+          mocks.recordOperationalTelemetry as typeof freshTelemetryModule.recordOperationalTelemetry
+        );
       ({ initializeDay: initializeWithoutReadPath } =
         await import('@/services/repositories/dailyRecordRepositoryInitializationService'));
     });

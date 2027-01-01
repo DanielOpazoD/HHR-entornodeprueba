@@ -42,10 +42,6 @@ vi.mock('@/services/storage/firestore/firestoreShared', async importOriginal => 
   getRecordDocRef: () => ({}),
 }));
 
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({ checkVersion: vi.fn(), currentVersion: 1, isOutdated: false }),
-}));
-
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: vi.fn().mockResolvedValue({
     success: true,

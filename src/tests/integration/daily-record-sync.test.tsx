@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import type { DailyRecordRepositoryPort } from '@/application/ports/dailyRecordPort';
 import { createUnconfirmedDailyRecordSubscriptionResult } from '@/tests/factories/dailyRecordSubscriptionResult';
 /**
@@ -53,9 +54,17 @@ const ui = createCensusTestUIValue();
 const { mockDispatch } = vi.hoisted(() => ({
   mockDispatch: vi.fn(async (_event: OperationalTelemetryEvent) => false),
 }));
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: mockDispatch,
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation(
+      mockDispatch as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
+    );
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 /** The summary the tab would send now: one per action, with its count and unfinished count. */
 const timingsOf = (operation: string) => {

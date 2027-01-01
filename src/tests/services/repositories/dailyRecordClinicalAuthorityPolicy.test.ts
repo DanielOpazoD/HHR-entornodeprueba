@@ -1,13 +1,21 @@
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import { createRequire } from 'node:module';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import type { PatientData } from '@/types/domain/patient';
 
 const recordOperationalTelemetryMock = vi.hoisted(() => vi.fn());
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: recordOperationalTelemetryMock,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetryMock as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 import {
   evaluateDailyRecordClinicalAuthority,

@@ -1,17 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { sanitizeOperationalTelemetryEvent } from '@/shared/observability/operationalTelemetryPrivacy';
 
 const { recordOperationalTelemetry } = vi.hoisted(() => ({
   recordOperationalTelemetry: vi.fn(),
 }));
-
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 // Fresh module per test: the version counter is per browser session.
 const loadTelemetry = async () => {
   vi.resetModules();
+  const telemetryModule = await import('@/services/observability/operationalTelemetryRecorder');
+  telemetryRecorderSpy = vi
+    .spyOn(telemetryModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      recordOperationalTelemetry as typeof telemetryModule.recordOperationalTelemetry
+    );
   return import('@/services/storage/firestore/dailyRecordSizeTelemetry');
 };
 

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 const auditMocks = vi.hoisted(() => ({
   logAuditEvent: vi.fn(),
@@ -8,10 +9,17 @@ const auditMocks = vi.hoisted(() => ({
 vi.mock('@/services/admin/auditService', () => ({
   logAuditEvent: auditMocks.logAuditEvent,
 }));
-
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: auditMocks.getCurrentUserEmail,
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      auditMocks.getCurrentUserEmail as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
 
 import {
   logRepositoryConflictAutoMerged,

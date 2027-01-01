@@ -1,3 +1,4 @@
+import * as operationalTelemetryRecorderModule from '@/services/observability/operationalTelemetryRecorder';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
@@ -30,9 +31,17 @@ vi.mock('@/services/storage/sync/browserSyncRuntime', async () => {
 vi.mock('@/services/storage/sync/firestoreSyncTransport', () => ({
   createFirestoreSyncTransport: () => ({ run: vi.fn() }),
 }));
-vi.mock('@/services/observability/operationalTelemetryRecorder', () => ({
-  recordOperationalTelemetry: events,
-}));
+let telemetryRecorderSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryRecorderSpy = vi
+    .spyOn(operationalTelemetryRecorderModule, 'recordOperationalTelemetry')
+    .mockImplementation(
+      events as typeof operationalTelemetryRecorderModule.recordOperationalTelemetry
+    );
+});
+afterEach(() => {
+  telemetryRecorderSpy?.mockRestore();
+});
 
 const NOW = Date.parse('2026-10-29T18:00:00.000Z');
 const OWNER_A = 'user:synthetic-owner-a';

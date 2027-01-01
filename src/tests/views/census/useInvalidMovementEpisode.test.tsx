@@ -17,10 +17,6 @@ const markInvalidMock = vi.hoisted(() => vi.fn());
 const cleanPreviousDayMock = vi.hoisted(() => vi.fn());
 
 vi.unmock('@/context/AuthContext');
-
-vi.mock('@/hooks/useStabilityRules', () => ({
-  useStabilityRules: () => ({ canPerformActions: true }),
-}));
 vi.mock('@/services/census/invalidClinicalEpisodeService', () => ({
   markClinicalEpisodeInvalid: markInvalidMock,
 }));

@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
+import * as operationalTelemetryExternalAdapterModule from '@/services/observability/operationalTelemetryExternalAdapter';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const external = vi.hoisted(() => vi.fn().mockResolvedValue(true));
-vi.mock('@/services/observability/operationalTelemetryExternalAdapter', () => ({
-  dispatchOperationalTelemetryExternally: external,
-}));
+let telemetryExternalSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  telemetryExternalSpy = vi
+    .spyOn(operationalTelemetryExternalAdapterModule, 'dispatchOperationalTelemetryExternally')
+    .mockImplementation(
+      external as typeof operationalTelemetryExternalAdapterModule.dispatchOperationalTelemetryExternally
+    );
+});
+afterEach(() => {
+  telemetryExternalSpy?.mockRestore();
+});
 
 import { errorService } from '@/services/utils/errorService';
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';

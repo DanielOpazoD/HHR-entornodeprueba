@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setEmulatorFirebaseBinding } from '@/tests/emulator/emulatorFirebaseBinding';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,23 +17,17 @@ import { copyPatientToDateDetailed } from '@/services/repositories/dailyRecordRe
 import { fetchExistingDaysInMonth } from '@/services/records/recordQueryService';
 
 let activeDb: unknown;
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({
-  get db() {
+setEmulatorFirebaseBinding({
+  getDb: () => {
     return activeDb;
   },
-  auth: {
+  getAuth: () => ({
     currentUser: {
       uid: 'synthetic-date-index-reader',
       email: 'hospitalizados@hospitalhangaroa.cl',
     },
-  },
-  storage: {},
-  functions: {},
-  getStorageInstance: vi.fn().mockResolvedValue({}),
-  getFunctionsInstance: vi.fn().mockResolvedValue({}),
-  firebaseReady: Promise.resolve(),
-  mountConfigWarning: vi.fn(),
-}));
+  }),
+});
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const PREVIOUS = '2026-03-10';

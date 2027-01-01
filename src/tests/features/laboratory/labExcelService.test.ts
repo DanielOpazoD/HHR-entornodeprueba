@@ -1,3 +1,4 @@
+import * as downloadBlobModule from '@/utils/downloadBlob';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import ExcelJS from 'exceljs';
 import type { LabPatient } from '@/types/domain/labExamTypes';
@@ -8,10 +9,17 @@ const { createWorkbookMock, downloadBlobMock } = vi.hoisted(() => ({
   createWorkbookMock: vi.fn(),
   downloadBlobMock: vi.fn(),
 }));
-
-vi.mock('@/utils/downloadBlob', () => ({
-  downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
-}));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(
+      (...args: unknown[]) => downloadBlobMock(...args) as typeof downloadBlobModule.downloadBlob
+    );
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 vi.mock('@/services/exporters/excelUtils', () => ({
   createWorkbook: () => createWorkbookMock(),

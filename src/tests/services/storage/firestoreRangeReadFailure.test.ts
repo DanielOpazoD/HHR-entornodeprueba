@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as auditUtilsModule from '@/services/admin/utils/auditUtils';
+import * as downloadBlobModule from '@/utils/downloadBlob';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
 vi.mock('@/services/storage/firestore/dailyRecordSizeTelemetry', () => ({
   observeDailyRecordServerSnapshot: vi.fn(),
@@ -15,8 +17,6 @@ vi.mock('firebase/firestore', async () => {
     where: vi.fn((field: string, op: string, value: string) => ({ field, op, value })),
   };
 });
-
-vi.mock('@/services/firebase-runtime/firebaseConfig', () => ({ db: {} }));
 
 vi.mock('@/services/storage/firestore/firestoreShared', () => ({
   docToRecord: vi.fn((data: Record<string, unknown>, id: string) => ({ date: id, ...data })),
@@ -36,14 +36,31 @@ vi.mock(
 vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   saveDetailed: vi.fn(),
 }));
-vi.mock('@/services/admin/utils/auditUtils', () => ({
-  getCurrentUserEmail: () => 'synthetic@example.test',
-}));
+let auditEmailSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  auditEmailSpy = vi
+    .spyOn(auditUtilsModule, 'getCurrentUserEmail')
+    .mockImplementation(
+      (() => 'synthetic@example.test') as typeof auditUtilsModule.getCurrentUserEmail
+    );
+});
+afterEach(() => {
+  auditEmailSpy?.mockRestore();
+});
+
 vi.mock('@/services/exporters/clinicalDerivedBackupSection', () => ({
   buildClinicalDerivedBackupSection: vi.fn(),
   describeIncompleteClinicalDerivedBackup: vi.fn(),
 }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: rangeStorage.download }));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(rangeStorage.download as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
 
 import { getDocs, getDocsFromServer } from 'firebase/firestore';
 import { getRecordsRangeFromFirestore } from '@/services/storage/firestore/firestoreRecordQueries';

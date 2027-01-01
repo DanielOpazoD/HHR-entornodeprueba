@@ -21,9 +21,6 @@ const printMock = vi.hoisted(() => vi.fn());
 vi.mock('@/features/census/components/exam-request/examRequestPrintController', () => ({
   runExamRequestPrint: printMock,
 }));
-vi.mock('@/context/StaffContext', () => ({
-  useStaffContext: () => ({ professionalsCatalog: [] }),
-}));
 vi.mock('@/features/census/components/patient-row/SpecialtyChip', () => ({
   SpecialtyChip: () => null,
 }));

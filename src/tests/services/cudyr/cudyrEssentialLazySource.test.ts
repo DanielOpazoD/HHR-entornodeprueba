@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as downloadBlobModule from '@/utils/downloadBlob';
+import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import {
   buildCudyrEssentialWorkbook,
@@ -9,7 +10,16 @@ import type { CudyrSourceSheet } from '@/features/cudyr/export/cudyrExportSuppor
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock('@/features/cudyr/export/cudyrSourceLoader', () => ({ loadCudyrSourceSheets: mocks.load }));
-vi.mock('@/utils/downloadBlob', () => ({ downloadBlob: mocks.save }));
+let downloadBlobSpy: ReturnType<typeof vi.spyOn> | undefined;
+beforeEach(() => {
+  downloadBlobSpy = vi
+    .spyOn(downloadBlobModule, 'downloadBlob')
+    .mockImplementation(mocks.save as typeof downloadBlobModule.downloadBlob);
+});
+afterEach(() => {
+  downloadBlobSpy?.mockRestore();
+});
+
 vi.mock('@/features/cudyr/export/cudyrSourceWorkbook', () => {
   throw new Error('Source presentation unavailable');
 });

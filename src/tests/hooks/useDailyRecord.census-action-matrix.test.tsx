@@ -48,14 +48,6 @@ vi.mock('@/application/ports/dailyRecordPort', () => ({
   defaultDailyRecordRepositoryPort: mockDailyRecordPorts,
 }));
 
-vi.mock('@/context/VersionContext', () => ({
-  useVersion: () => ({
-    checkVersion: vi.fn(),
-    currentVersion: 1,
-    isOutdated: false,
-  }),
-}));
-
 vi.mock('@/application/daily-record/syncDailyRecordUseCase', () => ({
   executeSyncDailyRecord: vi.fn().mockResolvedValue({
     success: true,
