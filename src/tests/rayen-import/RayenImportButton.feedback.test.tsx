@@ -11,7 +11,6 @@ import type { SyncTask } from '@/services/storage/syncQueueTypes';
 import { mocks, resetRayenButton } from './rayenImportButtonTestFixtures';
 import { RayenImportButton } from '@/features/rayen-import/components/RayenImportButton';
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 const useSyncQueueMonitor = vi.hoisted(() => vi.fn());
 vi.mock('@/features/rayen-import/hooks/useSyncQueueMonitor', () => ({ useSyncQueueMonitor }));
 

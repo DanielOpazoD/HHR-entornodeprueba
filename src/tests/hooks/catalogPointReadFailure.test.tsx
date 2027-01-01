@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import Dexie, { type Table } from 'dexie';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogRecord } from '@/services/storage/indexeddb/indexedDbContracts';
 import type { RayenCensusSnapshot } from '@/features/rayen-import/contracts/rayenSnapshot';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 vi.mock('@/services/storage/indexeddb/indexedDbCore', async () => {
   const db = new Dexie('catalog-point-read-synthetic');
   db.version(1).stores({ catalogs: 'id' });
@@ -24,7 +25,8 @@ vi.mock('@/services/storage/firestore', () => ({
   subscribeToTensCatalog: vi.fn(() => () => {}),
   subscribeToProfessionalsCatalog: vi.fn(() => () => {}),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ remoteSyncStatus: 'disabled' }) }));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(createTestAuthValue({ remoteSyncStatus: 'local_only' }));
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: () => [] }));
 import { hospitalDB } from '@/services/storage/indexeddb/indexedDbCore';
 import { asDexieDatabase } from '@/tests/helpers/dexieTestDatabase';

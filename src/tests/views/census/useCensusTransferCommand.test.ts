@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook as renderHookBare } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoryProvider, createRepositoryContainer } from '@/context/RepositoryContext';
@@ -14,21 +14,26 @@ import {
   DEFAULT_TRANSFER_ESCORT,
   RECEIVING_CENTER_OTHER,
 } from '@/constants/clinicalMovementConstants';
+import {
+  createAuthRenderHook,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
-const { mockUseAuth, mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
-  mockUseAuth: vi.fn(),
+const { mockRecordCriticalClinicalAction } = vi.hoisted(() => ({
   mockRecordCriticalClinicalAction: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: mockUseAuth,
-}));
+vi.unmock('@/context/AuthContext');
 
 let repositories = createRepositoryContainer({ dailyRecord: buildMockDailyRecordRepository() });
 // Read on every render, so a test can swap the repository before it renders the hook.
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(RepositoryProvider, { value: repositories }, children);
-const renderHook = <Result>(callback: () => Result) => renderHookBare(callback, { wrapper });
+const renderHook = createAuthRenderHook(
+  createTestAuthValue({ currentUser: createTestAuthUser({ email: 'doctor@example.com' }) }),
+  wrapper
+);
 
 vi.mock('@/services/observability/criticalClinicalActionRecorder', () => ({
   recordCriticalClinicalAction: mockRecordCriticalClinicalAction,
@@ -68,11 +73,6 @@ describe('useCensusTransferCommand', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     repositories = createRepositoryContainer({ dailyRecord: buildMockDailyRecordRepository() });
-    mockUseAuth.mockReturnValue({
-      currentUser: {
-        email: 'doctor@example.com',
-      },
-    });
   });
 
   afterEach(() => vi.unstubAllEnvs());

@@ -8,7 +8,12 @@ import {
   createDefaultClinicalAIProviderRoutingDocument,
   type ClinicalAIProviderRoutingDocument,
 } from '@/features/admin/domain/clinicalAIProviderRouting';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const setRoutingMock = vi.fn();
 const saveMock = vi.fn();
@@ -17,13 +22,12 @@ const getStatusesMock = vi.fn();
 const testProviderMock = vi.fn();
 let routingMock: ClinicalAIProviderRoutingDocument;
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    currentUser: { email: 'admin@hospital.cl' },
-  }),
-}));
+vi.unmock('@/context/AuthContext');
 
-const render = createUIRender(createTestUIValue({ notify: notifyMock }));
+const render = createAuthRender(
+  createTestAuthValue({ currentUser: createTestAuthUser({ email: 'admin@hospital.cl' }) }),
+  createUIWrapper(createTestUIValue({ notify: notifyMock }))
+);
 
 vi.mock('@/features/admin/hooks/useClinicalAIProviderRouting', () => ({
   useClinicalAIProviderRouting: () => ({

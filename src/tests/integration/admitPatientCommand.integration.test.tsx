@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { captureAuthoringSession } from '@/services/session/authoringSession';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 /**
  * End-to-end integration test for the admit-patient command pipeline.
  *
@@ -21,11 +22,10 @@ import { captureAuthoringSession } from '@/services/session/authoringSession';
  */
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
-const { updatePartialMock, useAuthMock, executeWriteAuditEventMock } = vi.hoisted(() => ({
+const { updatePartialMock, executeWriteAuditEventMock } = vi.hoisted(() => ({
   updatePartialMock: vi.fn(),
-  useAuthMock: vi.fn(),
   executeWriteAuditEventMock: vi.fn().mockResolvedValue({
     status: 'success',
     data: null,
@@ -38,9 +38,9 @@ vi.mock('@/services/repositories/dailyRecordRepositoryWriteService', () => ({
   updatePartialDetailed: updatePartialMock,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: useAuthMock,
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const renderHook = createAuthRenderHook(() => auth);
 
 vi.mock('@/application/audit/writeAuditEventUseCase', async () => {
   const actual = await vi.importActual<typeof import('@/application/audit/writeAuditEventUseCase')>(
@@ -79,13 +79,13 @@ const baseHookInput = () => ({
 describe('admitPatientCommand integration (hook → port → repository)', () => {
   beforeEach(() => {
     updatePartialMock.mockReset();
-    useAuthMock.mockReset();
+    auth = createTestAuthValue();
     executeWriteAuditEventMock.mockClear();
     executeWriteAuditEventMock.mockResolvedValue({ status: 'success', data: null, issues: [] });
   });
 
   it('persists the bed-scoped patch with the right paths and emits audit with the auth email', async () => {
-    useAuthMock.mockReturnValue({
+    auth = createTestAuthValue({
       currentUser: {
         uid: 'uid-1',
         email: 'nurse@hospital.cl',
@@ -138,7 +138,7 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
   });
 
   it('blocks the admission when no user is authenticated, never touching repository or audit', async () => {
-    useAuthMock.mockReturnValue({ currentUser: null });
+    auth = createTestAuthValue({ currentUser: null });
 
     const { result } = renderHook(() => useAdmitPatient());
     let outcome!: Awaited<ReturnType<typeof result.current>>;
@@ -153,7 +153,7 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
   });
 
   it('reports failed when repository.updatePartial throws and never emits audit', async () => {
-    useAuthMock.mockReturnValue({
+    auth = createTestAuthValue({
       currentUser: { uid: 'uid-1', email: 'doctor@hospital.cl', displayName: 'Doctor' },
     });
     updatePartialMock.mockRejectedValueOnce(new Error('Firestore offline'));
@@ -171,7 +171,7 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
   });
 
   it('reports degraded when persistence succeeds but audit is rejected by the policy', async () => {
-    useAuthMock.mockReturnValue({
+    auth = createTestAuthValue({
       currentUser: { uid: 'uid-1', email: 'doctor@hospital.cl', displayName: 'Doctor' },
     });
     updatePartialMock.mockResolvedValueOnce(undefined);
@@ -197,7 +197,7 @@ describe('admitPatientCommand integration (hook → port → repository)', () =>
   });
 
   it('omits pathology from the patch when it is undefined (does not write empty)', async () => {
-    useAuthMock.mockReturnValue({
+    auth = createTestAuthValue({
       currentUser: { uid: 'uid-1', email: 'nurse@hospital.cl', displayName: 'Nurse' },
     });
     updatePartialMock.mockResolvedValueOnce(undefined);

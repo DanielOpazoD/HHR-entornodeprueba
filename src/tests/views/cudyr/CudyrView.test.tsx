@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { confirmedReportInput } from '@/tests/services/cudyr/reportFixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render as renderBare, screen, within, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { CudyrView } from '@/features/cudyr';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
 import { reportInput, reportPatient, reportRecord } from '@/tests/services/cudyr/reportFixtures';
@@ -11,6 +11,11 @@ import {
   createCensusTestDailyRecordValue,
   createCensusTestUIValue,
 } from '@/tests/support/censusTestHarness';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   ui: { setCurrentModule: vi.fn() },
@@ -26,9 +31,8 @@ vi.mock('@/features/cudyr/recovery/cudyrMonthlyRecovery', () => ({
   monthlyRecoveryWindow: () => ({ last: '2026-10-16' }),
   recoverCudyrMonthlyReports: (...args: unknown[]) => mocks.recover(...args),
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic' } }),
-}));
+vi.unmock('@/context/AuthContext');
+
 vi.mock('@/features/cudyr/hooks/useCudyrReport', () => ({ useCudyrReport: () => mocks.report() }));
 vi.mock('@/features/cudyr/components/CudyrExclusionDialog', () => ({
   CudyrExclusionDialog: ({ row, canEdit }: { row: { patientName: string }; canEdit: boolean }) => {
@@ -43,7 +47,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
     {children}
   </CensusTestHarness>
 );
-const render = (node: ReactElement) => renderBare(node, { wrapper });
+const render = createAuthRender(
+  createTestAuthValue({ role: 'admin', currentUser: createTestAuthUser({ uid: 'synthetic' }) }),
+  wrapper
+);
 const fixture = () =>
   buildCudyrReport(
     confirmedReportInput({

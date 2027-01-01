@@ -7,7 +7,12 @@ import { AnalyticsView } from '@/features/analytics/public';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { getTodayISO } from '@/utils/dateCoreUtils';
 import type { SpecialtyReclassification } from '@/types/domain/minsal';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const mockFetchRecordsRangeSorted = vi.fn();
 const mockSyncRecordsRange = vi.fn();
@@ -17,19 +22,20 @@ const mockDownloadBlob = vi.fn();
 const mockNotifyError = vi.fn();
 const mockCallable = vi.fn();
 
-const render = createUIRender(createTestUIValue({ error: mockNotifyError }));
+const render = createAuthRender(
+  createTestAuthValue({
+    role: 'admin',
+    currentUser: createTestAuthUser({ role: 'admin' }),
+    isAuthenticated: true,
+  }),
+  createUIWrapper(createTestUIValue({ error: mockNotifyError }))
+);
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => mockCallable,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
-    role: 'admin',
-    currentUser: { role: 'admin' },
-    isAuthenticated: true,
-  }),
-}));
+vi.unmock('@/context/AuthContext');
 
 vi.mock('@/services/records/recordQueryService', () => ({
   fetchRecordsRangeSorted: (...args: unknown[]) => mockFetchRecordsRangeSorted(...args),

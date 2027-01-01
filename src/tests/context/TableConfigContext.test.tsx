@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, render, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useTableConfig } from '@/context/TableConfigContext';
@@ -11,12 +11,16 @@ import {
   cacheTableConfigLocally,
   getDefaultConfig,
 } from '@/services/storage/tableConfigService';
+import {
+  createAuthRender,
+  createAuthRenderHook,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
-const mockUseAuth = vi.fn();
-
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => mockUseAuth(),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
+const renderHook = createAuthRenderHook(() => auth);
 
 describe('TableConfigProvider', () => {
   beforeEach(() => {
@@ -25,7 +29,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('uses the last-known table config during auth bootstrapping to avoid first-paint width shifts', () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'bootstrapping' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'bootstrapping' });
     cacheTableConfigLocally({
       ...getDefaultConfig(),
       columns: {
@@ -47,7 +51,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('does not wait for a remote table-config snapshot in E2E bootstrap runtime', () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     window.localStorage.setItem(
       'hhr_e2e_bootstrap_user',
       JSON.stringify({ uid: 'preview', role: 'admin' })
@@ -73,7 +77,7 @@ describe('TableConfigProvider', () => {
   it.each(['ready', 'local_only'] as const)(
     'does not broadcast a new context object on parent re-renders when remoteSyncStatus is %s',
     remoteSyncStatus => {
-      mockUseAuth.mockReturnValue({ remoteSyncStatus });
+      auth = createTestAuthValue({ remoteSyncStatus });
       let consumerRenders = 0;
       const Consumer = React.memo(function TableConfigConsumer() {
         consumerRenders += 1;
@@ -94,7 +98,7 @@ describe('TableConfigProvider', () => {
   );
 
   it('uses a single-shot loadTableConfig read until edit mode opens a live subscription', async () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const loadSpy = vi
       .spyOn(tableConfigService, 'loadTableConfig')
       .mockResolvedValueOnce(getDefaultConfig());
@@ -128,7 +132,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('saves the last table choice once, even if reset follows a resize immediately', async () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const load = vi
       .spyOn(tableConfigService, 'loadTableConfig')
       .mockResolvedValue(getDefaultConfig());
@@ -163,7 +167,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('preserves nursingScalesVisible on resetToDefaults and when importing a layout without that field', async () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const initialHidden: ReturnType<typeof getDefaultConfig> = {
       ...getDefaultConfig(),
       columns: { ...DEFAULT_COLUMN_WIDTHS, name: 180 },
@@ -211,7 +215,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('updates nursingScalesVisible immediately without edit mode and rolls back on save error', async () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const load = vi
       .spyOn(tableConfigService, 'loadTableConfig')
       .mockResolvedValue(getDefaultConfig());
@@ -247,8 +251,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('applies reloaded remote settings after saving scales outside edit mode and reconnecting', async () => {
-    let remoteSyncStatus: 'ready' | 'local_only' = 'ready';
-    mockUseAuth.mockImplementation(() => ({ remoteSyncStatus }));
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const initial = { ...getDefaultConfig(), nursingScalesVisible: true };
     const reconnected = {
       ...getDefaultConfig(),
@@ -273,9 +276,9 @@ describe('TableConfigProvider', () => {
       expect(result.current.config.nursingScalesVisible).toBe(false);
 
       // Connection drops and returns while edit mode remains off.
-      remoteSyncStatus = 'local_only';
+      auth = createTestAuthValue({ remoteSyncStatus: 'local_only' });
       rerender();
-      remoteSyncStatus = 'ready';
+      auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
       rerender();
 
       await waitFor(() => expect(result.current.config.columns.name).toBe(175));
@@ -288,7 +291,7 @@ describe('TableConfigProvider', () => {
   });
 
   it('rolls back to the last confirmed nursingScalesVisible when two rapid overlapping saves both fail', async () => {
-    mockUseAuth.mockReturnValue({ remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
     const load = vi
       .spyOn(tableConfigService, 'loadTableConfig')
       .mockResolvedValue({ ...getDefaultConfig(), nursingScalesVisible: true });

@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSessionOwner } from '@/services/session/sessionStorageTransition';
 import { CudyrCensusApprovalButton } from '@/features/cudyr/components/CudyrCensusApprovalButton';
 import { CudyrMovementsDialog } from '@/features/cudyr/components/CudyrMovementsDialog';
 import type { CudyrReportDataset, CudyrReportRow } from '@/types/domain/cudyrReport';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
 const p = vi.hoisted(() => ({
   runtime: vi.fn(),
@@ -14,9 +19,10 @@ const p = vi.hoisted(() => ({
   nextCallableError: null as unknown,
   onCallableError: null as (() => void) | null,
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ currentUser: { uid: 'synthetic-a' }, role: 'admin' }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({ role: 'admin', currentUser: createTestAuthUser({ uid: 'synthetic-a' }) })
+);
 vi.mock('@/services/cudyr/cudyrCensusApproval', () => ({
   prepareCudyrCensusApproval: async () => [{ date: '2026-10-01', fingerprint: 'synthetic-a' }],
 }));

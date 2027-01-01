@@ -17,9 +17,9 @@ vi.mock('@/components/ui/lazyWithRetry', async () => {
 
 import { AppContent } from '@/components/layout/AppContent';
 import { useCensusContext } from '@/context/CensusContext';
-import { useAuth } from '@/context/AuthContext';
 import { useExportManager } from '@/hooks/useExportManager';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import { createAuthRender } from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 export const mockDateStrip = vi.fn();
 export const mockNavbar = vi.fn();
@@ -62,11 +62,10 @@ vi.mock('@/context/CensusContext', () => ({
   useCensusContext: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(),
-}));
+vi.unmock('@/context/AuthContext');
 
-const render = createUIRender(createTestUIValue());
+let auth = createShellAuthMock();
+const render = createAuthRender(() => auth, createUIWrapper(createTestUIValue()));
 
 vi.mock('@/hooks/useExportManager', () => ({
   useExportManager: vi.fn(),
@@ -97,7 +96,7 @@ describe('AppContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useCensusContext).mockReturnValue(mockCensusContext);
-    vi.mocked(useAuth).mockReturnValue(mockAuth);
+    auth = mockAuth;
     vi.mocked(useExportManager).mockReturnValue(createShellExportManagerMock());
   });
 
@@ -124,7 +123,7 @@ describe('AppContent', () => {
   });
 
   it('hides BookmarkBar for non-privileged roles', () => {
-    vi.mocked(useAuth).mockReturnValue(createShellAuthMock({ role: 'doctor_urgency' }));
+    auth = createShellAuthMock({ role: 'doctor_urgency' });
     render(
       <AppContent
         ui={mockUI}
@@ -145,7 +144,7 @@ describe('AppContent', () => {
   });
 
   it('passes specialist census accessProfile to DateStrip', () => {
-    vi.mocked(useAuth).mockReturnValue(createShellAuthMock({ role: 'doctor_specialist' }));
+    auth = createShellAuthMock({ role: 'doctor_specialist' });
 
     render(<AppContent ui={{ ...mockUI, currentModule: 'CENSUS' }} />);
 
@@ -157,7 +156,7 @@ describe('AppContent', () => {
   });
 
   it('sanitizes invalid persisted modules for doctor_specialist', () => {
-    vi.mocked(useAuth).mockReturnValue(createShellAuthMock({ role: 'doctor_specialist' }));
+    auth = createShellAuthMock({ role: 'doctor_specialist' });
 
     render(<AppContent ui={{ ...mockUI, currentModule: 'AUDIT' }} />);
 

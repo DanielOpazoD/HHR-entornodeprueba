@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DailyRecordDateRef } from '@/types/domain/dailyRecordSlices';
 import { clinicalWallClockToDate } from '@/utils/clinicalWallClock';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
-const auth = vi.hoisted(() => ({ role: 'nurse_hospital', isEditor: true }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
+const auth = vi.hoisted(() => ({ role: 'nurse_hospital' as UserRole, isEditor: true }));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(() => createTestAuthValue(auth));
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;

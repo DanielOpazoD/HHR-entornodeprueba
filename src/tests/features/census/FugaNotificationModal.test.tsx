@@ -6,10 +6,10 @@ import { FugaNotificationModalHost } from '@/features/census/components/FugaNoti
 import { openFugaNotificationModal } from '@/features/census/components/fugaNotificationHostStore';
 import { hasMinimizedForms } from '@/components/shared/MinimizedFormDock';
 import type { DischargeData } from '@/types/domain/movements';
-import { createTestUIValue, createUIRender } from '@/tests/support/uiTestContext';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import { createTestUIValue, createUIWrapper } from '@/tests/support/uiTestContext';
 
 const sendFugaNotificationMock = vi.fn();
-const useAuthMock = vi.fn();
 const confirmMock = vi.fn();
 const useDailyRecordRecordMock = vi.fn();
 
@@ -17,11 +17,13 @@ vi.mock('@/features/census/services/fugaNotificationService', () => ({
   sendFugaNotification: (...args: unknown[]) => sendFugaNotificationMock(...args),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => useAuthMock(),
-}));
+vi.unmock('@/context/AuthContext');
 
-const render = createUIRender(createTestUIValue({ confirm: confirmMock }));
+let auth = createTestAuthValue();
+const render = createAuthRender(
+  () => auth,
+  createUIWrapper(createTestUIValue({ confirm: confirmMock }))
+);
 
 vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordStaff: () => ({
@@ -48,7 +50,7 @@ describe('FugaNotificationModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuthMock.mockReturnValue({ role: 'nurse_hospital' });
+    auth = createTestAuthValue({ role: 'nurse_hospital' });
     useDailyRecordRecordMock.mockReturnValue(null);
     sendFugaNotificationMock.mockResolvedValue({ success: true, message: 'ok', gmailId: '1' });
     confirmMock.mockResolvedValue(true);
@@ -145,7 +147,7 @@ describe('FugaNotificationModal', () => {
   });
 
   it('admin en modo prueba exige correo válido y envía solo al testRecipient', async () => {
-    useAuthMock.mockReturnValue({ role: 'admin' });
+    auth = createTestAuthValue({ role: 'admin' });
 
     render(
       <FugaNotificationModal

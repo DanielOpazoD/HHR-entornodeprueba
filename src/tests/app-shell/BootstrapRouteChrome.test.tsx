@@ -9,12 +9,7 @@ import { clearSessionScopedClientState } from '@/services/session/sessionScopedS
 const mockNavbar = vi.fn();
 const mockDateStrip = vi.fn();
 
-vi.mock('@/context/AuthContext', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/context/AuthContext')>();
-  return {
-    ...actual,
-  };
-});
+vi.unmock('@/context/AuthContext');
 
 vi.mock('@/components/layout/Navbar', () => ({
   Navbar: (props: Record<string, unknown>) => {

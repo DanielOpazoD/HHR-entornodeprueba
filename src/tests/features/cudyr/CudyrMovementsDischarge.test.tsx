@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { CudyrView } from '@/features/cudyr';
 import { CudyrMovementsDialog } from '@/features/cudyr/components/CudyrMovementsDialog';
 import { buildCudyrReport } from '@/services/cudyr/cudyrReportModel';
@@ -15,6 +15,11 @@ import {
   reportRecord,
 } from '@/tests/services/cudyr/reportFixtures';
 import { admitSyntheticSession, clearSyntheticSession } from '@/tests/utils/syntheticSession';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),
@@ -34,9 +39,13 @@ vi.mock('@/context/DailyRecordContext', () => ({
   useDailyRecordRecord: () => ({ date: '2026-10-02' }),
   useDailyRecordBootstrapPhase: () => 'record_ready',
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ role: 'admin', currentUser: { uid: 'synthetic-admin' } }),
-}));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
+    role: 'admin',
+    currentUser: createTestAuthUser({ uid: 'synthetic-admin' }),
+  })
+);
 vi.mock('@/services/firebase-runtime/authRuntime', () => ({
   defaultAuthRuntime: { getCurrentUser: () => ({ uid: 'synthetic-admin' }) },
 }));

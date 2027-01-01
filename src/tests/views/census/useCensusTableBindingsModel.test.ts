@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DailyRecordContextType } from '@/context/dailyRecordContextContracts';
@@ -13,15 +13,15 @@ import {
   createCensusTestDailyRecordValue,
   createCensusTestTableConfigValue,
 } from '@/tests/support/censusTestHarness';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(),
 }));
 
-const mockUseAuth = vi.fn(() => ({ role: 'viewer', remoteSyncStatus: 'ready' }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => mockUseAuth(),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue({ role: 'viewer', remoteSyncStatus: 'ready' });
+const renderHook = createAuthRenderHook(() => auth);
 
 const sharedActionCommands = {
   handleRowAction: vi.fn(),
@@ -59,7 +59,7 @@ describe('useCensusTableBindingsModel', () => {
     vi.clearAllMocks();
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({});
     vi.useRealTimers();
-    mockUseAuth.mockReturnValue({ role: 'viewer', remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ role: 'viewer', remoteSyncStatus: 'ready' });
   });
 
   afterEach(() => {
@@ -103,7 +103,7 @@ describe('useCensusTableBindingsModel', () => {
   });
 
   it('preserves headerProps, projected columns, and tableStyle references across bed edits', () => {
-    mockUseAuth.mockReturnValue({ role: 'nurse_hospital', remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ role: 'nurse_hospital', remoteSyncStatus: 'ready' });
     const sharedTableConfig = createCensusTestTableConfigValue();
     let currentValue = createCensusTestDailyRecordValue({
       date: '2026-03-10',
@@ -139,7 +139,7 @@ describe('useCensusTableBindingsModel', () => {
 
   it('defers the remote clinical document presence lookup until after the table can paint', async () => {
     vi.useFakeTimers();
-    mockUseAuth.mockReturnValue({ role: 'doctor_urgency', remoteSyncStatus: 'ready' });
+    auth = createTestAuthValue({ role: 'doctor_urgency', remoteSyncStatus: 'ready' });
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({ R1: 2 });
 
     const { result, rerender } = renderHook(
@@ -180,7 +180,7 @@ describe('useCensusTableBindingsModel', () => {
   });
 
   it('disables remote clinical document presence lookup outside ready sync', () => {
-    mockUseAuth.mockReturnValue({ role: 'doctor_urgency', remoteSyncStatus: 'local_only' });
+    auth = createTestAuthValue({ role: 'doctor_urgency', remoteSyncStatus: 'local_only' });
 
     renderHook(
       () =>

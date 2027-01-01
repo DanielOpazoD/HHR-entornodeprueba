@@ -1,25 +1,24 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.unmock('@/context/AuditContext');
 
-const { useAuditMock, useAuthMock } = vi.hoisted(() => ({
+const { useAuditMock } = vi.hoisted(() => ({
   useAuditMock: vi.fn(() => ({
     logEvent: vi.fn(),
     logDebouncedEvent: vi.fn(),
     fetchLogs: vi.fn(),
   })),
-  useAuthMock: vi.fn(),
 }));
 
 vi.mock('@/hooks/useAudit', () => ({
   useAudit: useAuditMock,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: useAuthMock,
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
 
 import {
   ANONYMOUS_AUDIT_ACTOR,
@@ -62,7 +61,7 @@ describe('resolveAuditActor', () => {
 describe('AuditProvider actor wiring', () => {
   beforeEach(() => {
     useAuditMock.mockClear();
-    useAuthMock.mockReset();
+    auth = createTestAuthValue();
   });
 
   const Probe = () => {
@@ -71,7 +70,7 @@ describe('AuditProvider actor wiring', () => {
   };
 
   it('passes the resolved authenticated email to useAudit and exposes it on the context', () => {
-    useAuthMock.mockReturnValue({
+    auth = createTestAuthValue({
       currentUser: {
         uid: 'uid-1',
         email: 'doctor@hospital.cl',
@@ -91,7 +90,7 @@ describe('AuditProvider actor wiring', () => {
   });
 
   it('falls back to the anonymous marker when no user is authenticated', () => {
-    useAuthMock.mockReturnValue({ currentUser: null });
+    auth = createTestAuthValue({ currentUser: null });
 
     const { getByTestId } = render(
       <AuditProvider>

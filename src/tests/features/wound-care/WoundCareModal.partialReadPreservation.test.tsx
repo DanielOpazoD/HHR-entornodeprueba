@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { WoundCareModal } from '@/features/wound-care/components/WoundCareModal';
 import type { WoundCareConsent, WoundCarePhoto } from '@/features/wound-care/types/woundCare';
 import type {
   WoundCareConsentPort,
   WoundCarePhotoPort,
 } from '@/features/wound-care/use-cases/woundCareUseCaseHelpers';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const listPhotosByPatientRutMock = vi.fn();
 const listConsentsByPatientRutMock = vi.fn();
@@ -14,16 +15,17 @@ const uploadPhotoUseCaseMock = vi.fn();
 const uploadConsentUseCaseMock = vi.fn();
 const updatePhotoDescriptionMock = vi.fn();
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(
+  createTestAuthValue({
     currentUser: {
       uid: 'u-1',
       email: 'enfermeria@hospital.cl',
       displayName: 'Enfermería Prueba',
     },
     role: 'nurse_hospital',
-  }),
-}));
+  })
+);
 
 vi.mock('@/constants/firestorePaths', () => ({
   getActiveHospitalId: () => 'hanga-roa',

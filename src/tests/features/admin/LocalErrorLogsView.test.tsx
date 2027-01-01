@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ role: 'viewer' }) }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ role: 'viewer' }));
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalErrorLogsView } from '@/features/admin/components/LocalErrorLogsView';
@@ -10,6 +11,7 @@ import {
   getErrorLogs,
 } from '@/services/storage/indexeddb/indexedDbErrorLogService';
 import type { ErrorLog } from '@/services/logging/errorLogTypes';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.mock('@/services/storage/indexeddb/indexedDbErrorLogService', () => ({
   clearErrorLogs: vi.fn(),

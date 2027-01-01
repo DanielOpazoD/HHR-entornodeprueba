@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TransferPaperworkSettingsPanel } from '@/features/census/components/TransferPaperworkSettingsPanel';
 import type { TransferPaperworkConfiguration } from '@/features/census/services/transfer-paperwork/configuration';
 import { TransferPaperworkPolicyConflictError } from '@/features/census/services/transfer-paperwork/policyStore';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 
 const { getPolicy, save, auth } = vi.hoisted(() => ({
   getPolicy: vi.fn(),
   save: vi.fn(),
-  auth: { role: 'admin' },
+  auth: { role: 'admin' as UserRole },
 }));
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() => createTestAuthValue(auth));
 vi.mock('@/features/census/hooks/useTransferPaperworkPolicy', () => ({
   useTransferPaperworkPolicy: getPolicy,
 }));

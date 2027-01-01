@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { act, render } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAuth } from '@/context/AuthContext';
 import { CensusTable } from '@/features/census/components/CensusTable';
 import { useClinicalDerivedEpisodeGeneration } from '@/features/census/components/patient-row/clinicalDerivedDayContext';
 import { useClinicalDocumentPresenceByBed } from '@/features/census/hooks/useClinicalDocumentPresenceByBed';
@@ -12,6 +11,7 @@ import {
 } from '@/tests/support/censusTestHarness';
 import type { DailyRecord } from '@/types/domain/dailyRecord';
 import { DataFactory } from '../../factories/DataFactory';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
   useClinicalDocumentPresenceByBed: vi.fn(),
@@ -25,11 +25,9 @@ vi.mock('@/features/census/hooks/usePendingBedClearIds', () => ({
   usePendingClinicalCribCreates: vi.fn(() => new Map<string, unknown>()),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: vi.fn(() => ({
-    role: 'viewer',
-  })),
-}));
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const render = createAuthRender(() => auth);
 
 const patientRowMock = vi.fn((_props: unknown) => <tr data-testid="patient-row" />);
 vi.mock('@/features/census/components/PatientRow', () => ({
@@ -85,16 +83,12 @@ describe('CensusTable clinical indicators', () => {
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({});
     vi.useRealTimers();
     patientRowMock.mockClear();
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
+    auth = createTestAuthValue({
       role: 'viewer',
-      isLoading: false,
-      isAuthenticated: false,
       isEditor: false,
       isViewer: true,
       isFirebaseConnected: true,
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    });
   });
 
   afterEach(() => {
@@ -114,17 +108,13 @@ describe('CensusTable clinical indicators', () => {
 
   it('should defer clinical document presence lookup for clinical roles until after initial table paint', async () => {
     vi.useFakeTimers();
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
+    auth = createTestAuthValue({
       role: 'nurse_hospital',
-      isLoading: false,
-      isAuthenticated: false,
       isEditor: true,
       isViewer: false,
       isFirebaseConnected: true,
       remoteSyncStatus: 'ready',
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    });
 
     renderTable();
 
@@ -155,17 +145,13 @@ describe('CensusTable clinical indicators', () => {
       admissionTime: '07:30',
     });
 
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
+    auth = createTestAuthValue({
       role: 'nurse_hospital',
-      isLoading: false,
-      isAuthenticated: false,
       isEditor: true,
       isViewer: false,
       isFirebaseConnected: true,
       remoteSyncStatus: 'ready',
-      signOut: vi.fn(),
-    } as unknown as ReturnType<typeof useAuth>);
+    });
     vi.mocked(useClinicalDocumentPresenceByBed).mockReturnValue({ R1: 2 });
 
     renderTable({ beds: { R1: patient } });

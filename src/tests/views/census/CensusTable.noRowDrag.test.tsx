@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAuth } from '@/context/AuthContext';
 import { CensusTable } from '@/features/census/components/CensusTable';
 import { usePatientRowModel } from '@/features/census/components/patient-row/usePatientRowModel';
 import { DataFactory } from '@/tests/factories/DataFactory';
@@ -10,6 +9,7 @@ import {
   CensusTestHarness,
   createCensusTestDailyRecordValue,
 } from '@/tests/support/censusTestHarness';
+import { createAuthRender, createTestAuthValue } from '@/tests/support/authTestContext';
 
 // Real providers via CensusTestHarness; only cell contents and row bindings are stubbed.
 vi.mock('@/features/census/hooks/useClinicalDocumentPresenceByBed', () => ({
@@ -22,7 +22,8 @@ vi.mock('@/features/census/hooks/usePendingBedClearIds', () => ({
   })),
   usePendingClinicalCribCreates: vi.fn(() => new Map<string, unknown>()),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(createTestAuthValue({ role: 'admin', isEditor: true }));
 vi.mock('@/features/census/components/patient-row/usePatientRowModel', () => ({
   usePatientRowModel: vi.fn(),
 }));
@@ -42,11 +43,6 @@ describe('CensusTable rows', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(useAuth).mockReturnValue({
-      currentUser: null,
-      role: 'admin',
-      isEditor: true,
-    } as unknown as ReturnType<typeof useAuth>);
     vi.mocked(usePatientRowModel).mockImplementation(
       ({ bed, bedType, data, currentDateString }) =>
         ({

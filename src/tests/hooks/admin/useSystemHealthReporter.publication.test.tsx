@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSystemHealthReporter } from '@/hooks/admin/useSystemHealthReporter';
 import {
   readLastSystemHealthReportAt,
   readLastSystemHealthSignature,
 } from '@/hooks/controllers/systemHealthReporterController';
+import { buildAuthRuntimeSnapshot } from '@/services/auth/authRuntimeSnapshot';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 
 const mocks = vi.hoisted(() => ({
   write: vi.fn(),
@@ -13,15 +15,26 @@ const mocks = vi.hoisted(() => ({
   mutatingCount: 0,
   auth: {
     currentUser: { uid: 'synthetic-a', email: 'a@example.invalid', displayName: 'Synthetic A' },
-    role: 'admin',
-    remoteSyncStatus: 'ready',
-    remoteSyncState: { reason: 'ready' },
-    sessionState: 'authenticated',
+    role: 'admin' as const,
+    remoteSyncStatus: 'ready' as const,
+    remoteSyncState: { mode: 'enabled', reason: 'ready' } as const,
     isLoading: false,
     isFirebaseConnected: true,
   },
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => mocks.auth }));
+vi.unmock('@/context/AuthContext');
+const renderHook = createAuthRenderHook(() =>
+  createTestAuthValue({
+    ...mocks.auth,
+    sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+    authRuntime: buildAuthRuntimeSnapshot({
+      sessionState: { status: 'authorized', user: mocks.auth.currentUser },
+      authLoading: false,
+      isFirebaseConnected: true,
+      isOnline: true,
+    }),
+  })
+);
 vi.mock('@/context/VersionContext', () => ({
   useVersion: () => ({ isOutdated: false, updateReason: 'current' }),
 }));
@@ -71,6 +84,7 @@ it.each(['unavailable', 'permission-denied'])(
     const timer = vi.spyOn(globalThis, 'setInterval');
     const hook = renderHook(() => useSystemHealthReporter());
     await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+    expect(mocks.write.mock.calls[0]?.[2]).toMatchObject({ isOnline: true });
     await act(async () => {});
     expect(readLastSystemHealthReportAt('synthetic-a')).toBe(0);
     expect(readLastSystemHealthSignature('synthetic-a')).toBeNull();

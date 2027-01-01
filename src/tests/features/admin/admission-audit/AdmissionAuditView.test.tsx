@@ -1,18 +1,27 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataFactory } from '@/tests/factories/DataFactory';
 import { AdmissionAuditView } from '@/features/admin/admission-audit/AdmissionAuditView';
 import { setSessionGeneration } from '@/services/session/sessionStorageTransition';
 import { canAccessAppModuleRoute } from '@/shared/access/operationalAccessPolicy';
+import {
+  createAuthRender,
+  createTestAuthUser,
+  createTestAuthValue,
+} from '@/tests/support/authTestContext';
+import type { UserRole } from '@/types/authRoleTypes';
 const mocks = vi.hoisted(() => ({
-  user: { uid: 'synthetic-admin', role: 'admin' },
+  user: { uid: 'synthetic-admin', role: 'admin' as UserRole },
   history: vi.fn(),
   forms: vi.fn(),
   read: vi.fn(),
   download: vi.fn(),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ currentUser: mocks.user }) }));
+vi.unmock('@/context/AuthContext');
+const render = createAuthRender(() =>
+  createTestAuthValue({ currentUser: createTestAuthUser(mocks.user) })
+);
 vi.mock('@/features/admin/services/admissionAuditCensus', () => ({
   readAdmissionAuditCensus: (...args: unknown[]) => mocks.read(...args),
 }));
@@ -108,7 +117,7 @@ describe('admission audit administrator panel', () => {
         visibleModules: ['ADMISSION_AUDIT'],
       })
     ).toBe(false);
-    mocks.user = { uid: 'other', role };
+    mocks.user = { uid: 'other', role: role as UserRole };
     render(<AdmissionAuditView />);
     expect(screen.getByRole('alert')).toHaveTextContent('sólo para administrador');
     expect(mocks.read).not.toHaveBeenCalled();

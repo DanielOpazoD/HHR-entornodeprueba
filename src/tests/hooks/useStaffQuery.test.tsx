@@ -2,7 +2,7 @@
 import { CatalogRemoteSyncError } from '@/services/repositories/contracts/catalogContracts';
 import type { ProfessionalCatalogItem } from '@/types/domain/professionals';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import {
   useNursesQuery,
   useTensQuery,
@@ -14,8 +14,8 @@ import {
 import { CatalogRepository } from '@/services/repositories/CatalogRepository';
 import { listedStaffPerson } from '@/services/staff/eloisaStaffIdentity';
 import { useEloisaStaff } from '@/hooks/useEloisaStaff';
+import { createAuthRenderHook, createTestAuthValue } from '@/tests/support/authTestContext';
 vi.mock('@/hooks/useEloisaStaff', () => ({ useEloisaStaff: vi.fn() }));
-import { useAuth } from '@/context/AuthContext';
 import { setFirestoreSyncState } from '@/services/repositories/repositoryConfig';
 import {
   createQueryClientTestWrapper,
@@ -24,13 +24,9 @@ import {
 
 // Mock dependencies
 vi.mock('@/services/repositories/CatalogRepository');
-vi.mock('@/context/AuthContext', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/context/AuthContext')>();
-  return {
-    ...actual,
-    useAuth: vi.fn(),
-  };
-});
+vi.unmock('@/context/AuthContext');
+let auth = createTestAuthValue();
+const renderHook = createAuthRenderHook(() => auth);
 
 const createWrapper = () => createQueryClientTestWrapper().wrapper;
 const createLoadedWrapper = (catalog: string) => {
@@ -40,7 +36,6 @@ const createLoadedWrapper = (catalog: string) => {
 };
 
 describe('useStaffQuery Hooks', () => {
-  type AuthContextValue = ReturnType<typeof useAuth>;
   type SubscribeNursesFn = typeof CatalogRepository.subscribeNurses;
   type SubscribeTensFn = typeof CatalogRepository.subscribeTens;
   type SubscribeProfessionalsFn = typeof CatalogRepository.subscribeProfessionals;
@@ -52,9 +47,7 @@ describe('useStaffQuery Hooks', () => {
       mode: 'enabled',
       reason: 'ready',
     });
-    vi.mocked(useAuth).mockReturnValue({
-      remoteSyncStatus: 'ready',
-    } as AuthContextValue);
+    auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
   });
 
   describe('Queries', () => {
@@ -135,9 +128,7 @@ describe('useStaffQuery Hooks', () => {
     });
 
     it('should not subscribe if firebase is not connected', async () => {
-      vi.mocked(useAuth).mockReturnValue({
-        remoteSyncStatus: 'local_only',
-      } as AuthContextValue);
+      auth = createTestAuthValue({ remoteSyncStatus: 'local_only' });
       const subscribeMock = vi.fn<SubscribeNursesFn>(() => vi.fn());
       vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(subscribeMock);
 
@@ -151,9 +142,7 @@ describe('useStaffQuery Hooks', () => {
         mode: 'bootstrapping',
         reason: 'auth_loading',
       });
-      vi.mocked(useAuth).mockReturnValue({
-        remoteSyncStatus: 'bootstrapping',
-      } as AuthContextValue);
+      auth = createTestAuthValue({ remoteSyncStatus: 'bootstrapping' });
       const subscribeMock = vi.fn<SubscribeNursesFn>(() => vi.fn());
       vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(subscribeMock);
 
@@ -171,26 +160,18 @@ describe('useStaffQuery Hooks', () => {
       });
       vi.mocked(CatalogRepository.subscribeNurses).mockImplementation(subscribeMock);
 
-      const { result, rerender, unmount } = renderHook(
-        ({ remoteSyncStatus }: { remoteSyncStatus: 'bootstrapping' | 'ready' }) => {
-          vi.mocked(useAuth).mockReturnValue({
-            remoteSyncStatus,
-          } as AuthContextValue);
-
-          return useNursesQuery();
-        },
-        {
-          initialProps: { remoteSyncStatus: 'bootstrapping' as 'bootstrapping' | 'ready' },
-          wrapper: createWrapper(),
-        }
-      );
+      auth = createTestAuthValue({ remoteSyncStatus: 'bootstrapping' });
+      const { result, rerender, unmount } = renderHook(() => useNursesQuery(), {
+        wrapper: createWrapper(),
+      });
 
       await waitFor(() => {
         expect(result.current.data).toEqual([]);
       });
       expect(subscribeMock).not.toHaveBeenCalled();
 
-      rerender({ remoteSyncStatus: 'ready' });
+      auth = createTestAuthValue({ remoteSyncStatus: 'ready' });
+      rerender();
 
       await waitFor(() => {
         expect(result.current.data).toEqual(['Nurse 1']);
