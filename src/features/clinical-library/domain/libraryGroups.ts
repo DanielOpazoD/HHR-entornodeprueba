@@ -29,7 +29,7 @@ export interface LibraryDocumentGroupMeta {
 export const LIBRARY_DOCUMENT_GROUPS: readonly LibraryDocumentGroupMeta[] = [
   {
     id: 'exams',
-    chipLabel: 'Exámenes y UMT',
+    chipLabel: 'Exámenes',
     heading: 'Exámenes, procedimientos y UMT',
     entryIds: [
       'solicitud-imagenologia',
@@ -97,6 +97,11 @@ const ORDER_BY_ENTRY_ID: ReadonlyMap<string, number> = new Map(
 export const getLibraryDocumentGroupId = (entryId: string): LibraryDocumentGroupId =>
   GROUP_BY_ENTRY_ID.get(entryId) ?? 'exams';
 
+const entryGroup = (entry: LibraryEntry) =>
+  entry.kind === 'document' && entry.uploaded
+    ? entry.uploaded.group
+    : getLibraryDocumentGroupId(entry.id);
+
 export const compareLibraryDocumentOrder = (left: LibraryEntry, right: LibraryEntry): number => {
   const leftOrder = ORDER_BY_ENTRY_ID.get(left.id) ?? Number.MAX_SAFE_INTEGER;
   const rightOrder = ORDER_BY_ENTRY_ID.get(right.id) ?? Number.MAX_SAFE_INTEGER;
@@ -112,7 +117,7 @@ export interface LibraryDisplaySection {
 export const getAvailableDocumentGroupChips = (
   visibleEntries: ReadonlyArray<LibraryEntry>
 ): LibraryDocumentGroupMeta[] => {
-  const presentGroups = new Set(visibleEntries.map(entry => getLibraryDocumentGroupId(entry.id)));
+  const presentGroups = new Set(visibleEntries.map(entry => entryGroup(entry)));
   return LIBRARY_DOCUMENT_GROUPS.filter(group => presentGroups.has(group.id));
 };
 
@@ -148,7 +153,7 @@ export const buildDocumentDisplaySections = (
   if (filter !== 'all') {
     const groupMeta = LIBRARY_DOCUMENT_GROUPS.find(group => group.id === filter);
     if (!groupMeta) return [];
-    const entries = matchingEntries.filter(entry => getLibraryDocumentGroupId(entry.id) === filter);
+    const entries = matchingEntries.filter(entry => entryGroup(entry) === filter);
     return entries.length > 0 ? [{ id: groupMeta.id, heading: groupMeta.heading, entries }] : [];
   }
 
@@ -166,7 +171,7 @@ export const buildDocumentDisplaySections = (
 
   for (const group of LIBRARY_DOCUMENT_GROUPS) {
     const entries = matchingEntries.filter(
-      entry => getLibraryDocumentGroupId(entry.id) === group.id && !pinnedIds.has(entry.id)
+      entry => entryGroup(entry) === group.id && !pinnedIds.has(entry.id)
     );
     if (entries.length > 0) {
       sections.push({ id: group.id, heading: group.heading, entries });

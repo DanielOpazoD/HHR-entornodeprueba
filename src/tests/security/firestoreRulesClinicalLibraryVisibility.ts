@@ -39,6 +39,25 @@ export const registerClinicalLibraryVisibilityRules = ({
   unauthorizedAuthed,
 }: FirestoreRulesHarness): void => {
   describe('Clinical library global visibility policy', () => {
+    it('reserves the shared catalog and its file parts for administrators to modify', async () => {
+      for (const name of [
+        'clinicalLibraryDocuments',
+        'clinicalLibraryFile_upload-' + 'a'.repeat(32) + '_0',
+      ]) {
+        const path = 'hospitals/H1/settings/' + name;
+        await assertSucceeds(admin().doc(path).set({ revision: 1 }));
+        for (const db of [authed(), nurse(), doctor(), specialist(), editor()]) {
+          await assertSucceeds(db.doc(path).get());
+          await assertFails(db.doc(path).update({ revision: 2 }));
+          await assertFails(db.doc(path).delete());
+        }
+        await assertFails(unauth().doc(path).get());
+        await assertFails(unauthorizedAuthed().doc(path).get());
+        await assertSucceeds(admin().doc(path).delete());
+        await assertFails(nurse().doc(path).set({ revision: 1 }));
+      }
+    });
+
     it('allows all clinical roles to read, restricts writes to admin with monotonic revision, and blocks deletion', async () => {
       // Non-admin clinical roles cannot create.
       for (const db of [authed(), nurse(), doctor(), specialist(), editor()]) {

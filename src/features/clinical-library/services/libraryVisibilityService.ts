@@ -122,7 +122,7 @@ export const canReadClinicalLibraryVisibility = (actor: ClinicalLibraryVisibilit
   actor.uid !== BOOTSTRAP_PLACEHOLDER_UID &&
   getVisibleAppModules(actor.role).includes('CENSUS');
 
-const isSyntheticStoreEnabled = (): boolean =>
+export const isSyntheticStoreEnabled = (): boolean =>
   typeof window !== 'undefined' &&
   ['127.0.0.1', 'localhost'].includes(window.location.hostname) &&
   isE2ELocalOnlySyncForced();
@@ -144,7 +144,7 @@ const compareRevision = (
   }
 };
 
-const loadFirestoreStore = async () => {
+export const loadFirestoreStore = async () => {
   const [firestore, { defaultFirestoreServiceRuntime: runtime }] = await Promise.all([
     import('firebase/firestore'),
     import('@/services/storage/firestore/firestoreServiceRuntime'),

@@ -12,6 +12,7 @@ import type { ScoreReference } from '../../domain/scoreEngine';
 
 /** Props que recibe cada herramienta desde el panel: volver a la lista y cerrar el panel. */
 export interface ToolComponentProps {
+  documentTitle?: string;
   onBack: () => void;
   onClose: () => void;
   /** Minimize the drawer onto a floating dock pill so the clinician can keep working. */
