@@ -109,8 +109,11 @@ export const replanRayenStructure = async (
 ): Promise<CensusImportDiff> => {
   const measure = dependencies.measureEvidence ?? (async operation => operation());
   const { invalidEpisodeIds } = evidence;
-  const plan = (snapshot: RayenCensusSnapshot) =>
-    planRayenCensusImport({ current: record, snapshot, invalidEpisodeIds }).diff;
+  const plan = (snapshot: RayenCensusSnapshot) => {
+    const capturedMs = Date.parse(snapshot.capturedAt);
+    const reference = Number.isFinite(capturedMs) ? new Date(capturedMs) : undefined;
+    return planRayenCensusImport({ current: record, snapshot, reference, invalidEpisodeIds }).diff;
+  };
   let evidenceSnapshot = evidence.sourceSnapshot;
   let lookupResults: EgresoLookupResult[] = [];
   let diff: CensusImportDiff;

@@ -179,7 +179,8 @@ export const formatReminderLinkToken = (rawUrl: string, rawLabel?: string): stri
     .replace(/[[\]]/g, '')
     .trim();
   if (cleanLabel && cleanLabel !== href) {
-    return `[${cleanLabel}](${href})`;
+    const safeHref = href.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return `[${cleanLabel}](${safeHref})`;
   }
   return href;
 };

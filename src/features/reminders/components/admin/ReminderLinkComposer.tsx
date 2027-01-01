@@ -28,9 +28,10 @@ export const ReminderLinkComposer: React.FC<ReminderLinkComposerProps> = ({
   const [label, setLabel] = React.useState('');
   const [url, setUrl] = React.useState('');
   const [error, setError] = React.useState('');
-  const selectionRef = React.useRef<{ start: number; end: number }>({
+  const selectionRef = React.useRef<{ start: number; end: number; snapshot: string }>({
     start: message.length,
     end: message.length,
+    snapshot: message,
   });
   const urlInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -38,7 +39,7 @@ export const ReminderLinkComposer: React.FC<ReminderLinkComposerProps> = ({
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? message.length;
     const end = textarea?.selectionEnd ?? start;
-    selectionRef.current = { start, end };
+    selectionRef.current = { start, end, snapshot: message };
     const selectedText = end > start ? message.slice(start, end).trim() : '';
     setLabel(selectedText);
     setUrl('');
@@ -60,10 +61,18 @@ export const ReminderLinkComposer: React.FC<ReminderLinkComposerProps> = ({
       setError('Ingrese una URL válida (por ejemplo, https://...).');
       return;
     }
+    const messageChangedSinceOpen = selectionRef.current.snapshot !== message;
+    const liveTextarea = textareaRef.current;
+    const selectionStart = messageChangedSinceOpen
+      ? (liveTextarea?.selectionStart ?? message.length)
+      : selectionRef.current.start;
+    const selectionEnd = messageChangedSinceOpen
+      ? (liveTextarea?.selectionEnd ?? selectionStart)
+      : selectionRef.current.end;
     const inserted = insertReminderLinkIntoMessage({
       message,
-      selectionStart: selectionRef.current.start,
-      selectionEnd: selectionRef.current.end,
+      selectionStart,
+      selectionEnd,
       token,
       maxLength: REMINDER_MESSAGE_MAX_LENGTH,
     });
