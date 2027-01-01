@@ -562,34 +562,32 @@ export function registerFirestoreRulesDomainGroups({
     });
   });
 
-  describe('Transfer Requests (legacy read-only)', () => {
-    const transferPath = 'hospitals/H1/transferRequests/TR-1';
+  describe('Retired collections (fail-closed)', () => {
+    it.each([
+      'hospitals/H1/transferRequests/TR-1',
+      'hospitals/H1/transferHistory/TH-1',
+      'hospitals/H1/clinicalDocumentTemplates/TPL-1',
+      'staffCatalogs/nurses',
+      'shifts/2026-01-01',
+    ])(
+      'Denies all client reads, creates, updates and deletes on retired path %s (including admin)',
+      async path => {
+        const freshPath = `${path}-NEW`;
+        await setupDocBypass(path, { status: 'LEGACY' });
 
-    it('Allows clinical staff to read historical transfer requests', async () => {
-      await setupDocBypass(transferPath, { status: 'REQUESTED' });
-
-      await assertSucceeds(nurse().doc(transferPath).get());
-      await assertSucceeds(admin().doc(transferPath).get());
-      await assertFails(unauth().doc(transferPath).get());
-    });
-
-    it('Blocks all client creates, updates and deletes on transfer requests (including admin)', async () => {
-      await setupDocBypass(transferPath, { status: 'REQUESTED' });
-
-      await assertFails(
-        nurse().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
-      );
-      await assertFails(
-        admin().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
-      );
-      await assertFails(
-        authed().doc('hospitals/H1/transferRequests/TR-NEW').set({ status: 'pending' })
-      );
-      await assertFails(nurse().doc(transferPath).update({ status: 'COMPLETED' }));
-      await assertFails(admin().doc(transferPath).update({ status: 'COMPLETED' }));
-      await assertFails(nurse().doc(transferPath).delete());
-      await assertFails(admin().doc(transferPath).delete());
-    });
+        await assertFails(nurse().doc(path).get());
+        await assertFails(admin().doc(path).get());
+        await assertFails(unauth().doc(path).get());
+        // Unseeded path verifies `create` is denied, not only `update`.
+        await assertFails(nurse().doc(freshPath).set({ status: 'new' }));
+        await assertFails(admin().doc(freshPath).set({ status: 'new' }));
+        await assertFails(authed().doc(freshPath).set({ status: 'new' }));
+        await assertFails(nurse().doc(path).set({ status: 'overwrite' }));
+        await assertFails(admin().doc(path).set({ status: 'overwrite' }));
+        await assertFails(admin().doc(path).update({ status: 'updated' }));
+        await assertFails(admin().doc(path).delete());
+      }
+    );
   });
 
   describe('Prescription PIN Lockouts (server-only)', () => {

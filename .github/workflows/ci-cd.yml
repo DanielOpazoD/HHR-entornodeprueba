@@ -289,9 +289,6 @@ jobs:
           CI: true
           E2E_CRITICAL_BROWSERS: chromium
           PLAYWRIGHT_JSON_OUTPUT: reports/e2e/critical-playwright-report.json
-          E2E_BUDGET_LOGIN_VISIBLE_MS: 4500
-          E2E_BUDGET_AUTH_FEEDBACK_MS: 3000
-          E2E_BUDGET_CENSO_VISIBLE_MS: 8000
 
       - name: Run integrated CUDYR flow with a fresh Firestore emulator
         if: matrix.lane == '3'

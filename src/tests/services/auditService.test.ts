@@ -5,14 +5,6 @@ import type { AuditLogEntry } from '@/types/auditLogTypes';
 // Force unmock because it's globally mocked in setup.ts
 vi.unmock('../../services/admin/auditService');
 
-// Mock Firebase Config BEFORE importing the service
-vi.mock('../../firebaseConfig', () => ({
-  db: { type: 'mock-db' },
-  auth: {
-    currentUser: { email: 'tester@hospital.cl' },
-  },
-}));
-
 // Mock Firestore
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();

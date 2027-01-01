@@ -37,7 +37,6 @@ export default defineConfig({
       VITE_FIREBASE_APP_ID: '1:1234567890:web:abcdef123456',
       VITE_AUTH_EMULATOR_HOST: `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`,
       VITE_FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST!,
-      VITE_GOOGLE_SIGN_IN_CLIENT_ID: '',
       VITE_FUNCTIONS_EMULATOR_HOST: '',
     },
   },

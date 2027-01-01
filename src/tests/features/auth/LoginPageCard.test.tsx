@@ -74,7 +74,6 @@ describe('LoginPageCard', () => {
   });
 
   it('shows username, password and recovery immediately while Google stays a separate action', async () => {
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
     const signIn = vi.fn();
     const { rerender } = render(
       <LoginPageCard
@@ -108,7 +107,6 @@ describe('LoginPageCard', () => {
   });
 
   it('explains first entry without asking for a code', () => {
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
     render(<LoginPageCard {...identityProps} onIndividualLoginSuccess={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Primer ingreso' }));
     expect(screen.getByText(/RUT sin dígito verificador como contraseña/)).toBeVisible();
@@ -116,9 +114,8 @@ describe('LoginPageCard', () => {
     expect(screen.queryByText(/código de activación/i)).toBeNull();
   });
 
-  it('renders a single lazy Google button without injecting GSI scripts even when OAuth client ID is configured', () => {
+  it('renders a single lazy Google button without injecting GSI scripts', () => {
     vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', 'test-client');
     const signIn = vi.fn();
     render(<LoginPageCard {...identityProps} onGoogleSignIn={signIn} />);
 
@@ -131,12 +128,6 @@ describe('LoginPageCard', () => {
     expect(signIn).toHaveBeenCalledOnce();
   });
 
-  it('retains a single working Google button when OAuth is not configured', () => {
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
-    render(<LoginPageCard {...identityProps} />);
-    expect(screen.getAllByTestId('login-google-button')).toHaveLength(1);
-    expect(screen.queryByTestId('google-identity-sign-in')).not.toBeInTheDocument();
-  });
   it('reloads the application after confirmation without invoking local maintenance', async () => {
     mockConfirm.mockResolvedValueOnce(true);
     const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});
@@ -160,7 +151,6 @@ describe('LoginPageCard', () => {
   });
 
   it('blocks RUT and Google while confirming reload and preserves inputs and errors on cancellation', async () => {
-    vi.stubEnv('VITE_GOOGLE_SIGN_IN_CLIENT_ID', '');
     const confirmation = Promise.withResolvers<boolean>();
     mockConfirm.mockReturnValueOnce(confirmation.promise);
     const reload = vi.spyOn(defaultBrowserWindowRuntime, 'reload').mockImplementation(() => {});

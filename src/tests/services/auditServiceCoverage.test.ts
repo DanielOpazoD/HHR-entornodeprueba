@@ -5,12 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as auditService from '@/services/admin/auditService';
 import { setDoc } from 'firebase/firestore';
 
-// Mock dependencies
-vi.mock('../../firebaseConfig', () => ({
-  auth: { currentUser: { email: 'tester@hospital.cl' } },
-  db: {},
-}));
-
 vi.mock('firebase/firestore', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
   return {

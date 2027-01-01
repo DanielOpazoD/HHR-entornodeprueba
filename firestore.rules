@@ -620,9 +620,9 @@ service cloud.firestore {
               request.resource.data.downloadUrl.matches('^https?://.+'))));
         allow delete: if isAdmin();
       }
+      // Retired clinical document templates collection: deny all client access.
       match /clinicalDocumentTemplates/{templateId} {
-        allow read: if canReadClinicalData();
-        allow write: if isAdmin();
+        allow read, write: if false;
       }
       match /analyticsSpecialtyReclassifications/{reclassificationId} {
         allow read: if canReadClinicalData();
@@ -688,14 +688,12 @@ service cloud.firestore {
         allow create: if canCreateOwnAuditLogEntry();
         allow update, delete: if false;
       }
+      // Retired legacy transfer collections: deny all client access.
       match /transferRequests/{transferId} {
-        allow read: if canReadClinicalData();
-        allow create, update, delete: if false;
+        allow read, write: if false;
       }
       match /transferHistory/{transferId} {
-        allow read: if canReadClinicalData();
-        allow create: if canCreateEditableHospitalDocument();
-        allow update, delete: if canAdminMaintainHospitalDocument();
+        allow read, write: if false;
       }
       match /bookmarks/{bookmarkId} {
         allow read: if canReadClinicalData();
@@ -904,17 +902,17 @@ service cloud.firestore {
       allow read: if canReadClinicalData();
       allow create, update, delete: if false;
     }
+    // Retired top-level staff catalogs (replaced by hospitals/{id}/settings/*): deny all client access.
     match /staffCatalogs/{catalogType} {
-      allow read: if canReadClinicalData();
-      allow write: if isAdmin();
+      allow read, write: if false;
     }
     match /userSettings/{userId} {
       allow read: if isAdmin() || isCurrentUser(userId);
       allow write: if isAdmin() || isCurrentUser(userId);
     }
+    // Retired top-level shifts collection: deny all client access.
     match /shifts/{path=**} {
-      allow read: if canReadClinicalData();
-      allow write: if isAdmin();
+      allow read, write: if false;
     }
     match /stats/system_health/users/{userId} {
       allow read: if isAdmin();

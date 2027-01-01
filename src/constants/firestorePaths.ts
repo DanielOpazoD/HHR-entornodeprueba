@@ -39,7 +39,6 @@ export const HOSPITAL_COLLECTIONS = {
   DAILY_RECORDS: 'dailyRecords',
   /** Clinical documents for hospitalized patients */
   CLINICAL_DOCUMENTS: 'clinicalDocuments',
-  /** Clinical document templates */
   /** Settings documents (nurses, tens, etc.) */
   SETTINGS: 'settings',
   /** Server-owned episode specialty policy catalog */
@@ -52,8 +51,6 @@ export const HOSPITAL_COLLECTIONS = {
   DELETED_RECORDS: 'deletedRecords',
   /** Master patient index */
   PATIENTS: 'patients',
-  /** Print template configurations */
-  PRINT_TEMPLATES: 'printTemplates',
   /** Internal staff reminders/announcements */
   REMINDERS: 'reminders',
   /** Wound care informed consent records */

@@ -13,8 +13,6 @@ export type StorageFallbackUiCopy = {
   advancedActionLabel: string;
 };
 
-export const getStorageFallbackUiDelayMs = (): number => STORAGE_FALLBACK_UI_DELAY_MS;
-
 export const shouldShowStorageFallbackUi = (isFallback: boolean): boolean => isFallback;
 
 export const getStorageFallbackUiCopy = (): StorageFallbackUiCopy => ({
