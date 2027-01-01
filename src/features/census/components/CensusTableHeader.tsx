@@ -117,6 +117,7 @@ const CensusTableHeaderComponent: React.FC<CensusTableHeaderProps> = ({
       />
       <tr className="border-b border-slate-200 print:static">
         <CensusActionHeaderCell
+          specialist={!canSwitchView}
           width={columns.actions}
           responsiveShare={responsiveShare(columns.actions)}
           isEditMode={isEditMode}

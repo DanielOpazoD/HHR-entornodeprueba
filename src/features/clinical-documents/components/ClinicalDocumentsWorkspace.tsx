@@ -1,6 +1,8 @@
 import type { ClinicalDocumentsWorkspacePatientContract } from '@/features/clinical-documents/contracts/clinicalDocumentsPatientContract';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useChangedOnRender } from '@/hooks/useChangedOnRender';
+import { PatientCnafDialog } from '@/features/clinical-library/quick-action';
 import { createPortal } from 'react-dom';
 import { CirclePause, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
@@ -105,6 +107,24 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
     return () => onUnsavedStateChange?.(false);
   }, [hasUnsavedOrError, onUnsavedStateChange]);
   const { handleEditorDeactivate: deactivateEditor } = sheetState;
+  const [cnafOpen, setCnafOpen] = useState(false);
+  if (
+    useChangedOnRender(
+      [
+        isActive,
+        isMinimized,
+        canRead,
+        currentDateString,
+        bedId,
+        episodeKey,
+        patient.rut,
+        patient.patientName,
+      ],
+      'updatesOnly'
+    )
+  ) {
+    setCnafOpen(false);
+  }
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
@@ -258,6 +278,15 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
         data-module="clinical-documents"
         data-unsaved-changes={hasUnsavedOrError || sheetModel.chrome.isSaving || undefined}
       >
+        {isActive && !isMinimized && cnafOpen && (
+          <React.Suspense fallback={null}>
+            <PatientCnafDialog
+              patient={patient}
+              date={currentDateString}
+              onClose={() => setCnafOpen(false)}
+            />
+          </React.Suspense>
+        )}
         {headerActionsContainer &&
           createPortal(
             <>
@@ -270,6 +299,7 @@ export const ClinicalDocumentsWorkspace: React.FC<ClinicalDocumentsWorkspaceProp
           <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden border-r border-slate-200 max-md:max-h-[35dvh] max-md:border-b max-md:border-r-0">
             <ClinicalDocumentsSidebar
               {...sidebarProps}
+              onOpenCnaf={patient.patientName ? () => setCnafOpen(true) : undefined}
               onOpenLabDialog={
                 externalDialogContextKey
                   ? () => setExternalDialog({ contextKey: externalDialogContextKey, kind: 'lab' })

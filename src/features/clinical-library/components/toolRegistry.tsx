@@ -55,6 +55,12 @@ export const TOOL_REGISTRY: Readonly<Record<LibraryToolId, ToolRegistration>> = 
   infusion: { icon: <Syringe size={16} aria-hidden="true" />, Component: InfusionCalculatorTool },
   dosing: { icon: <Calculator size={16} aria-hidden="true" />, Component: DosingCalculatorTool },
   scores: { icon: <ListChecks size={16} aria-hidden="true" />, Component: ScoresTool },
+  'registro-cnaf': {
+    icon: <FileText size={16} aria-hidden="true" />,
+    Component: lazyWithRetry(() =>
+      import('./tools/CnafSheetTool').then(module => ({ default: module.CnafSheetTool }))
+    ),
+  },
   'registro-glicemia': {
     icon: <FileText size={16} aria-hidden="true" />,
     Component: lazyWithRetry(() =>

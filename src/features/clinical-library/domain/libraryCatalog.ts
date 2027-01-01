@@ -334,6 +334,21 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
   },
   {
     kind: 'document',
+    id: 'registro-cnaf',
+    editorId: 'registro-cnaf',
+    category: 'forms',
+    title: 'Cánula nasal de alto flujo (CNAF)',
+    description:
+      'Planilla de 13 controles con identificación y diagnóstico del censo, tabla Cabrini e índice ROX.',
+    format: 'pdf',
+    url: '/docs/biblioteca/registro-cnaf.pdf',
+    pages: 1,
+    sizeKb: 166,
+    keywords: ['CNAF', 'alto flujo', 'oxígeno', 'enfermería', 'Cabrini', 'ROX', 'planilla'],
+    source: HHR_SOURCE,
+  },
+  {
+    kind: 'document',
     id: 'planilla-monitorizacion-ventilatoria',
     editorId: 'planilla-monitorizacion-ventilatoria',
     category: 'forms',

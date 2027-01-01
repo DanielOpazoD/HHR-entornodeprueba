@@ -11,13 +11,14 @@ vi.mock('@/features/census/components/ResizableHeader', () => ({
   ),
 }));
 
-const renderCorner = (launch: (() => void) | null) =>
+const renderCorner = (launch: (() => void) | null, specialist = true) =>
   render(
     <ClinicalExplorerLaunchContext.Provider value={launch}>
       <table>
         <thead>
           <tr>
             <CensusActionHeaderCell
+              specialist={specialist}
               width={50}
               isEditMode={false}
               onResize={vi.fn()}
@@ -30,7 +31,13 @@ const renderCorner = (launch: (() => void) | null) =>
   );
 
 describe('CensusActionHeaderCell', () => {
-  it('opens the clinical explorer from the table corner', () => {
+  it('offers the guide in the regular census even on an empty day', () => {
+    renderCorner(null, false);
+    expect(screen.getByRole('button', { name: /Guía de trabajo diario/ })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /explorador/ })).toBeNull();
+  });
+
+  it('opens the clinical explorer from the specialist table corner', () => {
     const launch = vi.fn();
     renderCorner(launch);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir explorador clínico' }));

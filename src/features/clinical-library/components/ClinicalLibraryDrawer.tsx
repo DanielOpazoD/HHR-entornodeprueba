@@ -423,7 +423,9 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
             isGlycemiaTool ||
             effectiveActiveFormId
             ? 'w-[1180px]'
-            : 'w-[500px]'
+            : effectiveActiveToolId === 'registro-cnaf'
+              ? 'w-[900px]'
+              : 'w-[500px]'
         )}
       >
         <h2 id={titleId} className="sr-only">
@@ -742,7 +744,8 @@ export const ClinicalLibraryDrawer: React.FC<ClinicalLibraryDrawerProps> = ({
                   else if (
                     entry.editorId === 'pharmacy-return' ||
                     entry.editorId === 'pharmacy-disposal' ||
-                    entry.editorId === 'registro-glicemia'
+                    entry.editorId === 'registro-glicemia' ||
+                    entry.editorId === 'registro-cnaf'
                   )
                     setActiveToolId(entry.editorId);
                   else if (entry.editorId) setActiveFormId(entry.editorId);

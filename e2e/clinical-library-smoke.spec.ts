@@ -19,6 +19,7 @@ import {
   assertSavedSicSignatureExports,
   logoutDuringSignedSicExport,
 } from './fixtures/sicSavedSignature';
+import { openPatientClinicalTopic } from './fixtures/patientClinicalTopics';
 import { PatientStatus } from '../src/types/domain/patientClassification';
 import { buildCanonicalE2ERecord, MOCK_USERS } from './fixtures/auth';
 import {
@@ -327,6 +328,92 @@ test.describe('Clinical library (preview build)', () => {
     await expect(page.getByTestId('clinical-library-drawer')).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
+});
+
+test('prints the nursing guide and CNAF from both document entry points', async ({ page }) => {
+  page.setDefaultTimeout(12000);
+  test.setTimeout(90_000);
+  await seedPersistedSession(page);
+  await page.goto(`/?date=${PREVIEW_DATE}`);
+  await expect(
+    page.locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
+  ).toHaveValue(SEEDED_PATIENT_NAME, { timeout: 20_000 });
+
+  const checkPrint = async (title: string) => {
+    const frame = page.getByTitle(title, { exact: true });
+    await expect(frame.contentFrame().locator('img')).toHaveJSProperty('complete', true);
+    expect(
+      await frame
+        .contentFrame()
+        .locator('img')
+        .evaluate(img => (img as HTMLImageElement).naturalWidth)
+    ).toBeGreaterThan(0);
+    const html = await frame.getAttribute('srcdoc');
+    const paper = await page.context().newPage();
+    try {
+      await paper.setContent(html!.replace('<head>', `<head><base href="${page.url()}">`));
+      const pdf = await PDFDocument.load(await paper.pdf({ preferCSSPageSize: true }));
+      expect(pdf.getPageCount()).toBe(1);
+      expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    } finally {
+      await paper.close();
+    }
+    await frame.evaluate(element => {
+      const target = (element as HTMLIFrameElement).contentWindow!;
+      target.print = () => element.setAttribute('data-printed', 'true');
+    });
+    await page.getByRole('button', { name: 'Imprimir', exact: true }).click();
+    await expect(frame).toHaveAttribute('data-printed', 'true');
+  };
+  await capture(page, 'nursing-corner');
+  await page.getByRole('button', { name: 'Guía de trabajo diario de enfermería' }).click();
+  const guide = page.getByTestId('nursing-work-sheet');
+  await guide.getByRole('combobox').selectOption('night');
+  await guide.getByLabel('Enfermería del turno').fill('Equipo de prueba');
+  const sheet = guide.frameLocator('iframe');
+  await expect(sheet.locator('.staff')).toHaveText('Equipo de prueba');
+  await expect(sheet.locator('.shift')).toContainText('Noche');
+  await expect(sheet.locator('tbody tr')).toHaveCount(22);
+  await expect(sheet.locator('tbody tr').first()).toContainText(SEEDED_PATIENT_NAME);
+  await expect(sheet.locator('tbody tr').nth(17)).toContainText('H6C2');
+  await expect(sheet.locator('body')).not.toContainText('12345678-5');
+  await capture(page, 'nursing-guide');
+  await checkPrint('Vista previa de la guía de trabajo diario');
+  await guide.getByRole('button', { name: 'Cerrar modal' }).click();
+
+  await page.getByTestId('clinical-library-quick-action').click();
+  const drawer = page.getByTestId('clinical-library-drawer');
+  await drawer.getByRole('button', { name: 'Cuidados' }).click();
+  const card = drawer.getByTestId('library-document-registro-cnaf');
+  const blank = await page.request.get('/docs/biblioteca/registro-cnaf.pdf');
+  expect((await PDFDocument.load(await blank.body())).getPageCount()).toBe(1);
+  await card.getByRole('button', { name: /^Completar/ }).click();
+  const selector = drawer.getByLabel('Desde el censo');
+  const option = selector.locator('option').filter({ hasText: SEEDED_PATIENT_NAME });
+  await selector.selectOption((await option.getAttribute('value'))!);
+  const cnaf = drawer.frameLocator('iframe');
+  await expect(cnaf.locator('.identity')).toContainText(SEEDED_PATIENT_NAME);
+  await expect(cnaf.locator('.identity')).toContainText('12345678-5');
+  await expect(cnaf.locator('.identity')).toContainText('44 años');
+  await expect(cnaf.locator('.controls tr')).toHaveCount(15);
+  await expect(cnaf.locator('.controls td')).toHaveCount(15 * 13);
+  await drawer
+    .getByLabel('Diagnóstico para impresión')
+    .fill('Prueba de texto extenso. '.repeat(120));
+  await expect(drawer.getByText(/Abrevia el diagnóstico/)).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Imprimir', exact: true })).toBeDisabled();
+  await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo para imprimir');
+  await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo para imprimir');
+  await capture(page, 'cnaf-library');
+  await checkPrint('Vista previa de CNAF');
+  await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();
+
+  await openPatientClinicalTopic(page, 'R1', 'Documentos');
+  await page.getByRole('button', { name: 'Planilla CNAF' }).click();
+  const fromPatient = page.getByTitle('Vista previa de CNAF', { exact: true }).contentFrame();
+  await expect(fromPatient.locator('.identity')).toContainText(SEEDED_PATIENT_NAME);
+  await expect(fromPatient.locator('.diagnosis')).toContainText('DIAGNOSTICO PREVIEW');
+  await capture(page, 'cnaf-patient');
 });
 
 test('fills the glycemia log from the census and generates a printable one-page sheet', async ({

@@ -1,5 +1,5 @@
 /**
- * Organización clínica por tipo para el panel «Documentos» (19 entradas: 18 formularios + 1 herramienta).
+ * Organización clínica por tipo para el panel «Documentos».
  *
  * Mantiene una sola fila por entrada (sin duplicados) y oculta grupos vacíos
  * cuando la búsqueda o la visibilidad institucional los dejan sin elementos.
@@ -54,7 +54,12 @@ export const LIBRARY_DOCUMENT_GROUPS: readonly LibraryDocumentGroupMeta[] = [
     id: 'monitoring',
     chipLabel: 'Cuidados',
     heading: 'Cuidados y monitoreo',
-    entryIds: ['registro-glicemia', 'pauta-braden-lpp', 'planilla-monitorizacion-ventilatoria'],
+    entryIds: [
+      'registro-glicemia',
+      'registro-cnaf',
+      'pauta-braden-lpp',
+      'planilla-monitorizacion-ventilatoria',
+    ],
   },
   {
     id: 'surveillance',
