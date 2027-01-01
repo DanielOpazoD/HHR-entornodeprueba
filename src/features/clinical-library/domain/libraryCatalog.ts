@@ -343,7 +343,7 @@ const DOCUMENTS: ReadonlyArray<LibraryDocumentEntry> = [
     format: 'pdf',
     url: '/docs/biblioteca/registro-cnaf.pdf',
     pages: 1,
-    sizeKb: 166,
+    sizeKb: 200,
     keywords: ['CNAF', 'alto flujo', 'oxígeno', 'enfermería', 'Cabrini', 'ROX', 'planilla'],
     source: HHR_SOURCE,
   },

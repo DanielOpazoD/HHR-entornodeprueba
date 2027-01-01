@@ -32,13 +32,32 @@ const SEEDED_PATIENT_NAME = 'PACIENTE VALIDACION PREVIEW';
 
 const seedPersistedSession = async (
   page: Page,
-  { uid = MOCK_USERS.admin.uid, withSavedSignature = false } = {}
+  { uid = MOCK_USERS.admin.uid, withSavedSignature = false, withExtraNurse = false } = {}
 ) => {
   const bootstrapUser = { ...MOCK_USERS.admin, uid };
   const firebaseConfig = await installPreviewFirebaseRuntime(page);
   const baseRecord = buildCanonicalE2ERecord(PREVIEW_DATE) as Record<string, unknown>;
   const baseBeds = baseRecord.beds as Record<string, Record<string, unknown>>;
   const record = buildCanonicalE2ERecord(PREVIEW_DATE, {
+    ...(withExtraNurse && {
+      nursesNightShift: ['Titular', ''],
+      staffingDetailsV1: {
+        day: { nurses: [], tens: [] },
+        night: {
+          nurses: [
+            {
+              id: 'test-extra',
+              name: 'Refuerzo',
+              role: 'nurse',
+              slotType: 'extra',
+              startTime: '21:00',
+              endTime: '23:00',
+            },
+          ],
+          tens: [],
+        },
+      },
+    }),
     beds: {
       ...baseBeds,
       R1: {
@@ -333,7 +352,7 @@ test.describe('Clinical library (preview build)', () => {
 test('prints the nursing guide and CNAF from both document entry points', async ({ page }) => {
   page.setDefaultTimeout(12000);
   test.setTimeout(90_000);
-  await seedPersistedSession(page);
+  await seedPersistedSession(page, { withExtraNurse: true });
   await page.goto(`/?date=${PREVIEW_DATE}`);
   await expect(
     page.locator('[data-testid="patient-row"][data-bed-id="R1"] input[name="patientName"]')
@@ -369,6 +388,7 @@ test('prints the nursing guide and CNAF from both document entry points', async 
   await page.getByRole('button', { name: 'Guía de trabajo diario de enfermería' }).click();
   const guide = page.getByTestId('nursing-work-sheet');
   await guide.getByRole('combobox').selectOption('night');
+  await expect(guide.getByLabel('Enfermería del turno')).toHaveValue('Titular · Refuerzo');
   await guide.getByLabel('Enfermería del turno').fill('Equipo de prueba');
   const sheet = guide.frameLocator('iframe');
   await expect(sheet.locator('.staff')).toHaveText('Equipo de prueba');
@@ -404,6 +424,23 @@ test('prints the nursing guide and CNAF from both document entry points', async 
   await expect(drawer.getByRole('button', { name: 'Imprimir', exact: true })).toBeDisabled();
   await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo para imprimir');
   await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo para imprimir');
+  await expect(cnaf.locator('.cabrini input')).toHaveCount(13);
+  await expect(cnaf.locator('.risk')).toContainText('2 h ROX < 2,85');
+  await expect(cnaf.locator('.risk')).toContainText('6 h ROX < 3,47');
+  await expect(cnaf.locator('.risk')).toContainText('12 h ROX < 3,85');
+  await expect(cnaf.locator('.rox cite')).toContainText('10.1164/rccm.201803-0589OC');
+  await cnaf.getByRole('checkbox', { name: 'FR · 1 punto' }).check();
+  await cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' }).check();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 1 punto' })).not.toBeChecked();
+  await drawer.getByLabel('Diagnóstico para impresión').fill('Ejemplo revisado');
+  await expect(cnaf.locator('.diagnosis')).toContainText('Ejemplo revisado');
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
+  await drawer.getByLabel('Incluir Cabrini y ROX').uncheck();
+  await expect(cnaf.locator('.controls.expanded')).toBeVisible();
+  await expect(cnaf.locator('.cabrini, .rox')).toHaveCount(0);
+  await checkPrint('Vista previa de CNAF');
+  await drawer.getByLabel('Incluir Cabrini y ROX').check();
+  await expect(cnaf.getByRole('checkbox', { name: 'FR · 2 puntos' })).toBeChecked();
   await capture(page, 'cnaf-library');
   await checkPrint('Vista previa de CNAF');
   await drawer.getByRole('button', { name: 'Cerrar documentos', exact: true }).click();

@@ -22,27 +22,27 @@ const TITLE = 'Guía de trabajo diario';
 
 const STYLES = `
 .shift { display: flex; align-items: baseline; gap: 6mm; padding: 3mm 0; font-size: 10pt; }
-.shift b { color: #17585e; font-size: 9pt; }
+.shift b { font-size: 9pt; }
 .shift span { white-space: nowrap; }
-.shift .staff { flex: 1; border-bottom: .25mm solid #8c9da8; padding: 0 1mm 1mm; overflow-wrap: anywhere; }
-thead th { height: 8mm; font-size: 8pt; padding: 0; }
+.shift .staff { flex: 1; border-bottom: .25mm solid currentColor; padding: 0 1mm 1mm; overflow-wrap: anywhere; }
+thead th { border-bottom: .5mm solid currentColor; height: 8mm; font-size: 8pt; padding: 0; }
 thead th:first-child { width: 16mm; }
 thead th:nth-child(2) { width: 62mm; }
 thead th:last-child { width: 56mm; }
 thead th:nth-child(7) { width: 14mm; }
-tbody th { font-size: 8.7pt; padding: 0 .6mm; background: #eff5f6; }
+tbody th { font-size: 8.7pt; padding: 0 .6mm; }
 tbody td { height: 8.35mm; font-size: 9pt; line-height: 1.1; }
 .dense td { height: 7.65mm; }
 tbody td:first-of-type { padding: 0 1.6mm; }
 .small { font-size: 7.6pt; line-height: 1.04; }
-.blocked { background: #edf0f2; font-style: italic; color: #485966; }
-tr.group { border-top: .48mm solid #577580; }
+.blocked { font-style: italic; }
+tr.group { border-top: .48mm solid currentColor; }
 h2 { font-size: 9.5pt; padding: 3.4mm 0 1.6mm; }
 .tasks { display: grid; grid-template-columns: 1.28fr 1fr 1fr 1fr 1.18fr; gap: 2.5mm 2mm;
-  padding-top: 2.5mm; border-top: .35mm solid #537b80; }
+  padding-top: 2.5mm; border-top: .35mm solid currentColor; }
 .task { display: flex; gap: 1.6mm; align-items: center; font-size: 8.2pt; }
 .task::before { content: ''; width: 3.5mm; height: 3.5mm; flex: none;
-  border: .3mm solid #526a76; border-radius: .6mm; }
+  border: .3mm solid currentColor; border-radius: .6mm; }
 `;
 
 interface NursingWorkSheet {

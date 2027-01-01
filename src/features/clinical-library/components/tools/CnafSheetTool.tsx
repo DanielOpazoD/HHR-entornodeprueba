@@ -14,12 +14,29 @@ export const CnafSheet = ({
   patient: CnafPatient;
   children?: React.ReactNode;
 }) => {
+  // Scoped to this patient. Keep ticks when a diagnosis edit rebuilds the print frame.
+  const marks = React.useRef(new Map<string, string>());
+  const connectCriteria = (sheet: HTMLElement) => {
+    const boxes = sheet.querySelectorAll<HTMLInputElement>('.cabrini input');
+    boxes.forEach(box => {
+      box.checked = marks.current.get(box.name) === box.value;
+      box.onchange = () => {
+        if (box.checked) marks.current.set(box.name, box.value);
+        else marks.current.delete(box.name);
+        boxes.forEach(other => {
+          if (other !== box && other.name === box.name) other.checked = false;
+        });
+      };
+    });
+  };
+  const [includeReference, setIncludeReference] = useState(true);
   const [diagnosis, setDiagnosis] = useDraftValue(patient.diagnosis);
   return (
     <NursingSheetPreview
       title="Vista previa de CNAF"
+      onPreviewReady={connectCriteria}
       overflowHint="La identificación y el diagnóstico superan una página. Abrevia el diagnóstico de impresión para que quepan los controles."
-      html={buildCnafSheet({ ...patient, diagnosis })}
+      html={buildCnafSheet({ ...patient, diagnosis }, includeReference)}
     >
       {children}
       <label className="min-w-48 flex-1 text-xs font-semibold text-slate-600">
@@ -31,6 +48,14 @@ export const CnafSheet = ({
           value={diagnosis}
           onChange={event => setDiagnosis(event.target.value)}
         />
+      </label>
+      <label className="flex h-9 items-center gap-2 text-xs font-semibold text-slate-700">
+        <input
+          type="checkbox"
+          checked={includeReference}
+          onChange={event => setIncludeReference(event.target.checked)}
+        />
+        Incluir Cabrini y ROX
       </label>
     </NursingSheetPreview>
   );

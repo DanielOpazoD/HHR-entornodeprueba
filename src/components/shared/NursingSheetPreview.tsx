@@ -6,6 +6,7 @@ interface NursingSheetPreviewProps {
   html: string;
   title: string;
   overflowHint?: string;
+  onPreviewReady?: (sheet: HTMLElement) => void;
   children?: React.ReactNode;
 }
 
@@ -14,6 +15,7 @@ export const NursingSheetPreview: React.FC<NursingSheetPreviewProps> = ({
   html,
   title,
   overflowHint,
+  onPreviewReady,
   children,
 }) => {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -26,6 +28,7 @@ export const NursingSheetPreview: React.FC<NursingSheetPreviewProps> = ({
     // In the preview the paper's min-height is the full sheet, including print margins.
     const height = Number.parseFloat(target.getComputedStyle(sheet).minHeight);
     setOverflow(Boolean(overflowHint && sheet.offsetHeight > height + 1));
+    onPreviewReady?.(sheet);
     setLoaded(html);
   };
   const [failed, setFailed] = useState(false);
