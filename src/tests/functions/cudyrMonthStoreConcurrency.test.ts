@@ -1159,7 +1159,7 @@ describe('cudyrMonthStore concurrency guards, payload alignment, fail-closed int
     expect(typeof owner.release).toBe('function');
 
     let waiterResolved = false;
-    const waiterPromise = acquireColdMaterializationSlot(key, false).then(slot => {
+    const waiterPromise = acquireColdMaterializationSlot(key, false).then((slot: unknown) => {
       waiterResolved = true;
       return slot;
     });
