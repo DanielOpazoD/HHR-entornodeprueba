@@ -569,18 +569,25 @@ export function registerFirestoreRulesDomainGroups({
       'hospitals/H1/clinicalDocumentTemplates/TPL-1',
       'staffCatalogs/nurses',
       'shifts/2026-01-01',
-    ])('Denies all client reads and writes on retired path %s (including admin)', async path => {
-      await setupDocBypass(path, { status: 'LEGACY' });
+    ])(
+      'Denies all client reads, creates, updates and deletes on retired path %s (including admin)',
+      async path => {
+        const freshPath = `${path}-NEW`;
+        await setupDocBypass(path, { status: 'LEGACY' });
 
-      await assertFails(nurse().doc(path).get());
-      await assertFails(admin().doc(path).get());
-      await assertFails(unauth().doc(path).get());
-      await assertFails(nurse().doc(path).set({ status: 'new' }));
-      await assertFails(admin().doc(path).set({ status: 'new' }));
-      await assertFails(authed().doc(path).set({ status: 'new' }));
-      await assertFails(admin().doc(path).update({ status: 'updated' }));
-      await assertFails(admin().doc(path).delete());
-    });
+        await assertFails(nurse().doc(path).get());
+        await assertFails(admin().doc(path).get());
+        await assertFails(unauth().doc(path).get());
+        // Unseeded path verifies `create` is denied, not only `update`.
+        await assertFails(nurse().doc(freshPath).set({ status: 'new' }));
+        await assertFails(admin().doc(freshPath).set({ status: 'new' }));
+        await assertFails(authed().doc(freshPath).set({ status: 'new' }));
+        await assertFails(nurse().doc(path).set({ status: 'overwrite' }));
+        await assertFails(admin().doc(path).set({ status: 'overwrite' }));
+        await assertFails(admin().doc(path).update({ status: 'updated' }));
+        await assertFails(admin().doc(path).delete());
+      }
+    );
   });
 
   describe('Prescription PIN Lockouts (server-only)', () => {
